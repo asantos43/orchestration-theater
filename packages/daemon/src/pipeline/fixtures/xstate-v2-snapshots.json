@@ -1,0 +1,220 @@
+{
+  "need": {
+    "status": "active",
+    "value": "NEED",
+    "historyValue": {},
+    "context": {
+      "flowId": "play",
+      "flowVersion": 2,
+      "playId": "p1",
+      "need": "build the thing",
+      "limits": {
+        "plan_reviews": 2,
+        "critic_rejections": 2,
+        "attempts_per_demand": 3,
+        "script_validations": 3,
+        "script_vetoes": 2,
+        "script_returns": 2,
+        "structural_restarts": 1,
+        "submit_retries": 2,
+        "demand_timeout": 1800000,
+        "demand_timeout_max": 7200000
+      },
+      "counters": {},
+      "limitBonus": {},
+      "criticWaived": false,
+      "criticRejected": false,
+      "demandIds": [],
+      "approvedDemands": [],
+      "deadlines": {},
+      "openJudgments": [],
+      "feedback": null,
+      "producerReason": null,
+      "deliverOnlyApproved": false,
+      "driftAccepted": false,
+      "deliveryChoice": null,
+      "restart": false,
+      "decisionSeq": 0
+    },
+    "children": {}
+  },
+  "executing": {
+    "status": "active",
+    "value": "EXECUTING",
+    "historyValue": {},
+    "context": {
+      "flowId": "play",
+      "flowVersion": 2,
+      "playId": "p1",
+      "need": "build the thing",
+      "limits": {
+        "plan_reviews": 2,
+        "critic_rejections": 2,
+        "attempts_per_demand": 3,
+        "script_validations": 3,
+        "script_vetoes": 2,
+        "script_returns": 2,
+        "structural_restarts": 1,
+        "submit_retries": 2,
+        "demand_timeout": 1800000,
+        "demand_timeout_max": 7200000
+      },
+      "counters": {
+        "attempts_per_demand:d2": 1
+      },
+      "limitBonus": {},
+      "criticWaived": false,
+      "criticRejected": false,
+      "demandIds": ["d1", "d2"],
+      "approvedDemands": [],
+      "deadlines": {},
+      "openJudgments": [
+        {
+          "point": "actor_timeout",
+          "demandId": "d1",
+          "dependentIds": []
+        }
+      ],
+      "feedback": "verify failed",
+      "producerReason": null,
+      "deliverOnlyApproved": false,
+      "driftAccepted": false,
+      "deliveryChoice": null,
+      "restart": false,
+      "decisionSeq": 0
+    },
+    "children": {}
+  },
+  "awaitingLimitPaused": {
+    "status": "active",
+    "value": "AWAITING_PRODUCER",
+    "historyValue": {},
+    "context": {
+      "flowId": "play",
+      "flowVersion": 2,
+      "playId": "p1",
+      "need": "build the thing",
+      "limits": {
+        "plan_reviews": 2,
+        "critic_rejections": 2,
+        "attempts_per_demand": 3,
+        "script_validations": 3,
+        "script_vetoes": 2,
+        "script_returns": 2,
+        "structural_restarts": 1,
+        "submit_retries": 2,
+        "demand_timeout": 1800000,
+        "demand_timeout_max": 7200000
+      },
+      "counters": {
+        "plan_reviews": 3
+      },
+      "limitBonus": {},
+      "criticWaived": false,
+      "criticRejected": false,
+      "demandIds": [],
+      "approvedDemands": [],
+      "deadlines": {},
+      "openJudgments": [],
+      "feedback": null,
+      "producerReason": {
+        "kind": "limit",
+        "counter": "plan_reviews",
+        "demandId": null,
+        "resumeTo": "PLANNING"
+      },
+      "deliverOnlyApproved": false,
+      "driftAccepted": false,
+      "deliveryChoice": null,
+      "restart": false,
+      "decisionSeq": 0,
+      "paused": {
+        "mode": "drain",
+        "at": 1000000,
+        "reason": null,
+        "held": []
+      }
+    },
+    "children": {}
+  },
+  "deciding": {
+    "status": "active",
+    "value": "DECIDING",
+    "historyValue": {},
+    "context": {
+      "flowId": "play",
+      "flowVersion": 2,
+      "playId": "p1",
+      "need": "build the thing",
+      "limits": {
+        "plan_reviews": 2,
+        "critic_rejections": 2,
+        "attempts_per_demand": 3,
+        "script_validations": 3,
+        "script_vetoes": 2,
+        "script_returns": 2,
+        "structural_restarts": 1,
+        "submit_retries": 2,
+        "demand_timeout": 1800000,
+        "demand_timeout_max": 7200000
+      },
+      "counters": {
+        "critic_rejections": 1
+      },
+      "limitBonus": {},
+      "criticWaived": false,
+      "criticRejected": true,
+      "demandIds": ["d1", "d2"],
+      "approvedDemands": ["d1", "d2"],
+      "deadlines": {},
+      "openJudgments": [],
+      "feedback": "weak",
+      "producerReason": null,
+      "deliverOnlyApproved": false,
+      "driftAccepted": false,
+      "deliveryChoice": null,
+      "restart": false,
+      "decisionSeq": 0
+    },
+    "children": {}
+  },
+  "done": {
+    "status": "done",
+    "value": "DONE",
+    "historyValue": {},
+    "context": {
+      "flowId": "play",
+      "flowVersion": 2,
+      "playId": "p1",
+      "need": "build the thing",
+      "limits": {
+        "plan_reviews": 2,
+        "critic_rejections": 2,
+        "attempts_per_demand": 3,
+        "script_validations": 3,
+        "script_vetoes": 2,
+        "script_returns": 2,
+        "structural_restarts": 1,
+        "submit_retries": 2,
+        "demand_timeout": 1800000,
+        "demand_timeout_max": 7200000
+      },
+      "counters": {},
+      "limitBonus": {},
+      "criticWaived": false,
+      "criticRejected": false,
+      "demandIds": ["d1", "d2"],
+      "approvedDemands": ["d1", "d2"],
+      "deadlines": {},
+      "openJudgments": [],
+      "feedback": null,
+      "producerReason": null,
+      "deliverOnlyApproved": false,
+      "driftAccepted": false,
+      "deliveryChoice": null,
+      "restart": false,
+      "decisionSeq": 0
+    },
+    "children": {}
+  }
+}

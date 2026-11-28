@@ -49,6 +49,8 @@ export interface DeliveryFacts {
   readonly criticWaived?: boolean;
   /** [proposta] The id of the flow of the configuration that has no Critic stage (P12). */
   readonly criticSkippedBy?: string;
+  /** [proposta] The issue the play resolves (blackboard `origin`): the PR ends with `Fixes #N`. */
+  readonly fixesIssue?: number;
 }
 
 export interface DeliveryArtifacts {
@@ -104,6 +106,7 @@ export function buildDeliveryArtifacts(
       : `The flow "${facts.criticSkippedBy}" has no Critic stage.`,
     `## Need\n\n${facts.need}`,
     demandLines.length === 0 ? undefined : `## Demands\n\n${demandLines.join('\n')}`,
+    facts.fixesIssue === undefined ? undefined : `Fixes #${String(facts.fixesIssue)}`,
   ]
     .filter((part): part is string => part !== undefined)
     .join('\n\n');

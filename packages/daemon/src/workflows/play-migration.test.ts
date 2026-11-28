@@ -16,8 +16,8 @@ import type { StepResult } from './steps/types.js';
  * N295 on the play (Phase 11b, P10c): a run born in `play` 2.0.0 stays there after 2.1.0 is
  * activated, or moves to it between two stages, on the generic engine over the REAL `play.yaml`.
  *
- * What this does NOT cover [N]: the real play does not run on the engine yet (the machine of
- * `pipeline/machine.ts` still drives it, see docs/26 P10c). The stages here are a fake
+ * What this does NOT cover [N]: the real play does not run on the engine yet (the reducers
+ * of `pipeline/stages/` drive it, see docs/26 P10d). The stages here are a fake
  * `PlayStageHost` that answers each one with the output the edges read, so this proves the
  * definition, the mapping of 2.1.0 and the runtime, not the stage code.
  */

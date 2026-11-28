@@ -39,6 +39,12 @@ describe('changelogModeOf', () => {
 });
 
 describe('buildDeliveryArtifacts', () => {
+  it('ends the text of the PR with "Fixes #N" for a play that resolves an issue, and only then', () => {
+    const closing = buildDeliveryArtifacts({ ...facts, fixesIssue: 12 });
+    expect(closing.body.endsWith('\n\nFixes #12')).toBe(true);
+    expect(buildDeliveryArtifacts(facts).body).not.toContain('Fixes #');
+  });
+
   it('writes the title as the first line of the need in a repository of free commits', () => {
     const artifacts = buildDeliveryArtifacts(facts, {
       commit: { style: 'free', defaultType: 'feat' },

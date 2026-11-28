@@ -53,3 +53,19 @@ export const QUESTIONS_KEY_PREFIX = 'questions/';
 export function questionsKey(demandId: string): string {
   return `${QUESTIONS_KEY_PREFIX}${demandId}`;
 }
+
+/**
+ * [proposta] Where a play came from (Phase 11b, P10d): the key `origin` holds `{ issue: <number> }`
+ * when a workflow (`github-issues`, through `run_play`) opened the play to resolve an issue. The
+ * delivery reads it to end the text of the PR with `Fixes #<number>` (docs/24, section 11). It is
+ * written by the daemon, never by a model, and read as data: a value that is not that shape is
+ * ignored.
+ */
+export const ORIGIN_KEY = 'origin';
+
+/** The issue number of a value of the key `origin`, or `undefined` for anything else. */
+export function originIssue(value: unknown): number | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const issue = (value as { issue?: unknown }).issue;
+  return typeof issue === 'number' && Number.isSafeInteger(issue) && issue > 0 ? issue : undefined;
+}

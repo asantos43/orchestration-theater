@@ -225,7 +225,8 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
     id: 'plan',
     description: 'The Director writes the plan of the need.',
     params: z.strictObject({ prompt: z.string().min(1).optional() }),
-    output: { object: { has_open_questions: 'boolean' } },
+    // `submit_failed`: the session spent `limits.submit_retries` and the plan is still invalid.
+    output: { object: { has_open_questions: 'boolean', submit_failed: 'boolean' } },
     role: role('director'),
     effects: ['agent'],
     safePoint: true,
@@ -242,7 +243,9 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
     id: 'review',
     description: 'The Reviewer reviews the plan or the script.',
     params: z.strictObject({ subject: z.enum(['plan', 'script']) }),
-    output: { object: { approved: 'boolean' } },
+    // `kept_all`: every demand of the script was kept from the previous one (N84), so nothing is
+    // left to run (always false for the plan).
+    output: { object: { approved: 'boolean', kept_all: 'boolean' } },
     role: role('reviewer'),
     effects: ['agent'],
     safePoint: true,
@@ -275,7 +278,8 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
   spec({
     id: 'critique',
     description: 'The Critic judges the integrated result.',
-    output: { object: { approved: 'boolean' } },
+    // `restart_plan`: the rejections went over `critic_rejections`, a structural failure (5.4).
+    output: { object: { approved: 'boolean', restart_plan: 'boolean' } },
     role: role('critic'),
     effects: ['agent'],
     safePoint: true,
@@ -283,7 +287,7 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
   spec({
     id: 'decide',
     description: 'The Director judges what the rejection of the Critic calls for.',
-    output: { object: { decision: { enum: ['script', 'execution', 'producer'] } } },
+    output: { object: { decision: { enum: ['plan', 'script', 'execution', 'producer'] } } },
     role: role('director'),
     effects: ['agent'],
     safePoint: true,
@@ -296,7 +300,9 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
       mode: z.enum(DELIVERY_MODES).optional(),
       link_issue: z.enum(['fixes', 'refs', 'none']).optional(),
     }),
-    output: { object: { outcome: { enum: ['delivered', 'ask_producer'] } } },
+    // `base_moved`: the base moved and does not merge cleanly; `delivery.base_drift: update` goes
+    // back to the script (N83).
+    output: { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
     role: null,
     effects: ['workspace', 'write_code_host'],
     safePoint: true,

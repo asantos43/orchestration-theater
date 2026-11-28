@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { integrationBranch, type CodeHost, type Store } from '@otheater/core';
+import { integrationBranch, ORIGIN_KEY, type CodeHost, type Store } from '@otheater/core';
 import { isFinalPlayState } from '@otheater/protocol';
 import { openPlayFromNeed, type PlayOpening } from '../../../orchestration/open-play.js';
 import type { PlayRunOutcome, PlayRunPort } from './run-play.js';
@@ -11,7 +11,7 @@ import type { PlayRunOutcome, PlayRunPort } from './run-play.js';
  */
 export interface RunPlayPortDeps {
   readonly opening: PlayOpening;
-  readonly store: Pick<Store, 'plays' | 'scenarioRepos'>;
+  readonly store: Pick<Store, 'plays' | 'scenarioRepos' | 'blackboard'>;
   readonly codeHost: Pick<CodeHost, 'findPullRequest' | 'remoteRef'>;
 }
 
@@ -23,6 +23,16 @@ export function createPlayRunPort(deps: RunPlayPortDeps): PlayRunPort {
     async open({ playId, scenarioId, need }) {
       const opened = await openPlayFromNeed(deps.opening, scenarioId, need, playId);
       return opened.ok ? { ok: true } : { ok: false, code: opened.code, message: opened.message };
+    },
+    async link(playId, origin) {
+      // the blackboard never overwrites a version: write only when the key is not there yet
+      if ((await deps.store.blackboard.get(playId, ORIGIN_KEY)) !== undefined) return;
+      await deps.store.blackboard.put({
+        playId,
+        key: ORIGIN_KEY,
+        value: { issue: origin.issue },
+        author: 'daemon',
+      });
     },
     async cancel(playId, reason) {
       const play = await deps.store.plays.get(playId);

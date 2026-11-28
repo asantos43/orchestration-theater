@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { PlayFlowRef } from './context.js';
 import { limitsOf, Model } from './model-fixture.js';
 import { PLAY_FLOW_VERSION } from './definitions.js';
-import { playMachine } from './machine.js';
 
 const HASH = 'a'.repeat(64);
 
@@ -44,7 +43,7 @@ function runToDone(model: Model, options: { questions?: boolean } = {}): string[
   return path;
 }
 
-describe('a flow of the configuration in the play machine (P12)', () => {
+describe('a flow of the configuration in the play (P12)', () => {
   it('without the review of the plan, goes from the plan to the script and reaches DONE', () => {
     const model = new Model(limitsOf('moderate'), 'a need', flowOf('plan_review'));
     const path = runToDone(model);
@@ -112,7 +111,7 @@ describe('a flow of the configuration in the play machine (P12)', () => {
 
   it('writes the flow in the snapshot, and only a flow of the configuration does', () => {
     const model = new Model(limitsOf('moderate'), 'a need', flowOf('plan_review')).start();
-    const persisted = playMachine.getPersistedSnapshot(model.snapshot) as unknown as {
+    const persisted = model.snapshot as unknown as {
       context: { flow?: unknown; flowId: string; flowVersion: number };
     };
     expect(persisted.context.flow).toEqual({
@@ -125,7 +124,7 @@ describe('a flow of the configuration in the play machine (P12)', () => {
     expect(persisted.context).toMatchObject({ flowId: 'play', flowVersion: PLAY_FLOW_VERSION });
 
     const official = new Model().start();
-    const plain = playMachine.getPersistedSnapshot(official.snapshot) as unknown as {
+    const plain = official.snapshot as unknown as {
       context: Record<string, unknown>;
     };
     expect('flow' in plain.context).toBe(false);

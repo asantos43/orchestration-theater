@@ -19,6 +19,8 @@ import {
   NotFound,
   parseConventions,
   parseScript,
+  ORIGIN_KEY,
+  originIssue,
   PLAN_KEY,
   planOutput,
   playBranch,
@@ -1916,11 +1918,13 @@ export class OrchestrationEffects implements PlayEffects {
     });
     // The title, the text of the PR, the merge commit and the changelog entry are built from the
     // store only (P7): the need, the demands, the state of the play. No model writes them.
+    const fixesIssue = originIssue(await this.#blackboard(playId, ORIGIN_KEY));
     const artifacts = buildDeliveryArtifacts(
       {
         playId,
         need,
         demands,
+        ...(fixesIssue === undefined ? {} : { fixesIssue }),
         partial: effect.partial,
         criticWaived: effect.criticWaived,
         ...(effect.criticSkippedBy === undefined

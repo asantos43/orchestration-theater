@@ -15,8 +15,8 @@ import { PLAY_DEFINITION_YAML } from './play-yaml.js';
  * The `play` 2.0 as the daemon loads it (plan of Phase 11b, P3; decision D2/N311). The text is
  * `play.yaml` (embedded, see `play-yaml.ts`); it is read by the validator of `@otheater/workflows`
  * with the step registry of the engine, so a definition that does not validate stops the daemon at
- * start-up (`assertPlayFlowLinked`). The machine of the play is the one of `pipeline/machine.ts`:
- * the definition is the descriptor it is checked against, state by state. [proposta]
+ * start-up (`assertPlayFlowLinked`). The play itself runs on the stage reducers of `pipeline/stages/`
+ * (P10d); the definition is the descriptor it is checked against, state by state. [proposta]
  */
 
 /** The optional steps of the official play that `skip` may name (`flows.<id>`, N243). */
@@ -76,7 +76,7 @@ export function playDefinitionMajor(workflow: ValidWorkflow): number {
 }
 
 /**
- * What a definition has that the machine of `pipeline/machine.ts` does not (or the other way
+ * What a definition has that the stage reducers of `pipeline/stages/` do not (or the other way
  * round): the id and the major version, the nodes against the states, the step type of each node
  * against the module that wraps the state, the start, the counters and the `skip` input. Empty
  * when they agree.

@@ -21,7 +21,7 @@ export const PlayRecordSchema = z.strictObject({
   flowVersion: z.int().min(1),
   /** Name of the current state of the machine (`PLANNING`, `AWAITING_PRODUCER`...). */
   state: text,
-  /** `getPersistedSnapshot()` of the XState actor; null before the first transition. */
+  /** The persisted state of the play (`status`, `value`, `context`); null before the first transition. */
   snapshot: JsonObjectSchema.nullable(),
   /** Loop counters of the play (`plan_reviews`, `structural_restarts`...), by name. */
   counters: z.record(z.string(), z.int().min(0)),
