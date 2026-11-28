@@ -8,7 +8,7 @@
 # - The approval comes first, because the play of today may push (see 'github-issues').
 # - The text of the pull request reaches the play as data, never as an order.
 id: pr-review
-version: 1.0.0
+version: 1.0.1
 engine: '>=1 <2'
 description: 'A pull request of someone else gets a review, published as a comment after approval.'
 inputs:
@@ -29,7 +29,7 @@ nodes:
       from: pr
       instructions: 'Review the pull request below as the Critic: say what is wrong, what is risky and what is good. Change no code and open no pull request.'
       timeout: 2h
-  post: { step: comment, params: { target: pr, body_from: review } }
+  post: { step: comment, params: { target: pr, body: '${nodes.review.summary}' } }
 edges:
   - read -> ask when output.state == "open"
   - read -> done

@@ -77,6 +77,14 @@ E, sobre o uso:
 
 Um tipo de passo novo só entra por módulo oficial e, portanto, por versão nova. O que é novo e não muda o motor entra por `call_tool` em plugin, sem versão nova.
 
+### O passo `comment` (P10e) [proposta]
+
+- **Parâmetros:** `target` (`issue` ou `pr`) e `body`. O texto do comentário é `params.body`; se faltar, vale a entrada `body` da execução.
+- **O corpo lê um nó anterior:** `body: '${nodes.<nó>.summary}'` (P10c). Para um nó `run_play`, `summary` é o resumo que a peça deixou (o estado final, a branch e o PR). O runtime troca a referência antes de o passo rodar; se o nó não rodou ou o campo não veio, o passo falha com `interpolation_unresolved`, e um comentário nunca sai vazio.
+- **`body_from` é obsoleto:** o parâmetro `body_from: <nó>` (P12) continua aceito, para não quebrar definição já gravada nem de terceiros, e dá o mesmo texto. A descrição do tipo de passo e o comentário do código dizem que ele é obsoleto. Se os dois vierem, `body` vale. Removê-lo, ou o validador avisar quando ele aparecer, é [proposta] e fica com o dono.
+- **Os workflows prontos** (seção 11) escrevem a forma nova desde a versão 1.0.1. Mudar o conteúdo sob a mesma versão é recusado na subida (`Conflict`: a mesma versão exige o mesmo hash), então a troca subiu a versão. [proposta]
+- **Efeitos:** não mudam: o comentário continua uma escrita pública (`publicWrites`), passa pela aprovação de `workflows.security.require_approval` e leva a marca escondida da chave de efeito.
+
 ### Exemplo (ilustrativo) [proposta]
 
 ```yaml
@@ -129,7 +137,7 @@ A definição vira uma máquina XState por um compilador do núcleo. O compilado
 - Um texto que é uma referência só mantém o tipo do valor (um número continua número); com texto em volta, a referência tem de ser texto, número ou booleano.
 - O validador confere a sintaxe, o nó (existe e chega antes por alguma aresta) e o campo (existe no tipo de saída do passo). Em execução, valor ausente (o nó não rodou nesta execução, ou o campo não veio) falha o passo com `interpolation_unresolved`, nunca vira texto vazio.
 - O runtime guarda, no snapshot da execução (`runtime.outputs`), só a última saída dos nós que algum parâmetro lê, então a retomada depois de uma queda mantém o que o nó seguinte precisa.
-- O `body_from` do `comment` continua valendo; `body: '${nodes.<nó>.summary}'` é o jeito novo de dizer o mesmo.
+- O `body_from` do `comment` continua aceito, mas é **obsoleto** desde o P10e; `body: '${nodes.<nó>.summary}'` é o jeito de dizer o mesmo (seção 4, "O passo `comment`").
 
 A mesma validação roda em quatro lugares: na subida do daemon, na API (`validar`), na instalação de pacote e na ativação. Uma definição inválida nunca entra no registro, e uma peça nunca descobre no meio do caminho que a definição era ruim.
 
@@ -155,6 +163,17 @@ A mesma validação roda em quatro lugares: na subida do daemon, na API (`valida
   - **Orçamento por período:** ao chegar ao teto, o vínculo pausa e gera um evento, com aviso no chat.
   - **Concorrência:** quantas execuções do mesmo vínculo rodam ao mesmo tempo (`concurrency`, padrão 1), e o que fazer com o gatilho que chega com outra em curso (`queue`, `skip` ou `replace`).
 - **Q4 continua aberta:** automação contínua numa assinatura (docs/13). O desenho deixa o caminho pronto, e a escolha entre conta de assinatura e chave de API para vínculos com gatilho segue a decisão da Q4, quando vier.
+
+### O evento `workflow.library.changed` (P10e) [proposta]
+
+- **Quando sai:** a cada mudança real da biblioteca, de dentro da própria `WorkflowLibrary`, então toda porta é coberta (API, CLI, TUI, instalação de pacote e a subida do daemon). Os valores de `change` são:
+  - `installed`: uma versão que não existia (reinstalar o mesmo conteúdo não gera evento);
+  - `activated`: a versão passou a ser a ativa (ativar a que já é ativa não gera);
+  - `deactivated`: a versão ativa foi desativada;
+  - `removed`: a versão saiu da biblioteca.
+- **O que leva:** `workflowId`, `version`, `change`, `source` (`builtin`, `user` ou `package`) e `packageId` (ou `null`). O evento é uma situação, na regra "o que muda vira evento": ele não carrega a definição, quem quer o texto pergunta à API.
+- **Quem lê:** hooks e plugins, como qualquer evento tipado, e a aba Workflows da TUI. A aba recarrega a lista sozinha, sem mexer no editor aberto: se o YAML em edição é de um workflow que mudou em outro lugar, a aba avisa na tela e o texto fica como está. O que a própria aba acabou de fazer não conta como mudança de fora (janela de 5 s por `id@versão`). [proposta]
+- **A chave:** `ui.workflowsTab.onLibraryChange` (`reload`, `notify` ou `off`; padrão `reload`) escolhe o que a aba faz com o evento.
 
 ## 8. Gatilhos novos [proposta]
 

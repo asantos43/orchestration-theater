@@ -191,6 +191,7 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.timeout` | `10m` | P15 | N308 |
 | `collab.ask_director.on_timeout` | `blocked`, `continue` | P15 | N308 |
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
+| `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | [proposta] |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
@@ -206,6 +207,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P13: `note.posted` e `collab.limit_reached`.
 - P14: `supervision.signal`, `supervision.warning`, `supervision.redirect`, `supervision.broadcast`, `supervision.status_requested` e `supervision.limit_reached`.
 - P15: `actor.question` e `actor.answer`; o prazo vencido gera `actor.question_timeout`.
+- P10e: `workflow.library.changed` (versão instalada, ativada, desativada ou removida).
 
 ## Detalhe dos passos
 
@@ -690,6 +692,35 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
 - **Decisões do dono (2026-11-28, por múltipla escolha):**
   - as 9 escolhas [proposta] acima foram aceitas ("Aceitar todas");
   - o evento da biblioteca, para a aba se atualizar sozinha, e a troca do `body_from` pela interpolação (aceita no P10c) vão num passo pequeno depois do P10d, o **P10e**.
+
+**Como ficou (P10e)** (2026-11-28; [V] com tsc, eslint e prettier nos arquivos tocados e os testes locais de `protocol`, `daemon`, `workflows` e `tui`, só com o `fake-agent`, o relógio falso e o daemon em memória; sem rede, sem cliente real e sem credencial; a linha do P10e na tabela **não** foi mexida):
+- **O evento `workflow.library.changed`** [V] (`protocol/src/workflow-library-events.ts`, registrado em `events.ts`): payload estrito `{workflowId, version, change, source, packageId}`, com `change` em `installed`, `activated`, `deactivated` ou `removed`.
+  - Sai de dentro da `WorkflowLibrary` (`#announce`, pelo `SituationSink`), então cobre a API, a CLI, a TUI, a instalação de pacote e as instalações da subida (o `play` e os três prontos). A composição (`compose.ts`) e o `daemon.ts` passam o `situations`.
+  - Só sai numa mudança de verdade: instalar uma versão que ainda não existia, ativar uma que não era a ativa, desativar a que era, remover. Repetir o mesmo comando não gera evento, e a escrita do evento nunca derruba a mudança (o `record` não lança).
+  - Contagens: o catálogo do protocolo foi de 185 para 186 tipos, e o do daemon de 187 para 188 (os dois testes de registro foram atualizados).
+- **A aba Workflows recarrega sozinha** [V] (`tui/src/tabs/workflows/{model,workflows-tab}.ts(x)`): ao receber o evento, a aba recarrega a lista (com atraso de 30 ms, para juntar uma rajada), no mesmo molde da aba de Plugins.
+  - **O editor aberto nunca é tocado.** Se o evento é do mesmo workflow que está no editor, a aba mostra um aviso fixo (campo próprio do editor, que as teclas não apagam): "mudou em outro lugar" e, se a versão de onde o texto saiu foi removida, "a versão de origem foi removida". O texto, o cursor e o que foi digitado ficam como estavam; gravar continua valendo o veredito do daemon.
+  - **O que a própria aba fez não conta como mudança de fora** [proposta]: uma janela de 5 s por `id@versão` (`OwnChanges`) marcada ao ativar, desativar ou gravar. Uma janela de tempo, e não uma contagem, porque gravar e ativar emitem dois eventos e a ordem em que chegam à aba não é fixa.
+  - Em `notify`, uma mudança de fora com o editor fechado mostra uma mensagem com o workflow e a mudança ("a biblioteca mudou, tecle R"), em `en` e `pt-BR`. Em `reload` não há mensagem: a lista só se atualiza.
+- **A chave `ui.workflowsTab.onLibraryChange`** [V, nome e padrão [proposta]] (`protocol/src/ui-config.ts`, `tui/src/settings.ts`, a linha nova da tabela da arquitetura): `reload` (padrão: recarrega a lista sozinha, só para o que veio de fora), `notify` (só avisa, "a biblioteca mudou, tecle R") ou `off` (ignora; o `R` e os comandos da própria aba continuam).
+- **`body_from` trocado pela interpolação nos três workflows prontos** [V] (`definitions/{github-issues,pr-review,ci-fix}.yaml` e o espelho `ready-yaml.ts`): o `comment` agora diz `body: '${nodes.work.summary}'` (`review` no `pr-review`, `fix` no `ci-fix`). O validador aceita as três definições sem erro nem aviso, e o texto do comentário é o mesmo que o `body_from` dava.
+  - **`body_from` continua aceito** [V]: a descrição do tipo de passo `comment` (`workflows/src/step-types.ts`), o comentário do código (`steps/codehost/write.ts`) e o docs/24 o chamam de **obsoleto**; `body` ganha quando os dois vêm. Removê-lo é [proposta].
+  - **A versão subiu de 1.0.0 para 1.0.1** [V]: mudar o conteúdo sob a mesma versão é recusado na subida (`Conflict`, a mesma versão exige o mesmo hash). Num perfil que já tem a 1.0.0, a 1.0.1 entra **inativa** e a 1.0.0 continua ativa (`install` só ativa quando o workflow ainda não tem versão ativa); quem ativa é o Produtor, pela aba ou por `ot flow activate`. Um teste cobre esse caminho. Num perfil novo a 1.0.1 nasce ativa. [proposta]
+- **Testes** [V]:
+  - `protocol`: 28 testes nos quatro arquivos tocados (o esquema estrito do evento, o registro, `ui-config`);
+  - `daemon`: 7 testes novos em `library.test.ts` (a instalação com a ativação que veio junto; a mesma versão de novo, que não emite; a ativação dita uma vez só; a desativação da versão ativa; a remoção com a origem e o pacote; a chamada recusada, que não emite; o ajuste ao esquema do protocolo), 1 na rota (`workflows.test.ts`: gravar, ativar e desativar geram o evento) e as contagens de `registries.test.ts` e `config.test.ts`;
+  - `tui`: `model.test.ts` (o leitor do payload, `OwnChanges`, `elsewhereOf`), 8 testes novos de componente em `workflows-tab.test.tsx` (recarrega sem tocar no editor, aviso de mudança de fora, versão de origem removida, o que a aba fez não avisa, os três modos da chave) e 1 de integração, `workflows-tab.integration.test.tsx`, contra um **daemon de verdade**: uma ativação feita pela API aparece na lista **sem o `R`**;
+  - `ready-workflows.test.ts` (23): as três definições sem `body_from`, a referência de um nó que não existe é recusada, o caminho de atualização da 1.0.0 para a 1.0.1; `run-play.test.ts`: o comentário de `body: '${nodes.work.summary}'` é igual ao de `body_from: work`, e `body` ganha; o e2e dos prontos (`ready-workflows.e2e.test.ts`), que roda as três definições novas no runtime de verdade, passou sem mudar.
+- **[N] Não confirmado:** o aviso e as notificações na tela do **terminal real do dono**, só no componente e na integração (a F7 e os modos da chave não foram vistos num `tmux` nem no `@microsoft/tui-test` neste passo); a atualização de um perfil real com a 1.0.0 ativa (só o caminho no teste, com a biblioteca em memória).
+- **[proposta] (a decidir pelo dono):**
+  1. O nome e os modos da chave `ui.workflowsTab.onLibraryChange` (`reload`, `notify`, `off`; padrão `reload`).
+  2. A janela de 5 s para separar o que a aba fez do que veio de fora.
+  3. Subir os prontos para a 1.0.1. E, num perfil que já tem a 1.0.0 ativa, a 1.0.1 entrar inativa e esperar o Produtor, ou o daemon ativá-la sozinho na subida quando a versão ativa é `builtin` e nunca foi mexida (hoje, a primeira)?
+  4. Manter o `body_from` aceito mas obsoleto, ou removê-lo numa 2.0 do motor; e se o validador deve **avisar** quando ele aparecer (hoje não avisa).
+  5. O aviso do editor vale para qualquer mudança do mesmo `workflowId`, e não só da versão aberta.
+  6. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
+- **Fica de fora:** o `R` continua valendo nos três modos; a remoção do `body_from` e o aviso do validador (perguntas 4 acima); a ativação automática da versão nova dos prontos (pergunta 3).
+- **Para a arquitetura:** só a linha nova `ui.workflowsTab.onLibraryChange` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
 
 ### P12. Workflows prontos (N293)
 

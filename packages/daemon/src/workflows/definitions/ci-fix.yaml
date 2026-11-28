@@ -11,7 +11,7 @@
 # - The tries are bounded by the ledger of the trigger (one run per failed head) and by the budget
 #   of the binding, not by a loop of the definition.
 id: ci-fix
-version: 1.0.0
+version: 1.0.1
 engine: '>=1 <2'
 description: 'A pull request whose CI failed gets the log read, a fix on a branch and a pull request.'
 inputs:
@@ -32,7 +32,7 @@ nodes:
       from: ci_log
       instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it.'
       timeout: 4h
-  reply: { step: comment, params: { target: pr, body_from: fix } }
+  reply: { step: comment, params: { target: pr, body: '${nodes.fix.summary}' } }
 edges:
   - log -> ask when output.failed
   - log -> done

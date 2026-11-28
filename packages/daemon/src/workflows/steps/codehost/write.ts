@@ -43,8 +43,10 @@ function targetOf(ctx: StepContext): 'issue' | 'pr' {
  * - With `workflows.codehost.comment_marker: on` (default) the body ends with a hidden marker
  *   (`<!-- otheater-effect: <key> -->`), which is what the verifier looks for after a crash (see
  *   `verifyComment` and `CommentFinder`).
- * - The body is a literal text: params are not interpolated yet. `params.body_from` names a `run_play`
- *   node of the run (P12): the body is the summary that node left on the blackboard of the run.
+ * - `params.body` may read an earlier node (`${nodes.<node>.summary}`, P10c): the runtime has
+ *   resolved it before the step runs, so here it is already a text. `params.body_from` (P12) is
+ *   OBSOLETE (P10e) but still accepted: it names a `run_play` node of the run, and the body is the
+ *   summary that node left on the blackboard of the run (the same text the new form gives).
  */
 export const commentStep: StepRunner = {
   type: 'comment',

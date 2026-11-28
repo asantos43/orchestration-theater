@@ -35,14 +35,38 @@ describe.each(FILES)('the ready workflow $id', ({ id, file, text }) => {
     expect(result.ok).toBe(true);
   });
 
-  it('is named by its file, at 1.0.0', () => {
+  it('is named by its file, at 1.0.1', () => {
     const parsed = parseWorkflowYaml(text);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const result = validateWorkflow(parsed.value);
     expect(result.ok).toBe(true);
     expect(result.ok ? result.workflow.id : '').toBe(id);
-    expect(result.ok ? result.workflow.version : '').toBe('1.0.0');
+    expect(result.ok ? result.workflow.version : '').toBe('1.0.1');
+  });
+
+  it('writes the comment as ${nodes.<node>.summary}, not with the obsolete body_from (P10e)', () => {
+    expect(text).not.toMatch(/^\s*[^#\n]*body_from:/m);
+    const parsed = parseWorkflowYaml(text);
+    if (!parsed.ok) throw new Error('does not parse');
+    const nodes = (parsed.value as { nodes: Record<string, { step: string; params?: object }> })
+      .nodes;
+    const comment = Object.values(nodes).find((node) => node.step === 'comment');
+    const playId = Object.entries(nodes).find(([, node]) => node.step === 'run_play')?.[0] ?? '';
+    expect(playId).not.toBe('');
+    expect(comment?.params).toMatchObject({ body: `\${nodes.${playId}.summary}` });
+    // The validator reads the reference: a node that is not there would be an interpolation_ref.
+    const result = validateWorkflowYaml(text);
+    expect(result.stage === 'definition' && result.errors).toEqual([]);
+  });
+
+  it('is refused when the reference of the comment names a node that is not there', () => {
+    const parsed = parseWorkflowYaml(
+      text.replace(/body: '\$\{nodes\.\w+\.summary\}'/, "body: '${nodes.nope.summary}'"),
+    );
+    if (!parsed.ok) throw new Error('does not parse');
+    const result = validateWorkflow(parsed.value);
+    expect(result.ok).toBe(false);
   });
 
   it('is refused when its approval is taken out (the public write needs one)', () => {
@@ -85,9 +109,31 @@ describe('installReadyWorkflows', () => {
     expect(await installReadyWorkflows(library)).toEqual(['github-issues', 'pr-review', 'ci-fix']);
     for (const { id } of READY_WORKFLOWS) {
       const record = await library.active(id);
-      expect(record).toMatchObject({ workflowId: id, version: '1.0.0', source: 'builtin' });
+      expect(record).toMatchObject({ workflowId: id, version: '1.0.1', source: 'builtin' });
       expect(record?.state).toBe('active');
     }
+  });
+
+  it('over a data dir that has the 1.0.0 (body_from): 1.0.1 comes in inactive and 1.0.0 stays active (P10e)', async () => {
+    const library = libraryOf();
+    const old = parseWorkflowYaml(
+      GITHUB_ISSUES_YAML.replace('version: 1.0.1', 'version: 1.0.0').replace(
+        /body: '\$\{nodes\.work\.summary\}'/,
+        'body_from: work',
+      ),
+    );
+    if (!old.ok) throw new Error('does not parse');
+    await library.install(old.value, { source: 'builtin' });
+    await installReadyWorkflows(library);
+    expect((await library.active('github-issues'))?.version).toBe('1.0.0');
+    const versions = await library.list({ workflowId: 'github-issues' });
+    expect(versions.map((record) => [record.version, record.state]).sort()).toEqual([
+      ['1.0.0', 'active'],
+      ['1.0.1', 'inactive'],
+    ]);
+    // The Producer activates the new one: the comment is the interpolated form from then on.
+    await library.activate('github-issues', '1.0.1');
+    expect((await library.active('github-issues'))?.version).toBe('1.0.1');
   });
 
   it('is idempotent: every start-up repeats it with no error and no second version', async () => {

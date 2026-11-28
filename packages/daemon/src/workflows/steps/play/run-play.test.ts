@@ -401,6 +401,58 @@ describe('comment body_from', () => {
   });
 });
 
+describe('comment body: ${nodes.<node>.summary} replaces body_from (P10e)', () => {
+  /** approval -> run_play -> comment, with the comment written the way `replyParams` says. */
+  function replyFlow(replyParams: Record<string, unknown>): Definition {
+    return define(
+      {
+        ask: { step: 'approval', params: { prompt: 'Open a play?' } },
+        work: { step: 'run_play', params: { from: 'issue' } },
+        reply: { step: 'comment', params: { target: 'issue', ...replyParams } },
+      },
+      [
+        'ask -> work when output.approved',
+        'ask -> cancelled',
+        'work -> reply when output.delivered',
+        'work -> done',
+        'reply -> done',
+      ],
+      'reply-flow',
+    );
+  }
+
+  /** The text of the comment one run of the flow leaves on the issue. */
+  async function commentOf(replyParams: Record<string, unknown>): Promise<string | undefined> {
+    const rig = makeRig();
+    rig.port.autoFinish = deliveredOutcome({ summary: 'Reviewed: one test is missing.' });
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    expect(await startRun(rig, runtime, replyFlow(replyParams), { issue: issue.number })).toBe(
+      true,
+    );
+    await answer(rig, 'Allow');
+    await runtime.idle();
+    expect((await playOf(rig.world)).state).toBe('done');
+    const comments = rig.tracker.comments(issue.number);
+    expect(comments).toHaveLength(1);
+    return comments[0]?.body;
+  }
+
+  it('leaves the same text on the issue as the obsolete body_from did', async () => {
+    const before = await commentOf({ body_from: 'work' });
+    const after = await commentOf({ body: '${nodes.work.summary}' });
+    expect(after).toBeDefined();
+    expect(after).toContain('Reviewed: one test is missing.');
+    expect(after).toBe(before);
+  });
+
+  it('body_from is still accepted (only obsolete), and body wins when both are set', async () => {
+    const text = await commentOf({ body_from: 'work', body: 'Literal text.' });
+    expect(text).toContain('Literal text.');
+    expect(text).not.toContain('Reviewed');
+  });
+});
+
 describe('run_play: cancelling the run cancels the play it opened', () => {
   async function waitingForPlay(rig: Rig, runtime: WorkflowRuntime): Promise<void> {
     const issue = rig.tracker.seedIssue({ title: 'T' });
