@@ -194,7 +194,7 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.on_timeout` | `blocked`, `continue` | P15 | N308 |
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
 | `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | dono, 2026-11-28 |
-| `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos [proposta]) |
+| `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos também, na mesma data) |
 | `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão: dono, 2026-11-28) |
 | `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos: dono, 2026-11-28) |
 | `workflows.codehost.pr_branch_max_attempts` | `3` (inteiro de 1 a 20) | P10f-b | dono, 2026-11-28 (nome e padrão [proposta]) |
@@ -216,7 +216,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P15: `actor.question` e `actor.answer`; o prazo vencido gera `actor.question_timeout`.
 - P10f-a: `workflow.agent.output_invalid` (nó, papel, tentativa, motivos e se foi perguntado de novo ou falhou).
 - P10f-b: `delivery.held` (a entrega parou antes do push: branch, base, cabeça e quantos arquivos mudaram), `workflow.push.completed` (nó, alvo, peça, branch, sha, PR e a tentativa) e `workflow.push.refused` (o motivo: `nothing_held`, `pr_not_open`, `pr_moved`, `pr_head_elsewhere`, `attempts_exhausted` ou `push_unsupported`).
-- P10e: `workflow.library.changed` (versão instalada, ativada, desativada, removida ou, na subida, `replaced`); a situação "o `builtin` não foi trocado" sai como `daemon.notice` (`builtin_workflow_not_replaced`, [proposta]).
+- P10e: `workflow.library.changed` (versão instalada, ativada, desativada, removida ou, na subida, `replaced`); a situação "o `builtin` não foi trocado" sai como `daemon.notice` (`builtin_workflow_not_replaced`, nome aprovado pelo dono em 2026-11-28).
 
 ## Detalhe dos passos
 
@@ -717,7 +717,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - **O `body_from` saiu agora** (não há release, então sem compatibilidade): foi tirado do tipo `comment` (`workflows/src/step-types.ts`), do `steps/codehost/write.ts` e do que o `run-play.ts` fazia para servi-lo (o `run-play.ts` segue escrevendo o resumo no quadro-negro da execução; só o `comment` deixou de lê-lo). Uma definição com `body_from` é recusada pelo validador com o erro normal de parâmetro desconhecido (teste em `run-play.test.ts` e em `ready-workflows.test.ts`). Os testes "`body` ganha de `body_from`" e "o mesmo texto que o `body_from`" saíram; o de `${nodes.work.summary}` ficou. As menções saíram do docs/24, 26 e 27.
   - **Os três prontos voltaram à 1.0.0** (`github-issues`, `pr-review`, `ci-fix`, nos `.yaml`, em `ready-yaml.ts`, nos testes e no docs/27), com o `comment` em `body: '${nodes.<nó>.summary}'`. O teste do caminho 1.0.0 para 1.0.1 saiu.
   - **O daemon troca um `builtin` na subida** (`WorkflowLibrary.installBuiltin`, usado por `installReadyWorkflows` e `installBuiltinPlay`): o mesmo `id@versão` como `builtin` com outro hash é trocado pelo conteúdo novo, numa transação do store (sem mudar a porta nem o contrato do store), mantendo o estado, desde que nenhuma execução viva tenha nascido nele. Com execução viva, ou com `keep`, não troca, a subida segue, e a situação vai ao log e ao evento `daemon.notice` (`kind: builtin_workflow_not_replaced`, [proposta] o nome). `user` e `package` continuam imutáveis, com o `Conflict` de sempre.
-  - **A chave `workflows.builtin.on_change`** [V] (`daemon/src/config.ts`, `daemon/src/workflows/config.ts`): `replace` (padrão) ou `keep`; linha na tabela de chaves acima e na da arquitetura. O nome e os modos são [proposta].
+  - **A chave `workflows.builtin.on_change`** [V] (`daemon/src/config.ts`, `daemon/src/workflows/config.ts`): `replace` (padrão) ou `keep`; linha na tabela de chaves acima e na da arquitetura. O nome e os modos foram aprovados pelo dono (abaixo).
 - **Testes** [V]:
   - `protocol`: o esquema estrito do evento com `replaced`, o novo `kind` do `daemon.notice`, o registro e `ui-config`;
   - `daemon`: `library.test.ts` (o `installBuiltin`: instala, mesmo conteúdo não faz nada, troca quando o hash muda e emite `replaced`, mantém o estado inativo, não mexe nas outras versões, não troca com execução viva, não troca com `keep`, `user` e `package` seguem com `Conflict`, documento inválido, ajuste ao esquema do protocolo), `compose.test.ts` (o `installBuiltinPlay` troca e respeita o `keep`), `config.test.ts` (a chave), `ready-workflows.test.ts` (as três definições sem `body_from` e a recusa dele; a troca na subida), `run-play.test.ts` (o comentário de `${nodes.work.summary}`, o `comment_body_missing` e a recusa do `body_from`), e as contagens de `registries.test.ts`;
@@ -726,6 +726,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
 - **[proposta] (a decidir pelo dono):**
   1. O nome do `kind` `builtin_workflow_not_replaced` do `daemon.notice`, e os nomes da chave `workflows.builtin.on_change` e dos seus modos.
   2. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
+- **Decisões do dono, 2026-11-28 (terceira rodada)** [V]: as duas escolhas [proposta] acima foram aceitas ("Todas acima"), por múltipla escolha, igual à recomendação.
 - **Fica de fora:** o `R` continua valendo nos três modos; o validador não **avisa** do `body_from`, porque ele agora é só um parâmetro desconhecido.
 - **Para a arquitetura:** as linhas `ui.workflowsTab.onLibraryChange` e `workflows.builtin.on_change` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
 
