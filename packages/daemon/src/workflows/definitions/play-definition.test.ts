@@ -124,18 +124,12 @@ describe('play.yaml against the transitions of the stage reducers', () => {
   const DEFINITION_ONLY = ['EXECUTING -> PLANNING'];
 
   /**
-   * [proposta] What the machine does and the definition leaves out: the restarts of the plan from
-   * the critique and from the decision, the base that moved (DELIVERING -> SCRIPTING), the demands
-   * all kept from a previous script (REVIEWING_SCRIPT -> INTEGRATING) and the planning that could
-   * not submit. They need outputs the step types do not have yet.
+   * [proposta] What the reducers do and the definition leaves out. Empty since P10d: the restarts of
+   * the plan from the critique and from the decision, the base that moved (DELIVERING -> SCRIPTING),
+   * the demands all kept (REVIEWING_SCRIPT -> INTEGRATING) and the planning that could not submit
+   * (PLANNING -> AWAITING_PRODUCER) are edges, each with an output the step types have now.
    */
-  const MACHINE_ONLY = [
-    'CRITIQUING -> PLANNING',
-    'DECIDING -> PLANNING',
-    'DELIVERING -> SCRIPTING',
-    'PLANNING -> AWAITING_PRODUCER',
-    'REVIEWING_SCRIPT -> INTEGRATING',
-  ];
+  const MACHINE_ONLY: string[] = [];
 
   // The Producer's menu (AWAITING_PRODUCER) is a set of events of the machine, not of static targets.
   const sorted = (items: string[]): string[] => [...new Set(items)].sort();
