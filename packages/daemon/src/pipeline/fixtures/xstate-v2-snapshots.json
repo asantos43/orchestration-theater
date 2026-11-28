@@ -65,10 +65,7 @@
       "limitBonus": {},
       "criticWaived": false,
       "criticRejected": false,
-      "demandIds": [
-        "d1",
-        "d2"
-      ],
+      "demandIds": ["d1", "d2"],
       "approvedDemands": [],
       "deadlines": {},
       "openJudgments": [
@@ -167,14 +164,8 @@
       "limitBonus": {},
       "criticWaived": false,
       "criticRejected": true,
-      "demandIds": [
-        "d1",
-        "d2"
-      ],
-      "approvedDemands": [
-        "d1",
-        "d2"
-      ],
+      "demandIds": ["d1", "d2"],
+      "approvedDemands": ["d1", "d2"],
       "deadlines": {},
       "openJudgments": [],
       "feedback": "weak",
@@ -212,14 +203,8 @@
       "limitBonus": {},
       "criticWaived": false,
       "criticRejected": false,
-      "demandIds": [
-        "d1",
-        "d2"
-      ],
-      "approvedDemands": [
-        "d1",
-        "d2"
-      ],
+      "demandIds": ["d1", "d2"],
+      "approvedDemands": ["d1", "d2"],
       "deadlines": {},
       "openJudgments": [],
       "feedback": null,
