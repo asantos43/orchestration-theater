@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 export * from './field-types.js';
+export * from './agent-output.js';
 export * from './condition.js';
 export * from './definition.js';
 export * from './step-types.js';

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { compareVersions, type WorkflowDefinition } from './definition.js';
+import { BUILTIN_STEP_TYPES } from './step-types.js';
 import {
   engineInRange,
   formatPath,
@@ -112,6 +113,10 @@ describe('validateWorkflow: one failure per code', () => {
     [
       'unknown_role',
       (d) => ({ ...d, nodes: { ...d.nodes, read: { step: 'plan', role: 'wizard' } } }),
+    ],
+    [
+      'role_required',
+      (d) => ({ ...d, nodes: { ...d.nodes, read: { step: 'agent', params: { prompt: 'x' } } } }),
     ],
     [
       'role_not_allowed',
@@ -482,5 +487,120 @@ describe('the helpers', () => {
     expect(formatPath(['edges', 3, 'when'])).toBe('edges[3].when');
     expect(formatPath(['nodes', 'a', 'params'])).toBe('nodes.a.params');
     expect(formatPath([])).toBe('');
+  });
+});
+
+describe('validateWorkflow: the agent step (P10f-a, N337)', () => {
+  function withAgent(node: Record<string, unknown>, edge = 'think -> done'): WorkflowDefinition {
+    return {
+      id: 'agent-flow',
+      version: '1.0.0',
+      engine: '>=1 <2',
+      nodes: { think: node as WorkflowDefinition['nodes'][string] },
+      edges: [edge],
+    };
+  }
+  const schema = {
+    decision: { enum: ['fix', 'ask_info'] },
+    question: 'string',
+    tags: { list: 'string' },
+  };
+
+  it('accepts a role of the registry, a prompt and a schema, and resolves the role', () => {
+    const result = validateWorkflow(
+      withAgent({ step: 'agent', role: 'critic', params: { prompt: 'Review it', output: schema } }),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.ok && result.workflow.nodes.think?.role).toBe('critic');
+  });
+
+  it('takes the Director and the Executor roles, and refuses one that is not in the registry', () => {
+    for (const role of ['director', 'consultant', 'author', 'reviewer', 'actor']) {
+      expect(codes(withAgent({ step: 'agent', role, params: { prompt: 'x' } }))).toEqual([]);
+    }
+    expect(codes(withAgent({ step: 'agent', role: 'wizard', params: { prompt: 'x' } }))).toEqual([
+      'unknown_role',
+    ]);
+  });
+
+  it('needs the role, the prompt and a well-formed schema', () => {
+    expect(codes(withAgent({ step: 'agent', params: { prompt: 'x' } }))).toEqual(['role_required']);
+    expect(codes(withAgent({ step: 'agent', role: 'critic', params: {} }))).toEqual(['params']);
+    for (const output of [{ Bad: 'string' }, { a: 'text' }, { summary: 'string' }]) {
+      expect(
+        codes(withAgent({ step: 'agent', role: 'critic', params: { prompt: 'x', output } })),
+      ).toEqual(['params']);
+    }
+  });
+
+  it('types the conditions that leave it by its schema (summary is always there)', () => {
+    const node = { step: 'agent', role: 'director', params: { prompt: 'x', output: schema } };
+    const ok = withAgent(node, 'think -> done when output.decision == "fix"');
+    expect(codes(ok)).toEqual([]);
+    expect(codes(withAgent(node, 'think -> done when output.decision == "later"'))).toContain(
+      'condition_type',
+    );
+    expect(codes(withAgent(node, 'think -> done when output.nope == "fix"'))).toContain(
+      'condition_type',
+    );
+    expect(codes(withAgent(node, 'think -> done when output.summary == "ok"'))).toEqual([]);
+  });
+
+  it('lets a later node read its fields with ${nodes.<node>.<field>}, and refuses one it lacks', () => {
+    const def = (field: string): WorkflowDefinition => ({
+      id: 'agent-flow',
+      version: '1.0.0',
+      engine: '>=1 <2',
+      nodes: {
+        think: { step: 'agent', role: 'director', params: { prompt: 'x', output: schema } },
+        tell: { step: 'notify', params: { message: `\${nodes.think.${field}}` } },
+      },
+      edges: ['think -> tell', 'tell -> done'],
+    });
+    expect(errorsOf(def('question'))).toEqual([]);
+    expect(errorsOf(def('summary'))).toEqual([]);
+    expect(codes(def('nope'))).toEqual(['interpolation_ref']);
+  });
+
+  it('reads the earlier nodes in its own prompt', () => {
+    const def: WorkflowDefinition = {
+      id: 'agent-flow',
+      version: '1.0.0',
+      engine: '>=1 <2',
+      nodes: {
+        read: { step: 'fetch_pr' },
+        review: {
+          step: 'agent',
+          role: 'critic',
+          params: { prompt: 'Review ${nodes.read.title} by ${nodes.read.author}' },
+        },
+      },
+      edges: ['read -> review', 'review -> done'],
+    };
+    expect(errorsOf(def)).toEqual([]);
+    const bad = structuredClone(def);
+    bad.nodes.review = { step: 'agent', role: 'critic', params: { prompt: '${nodes.read.nope}' } };
+    expect(codes(bad)).toEqual(['interpolation_ref']);
+  });
+
+  it('is not a public write: a comment after it still needs an approval', () => {
+    const def: WorkflowDefinition = {
+      id: 'agent-flow',
+      version: '1.0.0',
+      engine: '>=1 <2',
+      nodes: {
+        review: { step: 'agent', role: 'critic', params: { prompt: 'x' } },
+        post: { step: 'comment', params: { target: 'pr', body: '${nodes.review.summary}' } },
+      },
+      edges: ['review -> post', 'post -> done'],
+    };
+    expect(codes(def)).toEqual(['approval_missing']);
+  });
+
+  it('is not a safe point, and says it spends quota', () => {
+    const type = BUILTIN_STEP_TYPES.find((t) => t.id === 'agent');
+    expect(type?.safePoint).toBe(false);
+    expect(type?.effects).toEqual(['agent']);
+    expect(type?.publicWrites({})).toEqual([]);
   });
 });

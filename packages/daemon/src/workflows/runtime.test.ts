@@ -271,6 +271,8 @@ describe('WorkflowRuntime: the generic steps', () => {
         approvalTimeoutMs: 30_000,
         approvalOnTimeout: 'stop',
         callToolTimeoutMs: null,
+        agentTimeoutMs: null,
+        agentOnInvalidOutput: 'fail',
       },
     });
     await startToApproval(world, runtime);
@@ -289,6 +291,8 @@ describe('WorkflowRuntime: the generic steps', () => {
         approvalTimeoutMs: 30_000,
         approvalOnTimeout: 'reject',
         callToolTimeoutMs: null,
+        agentTimeoutMs: null,
+        agentOnInvalidOutput: 'fail',
       },
     });
     await startToApproval(rejecting, second);

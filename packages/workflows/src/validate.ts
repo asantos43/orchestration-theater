@@ -27,6 +27,7 @@ import type { FieldType } from './field-types.js';
 import { checkInterpolationRef, findInterpolations } from './interpolation.js';
 import {
   BUILTIN_STEP_TYPES,
+  outputOfStep,
   PUBLIC_WRITES,
   stepTypeRegistry,
   type PublicWrite,
@@ -43,6 +44,7 @@ export const VALIDATION_CODES = [
   'input_default',
   'unknown_step',
   'unknown_role',
+  'role_required',
   'role_not_allowed',
   'params',
   'unknown_source',
@@ -291,7 +293,11 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
       }
       resolvedRoles.set(id, null);
     } else if (node.role === undefined) {
-      resolvedRoles.set(id, spec.role.default);
+      if (spec.role.default === undefined) {
+        fail(['nodes', id, 'role'], 'role_required', `${node.step} needs a role (role: ...)`);
+      } else {
+        resolvedRoles.set(id, spec.role.default);
+      }
     } else if (!roles.has(node.role)) {
       fail(['nodes', id, 'role'], 'unknown_role', `no role ${node.role}`);
     } else if (!(spec.role.allowed as readonly string[]).includes(node.role)) {
@@ -411,7 +417,7 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
       const spec = specs.get(from);
       if (condition !== undefined && spec !== undefined) {
         for (const problem of checkCondition(condition, {
-          output: spec.output,
+          output: outputOfStep(spec, resolvedParams.get(from)),
           inputs: inputScope,
         })) {
           fail(['edges', index, 'when'], 'condition_type', problem);
@@ -564,7 +570,10 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
       for (const part of found.parsed.parts) {
         if (typeof part === 'string') continue;
         for (const problem of checkInterpolationRef(part, id, {
-          outputOf: (name) => specs.get(name)?.output,
+          outputOf: (name) => {
+            const type = specs.get(name);
+            return type === undefined ? undefined : outputOfStep(type, resolvedParams.get(name));
+          },
           inputs: inputTypes,
           canPrecede: (from, to) => reachableFrom(from).has(to),
         })) {

@@ -131,7 +131,10 @@ import {
 } from './telemetry/retention-config.js';
 import { IdeasConfigSchema } from './ideas/settings.js';
 import { PUBLIC_WRITES } from '@otheater/workflows';
-import { WORKFLOW_APPROVAL_ON_TIMEOUT } from './workflows/runtime-config.js';
+import {
+  WORKFLOW_AGENT_ON_INVALID_OUTPUT,
+  WORKFLOW_APPROVAL_ON_TIMEOUT,
+} from './workflows/runtime-config.js';
 import {
   SSH_PUBLIC_KEY_PATTERN,
   WORKFLOW_PACKAGE_ACTIVATE_MODES,
@@ -2268,6 +2271,11 @@ export const DaemonConfigSchema = z
      *   passes; `reject` gives `approved: false` and lets the edges decide.
      * - `runtime.call_tool.timeout`: the deadline of a `call_tool` that names none; `off` (default)
      *   leaves it to `plugins.call_timeout`.
+     * - `runtime.agent.timeout` (P10f-a): the deadline of an `agent` that names none (default `30m`);
+     *   `off` waits for the agent. At the deadline the step fails with `agent_timeout`.
+     * - `runtime.agent.on_invalid_output` (P10f-a): `retry_once` (default) asks the agent once more,
+     *   telling it what was wrong with an answer outside the schema; `fail` ends the step at once.
+     *   Both write `workflow.agent.output_invalid`.
      * `packages` (P9, N298, D5; `sources`, `signature`, `trusted_keys` and `unsigned` are the plan's,
      * the rest is [proposta]; the keys are described in `workflows/packages/config.ts`):
      * - `packages.sources`: `file`, `git` or a list of both (default both).
@@ -2332,6 +2340,12 @@ export const DaemonConfigSchema = z
               .prefault({}),
             call_tool: z
               .strictObject({ timeout: OffOrDurationSchema.prefault('off') })
+              .prefault({}),
+            agent: z
+              .strictObject({
+                timeout: OffOrDurationSchema.prefault('30m'),
+                on_invalid_output: z.enum(WORKFLOW_AGENT_ON_INVALID_OUTPUT).default('retry_once'),
+              })
               .prefault({}),
           })
           .prefault({}),
