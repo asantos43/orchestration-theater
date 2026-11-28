@@ -207,6 +207,27 @@ describe('the library', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('records workflow.library.changed for a save, an activation and a deactivation (P10e)', async () => {
+    const rig = await makeRig();
+    await rig.call('POST', '/v1/workflows', { definition: definition('1.0.0') });
+    await rig.call('POST', '/v1/workflows', { definition: definition('1.1.0') });
+    // The same content again is no change: nothing is recorded.
+    await rig.call('POST', '/v1/workflows', { definition: definition('1.1.0') });
+    await rig.call('POST', '/v1/workflows/triage/versions/1.1.0/activate');
+    await rig.call('POST', '/v1/workflows/triage/versions/1.1.0/deactivate');
+    const changes = rig.situations.of('workflow.library.changed').map((item) => {
+      const { version, change } = item as { version: string; change: string };
+      return `${version}:${change}`;
+    });
+    expect(changes).toEqual([
+      '1.0.0:installed',
+      '1.0.0:activated',
+      '1.1.0:installed',
+      '1.1.0:activated',
+      '1.1.0:deactivated',
+    ]);
+  });
+
   it('reports running_on_change in the activation', async () => {
     const rig = await makeRig({ yaml: '  running_on_change: migrate_at_safe_point\n' });
     await rig.call('POST', '/v1/workflows', { definition: definition('1.0.0') });

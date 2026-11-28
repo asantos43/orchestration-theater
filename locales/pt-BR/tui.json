@@ -1714,6 +1714,13 @@
       "notActive": "{{id}} {{version}} não é a versão ativa.",
       "opened": "Não foi possível abrir a versão: {{message}}"
     },
+    "libraryChange": {
+      "installed": "gravada",
+      "activated": "ativada",
+      "deactivated": "desativada",
+      "removed": "removida",
+      "notify": "A biblioteca mudou ({{id}} {{version}}: {{change}}). {{reload}} recarrega a lista."
+    },
     "edit": {
       "title": "{{id}} {{version}}",
       "new": "Workflow novo",
@@ -1730,7 +1737,9 @@
       "warnings_one": "1 aviso",
       "warnings_other": "{{count}} avisos",
       "more": "... e mais {{count}}",
-      "approvalNote": "Conferido aqui com as regras do validador; o daemon confere o que está instalado ao gravar."
+      "approvalNote": "Conferido aqui com as regras do validador; o daemon confere o que está instalado ao gravar.",
+      "elsewhere": "Mudou em outro lugar enquanto você edita: {{id}} {{version}} {{change}}. O seu texto não foi mexido; ao gravar, ele é conferido com a biblioteca como está agora.",
+      "originRemoved": "{{id}} {{version}}, a versão que você abriu, foi removida em outro lugar. O seu texto não foi mexido; ao gravar, ele é gravado de novo."
     }
   },
   "accountForm": {

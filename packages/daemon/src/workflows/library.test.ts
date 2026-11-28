@@ -3,6 +3,7 @@ import { Conflict, InvalidInput, NotFound, type JsonObject } from '@otheater/cor
 import { FakeClock, InMemoryStore } from '@otheater/core/testing';
 import { PLAY_WORKFLOW } from '@otheater/workflows';
 import { describe, expect, it } from 'vitest';
+import { SituationLog, type SituationSink } from '../situations.js';
 import { DEFAULT_WORKFLOWS_SETTINGS, type WorkflowsSettings } from './config.js';
 import { WorkflowLibrary, type WorkflowLibraryDeps } from './library.js';
 
@@ -302,5 +303,131 @@ describe('workflows.default and workflows.allowed', () => {
     expect(library.isAllowed('x')).toBe(true);
     settings = { ...settings, allowed: ['play'] };
     expect(library.isAllowed('x')).toBe(false);
+  });
+});
+
+describe('workflow.library.changed (P10e)', () => {
+  /** A sink that keeps what the library records, in order. */
+  function sinkOf(): { sink: SituationSink; told: { type: string; payload: unknown }[] } {
+    const told: { type: string; payload: unknown }[] = [];
+    const sink: SituationSink = {
+      record: (type, payload) => {
+        told.push({ type, payload });
+      },
+    };
+    return { sink, told };
+  }
+  const changes = (told: { payload: unknown }[]): string[] =>
+    told.map((e) => {
+      const p = e.payload as { workflowId: string; version: string; change: string };
+      return `${p.change} ${p.workflowId}@${p.version}`;
+    });
+
+  it('tells a version that was installed, and the activation that came with it', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0'), { source: 'user' });
+    expect(changes(told)).toEqual(['installed play@1.0.0', 'activated play@1.0.0']);
+    expect(told[0]).toEqual({
+      type: 'workflow.library.changed',
+      payload: {
+        workflowId: 'play',
+        version: '1.0.0',
+        change: 'installed',
+        source: 'user',
+        packageId: null,
+      },
+    });
+  });
+
+  it('says nothing for the same version again, and only "installed" for a version only saved', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0'), { source: 'builtin' });
+    told.length = 0;
+    await library.install(play('1.0.0'), { source: 'builtin' });
+    expect(told).toEqual([]);
+    await library.install(play('1.1.0'), { source: 'user' });
+    expect(changes(told)).toEqual(['installed play@1.1.0']);
+  });
+
+  it('tells an activation, once: activating the active version changes nothing', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0'), { source: 'user' });
+    await library.install(play('1.1.0'), { source: 'user' });
+    told.length = 0;
+    await library.activate('play', '1.1.0');
+    await library.activate('play', '1.1.0');
+    expect(changes(told)).toEqual(['activated play@1.1.0']);
+  });
+
+  it('tells a deactivation of the active version, and says nothing for another version', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0'), { source: 'user' });
+    await library.install(play('1.1.0'), { source: 'user' });
+    told.length = 0;
+    await library.deactivate('play', '1.1.0');
+    expect(told).toEqual([]);
+    await library.deactivate('play', '1.0.0');
+    expect(changes(told)).toEqual(['deactivated play@1.0.0']);
+  });
+
+  it('tells a removal with the source and the package of the version', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0', 'from-pkg'), { source: 'package', packageId: 'acme' });
+    await library.install(play('1.1.0', 'from-pkg'), { source: 'package', packageId: 'acme' });
+    told.length = 0;
+    await library.remove('from-pkg', '1.1.0');
+    expect(told).toEqual([
+      {
+        type: 'workflow.library.changed',
+        payload: {
+          workflowId: 'from-pkg',
+          version: '1.1.0',
+          change: 'removed',
+          source: 'package',
+          packageId: 'acme',
+        },
+      },
+    ]);
+  });
+
+  it('says nothing when the call is refused', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.install(play('1.0.0'), { source: 'user' });
+    told.length = 0;
+    await expect(library.remove('play', '1.0.0')).rejects.toBeInstanceOf(Conflict);
+    await expect(library.activate('play', '9.9.9')).rejects.toBeInstanceOf(NotFound);
+    await expect(
+      library.install({ ...PLAY_WORKFLOW, start: 'x' }, { source: 'user' }),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    expect(told).toEqual([]);
+  });
+
+  it('the events it records fit the schema of the protocol', async () => {
+    const store = newStore();
+    const log = new SituationLog({
+      events: store.events,
+      logger: { error: () => undefined },
+      open: true,
+    });
+    const library = newLibrary(store, DEFAULT_WORKFLOWS_SETTINGS, { situations: log });
+    await library.install(play('1.0.0'), { source: 'user' });
+    await library.deactivate('play', '1.0.0');
+    await library.remove('play', '1.0.0');
+    await log.idle();
+    const written = (await store.events.readFrom(0, 50)).filter(
+      (event) => event.type === 'workflow.library.changed',
+    );
+    expect(written.map((event) => (event.payload as { change: string }).change)).toEqual([
+      'installed',
+      'activated',
+      'deactivated',
+      'removed',
+    ]);
   });
 });

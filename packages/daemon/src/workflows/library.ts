@@ -9,7 +9,7 @@ import {
   type WorkflowDefinitionRecord,
   type WorkflowSource,
 } from '@otheater/core';
-import { WorkflowRefSchema } from '@otheater/protocol';
+import { WorkflowRefSchema, type WorkflowLibraryChange } from '@otheater/protocol';
 import {
   validateWorkflow,
   workflowHash,
@@ -18,6 +18,7 @@ import {
 } from '@otheater/workflows';
 import semver from 'semver';
 import { z } from 'zod';
+import type { SituationSink } from '../situations.js';
 import { type WorkflowsSettings, WORKFLOWS_ALL_INSTALLED } from './config.js';
 
 /**
@@ -53,6 +54,13 @@ export interface WorkflowLibraryDeps {
   /** Called after the active version is turned off (`deactivate`); a failure in it is ignored. [proposta] */
   readonly onDeactivated?:
     ((workflowId: string, version: string) => void | Promise<void>) | undefined;
+  /**
+   * Where `workflow.library.changed` is recorded (P10e, owner's decision of 2026-11-28): one event
+   * for every real change of the library (a version installed, activated, deactivated or removed),
+   * whoever made it. A call that changes nothing (the same version again, an activation of the
+   * active version) records nothing. Absent: no event (a test that does not look at them).
+   */
+  readonly situations?: SituationSink | undefined;
 }
 
 export interface InstallOptions {
@@ -96,6 +104,7 @@ export class WorkflowLibrary {
     const hash = await workflowHash(definition);
     const plain = JSON.parse(JSON.stringify(definition)) as JsonObject;
     const registry = this.#deps.store.workflowDefinitions;
+    const known = await registry.get(result.workflow.id, result.workflow.version);
     const saved = await registry.put({
       workflowId: result.workflow.id,
       version: result.workflow.version,
@@ -104,6 +113,7 @@ export class WorkflowLibrary {
       source: options.source,
       packageId: options.source === 'package' ? (options.packageId ?? null) : null,
     });
+    if (known === undefined) this.#announce(saved, 'installed');
     const hasActive = (await registry.active(saved.workflowId)) !== undefined;
     if (options.activate === true || (options.activate === undefined && !hasActive)) {
       return this.activate(saved.workflowId, saved.version);
@@ -125,7 +135,10 @@ export class WorkflowLibrary {
 
   /** Makes a saved version the one new runs are born in. */
   async activate(workflowId: string, version: string): Promise<WorkflowDefinitionRecord> {
-    const record = await this.#deps.store.workflowDefinitions.activate(workflowId, version);
+    const registry = this.#deps.store.workflowDefinitions;
+    const before = await registry.get(workflowId, version);
+    const record = await registry.activate(workflowId, version);
+    if (before?.state !== 'active') this.#announce(record, 'activated');
     try {
       await this.#deps.onActivated?.(workflowId, version);
     } catch {
@@ -149,6 +162,7 @@ export class WorkflowLibrary {
     }
     const record = await registry.deactivate(workflowId, version);
     if (before.state === 'active') {
+      this.#announce(record, 'deactivated');
       try {
         await this.#deps.onDeactivated?.(workflowId, version);
       } catch {
@@ -179,6 +193,7 @@ export class WorkflowLibrary {
       );
     }
     await registry.remove(workflowId, version);
+    this.#announce(record, 'removed');
   }
 
   /**
@@ -216,6 +231,17 @@ export class WorkflowLibrary {
     if (!this.isAllowed(workflowId)) {
       throw new InvalidInput(`the workflow ${workflowId} is not in workflows.allowed`);
     }
+  }
+
+  /** Records `workflow.library.changed` (never throws and never waits: see `SituationSink`). */
+  #announce(record: WorkflowDefinitionRecord, change: WorkflowLibraryChange): void {
+    this.#deps.situations?.record('workflow.library.changed', {
+      workflowId: record.workflowId,
+      version: record.version,
+      change,
+      source: record.source,
+      packageId: record.packageId,
+    });
   }
 
   async #hasLiveRuns(workflowId: string, version: string): Promise<boolean> {

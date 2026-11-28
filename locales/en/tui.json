@@ -1714,6 +1714,13 @@
       "notActive": "{{id}} {{version}} is not the active version.",
       "opened": "Could not open the version: {{message}}"
     },
+    "libraryChange": {
+      "installed": "saved",
+      "activated": "activated",
+      "deactivated": "turned off",
+      "removed": "removed",
+      "notify": "The library changed ({{id}} {{version}}: {{change}}). {{reload}} reloads the list."
+    },
     "edit": {
       "title": "{{id}} {{version}}",
       "new": "New workflow",
@@ -1730,7 +1737,9 @@
       "warnings_one": "1 warning",
       "warnings_other": "{{count}} warnings",
       "more": "... and {{count}} more",
-      "approvalNote": "Checked here with the rules of the validator; the daemon checks what is installed when it saves."
+      "approvalNote": "Checked here with the rules of the validator; the daemon checks what is installed when it saves.",
+      "elsewhere": "Changed elsewhere while you edit: {{id}} {{version}} {{change}}. Your text was not touched; saving checks it against the library as it is now.",
+      "originRemoved": "{{id}} {{version}}, the version you opened, was removed elsewhere. Your text was not touched; saving writes it again."
     }
   },
   "accountForm": {

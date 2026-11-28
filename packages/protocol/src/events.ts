@@ -129,6 +129,7 @@ import {
   WorkflowTriggerFiredPayloadSchema,
   WorkflowTriggerSkippedPayloadSchema,
 } from './workflow-trigger-events.js';
+import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
 import {
   WorkflowPackageInstalledPayloadSchema,
   WorkflowPackageRemovedPayloadSchema,
@@ -1183,6 +1184,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WorkflowUntrustedTruncatedPayloadSchema,
   }),
+  // The workflow library (docs/24 §7; plan of Phase 11b, P10e).
+  defineEventType({
+    type: 'workflow.library.changed',
+    schemaVersion: 1,
+    payload: WorkflowLibraryChangedPayloadSchema,
+  }),
   defineEventType({
     type: 'workflow.package.installed',
     schemaVersion: 1,
@@ -1366,6 +1373,7 @@ export type WorkflowApprovalRequestedPayload = DaemonEventPayloads['workflow.app
 export type WorkflowApprovalResolvedPayload = DaemonEventPayloads['workflow.approval.resolved'];
 export type WorkflowWriteRefusedPayload = DaemonEventPayloads['workflow.write.refused'];
 export type WorkflowUntrustedTruncatedPayload = DaemonEventPayloads['workflow.untrusted.truncated'];
+export type WorkflowLibraryChangedPayload = DaemonEventPayloads['workflow.library.changed'];
 export type WorkflowPackageInstalledPayload = DaemonEventPayloads['workflow.package.installed'];
 export type WorkflowPackageRemovedPayload = DaemonEventPayloads['workflow.package.removed'];
 export type WorkflowPackageSignatureFailedPayload =

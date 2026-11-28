@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -34,8 +35,10 @@ import {
   cursorPosition,
   definitionYaml,
   editKey,
+  elsewhereOf,
   issueText,
   issuesOfError,
+  libraryChangeOf,
   markedLines,
   newWorkflowYaml,
   nextIssue,
@@ -45,8 +48,10 @@ import {
   sortVersions,
   versionRow,
   workflowIds,
+  OwnChanges,
   type Check,
   type EditorIssue,
+  type Elsewhere,
   type Translate,
 } from './model.js';
 
@@ -86,6 +91,8 @@ interface Edit {
   readonly discard: boolean;
   /** What the daemon refused, for the text it was sent. */
   readonly server: { readonly text: string; readonly issues: readonly EditorIssue[] } | undefined;
+  /** What changed in the library, from elsewhere, for the workflow under edit (P10e); the text is not touched. */
+  readonly elsewhere: Elsewhere | undefined;
 }
 
 /** A question waiting for `y`: the other keys cancel it. */
@@ -106,6 +113,9 @@ const EDIT_COMMANDS: ReadonlySet<string> = new Set(['save', 'saveActivate', 'nex
 
 /** Most issues listed under the text; the others are counted. */
 const MAX_ISSUE_ROWS = 4;
+
+/** The pause (ms) that makes the events of one burst (a package of workflows) count as one reload. */
+const RELOAD_MS = 30;
 
 /** A key that types a character (so it is text in the editor, whatever the registry says). */
 function isPlainKey(combo: string | undefined): boolean {
@@ -160,12 +170,16 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
   const askRef = useRef<Ask | undefined>(undefined);
   const mounted = useRef(true);
   const busy = useRef(false);
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The versions this tab is changing itself, so their events are not taken for a change from elsewhere.
+  const [own] = useState(() => new OwnChanges());
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       capture.current = false;
+      if (reloadTimer.current !== undefined) clearTimeout(reloadTimer.current);
     };
   }, [capture]);
 
@@ -240,6 +254,14 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
     void reloadList();
   }, [reloadList]);
 
+  const reloadSoon = useCallback((): void => {
+    if (reloadTimer.current !== undefined) clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(() => {
+      reloadTimer.current = undefined;
+      void reloadList();
+    }, RELOAD_MS);
+  }, [reloadList]);
+
   // The one key of the configuration the local validator needs. A daemon that does not answer
   // leaves the default of the validator (every public write needs an approval).
   useEffect(() => {
@@ -275,6 +297,48 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
   const list = versions ?? [];
   const selected: ApiWorkflowVersion | undefined = list[Math.min(cursor, list.length - 1)];
 
+  // The library changed somewhere else (P10e): `workflow.library.changed`. What the list does is
+  // `ui.workflowsTab.onLibraryChange`; the editor is never touched, it only warns when the workflow
+  // under edit is the one that changed. The tab's own changes are told apart by `own`.
+  const lastEvent = useRef(
+    stores.events.getState().events.reduce((top, event) => Math.max(top, event.id), 0),
+  );
+  const onEvent = useEffectEvent((type: string, payload: unknown): void => {
+    if (type !== 'workflow.library.changed') return;
+    const change = libraryChangeOf(payload);
+    if (change === undefined || own.has(change.workflowId, change.version)) return;
+    const current = editRef.current;
+    if (current !== undefined) {
+      const textId = checked?.text === current.editor.text ? checked.check.workflow?.id : undefined;
+      const where = elsewhereOf(change, current.origin, textId);
+      if (where !== undefined) setEdit({ ...current, elsewhere: where });
+    }
+    if (config.onLibraryChange === 'reload') {
+      reloadSoon();
+    } else if (config.onLibraryChange === 'notify' && current === undefined) {
+      sayOne(
+        t('workflows.libraryChange.notify', {
+          id: change.workflowId,
+          version: change.version,
+          change: t(`workflows.libraryChange.${change.change}`),
+          reload: keyLabel(keymap, 'workflows.reload') ?? '',
+        }),
+        'warn',
+      );
+    }
+  });
+  useEffect(
+    () =>
+      stores.events.subscribe((state) => {
+        for (const event of state.events) {
+          if (event.id <= lastEvent.current) continue;
+          lastEvent.current = event.id;
+          onEvent(event.type, event.payload);
+        }
+      }),
+    [stores],
+  );
+
   // ---- Commands ----
 
   const run = (job: () => Promise<void>): void => {
@@ -294,7 +358,9 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
 
   const doActivate = (id: string, version: string): void => {
     run(async () => {
+      own.mark(id, version);
       const result = await api.activate(id, version);
+      own.mark(id, version);
       say([
         { tone: 'ok', text: t('workflows.result.activated', { id, version }) },
         { tone: 'dim', text: runningText(result.runningOnChange) },
@@ -305,7 +371,9 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
 
   const doDeactivate = (id: string, version: string): void => {
     run(async () => {
+      own.mark(id, version);
       await api.deactivate(id, version);
+      own.mark(id, version);
       sayOne(t('workflows.result.deactivated', { id, version }), 'ok');
       await reloadList({ id, version });
     });
@@ -330,6 +398,7 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
         savedText: yaml,
         discard: false,
         server: undefined,
+        elsewhere: undefined,
       });
     });
   };
@@ -344,6 +413,7 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
       savedText: '',
       discard: false,
       server: undefined,
+      elsewhere: undefined,
     });
   };
 
@@ -395,8 +465,10 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
     run(async () => {
       const hadActive = activeOf(list, id) !== undefined;
       let result: ApiWorkflowVersion;
+      own.mark(id, version);
       try {
         result = await api.save(body);
+        own.mark(id, version);
       } catch (error) {
         const issues = issuesOfError(error);
         const now = editRef.current;
@@ -424,10 +496,12 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
           savedText: body,
           discard: false,
           server: undefined,
+          elsewhere: undefined,
         });
       }
       if (activate && result.state !== 'active') {
         const done = await api.activate(id, version);
+        own.mark(id, version);
         say([
           { tone: 'ok', text: t('workflows.result.saved', { id, version }) },
           { tone: 'ok', text: t('workflows.result.activated', { id, version }) },
@@ -814,7 +888,27 @@ function WorkflowsTab({ content, options }: TabProps): ReactNode {
       );
     }
 
-    const lower = [...askNodes(), ...messageNodes()];
+    const elsewhereNodes: ReactNode[] =
+      current.elsewhere === undefined
+        ? []
+        : wrapText(
+            t(
+              current.elsewhere.originRemoved
+                ? 'workflows.edit.originRemoved'
+                : 'workflows.edit.elsewhere',
+              {
+                id: current.elsewhere.workflowId,
+                version: current.elsewhere.version,
+                change: t(`workflows.libraryChange.${current.elsewhere.change}`),
+              },
+            ),
+            Math.max(1, width - 1),
+          ).map((piece, index) => (
+            <Text key={`w${String(index)}`} wrap="truncate" {...paint(TOKEN.warn, undefined)}>
+              {fit(` ${piece}`, width)}
+            </Text>
+          ));
+    const lower = [...elsewhereNodes, ...askNodes(), ...messageNodes()];
     const hint = t('workflows.edit.hint', {
       save: keyOf('save'),
       saveActivate: keyOf('saveActivate'),

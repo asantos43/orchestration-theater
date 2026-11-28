@@ -571,6 +571,14 @@ export const UI_WORKFLOWS_TAB_VALIDATE_MODES = ['typing', 'save'] as const;
  * what the daemon answered (`workflows.running_on_change`, N295).
  */
 export const UI_WORKFLOWS_TAB_ACTIVATE_MODES = ['confirm', 'direct'] as const;
+/**
+ * `ui.workflowsTab.onLibraryChange` [proposta] (P10e): what the tab does when the daemon says the
+ * library changed (`workflow.library.changed`: an API call, a package, a rollback). `reload`
+ * (default) reloads the list on its own; `notify` only says "the library changed, press R" and
+ * leaves the list as it is; `off` leaves the list alone. In every mode an open editor keeps its text
+ * and, when the workflow under edit is the one that changed, shows a warning.
+ */
+export const UI_WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES = ['reload', 'notify', 'off'] as const;
 
 /** `ui.workflowsTab` [proposta] (P11 of Phase 11b). */
 export const UiWorkflowsTabConfigSchema = z.strictObject({
@@ -580,6 +588,7 @@ export const UiWorkflowsTabConfigSchema = z.strictObject({
   activate: z.enum(UI_WORKFLOWS_TAB_ACTIVATE_MODES).default('confirm'),
   /** How many spaces the Tab key writes in the editor. */
   indent: z.int().min(1).max(8).default(2),
+  onLibraryChange: z.enum(UI_WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES).default('reload'),
 });
 export type UiWorkflowsTabConfig = z.output<typeof UiWorkflowsTabConfigSchema>;
 

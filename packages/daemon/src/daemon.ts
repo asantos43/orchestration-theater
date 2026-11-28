@@ -974,6 +974,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           pullRequests: composition.triggerPorts.pullRequests,
           collaborators: composition.triggerPorts.collaborators,
           packageEnv: { env: process.env, cwd: process.cwd() },
+          situations: composition.situations,
         });
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a
   // binding names them, and nothing runs before the Producer binds one. P10b: the built-in `play`

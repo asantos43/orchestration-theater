@@ -6,7 +6,12 @@ import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
-import { situationSubject, situationText, writeSituation } from '../situations.js';
+import {
+  situationSubject,
+  situationText,
+  writeSituation,
+  type SituationSink,
+} from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
@@ -72,6 +77,8 @@ export interface ComposeWorkflowsInput {
    * (`scenario.system_message`, kind `workflow_budget`); this is for whoever wants more.
    */
   readonly onBudgetExhausted?: ((warning: BudgetWarning) => void) | undefined;
+  /** Where the library records `workflow.library.changed` (P10e); absent: it records nothing. */
+  readonly situations?: SituationSink | undefined;
   /**
    * What the installer of packages runs `git` and `ssh-keygen` with, and where a relative origin is
    * resolved from. Absent: the daemon composes no installer and the package routes answer 503.
@@ -124,6 +131,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     store,
     settings: input.config,
     validateOptions,
+    situations: input.situations,
     onActivated: async (workflowId, version) => {
       try {
         await runtimeRef.current?.onActivated(workflowId, version);
