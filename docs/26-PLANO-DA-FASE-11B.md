@@ -193,6 +193,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
 | `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | dono, 2026-11-28 |
 | `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos [proposta]) |
+| `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão [proposta]) |
+| `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos [proposta]) |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
@@ -208,6 +210,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P13: `note.posted` e `collab.limit_reached`.
 - P14: `supervision.signal`, `supervision.warning`, `supervision.redirect`, `supervision.broadcast`, `supervision.status_requested` e `supervision.limit_reached`.
 - P15: `actor.question` e `actor.answer`; o prazo vencido gera `actor.question_timeout`.
+- P10f-a: `workflow.agent.output_invalid` (nó, papel, tentativa, motivos e se foi perguntado de novo ou falhou).
 - P10e: `workflow.library.changed` (versão instalada, ativada, desativada, removida ou, na subida, `replaced`); a situação "o `builtin` não foi trocado" sai como `daemon.notice` (`builtin_workflow_not_replaced`, [proposta]).
 
 ## Detalhe dos passos
@@ -720,6 +723,21 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   2. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
 - **Fica de fora:** o `R` continua valendo nos três modos; o validador não **avisa** do `body_from`, porque ele agora é só um parâmetro desconhecido.
 - **Para a arquitetura:** as linhas `ui.workflowsTab.onLibraryChange` e `workflows.builtin.on_change` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
+
+### P10f-a. O passo genérico `agent`, o `pr-review` com o Crítico e a triagem do `github-issues`
+
+**Arquivos:** `workflows/src/{step-types,agent-output,field-types,validate}.ts` (o tipo, o validador e a conferência da saída), `protocol/` (o evento), `daemon/src/workflows/steps/agent/` (o passo, a porta e o adaptador sobre a orquestração), `daemon/src/workflows/{compose,runtime,runtime-config}.ts`, `daemon/src/orchestration/handlers.ts`, `daemon/src/workflows/definitions/{pr-review,github-issues}.yaml` com `ready-yaml.ts`, os testes e os docs 24, 26 e 27.
+
+**Como ficou (P10f-a)** (2026-11-28; [V] com tsc, eslint e prettier nos arquivos tocados e os testes locais, só com o `fake-agent` e fakes em memória; sem rede, sem cliente real e sem credencial; a linha do P10f na tabela **não** foi mexida, porque o P10f-b ainda falta):
+- **O passo `agent`** (decisão N337 do dono, 2026-11-28; os detalhes são [proposta], descritos no docs/24, seção 4) [V]: `role:` no nó, `prompt`, `output` (schema), `timeout`, e os extras `context` (`issue`, `pr` ou `ci_log`) e `number`. A saída é `summary` mais os campos do schema, conferida antes de a execução seguir. O Diretor responde por uma decisão `workflow.agent` (sem peça), pelo `next_action` e `decide`; qualquer outro papel roda como Executor num worktree do repositório, com `submit`. O passo declara o efeito `agent` (abre sessão e gasta cota) e nenhum `push`.
+- **Chaves de configuração** (nomes e modos [proposta]): `workflows.runtime.agent.timeout` (`30m`) e `workflows.runtime.agent.on_invalid_output` (`retry_once`, `fail`). Estão na tabela de chaves acima e na da arquitetura.
+- **Evento** [proposta]: `workflow.agent.output_invalid` (`runId`, `node`, `role`, `attempt`, `problems`, `action: retried | failed`), no catálogo do protocolo, para a resposta fora do schema, que também é erro do passo (`agent_invalid_output`).
+- **`pr-review.yaml`** [V]: `read -> review -> ask -> post`. O `review` é um `agent` com o papel `critic` e `context: pr`; a `ask` mostra o texto da revisão; o `post` comenta a revisão. Não há `run_play`: nada abre peça nem empurra. Com `Deny` a revisão foi feita (e paga), mas nenhum comentário sai. Segue na 1.0.0.
+- **`github-issues.yaml`** [V]: `read -> triage`, com o `triage` sendo um `agent` com o papel `director`, `context: issue` e a saída `decision` (`fix` ou `ask_info`) e `question` (texto; vazio quando `fix`). Com `fix` segue o desenho de antes: `ask` (que mostra o resumo da triagem) `-> work -> reply`. Com `ask_info`, a pergunta passa por uma aprovação própria (`ask_question`, que a mostra), vira um comentário na issue (`post_question`) e a execução termina, sem peça. A aprovação depois do trabalho continua sendo o P10f-b. Segue na 1.0.0.
+- **O `ask_question` é uma segunda aprovação** [proposta]: a regra `approval_missing` do validador pede uma aprovação em todo caminho antes de um `comment`, então a pergunta pública não pode sair sem a sua. A alternativa, desligar a regra para esse caminho, enfraqueceria uma proteção.
+- **Testes** [V]: `steps/agent/agent.test.ts` (17) e `agent-port.test.ts` (12); `handlers-workflow-agent.test.ts` (4); `compose.test.ts` (18, 3 novos); os da pasta `definitions` (59: `ready-workflows.test.ts` 29, o e2e 17 e `play-definition.test.ts` 13). O e2e liga um `FakeAgentRunPort` ao `composeWorkflows` e cobre: a revisão antes da aprovação, o texto do PR como dado no prompt do Crítico, `Deny` e falha do agente sem comentário, a triagem `fix`, a `ask_info` (pergunta aprovada, comentada e sem peça), a pergunta negada e a resposta fora do schema (duas tentativas, `workflow.agent.output_invalid` com `retried` e `failed`, nenhuma aprovação, peça ou comentário). O teste unitário confere que, tirando todas as aprovações, a definição é recusada com `approval_missing`. Um conjunto maior (`flow.test.ts`, `routes/workflows.test.ts`, `simulate.test.ts`, `daemon.test.ts`, `acceptance.test.ts`, a aba Workflows da TUI) deu 87 testes verdes.
+- **O que NÃO foi feito:** o `simulate` com o `fake-agent` (outro agente trabalha em `simulate.ts`), a aprovação depois do trabalho com parada antes do push e o `ci-fix` na mesma branch do PR (P10f-b). Nenhuma rodada real com Claude Code, Codex ou OpenCode: o Diretor e o Crítico são falsos nos testes **[N: o comportamento com um modelo real, e a taxa de respostas fora do schema, não foram medidos]**.
+- **Escolhas [proposta] deste passo, para o dono confirmar:** os nomes das duas chaves e o padrão `retry_once` e `30m`; o nome do evento; os parâmetros `context` e `number`; o `role:` no nível do nó; o tipo de decisão `workflow.agent`; os códigos de falha do passo (`agent_*`); o nó `ask_question`; o campo `question` obrigatório (vazio com `fix`); o resumo da triagem na pergunta da `ask`.
 
 ### P12. Workflows prontos (N293)
 
