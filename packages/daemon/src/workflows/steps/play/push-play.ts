@@ -56,7 +56,11 @@ export function createLatePlayDeliveries(): LatePlayDeliveries {
   };
 }
 
-/** How many events of `workflow.push.completed` the log holds for a `pr_branch` push to this pull request. */
+/**
+ * How many events of `workflow.push.completed` the log holds for a `pr_branch` push to this pull
+ * request of this scenario (the number of a pull request repeats across repositories, and a
+ * scenario has one repository).
+ */
 async function pushesTo(ctx: StepContext, pr: number): Promise<number> {
   const log = ctx.deps.store.events;
   let count = 0;
@@ -64,7 +68,7 @@ async function pushesTo(ctx: StepContext, pr: number): Promise<number> {
   for (;;) {
     const page = await log.readFrom(cursor, 500);
     for (const event of page) {
-      if (event.type !== 'workflow.push.completed') continue;
+      if (event.type !== 'workflow.push.completed' || event.scenarioId !== ctx.scenarioId) continue;
       const payload = event.payload as { target?: unknown; pr?: unknown };
       if (payload.target === 'pr_branch' && payload.pr === pr) count += 1;
     }
@@ -197,6 +201,17 @@ export function createPushPlayStep(deliveries: PlayDeliveries): StepRunner {
           return await refuse(
             'pr_moved',
             `the pull request #${String(number)} is at ${pr.headBranch}@${pr.headSha.slice(0, 12)}, and the play worked on ${held.held.base}@${(held.held.baseSha ?? '?').slice(0, 12)}`,
+            number,
+          );
+        }
+        // The push goes to the branch of that name on the remote of the checkout: it must be the
+        // head of the pull request, or the pull request lives elsewhere (a fork) and the push would
+        // create or move another branch.
+        const remoteHead = await deps.codeHost.remoteRef({ repo, branch: pr.headBranch });
+        if (remoteHead !== pr.headSha) {
+          return await refuse(
+            'pr_head_elsewhere',
+            `the branch ${pr.headBranch} of the remote is at ${(remoteHead ?? 'nothing').slice(0, 12)}, not at the head of the pull request #${String(number)} (${pr.headSha.slice(0, 12)})`,
             number,
           );
         }

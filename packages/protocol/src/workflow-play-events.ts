@@ -76,6 +76,12 @@ export const WORKFLOW_PUSH_REFUSALS = [
   'pr_not_open',
   /** `pr_branch`: the branch of the pull request is not the one the play worked on, or it moved. */
   'pr_moved',
+  /**
+   * `pr_branch`: the branch of that name on the remote of the checkout is not at the head of the
+   * pull request (it comes from a fork, or the remote has no such branch), so a push would create or
+   * move another branch.
+   */
+  'pr_head_elsewhere',
   /** `pr_branch`: the pull request already got `workflows.codehost.pr_branch_max_attempts` pushes. */
   'attempts_exhausted',
   /** `pr_branch`: the code host cannot push to a branch of another name. */

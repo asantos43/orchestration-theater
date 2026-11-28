@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Conflict, type EventEnvelope } from '@otheater/core';
 import { FakeCodeHost, FakeIssueTracker } from '@otheater/core/testing';
+import { buildDaemonEvent } from '@otheater/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   makeRuntime,
@@ -413,6 +414,60 @@ describe('push_play: target pr_branch', () => {
       reason: 'attempts_exhausted',
       pr: pr.number,
     });
+  });
+});
+
+describe('push_play: pr_branch, the remote and the scenario', () => {
+  const HELD = { head: 'b'.repeat(40), base: 'fix-it', changes: '' };
+
+  it('a branch of the remote that is not the head of the pull request is pr_head_elsewhere', async () => {
+    const rig = makeRig();
+    const pr = await seedPullRequest(rig);
+    rig.port.autoFinish = heldOutcome({ held: HELD });
+    hold(rig, 'run-1', heldWork({ base: 'fix-it', baseSha: pr.sha }));
+    // A pull request from a fork: the remote of the checkout has no branch of that name.
+    vi.spyOn(rig.host, 'remoteRef').mockResolvedValue(undefined);
+    const runtime = runtimeOf(rig);
+    await startRun(rig, runtime, flow('pr_branch'), { pr: pr.number });
+    await answer(rig, 'Allow');
+    await runtime.idle();
+    expect(rig.deliveries.pushedTo).toHaveLength(0);
+    expect(await finished(rig.world, 'push')).toMatchObject({
+      outcome: 'failed',
+      reason: 'pr_head_elsewhere',
+    });
+    expect((await events(rig.world, 'workflow.push.refused'))[0]?.payload).toMatchObject({
+      target: 'pr_branch',
+      reason: 'pr_head_elsewhere',
+      pr: pr.number,
+    });
+  });
+
+  it('the cap counts the pushes of this scenario only: the same number elsewhere does not', async () => {
+    const rig = makeRig({ prBranchMaxAttempts: 1 });
+    const pr = await seedPullRequest(rig);
+    await rig.world.store.events.append({
+      ...buildDaemonEvent('workflow.push.completed', {
+        runId: 'other-run',
+        node: 'push',
+        target: 'pr_branch',
+        play: 'other-play',
+        branch: 'fix-it',
+        sha: 'c'.repeat(40),
+        pr: pr.number,
+        attempt: 1,
+      }),
+      scenarioId: 'another-scenario',
+      playId: 'other-run',
+    });
+    rig.port.autoFinish = heldOutcome({ held: HELD });
+    hold(rig, 'run-1', heldWork({ base: 'fix-it', baseSha: pr.sha }));
+    const runtime = runtimeOf(rig);
+    await startRun(rig, runtime, flow('pr_branch'), { pr: pr.number });
+    await answer(rig, 'Allow');
+    await runtime.idle();
+    expect(rig.deliveries.pushedTo).toHaveLength(1);
+    expect(await finished(rig.world, 'push')).toMatchObject({ outcome: 'done' });
   });
 });
 

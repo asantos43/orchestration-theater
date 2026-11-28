@@ -95,7 +95,9 @@ export function createSimulatedHosts(recorder: SimulationRecorder, clock: Clock)
       });
       return Promise.resolve('0'.repeat(40));
     },
-    remoteRef: () => Promise.resolve(undefined),
+    // The branch of a simulated pull request is at its head, so a `pr_branch` push goes through.
+    remoteRef: (target) =>
+      Promise.resolve(target.branch.startsWith('simulated/pr-') ? '2'.repeat(40) : undefined),
     openPullRequest: (options) => {
       const number = SIMULATED_FIRST_PR + pulls;
       pulls += 1;
