@@ -29,7 +29,8 @@ import {
 import { z } from 'zod';
 import { diffWorkflows } from '../../workflows/diff.js';
 import type { WorkflowPackageInstaller } from '../../workflows/packages/index.js';
-import { simulateWorkflow } from '../../workflows/simulate.js';
+import { simulateWorkflow, type SimulateResult } from '../../workflows/simulate.js';
+import { simulateWithFakeAgent } from '../../workflows/simulate-run.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
 import type { CommandRegistrar } from './command.js';
 import type { CommandRouteDeps, ReadRouteDeps, WorkflowRouteServices } from './deps.js';
@@ -43,7 +44,9 @@ import { paginate } from './paging.js';
  * - `validate` always answers 200: an invalid definition is an answer, not a failure of the route;
  *   `save` is the one that refuses (`invalid_input`, with the issues in `details.issues`);
  * - `simulate` is the walk of `simulate.ts` (no step runs, nothing is spent), cut at
- *   `workflows.simulate.max_steps`; `on_limit: fail` answers 200 with `ok: false`;
+ *   `workflows.simulate.max_steps`; `on_limit: fail` answers 200 with `ok: false`. With
+ *   `mode: fake_agent` (P10f-c; default `workflows.simulate.mode`) it runs the engine in a
+ *   throwaway store instead, with a fake agent; a daemon without that store answers 503;
  * - installing a package takes two calls: without `approvedHash` it only previews; with the hash
  *   of the preview it installs, and a package that changed in between is a `conflict`;
  * - a binding without `triggers` takes those of the definition its range reaches (the store does
@@ -322,14 +325,37 @@ export function registerWorkflowCommands(register: CommandRegistrar, deps: Comma
     } else {
       definition = body.definition;
     }
-    const result = simulateWorkflow(definition, {
+    const settings = services.settings();
+    const mode = body.mode ?? settings.simulate.mode;
+    const common = {
       maxSteps,
       onLimit,
       validate: options,
       inputs: body.inputs,
       outputs: body.outputs,
       fail: body.fail,
-    });
+    };
+    let result: SimulateResult;
+    if (mode === 'fake_agent') {
+      // P10f-c: the engine itself, in a store made for this call; the daemon's store is not touched.
+      if (services.simulation === undefined) {
+        throw new ApiFailure(
+          'unavailable',
+          'This daemon has no throwaway store for the fake_agent mode',
+        );
+      }
+      const answers = body.approvals;
+      result = await simulateWithFakeAgent(definition, {
+        ...common,
+        environment: services.simulation.environment,
+        approvals: typeof answers === 'string' ? answers : settings.simulate.approvals,
+        nodeAnswers: typeof answers === 'object' ? answers : undefined,
+        runtime: services.simulation.runtime(),
+        security: services.simulation.security(),
+      });
+    } else {
+      result = simulateWorkflow(definition, common);
+    }
     if (!result.ok) {
       return {
         ok: false,
@@ -340,6 +366,7 @@ export function registerWorkflowCommands(register: CommandRegistrar, deps: Comma
     }
     return {
       ok: true,
+      mode: result.mode,
       workflow: result.workflow,
       status: result.status,
       ended: result.ended,
@@ -347,6 +374,8 @@ export function registerWorkflowCommands(register: CommandRegistrar, deps: Comma
       path: result.path.map((step) => ({ ...step, effects: [...step.effects] })),
       counts: { ...result.counts },
       warnings: result.warnings.map((issue) => issueOf(issue)),
+      ...(result.recorded === undefined ? {} : { recorded: [...result.recorded] }),
+      ...(result.events === undefined ? {} : { events: { ...result.events } }),
     } satisfies SimulateWorkflowResult;
   });
 

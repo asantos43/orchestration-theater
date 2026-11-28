@@ -162,6 +162,7 @@ import { createLogger, type DaemonLogger, type Logger } from './logger.js';
 import { dataPaths, profileDirOf, type DataPaths, type Env, type ProfileNames } from './paths.js';
 import { buildSandboxWiring, type SandboxWiring } from './sandbox-wiring.js';
 import type { CommandRunner } from './service/command-runner.js';
+import type { SimulationEnvironment } from './workflows/simulate-run.js';
 import type { CollaboratorCheck, PullRequestLister } from './workflows/triggers/types.js';
 
 /** The ports the daemon composes. */
@@ -455,6 +456,42 @@ export function openComposedStore(
     clock,
     onFailure === undefined ? hooks : { ...hooks, onFailure },
   );
+}
+
+/**
+ * Where `ot flow simulate` in the `fake_agent` mode (Phase 11b, P10f-c) gets its store: a SQLite
+ * file of its own in a temporary folder, opened with the driver of `store.driver`, never the file
+ * of the daemon. It lives for one simulation: `close()` closes it and removes the folder. The
+ * commit hooks of the chaos points are not given (a simulation is not a place to inject faults),
+ * and `synchronous` is `normal` (nothing in it has to survive a power failure). [proposta]
+ */
+export function simulationEnvironment(config: DaemonConfig): SimulationEnvironment {
+  return {
+    async open(clock) {
+      const section = parseSection('store', SqliteSectionSchema, config.store);
+      const dir = mkdtempSync(join(tmpdir(), 'ot-simulate-'));
+      let store: SqliteStore;
+      try {
+        store = await SqliteStore.open(
+          { ...section, path: join(dir, 'simulation.db'), synchronous: 'normal' },
+          clock,
+        );
+      } catch (error) {
+        rmSync(dir, { recursive: true, force: true });
+        throw error;
+      }
+      return {
+        store,
+        async close() {
+          try {
+            await store.close();
+          } finally {
+            rmSync(dir, { recursive: true, force: true });
+          }
+        },
+      };
+    },
+  };
 }
 
 /** Where the telemetry base lives: `telemetry.file`, relative to the data folder or absolute. */

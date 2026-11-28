@@ -100,7 +100,7 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P10c | A peça pela `play.yaml`: o `PlayStageHost` no runtime, as cinco diferenças do P3, o snapshot e a retomada da peça, e o `playMachine` sai (critério 4); a parte da N295 que vale só para a peça | P4, P12 | nada | parcial (a troca passou ao P10d) |
 | P10d | A troca da máquina reescrita por estágio (opção A do dono): um redutor por estágio, o driver da peça sobre o runtime, um `Model` novo e a suíte da máquina substituída por uma equivalente; o `playMachine` sai; o caos I1 a I8 sobre a `play` 2.0, o I3 e o I6; os desvios do docs/24 §11 que dependem da peça; o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono sobre o P10b) | P10b, P10c | nada | feito (em camadas; o restante passou ao P10f) |
 | P10e | O evento da biblioteca (a aba Workflows da TUI recarrega ao recebê-lo) e a troca do `body_from` dos workflows prontos pela interpolação `${nodes...}` (decisões do dono, 2026-11-28) | P10d, P11 | nada | a fazer |
-| P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent`, a triagem pelo Diretor no `github-issues` e o passo genérico `agent` (papel, prompt e schema de saída), com o papel conferido contra o registro e só os papéis que já existem (N337) (decisões do dono, 2026-11-28) | P10d | nada | a fazer |
+| P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent`, a triagem pelo Diretor no `github-issues` e o passo genérico `agent` (papel, prompt e schema de saída), com o papel conferido contra o registro e só os papéis que já existem (N337) (decisões do dono, 2026-11-28) | P10d | nada | a fazer (o `simulate` com o `fake-agent`, P10f-c, está feito: ver "Como ficou (P10f-c)") |
 | P10b | API e CLI: validar, simular com o `fake-agent`, salvar, ativar, desativar, diff, listar, instalar (`ot flow ...`) | P4, P5, P9, P10a | P12, P10c | feito |
 | P11 | Editor do YAML na TUI, com o validador do P1 | P10b | P15, P16 (a parte automática) | feito |
 | P12 | Workflows prontos: `github-issues`, `pr-review` e `ci-fix` | P6, P8, P10a | P4, P10b | feito (#425) |
@@ -173,6 +173,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `workflows.packages.trusted_keys` | lista vazia (chaves públicas SSH) | P9 | D5 |
 | `workflows.packages.unsigned` | `confirm`, `reject` | P9 | D5 |
 | `workflows.simulate.max_steps` | `200` | P10 | [proposta] |
+| `workflows.simulate.mode` | `dry`, `fake_agent` | P10f-c | [proposta] |
+| `workflows.simulate.approvals` | `approve_all`, `deny_all` | P10f-c | [proposta] |
 | `adapters.issue_tracker` | `same_as_code_host`, `github`, `none` | P7 | D4 |
 | `collab.notes.mode` | `play`, `deps`, `off` | P13 | N308 |
 | `collab.notes.max_per_actor` | `20` | P13 | N308 |
@@ -723,6 +725,35 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   2. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
 - **Fica de fora:** o `R` continua valendo nos três modos; o validador não **avisa** do `body_from`, porque ele agora é só um parâmetro desconhecido.
 - **Para a arquitetura:** as linhas `ui.workflowsTab.onLibraryChange` e `workflows.builtin.on_change` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
+
+**Como ficou (P10f-c)** (2026-11-28; [V] com tsc, eslint e prettier nos arquivos tocados e os testes locais de `protocol` e `daemon`, só com o `fake-agent` simulado, o relógio virtual e um SQLite descartável; sem rede, sem cliente real e sem credencial; a linha do P10f na tabela só ganhou a menção do P10f-c):
+- **O modo `fake_agent` do `ot flow simulate`** [V] (`daemon/src/workflows/simulate-run.ts`, `simulation/{clock,recorder,hosts,runners}.ts`): roda a definição no `WorkflowRuntime` de verdade, sobre um store descartável e um `VirtualClock`, com um executor por tipo de passo de `BUILTIN_STEP_TYPES`. O passeio seco continua do lado, no modo `dry`.
+  - **Ambiente descartável:** `simulationEnvironment(config)` (em `compose.ts`, o único lugar que importa os adaptadores) abre um SQLite num arquivo `simulation.db` de uma pasta temporária `ot-simulate-*` e a apaga ao fechar. O orquestrador recebe o ambiente por injeção (`SimulationEnvironment`), então o código de produção não importa `@otheater/core/testing`. Os eventos da simulação ficam nesse store e nunca vão ao store real.
+  - **Efeitos externos só são anotados:** o hospedeiro de código e o rastreador de issues são simulados (`SIMULATED_REPO`, PR numerado a partir de 9001); comentário, push, PR, `play` e `notify` entram em `recorded` (`kind`, `target`, `node`, `detail`) e nada sai da máquina. O `notify` roda o passo de verdade sobre o store descartável e é anotado.
+  - **O fake-agent faz todos os papéis:** os passos que usam o Executor (`run_play`, `integrate`, `await_producer` e afins) vêm de uma tabela de caminho feliz (`HAPPY_PATH`); um tipo de passo novo em `BUILTIN_STEP_TYPES` é simulado sozinho, com uma amostra tipada pelo esquema de saída (`sampleOf`).
+  - **As aprovações vêm de uma política do chamador:** `approve_all` ou `deny_all`, ou um objeto nó a `approve`/`deny`. No `await_producer` da peça, aprovar dá `deliver` e negar dá `cancel`. Como o `approvalStep` só conta o rótulo exato `Allow`, a política responde por ele.
+  - **`outputs` e `fail` por nó seguem valendo:** a saída forçada pula o passo, e o `fail` termina o nó com `step_failed` e `reason: simulated_failure`. O corte `max_steps` / `on_limit` (`truncate` ou `fail`) também vale.
+  - **O resultado:** `mode`, o caminho (agora com `ordinal`, `source` em `step`, `policy`, `forced` ou `fake_agent`, e `reason`), as saídas de verdade, `recorded` (os efeitos que teriam acontecido) e `events` (contagem por tipo no store descartável). O caminho é refeito dos eventos `workflow.step.finished`; o `chooseEdge` é repetido para nomear a aresta e, se discordar do evento, o evento vence e a aresta não é nomeada.
+- **A chave `workflows.simulate.mode`** [V] (`daemon/src/workflows/config.ts`, `daemon/src/config.ts`): `dry` (padrão) ou `fake_agent`; mais `workflows.simulate.approvals` (`approve_all` padrão, ou `deny_all`). Linhas na tabela de chaves acima e na da arquitetura. A opção `--mode` e `--approvals` do `ot flow simulate` e os campos `mode` e `approvals` do corpo da rota `POST /workflows/:id/simulate` mandam sobre a chave. Sem o serviço de simulação, a rota responde 503 `unavailable` no modo `fake_agent`.
+- **Testes** [V]:
+  - `simulate-run.test.ts` (17): `github-issues`, `pr-review` e `ci-fix` com a pergunta aprovada (nós, fontes, o comentário com "Pull request #9001" anotado e não postado, os eventos do motor, o store fechado) e negada (termina `cancelled`, `recorded` vazio); nada escrito num store que não é o seu e o mesmo resultado em duas chamadas; a `play` (todos os estágios pelo fake-agent e entrega; o `await_producer` aprovado e negado); o `notify`; resposta por nó; saída forçada; `fail`; `max_steps` com `truncate` e com `fail`; as recusas (sem abrir store);
+  - `compose-simulation.test.ts` (2): o arquivo SQLite na pasta própria, apagada no fim, e um pronto rodado por cima sem deixar pasta;
+  - rotas (`workflows.test.ts`): 5 novos (modo da chave, modo do corpo, aprovado, negado, 503 sem o serviço);
+  - CLI (`flow.test.ts`): 3 novos, mais o teste de leitura das opções (33 passam);
+  - `workflows/config.test.ts` e `config.test.ts` com as chaves novas; o catálogo das rotas (`docs/reference/api-routes.json`) regenerado.
+- **[N] Não confirmado:**
+  - Não há processo `fake-agent` de verdade nem daemon aninhado, e não há `git` de verdade: a peça é movida por saídas tipadas, e não pelo `packages/fake-agent`. O que a simulação prova é o motor, as arestas, as aprovações e os efeitos anotados, não o comportamento de um cliente real.
+  - O `pr-review` anota também `push` e `pull_request`, porque o `run_play` simulado sempre entrega um PR; a peça de verdade do `pr-review` não abre PR (desvio do docs/24 §11). Fica assim até o `run_play` simulado ler o tipo de trabalho.
+  - O modo `fake_agent` não foi visto no terminal real do dono (só nos testes da CLI e das rotas).
+- **[proposta] (a decidir pelo dono):**
+  1. O nome e os modos das chaves `workflows.simulate.mode` (`dry` padrão) e `workflows.simulate.approvals`, e das opções `--mode` e `--approvals`.
+  2. A saída forçada pula o passo (em vez de só valer como amostra); o `wait_event` é simulado como já chegado.
+  3. A tabela `HAPPY_PATH` e o mapa do `await_producer` (aprovar dá `deliver`, negar dá `cancel`).
+  4. O `run_play` roteirizado: termina `DONE` com PR numerado a partir de 9001, com o push e o PR anotados; toda ferramenta conta como `external_write`.
+  5. O relógio virtual (o `sleep` espera uma volta do laço de eventos e avança o tempo) e as amostras fixas; a guarda de 60 s de relógio real.
+  6. O SQLite descartável com `synchronous: normal`, numa pasta temporária.
+- **Gancho:** nada foi mudado em `workflows/src/step-types.ts`, em `steps/index.ts` nem nas `.yaml`. Um tipo novo (o `agent` do P10f) entra no modo `fake_agent` sozinho, pela amostra tipada; só quem quiser um comportamento melhor que a amostra precisa de uma linha no `HAPPY_PATH`.
+- **Para a arquitetura:** as linhas `workflows.simulate.mode` e `workflows.simulate.approvals` na tabela das chaves (já acrescentadas).
 
 ### P10f-a. O passo genérico `agent`, o `pr-review` com o Crítico e a triagem do `github-issues`
 

@@ -153,6 +153,85 @@ describe('POST /v1/workflows/simulate', () => {
   });
 });
 
+describe('POST /v1/workflows/simulate in the fake_agent mode', () => {
+  it('runs the engine over a throwaway store and answers the recorded effects', async () => {
+    const rig = await makeRig();
+    const before = await rig.store.events.lastId();
+    const answer = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+      mode: 'fake_agent',
+    });
+    expect(answer.status).toBe(200);
+    expect(answer.json).toMatchObject({ ok: true, mode: 'fake_agent', status: 'done' });
+    expect(answer.json.path.map((step: any) => step.node)).toEqual(['read', 'ask', 'say']);
+    expect(answer.json.events['workflow.run.finished']).toBe(1);
+    expect(answer.json.recorded.map((effect: any) => effect.kind)).toEqual(['notify']);
+    // the events of the simulation went to the throwaway store, not to the one of the daemon
+    expect(await rig.store.events.lastId()).toBe(before);
+  });
+
+  it('answers the questions by the policy: a denial sends the run back until the limit, deny_all or by node', async () => {
+    const rig = await makeRig();
+    const denied = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+      mode: 'fake_agent',
+      approvals: 'deny_all',
+    });
+    expect(denied.json).toMatchObject({ ok: true, status: 'failed', recorded: [] });
+    const byNode = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+      mode: 'fake_agent',
+      approvals: { ask: 'deny' },
+    });
+    expect(byNode.json).toMatchObject({ ok: true, status: 'failed', recorded: [] });
+  });
+
+  it('follows workflows.simulate.mode when the body does not say, and the body wins', async () => {
+    const rig = await makeRig({ yaml: '  simulate:\n    mode: fake_agent\n' });
+    const configured = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+    });
+    expect(configured.json).toMatchObject({ ok: true, mode: 'fake_agent' });
+    const dry = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+      mode: 'dry',
+    });
+    expect(dry.json).toMatchObject({ ok: true, mode: 'dry' });
+    expect(dry.json.recorded).toBeUndefined();
+  });
+
+  it('refuses a mode or a policy that does not exist', async () => {
+    const rig = await makeRig();
+    const mode = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      mode: 'real',
+    });
+    expect(mode.status).toBe(400);
+    const approvals = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      mode: 'fake_agent',
+      approvals: { ask: 'maybe' },
+    });
+    expect(approvals.status).toBe(400);
+  });
+
+  it('answers 503 unavailable when the daemon has no simulation services', async () => {
+    const rig = await makeRig({ noSimulation: true });
+    const answer = await rig.call('POST', '/v1/workflows/simulate', {
+      definition: definition('1.0.0'),
+      inputs: { issue: 7 },
+      mode: 'fake_agent',
+    });
+    expect(answer.status).toBe(503);
+    expect(answer.json.error.code).toBe('unavailable');
+  });
+});
+
 describe('the library', () => {
   it('saves a version (active when it is the first), is idempotent, and conflicts on other content', async () => {
     const rig = await makeRig();

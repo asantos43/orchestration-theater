@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { JsonObject, JsonValue } from '@otheater/core';
+import type { SimulatedEffect, WorkflowSimulateMode } from '@otheater/protocol';
 import {
   BUILTIN_STEP_TYPES,
   chooseEdge,
@@ -45,7 +46,10 @@ export interface SimulateOptions {
 }
 
 /** How the walk left a node. */
-export type SimulatedVia = 'edge' | 'limit' | 'no_edge' | 'step_failed';
+export type SimulatedVia = 'edge' | 'limit' | 'no_edge' | 'step_failed' | 'step_cancelled';
+
+/** `fake_agent` only: who made the output of a step (see the protocol schema). */
+export type SimulatedSource = 'step' | 'fake_agent' | 'forced' | 'policy';
 
 export interface SimulatedStep {
   readonly node: string;
@@ -59,6 +63,11 @@ export interface SimulatedStep {
   /** The index in `edges` of the edge taken; absent when none was. */
   readonly edge?: number;
   readonly to: string;
+  /** `fake_agent` only: which visit of the node this is. */
+  readonly ordinal?: number;
+  readonly source?: SimulatedSource;
+  /** `fake_agent` only: why the step failed or was cancelled. */
+  readonly reason?: string;
 }
 
 export type SimulateStatus = 'done' | 'cancelled' | 'failed' | 'truncated';
@@ -66,6 +75,7 @@ export type SimulateStatus = 'done' | 'cancelled' | 'failed' | 'truncated';
 export type SimulateResult =
   | {
       readonly ok: true;
+      readonly mode: WorkflowSimulateMode;
       readonly workflow: { readonly id: string; readonly version: string };
       readonly status: SimulateStatus;
       /** The node the walk ended in (a terminal state, or the one it stopped at). */
@@ -74,6 +84,10 @@ export type SimulateResult =
       readonly path: readonly SimulatedStep[];
       readonly counts: Readonly<Record<string, number>>;
       readonly warnings: readonly ValidationIssue<string>[];
+      /** `fake_agent` only: what the run would have done outside itself; none of it was done. */
+      readonly recorded?: readonly SimulatedEffect[];
+      /** `fake_agent` only: how many events of each type the run wrote (all in the throwaway store). */
+      readonly events?: Readonly<Record<string, number>>;
     }
   | {
       readonly ok: false;
@@ -100,8 +114,21 @@ export function sampleOf(type: FieldType): JsonValue {
   return null;
 }
 
-/** Walks a definition (see the header). A definition that does not validate gives `invalid_definition`. */
-export function simulateWorkflow(definition: unknown, options: SimulateOptions): SimulateResult {
+/** A definition that validates, with the inputs of the run and the node names the caller used checked. */
+export type PreparedSimulation =
+  | {
+      readonly ok: true;
+      readonly workflow: ValidWorkflow;
+      readonly inputs: JsonObject;
+      readonly warnings: readonly ValidationIssue<string>[];
+    }
+  | Extract<SimulateResult, { readonly ok: false }>;
+
+/** The part both modes share: the validation, the node names of `outputs` and `fail`, and the inputs. */
+export function prepareSimulation(
+  definition: unknown,
+  options: Pick<SimulateOptions, 'validate' | 'outputs' | 'fail' | 'inputs'>,
+): PreparedSimulation {
   const validated = validateWorkflow(definition, options.validate ?? {});
   if (!validated.ok) {
     return {
@@ -127,8 +154,15 @@ export function simulateWorkflow(definition: unknown, options: SimulateOptions):
   if (!given.ok) {
     return { ok: false, reason: 'invalid_inputs', detail: given.detail, errors: [] };
   }
+  return { ok: true, workflow, inputs: given.inputs, warnings: [] };
+}
+
+/** Walks a definition (see the header). A definition that does not validate gives `invalid_definition`. */
+export function simulateWorkflow(definition: unknown, options: SimulateOptions): SimulateResult {
+  const prepared = prepareSimulation(definition, options);
+  if (!prepared.ok) return prepared;
   const registry = stepTypeRegistry(BUILTIN_STEP_TYPES);
-  return walk(workflow, given.inputs, options, registry);
+  return walk(prepared.workflow, prepared.inputs, options, registry);
 }
 
 function walk(
@@ -143,6 +177,7 @@ function walk(
   const fails = new Set(options.fail ?? []);
   const base = {
     ok: true as const,
+    mode: 'dry' as const,
     workflow: { id: workflow.id, version: workflow.version },
     inputs,
     warnings: [] as readonly ValidationIssue<string>[],
@@ -199,7 +234,8 @@ function walk(
   return { ...base, status, ended: at, path, counts };
 }
 
-function outputOf(
+/** The output of a visit: the typed sample, over which the caller's output for the node (or for this visit) is laid. */
+export function outputOf(
   node: string,
   visit: number,
   type: FieldType | undefined,

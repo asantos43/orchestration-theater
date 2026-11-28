@@ -323,7 +323,11 @@
       "head": "Simulação de {{id}} {{version}}: {{status}}, terminou em {{ended}}.",
       "step": "{{n}}. {{node}} ({{step}}) -> {{to}} por {{via}}",
       "effects": "     faria: {{effects}}",
-      "truncated": "O passeio parou em workflows.simulate.max_steps; o resto não foi simulado."
+      "truncated": "O passeio parou em workflows.simulate.max_steps; o resto não foi simulado.",
+      "engine": "O motor de verdade rodou num store descartável ({{events}} eventos); nada fora dele foi tocado.",
+      "nothingRecorded": "Nada seria feito fora da execução.",
+      "recordedHead": "Teria acontecido fora da execução ({{count}}, anotado e não feito):",
+      "recorded": "  - {{kind}} {{target}} (nó {{node}})"
     },
     "saved": "Salvo {{id}} {{version}} ({{state}}).",
     "activated": "Ativado {{id}} {{version}}. Execuções em andamento: {{mode}}.",
@@ -1104,6 +1108,14 @@
             "summary": "simulate: faz este nó falhar (repita para mais nós)",
             "value": "<nó>"
           },
+          "mode": {
+            "summary": "simulate: dry (segue as arestas) ou fake_agent (roda o motor com o agente falso; padrão: workflows.simulate.mode)",
+            "value": "<modo>"
+          },
+          "approvals": {
+            "summary": "simulate no modo fake_agent: approve_all, deny_all ou um objeto JSON de nó para approve ou deny",
+            "value": "<política>"
+          },
           "activate": {
             "summary": "save: também faz da nova versão a ativa"
           },
@@ -1147,7 +1159,7 @@
             "summary": "Imprime JSON em vez de texto"
           }
         },
-        "notes": "simulate nunca roda um Executor: segue as arestas com as saídas que você der e para em workflows.simulate.max_steps. Uma definição pode ser YAML ou JSON. install mostra antes o pacote, as permissões e a assinatura; só o mesmo hash com --approve instala, e um pacote que mudou pergunta de novo."
+        "notes": "simulate nunca roda um Executor nem toca o mundo de fora: no modo dry segue as arestas com as saídas que você der; no modo fake_agent roda o motor de verdade com o agente falso num store descartável, anota o que faria fora (comentário, push, PR) sem fazer, e responde as perguntas pela política de --approvals. Para em workflows.simulate.max_steps. Uma definição pode ser YAML ou JSON. install mostra antes o pacote, as permissões e a assinatura; só o mesmo hash com --approve instala, e um pacote que mudou pergunta de novo."
       },
       "plugin": {
         "summary": "Instala e gerencia plugins",

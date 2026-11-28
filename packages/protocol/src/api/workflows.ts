@@ -103,15 +103,61 @@ export const SimulateSourceSchema = z.union([
   z.strictObject({ workflowId: WorkflowIdSchema, version: WorkflowVersionSchema.optional() }),
 ]);
 
+/**
+ * `workflows.simulate.mode` (P10f-c, [proposta]): `dry` (default) walks the edges with made up
+ * outputs and runs no step; `fake_agent` runs the definition through the real engine in a
+ * throwaway environment, with a fake agent in place of every Executor and a code host that only
+ * records what it would have done.
+ */
+export const WORKFLOW_SIMULATE_MODES = ['dry', 'fake_agent'] as const;
+export type WorkflowSimulateMode = (typeof WORKFLOW_SIMULATE_MODES)[number];
+
+/**
+ * `workflows.simulate.approvals` (P10f-c, [proposta]): how the questions to the Producer are
+ * answered in the `fake_agent` mode. `approve_all` (default) answers yes and goes on; `deny_all`
+ * answers no.
+ */
+export const WORKFLOW_SIMULATE_APPROVALS = ['approve_all', 'deny_all'] as const;
+export type WorkflowSimulateApprovals = (typeof WORKFLOW_SIMULATE_APPROVALS)[number];
+
+/** The answer of one node, in a per-node policy. */
+export const SIMULATED_ANSWERS = ['approve', 'deny'] as const;
+export type SimulatedAnswer = (typeof SIMULATED_ANSWERS)[number];
+
+/** The kinds of effect the `fake_agent` mode records without doing them. */
+export const SIMULATED_EFFECT_KINDS = [
+  'comment',
+  'label_add',
+  'label_remove',
+  'push',
+  'pull_request',
+  'merge',
+  'tool',
+  'notify',
+  'play',
+] as const;
+export type SimulatedEffectKind = (typeof SIMULATED_EFFECT_KINDS)[number];
+
 export const SimulateWorkflowBodySchema = z.intersection(
   SimulateSourceSchema,
   z.strictObject({
+    /** `dry` or `fake_agent`; absent: `workflows.simulate.mode`. */
+    mode: z.enum(WORKFLOW_SIMULATE_MODES).optional(),
+    /**
+     * Only for `fake_agent`: how the questions to the Producer (`approval`, and the choice of
+     * `await_producer`) are answered: one policy for all, or an answer by node (a node that is not
+     * named follows `workflows.simulate.approvals`).
+     */
+    approvals: z
+      .union([z.enum(WORKFLOW_SIMULATE_APPROVALS), z.record(z.string(), z.enum(SIMULATED_ANSWERS))])
+      .optional(),
     /** The values of the inputs of the definition. */
     inputs: JsonObjectSchema.optional(),
     /**
      * The output a node gives, by node, to follow another path: one object, or a list for the
      * visits in order (the last repeats). What is not set is made up from the typed output of the
-     * step type.
+     * step type (`dry`), or comes from the run (`fake_agent`: a node with an output given here does
+     * not run).
      */
     outputs: z
       .record(z.string(), z.union([JsonObjectSchema, z.array(JsonObjectSchema).min(1)]))
@@ -122,6 +168,17 @@ export const SimulateWorkflowBodySchema = z.intersection(
 );
 export type SimulateWorkflowBody = z.infer<typeof SimulateWorkflowBodySchema>;
 
+export const SimulatedEffectSchema = z.strictObject({
+  /** The node that caused it; `null` for something outside a visit. */
+  node: z.string().nullable(),
+  ordinal: z.int().min(1).nullable(),
+  kind: z.enum(SIMULATED_EFFECT_KINDS),
+  /** What it was aimed at: `issue#7`, `pr#3`, a branch, a tool name. */
+  target: z.string(),
+  detail: JsonObjectSchema,
+});
+export type SimulatedEffect = z.infer<typeof SimulatedEffectSchema>;
+
 const SimulatedStepSchema = z.strictObject({
   node: z.string(),
   step: z.string(),
@@ -129,14 +186,25 @@ const SimulatedStepSchema = z.strictObject({
   output: JsonObjectSchema,
   /** What a real run of the node could cause (`read_code_host`, `write_code_host`, `agent`...). */
   effects: z.array(z.string()),
-  via: z.enum(['edge', 'limit', 'no_edge', 'step_failed']),
+  via: z.enum(['edge', 'limit', 'no_edge', 'step_failed', 'step_cancelled']),
   edge: z.int().min(0).optional(),
   to: z.string(),
+  /** `fake_agent` only: which visit of the node this is (1 on the first). */
+  ordinal: z.int().min(1).optional(),
+  /**
+   * `fake_agent` only: who made the output. `step`: the real code of the step type, over the
+   * simulated code host; `fake_agent`: the fake Executor; `forced`: the output the caller gave
+   * (the step did not run); `policy`: the answer of the approval policy.
+   */
+  source: z.enum(['step', 'fake_agent', 'forced', 'policy']).optional(),
+  /** `fake_agent` only: why the step failed or was cancelled. */
+  reason: z.string().optional(),
 });
 
 export const SimulateWorkflowResultSchema = z.discriminatedUnion('ok', [
   z.strictObject({
     ok: z.literal(true),
+    mode: z.enum(WORKFLOW_SIMULATE_MODES),
     workflow: z.strictObject({ id: z.string(), version: z.string() }),
     /** `truncated`: the walk reached `workflows.simulate.max_steps` before an end. */
     status: z.enum(['done', 'cancelled', 'failed', 'truncated']),
@@ -145,6 +213,10 @@ export const SimulateWorkflowResultSchema = z.discriminatedUnion('ok', [
     path: z.array(SimulatedStepSchema),
     counts: z.record(z.string(), z.int().min(0)),
     warnings: z.array(ApiWorkflowIssueSchema),
+    /** `fake_agent` only: what the run would have done outside itself, in order; none of it was done. */
+    recorded: z.array(SimulatedEffectSchema).optional(),
+    /** `fake_agent` only: how many events of each type the run wrote, all of them in the throwaway store. */
+    events: z.record(z.string(), z.int().min(0)).optional(),
   }),
   z.strictObject({
     ok: z.literal(false),
@@ -160,10 +232,10 @@ export const simulateWorkflow = defineRoute({
   method: 'POST',
   path: '/v1/workflows/simulate',
   summary:
-    'Walks a definition (a document, or a saved version) from its start to an end without running a step, opening a session or spending anything; stops at `workflows.simulate.max_steps`',
+    'Walks a definition (a document, or a saved version) from its start to an end, stopping at `workflows.simulate.max_steps`. Mode `dry` (default) runs no step; mode `fake_agent` runs it through the engine in a throwaway environment, with a fake agent and a code host that only records what it would do. Neither opens a session, spends anything or touches the real store',
   body: SimulateWorkflowBodySchema,
   response: SimulateWorkflowResultSchema,
-  errors: ['not_found'],
+  errors: ['not_found', 'unavailable'],
 });
 
 // ---------------------------------------------------------------------------------------------

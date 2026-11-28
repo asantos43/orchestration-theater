@@ -15,6 +15,8 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - Cada passo tem uma branch e um PR, sempre a partir da main e com arquivos próprios, sem branch sobre branch. Commit e push na branch são livres.
 - Nunca use `git add -A`: adicione os arquivos por nome. Não faça force push nem rebase, e não crie repositório remoto.
 - **Só um PR roda a CI por vez.** Disparar um workflow por `workflow_dispatch` também ocupa a vez. Os outros PRs fazem commit e esperam antes do push.
+- **CI leve dos agentes** (dono, 2026-11-28; workflow `Agent CI`, `.github/workflows/agent-ci.yml`): roda no push de uma branch sem PR aberto, só no Linux e só com os testes afetados (sem cross, Chaos e Dist). Com PR aberto ela pula, porque a CI completa já cobre. O agente faz push da branch (sem PR) e lê o resultado: `gh run list --branch <branch> --workflow "Agent CI"`. Ela **não ocupa a vez** da CI completa. A variável `OT_AGENT_CI` ([proposta]: `affected`, `full` ou `off`) e `OT_AGENT_CI_SHARDS` ([proposta]: padrão 2) a ajustam.
+- A checagem da fila da CI completa ignora o `Agent CI`: `gh run list --json status,workflowName -q '[.[]|select(.workflowName!="Agent CI" and (.status=="in_progress" or .status=="queued"))]|length'` deve dar 0 antes do push de um PR.
 - **Com a CI verde, o merge é feito sem pedir** (Fases 11, 11b e 11c autorizadas, N319; a Fase 12 em diante ainda precisa de nova autorização), sempre por squash, e a branch é apagada depois.
 - O repositório não tem proteção de branch, então `gh pr merge --auto` mescla na hora: confira antes `gh pr checks N`.
 - Uma CI verde vale para outro commit com a mesma árvore.
@@ -23,10 +25,10 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - As ondas dos planos das fases começam sem pedir ok.
 
 ## Execução e recursos
-- Subagentes de código rodam com `model: sonnet` e `effort: high`; a conversa principal planeja e confere. Nunca rode mais de 3 agentes de código ao mesmo tempo.
+- Subagentes de código rodam com `model: sonnet` e `effort: high`; a conversa principal planeja e confere. Com a CI leve (acima), até 5 agentes de código ao mesmo tempo; sem ela, no máximo 3. Os agentes de código não rodam vitest local: rodam só `tsc` e eslint/prettier nos arquivos tocados, fazem push da branch (sem PR) e leem a CI leve.
 - O que for independente roda em paralelo: chamadas de ferramenta, subagentes, trabalho adiantado. Fica em série o que depende de outro resultado, o que mexe nos mesmos arquivos e o que espera o dono.
 - Memória:
-  - rode `vitest run --maxWorkers=2`, um vitest por vez;
+  - o orquestrador roda `vitest run --maxWorkers=2`, um vitest por vez (os agentes de código não rodam vitest, ver acima);
   - rode o eslint e o prettier só nos arquivos tocados;
   - o `eslint .` inteiro passa de 6 GB de heap: use `NODE_OPTIONS=--max-old-space-size=8192`;
   - rode `pnpm verify:docs` quando mexer em docs.

@@ -229,7 +229,7 @@ O texto de issue, PR e log de CI é escrito por terceiros e chega ao agente. É 
 
 - **API do daemon:**
   - `validate` devolve os erros com o caminho do campo;
-  - `simulate` roda a definição com o agente falso do P2 da Fase 11, sem cota e sem efeito externo, e devolve o caminho percorrido;
+  - `simulate` tem dois modos, `workflows.simulate.mode` (`dry`, o padrão, ou `fake_agent`; o corpo da chamada e `ot flow simulate --mode` valem mais que a chave). No `dry` ele só segue as arestas sobre saídas fabricadas. No `fake_agent` (P10f-c) ele **roda** a definição pelo `WorkflowRuntime` de verdade, num store descartável (um SQLite numa pasta temporária, apagada ao fim) e com um relógio virtual, com o agente falso no papel de Executor de todo papel e um code host e um issue tracker falsos: comentário, rótulo, push e PR só são **anotados**, nunca feitos. As aprovações são respondidas por uma política de quem chama (`workflows.simulate.approvals`: `approve_all` ou `deny_all`; ou um objeto nó -> `approve`/`deny` no corpo). Os `outputs` e o `fail` por nó continuam valendo. O resultado traz os nós percorridos, a saída de cada passo, os efeitos que teriam acontecido (`recorded`) e quantos eventos de cada tipo o motor escreveu (`events`). Em nenhum dos modos há cota, sessão, Executor, rede ou escrita no store de verdade;
   - `save` cria uma versão nova (nunca sobrescreve);
   - `activate` e `deactivate`;
   - `diff` entre versões;
