@@ -11,7 +11,8 @@ import {
   type Store,
 } from '@otheater/core';
 import type { SHELL_ASK_SOURCE, ShellAskMark } from '@otheater/protocol';
-import type { z } from 'zod';
+import { describeTypeDeep, exampleOfType, FieldTypeSchema } from '@otheater/workflows';
+import { z } from 'zod';
 import type { DaemonConfig } from '../config.js';
 import type { Logger } from '../logger.js';
 import { producerQuestionErrors } from '../mcp/ask-producer.js';
@@ -103,6 +104,21 @@ function waitLineOf(wait: RoleWait): string {
   return `the ${wait.role} is ${wait.message}${demand}`;
 }
 
+/** The shape of the answer of an `agent` node the Director settles: its fields and one example. */
+function workflowAgentGuide(
+  input: JsonObject,
+): { schema: JsonObject; example: JsonObject } | undefined {
+  const parsed = z.record(z.string(), FieldTypeSchema).safeParse(input.fields);
+  if (!parsed.success) return undefined;
+  const entries = Object.entries(parsed.data);
+  return {
+    schema: Object.fromEntries(entries.map(([name, type]) => [name, describeTypeDeep(type)])),
+    example: Object.fromEntries(
+      entries.map(([name, type]) => [name, exampleOfType(type)]),
+    ) as JsonObject,
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -186,7 +202,8 @@ export class OrchestrationHandlers {
     for (const decision of pending) {
       const settledByDirector =
         decision.kind.startsWith(DECISION_KINDS.judgePrefix) ||
-        decision.kind === DECISION_KINDS.clarify;
+        decision.kind === DECISION_KINDS.clarify ||
+        decision.kind === DECISION_KINDS.workflowAgent;
       if (!settledByDirector) continue;
       if (decision.playId !== null) {
         const play = await rt.store.plays.get(decision.playId);
@@ -198,7 +215,9 @@ export class OrchestrationHandlers {
             decision.kind.slice(DECISION_KINDS.judgePrefix.length) as JudgmentPointId,
             decision.input,
           )
-        : undefined;
+        : decision.kind === DECISION_KINDS.workflowAgent
+          ? workflowAgentGuide(decision.input)
+          : undefined;
       mine.push({
         id: decision.id,
         kind: decision.kind,
@@ -296,6 +315,22 @@ export class OrchestrationHandlers {
         'producer_only',
         'Only the Producer answers this one; it is shown to them in the chat.',
       );
+    }
+    if (decision.kind === DECISION_KINDS.workflowAgent) {
+      // [proposta] The payload is kept as it came: the `agent` step checks it against the schema of
+      // its node, asks once more when `workflows.runtime.agent.on_invalid_output` says so, and tells
+      // the protocol (`workflow.agent.output_invalid`).
+      if (!isRecord(input.payload)) {
+        return new ToolFailure(
+          'invalid_answer',
+          'The payload must be a JSON object with the fields `next_action` shows under "answer".',
+        );
+      }
+      await rt.store.decisions.decide(decision.id, {
+        answer: input.payload,
+        decidedBy: 'director',
+      });
+      return { ok: true };
     }
     if (playId === null) {
       return new ToolFailure('not_found', `The decision "${decision.id}" has no play.`);

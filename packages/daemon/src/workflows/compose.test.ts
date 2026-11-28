@@ -9,6 +9,7 @@ import type { PluginAggregator } from '../plugins/aggregate.js';
 import { composeWorkflows, installBuiltinPlay, type ComposedWorkflows } from './compose.js';
 import { removeTempFolders, tempFolder } from './packages/packages.test-support.js';
 import { FakeAsk } from './runtime.test-support.js';
+import { FakeAgentRunPort } from './steps/agent/agent.test-support.js';
 import { FakePlugins } from './triggers/triggers.test-support.js';
 
 /**
@@ -379,5 +380,59 @@ describe('a migration that cannot be asked', () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.payload).toMatchObject({ kind: 'workflow_migration_failed' });
     expect(JSON.stringify(notices[0]?.payload)).toContain('ticket@2.0.0');
+  });
+});
+
+describe('the agent step in the composition (P10f-a)', () => {
+  const AGENT_FLOW = {
+    id: 'agent-flow',
+    version: '1.0.0',
+    engine: '>=1 <2',
+    inputs: {},
+    nodes: {
+      review: {
+        step: 'agent',
+        role: 'critic',
+        params: { prompt: 'Review it.', output: { verdict: { enum: ['ok', 'bad'] } } },
+      },
+    },
+    edges: ['review -> done'],
+  };
+
+  async function outcomeOf(rig: Rig): Promise<Record<string, unknown> | undefined> {
+    const all = await rig.store.events.readFrom(0, 10_000);
+    return all.find((event) => event.type === 'workflow.step.finished')?.payload;
+  }
+
+  it('is saved by the library with no approval: it only reads and answers', async () => {
+    const rig = await makeRig();
+    expect(await installRefusal(rig, AGENT_FLOW)).toBeUndefined();
+  });
+
+  it('runs through the door the daemon binds to the sessions of the roles', async () => {
+    const rig = await makeRig();
+    const port = new FakeAgentRunPort().answer('review', { summary: 'Fine', verdict: 'ok' });
+    rig.composed.agents.bind(port);
+    await rig.composed.runtime.start({
+      runId: 'run-1',
+      scenarioId: SCENARIO,
+      definition: AGENT_FLOW,
+      inputs: {},
+    });
+    await rig.composed.runtime.idle();
+    expect(await outcomeOf(rig)).toMatchObject({ node: 'review', outcome: 'done' });
+    expect(port.requests[0]).toMatchObject({ role: 'critic', scenarioId: SCENARIO });
+  });
+
+  it('before the daemon binds the door, the step fails with agent_failed and nothing hangs', async () => {
+    const rig = await makeRig();
+    await rig.composed.runtime.start({
+      runId: 'run-1',
+      scenarioId: SCENARIO,
+      definition: AGENT_FLOW,
+      inputs: {},
+    });
+    await rig.composed.runtime.idle();
+    expect(await outcomeOf(rig)).toMatchObject({ outcome: 'failed', reason: 'agent_failed' });
   });
 });

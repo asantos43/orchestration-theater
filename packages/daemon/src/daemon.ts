@@ -1115,6 +1115,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
         }),
       );
     }
+    // P10f-a: the `agent` step runs the roles through the same orchestration (late-bound port).
+    workflows?.agents.bind(orchestration.agents);
     const attachmentRoots = attachmentRootsPolicy({
       config: () => config.security.attachment_roots,
       store,

@@ -30,6 +30,11 @@ import {
   createRunPlayStep,
   type LatePlayRunPort,
 } from './steps/play/run-play.js';
+import {
+  createAgentStep,
+  createLateAgentRunPort,
+  type LateAgentRunPort,
+} from './steps/agent/agent.js';
 import type { ActivePluginReader } from './triggers/plugin-events.js';
 import { createWorkflowTriggers, type WorkflowTriggers } from './triggers/service.js';
 import type { CollaboratorCheck, PullRequestLister } from './triggers/types.js';
@@ -95,6 +100,8 @@ export interface ComposedWorkflows {
   readonly pluginEffects: PluginEffectRegistry;
   /** The door of `run_play` to the plays of the orchestration; the daemon binds it (P12). */
   readonly plays: LatePlayRunPort;
+  /** The door of the `agent` step to the sessions of the roles; the daemon binds it (P10f-a). */
+  readonly agents: LateAgentRunPort;
   /** The installer of packages (P9); absent when `input.packageEnv` is. */
   readonly packages: WorkflowPackageInstaller | undefined;
   /**
@@ -165,6 +172,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     return scenario.folder;
   };
   const plays = createLatePlayRunPort();
+  const agents = createLateAgentRunPort();
   const pluginEffects = new PluginEffectRegistry();
   registerWorkflowEffects(pluginEffects, store);
   // [proposta] The finder of comments (P10b): it settles a `comment` a crash cut off by the marker
@@ -176,7 +184,12 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     store,
     clock,
     settings: workflowRuntimeSettings(input.config()),
-    steps: [...GENERIC_STEP_RUNNERS, ...CODE_HOST_STEP_RUNNERS, createRunPlayStep(plays.port)],
+    steps: [
+      ...GENERIC_STEP_RUNNERS,
+      ...CODE_HOST_STEP_RUNNERS,
+      createRunPlayStep(plays.port),
+      createAgentStep(agents.port),
+    ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
     pluginEffects,
@@ -236,7 +249,17 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
           env: input.packageEnv.env,
           cwd: input.packageEnv.cwd,
         });
-  return { library, bindings, runtime, triggers, pluginEffects, plays, packages, validateOptions };
+  return {
+    library,
+    bindings,
+    runtime,
+    triggers,
+    pluginEffects,
+    plays,
+    agents,
+    packages,
+    validateOptions,
+  };
 }
 
 /**

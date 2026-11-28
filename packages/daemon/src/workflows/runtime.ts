@@ -811,6 +811,7 @@ export class WorkflowRuntime {
       scenarioId: loaded.record.scenarioId,
       node: node.id,
       step: node.step,
+      ...(node.role === null ? {} : { role: node.role }),
       ordinal,
       key: `${run.runId}:${node.id}:${String(ordinal)}`,
       params,
