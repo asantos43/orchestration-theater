@@ -8,7 +8,8 @@
     "input": "Caixa de texto",
     "settings": "Configurações",
     "setup": "Assistente de configuração",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "workflows": "Workflows"
   },
   "tabs": {
     "overview": "Visão geral",
@@ -17,7 +18,8 @@
     "direct": "Sessão direta",
     "directives": "Diretrizes",
     "settings": "Configurações",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "workflows": "Workflows"
   },
   "actions": {
     "layout": {
@@ -185,6 +187,19 @@
       "actionNext": "Escolher a próxima ação do painel",
       "action": "Executar a ação escolhida no painel",
       "reload": "Ler os plugins de novo"
+    },
+    "workflows": {
+      "itemPrev": "Versão anterior",
+      "itemNext": "Próxima versão",
+      "edit": "Abrir no editor a versão sob o cursor",
+      "new": "Começar um workflow novo no editor",
+      "activate": "Tornar a versão sob o cursor a ativa",
+      "deactivate": "Desativar a versão ativa",
+      "reload": "Ler a biblioteca de novo",
+      "nextIssue": "Ir ao próximo problema que o validador achou",
+      "save": "Gravar o texto como versão da biblioteca",
+      "saveActivate": "Gravar o texto e torná-lo a versão ativa",
+      "close": "Sair do editor"
     }
   },
   "bar": {
@@ -1637,6 +1652,85 @@
       "disabled": "{{plugin}} foi desativado em {{project}}.",
       "disabledSame": "{{plugin}} não estava ativo em {{project}}.",
       "noAction": "O painel não tem ação para executar."
+    }
+  },
+  "workflows": {
+    "loading": "Lendo a biblioteca...",
+    "loadFailed": "Não foi possível ler a biblioteca: {{message}}",
+    "empty": "A biblioteca está vazia. {{new}} começa um workflow novo.",
+    "sections": {
+      "library": "Biblioteca",
+      "detail": "Versão"
+    },
+    "state": {
+      "active": "ativa",
+      "inactive": "inativa"
+    },
+    "source": {
+      "builtin": "pronto",
+      "user": "seu",
+      "package": "pacote"
+    },
+    "detail": {
+      "source": "Origem: {{source}}",
+      "package": "Pacote: {{package}}",
+      "hash": "Hash: {{hash}}",
+      "saved": "Gravada: {{date}}",
+      "activated": "Última vez que ficou ativa: {{date}}",
+      "neverActive": "Nunca foi a versão ativa.",
+      "noneActive": "{{id}} não tem versão ativa: novas execuções dele não começam.",
+      "activeIs": "A versão ativa de {{id}} é a {{version}}.",
+      "keys": "{{edit}} edita, {{new}} começa um novo, {{activate}} ativa, {{deactivate}} desativa a ativa, {{reload}} lê de novo"
+    },
+    "template": {
+      "comment": "Um workflow novo: um passo e o fim. Mude o id e a versão e grave."
+    },
+    "confirm": {
+      "activate": "Ativar {{id}} {{version}}? As novas execuções nascem nela. s/n",
+      "saveActivate": "Gravar e ativar {{id}} {{version}}? As novas execuções nascem nela. s/n",
+      "deactivate": "Desativar {{id}} {{version}}? O workflow fica sem versão ativa; as execuções em andamento mantêm a sua. s/n",
+      "hint": "s confirma, qualquer outra tecla cancela"
+    },
+    "prompt": {
+      "yes": "s"
+    },
+    "running": {
+      "pin": "As execuções em andamento ficam na versão em que nasceram (workflows.running_on_change: pin).",
+      "migrate_at_safe_point": "As execuções em andamento passam para ela no próximo ponto seguro (workflows.running_on_change: migrate_at_safe_point)."
+    },
+    "result": {
+      "saved": "{{id}} {{version}} gravada.",
+      "savedActive": "{{id}} {{version}} gravada; ficou como a versão ativa porque o workflow não tinha nenhuma.",
+      "activated": "{{id}} {{version}} é agora a versão ativa.",
+      "deactivated": "{{id}} {{version}} foi desativada; {{id}} está sem versão ativa.",
+      "failed": "Falhou: {{message}}",
+      "conflict": "{{id}} {{version}} já está gravada com outro conteúdo. Mude a versão no texto e grave de novo.",
+      "refused_one": "O daemon não aceitou o texto: 1 problema, listado abaixo.",
+      "refused_other": "O daemon não aceitou o texto: {{count}} problemas, listados abaixo.",
+      "blocked_one": "Não gravou: 1 erro no texto.",
+      "blocked_other": "Não gravou: {{count}} erros no texto.",
+      "nothing": "Não há versão selecionada.",
+      "alreadyActive": "{{id}} {{version}} já é a versão ativa.",
+      "notActive": "{{id}} {{version}} não é a versão ativa.",
+      "opened": "Não foi possível abrir a versão: {{message}}"
+    },
+    "edit": {
+      "title": "{{id}} {{version}}",
+      "new": "Workflow novo",
+      "modified": "alterado",
+      "saved": "gravado",
+      "position": "linha {{line}}, coluna {{column}}",
+      "hint": "{{save}} grava, {{saveActivate}} grava e ativa, {{nextIssue}} próximo problema, {{close}} sai",
+      "discard": "Há alterações não gravadas. {{close}} de novo sai sem gravar.",
+      "valid": "válido",
+      "pending": "conferindo...",
+      "onSave": "conferido ao gravar",
+      "errors_one": "1 erro",
+      "errors_other": "{{count}} erros",
+      "warnings_one": "1 aviso",
+      "warnings_other": "{{count}} avisos",
+      "more": "... e mais {{count}}",
+      "approvalNote": "Conferido aqui com as regras do validador; o daemon confere o que está instalado ao gravar."
     }
   },
   "accountForm": {

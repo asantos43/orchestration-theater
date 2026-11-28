@@ -219,6 +219,9 @@ suite(
         // F6 goes to the Plugins tab (Phase 9, P11).
         await tmux.keys('F6');
         await waitTab(tmux, 'Plugin');
+        // F7 goes to the Workflows tab (Phase 11b, P11).
+        await tmux.keys('F7');
+        await waitTab(tmux, 'Workflow');
         // Alt+A opens the picker; the first tab it offers is Trajectories.
         await tmux.keys('M-a');
         await tmux.waitFor('Open a tab');

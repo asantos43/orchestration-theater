@@ -580,6 +580,9 @@ importers:
       '@otheater/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@otheater/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       i18next:
         specifier: 26.6.0
         version: 26.6.0(typescript@6.0.3)

@@ -557,6 +557,32 @@ export const UiSettingsTabConfigSchema = z.strictObject({
 });
 export type UiSettingsTabConfig = z.output<typeof UiSettingsTabConfigSchema>;
 
+// ---- The tab Workflows of the terminal interface -----------------------------------------------
+
+/**
+ * `ui.workflowsTab.validate` [proposta] (P11 of Phase 11b): when the editor checks the text with the
+ * validator of the library (D9, the same one of the daemon and of `ot flow validate`). `typing`
+ * (default) checks a moment after the last key; `save` checks only when the person saves.
+ */
+export const UI_WORKFLOWS_TAB_VALIDATE_MODES = ['typing', 'save'] as const;
+/**
+ * `ui.workflowsTab.activate` [proposta]: whether activating a version asks first. `confirm`
+ * (default) shows what activating does and waits for Enter; `direct` activates at once and shows
+ * what the daemon answered (`workflows.running_on_change`, N295).
+ */
+export const UI_WORKFLOWS_TAB_ACTIVATE_MODES = ['confirm', 'direct'] as const;
+
+/** `ui.workflowsTab` [proposta] (P11 of Phase 11b). */
+export const UiWorkflowsTabConfigSchema = z.strictObject({
+  validate: z.enum(UI_WORKFLOWS_TAB_VALIDATE_MODES).default('typing'),
+  /** How long after the last key the text is checked (ms), when `validate` is `typing`. */
+  validateDelayMs: z.int().min(0).max(5000).default(250),
+  activate: z.enum(UI_WORKFLOWS_TAB_ACTIVATE_MODES).default('confirm'),
+  /** How many spaces the Tab key writes in the editor. */
+  indent: z.int().min(1).max(8).default(2),
+});
+export type UiWorkflowsTabConfig = z.output<typeof UiWorkflowsTabConfigSchema>;
+
 // ---- The quota of the accounts in the terminal interface ----------------------------------------
 
 /**

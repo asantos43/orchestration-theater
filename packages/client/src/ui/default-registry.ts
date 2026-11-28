@@ -130,6 +130,40 @@ function pluginsActions(): NonNullable<UiRegistryDefinition['actions']> {
 }
 
 /**
+ * The actions of the tab Workflows (P11 of Phase 11b), in the context `workflows`. [proposta] In
+ * the list they are bare letters, like the tabs Settings and Plugins (`K`/`J` walk the versions,
+ * `E` edits the one under the cursor, `N` starts a new definition, `A` activates, `D` turns the
+ * active version off, `R` reads the library again). The editor takes the keyboard (the text is
+ * typed there), so its commands are Ctrl keys: `Ctrl+N` goes to the next problem the validator
+ * found, `Ctrl+S` saves, `Ctrl+G` saves what is unsaved and activates, `Esc` leaves. They are not commands of the palette: they act on the version on screen.
+ */
+const WORKFLOWS_KEYS: readonly (readonly [name: string, keys: readonly string[]])[] = [
+  ['itemPrev', ['K']],
+  ['itemNext', ['J']],
+  ['edit', ['E']],
+  ['new', ['N']],
+  ['activate', ['A']],
+  ['deactivate', ['D']],
+  ['reload', ['R']],
+  ['nextIssue', ['Ctrl+N']],
+  ['save', ['Ctrl+S']],
+  ['saveActivate', ['Ctrl+G']],
+  ['close', ['Esc']],
+];
+
+function workflowsActions(): NonNullable<UiRegistryDefinition['actions']> {
+  return WORKFLOWS_KEYS.map(([name, keys]) => ({
+    id: `workflows.${name}`,
+    textKey: `actions.workflows.${name}`,
+    group: 'workflows',
+    context: 'workflows' as const,
+    surfaces: ['tui' as const],
+    palette: false,
+    keys: terminalKeys(keys),
+  }));
+}
+
+/**
  * The actions of the setup assistant (P17 of docs/18), in the context `setup`: the screen of the
  * assistant is not an area of the layout, so these keys are alive only while it is open. [proposta]
  * The letters are bare because a field is read by the screen itself, which takes every key while a
@@ -195,6 +229,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'input', textKey: 'groups.input', order: 35 },
     { id: 'settings', textKey: 'groups.settings', order: 37 },
     { id: 'plugins', textKey: 'groups.plugins', order: 39 },
+    { id: 'workflows', textKey: 'groups.workflows', order: 39 },
     { id: 'setup', textKey: 'groups.setup', order: 38 },
     { id: 'general', textKey: 'groups.general', order: 40 },
   ],
@@ -206,6 +241,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'directives', textKey: 'tabs.directives', order: 50, keys: {} },
     { id: 'settings', textKey: 'tabs.settings', order: 60, keys: terminalKeys(['F5']) },
     { id: 'plugins', textKey: 'tabs.plugins', order: 70, keys: terminalKeys(['F6']) },
+    { id: 'workflows', textKey: 'tabs.workflows', order: 80, keys: terminalKeys(['F7']) },
   ],
   actions: [
     {
@@ -717,6 +753,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     ...textBoxActions(),
     ...settingsActions(),
     ...pluginsActions(),
+    ...workflowsActions(),
     ...setupActions(),
     {
       id: 'palette.open',
