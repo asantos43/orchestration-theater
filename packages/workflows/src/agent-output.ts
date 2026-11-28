@@ -21,6 +21,17 @@ export function describeSchemaLines(fields: Readonly<Record<string, FieldType>>)
   return Object.entries(fields).map(([name, type]) => `- ${name}: ${describeTypeDeep(type)}`);
 }
 
+/** A value that fits `type`, for the example an agent is shown (`one of` takes its first value). */
+export function exampleOfType(type: FieldType): unknown {
+  if (type === 'string') return 'text';
+  if (type === 'number') return 0;
+  if (type === 'boolean') return true;
+  if (type === 'unknown') return null;
+  if (isEnumType(type)) return type.enum[0];
+  if (isListType(type)) return [exampleOfType(type.list)];
+  return Object.fromEntries(Object.entries(type.object).map(([k, t]) => [k, exampleOfType(t)]));
+}
+
 function kindOf(value: unknown): string {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'list';

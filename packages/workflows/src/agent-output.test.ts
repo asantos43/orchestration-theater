@@ -5,6 +5,7 @@ import {
   checkValueAgainstType,
   describeSchemaLines,
   describeTypeDeep,
+  exampleOfType,
 } from './agent-output.js';
 import { FieldTypeSchema, type FieldType } from './field-types.js';
 
@@ -85,6 +86,16 @@ describe('checkValueAgainstType and the text of a schema', () => {
     expect(
       describeSchemaLines({ decision: { enum: ['fix', 'ask_info'] }, question: 'string' }),
     ).toEqual(['- decision: one of "fix" | "ask_info"', '- question: string']);
+  });
+});
+
+describe('exampleOfType', () => {
+  it('gives a value that passes the check of its own schema', () => {
+    const example = Object.fromEntries(
+      Object.entries(SCHEMA).map(([name, type]) => [name, exampleOfType(type)]),
+    );
+    expect(checkAgentOutput(SCHEMA, example).ok).toBe(true);
+    expect(example.decision).toBe('fix');
   });
 });
 
