@@ -200,7 +200,7 @@ A mesma validação roda em quatro lugares: na subida do daemon, na API (`valida
 
 - **O que a subida faz** (`WorkflowLibrary.installBuiltin`, usado por `installBuiltinPlay` e `installReadyWorkflows`): uma versão que a biblioteca não tem é instalada como sempre; o mesmo conteúdo de novo não muda nada (nem o estado que o Produtor escolheu). Quando a biblioteca já tem o mesmo `id@versão` como `builtin` e o hash difere (o build trouxe texto novo sob o número velho), a chave `workflows.builtin.on_change` decide.
 - **`replace` (padrão):** o conteúdo novo toma o lugar do gravado, numa transação, e o estado fica (ativa continua ativa, inativa continua inativa). Sai `workflow.library.changed` com `change: replaced`. Só vale se nenhuma execução viva nasceu nessa versão.
-- **`keep`, ou uma execução viva nasceu na versão:** o conteúdo gravado fica, a subida segue e a situação vai ao log e ao evento `daemon.notice` com `kind: builtin_workflow_not_replaced` (o nome é [proposta]). Na subida seguinte, sem a execução viva, a troca acontece.
+- **`keep`, ou uma execução viva nasceu na versão:** o conteúdo gravado fica, a subida segue e a situação vai ao log e ao evento `daemon.notice` com `kind: builtin_workflow_not_replaced` (o nome foi aprovado pelo dono em 2026-11-28). Na subida seguinte, sem a execução viva, a troca acontece.
 - **`user` e `package` seguem imutáveis:** outro conteúdo sob a mesma versão é o `Conflict` de sempre, porque o daemon nunca reescreve uma versão do Produtor.
 
 ## 8. Gatilhos novos [proposta]
