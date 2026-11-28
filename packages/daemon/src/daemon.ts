@@ -41,6 +41,8 @@ import { AtifExporter } from './atif/atif-exporter.js';
 import { TrajectoryService } from './trajectory/service.js';
 import { registerCommandRoutes, registerReadRoutes } from './api/routes/index.js';
 import type { WorkflowRouteServices } from './api/routes/workflows.js';
+import { workflowRuntimeSettings } from './workflows/runtime-config.js';
+import { workflowSecuritySettings } from './workflows/security-config.js';
 import type { WorkflowBindings } from './workflows/bindings.js';
 import type { WorkflowLibrary } from './workflows/library.js';
 import { createTranslator, detectSystemLocale, resolveLocale } from './i18n.js';
@@ -60,6 +62,7 @@ import {
   compose,
   composeOwnSchemas,
   productionClients,
+  simulationEnvironment,
   type ComposeOverrides,
   type Composition,
   type ProductionClientsOptions,
@@ -1733,6 +1736,12 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           packages: workflows.packages,
           validateOptions: workflows.validateOptions,
           settings: () => config.workflows,
+          // P10f-c: the store `simulate` (mode `fake_agent`) runs in, made for each run and thrown away.
+          simulation: {
+            environment: simulationEnvironment(config),
+            runtime: () => workflowRuntimeSettings(config.workflows),
+            security: () => workflowSecuritySettings(config.workflows),
+          },
         };
 
   // P5 (Phase 6): the read routes of the REST API. They need the services above, so they are

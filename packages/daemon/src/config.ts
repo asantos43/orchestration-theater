@@ -111,6 +111,8 @@ import {
   WORKFLOW_ON_BUSY,
   WORKFLOW_RUNNING_ON_CHANGE_MODES,
   WORKFLOW_BUILTIN_ON_CHANGE_MODES,
+  WORKFLOW_SIMULATE_APPROVALS,
+  WORKFLOW_SIMULATE_MODES,
   WORKFLOW_SIMULATE_ON_LIMIT,
   WORKFLOWS_ALL_INSTALLED,
 } from './workflows/config.js';
@@ -2259,6 +2261,11 @@ export const DaemonConfigSchema = z
      * `simulate` (P10b, [proposta]; `max_steps` is the plan's): the walk of `ot flow simulate`.
      * `max_steps` (default 200) is how many nodes a simulation visits at most; `on_limit`:
      * `truncate` (default) ends it there and says so, `fail` makes the limit an error.
+     * `simulate.mode` (P10f-c, [proposta]): `dry` (default) walks the edges without running a step;
+     * `fake_agent` runs the definition through the engine in a throwaway environment, with a fake
+     * agent for every Executor and a code host that only records. `simulate.approvals` (P10f-c,
+     * [proposta]): how `fake_agent` answers the questions to the Producer, `approve_all` (default)
+     * or `deny_all`.
      * `runtime` (P2, every key [proposta]) holds the defaults of the generic step types; a node's
      * own `timeout` or `on_timeout` wins.
      * - `runtime.wait_event.poll`: how often the log is read while a `wait_event` waits for its event.
@@ -2319,6 +2326,8 @@ export const DaemonConfigSchema = z
           .strictObject({
             max_steps: z.int().min(1).max(100_000).default(200),
             on_limit: z.enum(WORKFLOW_SIMULATE_ON_LIMIT).default('truncate'),
+            mode: z.enum(WORKFLOW_SIMULATE_MODES).default('dry'),
+            approvals: z.enum(WORKFLOW_SIMULATE_APPROVALS).default('approve_all'),
           })
           .prefault({}),
         runtime: z

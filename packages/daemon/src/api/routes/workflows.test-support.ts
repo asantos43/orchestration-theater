@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers of the API are read as loose JSON */
 import { join } from 'node:path';
 import { FakeClock, FakeCodeHost, FakeIssueTracker, InMemoryStore } from '@otheater/core/testing';
+import type { Clock } from '@otheater/core';
 import type { DaemonId } from '@otheater/protocol';
 import { parseConfig } from '../../config.js';
 import { createSilentLogger } from '../../logger.js';
@@ -10,7 +11,9 @@ import { RecoveryGate } from '../../recovery/gate.js';
 import { makeTempDataDir, RecordingSituations } from '../../test-helpers.js';
 import { composeWorkflows, type ComposedWorkflows } from '../../workflows/compose.js';
 import { tempFolder } from '../../workflows/packages/packages.test-support.js';
+import { workflowRuntimeSettings } from '../../workflows/runtime-config.js';
 import { FakeAsk } from '../../workflows/runtime.test-support.js';
+import { workflowSecuritySettings } from '../../workflows/security-config.js';
 import { FakePlugins } from '../../workflows/triggers/triggers.test-support.js';
 import { ApiServer } from '../server.js';
 import { commandRegistrar } from './command.js';
@@ -48,6 +51,8 @@ export interface RigOptions {
   readonly yaml?: string;
   /** Registers the routes with no services (a daemon that composes no engine). */
   readonly bare?: boolean;
+  /** Leaves out the simulation services (`mode: fake_agent` then answers 503). */
+  readonly noSimulation?: boolean;
 }
 
 export async function makeRig(options: RigOptions = {}): Promise<Rig> {
@@ -104,6 +109,22 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
           packages: composed.packages,
           validateOptions: composed.validateOptions,
           settings: () => config.workflows,
+          ...(options.noSimulation === true
+            ? {}
+            : {
+                // A store in memory stands in for the SQLite file of the daemon.
+                simulation: {
+                  environment: {
+                    open: (simulationClock: Clock) =>
+                      Promise.resolve({
+                        store: new InMemoryStore({ clock: simulationClock }),
+                        close: () => Promise.resolve(),
+                      }),
+                  },
+                  runtime: () => workflowRuntimeSettings(config.workflows),
+                  security: () => workflowSecuritySettings(config.workflows),
+                },
+              }),
         };
   await store.scenarios.create({
     id: 's1',

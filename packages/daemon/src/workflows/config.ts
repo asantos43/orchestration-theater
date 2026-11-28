@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   WORKFLOW_LEGACY_SNAPSHOT_MODES,
+  WORKFLOW_SIMULATE_APPROVALS,
+  WORKFLOW_SIMULATE_MODES,
   type WorkflowLegacySnapshotMode,
+  type WorkflowSimulateApprovals,
+  type WorkflowSimulateMode,
 } from '@otheater/protocol';
 import {
   WORKFLOW_BUDGET_PERIODS,
@@ -64,6 +68,15 @@ export type WorkflowBuiltinOnChange = (typeof WORKFLOW_BUILTIN_ON_CHANGE_MODES)[
 export const WORKFLOW_SIMULATE_ON_LIMIT = ['truncate', 'fail'] as const;
 export type WorkflowSimulateOnLimit = (typeof WORKFLOW_SIMULATE_ON_LIMIT)[number];
 
+/**
+ * `workflows.simulate.mode` and `workflows.simulate.approvals` (P10f-c, [proposta] the keys and the
+ * modes): see the schemas in the protocol. `dry` (default) is the walk of P10b; `fake_agent` runs the
+ * definition through the engine in a throwaway environment. `approvals` is the answer to the
+ * questions to the Producer in `fake_agent`: `approve_all` (default) or `deny_all`.
+ */
+export { WORKFLOW_SIMULATE_MODES, WORKFLOW_SIMULATE_APPROVALS };
+export type { WorkflowSimulateMode, WorkflowSimulateApprovals };
+
 /** The value of `workflows.allowed` that lets every installed definition be chosen. */
 export const WORKFLOWS_ALL_INSTALLED = 'all_installed';
 
@@ -94,6 +107,10 @@ export interface WorkflowsSettings {
   readonly simulate: {
     readonly max_steps: number;
     readonly on_limit: WorkflowSimulateOnLimit;
+    /** P10f-c: `dry` walks the edges; `fake_agent` runs the definition in a throwaway environment. */
+    readonly mode: WorkflowSimulateMode;
+    /** P10f-c: how `fake_agent` answers the questions to the Producer. */
+    readonly approvals: WorkflowSimulateApprovals;
   };
 }
 
@@ -106,5 +123,5 @@ export const DEFAULT_WORKFLOWS_SETTINGS: WorkflowsSettings = {
   legacy_snapshot: 'reject',
   running_on_change: 'pin',
   builtin: { on_change: 'replace' },
-  simulate: { max_steps: 200, on_limit: 'truncate' },
+  simulate: { max_steps: 200, on_limit: 'truncate', mode: 'dry', approvals: 'approve_all' },
 };

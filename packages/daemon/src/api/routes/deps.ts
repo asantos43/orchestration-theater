@@ -31,6 +31,7 @@ import type { WorkflowsSettings } from '../../workflows/config.js';
 import type { WorkflowBindings } from '../../workflows/bindings.js';
 import type { WorkflowLibrary } from '../../workflows/library.js';
 import type { WorkflowPackageInstaller } from '../../workflows/packages/index.js';
+import type { SimulationServices } from '../../workflows/simulate-run.js';
 
 /** What the routes of the workflows act on; the daemon builds it from the composition. */
 export interface WorkflowRouteServices {
@@ -42,6 +43,11 @@ export interface WorkflowRouteServices {
   readonly validateOptions: () => ValidateOptions;
   /** `workflows`, read live. */
   readonly settings: () => WorkflowsSettings;
+  /**
+   * Where `simulate` in the `fake_agent` mode gets its throwaway store (P10f-c). Absent: that mode
+   * answers 503 `unavailable`, and the dry walk still works.
+   */
+  readonly simulation?: SimulationServices | undefined;
 }
 
 /**

@@ -215,6 +215,53 @@ describe('ot flow simulate', () => {
   });
 });
 
+describe('ot flow simulate --mode fake_agent', () => {
+  it('runs the engine and lists the path, what was recorded and the events', async () => {
+    const rig = await makeRig();
+    const run = await flow(rig, 'simulate', [await file('t.json', definition('1.0.0'))], {
+      input: '{"issue":7}',
+      mode: 'fake_agent',
+    });
+    expect(run.code).toBe(EXIT_OK);
+    expect(run.out[0]).toMatch(/^Simulation of triage 1\.0\.0: done/u);
+    const text = run.out.join('\n');
+    expect(text).toMatch(/^The real engine ran over a throwaway store \(\d+ events\)/mu);
+    expect(text).toContain('Would have happened outside the run (1, recorded and not done):');
+    expect(text).toContain('  - notify say (node say)');
+  });
+
+  it('answers the questions by --approvals: a word or a JSON object by node', async () => {
+    const rig = await makeRig();
+    const denied = await flow(rig, 'simulate', [await file('t.json', definition('1.0.0'))], {
+      input: '{"issue":7}',
+      mode: 'fake_agent',
+      approvals: 'deny_all',
+    });
+    expect(denied.code).toBe(EXIT_OK);
+    expect(denied.out[0]).toMatch(/: failed/u);
+    expect(denied.out.join('\n')).toContain('Nothing would have been done outside the run.');
+    const byNode = await flow(rig, 'simulate', [await file('t.json', definition('1.0.0'))], {
+      input: '{"issue":7}',
+      mode: 'fake_agent',
+      approvals: '{"ask":"approve"}',
+    });
+    expect(byNode.out[0]).toMatch(/: done/u);
+  });
+
+  it('is a wrong usage for a mode or a policy that does not exist, before any call', async () => {
+    const rig = await makeRig();
+    const mode = await flow(rig, 'simulate', ['triage'], { mode: 'real' });
+    expect(mode.code).toBe(EXIT_USAGE);
+    expect(mode.err[0]).toBe('Option --mode: use one of: dry, fake_agent');
+    const word = await flow(rig, 'simulate', ['triage'], { approvals: 'maybe' });
+    expect(word.code).toBe(EXIT_USAGE);
+    expect(word.err[0]).toBe('Option --approvals: use one of: approve_all, deny_all');
+    const node = await flow(rig, 'simulate', ['triage'], { approvals: '{"ask":"maybe"}' });
+    expect(node.code).toBe(EXIT_USAGE);
+    expect(node.err[0]).toBe('Option --approvals: use one of: approve, deny');
+  });
+});
+
 describe('ot flow save, activate, deactivate, diff and list', () => {
   it('saves a version (active when the first), then a second one, which is active with --activate', async () => {
     const rig = await makeRig();
@@ -485,7 +532,21 @@ describe('ot flow through main()', () => {
   });
 
   it('parses the options of the command (repeated --fail, --on-busy) without a usage error', async () => {
-    const run = await ot(['flow', 'simulate', 'x', '--fail', 'a', '--fail', 'b', '--input', '[1]']);
+    const run = await ot([
+      'flow',
+      'simulate',
+      'x',
+      '--fail',
+      'a',
+      '--fail',
+      'b',
+      '--mode',
+      'fake_agent',
+      '--approvals',
+      'deny_all',
+      '--input',
+      '[1]',
+    ]);
     // --input is checked before the daemon is looked for.
     expect(run.code).toBe(EXIT_USAGE);
     expect(run.err[0]).toBe('Option --input: a JSON object is needed');
