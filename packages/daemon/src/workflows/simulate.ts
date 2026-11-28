@@ -7,6 +7,7 @@ import {
   isEnumType,
   isListType,
   isObjectType,
+  outputOfStep,
   stepTypeRegistry,
   validateWorkflow,
   type FieldType,
@@ -200,7 +201,12 @@ function walk(
     const spec = registry.get(node.step);
     const visit = visits.get(at) ?? 0;
     visits.set(at, visit + 1);
-    const output = outputOf(at, visit, spec?.output, options.outputs);
+    const output = outputOf(
+      at,
+      visit,
+      spec === undefined ? undefined : outputOfStep(spec, node.params),
+      options.outputs,
+    );
     const common = {
       node: node.id,
       step: node.step,

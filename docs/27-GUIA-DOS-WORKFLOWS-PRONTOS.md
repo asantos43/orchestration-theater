@@ -10,22 +10,22 @@ Três definições YAML, em `packages/daemon/src/workflows/definitions/`:
 
 | Id | Gatilho do arquivo | O que faz |
 |---|---|---|
-| `github-issues` | `code_host.issue_labeled` com o rótulo `otheater` | lê a issue, pede aprovação, abre uma peça para ela e comenta o resultado na issue |
-| `pr-review` | `code_host.pr_opened` | lê o PR, pede aprovação, roda uma peça de revisão e comenta a revisão no PR |
+| `github-issues` | `code_host.issue_labeled` com o rótulo `otheater` | lê a issue; o Diretor a tria (corrigir, ou pedir informação ao autor); se for corrigir, pede aprovação, abre uma peça para ela e comenta o resultado na issue |
+| `pr-review` | `code_host.pr_opened` | lê o PR, o Crítico o revisa (sem peça), pede aprovação mostrando a revisão e comenta a revisão no PR |
 | `ci-fix` | `code_host.ci_failed` | lê o log da CI que falhou, pede aprovação, roda uma peça que corrige e comenta o resultado no PR |
 
 O daemon as instala na biblioteca a cada subida (`installReadyWorkflows`, origem `builtin`, versão `1.0.0`, ativa quando o workflow ainda não tem versão ativa; se a biblioteca já tem a 1.0.0 como `builtin` com outro conteúdo, o daemon a substitui na subida, mantendo o estado, desde que nenhuma execução viva tenha nascido nela e a chave `workflows.builtin.on_change` seja `replace`, o padrão; com `keep` ou com execução viva ele não troca, avisa no log e no evento `daemon.notice` e segue **[V: `ready-workflows.test.ts` e `library.test.ts`]**). A instalação é idempotente e **não liga nada**: sem um vínculo, nenhuma delas roda **[V: `ready-workflows.test.ts`]**. O texto instalado é o do `.yaml`, embutido em `ready-yaml.ts`; um teste confere que os dois são iguais.
 
 ## 2. O desenho comum
 
-Os três têm a mesma forma, e ela é de propósito:
+O `ci-fix` tem esta forma, e o `github-issues` e o `pr-review` a variam com o passo `agent` (P10f-a; seção 5). A forma, de propósito:
 
 1. **Ler** o item (`fetch_issue`, `fetch_pr` ou `fetch_ci_log`, só leitura).
 2. **Aprovar** (`approval`, com `timeout: 24h` e `on_timeout: stop`).
 3. **Trabalhar** (`run_play`, a ponte para a peça de hoje; seção 4).
 4. **Responder** (`comment`, com o texto que a peça deixou: `body: '${nodes.<nó>.summary}'`, na versão 1.0.0).
 
-A aprovação vem **antes** do trabalho, e não só antes do comentário, porque a peça empurra a branch e abre o PR sozinha (pela chave `delivery.mode`). Uma aprovação só depois do trabalho exigiria um modo de a peça parar antes do push, que é o P10c. Por isso o `run_play` conta como escrita pública `push` **[V]**.
+A aprovação vem **antes** do trabalho, e não só antes do comentário, porque a peça empurra a branch e abre o PR sozinha (pela chave `delivery.mode`). Uma aprovação só depois do trabalho exigiria um modo de a peça parar antes do push, que é o P10c. Por isso o `run_play` conta como escrita pública `push` **[V]**. O passo `agent` não escreve em público (só abre uma sessão e gasta cota), então ele pode vir antes da aprovação; o que vai a público (o comentário) vem depois dela.
 
 O validador do motor recusa a definição que tem um `run_play`, um `comment` ou um `label` sem uma `approval` antes dele, quando a escrita está em `workflows.security.require_approval`. O passo confere de novo na hora de rodar (`guardPublicWrite`): sem aprovação, a escrita não acontece, o passo termina com `approval_required` e o protocolo ganha `workflow.write.refused` **[V: testes de `run-play.test.ts` e do e2e]**.
 
@@ -74,11 +74,11 @@ Uma `run_play` abre uma peça pelo executor atual (`PlayRunner`) e espera por um
 
 ### `github-issues`
 
-`issue_labeled` (rótulo `otheater`) leva a `read -> ask -> work -> reply`. Se a issue já não está aberta, termina sem perguntar. Com a aprovação negada, a execução é cancelada, sem peça e sem comentário. A peça recebe o título e o corpo da issue e a instrução de entregar um PR que a fecha. O comentário na issue traz o resumo da peça (a branch e o PR).
+`issue_labeled` (rótulo `otheater`) leva a `read -> triage`. O `triage` é um passo `agent` com o papel `director`: ele lê o texto da issue (como dado) e responde `decision` (`fix` ou `ask_info`), `question` e o resumo. Com `fix`, vai a `ask -> work -> reply`; a pergunta da aprovação traz o resumo da triagem. Com `ask_info`, vai a `ask_question -> post_question`: a pergunta ao autor passa por uma aprovação própria, que a mostra, e vira um comentário na issue; a execução termina, sem peça. Se a issue já não está aberta, termina sem perguntar. Com qualquer aprovação negada, a execução é cancelada, sem peça e sem comentário. Se o Diretor responder fora do schema, o passo pergunta mais uma vez (`workflows.runtime.agent.on_invalid_output`) e, falhando de novo, a execução falha antes de qualquer aprovação, peça ou comentário. A peça recebe o título e o corpo da issue e a instrução de entregar um PR que a fecha. O comentário na issue traz o resumo da peça (a branch e o PR).
 
 ### `pr-review`
 
-`pr_opened` leva a `read -> ask -> review -> post`. Não existe peça só com o Crítico; por isso a revisão é uma peça inteira, com a instrução de revisar sem mudar código e sem abrir PR. O que ela deixa vira o comentário no PR. A peça de revisão **pode** empurrar uma branch dela, como qualquer peça; a aprovação vem antes por isso.
+`pr_opened` leva a `read -> review -> ask -> post`. O `review` é um passo `agent` com o papel `critic` (P10f-a): o Crítico lê o PR (como dado) e responde a revisão no resumo. Não há peça, então nada empurra branch. A aprovação vem **depois** da revisão e mostra o texto que vai virar o comentário; com `Deny`, a revisão foi feita (e gastou cota), mas nada é comentado. O texto aprovado é o comentário no PR.
 
 ### `ci-fix`
 
@@ -88,7 +88,7 @@ Uma `run_play` abre uma peça pelo executor atual (`PlayRunner`) e espera por um
 
 - `ready-workflows.test.ts`: o texto embutido é o do `.yaml`; o validador do motor não dá erro nem aviso; sem a `approval` a definição é recusada; os gatilhos; a instalação na biblioteca.
 - `steps/play/run-play.test.ts` e `run-play-port.test.ts`: a ponte e o adaptador sobre a orquestração (falsos).
-- `ready-workflows.e2e.test.ts`: o motor montado como o daemon o monta (`composeWorkflows`), com o code host, o rastreador de issues e a lista de PRs falsos, a pergunta ao Produtor falsa, a peça falsa e o relógio falso. Para cada workflow: depois de `pass()`, a execução pergunta e **nada** é escrito (nenhuma peça, nenhum comentário); com `Allow`, a peça abre, termina e o comentário sai; com `Deny`, nada sai; um autor de fora da lista não inicia nada e gera `workflow.trigger.skipped`. Um teste à parte prova que um `label` só sai depois da aprovação.
+- `ready-workflows.e2e.test.ts`: o motor montado como o daemon o monta (`composeWorkflows`), com o code host, o rastreador de issues e a lista de PRs falsos, a pergunta ao Produtor falsa, a peça falsa e o relógio falso. Para cada workflow: depois de `pass()`, a execução pergunta e **nada** é escrito (nenhuma peça, nenhum comentário); com `Allow`, a peça abre, termina e o comentário sai; com `Deny`, nada sai. No `pr-review` e no `github-issues` o agente é um `FakeAgentRunPort`: o teste confere o papel, o texto de fora como dado no prompt, a revisão antes da aprovação, a triagem `fix` e `ask_info` e a resposta fora do schema; um autor de fora da lista não inicia nada e gera `workflow.trigger.skipped`. Um teste à parte prova que um `label` só sai depois da aprovação.
 - Não foi feita rodada real com o Claude Code, o Codex ou o OpenCode: a peça é falsa nos testes. **[N]** O comportamento com um modelo real, e com o GitHub de verdade, fica para o roteiro do dono.
 
 ## 7. Operar pela CLI: `ot flow` (P10b)
@@ -115,8 +115,8 @@ A ajuda completa, com todas as opções, sai de `ot help flow`.
 ## 8. O que ainda não existe
 
 - **Ligar pela CLI e pela API** passou a existir no P10b (seção 7). A **tela da TUI** passou a existir no P11: a aba **Workflows** (tecla F7) lista as versões da biblioteca e mostra qual está ativa; `E` abre uma versão no editor de texto, `N` começa um workflow novo, `A` e `D` ativam e desativam (com pergunta, e a resposta diz se as execuções em andamento ficam como estão, `pin`, ou migram no ponto seguro). No editor, a definição é validada enquanto você digita, com `linha:coluna`, o caminho e a mensagem de cada problema; `Ctrl+S` grava, `Ctrl+G` grava e ativa, `Ctrl+N` vai ao próximo problema. O texto mostrado vem da definição guardada e **não traz os comentários do original** **[proposta]**. As chaves `ui.workflowsTab.validate`, `validateDelayMs`, `activate`, `indent` e `onLibraryChange` ajustam o comportamento. Desde o P10e a aba recarrega a lista sozinha quando a biblioteca muda (evento `workflow.library.changed`), por exemplo depois de uma ativação feita pela API; o texto aberto no editor não é tocado, e a aba avisa se o workflow em edição mudou em outro lugar **[V: testes da aba]**. O editor visual fica para a Fase 12.
-- **A triagem pelo Diretor** do `github-issues` (docs/24, seção 11, item 2): o `ask_director` existe (P15), mas a definição pronta não o usa; a decisão de corrigir ou pedir informação fica com o Produtor, na aprovação. **[proposta]**
+- **A triagem pelo Diretor** do `github-issues` e **o `pr-review` só com o Crítico** passaram a existir no P10f-a, pelo passo `agent` (docs/24, seção 4). **[V: testes e2e]** O comportamento com um modelo real não foi medido **[N]**.
 - **PR com `Fixes #N`:** existe desde o P10d. O `run_play` aberto a partir de uma issue grava a origem no blackboard da peça (chave `origin`), e a entrega termina o texto do PR com `Fixes #N`. Uma peça aberta de outro jeito não leva a linha **[V]**.
-- **`ci-fix` na mesma branch** e **`pr-review` só com o Crítico:** pedem um modo de a peça parar antes do push e uma peça só com o Crítico. A troca da máquina (P10d) foi feita em camadas, sem a peça pelo runtime, e isso não entrou; vai ao P10f (dono, 2026-11-28; docs/26).
-- **Uma aprovação depois do trabalho** pede um modo de a peça parar antes do push: vai ao P10f (docs/26).
+- **`ci-fix` na mesma branch:** pede um modo de a peça parar antes do push. A troca da máquina (P10d) foi feita em camadas, sem a peça pelo runtime, e isso não entrou; vai ao P10f-b (dono, 2026-11-28; docs/26).
+- **Uma aprovação depois do trabalho** pede um modo de a peça parar antes do push: vai ao P10f-b (docs/26).
 - **As saídas de um nó nos nós seguintes** já existem (P10c): `${nodes.work.summary}` num parâmetro de texto. Os workflows prontos usam essa forma (versão 1.0.0, **[V: `ready-workflows.test.ts`, `run-play.test.ts` e o e2e]**); o antigo `body_from` do `comment` foi removido (dono, 2026-11-28), e uma definição que o traga é recusada pelo validador como parâmetro desconhecido **[V]**.

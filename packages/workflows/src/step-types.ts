@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-import { DELIVERY_MODES, type RoleId } from '@otheater/core';
+import { DELIVERY_MODES, ROLE_IDS, type RoleId } from '@otheater/core';
 import { z } from 'zod';
 import { DURATION_PATTERN } from './definition.js';
-import { NO_OUTPUT, type FieldType } from './field-types.js';
+import { FieldTypeSchema, FIELD_NAME_PATTERN, NO_OUTPUT, type FieldType } from './field-types.js';
 
 /**
  * The step types the engine knows (docs/24, §4). This package only declares them: the params, the
@@ -29,10 +29,12 @@ export const STEP_EFFECTS = [
 export type StepEffect = (typeof STEP_EFFECTS)[number];
 
 export interface StepRoleSpec {
-  /** The role when the node names none. */
-  readonly default: RoleId;
+  /** The role when the node names none; absent when `required`. */
+  readonly default?: RoleId;
   /** The roles a node may name. */
   readonly allowed: readonly RoleId[];
+  /** The node must name its role (the `agent` step has no default). */
+  readonly required?: boolean;
 }
 
 export interface StepTypeSpec {
@@ -42,6 +44,11 @@ export interface StepTypeSpec {
   readonly params: z.ZodType;
   /** The typed output, read by `output.<field>` in the conditions of the edges that leave it. */
   readonly output: FieldType;
+  /**
+   * The typed output of a node with these params, when it depends on them (the `output` schema of
+   * the `agent` step); absent, {@link StepTypeSpec.output}.
+   */
+  readonly outputFor?: (params: Readonly<Record<string, unknown>>) => FieldType;
   /** `null`: the step uses no role. */
   readonly role: StepRoleSpec | null;
   readonly effects: readonly StepEffect[];
@@ -63,6 +70,16 @@ const NoParams = z.strictObject({});
 
 function role(defaultRole: RoleId, allowed: readonly RoleId[] = [defaultRole]): StepRoleSpec {
   return { default: defaultRole, allowed };
+}
+
+/** The typed output of a node: what its params make of it, or what the step type declares. */
+export function outputOfStep(
+  type: StepTypeSpec,
+  params: Readonly<Record<string, unknown>> | undefined,
+): FieldType {
+  return type.outputFor !== undefined && params !== undefined
+    ? type.outputFor(params)
+    : type.output;
 }
 
 function spec(
@@ -365,12 +382,65 @@ export const BRIDGE_STEP_TYPES: readonly StepTypeSpec[] = [
   }),
 ];
 
+/**
+ * The generic `agent` step (Phase 11b, P10f-a; decision N337 of the owner, 2026-11-28). [proposta]
+ * The params and the output.
+ *
+ * The node names the role (`role:` of the node, required, one that exists in the registry), the
+ * `prompt` (it may read an earlier node, as `${nodes.read.title}`), the `output` schema (the fields
+ * the answer must have, in the types of the conditions) and a `timeout`. The answer is the text of
+ * the agent (`summary`) and the fields of the schema, checked before the run moves on: a field
+ * missing or of another type is an error of the step with its reason, never a value that goes on.
+ * The step opens a session of the role (the Director's, or an Executor's in a worktree of the
+ * repository), so it spends quota; it does not push.
+ *
+ * `context` reads the issue, the pull request or the CI log of the run and puts it in the prompt
+ * as untrusted text (`number`: absent, the one the trigger gave), the way `run_play` builds its need.
+ */
+export const AGENT_STEP_TYPES: readonly StepTypeSpec[] = [
+  spec({
+    id: 'agent',
+    description:
+      'Runs one agent of a role on a prompt and returns its answer: a summary and the fields of the ' +
+      'output schema. Opens a session and spends quota; writes nothing in public.',
+    params: z.strictObject({
+      prompt: z.string().min(1),
+      /** The fields the answer must have; `summary` is always there and cannot be declared. */
+      output: z
+        .record(
+          z.string().regex(FIELD_NAME_PATTERN, 'a field is lowercase snake case'),
+          FieldTypeSchema,
+        )
+        .refine((fields) => !Object.hasOwn(fields, 'summary'), 'summary is always in the output')
+        .optional(),
+      /** What the prompt carries besides its text; absent: nothing. */
+      context: z.enum(['issue', 'pr', 'ci_log']).optional(),
+      /** With `context`: absent, the number the trigger gave (`issue` or `pr` input of the run). */
+      number: z.number().int().positive().optional(),
+      /** The longest the step waits for the agent; absent: `workflows.runtime.agent.timeout`. */
+      timeout: Duration.optional(),
+    }),
+    output: { object: { summary: 'string' } },
+    outputFor: (params) => ({
+      object: {
+        summary: 'string',
+        ...((params.output ?? {}) as Readonly<Record<string, FieldType>>),
+      },
+    }),
+    role: { required: true, allowed: ROLE_IDS },
+    effects: ['agent'],
+    // A run in the middle of an agent session is not a safe point (the session is not resumed).
+    safePoint: false,
+  }),
+];
+
 /** The registry of step types of engine version 1. */
 export const BUILTIN_STEP_TYPES: readonly StepTypeSpec[] = [
   ...GENERIC_STEP_TYPES,
   ...CODE_HOST_STEP_TYPES,
   ...PLAY_STEP_TYPES,
   ...BRIDGE_STEP_TYPES,
+  ...AGENT_STEP_TYPES,
 ];
 
 /** A lookup by id; a duplicated id is an error of the caller. */

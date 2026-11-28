@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { z } from 'zod';
 
 /**
  * The types the condition language can read (docs/24, §4 and §5; plan of Phase 11b, P1). They
@@ -72,3 +73,24 @@ export function typeAtPath(root: FieldType, path: readonly string[]): FieldType 
   }
   return current;
 }
+
+/** A field name of an output: lowercase snake case, like the ids of the definition. */
+export const FIELD_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+
+/**
+ * The schema of a field type as written in a definition (`output:` of the `agent` step, P10f-a):
+ * `string`, `{ enum: [a, b] }`, `{ list: string }`, `{ object: { x: number } }`. [proposta]
+ */
+export const FieldTypeSchema: z.ZodType<FieldType> = z.lazy(() =>
+  z.union([
+    z.enum(['string', 'number', 'boolean', 'unknown']),
+    z.strictObject({ enum: z.array(z.string().min(1)).min(1) }),
+    z.strictObject({ list: FieldTypeSchema }),
+    z.strictObject({
+      object: z.record(
+        z.string().regex(FIELD_NAME_PATTERN, 'a field is lowercase snake case'),
+        FieldTypeSchema,
+      ),
+    }),
+  ]),
+);

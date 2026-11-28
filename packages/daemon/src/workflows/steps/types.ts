@@ -45,6 +45,12 @@ export interface StepContext {
   readonly node: string;
   /** The step type of the node. */
   readonly step: string;
+  /**
+   * The role of the node (`role:` of the definition, or the default of its step type); absent for
+   * a step type that takes none, and in the contexts the tests build by hand. The `agent` step
+   * reads it (P10f-a).
+   */
+  readonly role?: string | undefined;
   /** Which visit of the node this is (1 on the first). */
   readonly ordinal: number;
   /**

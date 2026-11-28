@@ -98,6 +98,12 @@ export const DECISION_KINDS = {
    * happened. [proposta] The kind and the two answers (`done`, `not_done`).
    */
   recovery: 'recovery_effect',
+  /**
+   * An `agent` node of a workflow whose role is the Director (P10f-a): the task waits for the
+   * Director, who answers with `decide`; the step checks the answer against the schema of the node.
+   * It belongs to no play. [proposta] The kind and that `decide` keeps the payload as it came.
+   */
+  workflowAgent: 'workflow.agent',
 } as const;
 
 /** Most characters of a reason that goes into an event or a prompt. */

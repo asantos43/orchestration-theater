@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { integrationBranch, type JsonObject, type JsonValue } from '@otheater/core';
 import type { SimulatedAnswer, WorkflowSimulateApprovals } from '@otheater/protocol';
-import { BUILTIN_STEP_TYPES, type StepTypeSpec } from '@otheater/workflows';
+import { BUILTIN_STEP_TYPES, outputOfStep, type StepTypeSpec } from '@otheater/workflows';
 import { APPROVE_LABEL, DENY_LABEL, type AskApproval } from '../../browser/approval.js';
 import type { WorkflowSecuritySettings } from '../security-config.js';
 import { outputOf, sampleOf, type SimulatedOutputs, type SimulatedSource } from '../simulate.js';
 import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from '../steps/index.js';
 import type { CodeHostStepDeps } from '../steps/codehost/deps.js';
+import { AGENT_STEP } from '../steps/agent/agent.js';
 import { createRunPlayStep, type PlayRunPort } from '../steps/play/run-play.js';
 import type {
   StepContext,
@@ -69,9 +70,23 @@ interface Sourced {
   readonly source: SimulatedSource;
 }
 
-function objectOutput(spec: StepTypeSpec): JsonObject {
-  const sample = sampleOf(spec.output);
+/** The typed sample of a node: of the output its params make (the `agent` step), else of the type's. */
+function objectOutput(spec: StepTypeSpec, params?: Readonly<Record<string, unknown>>): JsonObject {
+  const sample = sampleOf(outputOfStep(spec, params));
   return sample !== null && typeof sample === 'object' && !Array.isArray(sample) ? sample : {};
+}
+
+/**
+ * The answer of the fake agent to the generic `agent` step (P10f-a): the sample of the fields the
+ * node declares (the first value of an enum), with a summary that is not empty, so a comment made
+ * of it has a body. [proposta]
+ */
+function agentAnswer(ctx: StepContext, spec: StepTypeSpec): JsonObject {
+  const role = ctx.role ?? 'agent';
+  return {
+    ...objectOutput(spec, ctx.params),
+    summary: `Simulated answer of the ${role} at ${ctx.node}.`,
+  };
 }
 
 /** The fake Executor of a step type: the happy output of the play, else the typed sample. */
@@ -88,16 +103,22 @@ function fakeAgent(
         if (spec.id === 'await_producer') {
           // The fixed menu of the Producer: `deliver` when the answer is yes, `cancel` when it is no.
           const choice = answerOf(policy, ctx.node) === 'approve' ? 'deliver' : 'cancel';
-          return Promise.resolve({ kind: 'done', output: { ...objectOutput(spec), choice } });
+          return Promise.resolve({
+            kind: 'done',
+            output: { ...objectOutput(spec, ctx.params), choice },
+          });
         }
         if (PUSHES.has(spec.id)) {
           recorder.effect('push', `integration:${ctx.runId}`, {
             mode: typeof ctx.params.mode === 'string' ? ctx.params.mode : 'delivery.mode',
           });
         }
+        if (spec.id === AGENT_STEP) {
+          return Promise.resolve({ kind: 'done', output: agentAnswer(ctx, spec) });
+        }
         return Promise.resolve({
           kind: 'done',
-          output: { ...objectOutput(spec), ...(HAPPY_PATH[spec.id] ?? {}) },
+          output: { ...objectOutput(spec, ctx.params), ...(HAPPY_PATH[spec.id] ?? {}) },
         });
       },
     },
@@ -266,7 +287,12 @@ export function createSimulationKit(options: SimulationKitOptions): SimulationKi
           // The caller gave the output of this node: the step does not run.
           result = {
             kind: 'done',
-            output: outputOf(ctx.node, ctx.ordinal - 1, spec.output, options.outputs),
+            output: outputOf(
+              ctx.node,
+              ctx.ordinal - 1,
+              outputOfStep(spec, ctx.params),
+              options.outputs,
+            ),
           };
           source = 'forced';
         } else {

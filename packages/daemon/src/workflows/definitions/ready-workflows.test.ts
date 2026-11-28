@@ -45,16 +45,17 @@ describe.each(FILES)('the ready workflow $id', ({ id, file, text }) => {
     expect(result.ok ? result.workflow.version : '').toBe('1.0.0');
   });
 
-  it('writes the comment as ${nodes.<node>.summary}, and the validator refuses body_from (P10e)', () => {
+  it('writes every comment as a reference to a node that is there, and the validator refuses body_from (P10e)', () => {
     expect(text).not.toMatch(/^\s*[^#\n]*body_from:/m);
-    const parsed = parseWorkflowYaml(text);
-    if (!parsed.ok) throw new Error('does not parse');
-    const nodes = (parsed.value as { nodes: Record<string, { step: string; params?: object }> })
-      .nodes;
-    const comment = Object.values(nodes).find((node) => node.step === 'comment');
-    const playId = Object.entries(nodes).find(([, node]) => node.step === 'run_play')?.[0] ?? '';
-    expect(playId).not.toBe('');
-    expect(comment?.params).toMatchObject({ body: `\${nodes.${playId}.summary}` });
+    const nodes = nodesOf(text);
+    const comments = Object.values(nodes).filter((node) => node.step === 'comment');
+    expect(comments.length).toBeGreaterThan(0);
+    for (const comment of comments) {
+      const body = String((comment.params as { body?: unknown } | undefined)?.body);
+      const reference = /^\$\{nodes\.(\w+)\.(\w+)\}$/.exec(body);
+      expect(reference, body).not.toBeNull();
+      expect(Object.keys(nodes)).toContain(reference?.[1]);
+    }
     // The validator reads the reference: a node that is not there would be an interpolation_ref.
     const result = validateWorkflowYaml(text);
     expect(result.stage === 'definition' && result.errors).toEqual([]);
@@ -62,7 +63,7 @@ describe.each(FILES)('the ready workflow $id', ({ id, file, text }) => {
 
   it('is refused when the comment goes back to body_from (it is not a parameter any more)', () => {
     const parsed = parseWorkflowYaml(
-      text.replace(/body: '\$\{nodes\.\w+\.summary\}'/, 'body_from: work'),
+      text.replace(/body: '\$\{nodes\.\w+\.\w+\}'/, 'body_from: work'),
     );
     if (!parsed.ok) throw new Error('does not parse');
     const result = validateWorkflow(parsed.value);
@@ -71,25 +72,94 @@ describe.each(FILES)('the ready workflow $id', ({ id, file, text }) => {
 
   it('is refused when the reference of the comment names a node that is not there', () => {
     const parsed = parseWorkflowYaml(
-      text.replace(/body: '\$\{nodes\.\w+\.summary\}'/, "body: '${nodes.nope.summary}'"),
+      text.replace(/body: '\$\{nodes\.\w+\.\w+\}'/, "body: '${nodes.nope.summary}'"),
     );
     if (!parsed.ok) throw new Error('does not parse');
     const result = validateWorkflow(parsed.value);
     expect(result.ok).toBe(false);
   });
 
-  it('is refused when its approval is taken out (the public write needs one)', () => {
+  it('is refused when its approvals are taken out (the public write needs one)', () => {
     const parsed = parseWorkflowYaml(text);
     if (!parsed.ok) throw new Error('does not parse');
-    const definition = parsed.value as { nodes: Record<string, unknown>; edges: string[] };
-    const nodes = { ...definition.nodes };
-    delete nodes.ask;
+    const definition = parsed.value as { nodes: Record<string, { step: string }>; edges: string[] };
+    const approvals = Object.entries(definition.nodes)
+      .filter(([, node]) => node.step === 'approval')
+      .map(([nodeId]) => nodeId);
+    expect(approvals.length).toBeGreaterThan(0);
+    // Each approval becomes a 'branch' that lets everything through: the same paths, no human.
+    const nodes = Object.fromEntries(
+      Object.entries(definition.nodes).map(([nodeId, node]) => [
+        nodeId,
+        approvals.includes(nodeId) ? { step: 'branch' } : node,
+      ]),
+    );
     const edges = definition.edges
-      .filter((edge) => !edge.startsWith('ask ->'))
-      .map((edge) => edge.replace(/-> ask\b/, '-> done'));
-    expect(validateWorkflow({ ...definition, nodes, edges }).ok).toBe(false);
+      .filter((edge) => !approvals.some((nodeId) => edge.startsWith(`${nodeId} -> cancelled`)))
+      .map((edge) => edge.replace(/ when output\.approved$/, ''));
+    const result = validateWorkflow({ ...definition, nodes, edges });
+    expect(result.ok).toBe(false);
+    expect(result.errors.map((issue) => issue.code)).toContain('approval_missing');
   });
 });
+
+describe('the agent nodes of the ready workflows (P10f-a)', () => {
+  it('pr-review: the Critic reviews, no run_play, and the approval shows the review', () => {
+    const nodes = nodesOf(PR_REVIEW_YAML);
+    expect(Object.values(nodes).some((node) => node.step === 'run_play')).toBe(false);
+    expect(nodes.review).toMatchObject({
+      step: 'agent',
+      role: 'critic',
+      params: { context: 'pr' },
+    });
+    expect(nodes.ask?.params).toMatchObject({
+      prompt: expect.stringContaining('${nodes.review.summary}') as unknown,
+    });
+  });
+
+  it('pr-review: the review comes before the approval, and the comment only after it', () => {
+    const parsed = parseWorkflowYaml(PR_REVIEW_YAML);
+    if (!parsed.ok) throw new Error('does not parse');
+    const edges = (parsed.value as { edges: string[] }).edges;
+    expect(edges).toContain('review -> ask');
+    expect(edges).toContain('ask -> post when output.approved');
+    expect(edges.some((edge) => edge.startsWith('ask -> review'))).toBe(false);
+  });
+
+  it('github-issues: the Director triages, fix or ask_info, before the approval', () => {
+    const nodes = nodesOf(GITHUB_ISSUES_YAML);
+    expect(nodes.triage).toMatchObject({
+      step: 'agent',
+      role: 'director',
+      params: {
+        context: 'issue',
+        output: { decision: { enum: ['fix', 'ask_info'] }, question: 'string' },
+      },
+    });
+    expect(nodes.post_question?.params).toMatchObject({
+      target: 'issue',
+      body: '${nodes.triage.question}',
+    });
+    const parsed = parseWorkflowYaml(GITHUB_ISSUES_YAML);
+    if (!parsed.ok) throw new Error('does not parse');
+    const edges = (parsed.value as { edges: string[] }).edges;
+    expect(edges).toContain('triage -> ask when output.decision == "fix"');
+    expect(edges).toContain('triage -> ask_question');
+    expect(edges).toContain('post_question -> done');
+  });
+});
+
+interface NodeOf {
+  readonly step: string;
+  readonly role?: string;
+  readonly params?: Record<string, unknown>;
+}
+
+function nodesOf(text: string): Record<string, NodeOf> {
+  const parsed = parseWorkflowYaml(text);
+  if (!parsed.ok) throw new Error('does not parse');
+  return (parsed.value as { nodes: Record<string, NodeOf> }).nodes;
+}
 
 describe('the triggers the ready workflows start from', () => {
   it('github-issues: an issue that gets the label; pr-review: a pull request; ci-fix: a CI that failed', () => {

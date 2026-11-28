@@ -112,6 +112,7 @@ import {
   WorkflowMigratedPayloadSchema,
   WorkflowMigrationRefusedPayloadSchema,
 } from './workflow-migration-events.js';
+import { WorkflowAgentOutputInvalidPayloadSchema } from './workflow-agent-events.js';
 import { WorkflowPlayCancelledPayloadSchema } from './workflow-play-events.js';
 import { WorkflowSnapshotRejectedPayloadSchema } from './workflow-snapshot-events.js';
 import {
@@ -1149,6 +1150,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: WorkflowPlayCancelledPayloadSchema,
   }),
   defineEventType({
+    type: 'workflow.agent.output_invalid',
+    schemaVersion: 1,
+    payload: WorkflowAgentOutputInvalidPayloadSchema,
+  }),
+  defineEventType({
     type: 'workflow.notified',
     schemaVersion: 1,
     payload: WorkflowNotifiedPayloadSchema,
@@ -1365,6 +1371,8 @@ export type SupervisionStatusRequestedPayload = DaemonEventPayloads['supervision
 export type SupervisionLimitReachedPayload = DaemonEventPayloads['supervision.limit_reached'];
 export type WorkflowMigratedPayload = DaemonEventPayloads['workflow.migrated'];
 export type WorkflowPlayCancelledPayload = DaemonEventPayloads['workflow.play.cancelled'];
+export type WorkflowAgentOutputInvalidPayload =
+  DaemonEventPayloads['workflow.agent.output_invalid'];
 export type WorkflowMigrationRefusedPayload = DaemonEventPayloads['workflow.migration_refused'];
 export type WorkflowSnapshotRejectedPayload = DaemonEventPayloads['workflow.snapshot_rejected'];
 export type WorkflowBindingChangedPayload = DaemonEventPayloads['workflow.binding.changed'];

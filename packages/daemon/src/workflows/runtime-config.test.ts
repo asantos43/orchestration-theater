@@ -16,6 +16,7 @@ describe('workflows.runtime', () => {
         '    wait_event: { poll: 5s }',
         '    approval: { timeout: 30m, on_timeout: reject }',
         '    call_tool: { timeout: 1m }',
+        '    agent: { timeout: 10m, on_invalid_output: fail }',
         '',
       ].join('\n'),
     );
@@ -24,9 +25,23 @@ describe('workflows.runtime', () => {
       approvalTimeoutMs: 1_800_000,
       approvalOnTimeout: 'reject',
       callToolTimeoutMs: 60_000,
+      agentTimeoutMs: 600_000,
+      agentOnInvalidOutput: 'fail',
     });
     const off = parseConfig('workflows:\n  runtime:\n    call_tool: { timeout: off }\n');
     expect(workflowRuntimeSettings(off.workflows).callToolTimeoutMs).toBeNull();
+    const noAgentDeadline = parseConfig('workflows:\n  runtime:\n    agent: { timeout: off }\n');
+    expect(workflowRuntimeSettings(noAgentDeadline.workflows)).toMatchObject({
+      agentTimeoutMs: null,
+      agentOnInvalidOutput: 'retry_once',
+    });
+  });
+
+  it('the agent step waits 30m and retries a wrong answer once, by default (P10f-a)', () => {
+    expect(DEFAULT_WORKFLOW_RUNTIME).toMatchObject({
+      agentTimeoutMs: 1_800_000,
+      agentOnInvalidOutput: 'retry_once',
+    });
   });
 
   it('rejects an unknown mode and an unknown key', () => {
@@ -34,5 +49,8 @@ describe('workflows.runtime', () => {
       parseConfig('workflows:\n  runtime:\n    approval: { on_timeout: approve }\n'),
     ).toThrow(/on_timeout/);
     expect(() => parseConfig('workflows:\n  runtime:\n    nothing: 1\n')).toThrow(/nothing/);
+    expect(() =>
+      parseConfig('workflows:\n  runtime:\n    agent: { on_invalid_output: ignore }\n'),
+    ).toThrow(/on_invalid_output/);
   });
 });

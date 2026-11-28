@@ -74,6 +74,7 @@ E, sobre o uso:
   - `comment` (issue ou PR);
   - `label`;
   - `fetch_issue`, `fetch_pr` e `fetch_ci_log` (só leitura).
+- **De agente (P10f-a, N337):** `agent` (um agente de um papel, com prompt e schema de saída; seção própria abaixo).
 
 Um tipo de passo novo só entra por módulo oficial e, portanto, por versão nova. O que é novo e não muda o motor entra por `call_tool` em plugin, sem versão nova.
 
@@ -84,6 +85,25 @@ Um tipo de passo novo só entra por módulo oficial e, portanto, por versão nov
 - **O `body_from` saiu** (dono, 2026-11-28): não há release, então não se guarda compatibilidade. O `comment` não tem mais esse parâmetro, e uma definição que o traga é recusada pelo validador com o erro de sempre para parâmetro desconhecido.
 - **Os workflows prontos** (seção 11) escrevem a forma nova e ficam na versão 1.0.0. Como a versão não subiu, a troca de conteúdo entra pela regra de substituição na subida ("Os workflows `builtin` na subida", logo abaixo do evento `workflow.library.changed`).
 - **Efeitos:** não mudam: o comentário continua uma escrita pública (`publicWrites`), passa pela aprovação de `workflows.security.require_approval` e leva a marca escondida da chave de efeito.
+
+### O passo `agent` (P10f-a; N337) [proposta]
+
+- **O que é:** o passo genérico que o dono pediu (N337, 2026-11-28): o nó nomeia o papel, o prompt e o schema da saída, e o passo roda um agente desse papel e devolve a resposta. A decisão fixa os parâmetros (papel, prompt, saída e prazo) e que a sessão é a que os papéis já têm. Os nomes e os detalhes abaixo são [proposta].
+- **O nó:** `role:` no próprio nó (obrigatório; só os papéis que já existem, e o validador recusa o ausente ou o desconhecido) e, em `params`:
+  - `prompt`: o texto da tarefa; aceita `${nodes.<nó>.<campo>}`;
+  - `output`: opcional; um mapa de campos nos tipos das condições (por exemplo `decision: { enum: [fix, ask_info] }`). `summary` é sempre da saída e não se declara;
+  - `context`: opcional, `issue`, `pr` ou `ci_log`. O texto da issue, do PR ou do log entra no prompt como texto de fora (`<untrusted-text>`), com o aviso de que é dado e não ordem;
+  - `number`: com `context`; ausente, vale o número que o gatilho deu (`issue` ou `pr`);
+  - `timeout`: ausente, vale `workflows.runtime.agent.timeout` (`30m`).
+- **A saída:** `summary` (o texto do agente) mais os campos do schema. Ela é conferida antes de a execução seguir: um campo que falta ou de outro tipo nunca vira valor. O validador conhece os campos de cada nó (`outputFor`), então uma aresta `when output.decision == "fix"` e uma referência `${nodes.triage.question}` são conferidas na definição.
+- **Quem responde:**
+  - o **Diretor** responde na sessão dele, por uma decisão do tipo `workflow.agent` (sem peça): ele a lê no `next_action`, que traz o formato da resposta e um exemplo, e responde com `decide`. O Diretor não é Executor;
+  - **qualquer outro papel** roda como Executor num worktree do repositório (o caminho do Autor da fila de ideias), com a política do papel, e entrega pela ferramenta `submit`.
+- **Resposta fora do schema:** é o evento `workflow.agent.output_invalid` (nó, papel, tentativa, motivos e `action`). Com `workflows.runtime.agent.on_invalid_output: retry_once` (padrão) o agente é perguntado mais uma vez, com os motivos; com `fail`, ou na segunda resposta inválida, o passo termina com `agent_invalid_output` e os motivos em `detail`.
+- **Prazo:** o `timeout` do nó, ou a chave. O limite é guardado no memo, então um reinício continua a contagem. Vencido, o passo termina com `agent_timeout` e a sessão é mandada parar.
+- **Outras falhas do passo:** `role_missing`, `prompt_missing`, `number_missing`, `agent_unavailable` (nenhum Executor para o papel), `agent_no_answer` (o turno acabou sem `submit`) e `agent_failed` (a sessão caiu).
+- **Efeitos:** `agent`: abre uma sessão e gasta cota. Não faz push e não escreve em público. Não é ponto seguro, porque a sessão não é retomada; depois de um reinício, a decisão do Diretor que já existe é achada e o Diretor não é avisado de novo.
+- **Fora desta fase:** papéis novos, de bundle ou de configuração (a Fase 11c abre o registro).
 
 ### Exemplo (ilustrativo) [proposta]
 
@@ -224,15 +244,15 @@ O texto de issue, PR e log de CI é escrito por terceiros e chega ao agente. É 
 1. **`play`:** a peça teatral migrada. Continua o padrão.
 2. **`github-issues`:** o gatilho é uma issue nova com label e autor permitidos. Os passos são:
    - leitura;
-   - triagem pelo Diretor (corrigir ou pedir informação);
+   - triagem pelo Diretor, um passo `agent` (corrigir, ou pedir informação ao autor, o que passa por uma aprovação própria e vira um comentário, sem peça);
    - aprovação;
    - a peça de correção;
    - PR com `Fixes #N`;
    - comentário na issue.
-3. **`pr-review`:** o gatilho é um PR aberto por outra pessoa. O Crítico revisa e comenta, sem push. O comentário passa por aprovação no padrão.
+3. **`pr-review`:** o gatilho é um PR aberto por outra pessoa. O Crítico revisa e comenta, sem push: a revisão é um passo `agent` (sem peça), e a aprovação vem depois dela e mostra o texto que vai virar o comentário. O comentário passa por aprovação no padrão.
 4. **`ci-fix`:** o gatilho é a CI vermelha num PR do próprio usuário. O workflow lê o log, corrige e faz push na mesma branch, depois da aprovação no padrão. O limite de tentativas vem de `limits`.
 
-Estado dos desvios desta seção (P10d, [V] com os testes locais): o PR do `github-issues` já termina com `Fixes #N`. Seguem pendentes a triagem pelo Diretor, o `pr-review` só com o Crítico, a aprovação depois do trabalho (parar antes do push) e o `ci-fix` na mesma branch; eles dependem de um modo novo de a peça e da entrega, e vão ao P10f do docs/26 (dono, 2026-11-28).
+Estado dos desvios desta seção (P10d, [V] com os testes locais): o PR do `github-issues` já termina com `Fixes #N`. Desde o P10f-a ([V] com os testes locais), a triagem pelo Diretor e o `pr-review` só com o Crítico existem, pelo passo `agent`. Seguem pendentes (P10f-b) a aprovação depois do trabalho (parar antes do push) e o `ci-fix` na mesma branch; eles dependem de um modo novo de a peça e da entrega (dono, 2026-11-28; docs/26).
 
 Os três novos também servem de teste do motor: cada um tem uma simulação com o agente falso e um cenário de caos.
 

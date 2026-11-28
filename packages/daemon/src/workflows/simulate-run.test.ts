@@ -44,68 +44,99 @@ function options(
 const kinds = (result: { recorded?: readonly { kind: string }[] }): string[] =>
   (result.recorded ?? []).map((effect) => effect.kind);
 
+const PLAY_WRITES = ['play', 'push', 'pull_request', 'comment'];
+
+// id, inputs, the nodes of the approved path, the index of the question, the target of the comment,
+// what the comment says and the effects recorded. The `agent` step (P10f-a) is the fake agent's.
 describe.each([
-  ['github-issues', { issue: 7 }, ['read', 'ask', 'work', 'reply'], 'issue#7'],
-  ['pr-review', { pr: 3 }, ['read', 'ask', 'review', 'post'], 'pr#3'],
-  ['ci-fix', { pr: 3 }, ['log', 'ask', 'fix', 'reply'], 'pr#3'],
-])('the ready workflow %s in fake_agent mode', (id, inputs, nodes, target) => {
-  it('runs the real engine with the question approved, and only records the writes', async () => {
-    const environment = new TestEnvironment();
-    const result = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.mode).toBe('fake_agent');
-    expect(result.status).toBe('done');
-    expect(result.path.map((step) => step.node)).toEqual(nodes);
-    expect(result.path.map((step) => step.ordinal)).toEqual([1, 1, 1, 1]);
-    // the question was answered by the policy, the readers and the comment ran the real code
-    expect(result.path[1]).toMatchObject({ source: 'policy', output: { approved: true } });
-    expect(result.path[0]?.source).toBe('step');
-    // the comment says what the (simulated) play left, and it was recorded, not posted
-    const comment = result.recorded?.find((effect) => effect.kind === 'comment');
-    expect(comment).toMatchObject({ target, node: nodes[3] });
-    expect(JSON.stringify(comment?.detail.body)).toContain('Pull request #9001');
-    expect(kinds(result)).toEqual(['play', 'push', 'pull_request', 'comment']);
-    // the events are the engine's, counted in the throwaway store
-    expect(result.events?.['workflow.run.started']).toBe(1);
-    expect(result.events?.['workflow.step.finished']).toBe(4);
-    expect(result.events?.['workflow.run.finished']).toBe(1);
-    // the store was closed after the run
-    expect(environment.opened).toHaveLength(1);
-    expect(environment.opened[0]?.closed).toBe(true);
-  });
-
-  it('ends cancelled when the questions are denied, and records no write', async () => {
-    const environment = new TestEnvironment();
-    const result = await simulateWithFakeAgent(
-      ready(id),
-      options(environment, { inputs, approvals: 'deny_all' }),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.status).toBe('cancelled');
-    expect(result.path.map((step) => step.node)).toEqual(nodes.slice(0, 2));
-    expect(result.path[1]).toMatchObject({
-      source: 'policy',
-      output: { approved: false },
-      to: 'cancelled',
+  [
+    'github-issues',
+    { issue: 7 },
+    ['read', 'triage', 'ask', 'work', 'reply'],
+    2,
+    'issue#7',
+    'Pull request #9001',
+    PLAY_WRITES,
+  ],
+  [
+    'pr-review',
+    { pr: 3 },
+    ['read', 'review', 'ask', 'post'],
+    2,
+    'pr#3',
+    'Simulated answer of the critic at review.',
+    ['comment'],
+  ],
+  [
+    'ci-fix',
+    { pr: 3 },
+    ['log', 'ask', 'fix', 'reply'],
+    1,
+    'pr#3',
+    'Pull request #9001',
+    PLAY_WRITES,
+  ],
+] as const)(
+  'the ready workflow %s in fake_agent mode',
+  (id, inputs, nodes, ask, target, says, writes) => {
+    it('runs the real engine with the question approved, and only records the writes', async () => {
+      const environment = new TestEnvironment();
+      const result = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.mode).toBe('fake_agent');
+      expect(result.status).toBe('done');
+      expect(result.path.map((step) => step.node)).toEqual(nodes);
+      expect(result.path.map((step) => step.ordinal)).toEqual(nodes.map(() => 1));
+      // the question was answered by the policy, the readers and the comment ran the real code
+      expect(result.path[ask]).toMatchObject({ source: 'policy', output: { approved: true } });
+      expect(result.path[0]?.source).toBe('step');
+      // the comment says what the (simulated) agent or play left, and it was recorded, not posted
+      const comment = result.recorded?.find((effect) => effect.kind === 'comment');
+      expect(comment).toMatchObject({ target, node: nodes.at(-1) });
+      expect(JSON.stringify(comment?.detail.body)).toContain(says);
+      expect(kinds(result)).toEqual(writes);
+      // the events are the engine's, counted in the throwaway store
+      expect(result.events?.['workflow.run.started']).toBe(1);
+      expect(result.events?.['workflow.step.finished']).toBe(nodes.length);
+      expect(result.events?.['workflow.run.finished']).toBe(1);
+      // the store was closed after the run
+      expect(environment.opened).toHaveLength(1);
+      expect(environment.opened[0]?.closed).toBe(true);
     });
-    expect(result.recorded).toEqual([]);
-  });
 
-  it('writes nothing to a store that is not its own, and the same call gives the same result', async () => {
-    const real = new InMemoryStore({ clock: new FakeClock() });
-    const before = await real.events.lastId();
-    const environment = new TestEnvironment();
-    const first = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
-    const second = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
-    expect(await real.events.lastId()).toBe(before);
-    expect(environment.opened).toHaveLength(2);
-    expect(environment.opened[0]?.store).not.toBe(real);
-    expect(await environment.opened[0]?.store.events.lastId()).toBeGreaterThan(0);
-    expect(second).toEqual(first);
-  });
-});
+    it('ends cancelled when the questions are denied, and records no write', async () => {
+      const environment = new TestEnvironment();
+      const result = await simulateWithFakeAgent(
+        ready(id),
+        options(environment, { inputs, approvals: 'deny_all' }),
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.status).toBe('cancelled');
+      expect(result.path.map((step) => step.node)).toEqual(nodes.slice(0, ask + 1));
+      expect(result.path[ask]).toMatchObject({
+        source: 'policy',
+        output: { approved: false },
+        to: 'cancelled',
+      });
+      expect(result.recorded).toEqual([]);
+    });
+
+    it('writes nothing to a store that is not its own, and the same call gives the same result', async () => {
+      const real = new InMemoryStore({ clock: new FakeClock() });
+      const before = await real.events.lastId();
+      const environment = new TestEnvironment();
+      const first = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
+      const second = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
+      expect(await real.events.lastId()).toBe(before);
+      expect(environment.opened).toHaveLength(2);
+      expect(environment.opened[0]?.store).not.toBe(real);
+      expect(await environment.opened[0]?.store.events.lastId()).toBeGreaterThan(0);
+      expect(second).toEqual(first);
+    });
+  },
+);
 
 describe('the play in fake_agent mode', () => {
   it('goes through every stage with the fake agent and delivers', async () => {
@@ -219,8 +250,8 @@ describe('what the caller can set', () => {
     expect(cut.ok).toBe(true);
     if (!cut.ok) return;
     expect(cut.status).toBe('truncated');
-    expect(cut.ended).toBe('work');
-    expect(cut.path.map((step) => step.node)).toEqual(['read', 'ask']);
+    expect(cut.ended).toBe('ask');
+    expect(cut.path.map((step) => step.node)).toEqual(['read', 'triage']);
     const failed = await simulateWithFakeAgent(
       ready('github-issues'),
       options(new TestEnvironment(), { inputs: { issue: 1 }, maxSteps: 2, onLimit: 'fail' }),

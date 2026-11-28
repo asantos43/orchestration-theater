@@ -22,6 +22,8 @@ import {
 } from '../scenarios/index.js';
 import { IdeaQueueService } from '../ideas/index.js';
 import { Workspace } from '../workspace/index.js';
+import type { AgentRunPort } from '../workflows/steps/agent/agent.js';
+import { createAgentRunPort } from '../workflows/steps/agent/agent-port.js';
 import { ProducerChannel } from './channel.js';
 import { DirectorSessions } from './director.js';
 import { createDaemonHandoff, type LateHandoff } from './handoff-wiring.js';
@@ -73,6 +75,8 @@ export interface Orchestration {
   readonly opening: PlayOpening;
   /** The choice of the Executor of each role, and the demands waiting for one (P16). */
   readonly selection: RoleSelection;
+  /** What the `agent` step of the workflows runs the roles with (P10f-a). */
+  readonly agents: AgentRunPort;
   /** The Director sessions of the scenarios (P21b: the removal of a profile moves them). */
   readonly directors: DirectorSessions;
   /**
@@ -322,6 +326,17 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     logger,
   });
   late.ideas = ideas;
+  const agents = createAgentRunPort({
+    store,
+    vcs: composition.vcs,
+    runner: execution.runner,
+    registries,
+    prompts,
+    config,
+    selection,
+    directors,
+    dispatcher,
+  });
   const channel = new ProducerChannel({
     store,
     ideas,
@@ -364,6 +379,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     ideas,
     opening,
     selection,
+    agents,
     quiesce: () =>
       (quiet ??= (async () => {
         handlers.board.abortAll('The daemon is stopping.');
