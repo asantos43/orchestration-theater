@@ -31453,7 +31453,7 @@
       "method": "POST",
       "path": "/v1/workflows/simulate",
       "kind": "json",
-      "summary": "Walks a definition (a document, or a saved version) from its start to an end without running a step, opening a session or spending anything; stops at `workflows.simulate.max_steps`",
+      "summary": "Walks a definition (a document, or a saved version) from its start to an end, stopping at `workflows.simulate.max_steps`. Mode `dry` (default) runs no step; mode `fake_agent` runs it through the engine in a throwaway environment, with a fake agent and a code host that only records what it would do. Neither opens a session, spends anything or touches the real store",
       "pathParams": [],
       "response": {
         "oneOf": [
@@ -31463,6 +31463,13 @@
               "ok": {
                 "type": "boolean",
                 "const": true
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "dry",
+                  "fake_agent"
+                ]
               },
               "workflow": {
                 "type": "object",
@@ -31527,7 +31534,8 @@
                         "edge",
                         "limit",
                         "no_edge",
-                        "step_failed"
+                        "step_failed",
+                        "step_cancelled"
                       ]
                     },
                     "edge": {
@@ -31536,6 +31544,23 @@
                       "maximum": 9007199254740991
                     },
                     "to": {
+                      "type": "string"
+                    },
+                    "ordinal": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "step",
+                        "fake_agent",
+                        "forced",
+                        "policy"
+                      ]
+                    },
+                    "reason": {
                       "type": "string"
                     }
                   },
@@ -31567,10 +31592,76 @@
                 "items": {
                   "$ref": "#/$defs/__schema2"
                 }
+              },
+              "recorded": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "node": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ordinal": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "comment",
+                        "label_add",
+                        "label_remove",
+                        "push",
+                        "pull_request",
+                        "merge",
+                        "tool",
+                        "notify",
+                        "play"
+                      ]
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "required": [
+                    "node",
+                    "ordinal",
+                    "kind",
+                    "target",
+                    "detail"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "events": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
               }
             },
             "required": [
               "ok",
+              "mode",
               "workflow",
               "status",
               "ended",
@@ -31704,6 +31795,9 @@
         ],
         "500": [
           "internal"
+        ],
+        "503": [
+          "unavailable"
         ]
       },
       "body": {
@@ -31711,6 +31805,37 @@
           {
             "type": "object",
             "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "dry",
+                  "fake_agent"
+                ]
+              },
+              "approvals": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "approve_all",
+                      "deny_all"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "approve",
+                        "deny"
+                      ]
+                    }
+                  }
+                ]
+              },
               "inputs": {
                 "$ref": "#/$defs/__schema0"
               },
@@ -31755,6 +31880,37 @@
           {
             "type": "object",
             "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "dry",
+                  "fake_agent"
+                ]
+              },
+              "approvals": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "approve_all",
+                      "deny_all"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "approve",
+                        "deny"
+                      ]
+                    }
+                  }
+                ]
+              },
               "inputs": {
                 "$ref": "#/$defs/__schema0"
               },
@@ -31797,6 +31953,37 @@
           {
             "type": "object",
             "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "dry",
+                  "fake_agent"
+                ]
+              },
+              "approvals": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "approve_all",
+                      "deny_all"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "enum": [
+                        "approve",
+                        "deny"
+                      ]
+                    }
+                  }
+                ]
+              },
               "inputs": {
                 "$ref": "#/$defs/__schema0"
               },

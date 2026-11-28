@@ -323,7 +323,11 @@
       "head": "Simulation of {{id}} {{version}}: {{status}}, ended at {{ended}}.",
       "step": "{{n}}. {{node}} ({{step}}) -> {{to}} via {{via}}",
       "effects": "     would do: {{effects}}",
-      "truncated": "The walk stopped at workflows.simulate.max_steps; the rest was not simulated."
+      "truncated": "The walk stopped at workflows.simulate.max_steps; the rest was not simulated.",
+      "engine": "The real engine ran over a throwaway store ({{events}} events); nothing outside it was touched.",
+      "nothingRecorded": "Nothing would have been done outside the run.",
+      "recordedHead": "Would have happened outside the run ({{count}}, recorded and not done):",
+      "recorded": "  - {{kind}} {{target}} (node {{node}})"
     },
     "saved": "Saved {{id}} {{version}} ({{state}}).",
     "activated": "Activated {{id}} {{version}}. Runs in progress: {{mode}}.",
@@ -1104,6 +1108,14 @@
             "summary": "simulate: make this node fail (repeat it for more nodes)",
             "value": "<node>"
           },
+          "mode": {
+            "summary": "simulate: dry (follow the edges) or fake_agent (run the engine with the fake agent; default: workflows.simulate.mode)",
+            "value": "<mode>"
+          },
+          "approvals": {
+            "summary": "simulate in fake_agent mode: approve_all, deny_all or a JSON object of node to approve or deny",
+            "value": "<policy>"
+          },
           "activate": {
             "summary": "save: also make the new version the active one"
           },
@@ -1147,7 +1159,7 @@
             "summary": "Print JSON instead of text"
           }
         },
-        "notes": "simulate never runs an Executor: it follows the edges with the outputs you give and stops at workflows.simulate.max_steps. A definition can be YAML or JSON. install shows the package, its permissions and its signature first; only the same hash with --approve installs it, and a changed package asks again."
+        "notes": "simulate never runs an Executor nor touches the outside world: in dry mode it follows the edges with the outputs you give; in fake_agent mode it runs the real engine with the fake agent over a throwaway store, writes down what it would do outside (comment, push, pull request) without doing it, and answers the questions by the --approvals policy. It stops at workflows.simulate.max_steps. A definition can be YAML or JSON. install shows the package, its permissions and its signature first; only the same hash with --approve installs it, and a changed package asks again."
       },
       "plugin": {
         "summary": "Install and manage plugins",

@@ -136,6 +136,8 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
       'input',
       'outputs',
       'fail',
+      'mode',
+      'approvals',
       'activate',
       'approve',
       'range',

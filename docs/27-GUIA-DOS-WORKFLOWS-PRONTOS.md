@@ -98,7 +98,7 @@ O `ot flow` fala com o daemon pela API local (as mesmas rotas `/api/workflows/..
 | Comando | O que faz |
 |---|---|
 | `ot flow validate <arquivo.yaml>` | Valida a definição (esquema, referências, gatilhos) sem gravar. Sai com 1 se houver erro. |
-| `ot flow simulate <arquivo \| id[@versão]> [--scenario ID] [--state JSON] [--input JSON] [--outputs JSON] [--fail NÓ]...` | Passeia pelo grafo **sem executar nada** (nenhum Executor, nenhum efeito) e lista cada passo e o que ele faria. Para em `workflows.simulate.max_steps`. |
+| `ot flow simulate <arquivo \| id[@versão]> [--scenario ID] [--state JSON] [--input JSON] [--outputs JSON] [--fail NÓ]... [--mode dry\|fake_agent] [--approvals approve_all\|deny_all\|JSON]` | Passeia pelo grafo **sem executar nada** (nenhum Executor, nenhum efeito) e lista cada passo e o que ele faria. Com `--mode fake_agent` (ou `workflows.simulate.mode`) roda o motor de verdade com o agente falso num store descartável, responde as aprovações por `--approvals` e lista também o que teria acontecido fora (comentário, push, PR), anotado e não feito. Para em `workflows.simulate.max_steps`. |
 | `ot flow save <arquivo.yaml> [--activate]` | Grava uma versão na biblioteca (imutável; o mesmo conteúdo com o mesmo número é aceito, outro conteúdo é conflito). |
 | `ot flow activate <id> <versão>` ou `<id>@<versão>` | Torna a versão a ativa. O que acontece com as execuções em andamento depende de `workflows.running_on_change` (`pin` ou `migrate_at_safe_point`) e a resposta diz qual. |
 | `ot flow deactivate <id> <versão>` | A versão sai de ativa; o workflow fica **sem versão ativa** até outra ser ativada. Serve para um pacote com versão ativa poder sair. |

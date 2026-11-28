@@ -2,6 +2,13 @@
 import { readFile, stat } from 'node:fs/promises';
 import { ApiRequestError, type ApiClient } from '@otheater/client';
 import type { JsonObject } from '@otheater/core';
+import {
+  SIMULATED_ANSWERS,
+  WORKFLOW_SIMULATE_APPROVALS,
+  WORKFLOW_SIMULATE_MODES,
+  type SimulatedAnswer,
+  type WorkflowSimulateApprovals,
+} from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { connectLocal } from '../chat-command.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
@@ -61,6 +68,10 @@ export interface FlowOptions {
   readonly outputs?: string | undefined;
   /** `simulate`: nodes whose step fails. */
   readonly fail: readonly string[];
+  /** `simulate`: `dry` (follow the edges) or `fake_agent` (run the engine over a throwaway store). */
+  readonly mode?: string | undefined;
+  /** `simulate`: `approve_all`, `deny_all` or a JSON object of node to `approve` or `deny`. */
+  readonly approvals?: string | undefined;
   /** `save`: also make it the active version. */
   readonly activate: boolean;
   /** `install`: the hash of the preview the Producer approved. */
@@ -173,6 +184,25 @@ function numberOption(
   if (!Number.isFinite(value) || value <= 0) throw new FlowUsage(option, 'positive');
   if (integer && !Number.isInteger(value)) throw new FlowUsage(option, 'integer');
   return value;
+}
+
+/** `--approvals`: a word (`approve_all`, `deny_all`) or a JSON object of node to `approve` or `deny`. */
+function approvalsOption(
+  text: string | undefined,
+): WorkflowSimulateApprovals | Record<string, SimulatedAnswer> | undefined {
+  if (text === undefined) return undefined;
+  if (!text.trimStart().startsWith('{')) {
+    return choiceOption('approvals', text, WORKFLOW_SIMULATE_APPROVALS);
+  }
+  const object = objectOption('approvals', text);
+  const answers: Record<string, SimulatedAnswer> = {};
+  for (const [node, answer] of Object.entries(object ?? {})) {
+    const found = SIMULATED_ANSWERS.find((choice) => choice === answer);
+    if (found === undefined)
+      throw new FlowUsage('approvals', 'choice', SIMULATED_ANSWERS.join(', '));
+    answers[node] = found;
+  }
+  return answers;
 }
 
 function choiceOption<T extends string>(
@@ -360,11 +390,15 @@ async function prepare(
     case 'simulate': {
       const input = objectOption('input', options.input);
       const outputs = objectOption('outputs', options.outputs);
+      const mode = choiceOption('mode', options.mode, WORKFLOW_SIMULATE_MODES);
+      const approvals = approvalsOption(options.approvals);
       const isFile = await (deps.isFile ?? defaultIsFile)(first);
       const source = isFile ? { yaml: await readDefinition(deps, first) } : targetOf(first);
       return async (client) => {
         const result = await client.simulateWorkflow({
           ...source,
+          ...(mode === undefined ? {} : { mode }),
+          ...(approvals === undefined ? {} : { approvals }),
           ...(input === undefined ? {} : { inputs: input }),
           ...(outputs === undefined
             ? {}
@@ -398,6 +432,24 @@ async function prepare(
               out(t('flow.simulate.effects', { effects: step.effects.join(', ') }));
           });
           if (result.status === 'truncated') out(t('flow.simulate.truncated'));
+          if (result.mode === 'fake_agent') {
+            const events = Object.values(result.events ?? {}).reduce((sum, n) => sum + n, 0);
+            out(t('flow.simulate.engine', { events }));
+            const recorded = result.recorded ?? [];
+            if (recorded.length === 0) out(t('flow.simulate.nothingRecorded'));
+            else {
+              out(t('flow.simulate.recordedHead', { count: recorded.length }));
+              for (const effect of recorded) {
+                out(
+                  t('flow.simulate.recorded', {
+                    kind: effect.kind,
+                    target: effect.target,
+                    node: effect.node ?? '-',
+                  }),
+                );
+              }
+            }
+          }
           for (const issue of result.warnings)
             out(t('flow.warning', { text: issueText(t, issue) }));
         }

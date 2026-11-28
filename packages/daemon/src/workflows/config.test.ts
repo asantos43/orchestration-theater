@@ -41,14 +41,22 @@ describe('the workflows block of the configuration', () => {
     expect(() => parseConfig('workflows:\n  builtin:\n    other: 1\n')).toThrow();
   });
 
-  it('takes the simulate keys and refuses a bad limit or mode', () => {
-    expect(parseConfig('').workflows.simulate).toEqual({ max_steps: 200, on_limit: 'truncate' });
+  it('takes the simulate keys and refuses a bad limit, mode or policy', () => {
+    expect(parseConfig('').workflows.simulate).toEqual({
+      max_steps: 200,
+      on_limit: 'truncate',
+      mode: 'dry',
+      approvals: 'approve_all',
+    });
     expect(
-      parseConfig('workflows:\n  simulate:\n    max_steps: 50\n    on_limit: fail\n').workflows
-        .simulate,
-    ).toEqual({ max_steps: 50, on_limit: 'fail' });
+      parseConfig(
+        'workflows:\n  simulate:\n    max_steps: 50\n    on_limit: fail\n    mode: fake_agent\n    approvals: deny_all\n',
+      ).workflows.simulate,
+    ).toEqual({ max_steps: 50, on_limit: 'fail', mode: 'fake_agent', approvals: 'deny_all' });
     expect(() => parseConfig('workflows:\n  simulate:\n    max_steps: 0\n')).toThrow();
     expect(() => parseConfig('workflows:\n  simulate:\n    on_limit: ignore\n')).toThrow();
+    expect(() => parseConfig('workflows:\n  simulate:\n    mode: real\n')).toThrow();
+    expect(() => parseConfig('workflows:\n  simulate:\n    approvals: ask\n')).toThrow();
   });
 
   it('allowed takes all_installed or a non-empty list of workflow ids', () => {
