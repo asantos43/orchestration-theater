@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { workflowHash } from '@otheater/workflows';
 import { describe, expect, it } from 'vitest';
 import { PLAY_FLOW_ID, PLAY_FLOW_VERSION } from '../../pipeline/definitions.js';
-import { playMachine } from '../../pipeline/machine.js';
+import { STAGES } from '../../pipeline/stages/index.js';
+import type { Branch } from '../../pipeline/stages/kit.js';
 import { PLAY_STEP_MODULES, stateOfNode } from '../steps/play/modules.js';
 import {
   PLAY_SKIPPABLE_STEPS,
@@ -92,28 +93,20 @@ describe('play.yaml', () => {
   });
 });
 
-/** Every static target of the transitions of a state of the machine. */
+/** Every static target of the transitions of a state of the play, read from its stage reducer. */
 function machineTargets(state: string): Set<string> {
-  const states = playMachine.config.states as Record<string, { on?: Record<string, unknown> }>;
+  const handlers = STAGES[state as keyof typeof STAGES]?.handlers ?? {};
   const out = new Set<string>();
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item);
-      return;
+  for (const found of Object.values(handlers)) {
+    const branches: readonly Branch[] = Array.isArray(found) ? found : [found as Branch];
+    for (const branch of branches) {
+      if (branch.target !== undefined) out.add(branch.target);
     }
-    if (typeof value === 'string') {
-      out.add(value);
-      return;
-    }
-    if (typeof value === 'object' && value !== null && 'target' in value) {
-      visit(value.target);
-    }
-  };
-  for (const transition of Object.values(states[state]?.on ?? {})) visit(transition);
+  }
   return out;
 }
 
-describe('play.yaml against the transitions of the machine', () => {
+describe('play.yaml against the transitions of the stage reducers', () => {
   /** The pairs the definition can go through: the target of each edge and its `on_limit`. */
   const definitionPairs = (): { from: string; to: string }[] =>
     playDefinition().edges.flatMap((edge) => [

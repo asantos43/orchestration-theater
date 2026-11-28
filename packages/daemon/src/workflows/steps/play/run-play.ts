@@ -16,8 +16,7 @@ import type { StepContext, StepResult, StepRunner } from '../types.js';
 
 /**
  * `run_play` (Phase 11b, P12; decision of the owner of 2026-11-28): the bridge between a generic
- * workflow and the play of today. The `playMachine` still runs the play (the switch to `play.yaml`
- * is P10c), so this step opens a play through the current runner, waits for it to reach a final
+ * workflow and the play of today. The play runs on the stage reducers (`pipeline/reducer.ts`, P10d), so this step opens a play through the current runner, waits for it to reach a final
  * state and returns what it left. [proposta] Everything below; the decision fixes only the bridge.
  *
  * - The need is built from the issue, the pull request or the CI log (`params.from`), by the readers

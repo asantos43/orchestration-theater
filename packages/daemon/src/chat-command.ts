@@ -467,7 +467,7 @@ export function renderIdeaGroup(t: TFunction, ask: PendingAsk): string[] {
   ];
 }
 
-/** The states in which a play is over (`pipeline/machine.ts`: the two `final` states). */
+/** The states in which a play is over (`pipeline/definitions.ts`: the two final states). */
 const FINAL_PLAY_STATES: ReadonlySet<string> = new Set(['DONE', 'CANCELLED']);
 
 /** The text of an error of the client: what the daemon said, without the route and the status. */
