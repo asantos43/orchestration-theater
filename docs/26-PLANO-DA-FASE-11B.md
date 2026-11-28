@@ -173,8 +173,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `workflows.packages.trusted_keys` | lista vazia (chaves públicas SSH) | P9 | D5 |
 | `workflows.packages.unsigned` | `confirm`, `reject` | P9 | D5 |
 | `workflows.simulate.max_steps` | `200` | P10 | [proposta] |
-| `workflows.simulate.mode` | `dry`, `fake_agent` | P10f-c | [proposta] |
-| `workflows.simulate.approvals` | `approve_all`, `deny_all` | P10f-c | [proposta] |
+| `workflows.simulate.mode` | `dry`, `fake_agent` | P10f-c | dono, 2026-11-28 |
+| `workflows.simulate.approvals` | `approve_all`, `deny_all` | P10f-c | dono, 2026-11-28 |
 | `adapters.issue_tracker` | `same_as_code_host`, `github`, `none` | P7 | D4 |
 | `collab.notes.mode` | `play`, `deps`, `off` | P13 | N308 |
 | `collab.notes.max_per_actor` | `20` | P13 | N308 |
@@ -195,8 +195,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
 | `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | dono, 2026-11-28 |
 | `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos [proposta]) |
-| `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão [proposta]) |
-| `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos [proposta]) |
+| `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão: dono, 2026-11-28) |
+| `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos: dono, 2026-11-28) |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
@@ -752,6 +752,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   4. O `run_play` roteirizado: termina `DONE` com PR numerado a partir de 9001, com o push e o PR anotados; toda ferramenta conta como `external_write`.
   5. O relógio virtual (o `sleep` espera uma volta do laço de eventos e avança o tempo) e as amostras fixas; a guarda de 60 s de relógio real.
   6. O SQLite descartável com `synchronous: normal`, numa pasta temporária.
+- **Decisões do dono, 2026-11-28** [V]: as seis escolhas [proposta] acima foram aceitas ("Todas acima"), por múltipla escolha, igual à recomendação.
 - **Gancho:** nada foi mudado em `workflows/src/step-types.ts`, em `steps/index.ts` nem nas `.yaml`. Um tipo novo (o `agent` do P10f) entra no modo `fake_agent` sozinho, pela amostra tipada; só quem quiser um comportamento melhor que a amostra precisa de uma linha no `HAPPY_PATH`.
 - **Para a arquitetura:** as linhas `workflows.simulate.mode` e `workflows.simulate.approvals` na tabela das chaves (já acrescentadas).
 
@@ -770,6 +771,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
 - **Na junção com o P10f-c** [V]: o fake-agent responde ao passo `agent` com a amostra dos campos que o nó declara (`outputOfStep`; num `enum`, o primeiro valor) e um `summary` não vazio, "Simulated answer of the <papel> at <nó>." [proposta]; o passeio seco (`dry`) também tira as amostras do tipo de saída do nó. Os testes do `simulate-run` seguem os caminhos novos (`read → triage → ask → work → reply` e `read → review → ask → post`).
 - **O que NÃO foi feito:** a aprovação depois do trabalho com parada antes do push e o `ci-fix` na mesma branch do PR (P10f-b). Nenhuma rodada real com Claude Code, Codex ou OpenCode: o Diretor e o Crítico são falsos nos testes **[N: o comportamento com um modelo real, e a taxa de respostas fora do schema, não foram medidos]**.
 - **Escolhas [proposta] deste passo, para o dono confirmar:** os nomes das duas chaves e o padrão `retry_once` e `30m`; o nome do evento; os parâmetros `context` e `number`; o `role:` no nível do nó; o tipo de decisão `workflow.agent`; os códigos de falha do passo (`agent_*`); o nó `ask_question`; o campo `question` obrigatório (vazio com `fix`); o resumo da triagem na pergunta da `ask`.
+- **Decisões do dono, 2026-11-28** [V]: as escolhas [proposta] deste passo, com o resumo falso da simulação, foram aceitas ("Todas acima"), por múltipla escolha, igual à recomendação (registro no N337 do docs/13).
 
 ### P12. Workflows prontos (N293)
 
