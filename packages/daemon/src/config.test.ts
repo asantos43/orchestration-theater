@@ -255,6 +255,29 @@ describe('parseConfig', () => {
     expect(() => parseConfig('ui:\n  settingsTab:\n    other: 1\n')).toThrow();
   });
 
+  it('has the default of ui.workflowsTab, takes its modes and refuses bad values (P11 of Phase 11b, [proposta])', () => {
+    expect(parseConfig('').ui.workflowsTab).toEqual({
+      validate: 'typing',
+      validateDelayMs: 250,
+      activate: 'confirm',
+      indent: 2,
+    });
+    const other = parseConfig(
+      'ui:\n  workflowsTab:\n    validate: save\n    validateDelayMs: 0\n    activate: direct\n    indent: 4\n',
+    );
+    expect(other.ui.workflowsTab).toEqual({
+      validate: 'save',
+      validateDelayMs: 0,
+      activate: 'direct',
+      indent: 4,
+    });
+    expect(() => parseConfig('ui:\n  workflowsTab:\n    validate: never\n')).toThrow(
+      /ui\.workflowsTab\.validate/,
+    );
+    expect(() => parseConfig('ui:\n  workflowsTab:\n    indent: 0\n')).toThrow();
+    expect(() => parseConfig('ui:\n  workflowsTab:\n    other: 1\n')).toThrow();
+  });
+
   it('has the default of ui.quota, takes its other mode and refuses bad values (N330, [proposta])', () => {
     expect(parseConfig('').ui.quota).toEqual({ show: 'remaining' });
     expect(parseConfig('ui:\n  quota:\n    show: used\n').ui.quota.show).toBe('used');
@@ -400,7 +423,7 @@ describe('parseConfig', () => {
       '    preset: classic',
       '    overrides:',
       '      layout.toggleSidebar: Alt+Z',
-      '      tabs.add: [Alt+T, F7]',
+      '      tabs.add: [Alt+T, F9]',
       '      layout.togglePanel: []',
       '  clipboard:',
       '    copy: system',
@@ -417,7 +440,7 @@ describe('parseConfig', () => {
     expect(ui.keymap.preset).toBe('classic');
     expect(ui.keymap.overrides).toEqual({
       'layout.toggleSidebar': 'Alt+Z',
-      'tabs.add': ['Alt+T', 'F7'],
+      'tabs.add': ['Alt+T', 'F9'],
       'layout.togglePanel': [],
     });
     expect(ui.clipboard.copy).toBe('system');

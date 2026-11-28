@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { isMap, isSeq, LineCounter, parseDocument, type Document, type Node } from 'yaml';
+import {
+  isMap,
+  isSeq,
+  LineCounter,
+  parseDocument,
+  stringify,
+  type Document,
+  type Node,
+} from 'yaml';
 import {
   validateWorkflow,
   type ValidateOptions,
@@ -136,4 +144,14 @@ export function validateWorkflowYaml(
     if (position !== undefined) positions.set(issue, position);
   }
   return { ...result, stage: 'definition', positions };
+}
+
+/**
+ * A definition as YAML text, for the editor of the TUI (P11). The library keeps only the JSON of a
+ * version, so the comments and the layout of the file that was saved are not there to be shown;
+ * the text that comes out is the plain form of the same data, and `validateWorkflowYaml` reads it
+ * back to the same definition. [proposta]
+ */
+export function stringifyWorkflowYaml(definition: unknown): string {
+  return stringify(definition, { lineWidth: 0, indent: 2, schema: 'core' });
 }

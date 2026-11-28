@@ -613,7 +613,38 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
 - Lista, abre, edita, valida enquanto digita (o validador do P1, no cliente) e salva ou ativa pela API. O editor visual fica para a Fase 12 (N297).
 - **Aceite próprio:** o teste da TUI, nos dois idiomas, cria, valida com erro apontado, corrige e ativa.
 
-**Como ficou:** a preencher.
+**Como ficou (P11)** (2026-11-28; [V] com tsc, lint e prettier nos arquivos tocados e os testes locais de `tui`, `client`, `protocol`, `workflows` e a configuração do `daemon`; sem rede e sem cliente real):
+- **A aba Workflows (F7)** [V]: `tui/src/tabs/workflows/{api,model,workflows-tab,index}.ts(x)`, ligada em `layout/tab-content.ts`.
+  - Lista as versões da biblioteca (workflow, versão, estado `active` ou `inactive`, origem, data em UTC), a mais nova primeiro dentro de cada workflow, e mostra qual está ativa. Um painel de detalhe mostra a versão sob o cursor.
+  - `E` abre a versão num editor de texto; `N` abre um modelo novo; `A` ativa; `D` desativa; `R` recarrega; `Esc` fecha. Ativar e desativar perguntam antes (`y`/`n`, `s`/`n` em pt-BR), e a resposta de `activate` mostra o modo `runningOnChange` (`pin` ou `migrate_at_safe_point`) do N295 com a frase de cada modo.
+  - O editor é próprio (cursor, seleção de linha, rolagem, recuo automático depois de `:`), sem `ink-text-input`, porque o texto tem várias linhas. `Ctrl+S` grava, `Ctrl+G` grava e ativa, `Ctrl+N` vai ao próximo problema, `Esc` fecha (duas vezes para descartar o que mudou).
+- **Valida enquanto digita, no cliente** [V]: o `validateWorkflowYaml` do P1 (`@otheater/workflows`, novo para a `tui`), com atraso configurável. Cada problema sai como `linha:coluna  caminho  mensagem` (por exemplo `9:5  edges[0]`), a linha com problema é marcada na margem, e a barra diz `válido` ou `N erros`. O texto com YAML quebrado aponta a linha e a coluna do analisador; o texto bom mostra também a aprovação exigida (`requireApproval`).
+- **O veredito do daemon vale no fim** [V]: a gravação com erro local nem chega à API (`Não gravou: 1 erro no texto.`); o `invalid_input` e o `conflict` do daemon são mostrados com a mensagem dele. A primeira versão de um workflow nasce ativa, e a tela diz isso.
+- **`stringifyWorkflowYaml`** [V]: `packages/workflows/src/yaml.ts` ganhou o inverso do `parseWorkflowYaml` (6 testes: ida e volta de cada definição pronta, recuo configurável, chaves na ordem do esquema). A versão aberta no editor vem da definição guardada, então **os comentários do YAML original não aparecem** [proposta].
+- **Chaves de configuração (todo padrão novo vira chave)** [V] em `protocol/src/ui-config.ts` e `daemon/src/config.ts`, bloco `ui.workflowsTab`:
+  - `validate`: `typing` (padrão) ou `save`;
+  - `validateDelayMs`: 0 a 5000, padrão 250;
+  - `activate`: `confirm` (padrão) ou `direct`;
+  - `indent`: 1 a 8, padrão 2.
+- **Teclas e registro** [V] (`client/src/ui/{default-registry,keys}.ts`): a aba `workflows` (F7, ordem 80) e as ações `workflows.*` entram no registro, então a ajuda e o remapeamento já as conhecem. `Ctrl+S` e `Ctrl+G` aparecem na tabela de colisões como teclas do editor (a lista do 5.13 tem o `Ctrl+S` como controle de fluxo; o precedente é o `Ctrl+Q` como tecla de sair). Os exemplos de teclas do `keymap.test.ts` do cliente mudaram (`F7` e `Ctrl+S` agora estão presos).
+- **Catálogos** [V]: `locales/{en,pt-BR}/tui.json` com o bloco `workflows.*`, na mesma paridade de sempre.
+- **Testes** [V]:
+  - `model.test.ts`: 22 (ordenação, ativa, posição dos erros, próximo problema, cursor, rolagem, edição);
+  - `workflows-tab.test.tsx`: 21, com uma API falsa (17 da aba e 4 do editor em en e pt-BR: cria, valida com erro apontado, corrige, grava e ativa);
+  - `tmux.smoke.test.ts` (a F7 troca para a aba) e `tui-terminal.e2e.test.ts` (F7, `n` e o modelo no editor, num terminal de verdade com o `@microsoft/tui-test`): 19 testes dos dois arquivos passam [V];
+  - `workflows-tab.integration.test.tsx`: 3, contra um **daemon de verdade** do processo (em memória, relógio falso, sem cliente): o aceite do passo em en e pt-BR (modelo novo, erro em `9:5 edges[0]`, gravação barrada, correção, `Ctrl+S` grava e ativa a primeira versão, `0.2.0` com `Ctrl+G` e a pergunta, o texto do `pin`, a biblioteca com `0.1.0` inativa e `0.2.0` ativa) e a desativação.
+- **[proposta] (a decidir pelo dono):**
+  1. As quatro chaves `ui.workflowsTab.*` e os padrões acima.
+  2. As teclas `K/J`, `E`, `N`, `A`, `D`, `R`, `Ctrl+N`, `Ctrl+S`, `Ctrl+G`, `Esc`; a aba na F7; as teclas do editor ficam fora da paleta de comandos.
+  3. O YAML mostrado perde os comentários do original.
+  4. O recuo automático depois de `:`.
+  5. `Esc` duas vezes para descartar.
+  6. O veredito do daemon na gravação é o final.
+  7. O modelo novo é `my-workflow` 0.1.0.
+  8. A versão mais nova primeiro; datas em UTC.
+  9. `Ctrl+S` e `Ctrl+G` na lista de colisões, e a troca dos exemplos de teclas no `keymap.test.ts` do cliente.
+- **Fica de fora:** o editor visual (Fase 12, N297); o evento da biblioteca no daemon (a aba recarrega no `R` e depois dos próprios comandos, então uma mudança vinda da CLI só aparece ao recarregar); a área de transferência (colar vem do terminal); a chave `approvalNote`, que não é usada. A linha do P11 na tabela **não** foi mexida.
+- **Para a arquitetura (não mexida):** a tabela das abas e a das chaves de configuração poderiam ganhar a aba Workflows e as `ui.workflowsTab.*`.
 
 ### P12. Workflows prontos (N293)
 

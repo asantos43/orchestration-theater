@@ -8,7 +8,8 @@
     "input": "Text box",
     "settings": "Settings",
     "setup": "Setup assistant",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "workflows": "Workflows"
   },
   "tabs": {
     "overview": "Overview",
@@ -17,7 +18,8 @@
     "direct": "Direct session",
     "directives": "Directives",
     "settings": "Settings",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "workflows": "Workflows"
   },
   "actions": {
     "layout": {
@@ -185,6 +187,19 @@
       "actionNext": "Pick the next action of the panel",
       "action": "Run the action picked in the panel",
       "reload": "Read the plugins again"
+    },
+    "workflows": {
+      "itemPrev": "Previous version",
+      "itemNext": "Next version",
+      "edit": "Open the version under the cursor in the editor",
+      "new": "Start a new workflow in the editor",
+      "activate": "Make the version under the cursor the active one",
+      "deactivate": "Turn the active version off",
+      "reload": "Read the library again",
+      "nextIssue": "Go to the next problem the validator found",
+      "save": "Save the text as a version of the library",
+      "saveActivate": "Save the text and make it the active version",
+      "close": "Leave the editor"
     }
   },
   "bar": {
@@ -1637,6 +1652,85 @@
       "disabled": "{{plugin}} is off in {{project}}.",
       "disabledSame": "{{plugin}} was not on in {{project}}.",
       "noAction": "The panel has no action to run."
+    }
+  },
+  "workflows": {
+    "loading": "Reading the library...",
+    "loadFailed": "Could not read the library: {{message}}",
+    "empty": "The library is empty. {{new}} starts a new workflow.",
+    "sections": {
+      "library": "Library",
+      "detail": "Version"
+    },
+    "state": {
+      "active": "active",
+      "inactive": "inactive"
+    },
+    "source": {
+      "builtin": "ready-made",
+      "user": "yours",
+      "package": "package"
+    },
+    "detail": {
+      "source": "Origin: {{source}}",
+      "package": "Package: {{package}}",
+      "hash": "Hash: {{hash}}",
+      "saved": "Saved: {{date}}",
+      "activated": "Last became active: {{date}}",
+      "neverActive": "It never was the active version.",
+      "noneActive": "{{id}} has no active version: new runs of it do not start.",
+      "activeIs": "The active version of {{id}} is {{version}}.",
+      "keys": "{{edit}} edits, {{new}} starts a new one, {{activate}} activates, {{deactivate}} turns the active one off, {{reload}} reads again"
+    },
+    "template": {
+      "comment": "A new workflow: one step and the end. Change the id and the version, then save."
+    },
+    "confirm": {
+      "activate": "Activate {{id}} {{version}}? New runs are born in it. y/n",
+      "saveActivate": "Save and activate {{id}} {{version}}? New runs are born in it. y/n",
+      "deactivate": "Turn {{id}} {{version}} off? The workflow is left with no active version; the runs in progress keep theirs. y/n",
+      "hint": "y confirms, any other key cancels"
+    },
+    "prompt": {
+      "yes": "y"
+    },
+    "running": {
+      "pin": "The runs in progress stay in the version they were born in (workflows.running_on_change: pin).",
+      "migrate_at_safe_point": "The runs in progress move to it at their next safe point (workflows.running_on_change: migrate_at_safe_point)."
+    },
+    "result": {
+      "saved": "Saved {{id}} {{version}}.",
+      "savedActive": "Saved {{id}} {{version}}; it is the active version because the workflow had none.",
+      "activated": "{{id}} {{version}} is now the active version.",
+      "deactivated": "{{id}} {{version}} is off; {{id}} has no active version now.",
+      "failed": "Failed: {{message}}",
+      "conflict": "{{id}} {{version}} is already saved with other content. Change the version in the text and save again.",
+      "refused_one": "The daemon did not accept the text: 1 problem, listed below.",
+      "refused_other": "The daemon did not accept the text: {{count}} problems, listed below.",
+      "blocked_one": "Not saved: 1 error in the text.",
+      "blocked_other": "Not saved: {{count}} errors in the text.",
+      "nothing": "There is no version selected.",
+      "alreadyActive": "{{id}} {{version}} is already the active version.",
+      "notActive": "{{id}} {{version}} is not the active version.",
+      "opened": "Could not open the version: {{message}}"
+    },
+    "edit": {
+      "title": "{{id}} {{version}}",
+      "new": "New workflow",
+      "modified": "modified",
+      "saved": "saved",
+      "position": "line {{line}}, column {{column}}",
+      "hint": "{{save}} saves, {{saveActivate}} saves and activates, {{nextIssue}} next problem, {{close}} leaves",
+      "discard": "There are changes not saved. {{close}} again leaves without saving.",
+      "valid": "valid",
+      "pending": "checking...",
+      "onSave": "checked when saved",
+      "errors_one": "1 error",
+      "errors_other": "{{count}} errors",
+      "warnings_one": "1 warning",
+      "warnings_other": "{{count}} warnings",
+      "more": "... and {{count}} more",
+      "approvalNote": "Checked here with the rules of the validator; the daemon checks what is installed when it saves."
     }
   },
   "accountForm": {

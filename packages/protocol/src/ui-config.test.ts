@@ -15,6 +15,7 @@ import {
   UiQuotaConfigSchema,
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
+  UiWorkflowsTabConfigSchema,
   UiSetupConfigSchema,
   UiThemeModeSchema,
   UiTuiLayoutConfigSchema,
@@ -252,6 +253,20 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiSettingsTabConfigSchema.safeParse({ modelsAfterLogin: 'never' }).success).toBe(false);
     expect(UiSettingsTabConfigSchema.safeParse({ limits: 'shut' }).success).toBe(false);
     expect(UiSettingsTabConfigSchema.safeParse({ table: true }).success).toBe(false);
+  });
+
+  it('has the default of ui.workflowsTab and refuses an unknown mode (P11 of Phase 11b, [proposta])', () => {
+    expect(UiWorkflowsTabConfigSchema.parse({})).toEqual({
+      validate: 'typing',
+      validateDelayMs: 250,
+      activate: 'confirm',
+      indent: 2,
+    });
+    expect(UiWorkflowsTabConfigSchema.safeParse({ validate: 'never' }).success).toBe(false);
+    expect(UiWorkflowsTabConfigSchema.safeParse({ activate: 'ask' }).success).toBe(false);
+    expect(UiWorkflowsTabConfigSchema.safeParse({ validateDelayMs: 9000 }).success).toBe(false);
+    expect(UiWorkflowsTabConfigSchema.safeParse({ indent: 0 }).success).toBe(false);
+    expect(UiWorkflowsTabConfigSchema.safeParse({ wrap: true }).success).toBe(false);
   });
 
   it('has the default of ui.quota and refuses an unknown mode (N330, [proposta])', () => {

@@ -29,12 +29,12 @@ describe('interface registry', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('takes a new tab with one line (the Agenda tab of Phase 9b)', () => {
+  it('takes a new tab with one line (an Agenda tab, a thought example)', () => {
     const registry = createUiRegistry({
       ...DEFAULT_UI_REGISTRY_DEFINITION,
       tabs: [
         ...DEFAULT_UI_REGISTRY_DEFINITION.tabs,
-        { id: 'agenda', textKey: 'tabs.agenda', order: 80, keys: keys(['F7']) },
+        { id: 'agenda', textKey: 'tabs.agenda', order: 90, keys: keys(['F8']) },
       ],
     });
     expect(registry.tabs.map((tab) => tab.id)).toContain('agenda');
@@ -58,6 +58,7 @@ describe('interface registry', () => {
     expect(contextsOverlap('chat', 'settings')).toBe(false);
     expect(tabContextOf('settings')).toBe('settings');
     expect(tabContextOf('plugins')).toBe('plugins');
+    expect(tabContextOf('workflows')).toBe('workflows');
     expect(tabContextOf('agenda')).toBeUndefined();
     // E is taken by directives.extend and settings.edit, each in its own tab.
     expect(DEFAULT_UI_REGISTRY.entry('directives.extend')?.context).toBe('directives');

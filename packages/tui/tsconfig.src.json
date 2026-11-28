@@ -14,6 +14,7 @@
   ],
   "references": [
     { "path": "../protocol/tsconfig.src.json" },
-    { "path": "../client/tsconfig.src.json" }
+    { "path": "../client/tsconfig.src.json" },
+    { "path": "../workflows/tsconfig.src.json" }
   ]
 }

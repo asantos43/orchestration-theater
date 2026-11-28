@@ -115,11 +115,11 @@ describe('ui.keymap.overrides', () => {
     const { keymap } = bindings(env, {
       'layout.toggleSidebar': 'Alt+Z',
       'layout.togglePanel': [],
-      'tabs.add': ['Alt+T', 'F7'],
+      'tabs.add': ['Alt+T', 'F9'],
     });
     expect(keymap.bindings.get('layout.toggleSidebar')).toEqual(['Alt+Z']);
     expect(keymap.bindings.get('layout.togglePanel')).toEqual([]);
-    expect(keymap.bindings.get('tabs.add')).toEqual(['Alt+T', 'F7']);
+    expect(keymap.bindings.get('tabs.add')).toEqual(['Alt+T', 'F9']);
   });
 
   it('refuses a shortcut that another action already has', () => {
@@ -156,9 +156,9 @@ describe('ui.keymap.overrides', () => {
   });
 
   it('warns about a shortcut on the list of collisions of 5.13, but does not refuse it', () => {
-    const { warnings } = bindings(env, { 'tabs.add': 'Ctrl+T', 'tabs.close': 'Ctrl+S' });
+    const { warnings } = bindings(env, { 'tabs.add': 'Ctrl+T', 'tabs.close': 'Alt+X' });
     const collisions = warnings.filter((notice) => notice.code === 'collision');
-    expect(collisions.map((notice) => notice.combo).sort()).toEqual(['Ctrl+S', 'Ctrl+T']);
+    expect(collisions.map((notice) => notice.combo).sort()).toEqual(['Alt+X', 'Ctrl+T']);
     expect(collisions[0]?.text.key).toBe('keymap.notices.collision');
     expect(bindings(env, { 'tabs.add': 'Alt+Q' }).warnings).toEqual([]);
   });

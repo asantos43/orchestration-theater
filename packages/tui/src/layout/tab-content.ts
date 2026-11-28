@@ -7,6 +7,7 @@ import { pluginsTab } from '../tabs/plugins/index.js';
 import { settingsTab } from '../tabs/settings/index.js';
 import { trajectoriesTab } from '../tabs/trajectories/index.js';
 import { usageTab } from '../tabs/usage/index.js';
+import { workflowsTab } from '../tabs/workflows/index.js';
 import type { TabContentMap } from './tab-types.js';
 
 export type { TabContentMap, TabContentProps, TabContext, TabDefinition } from './tab-types.js';
@@ -28,4 +29,5 @@ export const TAB_CONTENT: TabContentMap = {
   }, // P15
   settings: settingsTab, // P16
   plugins: pluginsTab, // Phase 9, P11
+  workflows: workflowsTab, // Phase 11b, P11
 };
