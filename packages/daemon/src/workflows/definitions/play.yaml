@@ -10,9 +10,17 @@
 #   used up the play goes to the Producer, as it always did.
 # - 'producer_rounds' only exists so that every cycle of the Producer's menu has a bound for the
 #   validator; the machine of today does not count the Producer's choices, and neither does the 2.0.
-# - What the machine has beyond these edges is pinned in 'play-definition.test.ts' (the failure of a
-#   stage goes to AWAITING_PRODUCER as a failed step, not as an edge; the restarts that need an
-#   output the step types do not have yet stay in the machine). [proposta]
+# - The play runs on the stage reducers of 'pipeline/stages/' (P10d, option A of the owner), and this
+#   file is what they are checked against, state by state ('play-definition.test.ts'). The five
+#   transitions the reducers have and this file lacked in P3 are edges now, with one output each
+#   (no change of version: the 2.0.0 was never published). [proposta]
+#   planning -> awaiting_producer      output.submit_failed (the plan could not be submitted)
+#   reviewing_script -> integrating    output.kept_all (every demand kept from the old script, N84)
+#   critiquing -> planning             output.restart_plan (rejections over the limit, a structural failure)
+#   deciding -> planning               output.decision == "plan" (a structural failure of the critique)
+#   delivering -> scripting            output.outcome == "base_moved" (the base moved, N83)
+#   What is left out stays pinned in the test: the restart of the plan from EXECUTING is only an
+#   edge here (the reducers have no static transition for it).
 id: play
 version: 2.0.0
 engine: '>=1 <2'
@@ -33,6 +41,7 @@ nodes:
   awaiting_producer: { step: await_producer }
 start: planning
 edges:
+  - planning -> awaiting_producer when output.submit_failed
   - planning -> clarifying when output.has_open_questions
   - planning -> scripting when "plan_review" in inputs.skip
   - planning -> reviewing_plan
@@ -46,6 +55,7 @@ edges:
   - scripting -> reviewing_script when output.valid
   - { from: scripting, to: scripting, limit: script_validations, on_limit: awaiting_producer }
 
+  - reviewing_script -> integrating when output.approved and output.kept_all
   - reviewing_script -> executing when output.approved
   - { from: reviewing_script, to: scripting, limit: script_vetoes, on_limit: awaiting_producer }
 
@@ -76,13 +86,34 @@ edges:
     }
 
   - critiquing -> delivering when output.approved
+  - {
+      from: critiquing,
+      to: planning,
+      when: output.restart_plan,
+      limit: structural_restarts,
+      on_limit: awaiting_producer,
+    }
   - { from: critiquing, to: deciding, limit: critic_rejections, on_limit: awaiting_producer }
 
+  - {
+      from: deciding,
+      to: planning,
+      when: output.decision == "plan",
+      limit: structural_restarts,
+      on_limit: awaiting_producer,
+    }
   - deciding -> scripting when output.decision == "script"
   - deciding -> executing when output.decision == "execution"
   - deciding -> awaiting_producer
 
   - delivering -> done when output.outcome == "delivered"
+  - {
+      from: delivering,
+      to: scripting,
+      when: output.outcome == "base_moved",
+      limit: script_returns,
+      on_limit: awaiting_producer,
+    }
   - delivering -> awaiting_producer
 
   - {

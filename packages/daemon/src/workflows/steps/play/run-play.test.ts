@@ -156,6 +156,7 @@ describe('run_play: the bridge to the play of today', () => {
     expect(opened?.scenarioId).toBe(SCENARIO);
     expect(opened?.need).toContain('Fix it.');
     expect(opened?.need).toContain('Crash on start');
+    expect(rig.port.links.get(opened?.playId ?? '')).toEqual({ issue: issue.number });
     expect(rig.tracker.comments()).toHaveLength(0); // the play has not ended yet
 
     rig.port.finish(opened?.playId ?? '');

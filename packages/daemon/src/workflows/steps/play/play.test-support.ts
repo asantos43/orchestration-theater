@@ -55,6 +55,14 @@ export class FakePlayRunPort implements PlayRunPort {
     return Promise.resolve(this.plays.get(playId)?.outcome);
   }
 
+  /** What `link` recorded, by play. */
+  readonly links = new Map<string, { readonly issue: number }>();
+
+  link(playId: string, origin: { readonly issue: number }): Promise<void> {
+    this.links.set(playId, origin);
+    return Promise.resolve();
+  }
+
   /** Every `cancel` that reached the port, in order. */
   readonly cancelled: { readonly playId: string; readonly reason: string }[] = [];
   /** When set, `cancel` rejects with this message. */

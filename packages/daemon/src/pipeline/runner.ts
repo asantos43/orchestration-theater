@@ -12,7 +12,6 @@ import {
 } from '@otheater/core';
 import type { JsonObject } from '@otheater/core';
 import { z } from 'zod';
-import { createActor, initialTransition, transition, type SnapshotFrom } from 'xstate';
 import {
   buildDaemonEvent,
   type PlayNoticeKind,
@@ -34,9 +33,13 @@ import {
   PlayEventSchema,
   type MachineEvent,
 } from './events.js';
-import { playMachine, type PlayDecision } from './machine.js';
-
-type PlaySnapshot = SnapshotFrom<typeof playMachine>;
+import {
+  canPlay,
+  initialPlay,
+  reducePlay,
+  type PlayDecision,
+  type PlaySnapshot,
+} from './reducer.js';
 
 /** What the runner needs from a logger (pino fits). */
 export interface PlayRunnerLogger {
@@ -118,11 +121,27 @@ export function restorePlay(record: PlayRecord): PlaySnapshot {
         `${String(record.flowVersion)}: the snapshot is not restored`,
     );
   }
-  // The input only matters for a new actor; a restored one takes everything from the snapshot.
-  return createActor(playMachine, {
-    snapshot: record.snapshot as never,
-    input: undefined as never,
-  }).getSnapshot();
+  // P10d: a play saved by the XState machine (`status`, `value`, `context`, plus `historyValue`
+  // and `children`) is read as it is: the extra keys are ignored and the next save drops them.
+  const saved = record.snapshot as { status?: unknown; value?: unknown; context?: unknown };
+  if (
+    (saved.status !== 'active' && saved.status !== 'done') ||
+    typeof saved.value !== 'string' ||
+    saved.context === null ||
+    typeof saved.context !== 'object'
+  ) {
+    throw new Conflict(`The snapshot of play ${record.id} is not one this daemon can read`);
+  }
+  return {
+    status: saved.status,
+    value: saved.value as PlayState,
+    context: saved.context as PlayContext,
+  };
+}
+
+/** What the store keeps of a snapshot: the state, its status and the context. */
+function persistedOf(snapshot: PlaySnapshot): JsonObject {
+  return toJson({ status: snapshot.status, value: snapshot.value, context: snapshot.context });
 }
 
 interface ArmedDeadline {
@@ -131,11 +150,11 @@ interface ArmedDeadline {
 }
 
 /**
- * Drives the play machine (architecture 5.4). It is the only place that writes the state of a
+ * Drives the play (architecture 5.4): the stage reducers of `pipeline/stages`. It is the only place that writes the state of a
  * play:
  *
- * - `send` runs the pure `transition()`, and in ONE `store.transaction` writes the decisions the
- *   transition records, the `getPersistedSnapshot()` with the state and the counters (PlayRegistry
+ * - `send` runs the pure `reducePlay()`, and in ONE `store.transaction` writes the decisions the
+ *   transition records, the snapshot (`status`, `value`, `context`) with the state and the counters (PlayRegistry
  *   `update`) and the `play.transitioned` event. Only after the commit does it arm the deadlines
  *   and start the effects the transition asked for (a transactional outbox: if the daemon dies
  *   in between, `resume` asks for the effects of the state again, so a handler must be idempotent).
@@ -175,7 +194,7 @@ export class PlayRunner {
 
   /** Creates the play in NEED, with its first snapshot, and writes `play.created`. */
   async create(input: NewPlayInput): Promise<PlayRecord> {
-    const [snapshot] = initialTransition(playMachine, {
+    const snapshot = initialPlay({
       playId: input.playId,
       need: input.need,
       limits: input.limits,
@@ -189,7 +208,7 @@ export class PlayRunner {
         flowId: PLAY_FLOW_ID,
         flowVersion: PLAY_FLOW_VERSION,
         state: 'NEED',
-        snapshot: toJson(playMachine.getPersistedSnapshot(snapshot)),
+        snapshot: persistedOf(snapshot),
         counters: {},
         parentPlayId: input.parentPlayId ?? null,
       });
@@ -232,21 +251,13 @@ export class PlayRunner {
       }
       const snapshot = restorePlay(record);
       const machineEvent: MachineEvent = { ...parsed.data, at: this.#clock.now() };
-      if (!snapshot.can(machineEvent)) {
+      const step = canPlay(snapshot, machineEvent) ? reducePlay(snapshot, machineEvent) : undefined;
+      if (step === undefined) {
         throw new Conflict(`Play ${playId} in ${record.state} does not take ${machineEvent.type}`);
       }
-      const [next, actions] = transition(playMachine, snapshot, machineEvent);
-      const decisions: PlayDecision[] = [];
-      const effects: PlayEffect[] = [];
-      for (const action of actions) {
-        const params = action.params as
-          { effects?: PlayEffect[]; decision?: PlayDecision } | undefined;
-        if (action.type === 'emit' && params?.effects !== undefined)
-          effects.push(...params.effects);
-        if (action.type === 'record' && params?.decision !== undefined) {
-          decisions.push(params.decision);
-        }
-      }
+      const next = step.snapshot;
+      const decisions: readonly PlayDecision[] = step.decisions;
+      const effects: readonly PlayEffect[] = step.effects;
       const to = next.value;
       const finished = next.status === 'done';
       const scope = { playId, scenarioId: record.scenarioId };
@@ -258,7 +269,7 @@ export class PlayRunner {
         pausedNow === null ? [] : effects.filter((effect) => !BYPASSES_PAUSE.has(effect.type));
       const dispatchNow =
         pausedNow === null ? effects : effects.filter((effect) => BYPASSES_PAUSE.has(effect.type));
-      const persisted = toJson(playMachine.getPersistedSnapshot(next));
+      const persisted = persistedOf(next);
       if (pausedNow !== null && before !== null) {
         // an abort or a new state makes what was held stale (it was for the work that is gone)
         const stale = record.state !== to || effects.some((effect) => effect.type === 'abort_work');

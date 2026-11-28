@@ -8,7 +8,7 @@ import { STAGE_ROLES } from './effects.js';
 /**
  * Links the play to the `play` entry of the flow registry (architecture 5.18). The registry is the
  * descriptor, and since the `play` 2.0 (Phase 11b, P3) the definition `play.yaml` is the contract of
- * the play: start-up checks that the definition validates and agrees with the machine (the states,
+ * the play: start-up checks that the definition validates and agrees with the stage reducers (the states,
  * the step types, the counters, the major version), that the registry has the same version (a
  * snapshot is only restored on the same one), that the roles the machine runs are roles of the
  * flow, and that the events it writes are registered. Rejects with `InvalidInput` listing every

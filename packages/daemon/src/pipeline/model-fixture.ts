@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // Shared by the tests of the play machine only (excluded from the build of the package).
-import { initialTransition, transition, type SnapshotFrom } from 'xstate';
 import { LIMIT_PRESETS, type LimitPresetName, type PlayLimits } from '../config.js';
 import type { PlayContext, PlayFlowRef } from './context.js';
 import type { PlayState } from './definitions.js';
 import type { PlayEffect } from './effects.js';
 import type { PlayEvent } from './events.js';
-import { playMachine, type PlayDecision } from './machine.js';
+import {
+  canPlay,
+  initialPlay,
+  reducePlay,
+  type PlayDecision,
+  type PlaySnapshot,
+} from './reducer.js';
 
 export const PRESETS: readonly LimitPresetName[] = ['economical', 'moderate', 'persistent'];
 
@@ -15,12 +20,12 @@ export function limitsOf(preset: LimitPresetName, overrides: Partial<PlayLimits>
 }
 
 /**
- * The pure machine driven by hand: `send` takes a transition and keeps what it asked for (the
+ * The pure play (the stage reducers) driven by hand: `send` takes a transition and keeps what it asked for (the
  * effects of the last step, every decision) so a test can read it. The clock is a plain counter
  * that moves only when the test says so.
  */
 export class Model {
-  snapshot: SnapshotFrom<typeof playMachine>;
+  snapshot: PlaySnapshot;
   /** The effects the last `send` asked for, in order. */
   effects: PlayEffect[] = [];
   /** Every decision recorded so far. */
@@ -28,7 +33,7 @@ export class Model {
   now = 1_000_000;
 
   constructor(limits: PlayLimits = limitsOf('moderate'), need = 'a need', flow?: PlayFlowRef) {
-    [this.snapshot] = initialTransition(playMachine, { playId: 'p1', need, limits, flow });
+    this.snapshot = initialPlay({ playId: 'p1', need, limits, flow });
   }
 
   get state(): PlayState {
@@ -44,27 +49,18 @@ export class Model {
   }
 
   can(event: PlayEvent): boolean {
-    return this.snapshot.can({ ...event, at: this.now });
+    return canPlay(this.snapshot, { ...event, at: this.now });
   }
 
   send(event: PlayEvent): this {
     const machineEvent = { ...event, at: this.now };
-    if (!this.snapshot.can(machineEvent)) {
+    const step = reducePlay(this.snapshot, machineEvent);
+    if (step === undefined) {
       throw new Error(`${this.state} does not take ${event.type}`);
     }
-    const [next, actions] = transition(playMachine, this.snapshot, machineEvent);
-    this.snapshot = next;
-    this.effects = [];
-    for (const action of actions) {
-      const params = action.params as
-        { effects?: PlayEffect[]; decision?: PlayDecision } | undefined;
-      if (action.type === 'emit' && params?.effects !== undefined) {
-        this.effects.push(...params.effects);
-      }
-      if (action.type === 'record' && params?.decision !== undefined) {
-        this.decisions.push(params.decision);
-      }
-    }
+    this.snapshot = step.snapshot;
+    this.effects = [...step.effects];
+    this.decisions.push(...step.decisions);
     return this;
   }
 

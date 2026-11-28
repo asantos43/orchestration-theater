@@ -16,8 +16,7 @@ import type { StepContext, StepResult, StepRunner } from '../types.js';
 
 /**
  * `run_play` (Phase 11b, P12; decision of the owner of 2026-11-28): the bridge between a generic
- * workflow and the play of today. The `playMachine` still runs the play (the switch to `play.yaml`
- * is P10c), so this step opens a play through the current runner, waits for it to reach a final
+ * workflow and the play of today. The play runs on the stage reducers (`pipeline/reducer.ts`, P10d), so this step opens a play through the current runner, waits for it to reach a final
  * state and returns what it left. [proposta] Everything below; the decision fixes only the bridge.
  *
  * - The need is built from the issue, the pull request or the CI log (`params.from`), by the readers
@@ -32,6 +31,8 @@ import type { StepContext, StepResult, StepRunner } from '../types.js';
  * - The play delivers by itself (push and PR, by `delivery.mode`), so the node counts as a `push`
  *   (spec of `run_play`): the definition needs an `approval` before it, and the step checks
  *   `workflows.security.require_approval` again (`guardPublicWrite`).
+ * - A play opened from an issue records it (`port.link`, the blackboard key `origin`), and its
+ *   delivery ends the text of the PR with `Fixes #N`.
  * - What the play left (state, branch, PR, a summary) is also written in the blackboard of the run
  *   under `run_play:<node>`, which is how a later `comment` (`body_from`) reads it.
  */
@@ -72,6 +73,12 @@ export interface PlayRunPort {
   }): Promise<PlayRunOpen>;
   /** `undefined` while the play has not reached a final state. */
   outcome(playId: string): Promise<PlayRunOutcome | undefined>;
+  /**
+   * Records where the play came from (the issue it resolves), so the PR it delivers ends with
+   * `Fixes #N` (P10d, docs/24 section 11). Idempotent: called on every visit of the step, so a
+   * restart between opening the play and this call still ends with the link written.
+   */
+  link(playId: string, origin: { readonly issue: number }): Promise<void>;
   /**
    * Asks the play to cancel (P10c: the run that opened it was cancelled). `not_found` when there
    * is no such play, `already_final` when it ended before, `cancelled` when it took the cancel.
@@ -167,6 +174,10 @@ export function createRunPlayStep(port: PlayRunPort): StepRunner {
               detail: `${opened.code}: ${opened.message}`,
             };
           }
+        }
+        if (ctx.params.from === 'issue') {
+          const issue = numberOf(ctx, 'issue');
+          if (issue !== undefined) await port.link(playId, { issue });
         }
         const { clock, settings } = ctx.deps;
         let deadline: number | null = null;
@@ -271,6 +282,9 @@ export function createLatePlayRunPort(): LatePlayRunPort {
       exists: async (playId) => await bound().exists(playId),
       open: async (request) => await bound().open(request),
       outcome: async (playId) => await bound().outcome(playId),
+      link: async (playId, origin) => {
+        await bound().link(playId, origin);
+      },
       cancel: async (playId, reason) => await bound().cancel(playId, reason),
     },
     bind(port) {
