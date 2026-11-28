@@ -44,19 +44,23 @@ function options(
 const kinds = (result: { recorded?: readonly { kind: string }[] }): string[] =>
   (result.recorded ?? []).map((effect) => effect.kind);
 
-const PLAY_WRITES = ['play', 'push', 'pull_request', 'comment'];
+// P10f-b: the play stops before the push; the push comes after the approval (`push_play`).
+const ISSUE_WRITES = ['play', 'push', 'pull_request', 'comment'];
+const CI_FIX_WRITES = ['play', 'push', 'comment'];
 
 // id, inputs, the nodes of the approved path, the index of the question, the target of the comment,
-// what the comment says and the effects recorded. The `agent` step (P10f-a) is the fake agent's.
+// what the comment says, the effects recorded and the ones recorded when the question is denied.
+// The `agent` step (P10f-a) is the fake agent's.
 describe.each([
   [
     'github-issues',
     { issue: 7 },
-    ['read', 'triage', 'ask', 'work', 'reply'],
-    2,
+    ['read', 'triage', 'work', 'ask', 'push', 'reply'],
+    3,
     'issue#7',
-    'Pull request #9001',
-    PLAY_WRITES,
+    'opened pull request #9001',
+    ISSUE_WRITES,
+    ['play'],
   ],
   [
     'pr-review',
@@ -66,19 +70,21 @@ describe.each([
     'pr#3',
     'Simulated answer of the critic at review.',
     ['comment'],
+    [],
   ],
   [
     'ci-fix',
     { pr: 3 },
-    ['log', 'ask', 'fix', 'reply'],
-    1,
+    ['log', 'fix', 'ask', 'push', 'reply'],
+    2,
     'pr#3',
-    'Pull request #9001',
-    PLAY_WRITES,
+    'the branch of pull request #3',
+    CI_FIX_WRITES,
+    ['play'],
   ],
 ] as const)(
   'the ready workflow %s in fake_agent mode',
-  (id, inputs, nodes, ask, target, says, writes) => {
+  (id, inputs, nodes, ask, target, says, writes, deniedWrites) => {
     it('runs the real engine with the question approved, and only records the writes', async () => {
       const environment = new TestEnvironment();
       const result = await simulateWithFakeAgent(ready(id), options(environment, { inputs }));
@@ -105,7 +111,7 @@ describe.each([
       expect(environment.opened[0]?.closed).toBe(true);
     });
 
-    it('ends cancelled when the questions are denied, and records no write', async () => {
+    it('ends cancelled when the questions are denied, and pushes and posts nothing', async () => {
       const environment = new TestEnvironment();
       const result = await simulateWithFakeAgent(
         ready(id),
@@ -120,7 +126,8 @@ describe.each([
         output: { approved: false },
         to: 'cancelled',
       });
-      expect(result.recorded).toEqual([]);
+      // a play that stopped before the push is the only thing a Deny leaves (P10f-b)
+      expect(kinds(result)).toEqual(deniedWrites);
     });
 
     it('writes nothing to a store that is not its own, and the same call gives the same result', async () => {
@@ -177,6 +184,53 @@ describe('the play in fake_agent mode', () => {
     });
     expect(denied.status).toBe('cancelled');
     expect(kinds(denied)).toEqual([]);
+  });
+});
+
+describe('the approval after the work (P10f-b)', () => {
+  it('github-issues: the work holds the push, which only happens after the question', async () => {
+    const result = await simulateWithFakeAgent(
+      ready('github-issues'),
+      options(new TestEnvironment(), { inputs: { issue: 7 } }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.path.find((step) => step.node === 'work')).toMatchObject({
+      source: 'step',
+      output: { ended: 'done', held: true, delivered: false, pr_number: 0 },
+    });
+    expect(result.path.find((step) => step.node === 'push')).toMatchObject({
+      source: 'step',
+      output: { pushed: true, pr_number: 9001 },
+    });
+    // the order of the effects is the order of the nodes: the play, the question, the push
+    expect(kinds(result)).toEqual(['play', 'push', 'pull_request', 'comment']);
+  });
+
+  it('ci-fix: the fix goes to the branch of the pull request itself, and opens no other', async () => {
+    const result = await simulateWithFakeAgent(
+      ready('ci-fix'),
+      options(new TestEnvironment(), { inputs: { pr: 3 } }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.path.find((step) => step.node === 'push')).toMatchObject({
+      output: { pushed: true, pr_number: 3, branch: 'simulated/pr-3' },
+    });
+    const push = result.recorded?.find((effect) => effect.kind === 'push');
+    expect(push).toMatchObject({ target: 'simulated/pr-3' });
+    expect(kinds(result)).not.toContain('pull_request');
+  });
+
+  it('a denied question leaves the held play where it is: no push, no pull request, no comment', async () => {
+    const result = await simulateWithFakeAgent(
+      ready('ci-fix'),
+      options(new TestEnvironment(), { inputs: { pr: 3 }, approvals: 'deny_all' }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe('cancelled');
+    expect(kinds(result)).toEqual(['play']);
   });
 });
 
@@ -250,7 +304,7 @@ describe('what the caller can set', () => {
     expect(cut.ok).toBe(true);
     if (!cut.ok) return;
     expect(cut.status).toBe('truncated');
-    expect(cut.ended).toBe('ask');
+    expect(cut.ended).toBe('work');
     expect(cut.path.map((step) => step.node)).toEqual(['read', 'triage']);
     const failed = await simulateWithFakeAgent(
       ready('github-issues'),

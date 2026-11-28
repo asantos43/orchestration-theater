@@ -10,6 +10,11 @@ import {
   type AttemptRecord,
   hasErrorCode,
   contractKey,
+  DELIVERY_KEY,
+  deliverySettings,
+  HELD_KEY,
+  heldDelivery,
+  type HeldDelivery,
   type Demand,
   type DecisionRecord,
   type EventEnvelope,
@@ -55,7 +60,7 @@ import {
   type PlayRunner,
 } from '../pipeline/index.js';
 import type { PromptDispatcher } from '../prompt-dispatcher.js';
-import type { Workspace } from '../workspace/index.js';
+import type { DeliverInput, Workspace } from '../workspace/index.js';
 import type { DirectorSessions } from './director.js';
 import { buildDeliveryArtifacts, changelogModeOf, planChangelog } from '../project/artifacts.js';
 import {
@@ -251,6 +256,29 @@ function stoppedByTheDaemon(outcome: AttemptOutcome): boolean {
   return outcome.state === 'interrupted' && outcome.cause === 'daemon_restart';
 }
 
+/** What `deliverHeld` answers: the answers of `Workspace.deliver`, and the two things before it. */
+export type DeliverHeldResult =
+  | { readonly kind: 'nothing_held' }
+  | { readonly kind: 'no_code_host' }
+  | Awaited<ReturnType<Workspace['deliver']>>;
+
+/** What `pushHeldTo` answers: the answers of `Workspace.pushToBranch`, and the two things before it. */
+export type PushHeldResult =
+  | { readonly kind: 'nothing_held' }
+  | { readonly kind: 'no_code_host' }
+  | Awaited<ReturnType<Workspace['pushToBranch']>>;
+
+/**
+ * What a workflow asks of a play that stopped before the push (Phase 11b, P10f-b): where its work
+ * is, and the delivery after the approval of the Producer. The `push_play` step reads the play
+ * through this, never through the machine.
+ */
+export interface PlayDeliveries {
+  heldOf(playId: string): Promise<{ readonly held: HeldDelivery } | undefined>;
+  deliverHeld(playId: string): Promise<DeliverHeldResult>;
+  pushHeldTo(playId: string, remoteBranch: string): Promise<PushHeldResult>;
+}
+
 /**
  * The effects of the play (architecture 5.4: "efeitos longos ficam fora da máquina e voltam como
  * eventos"). Each effect starts its work in the background and sends the result to the
@@ -267,7 +295,7 @@ function stoppedByTheDaemon(outcome: AttemptOutcome): boolean {
  *   name, an exception) sends the failure event of its state (`SUBMIT_FAILED`, `ATTEMPT_FAILED`),
  *   so the counters of 5.4 decide what happens next, never a hung play.
  */
-export class OrchestrationEffects implements PlayEffects {
+export class OrchestrationEffects implements PlayEffects, PlayDeliveries {
   readonly #options: OrchestrationEffectsOptions;
   readonly #tasks = new Set<Promise<void>>();
   readonly #generations = new Map<string, number>();
@@ -1890,8 +1918,13 @@ export class OrchestrationEffects implements PlayEffects {
       return;
     }
     const repo = await this.#repoOf(scenarioId);
+    // P10f-b: what the workflow that opened the play asked (stop before the push; a base that is
+    // the branch of a pull request, which is not the base branch of the project)
+    const delivery = deliverySettings(await this.#blackboard(playId, DELIVERY_KEY));
     const warnings: string[] = [];
-    if (effect.driftAccepted) {
+    if (delivery?.base !== undefined) {
+      // the work sits on a branch that is not `main`: there is no base of the project to catch up to
+    } else if (effect.driftAccepted) {
       warnings.push(
         'The base moved while the play ran, and the Producer chose to deliver it with the conflicts.',
       );
@@ -1914,11 +1947,95 @@ export class OrchestrationEffects implements PlayEffects {
         await this.#notice(playId, scenarioId, 'delivery_base_moved', drift.files.join(', '));
       }
     }
+    const built = await this.#deliverInput(scope, repo, effect, warnings, delivery?.base?.branch);
+    const result = await workspace.deliver({
+      ...built,
+      // [proposta] N89: the answer to the question of `ask` is the request of the Producer
+      ...(effect.deliveryChoice === null
+        ? {}
+        : {
+            requested: {
+              mode: effect.deliveryChoice === 'pr' ? 'pr' : 'direct_merge',
+              by: 'producer',
+            },
+          }),
+      // the real presence of the chat: with nobody, `delivery.mode: ask` falls to a PR
+      attended: this.#options.attended?.(scope) === true,
+      ...(delivery?.hold === true
+        ? {
+            hold: {
+              stat: config.workflows.codehost.held_summary === 'stat',
+              ...(delivery.base === undefined ? {} : { since: delivery.base.sha }),
+            },
+          }
+        : {}),
+    });
+    if (result.kind === 'held') {
+      const held: HeldDelivery = {
+        branch: result.branch,
+        head: result.head,
+        base: result.base,
+        ...(delivery?.base === undefined ? {} : { baseSha: delivery.base.sha }),
+        demandIds: [...effect.demandIds],
+        partial: effect.partial,
+        criticWaived: effect.criticWaived,
+        ...(effect.criticSkippedBy === undefined
+          ? {}
+          : { criticSkippedBy: effect.criticSkippedBy }),
+        changes: result.changes,
+      };
+      // the blackboard never overwrites a version: written once (a repetition finds it)
+      if ((await this.#options.store.blackboard.get(playId, HELD_KEY)) === undefined) {
+        await this.#options.store.blackboard.put({
+          playId,
+          key: HELD_KEY,
+          value: held as unknown as JsonValue,
+          author: 'daemon',
+        });
+      }
+      // the play ends here (DONE): the push is a step of the workflow, after the approval
+      await this.#send(playId, generation, { type: 'DELIVERED' });
+      return;
+    }
+    if (result.kind === 'delivered') {
+      await this.#send(playId, generation, { type: 'DELIVERED' });
+      return;
+    }
+    if (result.kind === 'ask_producer') {
+      // the menu of the machine takes the answer (AWAITING_PRODUCER, `deliver_pr`/`deliver_merge`)
+      await this.#send(playId, generation, { type: 'DELIVERY_ASK' });
+      return;
+    }
+    logger.error(
+      { playId, result },
+      'the delivery did not finish; the play stays in DELIVERING until it is resumed',
+    );
+  }
+
+  /**
+   * What `Workspace.deliver` needs besides the choice of mode: the title and text of the PR, the
+   * changelog and the merge commit, built from the store only (P7). Shared by the delivery of the
+   * machine and the one a workflow asks for after the approval (`deliverHeld`).
+   */
+  async #deliverInput(
+    scope: PlayEffectScope,
+    repo: { path: string; mainBranch: string; remote?: string },
+    fields: {
+      readonly demandIds: readonly string[];
+      readonly partial: boolean;
+      readonly criticWaived: boolean;
+      readonly criticSkippedBy?: string | undefined;
+    },
+    warnings: readonly string[],
+    baseBranch?: string,
+  ): Promise<Omit<DeliverInput, 'attended' | 'requested' | 'hold'>> {
+    const { config } = this.#options;
+    const { playId, scenarioId } = scope;
     const need = await this.#needOf(playId);
     const scenario = await this.#options.store.scenarios.get(scenarioId);
     const conventions = parseConventions(scenario?.conventions);
     const script = await this.#script(playId);
-    const demands = effect.demandIds.flatMap((id) => {
+    const demands = fields.demandIds.flatMap((id) => {
       const demand = script?.demands.find((candidate) => candidate.id === id);
       return demand === undefined ? [] : [{ id, title: demand.title }];
     });
@@ -1931,20 +2048,20 @@ export class OrchestrationEffects implements PlayEffects {
         need,
         demands,
         ...(fixesIssue === undefined ? {} : { fixesIssue }),
-        partial: effect.partial,
-        criticWaived: effect.criticWaived,
-        ...(effect.criticSkippedBy === undefined
+        partial: fields.partial,
+        criticWaived: fields.criticWaived,
+        ...(fields.criticSkippedBy === undefined
           ? {}
-          : { criticSkippedBy: effect.criticSkippedBy }),
+          : { criticSkippedBy: fields.criticSkippedBy }),
       },
       conventions,
     );
     const changelogMode = changelogModeOf(config.delivery.changelog, scenario?.configOverride);
-    const result = await workspace.deliver({
+    return {
       repo: repo.path,
       playId,
       scenarioId,
-      base: repo.mainBranch,
+      base: baseBranch ?? repo.mainBranch,
       ...(repo.remote === undefined ? {} : { remote: repo.remote }),
       title: artifacts.title,
       body: artifacts.body,
@@ -1964,31 +2081,57 @@ export class OrchestrationEffects implements PlayEffects {
       configMode: config.delivery.mode,
       allowDirectMerge: config.delivery.allow_direct_merge,
       ...(warnings.length === 0 ? {} : { warnings }),
-      // [proposta] N89: the answer to the question of `ask` is the request of the Producer
-      ...(effect.deliveryChoice === null
-        ? {}
-        : {
-            requested: {
-              mode: effect.deliveryChoice === 'pr' ? 'pr' : 'direct_merge',
-              by: 'producer',
-            },
-          }),
-      // the real presence of the chat: with nobody, `delivery.mode: ask` falls to a PR
-      attended: this.#options.attended?.(scope) === true,
+    };
+  }
+
+  /**
+   * P10f-b: what a play held before the push left, and where. `undefined` when the play held
+   * nothing (it delivered, or it was not asked to hold).
+   */
+  async heldOf(playId: string): Promise<{ readonly held: HeldDelivery } | undefined> {
+    const held = heldDelivery(await this.#blackboard(playId, HELD_KEY));
+    return held === undefined ? undefined : { held };
+  }
+
+  /**
+   * P10f-b: delivers the work a play held (push of the integration branch and a pull request), with
+   * the text it would have had. The mode is a pull request: the approval of the workflow is the
+   * request of the Producer (`requested.by: producer`), so `delivery.mode: ask` asks nothing now.
+   * Idempotent like `Workspace.deliver` (every step is a side effect with its key).
+   */
+  async deliverHeld(playId: string): Promise<DeliverHeldResult> {
+    const { workspace } = this.#options;
+    if (workspace === undefined) return { kind: 'no_code_host' };
+    const play = await this.#options.store.plays.get(playId);
+    const held = heldDelivery(await this.#blackboard(playId, HELD_KEY));
+    if (play === undefined || held === undefined) return { kind: 'nothing_held' };
+    const scope: PlayEffectScope = { playId, scenarioId: play.scenarioId };
+    const repo = await this.#repoOf(play.scenarioId);
+    const built = await this.#deliverInput(scope, repo, held, [], held.base);
+    return await workspace.deliver({
+      ...built,
+      requested: { mode: 'pr', by: 'producer' },
+      attended: true,
     });
-    if (result.kind === 'delivered') {
-      await this.#send(playId, generation, { type: 'DELIVERED' });
-      return;
-    }
-    if (result.kind === 'ask_producer') {
-      // the menu of the machine takes the answer (AWAITING_PRODUCER, `deliver_pr`/`deliver_merge`)
-      await this.#send(playId, generation, { type: 'DELIVERY_ASK' });
-      return;
-    }
-    logger.error(
-      { playId, result },
-      'the delivery did not finish; the play stays in DELIVERING until it is resumed',
-    );
+  }
+
+  /**
+   * P10f-b: pushes the work a play held to the branch of a pull request that exists
+   * (`Workspace.pushToBranch`): no pull request, no changelog commit, never forced.
+   */
+  async pushHeldTo(playId: string, remoteBranch: string): Promise<PushHeldResult> {
+    const { workspace } = this.#options;
+    if (workspace === undefined) return { kind: 'no_code_host' };
+    const play = await this.#options.store.plays.get(playId);
+    const held = heldDelivery(await this.#blackboard(playId, HELD_KEY));
+    if (play === undefined || held === undefined) return { kind: 'nothing_held' };
+    const repo = await this.#repoOf(play.scenarioId);
+    return await workspace.pushToBranch({
+      repo: repo.path,
+      playId,
+      remoteBranch,
+      ...(repo.remote === undefined ? {} : { remote: repo.remote }),
+    });
   }
 
   /**

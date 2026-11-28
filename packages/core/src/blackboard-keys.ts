@@ -69,3 +69,96 @@ export function originIssue(value: unknown): number | undefined {
   const issue = (value as { issue?: unknown }).issue;
   return typeof issue === 'number' && Number.isSafeInteger(issue) && issue > 0 ? issue : undefined;
 }
+
+/**
+ * [proposta] How a play delivers (Phase 11b, P10f-b): the key `delivery` holds what the workflow
+ * that opened the play asked, written by the daemon before the play starts.
+ * - `hold: true`: the play finishes its work and stops before the push (`DONE`, with the key
+ *   `held`); a later `push_play` node pushes it after the approval of the Producer.
+ * - `base`: the branch the play works on top of, instead of the base branch of the project (the
+ *   branch of a pull request, for `ci-fix`), and the commit it must be at (`sha`), so a branch
+ *   that is behind its pull request never gets a fix made for another code.
+ * A value that is not that shape is ignored (the play delivers as always).
+ */
+export const DELIVERY_KEY = 'delivery';
+
+export interface DeliverySettings {
+  readonly hold: boolean;
+  readonly base?: { readonly branch: string; readonly sha: string };
+}
+
+/** The settings of a value of the key `delivery`; `undefined` for anything else. */
+export function deliverySettings(value: unknown): DeliverySettings | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { hold, base } = value as { hold?: unknown; base?: unknown };
+  if (typeof hold !== 'boolean') return undefined;
+  if (base === undefined) return { hold };
+  if (typeof base !== 'object' || base === null) return undefined;
+  const { branch, sha } = base as { branch?: unknown; sha?: unknown };
+  return typeof branch === 'string' && branch !== '' && typeof sha === 'string' && sha !== ''
+    ? { hold, base: { branch, sha } }
+    : undefined;
+}
+
+/**
+ * [proposta] What a held play left (P10f-b): the key `held` holds where the work is and what the
+ * delivery needs to run later with the same text it would have had (`demandIds`, `partial`,
+ * `criticWaived`, `criticSkippedBy` are the fields of the `deliver` effect of the machine).
+ * Written once, by the daemon, when the play stops before the push.
+ */
+export const HELD_KEY = 'held';
+
+export interface HeldDelivery {
+  /** The integration branch (local) and the commit it had. */
+  readonly branch: string;
+  readonly head: string;
+  /** The branch the work is for. */
+  readonly base: string;
+  /** For a play on the branch of a pull request: the commit of that branch the work started from. */
+  readonly baseSha?: string;
+  readonly demandIds: readonly string[];
+  readonly partial: boolean;
+  readonly criticWaived: boolean;
+  readonly criticSkippedBy?: string;
+  /** A short text of what changed (`git diff --stat` of the branch against its base). */
+  readonly changes: string;
+}
+
+/** The held delivery of a value of the key `held`; `undefined` for anything else. */
+export function heldDelivery(value: unknown): HeldDelivery | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const v = value as Record<string, unknown>;
+  const text = (field: string): string | undefined => {
+    const found = v[field];
+    return typeof found === 'string' && found !== '' ? found : undefined;
+  };
+  const branch = text('branch');
+  const head = text('head');
+  const base = text('base');
+  const demandIds = v.demandIds;
+  if (
+    branch === undefined ||
+    head === undefined ||
+    base === undefined ||
+    !Array.isArray(demandIds) ||
+    !demandIds.every((id) => typeof id === 'string') ||
+    typeof v.partial !== 'boolean' ||
+    typeof v.criticWaived !== 'boolean' ||
+    typeof v.changes !== 'string'
+  ) {
+    return undefined;
+  }
+  const baseSha = text('baseSha');
+  const criticSkippedBy = text('criticSkippedBy');
+  return {
+    branch,
+    head,
+    base,
+    ...(baseSha === undefined ? {} : { baseSha }),
+    demandIds: demandIds,
+    partial: v.partial,
+    criticWaived: v.criticWaived,
+    ...(criticSkippedBy === undefined ? {} : { criticSkippedBy }),
+    changes: v.changes,
+  };
+}

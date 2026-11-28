@@ -182,6 +182,29 @@ export interface CodeHost extends Adapter {
   fetchCiLog(opts: FetchCiLogOptions): Promise<CiLog>;
 }
 
+/** A push of a local branch to a branch of another name on the remote. */
+export interface PushToTarget extends BranchTarget {
+  /** The branch of the remote that gets the commits, without `refs/heads/`. */
+  readonly remoteBranch: string;
+}
+
+/**
+ * An optional capability of a {@link CodeHost} (Phase 11b, P10f-b; the way `Vcs` has `supportsMerge`
+ * and the others, so the port keeps its version): pushing the local branch `branch` onto the branch
+ * `remoteBranch` of the remote, which is how `ci-fix` puts the fix on the branch of the pull request
+ * that failed. Never forced: the push must be a fast-forward of what the remote branch has, else it
+ * rejects with `Conflict` and the remote stays as it was; a `branch` that is not in the checkout is
+ * `NotFound`. Returns the sha of the local branch, now on the remote. Check with
+ * {@link supportsPushTo}.
+ */
+export interface CodeHostPushTo {
+  pushRefTo(target: PushToTarget): Promise<string>;
+}
+
+export function supportsPushTo(host: CodeHost): host is CodeHost & CodeHostPushTo {
+  return typeof (host as Partial<CodeHostPushTo>).pushRefTo === 'function';
+}
+
 /** Whether a run ended in a failure ({@link CI_FAILED_CONCLUSIONS}). */
 export function isFailedCiRun(run: CiRun): boolean {
   return (

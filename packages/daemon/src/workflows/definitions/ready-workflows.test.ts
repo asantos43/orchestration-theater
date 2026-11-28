@@ -126,7 +126,7 @@ describe('the agent nodes of the ready workflows (P10f-a)', () => {
     expect(edges.some((edge) => edge.startsWith('ask -> review'))).toBe(false);
   });
 
-  it('github-issues: the Director triages, fix or ask_info, before the approval', () => {
+  it('github-issues: the Director triages, fix or ask_info, and the work comes before the approval', () => {
     const nodes = nodesOf(GITHUB_ISSUES_YAML);
     expect(nodes.triage).toMatchObject({
       step: 'agent',
@@ -143,9 +143,68 @@ describe('the agent nodes of the ready workflows (P10f-a)', () => {
     const parsed = parseWorkflowYaml(GITHUB_ISSUES_YAML);
     if (!parsed.ok) throw new Error('does not parse');
     const edges = (parsed.value as { edges: string[] }).edges;
-    expect(edges).toContain('triage -> ask when output.decision == "fix"');
+    expect(edges).toContain('triage -> work when output.decision == "fix"');
     expect(edges).toContain('triage -> ask_question');
     expect(edges).toContain('post_question -> done');
+  });
+});
+
+describe('the approval after the work (P10f-b)', () => {
+  it('github-issues: the play holds the push, the question shows it, and push_play opens the pull request', () => {
+    const nodes = nodesOf(GITHUB_ISSUES_YAML);
+    expect(nodes.work).toMatchObject({ step: 'run_play', params: { delivery: 'hold' } });
+    expect(nodes.ask?.params).toMatchObject({
+      prompt: expect.stringContaining('${nodes.work.summary}') as unknown,
+    });
+    expect(nodes.push).toMatchObject({
+      step: 'push_play',
+      params: { play: 'work', target: 'pr' },
+    });
+    const parsed = parseWorkflowYaml(GITHUB_ISSUES_YAML);
+    if (!parsed.ok) throw new Error('does not parse');
+    const edges = (parsed.value as { edges: string[] }).edges;
+    expect(edges).toContain('work -> ask when output.held');
+    expect(edges).toContain('ask -> push when output.approved');
+    expect(edges).toContain('ask -> cancelled');
+    // the only way to the push is through the approval
+    expect(edges.filter((edge) => edge.endsWith('-> push') || edge.includes('-> push '))).toEqual([
+      'ask -> push when output.approved',
+    ]);
+  });
+
+  it('ci-fix: the play works on top of the pull request, and the fix goes to the branch of it', () => {
+    const nodes = nodesOf(CI_FIX_YAML);
+    expect(nodes.fix).toMatchObject({
+      step: 'run_play',
+      params: { from: 'ci_log', delivery: 'hold', base: 'pr' },
+    });
+    expect(nodes.push).toMatchObject({
+      step: 'push_play',
+      params: { play: 'fix', target: 'pr_branch' },
+    });
+    const parsed = parseWorkflowYaml(CI_FIX_YAML);
+    if (!parsed.ok) throw new Error('does not parse');
+    const edges = (parsed.value as { edges: string[] }).edges;
+    expect(edges).toContain('fix -> ask when output.held');
+    expect(edges).toContain('ask -> push when output.approved');
+    expect(edges).toContain('push -> reply');
+  });
+
+  it('is refused when the approval is taken out between the work and the push', () => {
+    for (const text of [GITHUB_ISSUES_YAML, CI_FIX_YAML]) {
+      const parsed = parseWorkflowYaml(text);
+      if (!parsed.ok) throw new Error('does not parse');
+      const definition = parsed.value as {
+        nodes: Record<string, { step: string }>;
+        edges: string[];
+      };
+      const edges = definition.edges.map((edge) =>
+        edge.replace(/^(work|fix) -> ask when output\.held$/, '$1 -> push'),
+      );
+      const result = validateWorkflow({ ...definition, edges });
+      expect(result.ok).toBe(false);
+      expect(result.errors.map((issue) => issue.code)).toContain('approval_missing');
+    }
   });
 });
 
@@ -196,7 +255,7 @@ describe('installReadyWorkflows', () => {
   it('replaces a builtin of the same version whose content changed, keeping the state', async () => {
     const library = libraryOf();
     const old = parseWorkflowYaml(
-      GITHUB_ISSUES_YAML.replace(/body: '\$\{nodes\.work\.summary\}'/, "body: 'old text'"),
+      GITHUB_ISSUES_YAML.replace(/body: '\$\{nodes\.push\.summary\}'/, "body: 'old text'"),
     );
     if (!old.ok) throw new Error('does not parse');
     await library.install(old.value, { source: 'builtin' });

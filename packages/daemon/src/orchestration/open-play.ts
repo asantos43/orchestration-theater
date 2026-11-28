@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { randomUUID } from 'node:crypto';
-import { hasErrorCode, type Store } from '@otheater/core';
+import {
+  DELIVERY_KEY,
+  deliverySettings,
+  hasErrorCode,
+  type DeliverySettings,
+  type JsonValue,
+  type Store,
+} from '@otheater/core';
 import type { DaemonConfig, PlayLimits } from '../config.js';
 import { selectFlow } from '../pipeline/flow-selection.js';
 import type { PlayRunner } from '../pipeline/index.js';
@@ -29,6 +36,8 @@ export interface PlayOpening {
   readonly runner: Pick<PlayRunner, 'create' | 'send'>;
   /** `undefined` while the daemon has no code host. */
   readonly workspace: Pick<Workspace, 'createPlayBase'> | undefined;
+  /** Where the delivery settings of a play are written (`run_play` with `delivery: hold`, P10f-b). */
+  readonly blackboard?: Pick<Store['blackboard'], 'put' | 'get'> | undefined;
   readonly config: DaemonConfig;
   /**
    * The gate of the full disk (Phase 11, P5; `disk.on_full`): while it is closed no play opens,
@@ -56,6 +65,11 @@ export async function openPlayFromNeed(
   need: string,
   /** [proposta] P12: a given id (a restartable `run_play` derives it from its visit); default random. */
   givenPlayId?: string,
+  /**
+   * [proposta] P10f-b: how the play delivers, written on its blackboard before it starts: stop
+   * before the push (`hold`) and/or work on top of the branch of a pull request (`base`).
+   */
+  delivery?: DeliverySettings,
 ): Promise<OpenedPlay> {
   if (opening.disk?.paused() === true) return diskFullRefusal();
   if (opening.workspace === undefined) {
@@ -91,7 +105,22 @@ export async function openPlayFromNeed(
       limits: selection.limits,
       flow: selection.flow,
     });
-    await opening.workspace.createPlayBase({ repo: repo.path, playId, base: repo.mainBranch });
+    if (delivery !== undefined) {
+      if (opening.blackboard === undefined) {
+        throw new Error('the daemon has no blackboard to write the delivery of the play on');
+      }
+      await opening.blackboard.put({
+        playId,
+        key: DELIVERY_KEY,
+        value: delivery as unknown as JsonValue,
+        author: 'daemon',
+      });
+    }
+    await opening.workspace.createPlayBase({
+      repo: repo.path,
+      playId,
+      base: delivery?.base?.sha ?? repo.mainBranch,
+    });
     await opening.runner.send(playId, { type: 'START' });
   } catch (error) {
     // The write that found no room left nothing of itself; the disk guard has heard of it too.
@@ -111,7 +140,9 @@ export async function openPlayFromNeed(
  */
 export async function startStalledPlays(
   opening: Pick<PlayOpening, 'runner' | 'workspace'> & {
-    readonly store: Pick<Store, 'plays' | 'scenarioRepos'>;
+    readonly store: Pick<Store, 'plays' | 'scenarioRepos'> & {
+      readonly blackboard?: Pick<Store['blackboard'], 'get'>;
+    };
   },
   playIds: readonly string[],
   fail: (playId: string, error: unknown) => void,
@@ -125,7 +156,15 @@ export async function startStalledPlays(
       if (record?.state !== 'NEED') continue;
       const repo = (await opening.store.scenarioRepos.list(record.scenarioId))[0];
       if (repo === undefined) continue;
-      await workspace.createPlayBase({ repo: repo.path, playId, base: repo.mainBranch });
+      // a play that works on the branch of a pull request starts from it, not from the base branch
+      const delivery = deliverySettings(
+        (await opening.store.blackboard?.get(playId, DELIVERY_KEY))?.value,
+      );
+      await workspace.createPlayBase({
+        repo: repo.path,
+        playId,
+        base: delivery?.base?.sha ?? repo.mainBranch,
+      });
       await opening.runner.send(playId, { type: 'START' });
       started.push(playId);
     } catch (error) {

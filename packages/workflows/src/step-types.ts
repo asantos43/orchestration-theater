@@ -362,10 +362,24 @@ export const BRIDGE_STEP_TYPES: readonly StepTypeSpec[] = [
       instructions: z.string().min(1).optional(),
       /** The longest the step waits for the play; absent: until it ends. The play keeps running. */
       timeout: Duration.optional(),
+      /**
+       * [proposta] P10f-b. `push` (default): the play delivers by itself, so the node is a `push`.
+       * `hold`: the play does its work and stops before the push; a `push_play` node after the
+       * approval pushes it, and this node writes nothing in public.
+       */
+      delivery: z.enum(['push', 'hold']).optional(),
+      /**
+       * [proposta] P10f-b. `main` (default): the play works on top of the base branch of the
+       * project. `pr`: on top of the head of the pull request (`ci-fix`), pinned to the commit
+       * the step read; it needs `from: ci_log` or `pr` and the number of the pull request.
+       */
+      base: z.enum(['main', 'pr']).optional(),
     }),
     output: {
       object: {
         ended: { enum: ['done', 'cancelled'] },
+        // the play stopped before the push (`delivery: hold`); `delivered` is then false
+        held: 'boolean',
         delivered: 'boolean',
         branch: 'string',
         pr_number: 'number',
@@ -377,6 +391,37 @@ export const BRIDGE_STEP_TYPES: readonly StepTypeSpec[] = [
     role: null,
     effects: ['agent', 'workspace', 'write_code_host'],
     // A run in the middle of a play is not a safe point (N295).
+    safePoint: false,
+    // a held play pushes nothing: the `push_play` node after the approval is the push (P10f-b)
+    publicWrites: (params) => (params.delivery === 'hold' ? [] : ['push']),
+  }),
+  spec({
+    id: 'push_play',
+    description:
+      'Pushes the work of a play that stopped before the push: to a pull request of its own, or to ' +
+      'the branch of the pull request it worked on. Needs an approval first.',
+    params: z.strictObject({
+      /** The id of the `run_play` node (with `delivery: hold`) whose play is pushed. */
+      play: z.string().regex(/^[a-z][a-z0-9_-]*$/, 'the id of a node'),
+      /** `pr` (default): push and open a pull request. `pr_branch`: push to the branch of the pull request. */
+      target: z.enum(['pr', 'pr_branch']).optional(),
+      /** With `pr_branch`: absent, the number the trigger gave (`pr` input of the run). */
+      number: z.number().int().positive().optional(),
+    }),
+    output: {
+      object: {
+        pushed: 'boolean',
+        branch: 'string',
+        sha: 'string',
+        pr_number: 'number',
+        pr_url: 'string',
+        // one line for a comment: what was pushed, where, and the pull request
+        summary: 'string',
+      },
+    },
+    role: null,
+    effects: ['workspace', 'write_code_host'],
+    // A run in the middle of a push is not a safe point (N295).
     safePoint: false,
     publicWrites: () => ['push'],
   }),

@@ -82,4 +82,39 @@ describe('startStalledPlays', () => {
     expect(started).toEqual(['play-b']);
     expect(sent).toEqual([['play-b', { type: 'START' }]]);
   });
+
+  it('a play that works on the branch of a pull request starts from the commit it was pinned to (P10f-b)', async () => {
+    const { opening, based } = rig({ 'play-a': { state: 'NEED', scenarioId: 's1' } });
+    const bases: string[] = [];
+    opening.workspace.createPlayBase = (input: { playId: string; base?: string }) => {
+      based.push(input.playId);
+      bases.push(input.base ?? '');
+      return Promise.resolve('sha');
+    };
+    const withBlackboard = {
+      ...opening,
+      store: {
+        ...opening.store,
+        blackboard: {
+          get: () =>
+            Promise.resolve({
+              value: { hold: true, base: { branch: 'fix-it', sha: 'c'.repeat(40) } },
+            }),
+        },
+      },
+    };
+    expect(await startStalledPlays(withBlackboard as never, ['play-a'], noop)).toEqual(['play-a']);
+    expect(bases).toEqual(['c'.repeat(40)]);
+  });
+
+  it('a play with no delivery settings starts from the main branch', async () => {
+    const { opening } = rig({ 'play-a': { state: 'NEED', scenarioId: 's1' } });
+    const bases: string[] = [];
+    opening.workspace.createPlayBase = (input: { playId: string; base?: string }) => {
+      bases.push(input.base ?? '');
+      return Promise.resolve('sha');
+    };
+    await startStalledPlays(opening as never, ['play-a'], noop);
+    expect(bases).toEqual(['main']);
+  });
 });

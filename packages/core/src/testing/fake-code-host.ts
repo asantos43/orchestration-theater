@@ -22,12 +22,14 @@ import {
   type PullRequest,
   type PullRequestDetails,
   type PullRequestState,
+  type PushToTarget,
 } from '../ports/code-host.js';
 import { assertItemNumber } from '../ports/issue-tracker.js';
 
 /** Methods of the port a test can make fail with {@link FakeCodeHost.failNext}. */
 export type CodeHostMethod =
   | 'pushRef'
+  | 'pushRefTo'
   | 'remoteRef'
   | 'openPullRequest'
   | 'findPullRequest'
@@ -219,6 +221,24 @@ export class FakeCodeHost implements CodeHost {
       if (remote === local) return local;
       if (remote !== undefined && !this.#isAncestor(remote, local)) {
         throw new Conflict(`Not a fast-forward: ${target.branch}`);
+      }
+      this.#remote.set(key, local);
+      return local;
+    });
+  }
+
+  /** `CodeHostPushTo` (P10f-b): `pushRef` onto a remote branch of another name; never forced. */
+  pushRefTo(target: PushToTarget): Promise<string> {
+    return this.#run('pushRefTo', target, () => {
+      assertBranchName('branch', target.branch);
+      assertBranchName('remoteBranch', target.remoteBranch);
+      const local = this.#local.get(localKey(target.repo, target.branch));
+      if (local === undefined) throw new NotFound(`Branch not found: ${target.branch}`);
+      const key = remoteKey(target.repo, target.remote ?? DEFAULT_REMOTE, target.remoteBranch);
+      const remote = this.#remote.get(key);
+      if (remote === local) return local;
+      if (remote !== undefined && !this.#isAncestor(remote, local)) {
+        throw new Conflict(`Not a fast-forward: ${target.remoteBranch}`);
       }
       this.#remote.set(key, local);
       return local;

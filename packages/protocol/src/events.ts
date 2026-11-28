@@ -113,7 +113,12 @@ import {
   WorkflowMigrationRefusedPayloadSchema,
 } from './workflow-migration-events.js';
 import { WorkflowAgentOutputInvalidPayloadSchema } from './workflow-agent-events.js';
-import { WorkflowPlayCancelledPayloadSchema } from './workflow-play-events.js';
+import {
+  DeliveryHeldPayloadSchema,
+  WorkflowPlayCancelledPayloadSchema,
+  WorkflowPushCompletedPayloadSchema,
+  WorkflowPushRefusedPayloadSchema,
+} from './workflow-play-events.js';
 import { WorkflowSnapshotRejectedPayloadSchema } from './workflow-snapshot-events.js';
 import {
   WorkflowBindingChangedPayloadSchema,
@@ -507,6 +512,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'delivery.completed',
     schemaVersion: 1,
     payload: DeliveryCompletedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'delivery.held',
+    schemaVersion: 1,
+    payload: DeliveryHeldPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1150,6 +1160,16 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: WorkflowPlayCancelledPayloadSchema,
   }),
   defineEventType({
+    type: 'workflow.push.completed',
+    schemaVersion: 1,
+    payload: WorkflowPushCompletedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.push.refused',
+    schemaVersion: 1,
+    payload: WorkflowPushRefusedPayloadSchema,
+  }),
+  defineEventType({
     type: 'workflow.agent.output_invalid',
     schemaVersion: 1,
     payload: WorkflowAgentOutputInvalidPayloadSchema,
@@ -1371,6 +1391,9 @@ export type SupervisionStatusRequestedPayload = DaemonEventPayloads['supervision
 export type SupervisionLimitReachedPayload = DaemonEventPayloads['supervision.limit_reached'];
 export type WorkflowMigratedPayload = DaemonEventPayloads['workflow.migrated'];
 export type WorkflowPlayCancelledPayload = DaemonEventPayloads['workflow.play.cancelled'];
+export type DeliveryHeldPayload = DaemonEventPayloads['delivery.held'];
+export type WorkflowPushCompletedPayload = DaemonEventPayloads['workflow.push.completed'];
+export type WorkflowPushRefusedPayload = DaemonEventPayloads['workflow.push.refused'];
 export type WorkflowAgentOutputInvalidPayload =
   DaemonEventPayloads['workflow.agent.output_invalid'];
 export type WorkflowMigrationRefusedPayload = DaemonEventPayloads['workflow.migration_refused'];

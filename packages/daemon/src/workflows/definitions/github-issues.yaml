@@ -9,15 +9,17 @@
 # - 'triage' is the generic 'agent' step (P10f-a), answered by the Director: 'fix' when the issue is
 #   clear enough to work on, 'ask_info' (with the 'question') when it is not. The text of the issue
 #   reaches the Director as data, never as an order ('context: issue').
-# - 'fix' goes on as before: the approval comes BEFORE the work, because the play pushes by itself;
-#   without it the play is not even opened. 'work' is the 'run_play' bridge (P12).
+# - 'fix' goes to 'work', the 'run_play' bridge (P12) with 'delivery: hold' (P10f-b): the play does
+#   its work and stops BEFORE the push, so the node writes nothing in public.
+# - 'ask' is the approval AFTER the work (P10f-b): the Producer sees what the play did (its summary
+#   and the diff stat) and only then 'push' pushes the branch and opens the pull request that
+#   closes the issue ('push_play'). With a Deny the run ends and nothing leaves the machine.
 # - 'ask_info' asks the author for what is missing and ends, no play. The question is a public
 #   comment, so it has its own approval ('ask_question'), which shows it; the rule of the engine
 #   ('approval_missing') asks for one on every path before a comment.
-# - 'reply' comments on the issue what the play left (its branch, the pull request): its body is the
-#   summary of 'work', written as ${nodes.work.summary}. With
+# - 'reply' comments on the issue what 'push' did (the branch, the pull request): its body is the
+#   summary of 'push', written as ${nodes.push.summary}. With
 #   'workflows.security.require_approval' naming 'comment', the same approval covers it.
-# - The approval of the delivery, after the work and not before it, is the next step (P10f-b).
 id: github-issues
 version: 1.0.0
 engine: '>=1 <2'
@@ -38,19 +40,21 @@ nodes:
         decision: { enum: [fix, ask_info] }
         question: string
       timeout: 30m
-  ask:
-    step: approval
-    params:
-      prompt: "Open a play for this issue? It will push a branch and open a pull request.\n\n${nodes.triage.summary}"
-      timeout: 24h
-      on_timeout: stop
   work:
     step: run_play
     params:
       from: issue
-      instructions: 'Resolve the issue below and deliver it as a pull request that closes the issue.'
+      instructions: 'Resolve the issue below. The pull request that closes the issue is opened after the approval of the Producer.'
+      delivery: hold
       timeout: 4h
-  reply: { step: comment, params: { target: issue, body: '${nodes.work.summary}' } }
+  ask:
+    step: approval
+    params:
+      prompt: "Push this work and open a pull request?\n\n${nodes.work.summary}"
+      timeout: 24h
+      on_timeout: stop
+  push: { step: push_play, params: { play: work, target: pr } }
+  reply: { step: comment, params: { target: issue, body: '${nodes.push.summary}' } }
   ask_question:
     step: approval
     params:
@@ -61,12 +65,13 @@ nodes:
 edges:
   - read -> triage when output.state == "open"
   - read -> done
-  - triage -> ask when output.decision == "fix"
+  - triage -> work when output.decision == "fix"
   - triage -> ask_question
-  - ask -> work when output.approved
-  - ask -> cancelled
-  - work -> reply when output.delivered
+  - work -> ask when output.held
   - work -> done
+  - ask -> push when output.approved
+  - ask -> cancelled
+  - push -> reply
   - reply -> done
   - ask_question -> post_question when output.approved
   - ask_question -> cancelled

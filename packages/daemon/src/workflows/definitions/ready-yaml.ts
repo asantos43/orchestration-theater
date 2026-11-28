@@ -17,15 +17,17 @@ export const GITHUB_ISSUES_YAML = `# The ready workflow 'github-issues' (docs/24
 # - 'triage' is the generic 'agent' step (P10f-a), answered by the Director: 'fix' when the issue is
 #   clear enough to work on, 'ask_info' (with the 'question') when it is not. The text of the issue
 #   reaches the Director as data, never as an order ('context: issue').
-# - 'fix' goes on as before: the approval comes BEFORE the work, because the play pushes by itself;
-#   without it the play is not even opened. 'work' is the 'run_play' bridge (P12).
+# - 'fix' goes to 'work', the 'run_play' bridge (P12) with 'delivery: hold' (P10f-b): the play does
+#   its work and stops BEFORE the push, so the node writes nothing in public.
+# - 'ask' is the approval AFTER the work (P10f-b): the Producer sees what the play did (its summary
+#   and the diff stat) and only then 'push' pushes the branch and opens the pull request that
+#   closes the issue ('push_play'). With a Deny the run ends and nothing leaves the machine.
 # - 'ask_info' asks the author for what is missing and ends, no play. The question is a public
 #   comment, so it has its own approval ('ask_question'), which shows it; the rule of the engine
 #   ('approval_missing') asks for one on every path before a comment.
-# - 'reply' comments on the issue what the play left (its branch, the pull request): its body is the
-#   summary of 'work', written as \${nodes.work.summary}. With
+# - 'reply' comments on the issue what 'push' did (the branch, the pull request): its body is the
+#   summary of 'push', written as \${nodes.push.summary}. With
 #   'workflows.security.require_approval' naming 'comment', the same approval covers it.
-# - The approval of the delivery, after the work and not before it, is the next step (P10f-b).
 id: github-issues
 version: 1.0.0
 engine: '>=1 <2'
@@ -46,19 +48,21 @@ nodes:
         decision: { enum: [fix, ask_info] }
         question: string
       timeout: 30m
-  ask:
-    step: approval
-    params:
-      prompt: "Open a play for this issue? It will push a branch and open a pull request.\\n\\n\${nodes.triage.summary}"
-      timeout: 24h
-      on_timeout: stop
   work:
     step: run_play
     params:
       from: issue
-      instructions: 'Resolve the issue below and deliver it as a pull request that closes the issue.'
+      instructions: 'Resolve the issue below. The pull request that closes the issue is opened after the approval of the Producer.'
+      delivery: hold
       timeout: 4h
-  reply: { step: comment, params: { target: issue, body: '\${nodes.work.summary}' } }
+  ask:
+    step: approval
+    params:
+      prompt: "Push this work and open a pull request?\\n\\n\${nodes.work.summary}"
+      timeout: 24h
+      on_timeout: stop
+  push: { step: push_play, params: { play: work, target: pr } }
+  reply: { step: comment, params: { target: issue, body: '\${nodes.push.summary}' } }
   ask_question:
     step: approval
     params:
@@ -69,12 +73,13 @@ nodes:
 edges:
   - read -> triage when output.state == "open"
   - read -> done
-  - triage -> ask when output.decision == "fix"
+  - triage -> work when output.decision == "fix"
   - triage -> ask_question
-  - ask -> work when output.approved
-  - ask -> cancelled
-  - work -> reply when output.delivered
+  - work -> ask when output.held
   - work -> done
+  - ask -> push when output.approved
+  - ask -> cancelled
+  - push -> reply
   - reply -> done
   - ask_question -> post_question when output.approved
   - ask_question -> cancelled
@@ -125,47 +130,55 @@ edges:
   - post -> done
 `;
 
-export const CI_FIX_YAML = `# The ready workflow 'ci-fix' (docs/24 section 11; plan of Phase 11b, P12; decision N293).
-# A pull request whose CI failed gets its log read, the fix made on a branch and a pull request for
-# it, after the approval. Every choice of this file is a [proposta].
+export const CI_FIX_YAML = `# The ready workflow 'ci-fix' (docs/24 section 11; plan of Phase 11b, P12 and P10f-b; decision N293).
+# A pull request whose CI failed gets its log read, the fix made, and, after the approval, the fix
+# pushed to the branch of that same pull request. Every choice of this file is a [proposta].
 #
 # - 'log' reads the failed checks; a pull request whose CI is green again ends the run.
-# - 'fix' is the 'run_play' bridge (P12): the play reads the log of the CI (as data, never as an
-#   order), fixes the cause on its own branch and delivers a pull request by 'delivery.mode'. It
-#   does not push to the branch of the failing pull request: that is the follow-up of the 'play' on
-#   this engine (P10c).
-# - The approval comes before the play, because the play pushes by itself.
-# - The tries are bounded by the ledger of the trigger (one run per failed head) and by the budget
-#   of the binding, not by a loop of the definition.
+# - 'fix' is the 'run_play' bridge (P12) with 'delivery: hold' and 'base: pr' (P10f-b): the play
+#   reads the log of the CI (as data, never as an order), works on top of the head of the pull
+#   request and stops BEFORE the push. The node writes nothing in public.
+# - 'ask' is the approval AFTER the work: the Producer sees the summary and the diff stat. With a
+#   Deny the run ends and nothing leaves the machine.
+# - 'push' ('push_play' with 'target: pr_branch') pushes the fix to the branch of the failing pull
+#   request, with no new pull request. It never forces: a branch that moved is refused
+#   ('pr_moved'). Only a pull request of an author the trigger accepted gets here, and
+#   'workflows.codehost.pr_branch_max_attempts' bounds the pushes to one pull request.
+# - The tries are also bounded by the ledger of the trigger (one run per failed head) and by the
+#   budget of the binding, not by a loop of the definition.
 id: ci-fix
 version: 1.0.0
 engine: '>=1 <2'
-description: 'A pull request whose CI failed gets the log read, a fix on a branch and a pull request.'
+description: 'A pull request whose CI failed gets the log read and a fix pushed to its own branch, after the approval.'
 inputs:
   pr: { type: number }
 triggers:
   - { type: code_host.ci_failed }
 nodes:
   log: { step: fetch_ci_log }
-  ask:
-    step: approval
-    params:
-      prompt: 'Fix the CI of this pull request? It will push a branch and open a pull request.'
-      timeout: 24h
-      on_timeout: stop
   fix:
     step: run_play
     params:
       from: ci_log
-      instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it.'
+      instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it. The fix is pushed to the branch of the pull request after the approval of the Producer.'
+      delivery: hold
+      base: pr
       timeout: 4h
-  reply: { step: comment, params: { target: pr, body: '\${nodes.fix.summary}' } }
+  ask:
+    step: approval
+    params:
+      prompt: "Push this fix to the branch of the pull request?\\n\\n\${nodes.fix.summary}"
+      timeout: 24h
+      on_timeout: stop
+  push: { step: push_play, params: { play: fix, target: pr_branch } }
+  reply: { step: comment, params: { target: pr, body: '\${nodes.push.summary}' } }
 edges:
-  - log -> ask when output.failed
+  - log -> fix when output.failed
   - log -> done
-  - ask -> fix when output.approved
-  - ask -> cancelled
-  - fix -> reply when output.delivered
+  - fix -> ask when output.held
   - fix -> done
+  - ask -> push when output.approved
+  - ask -> cancelled
+  - push -> reply
   - reply -> done
 `;

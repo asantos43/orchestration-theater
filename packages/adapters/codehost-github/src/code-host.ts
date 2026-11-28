@@ -25,6 +25,7 @@ import {
   type ProcessLauncher,
   type PullRequest,
   type PullRequestDetails,
+  type PushToTarget,
 } from '@otheater/core';
 import { z } from 'zod';
 import type { GithubCodeHostConfigInput } from './config.js';
@@ -150,6 +151,26 @@ export class GithubCodeHost implements CodeHost {
       repo,
     );
     if (result.code !== 0) throw classifyPushFailure(branch, result);
+    return local;
+  }
+
+  /** `CodeHostPushTo` (P10f-b): the same push, onto a branch of another name; never forced. */
+  async pushRefTo(target: PushToTarget): Promise<string> {
+    const { repo, branch, remote } = checkedTarget(target);
+    assertBranchName('remoteBranch', target.remoteBranch);
+    const local = await this.#localSha(repo, branch);
+    const result = await this.#runner.run(
+      this.#git,
+      [
+        'push',
+        '--no-verify',
+        '--quiet',
+        remote,
+        `refs/heads/${branch}:refs/heads/${target.remoteBranch}`,
+      ],
+      repo,
+    );
+    if (result.code !== 0) throw classifyPushFailure(target.remoteBranch, result);
     return local;
   }
 

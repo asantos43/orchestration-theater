@@ -22,6 +22,8 @@ import {
   playBranch,
   supportsHistory,
   supportsMerge,
+  supportsPushTo,
+  type DiffStat,
   topologicalLayers,
   withIdempotencyTrailer,
 } from '@otheater/core';
@@ -29,6 +31,7 @@ import {
   buildDaemonEvent,
   type DaemonEventPayloads,
   type DeliveryCompletedPayload,
+  type DeliveryHeldPayload,
   type WorkspaceIntegratedPayload,
   type WorkspaceIntegrationFailedPayload,
 } from '@otheater/protocol';
@@ -190,6 +193,12 @@ export interface DeliverInput {
   readonly warnings?: readonly string[];
   /** Someone is looking; with nobody, `ask` becomes `pr`. */
   readonly attended: boolean;
+  /**
+   * P10f-b [proposta]: stop before the push. The delivery pushes nothing, opens nothing, writes
+   * `delivery.held` and answers `held` with where the work is; a later call without `hold`
+   * delivers it. `stat` adds the diff stat (against `since`, default the base) to the answer.
+   */
+  readonly hold?: { readonly stat: boolean; readonly since?: string };
 }
 
 export type DeliveryResult =
@@ -202,6 +211,15 @@ export type DeliveryResult =
       readonly pushedSha: string;
       readonly pullRequest?: { readonly number: number; readonly url: string };
       readonly mergeSha?: string;
+    }
+  /** `hold` was asked for: the work is ready, nothing left the machine (P10f-b). */
+  | {
+      readonly kind: 'held';
+      readonly branch: string;
+      readonly base: string;
+      readonly head: string;
+      /** The diff stat as text; empty when `hold.stat` was off. */
+      readonly changes: string;
     }
   /** The Director must ask the Producer (`pr` or `direct_merge`) and call `deliver` again. */
   | {
@@ -500,6 +518,7 @@ export class Workspace {
    * calling `deliver` again never pushes the same head twice nor requests a second PR.
    */
   async deliver(input: DeliverInput): Promise<DeliveryResult> {
+    if (input.hold !== undefined) return await this.#hold(input, input.hold);
     const decision = resolveDeliveryMode({
       ...(input.requested === undefined ? {} : { requested: input.requested }),
       configMode: input.configMode,
@@ -604,6 +623,71 @@ export class Workspace {
       ...(pullRequest === undefined ? {} : { pullRequest }),
       ...(mergeSha === undefined ? {} : { mergeSha }),
     };
+  }
+
+  /**
+   * P10f-b: the delivery stops before the push. Nothing leaves the machine; the head the work is
+   * at goes in `delivery.held` (once per head) and in the answer.
+   */
+  async #hold(
+    input: DeliverInput,
+    hold: { readonly stat: boolean; readonly since?: string },
+  ): Promise<DeliveryResult> {
+    const { repo, playId, base } = input;
+    const branch = integrationBranch(playId);
+    const head = await this.#vcs.resolveRef(repo, branch);
+    await this.#emitOnce(
+      playId,
+      input.scenarioId,
+      'delivery.held',
+      { playId, scenarioId: input.scenarioId, branch, base, head } satisfies DeliveryHeldPayload,
+      ['branch', 'head'],
+    );
+    let changes = '';
+    if (hold.stat) {
+      const worktree = await this.#integrationWorktree(repo, playId);
+      changes = describeDiffStat(await this.#vcs.diffStat(worktree, hold.since ?? base));
+    }
+    return { kind: 'held', branch, base, head, changes };
+  }
+
+  /**
+   * P10f-b: pushes `play/<id>/integration` to the branch `remoteBranch` of the remote (the branch
+   * of a pull request that already exists), never forced: a branch that moved is a `Conflict`.
+   * One side effect keyed by the branch and the head, so a repetition pushes nothing twice.
+   * `unsupported` when the code host cannot push to another name (`supportsPushTo`).
+   */
+  async pushToBranch(input: {
+    readonly repo: string;
+    readonly playId: string;
+    readonly remoteBranch: string;
+    readonly remote?: string;
+  }): Promise<
+    | { readonly kind: 'pushed'; readonly branch: string; readonly sha: string }
+    | { readonly kind: 'unsupported' }
+    | { readonly kind: 'ambiguous'; readonly key: string; readonly reason: string }
+  > {
+    const host = this.#codeHost;
+    if (!supportsPushTo(host)) return { kind: 'unsupported' };
+    const { repo, playId, remoteBranch } = input;
+    const remote = input.remote ?? DEFAULT_REMOTE;
+    const branch = integrationBranch(playId);
+    const head = await this.#vcs.resolveRef(repo, branch);
+    const pushed = await runEffect(this.#store.sideEffects, {
+      key: `${playId}:push:${remoteBranch}@${head}`,
+      type: GIT_PUSH_EFFECT,
+      target: remoteBranch,
+      // `branch` is the branch the verifier looks for on the remote
+      params: { repo, branch: remoteBranch, remote, sha: head },
+      execute: async () => ({
+        sha: await host.pushRefTo({ repo, branch, remoteBranch, remote }),
+      }),
+      verify: (record) => verifyGitPush(this.#deps(), record),
+    });
+    if (pushed.kind === 'ambiguous') {
+      return { kind: 'ambiguous', key: pushed.key, reason: pushed.reason };
+    }
+    return { kind: 'pushed', branch: remoteBranch, sha: requireText(pushed.result, 'sha') };
   }
 
   /**
@@ -719,7 +803,11 @@ export class Workspace {
    * step. [proposta] The scan reads the whole log once per call (`integrate`, `deliver`).
    */
   async #emitOnce<
-    T extends 'workspace.integrated' | 'workspace.integration_failed' | 'delivery.completed',
+    T extends
+      | 'workspace.integrated'
+      | 'workspace.integration_failed'
+      | 'delivery.completed'
+      | 'delivery.held',
   >(
     playId: string,
     scenarioId: string,
@@ -823,6 +911,21 @@ function ambiguous(
   outcome: { readonly key: string; readonly reason: string },
 ): DeliveryResult {
   return { kind: 'ambiguous', step, key: outcome.key, reason: outcome.reason };
+}
+
+/** The diff stat as one short text: the totals and up to {@link STAT_FILES} files. */
+const STAT_FILES = 20;
+function describeDiffStat(stat: DiffStat): string {
+  if (stat.filesChanged === 0) return 'No changes.';
+  const files = stat.files
+    .slice(0, STAT_FILES)
+    .map(
+      (file) =>
+        `${file.path} (+${String(file.insertions ?? '?')} -${String(file.deletions ?? '?')})`,
+    );
+  const more =
+    stat.files.length > STAT_FILES ? `, and ${String(stat.files.length - STAT_FILES)} more` : '';
+  return `${String(stat.filesChanged)} files, +${String(stat.insertions)} -${String(stat.deletions)}: ${files.join(', ')}${more}`;
 }
 
 function stringList(value: unknown): string[] {

@@ -220,6 +220,25 @@ describe('GithubCodeHost against a fake gh', () => {
   );
 
   it(
+    'pushRefTo puts the local branch on a branch of another name, with a full refspec and no force',
+    async () => {
+      rig = await makeGithubRig();
+      const sha = await rig.commit('feature');
+      const pushed = await rig.codeHost.pushRefTo({
+        repo: rig.repo,
+        branch: 'feature',
+        remoteBranch: 'pr-branch',
+      });
+      expect(pushed).toBe(sha);
+      const push = rig.launcher.launched.find((launch) => launch.args[0] === 'push');
+      expect(push?.args).toContain('refs/heads/feature:refs/heads/pr-branch');
+      expect(push?.args.some((arg) => /^--force|^\+|-f$/.test(arg))).toBe(false);
+      expect(await rig.codeHost.remoteRef({ repo: rig.repo, branch: 'pr-branch' })).toBe(sha);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     'opens the pull request through gh with head, base, title, body and draft',
     async () => {
       rig = await makeGithubRig();

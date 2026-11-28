@@ -4,6 +4,7 @@ import {
   ISSUE_TRACKER_PORT_VERSION,
   type Clock,
   type CodeHost,
+  type CodeHostPushTo,
   type CommentOptions,
   type IssueComment,
   type IssueTracker,
@@ -26,7 +27,7 @@ export const SIMULATED_REPO = 'simulated://repo';
 export const SIMULATED_FIRST_PR = 9001;
 
 export interface SimulatedHosts {
-  readonly codeHost: CodeHost;
+  readonly codeHost: CodeHost & CodeHostPushTo;
   readonly issueTracker: IssueTracker;
 }
 
@@ -80,11 +81,18 @@ export function createSimulatedHosts(recorder: SimulationRecorder, clock: Clock)
   };
 
   let pulls = 0;
-  const codeHost: CodeHost = {
+  const codeHost: CodeHost & CodeHostPushTo = {
     id: 'simulated',
     implements: { port: 'CodeHost', range: `^${CODE_HOST_PORT_VERSION}` },
     pushRef: (target) => {
       recorder.effect('push', target.branch, { remote: target.remote ?? 'origin' });
+      return Promise.resolve('0'.repeat(40));
+    },
+    pushRefTo: (target) => {
+      recorder.effect('push', target.remoteBranch, {
+        remote: target.remote ?? 'origin',
+        from: target.branch,
+      });
       return Promise.resolve('0'.repeat(40));
     },
     remoteRef: () => Promise.resolve(undefined),
