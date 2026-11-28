@@ -66,6 +66,7 @@ describe('parseUiSettings', () => {
       sidebar: { finishedPlays: 'collapsed', finishedLimit: 20 },
       login: { browser: 'auto' },
       settingsTab: { limits: 'folded', roles: 'line', modelsAfterLogin: 'empty' },
+      workflowsTab: { validate: 'typing', validateDelayMs: 250, activate: 'confirm', indent: 2 },
       quota: { show: 'remaining' },
       security: { banner: 'on' },
     });
@@ -204,6 +205,7 @@ describe('parseUiSettings', () => {
       sidebar: DEFAULT_UI_SETTINGS.sidebar,
       login: DEFAULT_UI_SETTINGS.login,
       settingsTab: DEFAULT_UI_SETTINGS.settingsTab,
+      workflowsTab: DEFAULT_UI_SETTINGS.workflowsTab,
       quota: DEFAULT_UI_SETTINGS.quota,
       security: DEFAULT_UI_SETTINGS.security,
     });
@@ -331,6 +333,25 @@ describe('parseUiSettings', () => {
     expect(
       parseUiSettings({ settingsTab: { limits: 'shut', modelsAfterLogin: 'never' } }).settingsTab,
     ).toEqual({ limits: 'folded', roles: 'line', modelsAfterLogin: 'empty' });
+  });
+
+  it('reads ui.workflowsTab and falls back key by key (P11 of Phase 11b, [proposta])', () => {
+    expect(parseUiSettings({}).workflowsTab).toEqual({
+      validate: 'typing',
+      validateDelayMs: 250,
+      activate: 'confirm',
+      indent: 2,
+    });
+    expect(
+      parseUiSettings({
+        workflowsTab: { validate: 'save', validateDelayMs: 0, activate: 'direct', indent: 4 },
+      }).workflowsTab,
+    ).toEqual({ validate: 'save', validateDelayMs: 0, activate: 'direct', indent: 4 });
+    expect(
+      parseUiSettings({
+        workflowsTab: { validate: 'never', validateDelayMs: -1, activate: 3, indent: 99 },
+      }).workflowsTab,
+    ).toEqual({ validate: 'typing', validateDelayMs: 250, activate: 'confirm', indent: 2 });
   });
 
   it('reads ui.quota and falls back to remaining (N330, [proposta])', () => {

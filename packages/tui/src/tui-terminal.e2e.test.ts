@@ -230,6 +230,23 @@ describe.each(backends)('the TUI in a real terminal (%s)', (backend) => {
     TEST_TIMEOUT,
   );
 
+  it(
+    'opens the tab Workflows on F7 and starts a new workflow in the editor (Phase 11b, P11)',
+    async () => {
+      await open('workflows-editor', async ({ term }) => {
+        await term.getByText('Side bar').expect();
+        await term.waitIdle();
+        await term.press('F7');
+        await term.getByText('Library').expect();
+        await term.type('n');
+        // The panel is narrow here: the title and the state are cut, the text of the template is not.
+        await term.getByText('id: my-workflow').expect();
+        await term.getByText('Ctrl+S saves').expect();
+      });
+    },
+    TEST_TIMEOUT,
+  );
+
   it.each(['main', 'ot-tui'] as const)(
     'leaves on Ctrl+C and gives the terminal back as it was (%s)',
     async (entry) => {

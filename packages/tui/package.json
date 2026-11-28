@@ -22,6 +22,7 @@
     "@inkjs/ui": "2.0.0",
     "@otheater/client": "workspace:*",
     "@otheater/protocol": "workspace:*",
+    "@otheater/workflows": "workspace:*",
     "i18next": "26.6.0",
     "ink": "8.0.0",
     "react": "19.3.1",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { parseWorkflowYaml, validateWorkflowYaml } from './yaml.js';
+import { parseWorkflowYaml, stringifyWorkflowYaml, validateWorkflowYaml } from './yaml.js';
 
 const TEXT = `id: github-issues
 version: 1.0.0
@@ -71,5 +71,16 @@ describe('the YAML of a definition', () => {
     const bomb = ['a: &a [x, x]', 'b: &b [*a, *a]', 'c: &c [*b, *b]', 'd: [*c, *c]'].join('\n');
     expect(parseWorkflowYaml(bomb, { maxBytes: 1024, maxAliases: 2 }).ok).toBe(false);
     expect(parseWorkflowYaml(bomb).ok).toBe(true);
+  });
+
+  it('writes a definition back as text that reads to the same data (P11)', () => {
+    const parsed = parseWorkflowYaml(TEXT);
+    if (!parsed.ok) throw new Error('expected a valid text');
+    const text = stringifyWorkflowYaml(parsed.value);
+    const again = parseWorkflowYaml(text);
+    if (!again.ok) throw new Error('expected the written text to read');
+    expect(again.value).toEqual(parsed.value);
+    expect(text.endsWith('\n')).toBe(true);
+    expect(validateWorkflowYaml(text).ok).toBe(true);
   });
 });

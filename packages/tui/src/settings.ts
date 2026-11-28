@@ -233,6 +233,23 @@ export interface UiSettingsTabSettings {
   readonly modelsAfterLogin: SettingsTabModelsAfterLoginMode;
 }
 
+export const WORKFLOWS_TAB_VALIDATE_MODES = ['typing', 'save'] as const;
+export type WorkflowsTabValidateMode = (typeof WORKFLOWS_TAB_VALIDATE_MODES)[number];
+export const WORKFLOWS_TAB_ACTIVATE_MODES = ['confirm', 'direct'] as const;
+export type WorkflowsTabActivateMode = (typeof WORKFLOWS_TAB_ACTIVATE_MODES)[number];
+
+/**
+ * `ui.workflowsTab` [proposta] (P11 of Phase 11b): when the editor checks the text (`typing`, after
+ * `validateDelayMs`, or `save`), whether activating asks first (`confirm` or `direct`) and how many
+ * spaces Tab writes.
+ */
+export interface UiWorkflowsTabSettings {
+  readonly validate: WorkflowsTabValidateMode;
+  readonly validateDelayMs: number;
+  readonly activate: WorkflowsTabActivateMode;
+  readonly indent: number;
+}
+
 export const QUOTA_SHOW_MODES = ['remaining', 'used'] as const;
 export type QuotaShowMode = (typeof QUOTA_SHOW_MODES)[number];
 
@@ -282,6 +299,7 @@ export interface UiSettings {
   readonly sidebar: UiSidebarSettings;
   readonly login: UiLoginSettings;
   readonly settingsTab: UiSettingsTabSettings;
+  readonly workflowsTab: UiWorkflowsTabSettings;
   readonly quota: UiQuotaSettings;
   readonly security: UiSecuritySettings;
 }
@@ -370,6 +388,13 @@ export const DEFAULT_SETTINGS_TAB: UiSettingsTabSettings = {
   modelsAfterLogin: 'empty',
 };
 
+export const DEFAULT_WORKFLOWS_TAB: UiWorkflowsTabSettings = {
+  validate: 'typing',
+  validateDelayMs: 250,
+  activate: 'confirm',
+  indent: 2,
+};
+
 export const DEFAULT_QUOTA: UiQuotaSettings = { show: 'remaining' };
 
 export const DEFAULT_SECURITY: UiSecuritySettings = { banner: 'on' };
@@ -395,6 +420,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   sidebar: DEFAULT_SIDEBAR,
   login: DEFAULT_LOGIN,
   settingsTab: DEFAULT_SETTINGS_TAB,
+  workflowsTab: DEFAULT_WORKFLOWS_TAB,
   quota: DEFAULT_QUOTA,
   security: DEFAULT_SECURITY,
 };
@@ -467,6 +493,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
   const sidebar = record(field(source, 'sidebar'));
   const login = record(field(source, 'login'));
   const settingsTab = record(field(source, 'settingsTab'));
+  const workflowsTab = record(field(source, 'workflowsTab'));
   const quota = record(field(source, 'quota'));
   const security = record(field(source, 'security'));
   return {
@@ -671,6 +698,25 @@ export function parseUiSettings(ui: unknown): UiSettings {
         SETTINGS_TAB_MODELS_AFTER_LOGIN_MODES,
         DEFAULT_SETTINGS_TAB.modelsAfterLogin,
       ),
+    },
+    workflowsTab: {
+      validate: oneOf(
+        field(workflowsTab, 'validate'),
+        WORKFLOWS_TAB_VALIDATE_MODES,
+        DEFAULT_WORKFLOWS_TAB.validate,
+      ),
+      validateDelayMs: integer(
+        field(workflowsTab, 'validateDelayMs'),
+        0,
+        5000,
+        DEFAULT_WORKFLOWS_TAB.validateDelayMs,
+      ),
+      activate: oneOf(
+        field(workflowsTab, 'activate'),
+        WORKFLOWS_TAB_ACTIVATE_MODES,
+        DEFAULT_WORKFLOWS_TAB.activate,
+      ),
+      indent: integer(field(workflowsTab, 'indent'), 1, 8, DEFAULT_WORKFLOWS_TAB.indent),
     },
     quota: {
       show: oneOf(field(quota, 'show'), QUOTA_SHOW_MODES, DEFAULT_QUOTA.show),
