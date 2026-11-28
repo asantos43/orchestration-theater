@@ -431,3 +431,192 @@ describe('workflow.library.changed (P10e)', () => {
     ]);
   });
 });
+
+describe('WorkflowLibrary.installBuiltin (P10e)', () => {
+  /** The play with the same id and version and another content (the description changes the hash). */
+  const changed = (version = '2.0.0'): unknown => ({
+    ...PLAY_WORKFLOW,
+    version,
+    description: 'another content under the same version',
+  });
+  const keep: WorkflowsSettings = {
+    ...DEFAULT_WORKFLOWS_SETTINGS,
+    builtin: { on_change: 'keep' },
+  };
+  function sinkOf(): { sink: SituationSink; told: { type: string; payload: unknown }[] } {
+    const told: { type: string; payload: unknown }[] = [];
+    return {
+      sink: {
+        record: (type, payload) => {
+          told.push({ type, payload });
+        },
+      },
+      told,
+    };
+  }
+
+  it('installs a version the library does not have, active, and tells it', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    expect(await library.installBuiltin(PLAY_WORKFLOW)).toBe('installed');
+    expect(await library.active('play')).toMatchObject({ version: '2.0.0', source: 'builtin' });
+    expect(told.map((e) => (e.payload as { change: string }).change)).toEqual([
+      'installed',
+      'activated',
+    ]);
+  });
+
+  it('does nothing with the same content, not even to the state the Producer chose', async () => {
+    const { sink, told } = sinkOf();
+    const library = newLibrary(newStore(), DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    await library.installBuiltin(PLAY_WORKFLOW);
+    await library.deactivate('play', '2.0.0');
+    told.length = 0;
+    expect(await library.installBuiltin(PLAY_WORKFLOW)).toBe('unchanged');
+    expect(await library.get('play', '2.0.0')).toMatchObject({ state: 'inactive' });
+    expect(told).toEqual([]);
+  });
+
+  it('replaces the content when the hash changes, keeping the version active, and tells it', async () => {
+    const { sink, told } = sinkOf();
+    const store = newStore();
+    const library = newLibrary(store, DEFAULT_WORKFLOWS_SETTINGS, { situations: sink });
+    const before = await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    told.length = 0;
+    expect(await library.installBuiltin(changed())).toBe('replaced');
+    const after = await library.get('play', '2.0.0');
+    expect(after?.hash).not.toBe(before.hash);
+    expect(after).toMatchObject({ state: 'active', source: 'builtin', packageId: null });
+    expect((after?.definition as { description?: string }).description).toBe(
+      'another content under the same version',
+    );
+    expect(await library.list({ workflowId: 'play' })).toHaveLength(1);
+    expect(told).toEqual([
+      {
+        type: 'workflow.library.changed',
+        payload: {
+          workflowId: 'play',
+          version: '2.0.0',
+          change: 'replaced',
+          source: 'builtin',
+          packageId: null,
+        },
+      },
+    ]);
+    // The same new content again is idempotent.
+    told.length = 0;
+    expect(await library.installBuiltin(changed())).toBe('unchanged');
+    expect(told).toEqual([]);
+  });
+
+  it('keeps an inactive version inactive when it replaces it', async () => {
+    const library = newLibrary(newStore());
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    await library.deactivate('play', '2.0.0');
+    expect(await library.installBuiltin(changed())).toBe('replaced');
+    expect(await library.get('play', '2.0.0')).toMatchObject({ state: 'inactive' });
+    expect(await library.active('play')).toBeUndefined();
+  });
+
+  it('does not touch the other versions of the workflow when it replaces one', async () => {
+    const library = newLibrary(newStore());
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    await library.install(play('2.1.0'), { source: 'user', activate: false });
+    await library.installBuiltin(changed());
+    const rows = await library.list({ workflowId: 'play' });
+    expect(rows.map((r) => [r.version, r.state]).sort()).toEqual([
+      ['2.0.0', 'active'],
+      ['2.1.0', 'inactive'],
+    ]);
+  });
+
+  it('does not replace when a live run was born in the version: it logs and tells, and goes on', async () => {
+    const { sink, told } = sinkOf();
+    const warned: string[] = [];
+    const store = newStore();
+    const library = newLibrary(store, DEFAULT_WORKFLOWS_SETTINGS, {
+      situations: sink,
+      logger: { warn: (message: string) => void warned.push(message) },
+    });
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    await openPlay(store, 'play');
+    const before = await library.get('play', '2.0.0');
+    told.length = 0;
+    expect(await library.installBuiltin(changed())).toBe('kept');
+    expect((await library.get('play', '2.0.0'))?.hash).toBe(before?.hash);
+    expect(warned).toHaveLength(1);
+    expect(told).toEqual([
+      {
+        type: 'daemon.notice',
+        payload: {
+          kind: 'builtin_workflow_not_replaced',
+          subject: 'play@2.0.0',
+          detail: 'a live run was born in this version',
+        },
+      },
+    ]);
+    // When the run ends, the next start-up replaces it.
+    await store.plays.update('p1', { state: 'DONE', finishedAt: 5_000 });
+    expect(await library.installBuiltin(changed())).toBe('replaced');
+  });
+
+  it('does not replace with on_change keep: it logs, tells, and does not fail', async () => {
+    const { sink, told } = sinkOf();
+    const warned: string[] = [];
+    const library = newLibrary(newStore(), keep, {
+      situations: sink,
+      logger: { warn: (message: string) => void warned.push(message) },
+    });
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    const before = await library.get('play', '2.0.0');
+    told.length = 0;
+    expect(await library.installBuiltin(changed())).toBe('kept');
+    expect((await library.get('play', '2.0.0'))?.hash).toBe(before?.hash);
+    expect(warned).toHaveLength(1);
+    expect(told).toMatchObject([
+      {
+        type: 'daemon.notice',
+        payload: { kind: 'builtin_workflow_not_replaced', subject: 'play@2.0.0' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['user', undefined],
+    ['package', 'acme'],
+  ] as const)(
+    'a version saved as %s is never replaced: the usual Conflict',
+    async (source, packageId) => {
+      const library = newLibrary(newStore());
+      await library.install(PLAY_WORKFLOW, { source, packageId });
+      await expect(library.installBuiltin(changed())).rejects.toBeInstanceOf(Conflict);
+      expect(await library.get('play', '2.0.0')).toMatchObject({ source });
+    },
+  );
+
+  it('refuses an invalid document with InvalidInput and changes nothing', async () => {
+    const library = newLibrary(newStore());
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    await expect(
+      library.installBuiltin({ ...PLAY_WORKFLOW, start: 'nowhere' }),
+    ).rejects.toBeInstanceOf(InvalidInput);
+  });
+
+  it('the event it records fits the schema of the protocol', async () => {
+    const store = newStore();
+    const log = new SituationLog({
+      events: store.events,
+      logger: { error: () => undefined },
+      open: true,
+    });
+    const library = newLibrary(store, DEFAULT_WORKFLOWS_SETTINGS, { situations: log });
+    await library.install(PLAY_WORKFLOW, { source: 'builtin' });
+    await library.installBuiltin(changed());
+    const keeper = newLibrary(store, keep, { situations: log });
+    await keeper.installBuiltin({ ...PLAY_WORKFLOW, description: 'a third content' });
+    await log.idle();
+    const written = (await store.events.readFrom(0, 50)).map((event) => event.type);
+    expect(written).toContain('daemon.notice');
+    expect(written.filter((type) => type === 'workflow.library.changed')).toHaveLength(3);
+  });
+});

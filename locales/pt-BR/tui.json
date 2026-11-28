@@ -1719,6 +1719,7 @@
       "activated": "ativada",
       "deactivated": "desativada",
       "removed": "removida",
+      "replaced": "substituída",
       "notify": "A biblioteca mudou ({{id}} {{version}}: {{change}}). {{reload}} recarrega a lista."
     },
     "edit": {

@@ -1719,6 +1719,7 @@
       "activated": "activated",
       "deactivated": "turned off",
       "removed": "removed",
+      "replaced": "replaced",
       "notify": "The library changed ({{id}} {{version}}: {{change}}). {{reload}} reloads the list."
     },
     "edit": {

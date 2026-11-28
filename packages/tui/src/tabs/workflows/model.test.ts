@@ -347,6 +347,9 @@ describe('the library changed (P10e)', () => {
       version: '1.0.0',
       change: 'activated',
     });
+    expect(libraryChangeOf({ ...payload, change: 'replaced' })).toMatchObject({
+      change: 'replaced',
+    });
     expect(libraryChangeOf(null)).toBeUndefined();
     expect(libraryChangeOf('triage')).toBeUndefined();
     expect(libraryChangeOf({ ...payload, change: 'saved' })).toBeUndefined();

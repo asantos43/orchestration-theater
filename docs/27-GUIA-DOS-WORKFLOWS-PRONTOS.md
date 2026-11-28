@@ -14,7 +14,7 @@ Três definições YAML, em `packages/daemon/src/workflows/definitions/`:
 | `pr-review` | `code_host.pr_opened` | lê o PR, pede aprovação, roda uma peça de revisão e comenta a revisão no PR |
 | `ci-fix` | `code_host.ci_failed` | lê o log da CI que falhou, pede aprovação, roda uma peça que corrige e comenta o resultado no PR |
 
-O daemon as instala na biblioteca a cada subida (`installReadyWorkflows`, origem `builtin`, versão `1.0.1`, ativa quando o workflow ainda não tem versão ativa; a 1.0.0 trazia o `body_from`, e num perfil que já a tem a 1.0.1 entra inativa até o Produtor ativá-la **[V: `ready-workflows.test.ts`]**). A instalação é idempotente e **não liga nada**: sem um vínculo, nenhuma delas roda **[V: `ready-workflows.test.ts`]**. O texto instalado é o do `.yaml`, embutido em `ready-yaml.ts`; um teste confere que os dois são iguais.
+O daemon as instala na biblioteca a cada subida (`installReadyWorkflows`, origem `builtin`, versão `1.0.0`, ativa quando o workflow ainda não tem versão ativa; se a biblioteca já tem a 1.0.0 como `builtin` com outro conteúdo, o daemon a substitui na subida, mantendo o estado, desde que nenhuma execução viva tenha nascido nela e a chave `workflows.builtin.on_change` seja `replace`, o padrão; com `keep` ou com execução viva ele não troca, avisa no log e no evento `daemon.notice` e segue **[V: `ready-workflows.test.ts` e `library.test.ts`]**). A instalação é idempotente e **não liga nada**: sem um vínculo, nenhuma delas roda **[V: `ready-workflows.test.ts`]**. O texto instalado é o do `.yaml`, embutido em `ready-yaml.ts`; um teste confere que os dois são iguais.
 
 ## 2. O desenho comum
 
@@ -23,7 +23,7 @@ Os três têm a mesma forma, e ela é de propósito:
 1. **Ler** o item (`fetch_issue`, `fetch_pr` ou `fetch_ci_log`, só leitura).
 2. **Aprovar** (`approval`, com `timeout: 24h` e `on_timeout: stop`).
 3. **Trabalhar** (`run_play`, a ponte para a peça de hoje; seção 4).
-4. **Responder** (`comment`, com o texto que a peça deixou: `body: '${nodes.<nó>.summary}'`, desde a versão 1.0.1).
+4. **Responder** (`comment`, com o texto que a peça deixou: `body: '${nodes.<nó>.summary}'`, na versão 1.0.0).
 
 A aprovação vem **antes** do trabalho, e não só antes do comentário, porque a peça empurra a branch e abre o PR sozinha (pela chave `delivery.mode`). Uma aprovação só depois do trabalho exigiria um modo de a peça parar antes do push, que é o P10c. Por isso o `run_play` conta como escrita pública `push` **[V]**.
 
@@ -119,4 +119,4 @@ A ajuda completa, com todas as opções, sai de `ot help flow`.
 - **PR com `Fixes #N`:** existe desde o P10d. O `run_play` aberto a partir de uma issue grava a origem no blackboard da peça (chave `origin`), e a entrega termina o texto do PR com `Fixes #N`. Uma peça aberta de outro jeito não leva a linha **[V]**.
 - **`ci-fix` na mesma branch** e **`pr-review` só com o Crítico:** pedem um modo de a peça parar antes do push e uma peça só com o Crítico. A troca da máquina (P10d) foi feita em camadas, sem a peça pelo runtime, e isso não entrou; vai ao P10f (dono, 2026-11-28; docs/26).
 - **Uma aprovação depois do trabalho** pede um modo de a peça parar antes do push: vai ao P10f (docs/26).
-- **As saídas de um nó nos nós seguintes** já existem (P10c): `${nodes.work.summary}` num parâmetro de texto. Os workflows prontos usam essa forma desde o P10e (versão 1.0.1, **[V: `ready-workflows.test.ts`, `run-play.test.ts` e o e2e]**); o `body_from` segue aceito, mas é obsoleto, e quem tem uma cópia da 1.0.0 continua com ela até ativar a nova **[proposta]**.
+- **As saídas de um nó nos nós seguintes** já existem (P10c): `${nodes.work.summary}` num parâmetro de texto. Os workflows prontos usam essa forma (versão 1.0.0, **[V: `ready-workflows.test.ts`, `run-play.test.ts` e o e2e]**); o antigo `body_from` do `comment` foi removido (dono, 2026-11-28), e uma definição que o traga é recusada pelo validador como parâmetro desconhecido **[V]**.

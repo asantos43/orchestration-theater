@@ -81,8 +81,8 @@ Um tipo de passo novo só entra por módulo oficial e, portanto, por versão nov
 
 - **Parâmetros:** `target` (`issue` ou `pr`) e `body`. O texto do comentário é `params.body`; se faltar, vale a entrada `body` da execução.
 - **O corpo lê um nó anterior:** `body: '${nodes.<nó>.summary}'` (P10c). Para um nó `run_play`, `summary` é o resumo que a peça deixou (o estado final, a branch e o PR). O runtime troca a referência antes de o passo rodar; se o nó não rodou ou o campo não veio, o passo falha com `interpolation_unresolved`, e um comentário nunca sai vazio.
-- **`body_from` é obsoleto:** o parâmetro `body_from: <nó>` (P12) continua aceito, para não quebrar definição já gravada nem de terceiros, e dá o mesmo texto. A descrição do tipo de passo e o comentário do código dizem que ele é obsoleto. Se os dois vierem, `body` vale. Removê-lo, ou o validador avisar quando ele aparecer, é [proposta] e fica com o dono.
-- **Os workflows prontos** (seção 11) escrevem a forma nova desde a versão 1.0.1. Mudar o conteúdo sob a mesma versão é recusado na subida (`Conflict`: a mesma versão exige o mesmo hash), então a troca subiu a versão. [proposta]
+- **O `body_from` saiu** (dono, 2026-11-28): não há release, então não se guarda compatibilidade. O `comment` não tem mais esse parâmetro, e uma definição que o traga é recusada pelo validador com o erro de sempre para parâmetro desconhecido.
+- **Os workflows prontos** (seção 11) escrevem a forma nova e ficam na versão 1.0.0. Como a versão não subiu, a troca de conteúdo entra pela regra de substituição na subida ("Os workflows `builtin` na subida", logo abaixo do evento `workflow.library.changed`).
 - **Efeitos:** não mudam: o comentário continua uma escrita pública (`publicWrites`), passa pela aprovação de `workflows.security.require_approval` e leva a marca escondida da chave de efeito.
 
 ### Exemplo (ilustrativo) [proposta]
@@ -137,7 +137,7 @@ A definição vira uma máquina XState por um compilador do núcleo. O compilado
 - Um texto que é uma referência só mantém o tipo do valor (um número continua número); com texto em volta, a referência tem de ser texto, número ou booleano.
 - O validador confere a sintaxe, o nó (existe e chega antes por alguma aresta) e o campo (existe no tipo de saída do passo). Em execução, valor ausente (o nó não rodou nesta execução, ou o campo não veio) falha o passo com `interpolation_unresolved`, nunca vira texto vazio.
 - O runtime guarda, no snapshot da execução (`runtime.outputs`), só a última saída dos nós que algum parâmetro lê, então a retomada depois de uma queda mantém o que o nó seguinte precisa.
-- O `body_from` do `comment` continua aceito, mas é **obsoleto** desde o P10e; `body: '${nodes.<nó>.summary}'` é o jeito de dizer o mesmo (seção 4, "O passo `comment`").
+- O `comment` lê o texto de um nó anterior assim: `body: '${nodes.<nó>.summary}'` (seção 4, "O passo `comment`"); o antigo `body_from` foi removido.
 
 A mesma validação roda em quatro lugares: na subida do daemon, na API (`validar`), na instalação de pacote e na ativação. Uma definição inválida nunca entra no registro, e uma peça nunca descobre no meio do caminho que a definição era ruim.
 
@@ -170,10 +170,18 @@ A mesma validação roda em quatro lugares: na subida do daemon, na API (`valida
   - `installed`: uma versão que não existia (reinstalar o mesmo conteúdo não gera evento);
   - `activated`: a versão passou a ser a ativa (ativar a que já é ativa não gera);
   - `deactivated`: a versão ativa foi desativada;
-  - `removed`: a versão saiu da biblioteca.
+  - `removed`: a versão saiu da biblioteca;
+  - `replaced`: o conteúdo de um `builtin` foi trocado na subida do daemon, sob a mesma versão e com o estado mantido (seção seguinte).
 - **O que leva:** `workflowId`, `version`, `change`, `source` (`builtin`, `user` ou `package`) e `packageId` (ou `null`). O evento é uma situação, na regra "o que muda vira evento": ele não carrega a definição, quem quer o texto pergunta à API.
 - **Quem lê:** hooks e plugins, como qualquer evento tipado, e a aba Workflows da TUI. A aba recarrega a lista sozinha, sem mexer no editor aberto: se o YAML em edição é de um workflow que mudou em outro lugar, a aba avisa na tela e o texto fica como está. O que a própria aba acabou de fazer não conta como mudança de fora (janela de 5 s por `id@versão`). [proposta]
 - **A chave:** `ui.workflowsTab.onLibraryChange` (`reload`, `notify` ou `off`; padrão `reload`) escolhe o que a aba faz com o evento.
+
+### Os workflows `builtin` na subida (P10e; dono, 2026-11-28) [proposta]
+
+- **O que a subida faz** (`WorkflowLibrary.installBuiltin`, usado por `installBuiltinPlay` e `installReadyWorkflows`): uma versão que a biblioteca não tem é instalada como sempre; o mesmo conteúdo de novo não muda nada (nem o estado que o Produtor escolheu). Quando a biblioteca já tem o mesmo `id@versão` como `builtin` e o hash difere (o build trouxe texto novo sob o número velho), a chave `workflows.builtin.on_change` decide.
+- **`replace` (padrão):** o conteúdo novo toma o lugar do gravado, numa transação, e o estado fica (ativa continua ativa, inativa continua inativa). Sai `workflow.library.changed` com `change: replaced`. Só vale se nenhuma execução viva nasceu nessa versão.
+- **`keep`, ou uma execução viva nasceu na versão:** o conteúdo gravado fica, a subida segue e a situação vai ao log e ao evento `daemon.notice` com `kind: builtin_workflow_not_replaced` (o nome é [proposta]). Na subida seguinte, sem a execução viva, a troca acontece.
+- **`user` e `package` seguem imutáveis:** outro conteúdo sob a mesma versão é o `Conflict` de sempre, porque o daemon nunca reescreve uma versão do Produtor.
 
 ## 8. Gatilhos novos [proposta]
 

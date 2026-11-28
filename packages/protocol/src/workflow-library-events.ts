@@ -14,6 +14,7 @@ export const WORKFLOW_LIBRARY_CHANGES = [
   'activated',
   'deactivated',
   'removed',
+  'replaced',
 ] as const;
 export type WorkflowLibraryChange = (typeof WORKFLOW_LIBRARY_CHANGES)[number];
 
@@ -24,7 +25,11 @@ export type WorkflowLibraryChange = (typeof WORKFLOW_LIBRARY_CHANGES)[number];
  *   again changes nothing and says nothing);
  * - `activated`: the version became the one new runs are born in (it was not before);
  * - `deactivated`: the active version was turned off, so the workflow has none;
- * - `removed`: a saved version was deleted.
+ * - `removed`: a saved version was deleted;
+ * - `replaced` (owner's decision of 2026-11-28): the daemon, at start-up, put the new content of a
+ *   ready workflow (`source: builtin`) in the version it already had (the same `id@version`, another
+ *   hash). The state, active or inactive, is the one it had. A `user` or `package` version is never
+ *   replaced.
  * A client that shows the library reads it again on this event. `source` is where the version came
  * from and `packageId` the package, when `source` is `package`.
  */

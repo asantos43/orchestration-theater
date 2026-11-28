@@ -186,17 +186,10 @@ export const CODE_HOST_STEP_TYPES: readonly StepTypeSpec[] = [
     id: 'comment',
     description:
       'Comments on the issue or the pull request. The body is `body` (it may read an earlier node, ' +
-      'as ${nodes.<node>.summary}); `body_from` is obsolete.',
+      'as ${nodes.<node>.summary}).',
     params: z.strictObject({
       target: z.enum(['issue', 'pr']),
       body: z.string().min(1).optional(),
-      /**
-       * OBSOLETE (P10e). [proposta] (P12) The id of a `run_play` node of this run: the body is the
-       * summary the play left. It stays accepted, so a definition already saved keeps working, but
-       * the ready workflows write `body: '${nodes.<node>.summary}'` (P10c interpolation) instead.
-       * `body` wins when both are set.
-       */
-      body_from: z.string().min(1).optional(),
     }),
     output: { object: { url: 'string' } },
     role: null,

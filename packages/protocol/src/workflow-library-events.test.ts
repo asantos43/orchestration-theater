@@ -25,6 +25,8 @@ describe('workflow.library.changed payload', () => {
     for (const change of WORKFLOW_LIBRARY_CHANGES) {
       expect(parse({ ...valid, change }).success).toBe(true);
     }
+    // `replaced` is the content of a builtin that the daemon swapped at start-up (P10e).
+    expect(WORKFLOW_LIBRARY_CHANGES).toContain('replaced');
     for (const source of ['builtin', 'user'] as const) {
       expect(parse({ ...valid, source }).success).toBe(true);
     }

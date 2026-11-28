@@ -45,6 +45,18 @@ export const WORKFLOW_RUNNING_ON_CHANGE_MODES = ['pin', 'migrate_at_safe_point']
 export type WorkflowRunningOnChange = (typeof WORKFLOW_RUNNING_ON_CHANGE_MODES)[number];
 
 /**
+ * `workflows.builtin.on_change` (P10e, owner's decision of 2026-11-28; [proposta] the key and the
+ * modes): what the start-up does when a ready workflow (`source: builtin`: the three of docs/27 and
+ * the `play`) already saved under the same `id@version` has another content than the one this build
+ * brings. `replace` (default) puts the new content in that version, keeping its state (active or
+ * inactive), unless a live run was born in it; `keep` leaves the saved one as it is. Either way, a
+ * version that is not replaced is told (log and `daemon.notice`, kind `builtin_workflow_not_replaced`).
+ * A `user` or `package` version is never replaced, whatever the mode.
+ */
+export const WORKFLOW_BUILTIN_ON_CHANGE_MODES = ['replace', 'keep'] as const;
+export type WorkflowBuiltinOnChange = (typeof WORKFLOW_BUILTIN_ON_CHANGE_MODES)[number];
+
+/**
  * `workflows.simulate.on_limit` (P10b, [proposta]): what `ot flow simulate` does when the walk
  * reaches `workflows.simulate.max_steps`. `truncate` (default) ends it there and says so; `fail`
  * makes it an error.
@@ -74,6 +86,10 @@ export interface WorkflowsSettings {
   readonly legacy_snapshot: WorkflowLegacySnapshotMode;
   /** P4 (N295): what becomes of an open run when a new version is activated. */
   readonly running_on_change: WorkflowRunningOnChange;
+  /** P10e: what the start-up does with a ready workflow whose content changed in this build. */
+  readonly builtin: {
+    readonly on_change: WorkflowBuiltinOnChange;
+  };
   /** P10b: the walk of `ot flow simulate`. */
   readonly simulate: {
     readonly max_steps: number;
@@ -89,5 +105,6 @@ export const DEFAULT_WORKFLOWS_SETTINGS: WorkflowsSettings = {
   binding: { concurrency: 1, on_busy: 'queue' },
   legacy_snapshot: 'reject',
   running_on_change: 'pin',
+  builtin: { on_change: 'replace' },
   simulate: { max_steps: 200, on_limit: 'truncate' },
 };

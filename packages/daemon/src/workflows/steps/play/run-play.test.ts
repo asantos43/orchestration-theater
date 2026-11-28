@@ -86,7 +86,7 @@ function issueFlow(params: Record<string, unknown> = {}): Definition {
     {
       ask: { step: 'approval', params: { prompt: 'Open a play?' } },
       work: { step: 'run_play', params: { from: 'issue', ...params } },
-      reply: { step: 'comment', params: { target: 'issue', body_from: 'work' } },
+      reply: { step: 'comment', params: { target: 'issue', body: '${nodes.work.summary}' } },
     },
     [
       'ask -> work when output.approved',
@@ -384,13 +384,13 @@ describe('run_play: the bridge to the play of today', () => {
   });
 });
 
-describe('comment body_from', () => {
-  it('a body_from that names a node that left nothing fails with comment_body_missing', async () => {
+describe('the body of the comment', () => {
+  it('a comment with no body and no input body fails with comment_body_missing', async () => {
     const rig = makeRig({ requireApproval: [] });
     const issue = rig.tracker.seedIssue({ title: 'T' });
     const runtime = runtimeOf(rig, { validatorApproval: false });
     const definition = define(
-      { say: { step: 'comment', params: { target: 'issue', body_from: 'work' } } },
+      { say: { step: 'comment', params: { target: 'issue' } } },
       ['say -> done'],
       'no-body',
     );
@@ -399,57 +399,36 @@ describe('comment body_from', () => {
     expect(await finished(rig.world, 'say')).toMatchObject({ reason: 'comment_body_missing' });
     expect(rig.tracker.comments()).toHaveLength(0);
   });
-});
 
-describe('comment body: ${nodes.<node>.summary} replaces body_from (P10e)', () => {
-  /** approval -> run_play -> comment, with the comment written the way `replyParams` says. */
-  function replyFlow(replyParams: Record<string, unknown>): Definition {
-    return define(
-      {
-        ask: { step: 'approval', params: { prompt: 'Open a play?' } },
-        work: { step: 'run_play', params: { from: 'issue' } },
-        reply: { step: 'comment', params: { target: 'issue', ...replyParams } },
-      },
-      [
-        'ask -> work when output.approved',
-        'ask -> cancelled',
-        'work -> reply when output.delivered',
-        'work -> done',
-        'reply -> done',
-      ],
-      'reply-flow',
-    );
-  }
-
-  /** The text of the comment one run of the flow leaves on the issue. */
-  async function commentOf(replyParams: Record<string, unknown>): Promise<string | undefined> {
+  it('${nodes.<node>.summary} leaves the summary of the play on the issue', async () => {
     const rig = makeRig();
     rig.port.autoFinish = deliveredOutcome({ summary: 'Reviewed: one test is missing.' });
     const issue = rig.tracker.seedIssue({ title: 'T' });
     const runtime = runtimeOf(rig);
-    expect(await startRun(rig, runtime, replyFlow(replyParams), { issue: issue.number })).toBe(
-      true,
-    );
+    expect(await startRun(rig, runtime, issueFlow(), { issue: issue.number })).toBe(true);
     await answer(rig, 'Allow');
     await runtime.idle();
     expect((await playOf(rig.world)).state).toBe('done');
     const comments = rig.tracker.comments(issue.number);
     expect(comments).toHaveLength(1);
-    return comments[0]?.body;
-  }
-
-  it('leaves the same text on the issue as the obsolete body_from did', async () => {
-    const before = await commentOf({ body_from: 'work' });
-    const after = await commentOf({ body: '${nodes.work.summary}' });
-    expect(after).toBeDefined();
-    expect(after).toContain('Reviewed: one test is missing.');
-    expect(after).toBe(before);
+    expect(comments[0]?.body).toContain('Reviewed: one test is missing.');
   });
 
-  it('body_from is still accepted (only obsolete), and body wins when both are set', async () => {
-    const text = await commentOf({ body_from: 'work', body: 'Literal text.' });
-    expect(text).toContain('Literal text.');
-    expect(text).not.toContain('Reviewed');
+  it('body_from is gone (owner, 2026-11-28): the validator refuses it as an unknown parameter', async () => {
+    const rig = makeRig();
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    const definition = define(
+      {
+        ask: { step: 'approval', params: { prompt: 'Open a play?' } },
+        work: { step: 'run_play', params: { from: 'issue' } },
+        reply: { step: 'comment', params: { target: 'issue', body_from: 'work' } },
+      },
+      ['ask -> work when output.approved', 'ask -> cancelled', 'work -> reply', 'reply -> done'],
+      'old-body-from',
+    );
+    expect(await startRun(rig, runtime, definition, { issue: issue.number })).toBe(false);
+    expect(rig.port.opened).toHaveLength(0);
   });
 });
 

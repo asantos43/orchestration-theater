@@ -105,16 +105,16 @@ export interface ComposedWorkflows {
 }
 
 /**
- * Puts the `play` of the engine in the library when it is not there (P10b; source `builtin`). A
- * version that is already saved is left as it is, so a restart never touches what the Producer
- * chose to activate. It becomes the active version only when the workflow has none yet.
+ * Puts the `play` of the engine in the library (P10b; source `builtin`). A version that is already
+ * saved with the same content is left as it is, so a restart never touches what the Producer chose
+ * to activate. It becomes the active version only when the workflow has none yet. When the saved
+ * `play@version` has another content, `workflows.builtin.on_change` decides (`installBuiltin`).
+ * Resolves `true` when the version was not in the library and is now.
  */
 export async function installBuiltinPlay(
-  library: Pick<WorkflowLibrary, 'get' | 'install'>,
+  library: Pick<WorkflowLibrary, 'installBuiltin'>,
 ): Promise<boolean> {
-  if ((await library.get(PLAY_WORKFLOW.id, PLAY_WORKFLOW.version)) !== undefined) return false;
-  await library.install(PLAY_WORKFLOW, { source: 'builtin' });
-  return true;
+  return (await library.installBuiltin(PLAY_WORKFLOW)) === 'installed';
 }
 
 export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflows {
@@ -132,6 +132,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     settings: input.config,
     validateOptions,
     situations: input.situations,
+    logger,
     onActivated: async (workflowId, version) => {
       try {
         await runtimeRef.current?.onActivated(workflowId, version);

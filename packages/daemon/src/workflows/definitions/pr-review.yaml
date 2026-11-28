@@ -8,7 +8,7 @@
 # - The approval comes first, because the play of today may push (see 'github-issues').
 # - The text of the pull request reaches the play as data, never as an order.
 id: pr-review
-version: 1.0.1
+version: 1.0.0
 engine: '>=1 <2'
 description: 'A pull request of someone else gets a review, published as a comment after approval.'
 inputs:

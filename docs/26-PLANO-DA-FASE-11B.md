@@ -191,7 +191,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.timeout` | `10m` | P15 | N308 |
 | `collab.ask_director.on_timeout` | `blocked`, `continue` | P15 | N308 |
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
-| `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | [proposta] |
+| `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | dono, 2026-11-28 |
+| `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos [proposta]) |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
@@ -207,7 +208,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P13: `note.posted` e `collab.limit_reached`.
 - P14: `supervision.signal`, `supervision.warning`, `supervision.redirect`, `supervision.broadcast`, `supervision.status_requested` e `supervision.limit_reached`.
 - P15: `actor.question` e `actor.answer`; o prazo vencido gera `actor.question_timeout`.
-- P10e: `workflow.library.changed` (versão instalada, ativada, desativada ou removida).
+- P10e: `workflow.library.changed` (versão instalada, ativada, desativada, removida ou, na subida, `replaced`); a situação "o `builtin` não foi trocado" sai como `daemon.notice` (`builtin_workflow_not_replaced`, [proposta]).
 
 ## Detalhe dos passos
 
@@ -593,7 +594,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - [proposta] A sintaxe: `${nodes.<nó>.<campo...>}` e `${inputs.<nome>}` em parâmetros de texto; `$${` escreve um `${` literal. Uma referência sozinha mantém o tipo do valor; com texto em volta, só texto, número ou booleano.
   - O validador ganhou os códigos `interpolation_syntax` e `interpolation_ref` (o nó existe e chega antes do que o lê por alguma aresta, o campo existe no tipo de saída do passo, a entrada é declarada). Em execução, valor ausente falha o passo com `interpolation_unresolved` no `workflow.step.finished`, nunca vira texto vazio.
   - O runtime guarda no snapshot (`runtime.outputs`, `default({})`, então snapshots antigos leem) só a saída dos nós que algum parâmetro lê, e mantém o valor na retomada depois de uma queda.
-  - [V] 167 testes do pacote `workflows` (interpolação, validador) e 3 novos em `runtime.test.ts` (o valor passa, a falha tem o motivo, sobrevive a reinício). O `body_from` do `comment` continua valendo; os workflows prontos **não** foram trocados por `${nodes.<nó>.summary}` [proposta: trocar depois, com o dono].
+  - [V] 167 testes do pacote `workflows` (interpolação, validador) e 3 novos em `runtime.test.ts` (o valor passa, a falha tem o motivo, sobrevive a reinício). O `body_from` do `comment` valia nesta data (saiu no P10e, 2026-11-28); os workflows prontos **não** foram trocados por `${nodes.<nó>.summary}` [proposta: trocar depois, com o dono].
 - **Cancelar a execução cancela a peça que o `run_play` abriu** [V]:
   - [proposta] O `StepRunner` ganha o gancho opcional `onCancel(ctx)`; o runtime o chama quando a execução é **cancelada** (não quando o daemon só para: o sinal `stop` é outro) e também quando o `cancel` pega uma execução que a retomada ainda não assumiu. `PlayRunPort` ganhou `cancel(playId, reason)` (`cancelled`, `already_final` ou `not_found`), que o adaptador faz por `runner.send(playId, {type: 'CANCEL'})`.
   - Pela regra de situações viram eventos, o novo evento `workflow.play.cancelled` (`runId`, `node`, `play`, `outcome` = `cancelled`, `already_final` ou `failed`, `detail`) é escrito quando o cancelamento da peça é pedido, falha ou a peça já tinha acabado. O catálogo foi de 184 para 185 tipos do protocolo (187 no registro do daemon). Uma falha do cancelamento não impede a execução de terminar `cancelled`; a peça que seguiu rodando fica com o Produtor, e o evento é como ele (e os ganchos) ficam sabendo.
@@ -693,34 +694,32 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - as 9 escolhas [proposta] acima foram aceitas ("Aceitar todas");
   - o evento da biblioteca, para a aba se atualizar sozinha, e a troca do `body_from` pela interpolação (aceita no P10c) vão num passo pequeno depois do P10d, o **P10e**.
 
-**Como ficou (P10e)** (2026-11-28; [V] com tsc, eslint e prettier nos arquivos tocados e os testes locais de `protocol`, `daemon`, `workflows` e `tui`, só com o `fake-agent`, o relógio falso e o daemon em memória; sem rede, sem cliente real e sem credencial; a linha do P10e na tabela **não** foi mexida):
-- **O evento `workflow.library.changed`** [V] (`protocol/src/workflow-library-events.ts`, registrado em `events.ts`): payload estrito `{workflowId, version, change, source, packageId}`, com `change` em `installed`, `activated`, `deactivated` ou `removed`.
+**Como ficou (P10e)** (2026-11-28, e a segunda rodada do mesmo dia, com as decisões do dono; [V] com tsc, eslint e prettier nos arquivos tocados e os testes locais de `protocol`, `daemon`, `workflows` e `tui`, só com o `fake-agent`, o relógio falso e o daemon em memória; sem rede, sem cliente real e sem credencial; a linha do P10e na tabela **não** foi mexida):
+- **O evento `workflow.library.changed`** [V] (`protocol/src/workflow-library-events.ts`, registrado em `events.ts`): payload estrito `{workflowId, version, change, source, packageId}`, com `change` em `installed`, `activated`, `deactivated`, `removed` ou `replaced` (este vem da substituição na subida, abaixo).
   - Sai de dentro da `WorkflowLibrary` (`#announce`, pelo `SituationSink`), então cobre a API, a CLI, a TUI, a instalação de pacote e as instalações da subida (o `play` e os três prontos). A composição (`compose.ts`) e o `daemon.ts` passam o `situations`.
-  - Só sai numa mudança de verdade: instalar uma versão que ainda não existia, ativar uma que não era a ativa, desativar a que era, remover. Repetir o mesmo comando não gera evento, e a escrita do evento nunca derruba a mudança (o `record` não lança).
-  - Contagens: o catálogo do protocolo foi de 185 para 186 tipos, e o do daemon de 187 para 188 (os dois testes de registro foram atualizados).
-- **A aba Workflows recarrega sozinha** [V] (`tui/src/tabs/workflows/{model,workflows-tab}.ts(x)`): ao receber o evento, a aba recarrega a lista (com atraso de 30 ms, para juntar uma rajada), no mesmo molde da aba de Plugins.
+  - Só sai numa mudança de verdade: instalar uma versão que ainda não existia, ativar uma que não era a ativa, desativar a que era, remover, substituir. Repetir o mesmo comando não gera evento, e a escrita do evento nunca derruba a mudança (o `record` não lança).
+  - Contagens: o catálogo do protocolo foi de 185 para 186 tipos, e o do daemon de 187 para 188 (os dois testes de registro foram atualizados). A segunda rodada não mudou as contagens: a situação nova reaproveita o `daemon.notice`.
+- **A aba Workflows recarrega sozinha** [V] (`tui/src/tabs/workflows/{model,workflows-tab}.ts(x)`): ao receber o evento, a aba recarrega a lista (com atraso de 30 ms, para juntar uma rajada), no mesmo molde da aba de Plugins. `replaced` conta como mudança (o `libraryChangeOf` lê os valores de `WORKFLOW_LIBRARY_CHANGES`), com o texto "substituída" / "replaced" em `locales/*/tui.json`.
   - **O editor aberto nunca é tocado.** Se o evento é do mesmo workflow que está no editor, a aba mostra um aviso fixo (campo próprio do editor, que as teclas não apagam): "mudou em outro lugar" e, se a versão de onde o texto saiu foi removida, "a versão de origem foi removida". O texto, o cursor e o que foi digitado ficam como estavam; gravar continua valendo o veredito do daemon.
-  - **O que a própria aba fez não conta como mudança de fora** [proposta]: uma janela de 5 s por `id@versão` (`OwnChanges`) marcada ao ativar, desativar ou gravar. Uma janela de tempo, e não uma contagem, porque gravar e ativar emitem dois eventos e a ordem em que chegam à aba não é fixa.
+  - **O que a própria aba fez não conta como mudança de fora:** uma janela de 5 s por `id@versão` (`OwnChanges`) marcada ao ativar, desativar ou gravar. Uma janela de tempo, e não uma contagem, porque gravar e ativar emitem dois eventos e a ordem em que chegam à aba não é fixa.
   - Em `notify`, uma mudança de fora com o editor fechado mostra uma mensagem com o workflow e a mudança ("a biblioteca mudou, tecle R"), em `en` e `pt-BR`. Em `reload` não há mensagem: a lista só se atualiza.
-- **A chave `ui.workflowsTab.onLibraryChange`** [V, nome e padrão [proposta]] (`protocol/src/ui-config.ts`, `tui/src/settings.ts`, a linha nova da tabela da arquitetura): `reload` (padrão: recarrega a lista sozinha, só para o que veio de fora), `notify` (só avisa, "a biblioteca mudou, tecle R") ou `off` (ignora; o `R` e os comandos da própria aba continuam).
-- **`body_from` trocado pela interpolação nos três workflows prontos** [V] (`definitions/{github-issues,pr-review,ci-fix}.yaml` e o espelho `ready-yaml.ts`): o `comment` agora diz `body: '${nodes.work.summary}'` (`review` no `pr-review`, `fix` no `ci-fix`). O validador aceita as três definições sem erro nem aviso, e o texto do comentário é o mesmo que o `body_from` dava.
-  - **`body_from` continua aceito** [V]: a descrição do tipo de passo `comment` (`workflows/src/step-types.ts`), o comentário do código (`steps/codehost/write.ts`) e o docs/24 o chamam de **obsoleto**; `body` ganha quando os dois vêm. Removê-lo é [proposta].
-  - **A versão subiu de 1.0.0 para 1.0.1** [V]: mudar o conteúdo sob a mesma versão é recusado na subida (`Conflict`, a mesma versão exige o mesmo hash). Num perfil que já tem a 1.0.0, a 1.0.1 entra **inativa** e a 1.0.0 continua ativa (`install` só ativa quando o workflow ainda não tem versão ativa); quem ativa é o Produtor, pela aba ou por `ot flow activate`. Um teste cobre esse caminho. Num perfil novo a 1.0.1 nasce ativa. [proposta]
+- **A chave `ui.workflowsTab.onLibraryChange`** [V] (`protocol/src/ui-config.ts`, `tui/src/settings.ts`, a linha da tabela da arquitetura): `reload` (padrão), `notify` ou `off`.
+- **Decisões do dono, 2026-11-28 (segunda rodada)** [V]:
+  - **As três escolhas da aba foram aceitas:** o nome e os modos da chave `ui.workflowsTab.onLibraryChange`, a janela de 5 s, e o aviso do editor valer para qualquer mudança do mesmo `workflowId` (e não só da versão aberta). Saíram da lista de [proposta].
+  - **O `body_from` saiu agora** (não há release, então sem compatibilidade): foi tirado do tipo `comment` (`workflows/src/step-types.ts`), do `steps/codehost/write.ts` e do que o `run-play.ts` fazia para servi-lo (o `run-play.ts` segue escrevendo o resumo no quadro-negro da execução; só o `comment` deixou de lê-lo). Uma definição com `body_from` é recusada pelo validador com o erro normal de parâmetro desconhecido (teste em `run-play.test.ts` e em `ready-workflows.test.ts`). Os testes "`body` ganha de `body_from`" e "o mesmo texto que o `body_from`" saíram; o de `${nodes.work.summary}` ficou. As menções saíram do docs/24, 26 e 27.
+  - **Os três prontos voltaram à 1.0.0** (`github-issues`, `pr-review`, `ci-fix`, nos `.yaml`, em `ready-yaml.ts`, nos testes e no docs/27), com o `comment` em `body: '${nodes.<nó>.summary}'`. O teste do caminho 1.0.0 para 1.0.1 saiu.
+  - **O daemon troca um `builtin` na subida** (`WorkflowLibrary.installBuiltin`, usado por `installReadyWorkflows` e `installBuiltinPlay`): o mesmo `id@versão` como `builtin` com outro hash é trocado pelo conteúdo novo, numa transação do store (sem mudar a porta nem o contrato do store), mantendo o estado, desde que nenhuma execução viva tenha nascido nele. Com execução viva, ou com `keep`, não troca, a subida segue, e a situação vai ao log e ao evento `daemon.notice` (`kind: builtin_workflow_not_replaced`, [proposta] o nome). `user` e `package` continuam imutáveis, com o `Conflict` de sempre.
+  - **A chave `workflows.builtin.on_change`** [V] (`daemon/src/config.ts`, `daemon/src/workflows/config.ts`): `replace` (padrão) ou `keep`; linha na tabela de chaves acima e na da arquitetura. O nome e os modos são [proposta].
 - **Testes** [V]:
-  - `protocol`: 28 testes nos quatro arquivos tocados (o esquema estrito do evento, o registro, `ui-config`);
-  - `daemon`: 7 testes novos em `library.test.ts` (a instalação com a ativação que veio junto; a mesma versão de novo, que não emite; a ativação dita uma vez só; a desativação da versão ativa; a remoção com a origem e o pacote; a chamada recusada, que não emite; o ajuste ao esquema do protocolo), 1 na rota (`workflows.test.ts`: gravar, ativar e desativar geram o evento) e as contagens de `registries.test.ts` e `config.test.ts`;
-  - `tui`: `model.test.ts` (o leitor do payload, `OwnChanges`, `elsewhereOf`), 8 testes novos de componente em `workflows-tab.test.tsx` (recarrega sem tocar no editor, aviso de mudança de fora, versão de origem removida, o que a aba fez não avisa, os três modos da chave) e 1 de integração, `workflows-tab.integration.test.tsx`, contra um **daemon de verdade**: uma ativação feita pela API aparece na lista **sem o `R`**;
-  - `ready-workflows.test.ts` (23): as três definições sem `body_from`, a referência de um nó que não existe é recusada, o caminho de atualização da 1.0.0 para a 1.0.1; `run-play.test.ts`: o comentário de `body: '${nodes.work.summary}'` é igual ao de `body_from: work`, e `body` ganha; o e2e dos prontos (`ready-workflows.e2e.test.ts`), que roda as três definições novas no runtime de verdade, passou sem mudar.
-- **[N] Não confirmado:** o aviso e as notificações na tela do **terminal real do dono**, só no componente e na integração (a F7 e os modos da chave não foram vistos num `tmux` nem no `@microsoft/tui-test` neste passo); a atualização de um perfil real com a 1.0.0 ativa (só o caminho no teste, com a biblioteca em memória).
+  - `protocol`: o esquema estrito do evento com `replaced`, o novo `kind` do `daemon.notice`, o registro e `ui-config`;
+  - `daemon`: `library.test.ts` (o `installBuiltin`: instala, mesmo conteúdo não faz nada, troca quando o hash muda e emite `replaced`, mantém o estado inativo, não mexe nas outras versões, não troca com execução viva, não troca com `keep`, `user` e `package` seguem com `Conflict`, documento inválido, ajuste ao esquema do protocolo), `compose.test.ts` (o `installBuiltinPlay` troca e respeita o `keep`), `config.test.ts` (a chave), `ready-workflows.test.ts` (as três definições sem `body_from` e a recusa dele; a troca na subida), `run-play.test.ts` (o comentário de `${nodes.work.summary}`, o `comment_body_missing` e a recusa do `body_from`), e as contagens de `registries.test.ts`;
+  - `tui`: `model.test.ts` (o leitor do payload, com `replaced`; `OwnChanges`; `elsewhereOf`), 8 testes de componente em `workflows-tab.test.tsx` (recarrega sem tocar no editor, aviso de mudança de fora, versão de origem removida, o que a aba fez não avisa, os três modos da chave) e 1 de integração, `workflows-tab.integration.test.tsx`, contra um **daemon de verdade**: uma ativação feita pela API aparece na lista **sem o `R`**; o e2e dos prontos (`ready-workflows.e2e.test.ts`) rodou as três definições no runtime de verdade.
+- **[N] Não confirmado:** o aviso e as notificações na tela do **terminal real do dono**, só no componente e na integração (a F7 e os modos da chave não foram vistos num `tmux` nem no `@microsoft/tui-test` neste passo); a troca de um `builtin` num perfil real (só com a biblioteca em memória e o `fake-agent`).
 - **[proposta] (a decidir pelo dono):**
-  1. O nome e os modos da chave `ui.workflowsTab.onLibraryChange` (`reload`, `notify`, `off`; padrão `reload`).
-  2. A janela de 5 s para separar o que a aba fez do que veio de fora.
-  3. Subir os prontos para a 1.0.1. E, num perfil que já tem a 1.0.0 ativa, a 1.0.1 entrar inativa e esperar o Produtor, ou o daemon ativá-la sozinho na subida quando a versão ativa é `builtin` e nunca foi mexida (hoje, a primeira)?
-  4. Manter o `body_from` aceito mas obsoleto, ou removê-lo numa 2.0 do motor; e se o validador deve **avisar** quando ele aparecer (hoje não avisa).
-  5. O aviso do editor vale para qualquer mudança do mesmo `workflowId`, e não só da versão aberta.
-  6. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
-- **Fica de fora:** o `R` continua valendo nos três modos; a remoção do `body_from` e o aviso do validador (perguntas 4 acima); a ativação automática da versão nova dos prontos (pergunta 3).
-- **Para a arquitetura:** só a linha nova `ui.workflowsTab.onLibraryChange` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
+  1. O nome do `kind` `builtin_workflow_not_replaced` do `daemon.notice`, e os nomes da chave `workflows.builtin.on_change` e dos seus modos.
+  2. No modo `reload` a lista muda sem mensagem (só o aviso do editor aparece); a mensagem de mudança de fora existe só no `notify`. O aviso do editor aparece nos três modos.
+- **Fica de fora:** o `R` continua valendo nos três modos; o validador não **avisa** do `body_from`, porque ele agora é só um parâmetro desconhecido.
+- **Para a arquitetura:** as linhas `ui.workflowsTab.onLibraryChange` e `workflows.builtin.on_change` na tabela das chaves (o evento não entra em tabela de lá: a arquitetura não lista os eventos `workflow.*`).
 
 ### P12. Workflows prontos (N293)
 
@@ -741,7 +740,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - o adaptador sobre a orquestração é `run-play-port.ts`, e o `open-play.ts` ganhou o id da peça como quarto parâmetro, para o reinício achar a peça;
   - o daemon liga a porta depois do `startOrchestration` (a composição dos workflows vem antes dele), com uma porta tardia;
   - o `run_play` conta como escrita `push`: o validador exige uma `approval` antes e o passo confere `workflows.security.require_approval` de novo (`approval_required` e `workflow.write.refused`);
-  - o `comment` ganhou `body_from` (lê do blackboard da execução o que o `run_play` deixou).
+  - o `comment` ganhou `body_from` (removido no P10e, 2026-11-28) (lê do blackboard da execução o que o `run_play` deixou).
 - **As três definições** (`daemon/src/workflows/definitions/*.yaml`, embutidas em `ready-yaml.ts` e instaladas pelo daemon como `builtin` e ativas, sem ligar nada):
   - `github-issues`, `pr-review` e `ci-fix`, todas com `approval`, `run_play` e `comment`;
   - cada uma passa no validador do P1 sem erro e sem aviso, e a versão embutida é igual ao arquivo.
@@ -759,7 +758,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - parâmetros `from` (`issue`, `pr`, `ci_log`), `number`, `instructions` e `timeout`; saída `ended`, `delivered`, `branch`, `pr_number`, `pr_url`, `summary` e `play_id`;
   - a aprovação vem **antes** do trabalho, e não só antes do comentário;
   - o rótulo `otheater` do `github-issues`;
-  - `body_from` no `comment`;
+  - `body_from` no `comment` (removido no P10e);
   - sem um laço de tentativas no `ci-fix`.
 - **Desvios do docs/24 (seção 11), por falta do que vem no P10b e no P10c:**
   - sem a triagem pelo Diretor no `github-issues` e sem `Fixes #N` no PR;

@@ -34,7 +34,7 @@ import type { StepContext, StepResult, StepRunner } from '../types.js';
  * - A play opened from an issue records it (`port.link`, the blackboard key `origin`), and its
  *   delivery ends the text of the PR with `Fixes #N`.
  * - What the play left (state, branch, PR, a summary) is also written in the blackboard of the run
- *   under `run_play:<node>`, which is how a later `comment` (`body_from`) reads it.
+ *   under `run_play:<node>` (a later node reads the summary as `${nodes.<node>.summary}`, P10c).
  */
 
 export const RUN_PLAY_STEP = 'run_play';
