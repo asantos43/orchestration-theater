@@ -98,15 +98,16 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P9 | Pacotes de workflow (N298): arquivo ou git com ref fixa, permissões na instalação, SSHSIG e chaves confiáveis (D5) | P1, P5 | P3, P6, P8 | feito (#417) |
 | P10a | Os gatilhos do P6 e o motor na composição do daemon e os leitores GitHub de PR, colaborador e CI (a troca da máquina passou ao P10c) | P3, P6, P8 | nada | feito (#423) |
 | P10c | A peça pela `play.yaml`: o `PlayStageHost` no runtime, as cinco diferenças do P3, o snapshot e a retomada da peça, e o `playMachine` sai (critério 4); a parte da N295 que vale só para a peça | P4, P12 | nada | parcial (a troca passou ao P10d) |
-| P10d | A troca da máquina reescrita por estágio (opção A do dono): um redutor por estágio, o driver da peça sobre o runtime, um `Model` novo e a suíte da máquina substituída por uma equivalente; o `playMachine` sai; o caos I1 a I8 sobre a `play` 2.0, o I3 e o I6; os desvios do docs/24 §11 que dependem da peça; o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono sobre o P10b) | P10b, P10c | nada | a fazer |
+| P10d | A troca da máquina reescrita por estágio (opção A do dono): um redutor por estágio, o driver da peça sobre o runtime, um `Model` novo e a suíte da máquina substituída por uma equivalente; o `playMachine` sai; o caos I1 a I8 sobre a `play` 2.0, o I3 e o I6; os desvios do docs/24 §11 que dependem da peça; o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono sobre o P10b) | P10b, P10c | nada | feito (em camadas; o restante passou ao P10f) |
 | P10e | O evento da biblioteca (a aba Workflows da TUI recarrega ao recebê-lo) e a troca do `body_from` dos workflows prontos pela interpolação `${nodes...}` (decisões do dono, 2026-11-28) | P10d, P11 | nada | a fazer |
+| P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono, 2026-11-28) | P10d | nada | a fazer |
 | P10b | API e CLI: validar, simular com o `fake-agent`, salvar, ativar, desativar, diff, listar, instalar (`ot flow ...`) | P4, P5, P9, P10a | P12, P10c | feito |
 | P11 | Editor do YAML na TUI, com o validador do P1 | P10b | P15, P16 (a parte automática) | feito |
 | P12 | Workflows prontos: `github-issues`, `pr-review` e `ci-fix` | P6, P8, P10a | P4, P10b | feito (#425) |
 | P13 | Mural de recados da peça (N308, opção 1): `post_note`, `read_notes` | P0 | P1, P7 | feito (#360) |
 | P14 | Supervisão do Diretor (N309): sinais, `warn` e `redirect`, o canal pela resposta MCP (D8) e os três extras | P13 | P2, P5 | feito (#414) |
 | P15 | `ask_director` (N308, opção 2): o `blocked` que não encerra, com espera, prazo e o modo `relay` pelo canal do P14 | P14 | P3 a P12 | feito (#420) |
-| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d e P10e), P17, P18 | nada | a fazer |
+| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d, P10e e P10f), P17, P18 | nada | a fazer |
 | P17 | Testes da TUI num terminal real com o `@microsoft/tui-test` (N320) | P1, P7, P13 | os da onda 2 | feito (este PR) |
 | P18a | Nova detecção dos clientes (N321, itens 2 e 5): sem reiniciar o daemon, a cada abertura do assistente e ao criar uma conta; no Windows, o `Path` do registro; o motivo de cada cliente não achado na API | P7 | os da onda 2 | feito (#367) |
 | P18b | O assistente resolve na tela (N321, itens 1 e 4): as teclas I, R e A, o motivo na tela e as mensagens sem comandos `ot` | P18a | os da onda 2 | feito (#371) |
@@ -117,7 +118,7 @@ Ondas **[proposta, forma decidida na D9]**:
 - onda 2: **P2, P5 e P14**, e o **P17** (N320, acrescentado em 2026-11-25), que mexe só nos testes da TUI e na CI;
 - onda 3: **P3, P8 e P9**, e depois **P6** e **P15**, assim que uma vaga abrir;
 - onda 4 (reordenada pelo dono em 2026-11-28, com a divisão do P10): primeiro o **P10a**, sozinho; depois **P4 e P12**, em paralelo; por fim o **P10b** e o **P10c** (a troca da máquina, acrescentada pelo dono em 2026-11-28), e depois deles o **P10d** (a troca reescrita por estágio, dono, 2026-11-28);
-- onda 5: **P11** (em paralelo com o P10d), depois o **P10e** e por fim o **P16**.
+- onda 5: **P11** (em paralelo com o P10d), depois o **P10e** e o **P10f** e por fim o **P16**.
 
 O P3 é o passo de maior risco, porque troca o núcleo mais testado. Ele corre sozinho na suíte completa: enquanto ele roda os e2e, os outros dois agentes da onda só rodam os testes do próprio pacote.
 
@@ -607,7 +608,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - as escolhas [proposta] deste bloco foram aceitas ("Todas acima"): a sintaxe `${nodes...}` e `$${`, o gancho `onCancel` com o `PlayRunPort.cancel` e o evento `workflow.play.cancelled`, e a troca do `body_from` dos workflows prontos pela interpolação (num passo seguinte);
   - o que foi feito aqui vai à main agora, como passo parcial.
 
-**Como ficou (P10d)** (2026-11-28, [V] com os testes locais; branch `worktree-agent-a39def5d7147d3ae9`, ainda sem PR; as escolhas marcadas [proposta] esperam o dono):
+**Como ficou (P10d)** (2026-11-28, [V] com os testes locais; as escolhas [proposta] foram decididas pelo dono, no fim do bloco):
 
 - **Feito, na opção A do dono:**
   - **Um redutor por estágio.** `daemon/src/pipeline/stages/` tem um arquivo por estado (`planning.ts`, `deciding.ts`...), mais `kit.ts`, `global.ts` (CANCEL, PAUSE, RESUME) e `index.ts` (`STAGES`). Cada estágio é `{ state, handlers }`; um ramo é `{ guard?, target?, reenter?, actions? }` e uma ação é `patch`, `emit` ou `record`. `pipeline/reducer.ts` tem `initialPlay`, `canPlay` e `reducePlay(snapshot, evento)`, que é puro: devolve o próximo snapshot, os efeitos e as decisões.
@@ -639,15 +640,13 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - **A peça não roda pelas etapas bloqueantes do `WorkflowRuntime`.** O `play.yaml` é o descritor que o daemon confere contra os redutores na subida (`assertPlayFlowLinked`, `playDefinitionProblems`) e nos testes, e não dirige a execução. Os motivos [V] de eu não ter ligado `createPlayStepRunners(host)`: (1) os limites da definição contam visitas por aresta, e a máquina tem contadores por demanda (um laço que o runtime contaria diferente; é o ponto de maior risco do núcleo mais testado); (2) o tipo de passo bloqueante do runtime não casa com um executor guiado por eventos (`JUDGED`, `DEMAND_APPROVED`...), e a ponte pediria reescrever o `PlayEffects` inteiro. Isto é um **desvio da opção A** ("o driver da peça sobre o runtime") e vai ao dono como pergunta (1) abaixo.
   - **O caos da `play` 2.0 pelo runtime e o complemento do I3 e do I6:** não se aplicam enquanto a peça não roda pelo runtime. O I1 a I8 da Fase 11 (`chaos/*.chaos.test.ts`) já rodam sobre a peça real pelo `PlayRunner`, que agora é o dos redutores. A parte da N295 sobre a peça (`play-2.1.yaml` sob `kill -9`) segue só com o `PlayStageHost` falso (`play-migration.test.ts`).
   - **Os desvios do docs/24 (seção 11) que pedem novo comportamento da peça** (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR): não entraram. Cada um muda a entrega (`workspace.deliver`) e o contexto da peça, e um deles (só o Crítico) pede uma peça que começa em `CRITIQUING` sobre um diff que ela não produziu. Sem o runtime dirigindo a peça, não vi forma segura de fazê-los neste passo.
-  - **O `simulate` com o `fake-agent`** e **a triagem pelo Diretor no `github-issues`:** não foram feitos. O `simulate` de hoje é o passeio seco (`workflows/simulate.ts`, cortado em `workflows.simulate.max_steps` e `on_limit`); trocá-lo por uma execução com o `fake-agent` pede montar o motor inteiro com fakes por chamada. A triagem usa o `ask_director` (P15), que hoje é uma ferramenta do Ator e não um tipo de passo; um tipo de passo novo (`triage`) mexe nas `.yaml`, em `ready-yaml.ts` e no catálogo de tipos. Ficam para o **P10e** (proposta).
+  - **O `simulate` com o `fake-agent`** e **a triagem pelo Diretor no `github-issues`:** não foram feitos. O `simulate` de hoje é o passeio seco (`workflows/simulate.ts`, cortado em `workflows.simulate.max_steps` e `on_limit`); trocá-lo por uma execução com o `fake-agent` pede montar o motor inteiro com fakes por chamada. A triagem usa o `ask_director` (P15), que hoje é uma ferramenta do Ator e não um tipo de passo; um tipo de passo novo (`triage`) mexe nas `.yaml`, em `ready-yaml.ts` e no catálogo de tipos. Passaram ao **P10f** (dono, 2026-11-28).
   - Nenhuma situação nova foi só ao log, e nenhum padrão novo foi criado: não há evento nem chave de configuração novos neste passo.
-- **[proposta] Perguntas ao dono:**
-  1. **A peça pelo runtime ou em camadas?** Manter a peça em camadas (redutores, o runner e o `play.yaml` conferido), como ficou, ou abrir um P10e que leve a peça ao runtime e troque a contagem dos limites por visita?
-  2. **Sem subir a versão da `play` 2.0.0**, apesar das saídas novas (todas aditivas, as arestas de antes continuam). Aceitar, ou subir para 2.1.0 (a fixture `play-2.1.yaml` já usa esse número para outra coisa)?
-  3. **Os nomes e o sentido das saídas novas** (`submit_failed`, `kept_all`, `restart_plan`, `decision: plan`, `outcome: base_moved`).
-  4. **Manter o nome dos arquivos de teste da máquina** (`machine.test.ts`, `flow-machine.test.ts`), agora sobre redutores, ou renomear?
-  5. **A chave `origin` do blackboard** para o `Fixes #N` (e não uma coluna nova em `plays`): aceitar.
-  6. **O P10e** para os desvios do docs/24, o `simulate` com o `fake-agent` e a triagem pelo Diretor.
+- **Decisões do dono (2026-11-28, por múltipla escolha, iguais à recomendação):**
+  1. **Em camadas agora:** o P10d entra como está (redutores, o runner e o `play.yaml` conferido). Levar a peça ao `WorkflowRuntime`, com a contagem dos limites por visita, fica para um passo próprio depois do aceite da 11b.
+  2. **A versão continua 2.0.0:** ela nunca saiu da main, e as saídas novas são aditivas.
+  3. **Aceitas:** os nomes das saídas novas (`submit_failed`, `kept_all`, `restart_plan`, `decision: plan`, `outcome: base_moved`), os arquivos `machine.test.ts` e `flow-machine.test.ts` com o mesmo nome e a chave `origin` do blackboard para o `Fixes #N`.
+  4. **O restante vai ao P10f,** antes do P16: os desvios do docs/24 §11, o `simulate` com o `fake-agent` e a triagem pelo Diretor.
 
 ### P11. Editor do YAML na TUI
 

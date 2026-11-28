@@ -205,7 +205,7 @@ O texto de issue, PR e log de CI é escrito por terceiros e chega ao agente. É 
 3. **`pr-review`:** o gatilho é um PR aberto por outra pessoa. O Crítico revisa e comenta, sem push. O comentário passa por aprovação no padrão.
 4. **`ci-fix`:** o gatilho é a CI vermelha num PR do próprio usuário. O workflow lê o log, corrige e faz push na mesma branch, depois da aprovação no padrão. O limite de tentativas vem de `limits`.
 
-Estado dos desvios desta seção (P10d, [V] com os testes locais): o PR do `github-issues` já termina com `Fixes #N`. Seguem pendentes a triagem pelo Diretor, o `pr-review` só com o Crítico, a aprovação depois do trabalho (parar antes do push) e o `ci-fix` na mesma branch; eles dependem de um modo novo de a peça e da entrega, e estão como proposta no docs/26 (P10d).
+Estado dos desvios desta seção (P10d, [V] com os testes locais): o PR do `github-issues` já termina com `Fixes #N`. Seguem pendentes a triagem pelo Diretor, o `pr-review` só com o Crítico, a aprovação depois do trabalho (parar antes do push) e o `ci-fix` na mesma branch; eles dependem de um modo novo de a peça e da entrega, e vão ao P10f do docs/26 (dono, 2026-11-28).
 
 Os três novos também servem de teste do motor: cada um tem uma simulação com o agente falso e um cenário de caos.
 
