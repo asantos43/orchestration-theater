@@ -100,7 +100,7 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P10c | A peça pela `play.yaml`: o `PlayStageHost` no runtime, as cinco diferenças do P3, o snapshot e a retomada da peça, e o `playMachine` sai (critério 4); a parte da N295 que vale só para a peça | P4, P12 | nada | parcial (a troca passou ao P10d) |
 | P10d | A troca da máquina reescrita por estágio (opção A do dono): um redutor por estágio, o driver da peça sobre o runtime, um `Model` novo e a suíte da máquina substituída por uma equivalente; o `playMachine` sai; o caos I1 a I8 sobre a `play` 2.0, o I3 e o I6; os desvios do docs/24 §11 que dependem da peça; o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono sobre o P10b) | P10b, P10c | nada | feito (em camadas; o restante passou ao P10f) |
 | P10e | O evento da biblioteca (a aba Workflows da TUI recarrega ao recebê-lo) e a troca do `body_from` dos workflows prontos pela interpolação `${nodes...}` (decisões do dono, 2026-11-28) | P10d, P11 | nada | a fazer |
-| P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono, 2026-11-28) | P10d | nada | a fazer |
+| P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent`, a triagem pelo Diretor no `github-issues` e o passo genérico `agent` (papel, prompt e schema de saída), com o papel conferido contra o registro e só os papéis que já existem (N337) (decisões do dono, 2026-11-28) | P10d | nada | a fazer |
 | P10b | API e CLI: validar, simular com o `fake-agent`, salvar, ativar, desativar, diff, listar, instalar (`ot flow ...`) | P4, P5, P9, P10a | P12, P10c | feito |
 | P11 | Editor do YAML na TUI, com o validador do P1 | P10b | P15, P16 (a parte automática) | feito |
 | P12 | Workflows prontos: `github-issues`, `pr-review` e `ci-fix` | P6, P8, P10a | P4, P10b | feito (#425) |
@@ -646,7 +646,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   1. **Em camadas agora:** o P10d entra como está (redutores, o runner e o `play.yaml` conferido). Levar a peça ao `WorkflowRuntime`, com a contagem dos limites por visita, fica para um passo próprio depois do aceite da 11b.
   2. **A versão continua 2.0.0:** ela nunca saiu da main, e as saídas novas são aditivas.
   3. **Aceitas:** os nomes das saídas novas (`submit_failed`, `kept_all`, `restart_plan`, `decision: plan`, `outcome: base_moved`), os arquivos `machine.test.ts` e `flow-machine.test.ts` com o mesmo nome e a chave `origin` do blackboard para o `Fixes #N`.
-  4. **O restante vai ao P10f,** antes do P16: os desvios do docs/24 §11, o `simulate` com o `fake-agent` e a triagem pelo Diretor.
+  4. **O restante vai ao P10f,** antes do P16: os desvios do docs/24 §11, o `simulate` com o `fake-agent` e a triagem pelo Diretor. O P10f também traz o passo genérico `agent` com os papéis atuais (N337, dono, 2026-11-28).
 
 ### P11. Editor do YAML na TUI
 
