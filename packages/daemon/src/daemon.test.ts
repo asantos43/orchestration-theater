@@ -20,7 +20,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from './config.js';
 import { MAX_PASSWORD_ATTEMPTS, startDaemon, unlockVault, type PasswordPrompt } from './daemon.js';
 import { createSilentLogger } from './logger.js';
-import { makeTempDataDir, NO_CLIENTS, RecordingSituations, startNotices } from './test-helpers.js';
+import { makeTempDataDir, NO_CLIENTS, RecordingSituations, startEvents } from './test-helpers.js';
 import { writeFile } from 'node:fs/promises';
 
 const AT = Date.UTC(2026, 10, 16, 15, 30, 5);
@@ -235,10 +235,10 @@ describe('startDaemon', () => {
         'same_as_code_host', // the issue tracker (Phase 11b, P7)
         'sqlite', // the telemetry base (Phase 8, P1)
       ]);
-      const started = await store.events.readFrom(0, 10);
+      const started = await store.events.readFrom(0, 30);
       expect(types(started)).toEqual([
         'daemon.started',
-        ...(await startNotices()),
+        ...(await startEvents()),
         'daemon.recovered',
       ]);
       expect(started[0]?.payload).toMatchObject({
@@ -261,7 +261,7 @@ describe('startDaemon', () => {
       await daemon.stopped;
       expect(store.closes).toBe(1);
       // The store is closed now, so read the log through the inner store's committed events.
-      await expect(store.events.readFrom(0, 10)).rejects.toThrow(AdapterUnavailable);
+      await expect(store.events.readFrom(0, 30)).rejects.toThrow(AdapterUnavailable);
       expect(await exists(join(tmp.dir, 'daemon.lock'))).toBe(true); // the file stays; the lock does not
     } finally {
       await tmp.dispose();
@@ -313,7 +313,7 @@ describe('startDaemon', () => {
       const log: EventEnvelope[] = [];
       const realClose = store.close.bind(store);
       store.close = async () => {
-        log.push(...(await store.events.readFrom(0, 10)));
+        log.push(...(await store.events.readFrom(0, 30)));
         await realClose();
       };
       const daemon = await startDaemon({
@@ -327,7 +327,7 @@ describe('startDaemon', () => {
       await daemon.stop('signal');
       expect(types(log)).toEqual([
         'daemon.started',
-        ...(await startNotices()),
+        ...(await startEvents()),
         'daemon.recovered',
         'daemon.stopped',
       ]);
@@ -638,7 +638,7 @@ describe('startDaemon', () => {
       // The sink writes in the background (ordered): give it a bounded number of turns. It waits
       // for the two kinds, not for a count: the platform may add its own (no sandbox on Windows).
       const noticeEvents = async () =>
-        (await store.events.readFrom(0, 20)).filter((event) => event.type === 'daemon.notice');
+        (await store.events.readFrom(0, 50)).filter((event) => event.type === 'daemon.notice');
       const kindsOf = async () =>
         new Set((await noticeEvents()).map((event) => (event.payload as { kind: string }).kind));
       const both = async () => {
@@ -693,7 +693,7 @@ roles:
         logger,
       });
       const noticeEvents = async () =>
-        (await store.events.readFrom(0, 20)).filter((event) => event.type === 'daemon.notice');
+        (await store.events.readFrom(0, 50)).filter((event) => event.type === 'daemon.notice');
       const unsatisfiable = async () =>
         (await noticeEvents())
           .map((event) => event.payload as { kind: string; subject: string | null; detail: string })
@@ -730,9 +730,9 @@ roles:
         const outcome = await daemon.backup();
         expect(outcome.ok).toBe(true);
         expect(await readdir(join(tmp.dir, 'backups'))).toHaveLength(1);
-        expect(types(await store.events.readFrom(0, 10))).toEqual([
+        expect(types(await store.events.readFrom(0, 30))).toEqual([
           'daemon.started',
-          ...(await startNotices()),
+          ...(await startEvents()),
           'daemon.recovered',
           'daemon.backup',
         ]);
@@ -776,7 +776,7 @@ roles:
         });
         // The scheduler runs the catch-up asynchronously: give it a bounded number of turns.
         const done = async (): Promise<boolean> =>
-          types(await store.events.readFrom(0, 10)).includes('daemon.backup');
+          types(await store.events.readFrom(0, 30)).includes('daemon.backup');
         for (let turn = 0; turn < 200 && !(await done()); turn += 1) {
           await new Promise((resolve) => setImmediate(resolve));
         }

@@ -16,7 +16,8 @@ export const GITHUB_ISSUES_YAML = `# The ready workflow 'github-issues' (docs/24
 # - 'work' is the 'run_play' bridge (P12): it opens the play of today for the issue and waits for its
 #   end. The play pushes by itself, so the approval comes BEFORE it: without the approval the play is
 #   not even opened. The text of the issue reaches the play as data, never as an order.
-# - 'reply' comments on the issue what the play left (its branch, the pull request). With
+# - 'reply' comments on the issue what the play left (its branch, the pull request): its body is the
+#   summary of 'work', written as \${nodes.work.summary}. With
 #   'workflows.security.require_approval' naming 'comment', the same approval covers it.
 id: github-issues
 version: 1.0.0
@@ -40,7 +41,7 @@ nodes:
       from: issue
       instructions: 'Resolve the issue below and deliver it as a pull request that closes the issue.'
       timeout: 4h
-  reply: { step: comment, params: { target: issue, body_from: work } }
+  reply: { step: comment, params: { target: issue, body: '\${nodes.work.summary}' } }
 edges:
   - read -> ask when output.state == "open"
   - read -> done
@@ -82,7 +83,7 @@ nodes:
       from: pr
       instructions: 'Review the pull request below as the Critic: say what is wrong, what is risky and what is good. Change no code and open no pull request.'
       timeout: 2h
-  post: { step: comment, params: { target: pr, body_from: review } }
+  post: { step: comment, params: { target: pr, body: '\${nodes.review.summary}' } }
 edges:
   - read -> ask when output.state == "open"
   - read -> done
@@ -127,7 +128,7 @@ nodes:
       from: ci_log
       instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it.'
       timeout: 4h
-  reply: { step: comment, params: { target: pr, body_from: fix } }
+  reply: { step: comment, params: { target: pr, body: '\${nodes.fix.summary}' } }
 edges:
   - log -> ask when output.failed
   - log -> done

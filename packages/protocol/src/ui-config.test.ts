@@ -261,7 +261,12 @@ describe('ui.* schemas of the terminal', () => {
       validateDelayMs: 250,
       activate: 'confirm',
       indent: 2,
+      onLibraryChange: 'reload',
     });
+    for (const mode of ['reload', 'notify', 'off']) {
+      expect(UiWorkflowsTabConfigSchema.safeParse({ onLibraryChange: mode }).success).toBe(true);
+    }
+    expect(UiWorkflowsTabConfigSchema.safeParse({ onLibraryChange: 'poll' }).success).toBe(false);
     expect(UiWorkflowsTabConfigSchema.safeParse({ validate: 'never' }).success).toBe(false);
     expect(UiWorkflowsTabConfigSchema.safeParse({ activate: 'ask' }).success).toBe(false);
     expect(UiWorkflowsTabConfigSchema.safeParse({ validateDelayMs: 9000 }).success).toBe(false);

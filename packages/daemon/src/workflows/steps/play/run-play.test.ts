@@ -86,7 +86,7 @@ function issueFlow(params: Record<string, unknown> = {}): Definition {
     {
       ask: { step: 'approval', params: { prompt: 'Open a play?' } },
       work: { step: 'run_play', params: { from: 'issue', ...params } },
-      reply: { step: 'comment', params: { target: 'issue', body_from: 'work' } },
+      reply: { step: 'comment', params: { target: 'issue', body: '${nodes.work.summary}' } },
     },
     [
       'ask -> work when output.approved',
@@ -384,13 +384,13 @@ describe('run_play: the bridge to the play of today', () => {
   });
 });
 
-describe('comment body_from', () => {
-  it('a body_from that names a node that left nothing fails with comment_body_missing', async () => {
+describe('the body of the comment', () => {
+  it('a comment with no body and no input body fails with comment_body_missing', async () => {
     const rig = makeRig({ requireApproval: [] });
     const issue = rig.tracker.seedIssue({ title: 'T' });
     const runtime = runtimeOf(rig, { validatorApproval: false });
     const definition = define(
-      { say: { step: 'comment', params: { target: 'issue', body_from: 'work' } } },
+      { say: { step: 'comment', params: { target: 'issue' } } },
       ['say -> done'],
       'no-body',
     );
@@ -398,6 +398,37 @@ describe('comment body_from', () => {
     await runtime.idle();
     expect(await finished(rig.world, 'say')).toMatchObject({ reason: 'comment_body_missing' });
     expect(rig.tracker.comments()).toHaveLength(0);
+  });
+
+  it('${nodes.<node>.summary} leaves the summary of the play on the issue', async () => {
+    const rig = makeRig();
+    rig.port.autoFinish = deliveredOutcome({ summary: 'Reviewed: one test is missing.' });
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    expect(await startRun(rig, runtime, issueFlow(), { issue: issue.number })).toBe(true);
+    await answer(rig, 'Allow');
+    await runtime.idle();
+    expect((await playOf(rig.world)).state).toBe('done');
+    const comments = rig.tracker.comments(issue.number);
+    expect(comments).toHaveLength(1);
+    expect(comments[0]?.body).toContain('Reviewed: one test is missing.');
+  });
+
+  it('body_from is gone (owner, 2026-11-28): the validator refuses it as an unknown parameter', async () => {
+    const rig = makeRig();
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    const definition = define(
+      {
+        ask: { step: 'approval', params: { prompt: 'Open a play?' } },
+        work: { step: 'run_play', params: { from: 'issue' } },
+        reply: { step: 'comment', params: { target: 'issue', body_from: 'work' } },
+      },
+      ['ask -> work when output.approved', 'ask -> cancelled', 'work -> reply', 'reply -> done'],
+      'old-body-from',
+    );
+    expect(await startRun(rig, runtime, definition, { issue: issue.number })).toBe(false);
+    expect(rig.port.opened).toHaveLength(0);
   });
 });
 

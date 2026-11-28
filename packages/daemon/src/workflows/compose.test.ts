@@ -200,6 +200,33 @@ describe('installBuiltinPlay', () => {
     // Still deactivated: a restart does not turn it back on.
     expect(await library.active(PLAY_WORKFLOW.id)).toBeUndefined();
   });
+
+  it('replaces a play saved as builtin with another content under the same version (P10e)', async () => {
+    const rig = await makeRig();
+    const { library } = rig.composed;
+    await library.install(
+      { ...PLAY_WORKFLOW, description: 'the text of an older build' },
+      { source: 'builtin' },
+    );
+    const before = await library.active(PLAY_WORKFLOW.id);
+    expect(await installBuiltinPlay(library)).toBe(false);
+    const after = await library.active(PLAY_WORKFLOW.id);
+    expect(after?.hash).not.toBe(before?.hash);
+    expect(after).toMatchObject({ version: PLAY_WORKFLOW.version, state: 'active' });
+    expect(await library.list({ workflowId: PLAY_WORKFLOW.id })).toHaveLength(1);
+  });
+
+  it('with workflows.builtin.on_change: keep the old content stays and the start-up goes on (P10e)', async () => {
+    const rig = await makeRig('  builtin:\n    on_change: keep\n');
+    const { library } = rig.composed;
+    await library.install(
+      { ...PLAY_WORKFLOW, description: 'the text of an older build' },
+      { source: 'builtin' },
+    );
+    const before = await library.active(PLAY_WORKFLOW.id);
+    expect(await installBuiltinPlay(library)).toBe(false);
+    expect((await library.active(PLAY_WORKFLOW.id))?.hash).toBe(before?.hash);
+  });
 });
 
 describe('the budget of a binding', () => {

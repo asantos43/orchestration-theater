@@ -29,7 +29,7 @@ nodes:
       from: pr
       instructions: 'Review the pull request below as the Critic: say what is wrong, what is risky and what is good. Change no code and open no pull request.'
       timeout: 2h
-  post: { step: comment, params: { target: pr, body_from: review } }
+  post: { step: comment, params: { target: pr, body: '${nodes.review.summary}' } }
 edges:
   - read -> ask when output.state == "open"
   - read -> done

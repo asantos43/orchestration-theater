@@ -110,6 +110,7 @@ import {
   WORKFLOW_BUDGET_PERIODS,
   WORKFLOW_ON_BUSY,
   WORKFLOW_RUNNING_ON_CHANGE_MODES,
+  WORKFLOW_BUILTIN_ON_CHANGE_MODES,
   WORKFLOW_SIMULATE_ON_LIMIT,
   WORKFLOWS_ALL_INSTALLED,
 } from './workflows/config.js';
@@ -2252,6 +2253,9 @@ export const DaemonConfigSchema = z
      * `running_on_change` (P4, N295, [proposta] the name of the second mode): `pin` (default) keeps a
      * run in the version it was born in; `migrate_at_safe_point` asks the migration of the open runs
      * when a new version is activated; see `WorkflowsSettings`.
+     * `builtin.on_change` (P10e, [proposta]): `replace` (default) puts the new content of a ready
+     * workflow (`builtin`) in the version the library already has, at start-up, keeping its state
+     * and unless a live run was born in it; `keep` leaves the saved one. See `WorkflowsSettings`.
      * `simulate` (P10b, [proposta]; `max_steps` is the plan's): the walk of `ot flow simulate`.
      * `max_steps` (default 200) is how many nodes a simulation visits at most; `on_limit`:
      * `truncate` (default) ends it there and says so, `fail` makes the limit an error.
@@ -2306,6 +2310,11 @@ export const DaemonConfigSchema = z
           .prefault({}),
         legacy_snapshot: z.enum(WORKFLOW_LEGACY_SNAPSHOT_MODES).default('reject'),
         running_on_change: z.enum(WORKFLOW_RUNNING_ON_CHANGE_MODES).default('pin'),
+        builtin: z
+          .strictObject({
+            on_change: z.enum(WORKFLOW_BUILTIN_ON_CHANGE_MODES).default('replace'),
+          })
+          .prefault({}),
         simulate: z
           .strictObject({
             max_steps: z.int().min(1).max(100_000).default(200),

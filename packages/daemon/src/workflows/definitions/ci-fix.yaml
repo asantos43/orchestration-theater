@@ -32,7 +32,7 @@ nodes:
       from: ci_log
       instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it.'
       timeout: 4h
-  reply: { step: comment, params: { target: pr, body_from: fix } }
+  reply: { step: comment, params: { target: pr, body: '${nodes.fix.summary}' } }
 edges:
   - log -> ask when output.failed
   - log -> done

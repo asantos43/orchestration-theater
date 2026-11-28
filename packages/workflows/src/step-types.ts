@@ -184,15 +184,12 @@ export const CODE_HOST_STEP_TYPES: readonly StepTypeSpec[] = [
   }),
   spec({
     id: 'comment',
-    description: 'Comments on the issue or the pull request.',
+    description:
+      'Comments on the issue or the pull request. The body is `body` (it may read an earlier node, ' +
+      'as ${nodes.<node>.summary}).',
     params: z.strictObject({
       target: z.enum(['issue', 'pr']),
       body: z.string().min(1).optional(),
-      /**
-       * [proposta] (P12) The id of a `run_play` node of this run: the body is the summary the play
-       * left (a later node cannot read the output of an earlier one yet). `body` wins when both are set.
-       */
-      body_from: z.string().min(1).optional(),
     }),
     output: { object: { url: 'string' } },
     role: null,

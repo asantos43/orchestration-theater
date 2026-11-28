@@ -9,12 +9,16 @@ import {
   cursorPosition,
   definitionYaml,
   editKey,
+  elsewhereOf,
   issueText,
   issuesOfError,
+  libraryChangeOf,
   markedLines,
   newWorkflowYaml,
   newline,
   nextIssue,
+  OWN_CHANGE_MS,
+  OwnChanges,
   requireApprovalOf,
   scrollLeft,
   scrollTop,
@@ -331,5 +335,63 @@ describe('the scroll', () => {
     expect(scrollLeft(19, 20)).toBe(0);
     expect(scrollLeft(20, 20)).toBe(1);
     expect(scrollLeft(100, 20)).toBe(81);
+  });
+});
+
+describe('the library changed (P10e)', () => {
+  const payload = { workflowId: 'triage', version: '1.0.0', change: 'activated', source: 'user' };
+
+  it('reads the payload of workflow.library.changed, and refuses what is not one', () => {
+    expect(libraryChangeOf(payload)).toEqual({
+      workflowId: 'triage',
+      version: '1.0.0',
+      change: 'activated',
+    });
+    expect(libraryChangeOf({ ...payload, change: 'replaced' })).toMatchObject({
+      change: 'replaced',
+    });
+    expect(libraryChangeOf(null)).toBeUndefined();
+    expect(libraryChangeOf('triage')).toBeUndefined();
+    expect(libraryChangeOf({ ...payload, change: 'saved' })).toBeUndefined();
+    expect(libraryChangeOf({ ...payload, workflowId: '' })).toBeUndefined();
+    expect(libraryChangeOf({ ...payload, version: 1 })).toBeUndefined();
+  });
+
+  it('knows the changes of the tab itself for a while, per version', () => {
+    let now = 1_000;
+    const own = new OwnChanges(() => now);
+    expect(own.has('triage', '1.0.0')).toBe(false);
+    own.mark('triage', '1.0.0');
+    expect(own.has('triage', '1.0.0')).toBe(true);
+    expect(own.has('triage', '1.1.0')).toBe(false);
+    expect(own.has('review', '1.0.0')).toBe(false);
+    now += OWN_CHANGE_MS - 1;
+    expect(own.has('triage', '1.0.0')).toBe(true);
+    now += 2;
+    expect(own.has('triage', '1.0.0')).toBe(false);
+  });
+
+  it('says a change concerns the editor when the workflow is the one under edit', () => {
+    const change = { workflowId: 'triage', version: '1.1.0', change: 'installed' } as const;
+    expect(elsewhereOf(change, { id: 'triage', version: '1.0.0' }, undefined)).toEqual({
+      ...change,
+      originRemoved: false,
+    });
+    expect(elsewhereOf(change, { id: 'review', version: '1.0.0' }, 'triage')).toBeUndefined();
+    // A new text that was never saved: the id the text names now.
+    expect(elsewhereOf(change, undefined, 'triage')?.workflowId).toBe('triage');
+    expect(elsewhereOf(change, undefined, 'other')).toBeUndefined();
+    expect(elsewhereOf(change, undefined, undefined)).toBeUndefined();
+  });
+
+  it('marks the removal of the very version that was opened', () => {
+    const removed = { workflowId: 'triage', version: '1.0.0', change: 'removed' } as const;
+    expect(elsewhereOf(removed, { id: 'triage', version: '1.0.0' }, undefined)?.originRemoved).toBe(
+      true,
+    );
+    expect(elsewhereOf(removed, { id: 'triage', version: '1.1.0' }, undefined)?.originRemoved).toBe(
+      false,
+    );
+    expect(elsewhereOf(removed, undefined, 'triage')?.originRemoved).toBe(false);
   });
 });

@@ -31,6 +31,16 @@ describe('the workflows block of the configuration', () => {
     });
   });
 
+  it('takes workflows.builtin.on_change (replace by default, keep) and refuses another mode (P10e)', () => {
+    expect(parseConfig('').workflows.builtin).toEqual({ on_change: 'replace' });
+    expect(DEFAULT_WORKFLOWS_SETTINGS.builtin).toEqual({ on_change: 'replace' });
+    expect(parseConfig('workflows:\n  builtin:\n    on_change: keep\n').workflows.builtin).toEqual({
+      on_change: 'keep',
+    });
+    expect(() => parseConfig('workflows:\n  builtin:\n    on_change: merge\n')).toThrow();
+    expect(() => parseConfig('workflows:\n  builtin:\n    other: 1\n')).toThrow();
+  });
+
   it('takes the simulate keys and refuses a bad limit or mode', () => {
     expect(parseConfig('').workflows.simulate).toEqual({ max_steps: 200, on_limit: 'truncate' });
     expect(

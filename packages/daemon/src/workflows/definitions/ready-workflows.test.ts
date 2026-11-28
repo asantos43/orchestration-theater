@@ -45,6 +45,39 @@ describe.each(FILES)('the ready workflow $id', ({ id, file, text }) => {
     expect(result.ok ? result.workflow.version : '').toBe('1.0.0');
   });
 
+  it('writes the comment as ${nodes.<node>.summary}, and the validator refuses body_from (P10e)', () => {
+    expect(text).not.toMatch(/^\s*[^#\n]*body_from:/m);
+    const parsed = parseWorkflowYaml(text);
+    if (!parsed.ok) throw new Error('does not parse');
+    const nodes = (parsed.value as { nodes: Record<string, { step: string; params?: object }> })
+      .nodes;
+    const comment = Object.values(nodes).find((node) => node.step === 'comment');
+    const playId = Object.entries(nodes).find(([, node]) => node.step === 'run_play')?.[0] ?? '';
+    expect(playId).not.toBe('');
+    expect(comment?.params).toMatchObject({ body: `\${nodes.${playId}.summary}` });
+    // The validator reads the reference: a node that is not there would be an interpolation_ref.
+    const result = validateWorkflowYaml(text);
+    expect(result.stage === 'definition' && result.errors).toEqual([]);
+  });
+
+  it('is refused when the comment goes back to body_from (it is not a parameter any more)', () => {
+    const parsed = parseWorkflowYaml(
+      text.replace(/body: '\$\{nodes\.\w+\.summary\}'/, 'body_from: work'),
+    );
+    if (!parsed.ok) throw new Error('does not parse');
+    const result = validateWorkflow(parsed.value);
+    expect(result.ok).toBe(false);
+  });
+
+  it('is refused when the reference of the comment names a node that is not there', () => {
+    const parsed = parseWorkflowYaml(
+      text.replace(/body: '\$\{nodes\.\w+\.summary\}'/, "body: '${nodes.nope.summary}'"),
+    );
+    if (!parsed.ok) throw new Error('does not parse');
+    const result = validateWorkflow(parsed.value);
+    expect(result.ok).toBe(false);
+  });
+
   it('is refused when its approval is taken out (the public write needs one)', () => {
     const parsed = parseWorkflowYaml(text);
     if (!parsed.ok) throw new Error('does not parse');
@@ -88,6 +121,23 @@ describe('installReadyWorkflows', () => {
       expect(record).toMatchObject({ workflowId: id, version: '1.0.0', source: 'builtin' });
       expect(record?.state).toBe('active');
     }
+  });
+
+  it('replaces a builtin of the same version whose content changed, keeping the state', async () => {
+    const library = libraryOf();
+    const old = parseWorkflowYaml(
+      GITHUB_ISSUES_YAML.replace(/body: '\$\{nodes\.work\.summary\}'/, "body: 'old text'"),
+    );
+    if (!old.ok) throw new Error('does not parse');
+    await library.install(old.value, { source: 'builtin' });
+    await installReadyWorkflows(library);
+    const versions = await library.list({ workflowId: 'github-issues' });
+    expect(versions.map((record) => [record.version, record.state])).toEqual([['1.0.0', 'active']]);
+    const fresh = libraryOf();
+    await installReadyWorkflows(fresh);
+    expect((await library.active('github-issues'))?.hash).toBe(
+      (await fresh.active('github-issues'))?.hash,
+    );
   });
 
   it('is idempotent: every start-up repeats it with no error and no second version', async () => {

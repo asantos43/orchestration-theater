@@ -66,7 +66,13 @@ describe('parseUiSettings', () => {
       sidebar: { finishedPlays: 'collapsed', finishedLimit: 20 },
       login: { browser: 'auto' },
       settingsTab: { limits: 'folded', roles: 'line', modelsAfterLogin: 'empty' },
-      workflowsTab: { validate: 'typing', validateDelayMs: 250, activate: 'confirm', indent: 2 },
+      workflowsTab: {
+        validate: 'typing',
+        validateDelayMs: 250,
+        activate: 'confirm',
+        indent: 2,
+        onLibraryChange: 'reload',
+      },
       quota: { show: 'remaining' },
       security: { banner: 'on' },
     });
@@ -341,17 +347,42 @@ describe('parseUiSettings', () => {
       validateDelayMs: 250,
       activate: 'confirm',
       indent: 2,
+      onLibraryChange: 'reload',
     });
     expect(
       parseUiSettings({
-        workflowsTab: { validate: 'save', validateDelayMs: 0, activate: 'direct', indent: 4 },
+        workflowsTab: {
+          validate: 'save',
+          validateDelayMs: 0,
+          activate: 'direct',
+          indent: 4,
+          onLibraryChange: 'notify',
+        },
       }).workflowsTab,
-    ).toEqual({ validate: 'save', validateDelayMs: 0, activate: 'direct', indent: 4 });
+    ).toEqual({
+      validate: 'save',
+      validateDelayMs: 0,
+      activate: 'direct',
+      indent: 4,
+      onLibraryChange: 'notify',
+    });
     expect(
       parseUiSettings({
-        workflowsTab: { validate: 'never', validateDelayMs: -1, activate: 3, indent: 99 },
+        workflowsTab: {
+          validate: 'never',
+          validateDelayMs: -1,
+          activate: 3,
+          indent: 99,
+          onLibraryChange: 'poll',
+        },
       }).workflowsTab,
-    ).toEqual({ validate: 'typing', validateDelayMs: 250, activate: 'confirm', indent: 2 });
+    ).toEqual({
+      validate: 'typing',
+      validateDelayMs: 250,
+      activate: 'confirm',
+      indent: 2,
+      onLibraryChange: 'reload',
+    });
   });
 
   it('reads ui.quota and falls back to remaining (N330, [proposta])', () => {

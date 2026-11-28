@@ -37,6 +37,8 @@ export interface Rig {
   readonly server: ApiServer;
   readonly store: InMemoryStore;
   readonly composed: ComposedWorkflows;
+  /** What the library recorded as situations (`workflow.library.changed`, P10e). */
+  readonly situations: RecordingSituations;
   readonly token: string;
   call(method: string, path: string, body?: unknown): Promise<{ status: number; json: any }>;
 }
@@ -55,7 +57,9 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
   const config = parseConfig(
     options.yaml === undefined ? 'workflows: {}\n' : `workflows:\n${options.yaml}`,
   );
+  const situations = new RecordingSituations();
   const composed = composeWorkflows({
+    situations,
     config: () => config.workflows,
     store,
     clock,
@@ -82,7 +86,7 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
     rejectionWindowMs: 10_000,
     now: () => 1_000_000,
     logger: createSilentLogger(),
-    situations: new RecordingSituations(),
+    situations,
     gate,
   });
   cleanups.push(async () => {
@@ -122,6 +126,7 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
     server,
     store,
     composed,
+    situations,
     token,
     async call(method, path, body) {
       const response = await fetch(`${server.url}${path}`, {

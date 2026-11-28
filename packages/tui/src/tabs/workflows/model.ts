@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { ApiRequestError } from '@otheater/client';
-import type { ApiWorkflowIssue, ApiWorkflowVersion } from '@otheater/protocol';
+import {
+  WORKFLOW_LIBRARY_CHANGES,
+  type ApiWorkflowIssue,
+  type ApiWorkflowVersion,
+  type WorkflowLibraryChange,
+} from '@otheater/protocol';
 import {
   compareVersions,
   PUBLIC_WRITES,
@@ -436,4 +441,85 @@ export function scrollTop(
  */
 export function scrollLeft(cursorCell: number, columns: number): number {
   return Math.max(0, cursorCell - Math.max(1, columns) + 1);
+}
+
+// ---- The library changed (P10e) ------------------------------------------------------------------
+
+/** What `workflow.library.changed` says: which version of which workflow, and what happened to it. */
+export interface LibraryChange {
+  readonly workflowId: string;
+  readonly version: string;
+  readonly change: WorkflowLibraryChange;
+}
+
+/** The payload of `workflow.library.changed` as the tab needs it; `undefined` for anything else. */
+export function libraryChangeOf(payload: unknown): LibraryChange | undefined {
+  if (typeof payload !== 'object' || payload === null) return undefined;
+  const { workflowId, version, change } = payload as Record<string, unknown>;
+  if (typeof workflowId !== 'string' || workflowId === '') return undefined;
+  if (typeof version !== 'string' || version === '') return undefined;
+  const known = WORKFLOW_LIBRARY_CHANGES.find((item) => item === change);
+  return known === undefined ? undefined : { workflowId, version, change: known };
+}
+
+/** How long (ms) the changes the tab itself made are told apart from the ones that came from elsewhere. */
+export const OWN_CHANGE_MS = 5_000;
+
+/**
+ * The versions the tab itself is changing (an activation, a save), so its own events do not look
+ * like a change from elsewhere. [proposta] A window of time per `id@version`, not a count: a save
+ * with activation emits two events and the order in which they reach the tab is not fixed.
+ */
+export class OwnChanges {
+  readonly #until = new Map<string, number>();
+  readonly #now: () => number;
+
+  constructor(now: () => number = Date.now) {
+    this.#now = now;
+  }
+
+  /** The tab is about to change (or has just changed) this version. */
+  mark(workflowId: string, version: string): void {
+    this.#until.set(`${workflowId}@${version}`, this.#now() + OWN_CHANGE_MS);
+  }
+
+  /** `true` while the change of this version is the tab's own. */
+  has(workflowId: string, version: string): boolean {
+    const key = `${workflowId}@${version}`;
+    const until = this.#until.get(key);
+    if (until === undefined) return false;
+    if (until < this.#now()) {
+      this.#until.delete(key);
+      return false;
+    }
+    return true;
+  }
+}
+
+/** What the open editor shows when the library changed under it (kept until it is saved or closed). */
+export interface Elsewhere {
+  readonly workflowId: string;
+  readonly version: string;
+  readonly change: WorkflowLibraryChange;
+  /** `true` when the version the text was opened from is the one that was removed. */
+  readonly originRemoved: boolean;
+}
+
+/**
+ * Whether a change of the library concerns the text under edit: the same workflow id (the id the
+ * editor was opened from, or the one the text names now). `undefined` when it does not.
+ */
+export function elsewhereOf(
+  change: LibraryChange,
+  origin: { readonly id: string; readonly version: string } | undefined,
+  textId: string | undefined,
+): Elsewhere | undefined {
+  const id = origin?.id ?? textId;
+  if (id === undefined || id !== change.workflowId) return undefined;
+  return {
+    workflowId: change.workflowId,
+    version: change.version,
+    change: change.change,
+    originRemoved: change.change === 'removed' && origin?.version === change.version,
+  };
 }

@@ -44,6 +44,14 @@ const CTRL_S = '\x13';
 const CTRL_G = '\x07';
 const BACKSPACE = '\x7f';
 
+async function waitFor(check: () => boolean, ms = 10_000): Promise<void> {
+  const until = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > until) throw new Error('timeout waiting for the condition');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 async function key(app: RenderedApp, sequence: string): Promise<string> {
   app.press(sequence);
   return app.settle();
@@ -194,6 +202,37 @@ describe('the tab Workflows, with a daemon', () => {
       await key(app, 'y');
       await app.waitForText('my-workflow has no active version now.');
       expect((await mine())[0]?.state).toBe('inactive');
+    } finally {
+      online.daemon.close();
+    }
+  });
+  it('shows an activation made through the API on its own, without R (P10e)', async () => {
+    const daemon = await startDaemon();
+    const online = await daemon.connector.connect();
+    if (online.kind !== 'online') throw new Error('the daemon is not online');
+    try {
+      const api = apiOf(online.daemon.stores.client);
+      const t = (key: string): string => key;
+      const first = newWorkflowYaml([], t);
+      await api.save(first);
+      await api.save(first.replace('version: 0.1.0', 'version: 0.2.0'));
+
+      const app = await renderApp({
+        connector: daemon.connector,
+        size: { columns: 260, rows: 60 },
+      });
+      await app.waitForText('SCENARIOS');
+      app.press(F7);
+      await app.waitForText(/my-workflow\s+0\.1\.0\s+active/);
+      expect(app.frame()).not.toMatch(/my-workflow\s+0\.2\.0\s+active/);
+
+      // Another client changes the library: the tab hears `workflow.library.changed` and reads again.
+      await api.activate('my-workflow', '0.2.0');
+      await app.waitForText(/my-workflow\s+0\.2\.0\s+active/);
+      expect(app.frame()).not.toMatch(/my-workflow\s+0\.1\.0\s+active/);
+
+      await api.deactivate('my-workflow', '0.2.0');
+      await waitFor(() => !/my-workflow\s+0\.2\.0\s+active/.test(app.frame()));
     } finally {
       online.daemon.close();
     }

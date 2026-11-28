@@ -17,6 +17,7 @@ import {
 import pino, { type Logger } from 'pino';
 import type { DaemonEventPayloads, DaemonEventType } from '@otheater/protocol';
 import { chooseLauncher, probeSandbox } from './compose.js';
+import { READY_WORKFLOWS } from './workflows/definitions/ready-workflows.js';
 import type { SituationCorrelation, SituationSink } from './situations.js';
 
 /**
@@ -47,6 +48,22 @@ export async function startNotices(): Promise<
         'api.started',
         'daemon.notice',
       ];
+}
+
+/**
+ * The `workflow.library.changed` of a first start-up (P10e): each ready workflow and then the
+ * built-in `play` is `installed` and, having no active version yet, `activated`. They come after
+ * `api.started` and before the last notice of `startNotices` (the execution that stays off).
+ */
+export function startLibraryEvents(): 'workflow.library.changed'[] {
+  const builtins = READY_WORKFLOWS.length + 1; // the ready workflows and the `play`
+  return Array.from({ length: builtins * 2 }, () => 'workflow.library.changed' as const);
+}
+
+/** `startNotices` with the `startLibraryEvents` in their place: everything a first start writes after `daemon.started`. */
+export async function startEvents(): Promise<string[]> {
+  const notices: string[] = await startNotices();
+  return [...notices.slice(0, -1), ...startLibraryEvents(), ...notices.slice(-1)];
 }
 
 /** A temporary data directory removed by `dispose()`. Never the real one. */

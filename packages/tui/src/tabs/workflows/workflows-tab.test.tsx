@@ -2,6 +2,7 @@
 import { ApiRequestError } from '@otheater/client';
 import type {
   ActivateWorkflowResult,
+  ApiEventEnvelope,
   ApiWorkflowVersion,
   ApiWorkflowVersionDetail,
 } from '@otheater/protocol';
@@ -13,7 +14,7 @@ import {
   renderApp,
   type RenderedApp,
 } from '../../ink.test-support.js';
-import { fakeOnline, seedStores } from '../../layout.test-support.js';
+import { fakeOnline, seedStores, type FakeOnline } from '../../layout.test-support.js';
 import type { UiSettings } from '../../settings.js';
 import type { WorkflowsApi } from './api.js';
 import { workflowIds } from './model.js';
@@ -189,9 +190,10 @@ function settingsOf(workflowsTab: Partial<UiSettings['workflowsTab']> = {}): UiS
 async function open(
   api: FakeWorkflowsApi,
   wait: string,
-  options: { locale?: string; settings?: UiSettings } = {},
+  options: { locale?: string; settings?: UiSettings; online?: { current?: FakeOnline } } = {},
 ): Promise<RenderedApp> {
   const online = fakeOnline();
+  if (options.online !== undefined) options.online.current = online;
   seedStores(online.stores);
   const app = await renderApp({
     connector: online.connector,
@@ -578,4 +580,183 @@ describe('the editor of the tab Workflows, in both languages', () => {
       ]);
     });
   }
+});
+
+// ---- The library changed (P10e) -----------------------------------------------------------------
+
+function onlineOf(held: { current?: FakeOnline }): FakeOnline {
+  if (held.current === undefined) throw new Error('the app was not opened');
+  return held.current;
+}
+
+let eventId = 6000;
+/** What the daemon would say on the stream: `workflow.library.changed`, put in the store of events. */
+function libraryChanged(
+  online: FakeOnline,
+  workflowId: string,
+  version: string,
+  change: 'installed' | 'activated' | 'deactivated' | 'removed',
+): void {
+  eventId += 1;
+  const events = online.stores.events.getState().events;
+  online.stores.events.setState({
+    events: [
+      ...events,
+      {
+        id: eventId,
+        type: 'workflow.library.changed',
+        payload: { workflowId, version, change, source: 'user', packageId: null },
+        timestamp: 1,
+      } as unknown as ApiEventEnvelope,
+    ],
+  } as never);
+}
+
+describe('the tab Workflows, when the library changes somewhere else (P10e)', () => {
+  it('reloads the list on its own with onLibraryChange: reload (the default)', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', { online: held });
+    expect(app.frame()).not.toContain('zeta');
+    api.seed(BASE.replace('id: triage', 'id: zeta'), 'active');
+    libraryChanged(onlineOf(held), 'zeta', '1.0.0', 'installed');
+    await app.waitForText('zeta');
+    // No message: the list just moved.
+    expect(app.frame()).not.toContain('The library changed');
+  });
+
+  it('only says so with onLibraryChange: notify, and the list stays until R', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', {
+      online: held,
+      settings: settingsOf({ onLibraryChange: 'notify' }),
+    });
+    const reads = api.calls.filter((c) => c === 'list').length;
+    api.seed(BASE.replace('id: triage', 'id: zeta'), 'active');
+    libraryChanged(onlineOf(held), 'zeta', '1.0.0', 'installed');
+    await app.waitForText('The library changed (zeta 1.0.0: saved). R reloads the list.');
+    expect(app.frame()).not.toMatch(/zeta\s+1\.0\.0\s+active/);
+    expect(api.calls.filter((c) => c === 'list')).toHaveLength(reads);
+    await key(app, 'r');
+    await app.waitForText(/zeta\s+1\.0\.0\s+active/);
+  });
+
+  it('does nothing with onLibraryChange: off', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', {
+      online: held,
+      settings: settingsOf({ onLibraryChange: 'off' }),
+    });
+    const reads = api.calls.filter((c) => c === 'list').length;
+    api.seed(BASE.replace('id: triage', 'id: zeta'), 'active');
+    libraryChanged(onlineOf(held), 'zeta', '1.0.0', 'installed');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await app.settle();
+    expect(app.frame()).not.toContain('zeta');
+    expect(app.frame()).not.toContain('The library changed');
+    expect(api.calls.filter((c) => c === 'list')).toHaveLength(reads);
+  });
+
+  it('does not take its own activation for a change from elsewhere', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', {
+      online: held,
+      settings: settingsOf({ onLibraryChange: 'notify' }),
+    });
+    await key(app, 'j');
+    await key(app, 'a');
+    await app.waitForText('Activate triage 1.1.0?');
+    await key(app, 'y');
+    await app.waitForText('triage 1.1.0 is now the active version.');
+    libraryChanged(onlineOf(held), 'triage', '1.1.0', 'activated');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await app.settle();
+    // The line of the activation is still the one on the screen: nothing replaced it.
+    expect(app.frame()).toContain('triage 1.1.0 is now the active version.');
+    expect(app.frame()).not.toContain('The library changed');
+  });
+
+  it('warns in the open editor, keeps the text as it is, and still reloads the list', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', { online: held });
+    await key(app, 'j');
+    await key(app, 'j');
+    await key(app, 'e');
+    await app.waitForText('triage 1.0.0');
+    await key(app, CTRL_END);
+    await key(app, '# mine');
+    await app.waitForText('modified');
+    const before = app.frame();
+    expect(before).toContain('# mine');
+    const reads = api.calls.filter((c) => c === 'list').length;
+
+    api.seed(BASE.replace('version: 1.0.0', 'version: 1.2.0'), 'inactive');
+    libraryChanged(onlineOf(held), 'triage', '1.2.0', 'installed');
+    await app.waitForText('Changed elsewhere while you edit: triage 1.2.0 saved.');
+    expect(app.frame()).toContain('Your text was not touched');
+    expect(app.frame()).toContain('# mine');
+    expect(app.frame()).toContain('modified');
+    await waitUntil(() => api.calls.filter((c) => c === 'list').length > reads);
+    // The text under edit is still there after the list was reloaded, and a key still types.
+    await key(app, '!');
+    expect(app.frame()).toContain('# mine!');
+  });
+
+  it('says the version that was opened is the one removed', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', { online: held });
+    await key(app, 'j');
+    await key(app, 'j');
+    await key(app, 'e');
+    await app.waitForText('triage 1.0.0');
+    libraryChanged(onlineOf(held), 'triage', '1.0.0', 'removed');
+    await app.waitForText('triage 1.0.0, the version you opened, was removed elsewhere.');
+  });
+
+  it('stays quiet in the editor about another workflow, and warns in the notify and off modes too', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', {
+      online: held,
+      settings: settingsOf({ onLibraryChange: 'off' }),
+    });
+    await key(app, 'j');
+    await key(app, 'j');
+    await key(app, 'e');
+    await app.waitForText('triage 1.0.0');
+    libraryChanged(onlineOf(held), 'review', '1.0.0', 'activated');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await key(app, '!');
+    expect(app.frame()).not.toContain('Changed elsewhere');
+    libraryChanged(onlineOf(held), 'triage', '1.1.0', 'activated');
+    await app.waitForText('Changed elsewhere while you edit: triage 1.1.0 activated.');
+  });
+
+  it('clears the warning once the text is saved', async () => {
+    const api = new FakeWorkflowsApi();
+    standard(api);
+    const held: { current?: FakeOnline } = {};
+    const app = await open(api, 'triage', { online: held });
+    await key(app, 'j');
+    await key(app, 'j');
+    await key(app, 'e');
+    await app.waitForText('triage 1.0.0');
+    libraryChanged(onlineOf(held), 'triage', '1.1.0', 'deactivated');
+    await app.waitForText('Changed elsewhere while you edit');
+    await key(app, CTRL_S);
+    await app.waitForText('Saved triage 1.0.0.');
+    await waitUntil(() => !app.frame().includes('Changed elsewhere'));
+  });
 });

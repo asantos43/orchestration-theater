@@ -103,6 +103,16 @@ describe('the notice events of P24', () => {
     expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
   });
 
+  it('daemon.notice: builtin_workflow_not_replaced is a kind (P10e, [proposta])', () => {
+    expect(DAEMON_NOTICE_KINDS).toContain('builtin_workflow_not_replaced');
+    const notice = {
+      kind: 'builtin_workflow_not_replaced',
+      subject: 'github-issues@1.0.0',
+      detail: 'workflows.builtin.on_change is keep',
+    };
+    expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
+  });
+
   it('daemon.notice: accepts every kind, with a null subject and detail', () => {
     for (const kind of DAEMON_NOTICE_KINDS) {
       const notice = { kind, subject: null, detail: null };

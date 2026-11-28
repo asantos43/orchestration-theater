@@ -17,13 +17,15 @@ export const READY_WORKFLOWS: readonly { readonly id: string; readonly yaml: str
 ];
 
 /**
- * Installs the ready workflows in the library. The same version with the same content is idempotent
- * (`WorkflowLibrary.install`), so every start-up repeats it. It throws `InvalidInput` for a text that
- * does not parse or validate: that is a defect of the build, and the tests catch it first.
- * Returns the ids it installed.
+ * Installs the ready workflows in the library (`WorkflowLibrary.installBuiltin`). The same version
+ * with the same content is idempotent, so every start-up repeats it; a build that brings another
+ * content under a version the library already has replaces it, keeping its state, unless a live run
+ * was born in it or `workflows.builtin.on_change` is `keep` (told, and the start-up goes on). It
+ * throws `InvalidInput` for a text that does not parse or validate: that is a defect of the build,
+ * and the tests catch it first. Returns the ids it went through.
  */
 export async function installReadyWorkflows(
-  library: Pick<WorkflowLibrary, 'install'>,
+  library: Pick<WorkflowLibrary, 'installBuiltin'>,
 ): Promise<string[]> {
   const installed: string[] = [];
   for (const { id, yaml } of READY_WORKFLOWS) {
@@ -33,7 +35,7 @@ export async function installReadyWorkflows(
         `The ready workflow ${id} is not valid YAML: ${parsed.errors.map((e) => e.message).join('; ')}`,
       );
     }
-    await library.install(parsed.value, { source: 'builtin' });
+    await library.installBuiltin(parsed.value);
     installed.push(id);
   }
   return installed;

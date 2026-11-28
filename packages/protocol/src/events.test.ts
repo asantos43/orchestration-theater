@@ -201,6 +201,7 @@ describe('daemon event registry', () => {
       'workflow.approval.resolved',
       'workflow.write.refused',
       'workflow.untrusted.truncated',
+      'workflow.library.changed',
       'workflow.package.installed',
       'workflow.package.removed',
       'workflow.package.signature_failed',

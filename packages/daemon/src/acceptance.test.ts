@@ -9,7 +9,7 @@ import { main } from './cli.js';
 import { parseConfig } from './config.js';
 import { startDaemon } from './daemon.js';
 import { createSilentLogger } from './logger.js';
-import { makeTempDataDir, NO_CLIENTS, startNotices } from './test-helpers.js';
+import { makeTempDataDir, NO_CLIENTS, startEvents } from './test-helpers.js';
 
 /**
  * The Phase 1 acceptance criterion that fits step 5 (architecture 5.21): the daemon starts over
@@ -58,7 +58,7 @@ describe('acceptance: the daemon over the real SQLite', () => {
       ]);
       expect(
         await allEvents(daemon.store).then((events) => events.map((event) => event.type)),
-      ).toEqual(['daemon.started', ...(await startNotices()), 'daemon.recovered']);
+      ).toEqual(['daemon.started', ...(await startEvents()), 'daemon.recovered']);
 
       // 2. a second daemon on the same data dir is refused by the instance lock
       const twin = await open().catch((error: unknown) => error);
@@ -163,7 +163,7 @@ describe('acceptance: the daemon over the real SQLite', () => {
           expect(types[0]).toBe('daemon.started');
           expect([...types].sort()).toEqual(
             [
-              ...(await startNotices()),
+              ...(await startEvents()),
               'daemon.notice',
               'daemon.recovered',
               'daemon.started',

@@ -261,16 +261,21 @@ describe('parseConfig', () => {
       validateDelayMs: 250,
       activate: 'confirm',
       indent: 2,
+      onLibraryChange: 'reload',
     });
     const other = parseConfig(
-      'ui:\n  workflowsTab:\n    validate: save\n    validateDelayMs: 0\n    activate: direct\n    indent: 4\n',
+      'ui:\n  workflowsTab:\n    validate: save\n    validateDelayMs: 0\n    activate: direct\n    indent: 4\n    onLibraryChange: notify\n',
     );
     expect(other.ui.workflowsTab).toEqual({
       validate: 'save',
       validateDelayMs: 0,
       activate: 'direct',
       indent: 4,
+      onLibraryChange: 'notify',
     });
+    expect(() => parseConfig('ui:\n  workflowsTab:\n    onLibraryChange: poll\n')).toThrow(
+      /ui\.workflowsTab\.onLibraryChange/,
+    );
     expect(() => parseConfig('ui:\n  workflowsTab:\n    validate: never\n')).toThrow(
       /ui\.workflowsTab\.validate/,
     );

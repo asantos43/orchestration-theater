@@ -132,6 +132,11 @@ const detail = z.string().min(1).max(512).nullable();
  *   but asking the migration of its open runs failed (`workflows.running_on_change: migrate_at_safe_point`;
  *   `subject`: the workflow and the version; `detail`: why). The activation stands, and the runs stay
  *   where they are (as with `pin`); `activate` again asks it again.
+ * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
+ *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
+ *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
+ *   `workflows.builtin.on_change: keep`, or a live run was born in that version). The old content
+ *   stays and the start-up goes on.
  */
 export const DAEMON_NOTICE_KINDS = [
   'vault_locked',
@@ -177,6 +182,7 @@ export const DAEMON_NOTICE_KINDS = [
   'issue_tracker_unavailable',
   'temporary_cleanup_failed',
   'workflow_migration_failed',
+  'builtin_workflow_not_replaced',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 

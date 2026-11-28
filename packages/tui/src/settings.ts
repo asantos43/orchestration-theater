@@ -237,17 +237,22 @@ export const WORKFLOWS_TAB_VALIDATE_MODES = ['typing', 'save'] as const;
 export type WorkflowsTabValidateMode = (typeof WORKFLOWS_TAB_VALIDATE_MODES)[number];
 export const WORKFLOWS_TAB_ACTIVATE_MODES = ['confirm', 'direct'] as const;
 export type WorkflowsTabActivateMode = (typeof WORKFLOWS_TAB_ACTIVATE_MODES)[number];
+export const WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES = ['reload', 'notify', 'off'] as const;
+export type WorkflowsTabOnLibraryChangeMode =
+  (typeof WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES)[number];
 
 /**
  * `ui.workflowsTab` [proposta] (P11 of Phase 11b): when the editor checks the text (`typing`, after
  * `validateDelayMs`, or `save`), whether activating asks first (`confirm` or `direct`) and how many
- * spaces Tab writes.
+ * spaces Tab writes. `onLibraryChange` (P10e) is what the tab does on `workflow.library.changed`:
+ * `reload` the list, `notify` only, or `off`.
  */
 export interface UiWorkflowsTabSettings {
   readonly validate: WorkflowsTabValidateMode;
   readonly validateDelayMs: number;
   readonly activate: WorkflowsTabActivateMode;
   readonly indent: number;
+  readonly onLibraryChange: WorkflowsTabOnLibraryChangeMode;
 }
 
 export const QUOTA_SHOW_MODES = ['remaining', 'used'] as const;
@@ -393,6 +398,7 @@ export const DEFAULT_WORKFLOWS_TAB: UiWorkflowsTabSettings = {
   validateDelayMs: 250,
   activate: 'confirm',
   indent: 2,
+  onLibraryChange: 'reload',
 };
 
 export const DEFAULT_QUOTA: UiQuotaSettings = { show: 'remaining' };
@@ -717,6 +723,11 @@ export function parseUiSettings(ui: unknown): UiSettings {
         DEFAULT_WORKFLOWS_TAB.activate,
       ),
       indent: integer(field(workflowsTab, 'indent'), 1, 8, DEFAULT_WORKFLOWS_TAB.indent),
+      onLibraryChange: oneOf(
+        field(workflowsTab, 'onLibraryChange'),
+        WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES,
+        DEFAULT_WORKFLOWS_TAB.onLibraryChange,
+      ),
     },
     quota: {
       show: oneOf(field(quota, 'show'), QUOTA_SHOW_MODES, DEFAULT_QUOTA.show),
