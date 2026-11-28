@@ -199,7 +199,7 @@ describe('the approval after the work (P10f-b)', () => {
         edges: string[];
       };
       const edges = definition.edges.map((edge) =>
-        edge.replace(/^(work|fix) -> ask when output\.held$/, '$1 -> push'),
+        edge.replace(/^(work|fix) -> ask when output\.held$/, '$1 -> push when output.held'),
       );
       const result = validateWorkflow({ ...definition, edges });
       expect(result.ok).toBe(false);
