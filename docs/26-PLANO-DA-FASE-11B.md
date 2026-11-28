@@ -173,8 +173,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `workflows.packages.trusted_keys` | lista vazia (chaves públicas SSH) | P9 | D5 |
 | `workflows.packages.unsigned` | `confirm`, `reject` | P9 | D5 |
 | `workflows.simulate.max_steps` | `200` | P10 | [proposta] |
-| `workflows.simulate.mode` | `dry`, `fake_agent` | P10f-c | [proposta] |
-| `workflows.simulate.approvals` | `approve_all`, `deny_all` | P10f-c | [proposta] |
+| `workflows.simulate.mode` | `dry`, `fake_agent` | P10f-c | dono, 2026-11-28 |
+| `workflows.simulate.approvals` | `approve_all`, `deny_all` | P10f-c | dono, 2026-11-28 |
 | `adapters.issue_tracker` | `same_as_code_host`, `github`, `none` | P7 | D4 |
 | `collab.notes.mode` | `play`, `deps`, `off` | P13 | N308 |
 | `collab.notes.max_per_actor` | `20` | P13 | N308 |
@@ -195,8 +195,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `collab.ask_director.max_per_demand` | `3` | P15 | N308 |
 | `ui.workflowsTab.onLibraryChange` | `reload`, `notify`, `off` | P10e | dono, 2026-11-28 |
 | `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos [proposta]) |
-| `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão [proposta]) |
-| `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos [proposta]) |
+| `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão: dono, 2026-11-28) |
+| `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos: dono, 2026-11-28) |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
