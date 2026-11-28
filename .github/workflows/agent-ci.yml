@@ -1,0 +1,215 @@
+name: Agent CI
+
+# The light CI of the coding agents (owner, 2026-11-28). An agent does not run vitest on its own
+# machine (memory: 3 agents with vitest was the limit); it pushes its branch, before any pull
+# request, and reads the result of this workflow. So up to 5 agents can run at once.
+# - Linux only, the affected tests only: no cross (macOS, Windows), no chaos, no dist.
+# - It runs on the push of a work branch that has no open PR. With a PR open the full CI (ci.yml)
+#   already covers the branch, so this one skips (job `gate`).
+# - It does not take the turn of the full CI: the rule "one PR runs the CI at a time" is about ci.yml,
+#   and its queue check ignores this workflow (.claude/ordens-do-dono.md).
+# The repository variables, all optional:
+# - OT_AGENT_CI [proposta]: `affected` (default: the tests the change reaches), `full` (the whole
+#   suite) or `off` (this workflow never runs);
+# - OT_AGENT_CI_SHARDS [proposta]: how many test jobs, from 1 to 10, default 2 (the affected list is
+#   short; the full CI uses 4 for the whole suite).
+# It reads OT_TEST_SHARD_MODE and OT_LINT_HEAP_MB as ci.yml does.
+
+on:
+  # Never a pull request, a dispatch or main: a PR is ci.yml's, and main runs ci.yml after each merge.
+  push:
+    branches-ignore: [main]
+    tags-ignore: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cheap job that decides whether the rest runs. It runs nothing else: no install, no build.
+  # It skips when OT_AGENT_CI=off, when the branch has an open PR, and when the push only touches
+  # documentation (the same rule as the job `changes` of ci.yml: everything under docs/ except
+  # docs/reference/, spikes/ and .claude/, a .md at the root, LICENSE). [proposta] A docs-only push
+  # just skips, with no light docs job: the agent runs `pnpm verify:docs` itself (it needs no vitest),
+  # and the full CI runs the job `docs` when the PR opens.
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # `decide` only runs when `pre` said run=true; it can then turn it into false (docs only).
+      run: ${{ steps.decide.outputs.run || steps.pre.outputs.run }}
+      test_mode: ${{ steps.decide.outputs.test_mode }}
+      base: ${{ steps.decide.outputs.base }}
+      native: ${{ steps.decide.outputs.native }}
+    steps:
+      # First the checks that need no history. A step that skips writes run=false and the rest
+      # of the job is skipped by its `if`.
+      - id: pre
+        env:
+          MODE: ${{ vars.OT_AGENT_CI || 'affected' }}
+          SHARDS: ${{ vars.OT_AGENT_CI_SHARDS || '2' }}
+          SHARD_MODE: ${{ vars.OT_TEST_SHARD_MODE || 'duration' }}
+          LINT_HEAP: ${{ vars.OT_LINT_HEAP_MB || '8192' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # A wrong value fails here with a message instead of passing as the default.
+          case "$MODE" in
+            affected | full | off) ;;
+            *) echo "::error::OT_AGENT_CI=$MODE: use affected, full or off"; exit 1 ;;
+          esac
+          case "$SHARDS" in
+            [1-9] | 10) ;;
+            *) echo "::error::OT_AGENT_CI_SHARDS=$SHARDS: use a number from 1 to 10"; exit 1 ;;
+          esac
+          case "$SHARD_MODE" in
+            duration | hash) ;;
+            *) echo "::error::OT_TEST_SHARD_MODE=$SHARD_MODE: use duration or hash"; exit 1 ;;
+          esac
+          if ! [[ "$LINT_HEAP" =~ ^[0-9]+$ ]] || [ "$LINT_HEAP" -lt 2048 ] || [ "$LINT_HEAP" -gt 14336 ]; then
+            echo "::error::OT_LINT_HEAP_MB=$LINT_HEAP: use a number of MB from 2048 to 14336"; exit 1
+          fi
+          if [ "$MODE" = off ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Agent CI skipped: OT_AGENT_CI=off" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # With an open PR (a draft too) the full CI covers the branch.
+          open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq 'length')
+          if [ "$open" != 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Agent CI skipped: $BRANCH has an open pull request (the full CI runs it)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      # The whole history, for the merge-base with main (the remote branches come with it).
+      - uses: actions/checkout@v4
+        if: ${{ steps.pre.outputs.run == 'true' }}
+        with:
+          fetch-depth: 0
+      - id: decide
+        if: ${{ steps.pre.outputs.run == 'true' }}
+        env:
+          MODE: ${{ vars.OT_AGENT_CI || 'affected' }}
+        run: |
+          base=$(git merge-base origin/main HEAD) || { echo "::error::no merge-base between main and HEAD"; exit 1; }
+          changed=$(git diff --name-only "$base" HEAD)
+          echo "base=$base"
+          echo "$changed"
+          if printf '%s\n' "$changed" | grep -vE '^docs/reference/' | grep -qvE '^(docs/|spikes/|\.claude/|[^/]+\.md$|LICENSE$|$)' \
+            || printf '%s\n' "$changed" | grep -qE '^docs/reference/'; then
+            code=true
+          else
+            code=false
+          fi
+          if [ "$code" = false ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Agent CI skipped: the push only touches documentation, spikes or .claude/" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The cargo checks of the launcher (fmt, clippy, test) only matter when native/ changes.
+          if printf '%s\n' "$changed" | grep -qE '^native/'; then native=true; else native=false; fi
+          if [ "$MODE" = full ]; then test_mode=full; else test_mode=affected; fi
+          echo "Agent CI runs: mode $MODE, base ${base:0:8}, native=$native" >> "$GITHUB_STEP_SUMMARY"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "test_mode=$test_mode" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+
+  # The static checks of the job `linux` of ci.yml: build, lint, prettier and `pnpm verify`, all
+  # of the repository. [proposta] It is here, though the agent already runs tsc and eslint/prettier on
+  # the files it touched, because the typed lint of the whole tree and `verify` (licenses, notices,
+  # credentials, deps) catch what a local run on a few files does not, and the job runs beside the
+  # tests, so it adds no time to the result (about 4 min on a runner, PR #333). The cargo checks
+  # of the launcher run only when native/ changes. No Windows or macOS here.
+  static:
+    needs: [gate]
+    if: ${{ needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `pnpm verify` reads the crates of native/ offline: the sources must be in the cache first.
+      - run: cargo fetch --locked
+        working-directory: native/job-launcher
+      # The same heap as the job `linux` of ci.yml (OT_LINT_HEAP_MB, 8192 by default).
+      - run: pnpm build && pnpm lint && pnpm format:check
+        env:
+          NODE_OPTIONS: --max-old-space-size=${{ vars.OT_LINT_HEAP_MB || '8192' }}
+      - run: pnpm verify
+      - run: cargo fmt --check
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/job-launcher
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/job-launcher
+      - run: cargo test --locked
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/job-launcher
+
+  # The tests, on linux only, in the shards of a matrix (OT_AGENT_CI_SHARDS, default 2). The base of
+  # the affected tests is the merge-base with main (the job `gate` computes it), not HEAD^1 as in a
+  # PR: a push has no merge commit, and the agent's branch may hold several commits. The checkout is
+  # whole (depth 0) so that the base commit is there. The rest is the job `linux-tests` of ci.yml.
+  tests:
+    needs: [gate]
+    if: ${{ needs.gate.outputs.run == 'true' }}
+    name: tests ${{ matrix.shard }}/${{ vars.OT_AGENT_CI_SHARDS || '2' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1..OT_AGENT_CI_SHARDS: the expressions have no range, so a table picks the list.
+        shard: ${{ fromJSON('[[],[1],[1,2],[1,2,3],[1,2,3,4],[1,2,3,4,5],[1,2,3,4,5,6],[1,2,3,4,5,6,7],[1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8,9],[1,2,3,4,5,6,7,8,9,10]]')[fromJSON(vars.OT_AGENT_CI_SHARDS || '2')] }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # Layer 3 (the sandbox, P4): bubblewrap confines the client, socat feeds its proxy and
+      # ripgrep finds the files to hide. The runner restricts user namespaces through AppArmor: the
+      # sysctl lifts the general restriction, and the second step unloads the profile that strips
+      # the capabilities of what runs inside bwrap. Both ONLY on the disposable runner, never on a
+      # developer machine. tmux is for the smoke test of the TUI (P20, N191).
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep tmux
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict || true
+      - run: pnpm install --frozen-lockfile
+      # The tests of the browser (P6, N95) drive a real Chromium over pages served by the test itself;
+      # this is the revision the pinned `playwright-core` expects.
+      - run: pnpm --filter @otheater/adapter-browser-playwright exec playwright-core install chromium
+      # The tests of tools/verify read the crates of native/ offline.
+      - run: cargo fetch --locked
+        working-directory: native/job-launcher
+      # The tests that run dist/ need the build.
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # OT_TEST_CI is `affected` (default) or `full`, from OT_AGENT_CI; the OT_REQUIRE_* variables
+      # are those of ci.yml (the tests fail, not skip, when the sandbox, tmux or the pty is missing).
+      - run: bash tools/ci/test-affected.sh "$BASE"
+        env:
+          BASE: ${{ needs.gate.outputs.base }}
+          NODE_OPTIONS: --max-old-space-size=6144
+          OT_TEST_CI: ${{ needs.gate.outputs.test_mode }}
+          OT_TEST_SHARD: ${{ matrix.shard }}/${{ vars.OT_AGENT_CI_SHARDS || '2' }}
+          OT_TEST_SHARD_MODE: ${{ vars.OT_TEST_SHARD_MODE || 'duration' }}
+          OT_REQUIRE_SANDBOX: '1'
+          OT_REQUIRE_TMUX: '1'
+          OT_REQUIRE_PTY: '1'
