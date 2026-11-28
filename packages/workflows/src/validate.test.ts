@@ -604,3 +604,61 @@ describe('validateWorkflow: the agent step (P10f-a, N337)', () => {
     expect(type?.publicWrites({})).toEqual([]);
   });
 });
+
+describe('run_play with delivery hold and push_play (P10f-b)', () => {
+  const held = (
+    params: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ): WorkflowDefinition => ({
+    id: 'held-flow',
+    version: '1.0.0',
+    engine: '>=1 <2',
+    inputs: { issue: { type: 'number' } },
+    nodes: {
+      work: { step: 'run_play', params: { from: 'issue', delivery: 'hold' } },
+      ask: { step: 'approval', params: { prompt: 'Push it?' } },
+      push: { step: 'push_play', params: { play: 'work', ...params } },
+      ...extra,
+    },
+    edges: [
+      'work -> ask when output.held',
+      'work -> done',
+      'ask -> push when output.approved',
+      'ask -> cancelled',
+      'push -> done',
+    ],
+  });
+
+  it('a run_play with hold writes nothing in public; with push (default) it is a push', () => {
+    const type = BUILTIN_STEP_TYPES.find((t) => t.id === 'run_play');
+    expect(type?.publicWrites({ delivery: 'hold' })).toEqual([]);
+    expect(type?.publicWrites({ delivery: 'push' })).toEqual(['push']);
+    expect(type?.publicWrites({})).toEqual(['push']);
+  });
+
+  it('push_play is a push and needs the approval before it', () => {
+    const type = BUILTIN_STEP_TYPES.find((t) => t.id === 'push_play');
+    expect(type?.publicWrites({})).toEqual(['push']);
+    expect(type?.safePoint).toBe(false);
+    expect(codes(held({}))).toEqual([]);
+    expect(codes(held({ target: 'pr_branch', number: 3 }))).toEqual([]);
+    const bare = held({});
+    bare.edges = ['work -> push when output.held', 'work -> done', 'push -> done'];
+    delete (bare.nodes as Record<string, unknown>).ask;
+    expect(codes(bare)).toEqual(['approval_missing']);
+  });
+
+  it('refuses an unknown target, a play that is not a node id and a stray parameter', () => {
+    expect(codes(held({ target: 'main' }))).toEqual(['params']);
+    expect(codes(held({ play: 'Not A Node' }))).toEqual(['params']);
+    expect(codes(held({ extra: true }))).toEqual(['params']);
+  });
+
+  it('run_play refuses an unknown delivery or base', () => {
+    const def = held({});
+    def.nodes.work = { step: 'run_play', params: { from: 'issue', delivery: 'later' } };
+    expect(codes(def)).toEqual(['params']);
+    def.nodes.work = { step: 'run_play', params: { from: 'issue', base: 'other' } };
+    expect(codes(def)).toEqual(['params']);
+  });
+});

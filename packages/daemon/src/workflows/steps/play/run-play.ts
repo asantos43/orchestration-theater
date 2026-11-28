@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash } from 'node:crypto';
+import type { DeliverySettings } from '@otheater/core';
 import { buildDaemonEvent, type WorkflowPlayCancelOutcome } from '@otheater/protocol';
 import { durationMs } from '@otheater/workflows';
 import { situationText } from '../../../situations.js';
@@ -26,6 +27,10 @@ import type { StepContext, StepResult, StepRunner } from '../types.js';
  * - The play delivers by itself (push and PR, by `delivery.mode`), so the node counts as a `push`
  *   (spec of `run_play`): the definition needs an `approval` before it, and the step checks
  *   `workflows.security.require_approval` again (`guardPublicWrite`).
+ * - `delivery: hold` (P10f-b, docs/24 section 11): the play does its work and stops before the push.
+ *   The node is then not a `push` (a `push_play` node after the approval is), the output has
+ *   `held: true` and the summary says where the work is and what changed; nothing leaves the
+ *   machine. `base: pr` makes the play work on top of the head of the pull request (`ci-fix`).
  * - A play opened from an issue records it (`port.link`, the blackboard key `origin`), and its
  *   delivery ends the text of the PR with `Fixes #N`.
  * - What the play left (state, branch, PR, a summary) is also written in the blackboard of the run
@@ -51,6 +56,13 @@ export interface PlayRunOutcome {
   readonly pullRequest: { readonly number: number; readonly url: string } | null;
   /** A short text of how it ended (the last reason of the machine, the branch, the PR). */
   readonly summary: string;
+  /** P10f-b: the play stopped before the push; where the work is and what changed. */
+  readonly held?: {
+    readonly head: string;
+    readonly base: string;
+    /** The diff stat as text; empty when `workflows.codehost.held_summary` is `none`. */
+    readonly changes: string;
+  };
 }
 
 /**
@@ -65,6 +77,8 @@ export interface PlayRunPort {
     readonly playId: string;
     readonly scenarioId: string;
     readonly need: string;
+    /** P10f-b: stop before the push and/or work on top of the branch of a pull request. */
+    readonly delivery?: DeliverySettings;
   }): Promise<PlayRunOpen>;
   /** `undefined` while the play has not reached a final state. */
   outcome(playId: string): Promise<PlayRunOutcome | undefined>;
@@ -116,8 +130,12 @@ export function createRunPlayStep(port: PlayRunPort): StepRunner {
       const host = codeHostOf(ctx);
       if (!host.ok) return host.result;
       const { deps } = host;
-      const refused = await guardPublicWrite(ctx, deps.security, 'push');
-      if (refused !== undefined) return refused;
+      // a held play pushes nothing: the `push_play` node after the approval is the push (P10f-b)
+      const holds = ctx.params.delivery === 'hold';
+      if (!holds) {
+        const refused = await guardPublicWrite(ctx, deps.security, 'push');
+        if (refused !== undefined) return refused;
+      }
 
       const playId = playIdOfVisit(ctx.key);
       try {
@@ -128,7 +146,14 @@ export function createRunPlayStep(port: PlayRunPort): StepRunner {
           }
           const built = await needOf(ctx, deps, from);
           if ('failure' in built) return built.failure;
-          const opened = await port.open({ playId, scenarioId: ctx.scenarioId, need: built.need });
+          const delivery = await deliveryOf(ctx, deps, holds);
+          if (delivery !== undefined && 'failure' in delivery) return delivery.failure;
+          const opened = await port.open({
+            playId,
+            scenarioId: ctx.scenarioId,
+            need: built.need,
+            ...(delivery === undefined ? {} : { delivery: delivery.settings }),
+          });
           if (!opened.ok) {
             return {
               kind: 'failed',
@@ -194,14 +219,45 @@ export function createRunPlayStep(port: PlayRunPort): StepRunner {
   };
 }
 
+/**
+ * The delivery settings the play opens with, or `undefined` for a play that delivers as always.
+ * `base: pr` reads the pull request now and pins the play to its branch and head (P10f-b): a head
+ * that moves later is found by the `push_play` step, which refuses to push on top of it.
+ */
+async function deliveryOf(
+  ctx: StepContext,
+  deps: CodeHostStepDeps,
+  hold: boolean,
+): Promise<{ readonly settings: DeliverySettings } | { readonly failure: StepResult } | undefined> {
+  if (ctx.params.base !== 'pr') return hold ? { settings: { hold } } : undefined;
+  const number = numberOf(ctx, 'pr');
+  if (number === undefined) {
+    return { failure: { kind: 'failed', reason: 'run_play_base_needs_pr' } };
+  }
+  const repo = await deps.repoOf(ctx.scenarioId);
+  const pr = await deps.codeHost.fetchPullRequest({ repo, number });
+  if (pr.state !== 'open') {
+    return {
+      failure: {
+        kind: 'failed',
+        reason: 'pr_not_open',
+        detail: `the pull request #${String(number)} is ${pr.state}`,
+      },
+    };
+  }
+  return { settings: { hold, base: { branch: pr.headBranch, sha: pr.headSha } } };
+}
+
 async function finish(
   ctx: StepContext,
   playId: string,
   outcome: PlayRunOutcome,
 ): Promise<StepResult> {
+  const held = outcome.held;
   const result = {
     playId,
     state: outcome.state,
+    held: held !== undefined,
     branch: outcome.branch,
     prNumber: outcome.pullRequest?.number ?? 0,
     prUrl: outcome.pullRequest?.url ?? '',
@@ -217,7 +273,8 @@ async function finish(
     kind: 'done',
     output: {
       ended: outcome.state === 'DONE' ? 'done' : 'cancelled',
-      delivered: outcome.state === 'DONE',
+      held: held !== undefined,
+      delivered: outcome.state === 'DONE' && held === undefined,
       branch: result.branch,
       pr_number: result.prNumber,
       pr_url: result.prUrl,

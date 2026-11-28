@@ -34,6 +34,18 @@ describe('workflows.security and workflows.codehost', () => {
       untrustedText: 'mark',
       untrustedMaxChars: 5_000,
       commentMarker: 'off',
+      prBranchMaxAttempts: 3,
+      heldSummary: 'stat',
+    });
+  });
+
+  it('reads the cap of pushes to a pull request and the summary of a held delivery (P10f-b)', () => {
+    const config = parseConfig(
+      'workflows:\n  codehost:\n    pr_branch_max_attempts: 5\n    held_summary: none\n',
+    );
+    expect(workflowSecuritySettings(config.workflows)).toMatchObject({
+      prBranchMaxAttempts: 5,
+      heldSummary: 'none',
     });
   });
 
@@ -54,6 +66,12 @@ describe('workflows.security and workflows.codehost', () => {
     );
     expect(() => parseConfig('workflows:\n  codehost:\n    comment_marker: maybe\n')).toThrow(
       /comment_marker/,
+    );
+    expect(() => parseConfig('workflows:\n  codehost:\n    held_summary: diff\n')).toThrow(
+      /held_summary/,
+    );
+    expect(() => parseConfig('workflows:\n  codehost:\n    pr_branch_max_attempts: 0\n')).toThrow(
+      /pr_branch_max_attempts/,
     );
     expect(() => parseConfig('workflows:\n  security:\n    nothing: 1\n')).toThrow(/nothing/);
   });

@@ -10,6 +10,7 @@ import {
   DEFAULT_REMOTE,
   NotFound,
   supportsHistory,
+  supportsPushTo,
   type AdapterImplements,
   type BranchTarget,
   type CiLog,
@@ -22,6 +23,7 @@ import {
   type OpenPullRequestOptions,
   type PullRequest,
   type PullRequestDetails,
+  type PushToTarget,
   type Vcs,
 } from '@otheater/core';
 
@@ -313,6 +315,18 @@ export class AutoCodeHost implements CodeHost {
 
   pushRef(target: BranchTarget): Promise<string> {
     return this.#pick(target.repo, target.remote).then((host) => host.pushRef(target));
+  }
+
+  /** `CodeHostPushTo` (P10f-b): forwarded to the host that was picked, when it has the capability. */
+  pushRefTo(target: PushToTarget): Promise<string> {
+    return this.#pick(target.repo, target.remote).then((host) => {
+      if (!supportsPushTo(host)) {
+        throw new AdapterUnavailable(
+          `The code host ${host.id} cannot push a branch onto a branch of another name`,
+        );
+      }
+      return host.pushRefTo(target);
+    });
   }
 
   remoteRef(target: BranchTarget): Promise<string | undefined> {

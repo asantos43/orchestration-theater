@@ -24,3 +24,82 @@ export const WorkflowPlayCancelledPayloadSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_PLAY_CANCEL_OUTCOMES),
   detail: z.string().max(500).optional(),
 });
+
+/**
+ * `delivery.held` (plan of Phase 11b, P10f-b): a play whose `run_play` node asked for the delivery
+ * `hold` finished its work and stopped before the push. The branch stays on this machine
+ * (`branch`, at `head`, on top of `base`), and nothing left it. A later `push_play` node pushes
+ * it, after the approval of the Producer. [proposta] The name and the fields.
+ */
+export const DeliveryHeldPayloadSchema = z.strictObject({
+  playId: z.string().min(1),
+  scenarioId: z.string().min(1),
+  /** The integration branch of the play (local). */
+  branch: z.string().min(1),
+  /** The branch the work is for: the base of the project, or the branch of the pull request. */
+  base: z.string().min(1),
+  /** The commit the branch had when it was held. */
+  head: z.string().min(1),
+});
+
+/**
+ * Where a `push_play` node sends the held branch: `pr` pushes it and opens a pull request,
+ * `pr_branch` pushes it on the branch of a pull request that already exists (never forced).
+ */
+export const WORKFLOW_PUSH_TARGETS = ['pr', 'pr_branch'] as const;
+export type WorkflowPushTarget = (typeof WORKFLOW_PUSH_TARGETS)[number];
+
+/**
+ * `workflow.push.completed` (P10f-b): a `push_play` node put the held work on the remote. For
+ * `pr`, `pr` is the pull request it opened; for `pr_branch`, the one whose branch got the push.
+ * The run is in the envelope (`playId` is the run's id there; the play is `play` here).
+ */
+export const WorkflowPushCompletedPayloadSchema = z.strictObject({
+  runId: z.string().min(1),
+  node: z.string().min(1),
+  target: z.enum(WORKFLOW_PUSH_TARGETS),
+  play: z.string().min(1),
+  /** The branch that was pushed (on the remote). */
+  branch: z.string().min(1),
+  /** The commit that is on the remote now. */
+  sha: z.string().min(1),
+  pr: z.int().positive(),
+  /** For `pr_branch`: which push to this pull request this was (the cap of `pr_branch_max_attempts`). */
+  attempt: z.int().positive().optional(),
+});
+
+/** Why a `push_play` node did not push (the run fails with the same reason). */
+export const WORKFLOW_PUSH_REFUSALS = [
+  /** The play did not stop before a push: there is nothing held. */
+  'nothing_held',
+  /** `pr_branch`: the pull request is not open any more. */
+  'pr_not_open',
+  /** `pr_branch`: the branch of the pull request is not the one the play worked on, or it moved. */
+  'pr_moved',
+  /**
+   * `pr_branch`: the branch of that name on the remote of the checkout is not at the head of the
+   * pull request (it comes from a fork, or the remote has no such branch), so a push would create or
+   * move another branch.
+   */
+  'pr_head_elsewhere',
+  /** `pr_branch`: the pull request already got `workflows.codehost.pr_branch_max_attempts` pushes. */
+  'attempts_exhausted',
+  /** `pr_branch`: the code host cannot push to a branch of another name. */
+  'push_unsupported',
+] as const;
+export type WorkflowPushRefusal = (typeof WORKFLOW_PUSH_REFUSALS)[number];
+
+/**
+ * `workflow.push.refused` (P10f-b): a `push_play` node refused to push, and nothing left the
+ * machine. It is a situation of the engine, not an error of the code host (`workflow.write.refused`
+ * is the one for a missing approval).
+ */
+export const WorkflowPushRefusedPayloadSchema = z.strictObject({
+  runId: z.string().min(1),
+  node: z.string().min(1),
+  target: z.enum(WORKFLOW_PUSH_TARGETS),
+  play: z.string().min(1),
+  reason: z.enum(WORKFLOW_PUSH_REFUSALS),
+  pr: z.int().positive().optional(),
+  detail: z.string().max(500).optional(),
+});

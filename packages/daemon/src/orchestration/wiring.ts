@@ -29,7 +29,7 @@ import { DirectorSessions } from './director.js';
 import { createDaemonHandoff, type LateHandoff } from './handoff-wiring.js';
 import type { OrchestrationHandlers } from './handlers.js';
 import type { PlayOpening } from './open-play.js';
-import { OrchestrationEffects } from './play-effects.js';
+import { OrchestrationEffects, type PlayDeliveries } from './play-effects.js';
 import { ChatPresence } from './presence.js';
 import { RoleSelection } from './role-selection.js';
 
@@ -77,6 +77,8 @@ export interface Orchestration {
   readonly selection: RoleSelection;
   /** What the `agent` step of the workflows runs the roles with (P10f-a). */
   readonly agents: AgentRunPort;
+  /** What the `push_play` step delivers a held play with (P10f-b). */
+  readonly deliveries: PlayDeliveries;
   /** The Director sessions of the scenarios (P21b: the removal of a profile moves them). */
   readonly directors: DirectorSessions;
   /**
@@ -312,7 +314,14 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     adapters: execution.pool,
     config,
   });
-  const opening: PlayOpening = { store, runner, workspace, config, disk: composition.disk };
+  const opening: PlayOpening = {
+    store,
+    runner,
+    workspace,
+    blackboard: store.blackboard,
+    config,
+    disk: composition.disk,
+  };
   const ideas = new IdeaQueueService({
     store,
     vcs: composition.vcs,
@@ -380,6 +389,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     opening,
     selection,
     agents,
+    deliveries: effects,
     quiesce: () =>
       (quiet ??= (async () => {
         handlers.board.abortAll('The daemon is stopping.');

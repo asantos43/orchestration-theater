@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { integrationBranch, type JsonObject, type JsonValue } from '@otheater/core';
+import {
+  integrationBranch,
+  type HeldDelivery,
+  type JsonObject,
+  type JsonValue,
+} from '@otheater/core';
 import type { SimulatedAnswer, WorkflowSimulateApprovals } from '@otheater/protocol';
 import { BUILTIN_STEP_TYPES, outputOfStep, type StepTypeSpec } from '@otheater/workflows';
 import { APPROVE_LABEL, DENY_LABEL, type AskApproval } from '../../browser/approval.js';
@@ -8,6 +13,8 @@ import { outputOf, sampleOf, type SimulatedOutputs, type SimulatedSource } from 
 import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from '../steps/index.js';
 import type { CodeHostStepDeps } from '../steps/codehost/deps.js';
 import { AGENT_STEP } from '../steps/agent/agent.js';
+import type { PlayDeliveries } from '../../orchestration/play-effects.js';
+import { createPushPlayStep } from '../steps/play/push-play.js';
 import { createRunPlayStep, type PlayRunPort } from '../steps/play/run-play.js';
 import type {
   StepContext,
@@ -24,7 +31,7 @@ import type { SimulationRecorder } from './recorder.js';
  * The step types of a simulated run (P10f-c; [proposta]). The real code runs wherever it can run
  * with no outside world: `branch`, `notify`, `approval` (over a policy in place of the Producer),
  * `call_tool` (over a tool caller that only writes the call down), the five code host steps (over
- * the simulated code host) and `run_play` (over a play that ends at once). What would need an
+ * the simulated code host) and `run_play` and `push_play` (over a play that ends at once, and holds the push when it is asked to). What would need an
  * Executor, the stages of the play and any step type that has no code here, is made by the fake
  * agent: the output of its typed spec, or, for the step types of the play, the output of a play
  * where everything goes well. `wait_event` is answered as if the event had come.
@@ -166,18 +173,45 @@ export function createSimulatedTools(recorder: SimulationRecorder): ToolCaller {
   };
 }
 
-/** The play the simulated `run_play` opens: it opens and ends at once, as `DONE` with a pull request. */
-export function createSimulatedPlayPort(
+/**
+ * The play the simulated `run_play` opens: it opens and ends at once, as `DONE` with a pull request.
+ * With `delivery: hold` (P10f-b) it stops before the push: it writes down only the play, and the
+ * `push_play` step that follows the approval is what pushes (over `deliveries`, the same host).
+ */
+export function createSimulatedPlays(
   recorder: SimulationRecorder,
   hosts: SimulatedHosts,
-): PlayRunPort {
+): { readonly port: PlayRunPort; readonly deliveries: PlayDeliveries } {
   const ended = new Map<string, Awaited<ReturnType<PlayRunPort['outcome']>>>();
-  return {
+  const held = new Map<string, HeldDelivery>();
+  const port: PlayRunPort = {
     exists: (playId) => Promise.resolve(ended.has(playId)),
-    async open({ playId, need }) {
+    async open({ playId, need, delivery }) {
       recorder.effect('play', playId, { need: need.slice(0, 300) });
-      // What the play would do on its way out, through the simulated host, which writes it down.
       const branch = integrationBranch(playId);
+      if (delivery?.hold === true) {
+        const base = delivery.base?.branch ?? 'main';
+        const work: HeldDelivery = {
+          branch,
+          head: '3'.repeat(40),
+          base,
+          ...(delivery.base === undefined ? {} : { baseSha: delivery.base.sha }),
+          demandIds: [],
+          partial: false,
+          criticWaived: false,
+          changes: ' simulated.txt | 1 +',
+        };
+        held.set(playId, work);
+        ended.set(playId, {
+          state: 'DONE',
+          branch,
+          pullRequest: null,
+          summary: `Play ${playId} ended DONE and stopped before the push: nothing was pushed. The work is on the local branch ${branch}, for ${base}. Changes: ${work.changes}`,
+          held: { head: work.head, base, changes: work.changes },
+        });
+        return { ok: true };
+      }
+      // What the play would do on its way out, through the simulated host, which writes it down.
       await hosts.codeHost.pushRef({ repo: SIMULATED_REPO, branch });
       const pr = await hosts.codeHost.openPullRequest({
         repo: SIMULATED_REPO,
@@ -198,6 +232,49 @@ export function createSimulatedPlayPort(
     link: () => Promise.resolve(),
     cancel: (playId) => Promise.resolve(ended.has(playId) ? 'already_final' : 'not_found'),
   };
+  const deliveries: PlayDeliveries = {
+    heldOf: (playId) => {
+      const found = held.get(playId);
+      return Promise.resolve(found === undefined ? undefined : { held: found });
+    },
+    async deliverHeld(playId) {
+      const work = held.get(playId);
+      if (work === undefined) return { kind: 'nothing_held' };
+      const pushedSha = await hosts.codeHost.pushRef({ repo: SIMULATED_REPO, branch: work.branch });
+      const pr = await hosts.codeHost.openPullRequest({
+        repo: SIMULATED_REPO,
+        head: work.branch,
+        base: work.base,
+        title: `Simulated play ${playId}`,
+        body: '',
+      });
+      return {
+        kind: 'delivered',
+        mode: 'pr',
+        decision: {
+          mode: 'pr',
+          requestedMode: 'pr',
+          requestedBy: 'producer',
+          downgraded: false,
+        },
+        branch: work.branch,
+        base: work.base,
+        pushedSha,
+        pullRequest: { number: pr.number, url: pr.url },
+      };
+    },
+    async pushHeldTo(playId, remoteBranch) {
+      const work = held.get(playId);
+      if (work === undefined) return { kind: 'nothing_held' };
+      const sha = await hosts.codeHost.pushRefTo({
+        repo: SIMULATED_REPO,
+        branch: work.branch,
+        remoteBranch,
+      });
+      return { kind: 'pushed', branch: remoteBranch, sha };
+    },
+  };
+  return { port, deliveries };
 }
 
 /** Questions to the Producer, answered at once by the policy; the node is the one the step in flight is. */
@@ -260,8 +337,11 @@ export function createSimulationKit(options: SimulationKitOptions): SimulationKi
       },
     });
   }
-  const playRunner = createRunPlayStep(createSimulatedPlayPort(recorder, hosts));
+  const plays = createSimulatedPlays(recorder, hosts);
+  const playRunner = createRunPlayStep(plays.port);
   real.set(playRunner.type, { runner: playRunner, source: 'step' });
+  const pushRunner = createPushPlayStep(plays.deliveries);
+  real.set(pushRunner.type, { runner: pushRunner, source: 'step' });
 
   let started = 0;
   let limitAt: string | null = null;

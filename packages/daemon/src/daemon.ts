@@ -1115,8 +1115,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           opening: orchestration.opening,
           store,
           codeHost: composition.codeHost,
+          deliveries: orchestration.deliveries,
         }),
       );
+      // P10f-b: `push_play` pushes what a held play left (late-bound port).
+      workflows.deliveries.bind(orchestration.deliveries);
     }
     // P10f-a: the `agent` step runs the roles through the same orchestration (late-bound port).
     workflows?.agents.bind(orchestration.agents);

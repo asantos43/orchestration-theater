@@ -26,6 +26,11 @@ import { workflowSecuritySettings } from './security-config.js';
 import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
 import {
+  createLatePlayDeliveries,
+  createPushPlayStep,
+  type LatePlayDeliveries,
+} from './steps/play/push-play.js';
+import {
   createLatePlayRunPort,
   createRunPlayStep,
   type LatePlayRunPort,
@@ -100,6 +105,8 @@ export interface ComposedWorkflows {
   readonly pluginEffects: PluginEffectRegistry;
   /** The door of `run_play` to the plays of the orchestration; the daemon binds it (P12). */
   readonly plays: LatePlayRunPort;
+  /** The door of `push_play` to the plays held before the push; the daemon binds it (P10f-b). */
+  readonly deliveries: LatePlayDeliveries;
   /** The door of the `agent` step to the sessions of the roles; the daemon binds it (P10f-a). */
   readonly agents: LateAgentRunPort;
   /** The installer of packages (P9); absent when `input.packageEnv` is. */
@@ -172,6 +179,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     return scenario.folder;
   };
   const plays = createLatePlayRunPort();
+  const deliveries = createLatePlayDeliveries();
   const agents = createLateAgentRunPort();
   const pluginEffects = new PluginEffectRegistry();
   registerWorkflowEffects(pluginEffects, store);
@@ -188,6 +196,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       ...GENERIC_STEP_RUNNERS,
       ...CODE_HOST_STEP_RUNNERS,
       createRunPlayStep(plays.port),
+      createPushPlayStep(deliveries.deliveries),
       createAgentStep(agents.port),
     ],
     tools: createPluginToolCaller(input.aggregator),
@@ -256,6 +265,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     triggers,
     pluginEffects,
     plays,
+    deliveries,
     agents,
     packages,
     validateOptions,

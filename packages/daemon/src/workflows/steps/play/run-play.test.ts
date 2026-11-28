@@ -13,7 +13,7 @@ import type { WorkflowRuntime } from '../../runtime.js';
 import { DEFAULT_WORKFLOW_SECURITY, type WorkflowSecuritySettings } from '../../security-config.js';
 import { CODE_HOST_STEP_RUNNERS, type CodeHostStepDeps } from '../codehost/index.js';
 import { GENERIC_STEP_RUNNERS } from '../index.js';
-import { deliveredOutcome, FakePlayRunPort } from './play.test-support.js';
+import { deliveredOutcome, FakePlayRunPort, heldOutcome } from './play.test-support.js';
 import { createLatePlayRunPort, createRunPlayStep, playIdOfVisit, runPlayKey } from './run-play.js';
 
 const REPO = '/repo';
@@ -381,6 +381,97 @@ describe('run_play: the bridge to the play of today', () => {
     expect(rig.port.opened[0]?.need).toContain('Please look.');
     expect(rig.port.opened[1]?.need).toContain('boom at line 3');
     expect(rig.port.opened[1]?.need).toContain('<untrusted-text');
+  });
+});
+
+describe('run_play: delivery hold and base pr (P10f-b)', () => {
+  /** run_play with the params, and nothing else: with `hold` it writes nothing in public. */
+  function heldFlow(params: Record<string, unknown>): Definition {
+    return define({ work: { step: 'run_play', params: { from: 'issue', ...params } } }, [
+      'work -> done',
+    ]);
+  }
+
+  it('hold: no approval before it, the play opens with hold and ends held, not delivered', async () => {
+    const rig = makeRig();
+    rig.port.autoFinish = heldOutcome();
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    // validator and runtime both let a node that writes nothing in public run with no approval
+    expect(
+      await startRun(rig, runtime, heldFlow({ delivery: 'hold' }), { issue: issue.number }),
+    ).toBe(true);
+    await runtime.idle();
+    expect(rig.port.opened).toHaveLength(1);
+    expect(rig.port.opened[0]?.delivery).toEqual({ hold: true });
+    expect(await finished(rig.world, 'work')).toMatchObject({ outcome: 'done' });
+    const saved = await rig.world.store.blackboard.get('run-1', runPlayKey('work'));
+    expect(saved?.value).toMatchObject({ state: 'DONE', held: true, prNumber: 0, prUrl: '' });
+  });
+
+  it('hold: the output says held, and delivered is false', async () => {
+    const rig = makeRig();
+    rig.port.autoFinish = heldOutcome();
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    const flow = define(
+      {
+        work: { step: 'run_play', params: { from: 'issue', delivery: 'hold' } },
+        seen: { step: 'notify', params: { message: 'held' } },
+      },
+      ['work -> seen when output.held', 'work -> done', 'seen -> done'],
+    );
+    expect(await startRun(rig, runtime, flow, { issue: issue.number })).toBe(true);
+    await runtime.idle();
+    expect(await finished(rig.world, 'seen')).toMatchObject({ outcome: 'done' });
+  });
+
+  it('without hold the node is still a push: the validator wants an approval before it', async () => {
+    const rig = makeRig();
+    const runtime = runtimeOf(rig);
+    expect(await startRun(rig, runtime, heldFlow({ delivery: 'push' }), { issue: 1 })).toBe(false);
+    expect(rig.port.opened).toHaveLength(0);
+  });
+
+  it('base pr: the play is pinned to the branch and the head of the pull request', async () => {
+    const rig = makeRig();
+    rig.port.autoFinish = heldOutcome({
+      held: { head: 'b'.repeat(40), base: 'fix-it', changes: '' },
+    });
+    rig.host.seedRemote(REPO, 'main');
+    const head = rig.host.seedRemote(REPO, 'fix-it');
+    const pr = await rig.host.openPullRequest({
+      repo: REPO,
+      head: 'fix-it',
+      base: 'main',
+      title: 'Fix it',
+      body: '',
+    });
+    const runtime = runtimeOf(rig);
+    expect(
+      await startRun(rig, runtime, heldFlow({ from: 'pr', delivery: 'hold', base: 'pr' }), {
+        pr: pr.number,
+      }),
+    ).toBe(true);
+    await runtime.idle();
+    expect(rig.port.opened[0]?.delivery).toEqual({
+      hold: true,
+      base: { branch: 'fix-it', sha: head },
+    });
+  });
+
+  it('base pr with no pull request number fails and opens nothing', async () => {
+    const rig = makeRig();
+    const issue = rig.tracker.seedIssue({ title: 'T' });
+    const runtime = runtimeOf(rig);
+    expect(
+      await startRun(rig, runtime, heldFlow({ delivery: 'hold', base: 'pr' }), {
+        issue: issue.number,
+      }),
+    ).toBe(true);
+    await runtime.idle();
+    expect(rig.port.opened).toHaveLength(0);
+    expect(await finished(rig.world, 'work')).toMatchObject({ outcome: 'failed' });
   });
 });
 

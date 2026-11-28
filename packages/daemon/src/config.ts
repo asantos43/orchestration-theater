@@ -155,6 +155,7 @@ import {
 import {
   REQUIRE_APPROVAL_NONE,
   WORKFLOW_COMMENT_MARKER_MODES,
+  WORKFLOW_HELD_SUMMARY_MODES,
   WORKFLOW_UNTRUSTED_TEXT_MODES,
 } from './workflows/security-config.js';
 import { DEFAULT_FAULT_PLAN_FILE, FAULT_INJECT_MODES } from './chaos/faults.js';
@@ -2424,11 +2425,16 @@ export const DaemonConfigSchema = z
         /**
          * The code host steps (Phase 11b, P8; [proposta]). `comment_marker`: `on` (default) ends the
          * body of a comment with a hidden marker holding the idempotency key, so a restart can find
-         * the comment and not post it twice; `off` posts the body as it is.
+         * the comment and not post it twice; `off` posts the body as it is. `pr_branch_max_attempts`
+         * (P10f-b; default 3): the fixes a `push_play` with `target: pr_branch` may push to one pull
+         * request. `held_summary` (P10f-b): `stat` (default) adds the diff stat to a delivery held
+         * before the push; `none` does not.
          */
         codehost: z
           .strictObject({
             comment_marker: z.enum(WORKFLOW_COMMENT_MARKER_MODES).default('on'),
+            pr_branch_max_attempts: z.int().min(1).max(20).default(3),
+            held_summary: z.enum(WORKFLOW_HELD_SUMMARY_MODES).default('stat'),
           })
           .prefault({}),
       })

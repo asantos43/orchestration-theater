@@ -465,6 +465,79 @@ describe('Workspace.deliver', () => {
   );
 
   it(
+    'hold: stops before the push, says where the work is and writes delivery.held once (P10f-b)',
+    async () => {
+      const held = await rig.workspace.deliver({
+        ...delivery,
+        repo: rig.repo,
+        hold: { stat: true },
+      });
+      if (held.kind !== 'held') throw new Error(held.kind);
+      expect(held).toMatchObject({ branch, base: 'main', head });
+      expect(held.changes).toContain('d1.txt');
+      expect(rig.host.callCount('pushRef')).toBe(0);
+      expect(rig.host.callCount('openPullRequest')).toBe(0);
+      expect(await rig.host.remoteRef({ repo: rig.repo, branch })).toBeUndefined();
+
+      const again = await rig.workspace.deliver({
+        ...delivery,
+        repo: rig.repo,
+        hold: { stat: false },
+      });
+      expect(again).toMatchObject({ kind: 'held', head, changes: '' });
+      const events = await eventsOf(rig, 'delivery.held');
+      expect(events).toHaveLength(1);
+      expect(events[0]?.payload).toEqual({
+        playId: PLAY,
+        scenarioId: SCENARIO,
+        branch,
+        base: 'main',
+        head,
+      });
+      expect(await eventsOf(rig, 'delivery.completed')).toHaveLength(0);
+
+      // what was held is delivered by a later call without `hold`
+      const delivered = await rig.workspace.deliver({ ...delivery, repo: rig.repo });
+      expect(delivered).toMatchObject({ kind: 'delivered', pushedSha: head });
+    },
+    T,
+  );
+
+  it(
+    'pushToBranch: pushes the branch of the play to another name once, and never forces (P10f-b)',
+    async () => {
+      const pushed = await rig.workspace.pushToBranch({
+        repo: rig.repo,
+        playId: PLAY,
+        remoteBranch: 'fix-it',
+      });
+      expect(pushed).toEqual({ kind: 'pushed', branch: 'fix-it', sha: head });
+      expect(await rig.host.remoteRef({ repo: rig.repo, branch: 'fix-it' })).toBe(head);
+
+      const again = await rig.workspace.pushToBranch({
+        repo: rig.repo,
+        playId: PLAY,
+        remoteBranch: 'fix-it',
+      });
+      expect(again).toEqual(pushed);
+      expect(rig.host.callCount('pushRefTo')).toBe(1);
+    },
+    T,
+  );
+
+  it(
+    'pushToBranch: a remote branch that is not an ancestor is a Conflict, nothing forced (P10f-b)',
+    async () => {
+      const other = rig.host.seedRemote(rig.repo, 'moved');
+      await expect(
+        rig.workspace.pushToBranch({ repo: rig.repo, playId: PLAY, remoteBranch: 'moved' }),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(await rig.host.remoteRef({ repo: rig.repo, branch: 'moved' })).toBe(other);
+    },
+    T,
+  );
+
+  it(
     'records the mode and who asked for it in the PR, and says when it was downgraded',
     async () => {
       const result = await rig.workspace.deliver({

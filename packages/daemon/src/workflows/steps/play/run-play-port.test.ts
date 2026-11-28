@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 import { join } from 'node:path';
-import { integrationBranch, type NewPlay } from '@otheater/core';
+import { DELIVERY_KEY, integrationBranch, type HeldDelivery, type NewPlay } from '@otheater/core';
 import { FakeClock, FakeCodeHost, InMemoryStore } from '@otheater/core/testing';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../../config.js';
 import type { PlayOpening } from '../../../orchestration/open-play.js';
 import { createPlayRunPort } from './run-play-port.js';
+import { heldWork } from './play.test-support.js';
 
 const REPO = join('work', 'repo');
 
@@ -18,7 +19,9 @@ interface Rig {
   readonly opening: PlayOpening;
 }
 
-async function makeRig(options: { repository?: boolean } = {}): Promise<Rig> {
+async function makeRig(
+  options: { repository?: boolean; held?: ReadonlyMap<string, HeldDelivery> } = {},
+): Promise<Rig> {
   const clock = new FakeClock();
   const store = new InMemoryStore({ clock });
   const host = new FakeCodeHost({ clock });
@@ -56,6 +59,7 @@ async function makeRig(options: { repository?: boolean } = {}): Promise<Rig> {
     workspace: {
       createPlayBase: () => Promise.resolve('branch'),
     },
+    blackboard: store.blackboard,
     config: parseConfig(''),
   };
   return {
@@ -63,7 +67,17 @@ async function makeRig(options: { repository?: boolean } = {}): Promise<Rig> {
     host,
     sent,
     opening,
-    port: createPlayRunPort({ opening, store, codeHost: host }),
+    port: createPlayRunPort({
+      opening,
+      store,
+      codeHost: host,
+      deliveries: {
+        heldOf: (playId) => {
+          const held = options.held?.get(playId);
+          return Promise.resolve(held === undefined ? undefined : { held });
+        },
+      },
+    }),
   };
 }
 
@@ -149,5 +163,48 @@ describe('the adapter of run_play over the orchestration', () => {
     const outcome = await rig.port.outcome('play-0000000c');
     expect(outcome).toMatchObject({ state: 'CANCELLED', branch: '', pullRequest: null });
     expect(outcome?.summary).toContain('Last reason: the Critic said no');
+  });
+
+  it('open writes the delivery settings of the play on its blackboard before it starts (P10f-b)', async () => {
+    const rig = await makeRig();
+    const delivery = { hold: true, base: { branch: 'fix-it', sha: 'c'.repeat(40) } };
+    expect(
+      await rig.port.open({ playId: 'play-0000000d', scenarioId: 's1', need: 'n', delivery }),
+    ).toEqual({ ok: true });
+    const saved = await rig.store.blackboard.get('play-0000000d', DELIVERY_KEY);
+    expect(saved?.value).toEqual(delivery);
+    expect(rig.sent).toEqual([{ playId: 'play-0000000d', event: { type: 'START' } }]);
+  });
+
+  it('a play with no delivery settings writes nothing on the blackboard', async () => {
+    const rig = await makeRig();
+    await rig.port.open({ playId: 'play-0000000e', scenarioId: 's1', need: 'n' });
+    expect(await rig.store.blackboard.get('play-0000000e', DELIVERY_KEY)).toBeUndefined();
+  });
+
+  it('a play that ended DONE and stopped before the push answers held, with no pull request', async () => {
+    const held = new Map([
+      ['play-0000000f', heldWork({ branch: 'play/x', changes: ' a.txt | 1 +' })],
+    ]);
+    const rig = await makeRig({ held });
+    await rig.port.open({ playId: 'play-0000000f', scenarioId: 's1', need: 'n' });
+    await rig.store.plays.update('play-0000000f', { state: 'DONE', finishedAt: 1 });
+    const outcome = await rig.port.outcome('play-0000000f');
+    expect(outcome).toMatchObject({
+      state: 'DONE',
+      branch: 'play/x',
+      pullRequest: null,
+      held: { head: 'a'.repeat(40), base: 'main', changes: ' a.txt | 1 +' },
+    });
+    expect(outcome?.summary).toContain('stopped before the push');
+    expect(outcome?.summary).toContain('a.txt');
+  });
+
+  it('a held play that was cancelled is not held: nothing to push', async () => {
+    const held = new Map([['play-00000010', heldWork()]]);
+    const rig = await makeRig({ held });
+    await rig.port.open({ playId: 'play-00000010', scenarioId: 's1', need: 'n' });
+    await rig.store.plays.update('play-00000010', { state: 'CANCELLED', finishedAt: 1 });
+    expect((await rig.port.outcome('play-00000010'))?.held).toBeUndefined();
   });
 });

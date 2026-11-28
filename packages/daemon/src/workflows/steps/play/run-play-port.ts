@@ -2,6 +2,7 @@
 import { integrationBranch, ORIGIN_KEY, type CodeHost, type Store } from '@otheater/core';
 import { isFinalPlayState } from '@otheater/protocol';
 import { openPlayFromNeed, type PlayOpening } from '../../../orchestration/open-play.js';
+import type { PlayDeliveries } from '../../../orchestration/play-effects.js';
 import type { PlayRunOutcome, PlayRunPort } from './run-play.js';
 
 /**
@@ -13,6 +14,8 @@ export interface RunPlayPortDeps {
   readonly opening: PlayOpening;
   readonly store: Pick<Store, 'plays' | 'scenarioRepos' | 'blackboard'>;
   readonly codeHost: Pick<CodeHost, 'findPullRequest' | 'remoteRef'>;
+  /** P10f-b: where a play that stopped before the push left its work. Absent: no play holds. */
+  readonly deliveries?: Pick<PlayDeliveries, 'heldOf'> | undefined;
 }
 
 export function createPlayRunPort(deps: RunPlayPortDeps): PlayRunPort {
@@ -20,8 +23,8 @@ export function createPlayRunPort(deps: RunPlayPortDeps): PlayRunPort {
     async exists(playId) {
       return (await deps.store.plays.get(playId)) !== undefined;
     },
-    async open({ playId, scenarioId, need }) {
-      const opened = await openPlayFromNeed(deps.opening, scenarioId, need, playId);
+    async open({ playId, scenarioId, need, delivery }) {
+      const opened = await openPlayFromNeed(deps.opening, scenarioId, need, playId, delivery);
       return opened.ok ? { ok: true } : { ok: false, code: opened.code, message: opened.message };
     },
     async link(playId, origin) {
@@ -45,6 +48,22 @@ export function createPlayRunPort(deps: RunPlayPortDeps): PlayRunPort {
       const play = await deps.store.plays.get(playId);
       if (play === undefined || !isFinalPlayState(play.state)) return undefined;
       const state = play.state === 'DONE' ? 'DONE' : 'CANCELLED';
+      const held = state === 'DONE' ? await deps.deliveries?.heldOf(playId) : undefined;
+      if (held !== undefined) {
+        const { branch, head, base, changes } = held.held;
+        const parts = [
+          `Play ${playId} ended DONE and stopped before the push: nothing was pushed.`,
+          `The work is on the local branch ${branch} (${head.slice(0, 12)}), for ${base}.`,
+        ];
+        if (changes !== '') parts.push(`Changes: ${changes}`);
+        return {
+          state,
+          branch,
+          pullRequest: null,
+          summary: parts.join(' '),
+          held: { head, base, changes },
+        };
+      }
       const repo = (await deps.store.scenarioRepos.list(play.scenarioId))[0];
       const head = integrationBranch(playId);
       let branch = '';
