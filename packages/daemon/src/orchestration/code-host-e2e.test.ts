@@ -84,6 +84,32 @@ describeWithLauncher('adapters.code_host in the daemon (N289)', { timeout: 120_0
     });
   });
 
+  it('fake: a play that came from an issue ends the text of its pull request with "Fixes #N" (P10d)', async () => {
+    await withPlayDaemon({ codeHostMode: 'fake' }, async (harness) => {
+      const host = harness.daemon.codeHost as LocalCodeHost;
+      const scenarioId = await harness.openChat();
+      await harness.producer.send(scenarioId, '#ot-play write alpha and beta');
+      const found = await waitFor(
+        'the play to exist',
+        async () => (await harness.plays(scenarioId))[0],
+      );
+      // what `run_play` records when the play was opened from an issue
+      await harness.daemon.store.blackboard.put({
+        playId: found.id,
+        key: 'origin',
+        value: { issue: 7 },
+        author: 'daemon',
+      });
+      await waitFor(
+        'DONE',
+        async () => (await harness.daemon.store.plays.get(found.id))?.state === 'DONE',
+      );
+      const repo = (await harness.daemon.store.scenarioRepos.list(scenarioId))[0];
+      const pull = await host.fetchPullRequest({ repo: repo?.path ?? '', number: 1 });
+      expect(pull.body.trimEnd()).toContain('\n\nFixes #7');
+    });
+  });
+
   it('none: the play delivers without a pull request, with a warning and a daemon.notice', async () => {
     await withPlayDaemon({ codeHostMode: 'none' }, async (harness) => {
       const playId = await play(harness);

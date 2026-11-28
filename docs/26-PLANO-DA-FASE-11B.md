@@ -606,6 +606,48 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - as escolhas [proposta] deste bloco foram aceitas ("Todas acima"): a sintaxe `${nodes...}` e `$${`, o gancho `onCancel` com o `PlayRunPort.cancel` e o evento `workflow.play.cancelled`, e a troca do `body_from` dos workflows prontos pela interpolação (num passo seguinte);
   - o que foi feito aqui vai à main agora, como passo parcial.
 
+**Como ficou (P10d)** (2026-11-28, [V] com os testes locais; branch `worktree-agent-a39def5d7147d3ae9`, ainda sem PR; as escolhas marcadas [proposta] esperam o dono):
+
+- **Feito, na opção A do dono:**
+  - **Um redutor por estágio.** `daemon/src/pipeline/stages/` tem um arquivo por estado (`planning.ts`, `deciding.ts`...), mais `kit.ts`, `global.ts` (CANCEL, PAUSE, RESUME) e `index.ts` (`STAGES`). Cada estágio é `{ state, handlers }`; um ramo é `{ guard?, target?, reenter?, actions? }` e uma ação é `patch`, `emit` ou `record`. `pipeline/reducer.ts` tem `initialPlay`, `canPlay` e `reducePlay(snapshot, evento)`, que é puro: devolve o próximo snapshot, os efeitos e as decisões.
+  - **O `playMachine` (XState) saiu** (`pipeline/machine.ts` apagado). O `xstate` continua dependência, porque o motor genérico o usa.
+  - **O driver da peça é o `PlayRunner` de sempre, sobre os redutores.** `send(playId, evento)`, os handlers, a API, os comandos de barra, a pausa (efeitos retidos), os prazos, o outbox transacional e a tabela `plays` (`flowId: 'play'`, `PlayState` em maiúsculas) seguem iguais. A transação grava as decisões, o `plays.update` e o `play.transitioned`; depois arma os prazos e despacha os efeitos (ao menos uma vez).
+  - **As cinco transições** que a máquina tinha e a definição não: viraram arestas do `play.yaml` e saídas novas dos tipos de passo (`step-types.ts`), sem subir a versão (continua 2.0.0): `plan -> awaiting_producer` (`submit_failed`), `review_script -> integrate` (`kept_all`), `critique -> plan` (`restart_plan`), `decide -> plan` (`decision: plan`) e `deliver -> script` (`outcome: base_moved`). `MACHINE_ONLY` do `play-definition.test.ts` ficou vazio e o `play-yaml.ts` é igual ao arquivo.
+  - **Um `Model` novo** (`pipeline/model-fixture.ts`) sobre `reducePlay`, e a suíte da máquina passou a rodar nele (tabela abaixo).
+  - **Snapshots antigos:** uma peça gravada pela máquina XState continua. O formato é o mesmo (`status`, `value`, `context`); as chaves que o XState punha (`historyValue`, `children`) são ignoradas na leitura e somem no próximo salvamento. `pipeline/runner-xstate-snapshot.test.ts` (10 testes) usa snapshots **reais** gerados pela máquina no commit `f7b33a50` (`pipeline/fixtures/xstate-v2-snapshots.json`): NEED, EXECUTING, AWAITING_PRODUCER pausada, DECIDING e DONE continuam; `resume` e `resumeAll` seguem iguais. Uma 1.x segue pelo caminho de `legacySnapshot` (rejeitar ou cancelar).
+  - **`Fixes #N`:** uma peça aberta pelo `run_play` a partir de uma issue grava a origem no blackboard (chave `origin`, `{ issue }`; porta `PlayRunPort.link`, idempotente). A entrega termina o texto do PR com `Fixes #N` (`buildDeliveryArtifacts`, `fixesIssue`). Sem origem, o texto é o de antes.
+- **Equivalência com a máquina [V]:** antes de apagá-la, um teste diferencial rodou a máquina e os redutores lado a lado sobre eventos sorteados (65.314 passos, mesmos estados, mesmos contextos, mesmos efeitos e mesmas decisões); ele está no commit `f7b33a50` e saiu junto com a máquina, porque não há mais com o que comparar.
+- **Tabela de correspondência (caso antigo -> caso novo).** Os casos **mantêm o nome e o que conferem**; o alvo mudou, de `playMachine` para os redutores, pelo `Model` novo:
+
+| Caso antigo (máquina XState) | Caso novo (redutores) |
+| --- | --- |
+| `machine.test.ts`, "the states of the play" (14) | o mesmo arquivo e os mesmos 14 casos, sobre `Model` |
+| "the limits overrides" (1) | o mesmo caso |
+| "the Critic" (4) | os mesmos 4 casos |
+| "the critical exceptions" (1) | o mesmo caso |
+| "the classification of a critique (judgment point 1)" (5) | os mesmos 5 casos, mais o `classifyCritique` puro do `stages/deciding.ts` |
+| "pause and resume of the play (N176)" (5) | os mesmos 5 casos |
+| `flow-machine.test.ts`, "a flow of the configuration in the play (P12)" (8) | os mesmos 8 casos |
+| `runner.test.ts` (49), `runner-legacy.test.ts` (3), `delivery-ask.test.ts`, `merge-conflicts.test.ts`, `menu.test.ts`, `judgment.test.ts`, `flows.test.ts` | sem mudança nenhuma: rodam sobre o `PlayRunner` |
+| `reducer-diff.test.ts` (o teste diferencial, do passo anterior) | substituído por `runner-xstate-snapshot.test.ts` (10) e pela prova do commit `f7b33a50` |
+| os e2e da peça (`orchestration/*-e2e.test.ts`) | sem mudança nenhuma no que conferem |
+| `play-definition.test.ts`, `machineTargets` lido da máquina | lido de `STAGES` e dos ramos (`Branch`); `MACHINE_ONLY = []` |
+
+- **Caos [V]:** os arquivos do caos da Fase 11 (I1 a I8, `chaos/*.chaos.test.ts`) rodaram nas 6 fatias (`tools/ci/chaos-shard.sh i/6`, depois de `pnpm build`), todas com saída 0 (2026-11-28: 35, 35, 35, 35, 34 e 32 testes passaram no lote fatiado de cada fatia, com 11 a 14 pulados pelo `ChaosSlicer`, que é o que pertence às outras fatias).
+- **O que NÃO foi feito, e por quê:**
+  - **A peça não roda pelas etapas bloqueantes do `WorkflowRuntime`.** O `play.yaml` é o descritor que o daemon confere contra os redutores na subida (`assertPlayFlowLinked`, `playDefinitionProblems`) e nos testes, e não dirige a execução. Os motivos [V] de eu não ter ligado `createPlayStepRunners(host)`: (1) os limites da definição contam visitas por aresta, e a máquina tem contadores por demanda (um laço que o runtime contaria diferente; é o ponto de maior risco do núcleo mais testado); (2) o tipo de passo bloqueante do runtime não casa com um executor guiado por eventos (`JUDGED`, `DEMAND_APPROVED`...), e a ponte pediria reescrever o `PlayEffects` inteiro. Isto é um **desvio da opção A** ("o driver da peça sobre o runtime") e vai ao dono como pergunta (1) abaixo.
+  - **O caos da `play` 2.0 pelo runtime e o complemento do I3 e do I6:** não se aplicam enquanto a peça não roda pelo runtime. O I1 a I8 da Fase 11 (`chaos/*.chaos.test.ts`) já rodam sobre a peça real pelo `PlayRunner`, que agora é o dos redutores. A parte da N295 sobre a peça (`play-2.1.yaml` sob `kill -9`) segue só com o `PlayStageHost` falso (`play-migration.test.ts`).
+  - **Os desvios do docs/24 (seção 11) que pedem novo comportamento da peça** (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR): não entraram. Cada um muda a entrega (`workspace.deliver`) e o contexto da peça, e um deles (só o Crítico) pede uma peça que começa em `CRITIQUING` sobre um diff que ela não produziu. Sem o runtime dirigindo a peça, não vi forma segura de fazê-los neste passo.
+  - **O `simulate` com o `fake-agent`** e **a triagem pelo Diretor no `github-issues`:** não foram feitos. O `simulate` de hoje é o passeio seco (`workflows/simulate.ts`, cortado em `workflows.simulate.max_steps` e `on_limit`); trocá-lo por uma execução com o `fake-agent` pede montar o motor inteiro com fakes por chamada. A triagem usa o `ask_director` (P15), que hoje é uma ferramenta do Ator e não um tipo de passo; um tipo de passo novo (`triage`) mexe nas `.yaml`, em `ready-yaml.ts` e no catálogo de tipos. Ficam para o **P10e** (proposta).
+  - Nenhuma situação nova foi só ao log, e nenhum padrão novo foi criado: não há evento nem chave de configuração novos neste passo.
+- **[proposta] Perguntas ao dono:**
+  1. **A peça pelo runtime ou em camadas?** Manter a peça em camadas (redutores, o runner e o `play.yaml` conferido), como ficou, ou abrir um P10e que leve a peça ao runtime e troque a contagem dos limites por visita?
+  2. **Sem subir a versão da `play` 2.0.0**, apesar das saídas novas (todas aditivas, as arestas de antes continuam). Aceitar, ou subir para 2.1.0 (a fixture `play-2.1.yaml` já usa esse número para outra coisa)?
+  3. **Os nomes e o sentido das saídas novas** (`submit_failed`, `kept_all`, `restart_plan`, `decision: plan`, `outcome: base_moved`).
+  4. **Manter o nome dos arquivos de teste da máquina** (`machine.test.ts`, `flow-machine.test.ts`), agora sobre redutores, ou renomear?
+  5. **A chave `origin` do blackboard** para o `Fixes #N` (e não uma coluna nova em `plays`): aceitar.
+  6. **O P10e** para os desvios do docs/24, o `simulate` com o `fake-agent` e a triagem pelo Diretor.
+
 ### P11. Editor do YAML na TUI
 
 **Arquivos:** `tui/src/` (uma tela nova de workflows e o editor), os catálogos `en` e `pt-BR`.

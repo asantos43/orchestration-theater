@@ -83,6 +83,16 @@ describe('the adapter of run_play over the orchestration', () => {
     expect(await rig.port.outcome('play-abcd1234')).toBeUndefined();
   });
 
+  it('link writes the issue the play resolves in its blackboard once, and a repeat changes nothing', async () => {
+    const rig = await makeRig();
+    await rig.port.open({ playId: 'play-abcd1234', scenarioId: 's1', need: 'Fix the issue.' });
+    await rig.port.link('play-abcd1234', { issue: 5 });
+    await rig.port.link('play-abcd1234', { issue: 5 });
+    const saved = await rig.store.blackboard.get('play-abcd1234', 'origin');
+    expect(saved?.value).toEqual({ issue: 5 });
+    expect(saved?.version).toBe(1);
+  });
+
   it('passes the refusals of the orchestration on, with their code', async () => {
     const rig = await makeRig({ repository: false });
     expect(

@@ -116,7 +116,7 @@ A ajuda completa, com todas as opções, sai de `ot help flow`.
 
 - **Ligar pela CLI e pela API** passou a existir no P10b (seção 7). Falta a tela da TUI (P11).
 - **A triagem pelo Diretor** do `github-issues` (docs/24, seção 11, item 2): o `ask_director` existe (P15), mas a definição pronta não o usa; a decisão de corrigir ou pedir informação fica com o Produtor, na aprovação. **[proposta]**
-- **PR com `Fixes #N`:** quem monta o texto do PR é a entrega da peça, que ainda não sabe da issue.
-- **`ci-fix` na mesma branch** e **`pr-review` só com o Crítico:** pedem a troca da máquina e um modo de a peça parar antes do push (P10c).
-- **Uma aprovação depois do trabalho** pede um modo de a peça parar antes do push: fica para quando a peça rodar pela definição.
+- **PR com `Fixes #N`:** existe desde o P10d. O `run_play` aberto a partir de uma issue grava a origem no blackboard da peça (chave `origin`), e a entrega termina o texto do PR com `Fixes #N`. Uma peça aberta de outro jeito não leva a linha **[V]**.
+- **`ci-fix` na mesma branch** e **`pr-review` só com o Crítico:** pedem um modo de a peça parar antes do push e uma peça só com o Crítico. A troca da máquina (P10d) foi feita em camadas, sem a peça pelo runtime, e isso não entrou; fica para um passo próprio (proposta, docs/26).
+- **Uma aprovação depois do trabalho** pede um modo de a peça parar antes do push: segue pendente (docs/26, P10d).
 - **As saídas de um nó nos nós seguintes** já existem (P10c): `${nodes.work.summary}` num parâmetro de texto. Os workflows prontos seguem com o `body_from`, que continua valendo; trocar pelos `${...}` é opcional.
