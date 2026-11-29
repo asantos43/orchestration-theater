@@ -23,16 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            shell: bash
-            run: bash spikes/no-session/ci/linux.sh
-          - os: windows-latest
-            shell: pwsh
-            run: ./spikes/no-session/ci/windows.ps1
-          - os: macos-latest
-            shell: bash
-            run: bash spikes/no-session/ci/macos.sh
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -46,9 +37,20 @@ jobs:
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - name: Probe with no login
-        shell: ${{ matrix.shell }}
-        run: ${{ matrix.run }}
+      - name: Probe with no login (ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash spikes/no-session/ci/linux.sh
+        timeout-minutes: 12
+      - name: Probe with no login (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./spikes/no-session/ci/windows.ps1
+        timeout-minutes: 12
+      - name: Probe with no login (macos)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash spikes/no-session/ci/macos.sh
         timeout-minutes: 12
       - name: Upload the JSON
         if: always()
