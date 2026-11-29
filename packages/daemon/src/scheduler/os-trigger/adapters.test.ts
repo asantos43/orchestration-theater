@@ -201,8 +201,8 @@ describe('WindowsTaskTrigger', () => {
 
   it('fails with the text of schtasks, and says "unavailable" when it is not there', async () => {
     const denied = new FakeCommandRunner()
-      .on('/XML', { code: 1 })
-      .on('/Create', { code: 1, stderr: 'ERROR: Access is denied.' });
+      .on('/Create', { code: 1, stderr: 'ERROR: Access is denied.' })
+      .on('/Query', { code: 1 });
     const failure = await make(denied)
       .set(SPEC)
       .catch((error: unknown) => error);
@@ -232,8 +232,8 @@ describe('LaunchdTrigger', () => {
     const file = join(agents(), 'com.otheater.run.next.plist');
     expect(result).toEqual({ changed: true, location: file });
     expect(await readFile(file, 'utf8')).toContain('<integer>12</integer>');
+    // With no plist on disk there is nothing to ask launchd about: out, then in.
     expect(run.lines).toEqual([
-      'launchctl print gui/501/com.otheater.run.next',
       'launchctl bootout gui/501/com.otheater.run.next',
       `launchctl bootstrap gui/501 ${file}`,
     ]);
