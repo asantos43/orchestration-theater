@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   createHash,
   createPublicKey,
@@ -15,6 +15,7 @@ import {
   PACKAGE_MANIFEST_FILE,
   PACKAGE_SIGNATURE_SUFFIX,
 } from './manifest.js';
+import { describe, it, type TestOptions } from 'vitest';
 import { WORKFLOW_PACKAGE_SSHSIG_NAMESPACE } from './sshsig.js';
 
 /**
@@ -40,6 +41,51 @@ export async function removeTempFolders(): Promise<void> {
 
 // ---------------------------------------------------------------------------------------------
 // keys and SSHSIG
+
+/** `OT_REQUIRE_SSH_KEYGEN=1` turns each skip for a missing `ssh-keygen` into a failure (the CI sets it). */
+export const REQUIRE_SSH_KEYGEN = process.env.OT_REQUIRE_SSH_KEYGEN === '1';
+
+/** Whether `ssh-keygen` can be run here: only a missing program (`ENOENT`) is a no. */
+export function hasSshKeygen(): boolean {
+  try {
+    execFileSync('ssh-keygen', ['-?'], { stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    // `ssh-keygen -?` exits with a code when it prints its usage.
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+}
+
+/**
+ * `describe` for the tests that run the real `ssh-keygen -Y verify`: they are skipped when it is
+ * missing, unless `OT_REQUIRE_SSH_KEYGEN=1` (the CI sets it), which makes the absence a failure with
+ * a clear message, so a CI job never passes without having run them. The one place that decides.
+ */
+export function describeWithSshKeygen(name: string, body: () => void): void;
+export function describeWithSshKeygen(name: string, options: TestOptions, body: () => void): void;
+export function describeWithSshKeygen(
+  name: string,
+  optionsOrBody: TestOptions | (() => void),
+  maybeBody?: () => void,
+): void {
+  const [options, body]: [TestOptions, () => void] =
+    typeof optionsOrBody === 'function'
+      ? [{}, optionsOrBody]
+      : [optionsOrBody, maybeBody ?? (() => undefined)];
+  if (hasSshKeygen()) {
+    describe(name, options, body);
+  } else if (REQUIRE_SSH_KEYGEN) {
+    describe(name, () => {
+      it('can run here', () => {
+        throw new Error(
+          'OT_REQUIRE_SSH_KEYGEN=1 but ssh-keygen is not available in PATH: install the OpenSSH client.',
+        );
+      });
+    });
+  } else {
+    describe.skip(`${name} (skipped: ssh-keygen is not available)`, body);
+  }
+}
 
 export interface TestKey {
   readonly privateKey: KeyObject;

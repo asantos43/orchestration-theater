@@ -202,7 +202,8 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       # OT_TEST_CI is `affected` (default) or `full`, from OT_AGENT_CI; the OT_REQUIRE_* variables
-      # are those of ci.yml (the tests fail, not skip, when the sandbox, tmux or the pty is missing).
+      # are those of ci.yml (the tests fail, not skip, when the sandbox, tmux, the pty or
+      # ssh-keygen is missing).
       - run: bash tools/ci/test-affected.sh "$BASE"
         env:
           BASE: ${{ needs.gate.outputs.base }}
@@ -213,3 +214,4 @@ jobs:
           OT_REQUIRE_SANDBOX: '1'
           OT_REQUIRE_TMUX: '1'
           OT_REQUIRE_PTY: '1'
+          OT_REQUIRE_SSH_KEYGEN: '1'
