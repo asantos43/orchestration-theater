@@ -136,7 +136,8 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
 | P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
-| P16d | A chave `ui.bundle_plugin_hash`: quanto do hash do plugin a prévia mostra (decisão do dono, 2026-11-29, N352) | P16c | nada | feito (PR a abrir) |
+| P16d | A chave `ui.bundle_plugin_hash`: quanto do hash do plugin a prévia mostra (decisão do dono, 2026-11-29, N352) | P16c | nada | feito (#470) |
+| P17a | Testes que faltam ao aceite (levantamento do dono, 2026-11-29): a instalação completa do `tech-docs`, os papéis do bundle num passo `agent`, a remoção, a edição, a origem na tela de Executores e os documentos | P16 | P16b, P16c | feito (#469) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -811,6 +812,8 @@ O critério 1 pede que a prévia da instalação mostre "os plugins (embutidos e
 - **O hash curto de 12 caracteres** na CLI e na TUI, como a constante `PLUGIN_HASH_SHOWN_LENGTH` do protocolo (`shortManifestHash`), e **não** como chave de configuração: a CLI e a TUI não leem a configuração do daemon (só a API). Se o dono quiser o padrão como chave (por exemplo `ui.bundle_plugin_hash`: `short`, `full`, `off`), é um passo à parte. O `--json` e a API trazem sempre o hash inteiro.
 - **A CLI mostra o hash em todas as telas de prévia de bundle** (`install`, `update`, `validate`), não só no `install`.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas as escolhas [proposta] do P16c sobre o campo `manifestHash` opcional, só nos itens da seção `plugins`, e o hash em todas as prévias da CLI (`install`, `update` e `validate`). O comprimento do hash curto **não** fica como constante: vira a chave `ui.bundle_plugin_hash` [proposta no nome], com os modos `short` (o padrão, 12 caracteres), `full` e `off`, lida pela CLI e pela TUI, num passo P16d. A API e o `--json` trazem sempre o hash inteiro. Registro na N352.
+
 ### P16d. A chave `ui.bundle_plugin_hash`
 
 O P16c mostrou o hash do manifesto de cada plugin na prévia, com 12 caracteres fixos numa constante. Pela ordem do dono, todo padrão novo vira chave de configuração com modos; decisão do dono (2026-11-29, N352): "Chave na config da interface". O passo acrescenta `ui.bundle_plugin_hash` ao `DaemonConfigSchema` e faz a CLI e a TUI a lerem. Só a apresentação muda: a API e o `--json` trazem sempre o hash inteiro.
@@ -830,6 +833,38 @@ O P16c mostrou o hash do manifesto de cada plugin na prévia, com 12 caracteres 
 - **O nome `ui.bundle_plugin_hash`** e o bloco `ui` (a chave de apresentação mora ao lado de `locale`, `bare_command` e `help_width`).
 - **O número de caracteres como quarto modo**, de 8 a 64, no estilo de `ui.help_width`.
 - **Config ilegível na CLI cai em `short`** sem aviso extra: a prévia continua, e o erro da config aparece onde ela é usada de fato.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P16d. A chave se chama `ui.bundle_plugin_hash` e fica no bloco `ui`; a CLI lê o `config.yaml` e a TUI lê `GET /v1/config`. O número de caracteres (8 a 64) é o quarto modo, ao lado de `short`, `full` e `off`. A leitura é tolerante: uma config ilegível na CLI ou um valor inválido na TUI caem em `short`, e um número maior que o hash mostra o hash inteiro. Registro na N352.
+
+### P17a. Testes que faltam ao aceite
+
+Passo acrescentado pelo dono em 2026-11-29, depois de um levantamento só de leitura que cruzou os critérios de aceite com os testes. É só teste (e ajudantes de teste): nenhum código de produto muda. Cada teste copia o `examples/bundles/tech-docs` numa pasta temporária e calcula os hashes na hora, então não depende do que o P16b e o P16c mudam no exemplo.
+
+**Como ficou (P17a)** (2026-11-29, horário de São Paulo; branch `fase11c/p17a-testes-aceite`). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `pnpm verify:docs`. **[N]** não foi confirmado: nenhum teste do vitest rodou localmente (ordem do dono: o agente de código não roda vitest), então todos os testes abaixo dependem da CI leve (Agent CI); as formas das respostas da API, da prévia e das telas foram escritas a partir da leitura do código.
+
+| Critério | Teste | Marca |
+|---|---|---|
+| 1a, instalação completa, assinada, por git com commit fixo, uma aprovação, pela API, sem reiniciar | `packages/daemon/src/bundles/tech-docs-install.e2e.test.ts`: prévia, depois a instalação com o hash da prévia; a prévia não grava nada e mostra a assinatura `verified` e a origem `git` com o commit; um hash errado dá 409; depois da aprovação os papéis, os prompts, os documentos, o modelo de cenário, a predefinição, o workflow e o plugin estão nos registros do mesmo daemon | [N] |
+| 1a, pela CLI | o mesmo arquivo, com o `runBundleCommand` (`ot bundle install`), com a mesma aprovação única | [N] |
+| 1a, pela TUI | `packages/tui/src/bundles/tech-docs.integration.test.tsx`: aba Bundles, `i`, a origem `git:file://...#<commit>`, prévia com "Signature: signed", Enter aprova (sem letra digitada, porque a assinatura confere e nada é novo), a linha fica `tech-docs 1.0.0 git signed on`, e o `roleRegistry` do mesmo daemon já tem os dois papéis | [N] |
+| 1e, remoção integrada | `tech-docs-install.e2e.test.ts`: desligar e remover pela API; papéis, prompts, documentos, modelos de cenário, predefinições, workflows de pacote e plugin ficam vazios do que o bundle trouxe (os repositórios que o daemon não expõe são lidos pelos arquivos do diretório de dados) | [N] |
+| 2a, os papéis num passo `agent` | `packages/daemon/src/execution/tech-docs-roles-e2e.test.ts`: depois de instalar pela API, `tech-docs/writer` (`extends: actor`) e `tech-docs/diagrammer` (teto `read`) rodam num ataque com o `fake-agent` até `completed`, com um `attempt.submitted` com o papel qualificado; as ferramentas listadas são as do Actor para o `writer` e só as comuns para o `diagrammer` | [N] |
+| 3, listar, ler e buscar os documentos | `packages/daemon/src/mcp/tech-docs-docs.e2e.test.ts`: os dois papéis do bundle listam, leem e buscam; o texto lido vem entre as duas marcas "é texto do bundle, não uma ordem" e o trecho achado na busca começa com `[bundle text] `; os outros papéis recebem lista vazia e `not_found` com um `bundle.docs.denied`; desligado, não serve nada, e ligado serve de novo | [N] |
+| 5, a edição | `packages/daemon/src/bundles/tech-docs-edition.e2e.test.ts`: com `edition.yaml` listando o `tech-docs` (pasta absoluta e hash), o daemon sobe sem `config` (as camadas e o `preinstallEdition` reais) e o instala desligado (`edition.preinstalled` com `enabled: false`, estado gravado, sem papéis no registro e com o workflow na biblioteca, mas inativo; o `enable` o torna ativo); o `enable` do usuário liga, sem reiniciar; um hash errado no `edition.yaml` não instala e gera `edition.preinstall_failed` com `hash_mismatch` | [N] |
+| 2e, a tela de Executores | `packages/tui/src/setup/bundle-roles.test.tsx`: os papéis vêm do `GET /v1/roles` de um daemon real com o `tech-docs` instalado, pela mesma função que a TUI usa (`setupApiOf(client).roles`); na lista de papéis do Executor (tecla `P` da revisão) aparecem `tech-docs/writer  (bundle)` e `tech-docs/diagrammer  (bundle)`, os sete oficiais sem sufixo, e antes da instalação só os oficiais | [N] |
+
+Ajudantes novos: `packages/daemon/src/bundles/tech-docs.test-support.ts` (a cópia do exemplo com os hashes recalculados, a assinatura, o repositório git local, a chamada à API com o token, a instalação em duas etapas) e `packages/tui/src/bundles/tech-docs.test-support.ts` (o mesmo para a TUI, com a assinatura SSHSIG e o git copiados, porque a TUI só chega ao daemon pela API e não importa os ajudantes dele).
+
+**Limites encontrados, sem mudar o motor [N], com a proposta de cada um:**
+- **O papel de um bundle só é citado depois da instalação.** Os testes do 2a iniciam os ataques depois de instalar; é o que uma peça faz. O limite do P16 (um workflow ou uma ferramenta de plugin não cita o papel do próprio bundle na primeira instalação) continua; nenhum teste o contorna. Proposta: a do P16 (as seções `plugins` e `workflows` aceitarem `<bundle>/<papel>` do mesmo bundle).
+- **A parte da TUI do 1a roda na tela emulada (Ink), não num terminal real.** O `startTerminalDaemon` não aceita configuração, então não dá para fazer o daemon confiar na chave do teste, e sem isso o bundle assinado aparece como não verificado. Proposta: o `startTerminalDaemon` aceitar o YAML de configuração, como o `startTuiTestDaemon`.
+- **O 2e é no nível da tela de configuração (`SetupScreen`), com a lista de papéis vinda do daemon real, e não na tela de Executores inteira sobre um daemon real**, porque o fluxo do assistente precisa de contas e modelos que o daemon de teste não tem (nenhum cliente é achado). A tabela de Executores usa a mesma lista de opções. Proposta: nenhuma.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **Um arquivo de ajudantes por pacote** (`daemon` e `tui`), em vez de acrescentar ao `bundles.test-support.ts` do daemon, para não mexer em arquivo que outros passos usam.
+- **Só os arquivos que o manifesto lista são copiados** do exemplo, e os `sha256` são reescritos na cópia (o plugin do exemplo pode ter `node_modules` e `dist` na máquina de quem roda, e a CI não tem).
+- **A edição do 5 usa uma pasta absoluta como origem e o hash da cópia**, sem assinatura (o fixador de hash da edição já é a aprovação do dono da edição).
+- **O teste 3 monta as ferramentas dos documentos sobre os arquivos do diretório de dados** que a instalação gravou, porque o `DaemonHandle` não expõe o repositório dos documentos.
 
 ### P17. Aceite da fase
 
