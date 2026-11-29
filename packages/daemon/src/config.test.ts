@@ -1158,7 +1158,13 @@ describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
 
 describe('parseConfig, mcp and submit_retries (P3)', () => {
   it('defaults mcp.port to auto (N81) and takes a fixed port from 1024 to 65535', () => {
-    expect(parseConfig('').mcp).toEqual({ port: 'auto' });
+    expect(parseConfig('').mcp).toEqual({
+      port: 'auto',
+      long_calls: 'block',
+      skills: 'off',
+      elicitation: 'off',
+      task: { ttl: 3_600_000, poll_interval: 2000 },
+    });
     expect(parseConfig('mcp:\n  port: auto\n').mcp.port).toBe('auto');
     expect(parseConfig('mcp:\n  port: 1024\n').mcp.port).toBe(1024);
     expect(parseConfig('mcp:\n  port: 65535\n').mcp.port).toBe(65535);
@@ -1169,6 +1175,21 @@ describe('parseConfig, mcp and submit_retries (P3)', () => {
       expect(() => parseConfig(`mcp:\n  port: ${bad}\n`)).toThrow(/mcp\.port/);
     }
     expect(() => parseConfig('mcp:\n  host: 0.0.0.0\n')).toThrow(/host/);
+  });
+
+  it('takes mcp.long_calls (block, task, auto) and mcp.skills (off, role_prompts) (P13, N336)', () => {
+    for (const mode of ['block', 'task', 'auto']) {
+      expect(parseConfig(`mcp:\n  long_calls: ${mode}\n`).mcp.long_calls).toBe(mode);
+    }
+    for (const mode of ['off', 'role_prompts']) {
+      expect(parseConfig(`mcp:\n  skills: ${mode}\n`).mcp.skills).toBe(mode);
+    }
+    for (const mode of ['off', 'producer']) {
+      expect(parseConfig(`mcp:\n  elicitation: ${mode}\n`).mcp.elicitation).toBe(mode);
+    }
+    expect(() => parseConfig('mcp:\n  elicitation: client\n')).toThrow(/elicitation/);
+    expect(() => parseConfig('mcp:\n  long_calls: now\n')).toThrow(/long_calls/);
+    expect(() => parseConfig('mcp:\n  skills: all\n')).toThrow(/skills/);
   });
 
   it('defaults limits.submit_retries to 2 (N79) and takes any integer from 0', () => {

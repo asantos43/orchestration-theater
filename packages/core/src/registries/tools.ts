@@ -71,6 +71,59 @@ const accepted = z.strictObject({ ok: z.boolean() });
 const id = z.string().min(1);
 const json = z.record(z.string(), z.json());
 const text = z.string();
+
+/**
+ * The documents the bundles bring (Phase 11c, P10, N327 and D10). [proposta] The shapes. The
+ * daemon filters by role and scenario, marks the text as the bundle's (`bundles.docs.untrusted_text`)
+ * and cuts it at `bundles.docs.max_read_chars` and `bundles.docs.max_results`.
+ */
+const bundleDocRef = z.strictObject({
+  bundle: z.string().min(1).max(160),
+  path: z.string().min(1).max(512),
+});
+const bundleDocsListInput = z.strictObject({
+  /** Only the documents of this bundle. */
+  bundle: z.string().min(1).max(160).optional(),
+  /** Only the documents that carry this tag. */
+  tag: z.string().min(1).max(40).optional(),
+});
+const bundleDocSummary = z.strictObject({
+  bundle: z.string().min(1),
+  path: z.string().min(1),
+  title: z.string().min(1),
+  tags: z.array(z.string()),
+});
+const bundleDocsListOutput = z.strictObject({
+  docs: z.array(bundleDocSummary),
+  /** How many documents the role may read, before the cut at `max_results`. */
+  total: z.int().min(0),
+  truncated: z.boolean(),
+});
+const bundleDocsReadOutput = z.strictObject({
+  bundle: z.string().min(1),
+  path: z.string().min(1),
+  title: z.string().min(1),
+  /** The text of the document, marked as coming from the bundle when `untrusted_text` asks for it. */
+  text: z.string(),
+  /** The characters of the document that came back, and the characters it has. */
+  chars: z.int().min(0),
+  totalChars: z.int().min(0),
+  truncated: z.boolean(),
+});
+const bundleDocsSearchInput = z.strictObject({
+  query: z.string().min(1).max(500),
+  bundle: z.string().min(1).max(160).optional(),
+});
+const bundleDocsSearchOutput = z.strictObject({
+  results: z.array(
+    bundleDocSummary.extend({
+      /** A piece of the document around the first word found, marked as the bundle's text. */
+      snippet: z.string(),
+    }),
+  ),
+  total: z.int().min(0),
+  truncated: z.boolean(),
+});
 /** The version of a blackboard key to read; omitted means the latest (P7). */
 const blackboardVersion = z.int().min(1).optional();
 
@@ -511,6 +564,11 @@ export const OFFICIAL_TOOLS: readonly ToolDefinition[] = [
   tool('read_indication', COMMON, z.strictObject({ id }), json),
   // The Director reads text attachments too (N85); the handler refuses it any other kind.
   tool('read_attachment', [...COMMON, 'director'], z.strictObject({ id }), json),
+  // The documents of the bundles (P10): filtered by role and scenario in the daemon, hidden when
+  // `bundles.docs.access` is `off`. They read; they never write.
+  tool('bundle_docs_list', COMMON, bundleDocsListInput, bundleDocsListOutput),
+  tool('bundle_docs_read', COMMON, bundleDocRef, bundleDocsReadOutput),
+  tool('bundle_docs_search', COMMON, bundleDocsSearchInput, bundleDocsSearchOutput),
   tool('submit', COMMON, z.strictObject({ result: json }), accepted),
 
   // Author, Reviewer, Scriptwriter.

@@ -56,6 +56,11 @@ export const scriptSchema = z.discriminatedUnion('name', [
     arguments: z.record(z.string(), z.json()).default({}),
     /** Skips `tools/list` when false. */
     list: z.boolean().default(true),
+    /**
+     * [proposal] Phase 11c, P13: declares the extension `io.modelcontextprotocol/tasks` in the
+     * call and, when the server answers with a task, polls it until it ends and reports the result.
+     */
+    tasks: z.boolean().optional(),
   }),
   /**
    * [proposal] Delivers the output of the role: calls a `submit*` tool of the framework server

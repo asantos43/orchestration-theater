@@ -237,6 +237,14 @@ describe('daemon event registry', () => {
       'edition.invalid',
       'edition.preinstalled',
       'edition.preinstall_failed',
+      'bundle.docs.read',
+      'bundle.docs.denied',
+      'bundle.docs.limit_reached',
+      'mcp.task.started',
+      'mcp.task.input_required',
+      'mcp.task.finished',
+      'mcp.elicitation.answered',
+      'mcp.skills.digest_mismatch',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

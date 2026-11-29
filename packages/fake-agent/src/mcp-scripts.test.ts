@@ -13,7 +13,7 @@ import {
 } from '@agentclientprotocol/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeAgent } from './agent.js';
-import { McpClient, McpClientError } from './mcp-client.js';
+import { McpClient, McpClientError, TASKS_EXTENSION } from './mcp-client.js';
 import { parseScriptSpec } from './scripts.js';
 
 interface Seen {
@@ -30,6 +30,12 @@ interface Stub {
   readonly replies: Map<string, { isError?: boolean; text: string }>;
   /** Forces an HTTP status for every request (401 for a bad token). */
   status: number;
+  /**
+   * The server of `mcp.long_calls: auto` (Phase 11c, P13): a `tools/call` of `long_tool` that
+   * declares the tasks extension in its `_meta` is answered with a task, which `tasks/get` reports
+   * `working` for `workingPolls` polls and then `completed` (or `failed`, for `failTasks`).
+   */
+  tasks: { workingPolls: number; failTasks: boolean; polls: number; cancelled: string[] };
   close(): Promise<void>;
 }
 
@@ -42,7 +48,12 @@ async function readBody(request: IncomingMessage): Promise<string> {
 async function startStub(asEventStream = false): Promise<Stub> {
   const seen: Seen[] = [];
   const replies = new Map<string, { isError?: boolean; text: string }>();
-  const stub = { seen, replies, status: 200 } as Stub;
+  const stub = {
+    seen,
+    replies,
+    status: 200,
+    tasks: { workingPolls: 1, failTasks: false, polls: 0, cancelled: [] as string[] },
+  } as Stub;
   const server: Server = createServer((request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
       const body = JSON.parse(await readBody(request)) as {
@@ -71,10 +82,36 @@ async function startStub(asEventStream = false): Promise<Stub> {
       } else if (body.method === 'tools/call') {
         const name = String(body.params?.name);
         const reply = replies.get(name) ?? { text: '{"ok":true}' };
+        const meta = body.params?._meta as
+          Record<string, { extensions?: Record<string, unknown> } | undefined> | undefined;
+        const extensions = meta?.['io.modelcontextprotocol/clientCapabilities']?.extensions;
+        const declared = extensions !== undefined && 'io.modelcontextprotocol/tasks' in extensions;
+        result =
+          declared && name === 'long_tool'
+            ? { resultType: 'task', taskId: 'task-1', status: 'working', pollIntervalMs: 1 }
+            : {
+                content: [{ type: 'text', text: reply.text }],
+                ...(reply.isError === true ? { isError: true } : {}),
+              };
+      } else if (body.method === 'tasks/get') {
+        stub.tasks.polls += 1;
+        const reply = replies.get('long_tool') ?? { text: 'long done' };
+        const finished = stub.tasks.polls > stub.tasks.workingPolls;
         result = {
-          content: [{ type: 'text', text: reply.text }],
-          ...(reply.isError === true ? { isError: true } : {}),
+          resultType: 'complete',
+          taskId: 'task-1',
+          status: !finished ? 'working' : stub.tasks.failTasks ? 'failed' : 'completed',
+          pollIntervalMs: 1,
+          ...(finished && !stub.tasks.failTasks
+            ? { result: { content: [{ type: 'text', text: reply.text }] } }
+            : {}),
+          ...(finished && stub.tasks.failTasks
+            ? { error: { code: -32603, message: 'The tool long_tool failed.' } }
+            : {}),
         };
+      } else if (body.method === 'tasks/cancel') {
+        stub.tasks.cancelled.push(String(body.params?.taskId));
+        result = { resultType: 'complete' };
       }
       const payload = JSON.stringify({ jsonrpc: '2.0', id: body.id, result });
       if (asEventStream) {
@@ -168,6 +205,7 @@ describe('mcp scripts: parsing', () => {
       arguments: {},
       list: true,
     });
+    expect(parseScriptSpec('mcp-call {"tasks":true}')).toMatchObject({ tasks: true });
     expect(parseScriptSpec('submit')).toEqual({
       name: 'submit',
       server: 'otheater',
@@ -211,6 +249,80 @@ describe('McpClient', () => {
     const failure = await viaSse.listTools().catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(McpClientError);
     expect((failure as McpClientError).status).toBe(401);
+  });
+});
+
+describe('McpClient with the tasks extension (Phase 11c, P13)', () => {
+  const server = (url: string) => ({ name: 'otheater', url, headers: {} });
+
+  it('declares nothing by default: the call carries no _meta', async () => {
+    const s = await stub();
+    const client = new McpClient(server(s.url));
+    await client.initialize();
+    await client.callTool('long_tool', {});
+    expect(s.seen.at(-1)?.params).toEqual({ name: 'long_tool', arguments: {} });
+  });
+
+  it('declares io.modelcontextprotocol/tasks in the _meta of tools/call and waits for the task', async () => {
+    const s = await stub();
+    s.replies.set('long_tool', { text: 'the answer' });
+    const client = new McpClient(server(s.url), { tasks: true });
+    await client.initialize();
+    const outcome = await client.callTool('long_tool', { q: 1 });
+    expect(outcome).toMatchObject({ isError: false, text: 'the answer' });
+    expect(s.seen.find((call) => call.method === 'tools/call')?.params).toEqual({
+      name: 'long_tool',
+      arguments: { q: 1 },
+      _meta: {
+        'io.modelcontextprotocol/clientCapabilities': { extensions: { [TASKS_EXTENSION]: {} } },
+      },
+    });
+    // working once, then completed.
+    expect(s.seen.filter((call) => call.method === 'tasks/get')).toHaveLength(2);
+  });
+
+  it('a tool that does not become a task answers as usual', async () => {
+    const s = await stub();
+    const client = new McpClient(server(s.url), { tasks: true });
+    await client.initialize();
+    expect(await client.callTool('a_tool', {})).toMatchObject({ text: '{"ok":true}' });
+    expect(s.seen.some((call) => call.method === 'tasks/get')).toBe(false);
+  });
+
+  it('a failed task is an error outcome with the message of the task', async () => {
+    const s = await stub();
+    s.tasks.failTasks = true;
+    const client = new McpClient(server(s.url), { tasks: true });
+    await client.initialize();
+    expect(await client.callTool('long_tool', {})).toMatchObject({
+      isError: true,
+      text: 'The tool long_tool failed.',
+    });
+  });
+
+  it('startTask, getTask, awaitTask and cancelTask give the pieces apart', async () => {
+    const s = await stub();
+    s.tasks.workingPolls = 2;
+    const client = new McpClient(server(s.url));
+    await client.initialize();
+    const started = await client.startTask('long_tool', {});
+    expect(started).toMatchObject({ taskId: 'task-1', status: 'working', pollIntervalMs: 1 });
+    expect((await client.getTask('task-1')).status).toBe('working');
+    const final = await client.awaitTask('task-1', { pollMs: 1 });
+    expect(final).toMatchObject({ status: 'completed' });
+    await client.cancelTask('task-1');
+    expect(s.tasks.cancelled).toEqual(['task-1']);
+    await expect(client.startTask('a_tool', {})).rejects.toBeInstanceOf(McpClientError);
+  });
+
+  it('awaitTask gives up at its timeout', async () => {
+    const s = await stub();
+    s.tasks.workingPolls = 1_000_000;
+    const client = new McpClient(server(s.url));
+    await client.initialize();
+    await expect(client.awaitTask('task-1', { pollMs: 1, timeoutMs: 30 })).rejects.toBeInstanceOf(
+      McpClientError,
+    );
   });
 });
 
@@ -314,6 +426,20 @@ describe('mcp-call script', () => {
     const finished = updates.filter((u) => u.sessionUpdate === 'tool_call_update');
     expect(finished).toHaveLength(1);
     expect(finished[0]).toMatchObject({ status: 'completed' });
+  });
+
+  it('with tasks, declares the extension and reports the result of the task', async () => {
+    const s = await stub();
+    s.replies.set('long_tool', { text: 'long done' });
+    const { chunks } = await run(
+      [httpServer(s.url)],
+      '#script:mcp-call {"tool":"long_tool","tasks":true}\n',
+    );
+    expect(chunks).toContain('reply: long done');
+    expect(s.seen.some((call) => call.method === 'tasks/get')).toBe(true);
+    const without = await run([httpServer(s.url)], '#script:mcp-call {"tool":"long_tool"}\n');
+    expect(without.chunks).toContain('reply: long done');
+    expect(s.seen.filter((call) => call.method === 'tools/call')).toHaveLength(2);
   });
 
   it('keeps the servers of session/load too', async () => {
