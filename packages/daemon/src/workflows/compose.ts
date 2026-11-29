@@ -2,6 +2,7 @@
 import {
   knownRoleIds,
   NotFound,
+  OFFICIAL_SCENARIO_TYPES,
   type Clock,
   type CodeHost,
   type EventLog,
@@ -42,6 +43,8 @@ import {
   type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { registerRole } from '../role-registry.js';
+import { createScenariosSection } from '../bundles/sections/scenarios.js';
+import type { ScenarioCatalog } from '../scenarios/catalog.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
@@ -148,6 +151,11 @@ export interface ComposeWorkflowsInput {
    * roles in it. Absent: no `roles` section, and a bundle that has one is refused.
    */
   readonly roleRegistry?: RoleRegistry | undefined;
+  /**
+   * Where the `scenarios` section of a bundle saves its templates and profiles (P8 of Phase 11c).
+   * Absent: the installer has no `scenarios` section.
+   */
+  readonly scenarioCatalog?: ScenarioCatalog | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -337,11 +345,13 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       ? undefined
       : new BundleInstaller({
           // Each section of a bundle is registered here (`workflows`, P5; `roles`, P3; `prompts`, P4;
-          // `plugins`, P6). `roles` comes before the sections that validate a role by the registry.
+          // `plugins`, P6; `scenarios`, P8). `roles` comes before the sections that validate a role by
+          // the registry.
           sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
             roleDeps === undefined ? undefined : createRolesSection(roleDeps),
             input.bundleEnv,
+            input.scenarioCatalog,
             store.events,
             logger,
           ),
@@ -409,11 +419,12 @@ async function announceBudget(
   );
 }
 
-/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+/** The section registry of the installer: `workflows`, then `roles`, `prompts`, `plugins` and `scenarios` when wired. */
 function bundleSections(
   workflows: BundleSection,
   roles: BundleSection | undefined,
   env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  scenarioCatalog: ScenarioCatalog | undefined,
   events: Pick<EventLog, 'append'>,
   logger: SituationErrorLog,
 ): BundleSectionRegistry {
@@ -430,6 +441,14 @@ function bundleSections(
         settings: () => env.settings().plugins,
         events,
         logger,
+      }),
+    );
+  }
+  if (scenarioCatalog !== undefined) {
+    sections.register(
+      createScenariosSection({
+        catalog: scenarioCatalog,
+        baseTypes: () => OFFICIAL_SCENARIO_TYPES.map((type) => type.id),
       }),
     );
   }

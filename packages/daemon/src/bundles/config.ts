@@ -26,6 +26,9 @@
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
  * `bundles.sections.roles.max_roles` [proposta] is the one of the `roles` section (P3): how many
  * roles one bundle may bring (default 20).
+ * `bundles.sections.scenarios.max_templates` and `max_profiles` [proposta] (P8) are the limits of
+ * the `scenarios` section: how many scenario templates and how many project profiles one bundle
+ * may bring (default 50 and 20).
  *
  * `bundles.plugins` (P6, D2) is the block of the `plugins` section:
  * - `references`: `pinned` (default) lets a bundle cite a plugin (`git:<url>#<commit>` or
@@ -98,6 +101,7 @@ export interface BundlesSettings {
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
     readonly roles: { readonly max_roles: number };
+    readonly scenarios: { readonly max_templates: number; readonly max_profiles: number };
     /** Optional so that a caller that does not use the `prompts` section need not give it. */
     readonly prompts?: BundlePromptsSettings | undefined;
   };
@@ -125,6 +129,7 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     workflows: { max_workflows: 50 },
     roles: { max_roles: 20 },
     prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS,
+    scenarios: { max_templates: 50, max_profiles: 20 },
   },
   plugins: { references: 'pinned', enable: 'ask' },
 };

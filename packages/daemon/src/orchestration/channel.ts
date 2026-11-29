@@ -20,6 +20,7 @@ import type { PlayRunner } from '../pipeline/index.js';
 import type { PromptDispatcher } from '../prompt-dispatcher.js';
 import type { AttachmentService } from '../scenarios/attachments.js';
 import { type ScenarioService, projectScenarioId } from '../scenarios/service.js';
+import type { ScenarioTemplateService } from '../scenarios/template-service.js';
 import type { DirectorReply, DirectorSessions } from './director.js';
 import type { QuestionBoard } from './handlers.js';
 import { DECISION_KINDS } from './play-effects.js';
@@ -46,6 +47,8 @@ export interface ProducerChannelOptions {
   readonly selection?: Pick<RoleSelection, 'waiting'>;
   /** `project.conventions`: only `ask` opens the question. Default `ask`. */
   readonly conventionsMode?: () => ConventionsMode;
+  /** Scenario templates of the bundles (Phase 11c, P8): `openChat` with `template` goes through it. */
+  readonly templates?: ScenarioTemplateService;
 }
 
 export interface OpenChatInput {
@@ -61,6 +64,12 @@ export interface OpenChatInput {
   readonly newProject?: boolean;
   /** [proposta] (N332) What to do when `repo` is not a repository: see `CreateScenarioInput.init`. */
   readonly init?: FolderInitChoice;
+  /** [proposta] (P8) The project profile of a new project: `software` or `<bundle>/<id>`. */
+  readonly profile?: string;
+  /** [proposta] (P8) A template of a bundle (`<bundle>/<id>`): the scenario is made from it. */
+  readonly template?: string;
+  /** [proposta] (P8) The values of the fields of the template, by field id. */
+  readonly fields?: Readonly<Record<string, string>>;
 }
 
 /** A demand that waits for an Executor, as the chat shows it (P16). */
@@ -200,14 +209,35 @@ export class ProducerChannel {
     // N179, item 1: the position of the log before the daemon does anything for this call. The chat
     // socket resumes from it, so what the Director says while the client opens the socket is not lost.
     const lastEventId = await store.events.lastId();
-    const { scenario } = await scenarios.create({
-      type: input.type ?? 'project',
-      ...(input.repo === undefined ? {} : { repo: input.repo }),
-      ...(input.base === undefined ? {} : { base: input.base }),
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(input.newProject === true ? { newProject: true } : {}),
-      ...(input.init === undefined ? {} : { init: input.init }),
-    });
+    const { templates } = this.#options;
+    if (input.template === undefined && input.fields !== undefined) {
+      throw new InvalidInput('fields belong to a template: name it with template');
+    }
+    if (input.template !== undefined && templates === undefined) {
+      throw new InvalidInput('This daemon has no scenario templates');
+    }
+    const { scenario } =
+      input.template !== undefined && templates !== undefined
+        ? await templates.create({
+            template: input.template,
+            ...(input.type === undefined ? {} : { type: input.type }),
+            ...(input.repo === undefined ? {} : { repo: input.repo }),
+            ...(input.base === undefined ? {} : { base: input.base }),
+            ...(input.name === undefined ? {} : { name: input.name }),
+            ...(input.newProject === true ? { newProject: true } : {}),
+            ...(input.init === undefined ? {} : { init: input.init }),
+            ...(input.profile === undefined ? {} : { profile: input.profile }),
+            ...(input.fields === undefined ? {} : { fields: input.fields }),
+          })
+        : await scenarios.create({
+            type: input.type ?? 'project',
+            ...(input.repo === undefined ? {} : { repo: input.repo }),
+            ...(input.base === undefined ? {} : { base: input.base }),
+            ...(input.name === undefined ? {} : { name: input.name }),
+            ...(input.newProject === true ? { newProject: true } : {}),
+            ...(input.init === undefined ? {} : { init: input.init }),
+            ...(input.profile === undefined ? {} : { profile: input.profile }),
+          });
     const scenarioId = scenario.id;
     // An imported repository: the Producer confirms or corrects what the daemon detected. It does
     // not hold the chat up (the question shows in the next poll).

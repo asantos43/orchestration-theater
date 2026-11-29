@@ -44,6 +44,32 @@ export function registerScenarioRoutes(handlers: ApiHandlers, deps: ReadRouteDep
     }),
   );
 
+  // The templates of the installed and enabled bundles (Phase 11c, P8). [proposta]
+  handlers.register('listScenarioTemplates', async () => {
+    const entries = (await deps.scenarioTemplates?.list()) ?? [];
+    return {
+      items: entries.map(({ name, bundleId, template }) => ({
+        name,
+        bundleId,
+        title: template.title,
+        description: template.description ?? null,
+        base: template.base,
+        workflow: template.workflow ?? null,
+        roles: [...template.roles],
+        delivery: template.delivery ?? null,
+        profile: template.profile ?? null,
+        fields: template.fields.map((field) => ({
+          id: field.id,
+          label: field.label,
+          required: field.required,
+          default: field.default ?? null,
+          into: field.into,
+        })),
+        creatable: CREATABLE_SCENARIO_TYPES.includes(template.base),
+      })),
+    };
+  });
+
   handlers.register('getScenario', async ({ params }) => {
     const record = await scenarioOrNotFound(params.scenarioId);
     const scenarioId = record.id;

@@ -226,6 +226,7 @@ describe('daemon event registry', () => {
       'role.escalation_requested',
       'role.escalation_answered',
       'role.config_unknown',
+      'scenario.template.applied',
       'prompt.layer_applied',
       'prompt.fallback',
     ]);

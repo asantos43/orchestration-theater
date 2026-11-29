@@ -74,6 +74,7 @@ async function world(
           max_workflows: maxWorkflows ?? DEFAULT_BUNDLES_SETTINGS.sections.workflows.max_workflows,
         },
         roles: DEFAULT_BUNDLES_SETTINGS.sections.roles,
+        scenarios: DEFAULT_BUNDLES_SETTINGS.sections.scenarios,
       },
       plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
     }),

@@ -38,6 +38,7 @@ function settings(
     sections: {
       workflows: { max_workflows: maxWorkflows },
       roles: DEFAULT_BUNDLES_SETTINGS.sections.roles,
+      scenarios: DEFAULT_BUNDLES_SETTINGS.sections.scenarios,
     },
     plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
   };

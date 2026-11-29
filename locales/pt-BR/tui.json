@@ -673,6 +673,11 @@
         "refused": "\"{{repo}}\" tem arquivos e não é um repositório git, e projects.init.mode é \"refuse\": o daemon não o inicializa.",
         "refusedEmpty": "\"{{repo}}\" está vazia ou não existe, e projects.init.empty_mode é \"refuse\": o daemon não começa um projeto nela."
       },
+      "template": {
+        "label": "Modelo:",
+        "none": "nenhum",
+        "hint": "Ctrl+T troca"
+      },
       "nameLabel": "Nome do chat (opcional)",
       "taskOff": "Tarefa: chega com a Fase 9b",
       "typeOff": "{{type}}: o daemon ainda não abre este tipo",

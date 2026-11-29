@@ -357,6 +357,14 @@ function ShellBody(props: ShellProps): ReactNode {
         : async () => (await projectClient.call(API_ROUTES.listScenarioTypes)).items,
     [projectClient],
   );
+  // P8 of Phase 11c: the templates of the bundles; a daemon without the route leaves the prompt with none.
+  const readScenarioTemplates = useMemo(
+    () =>
+      projectClient === undefined
+        ? undefined
+        : async () => (await projectClient.listScenarioTemplates()).items,
+    [projectClient],
+  );
   // N332: what a folder is, before a project is opened on it; a daemon without the route fails, and the prompt opens as before.
   const inspectFolder = useMemo(
     () =>
@@ -379,8 +387,13 @@ function ShellBody(props: ShellProps): ReactNode {
                 repo: request.repo,
                 ...(request.init === undefined ? {} : { init: request.init }),
                 ...(request.newProject === true ? { newProject: true } : {}),
+                ...(request.template === undefined ? {} : { template: request.template }),
               }
-            : { type: 'chat', ...(request.name === undefined ? {} : { name: request.name }) },
+            : {
+                type: 'chat',
+                ...(request.name === undefined ? {} : { name: request.name }),
+                ...(request.template === undefined ? {} : { template: request.template }),
+              },
         headers: { 'idempotency-key': randomUUID() },
       });
       selectScenario(opened.scenario.id);
@@ -1016,6 +1029,7 @@ function ShellBody(props: ShellProps): ReactNode {
             onFavorites={saveFavorites}
             cwd={cwd}
             {...(readScenarioTypes === undefined ? {} : { types: readScenarioTypes })}
+            {...(readScenarioTemplates === undefined ? {} : { templates: readScenarioTemplates })}
             {...(inspectFolder === undefined ? {} : { inspect: inspectFolder })}
             open={(request) => openNewScenario(request, newProject.onOpened)}
             capture={capture}

@@ -17,6 +17,9 @@ export function registerScenarioCommands(register: CommandRegistrar, deps: Comma
       ...(body.name === undefined ? {} : { name: body.name }),
       ...(body.newProject === undefined ? {} : { newProject: body.newProject }),
       ...(body.init === undefined ? {} : { init: body.init }),
+      ...(body.profile === undefined ? {} : { profile: body.profile }),
+      ...(body.template === undefined ? {} : { template: body.template }),
+      ...(body.fields === undefined ? {} : { fields: body.fields }),
     });
     const record = await store.scenarios.get(scenarioId);
     if (record === undefined) throw new NotFound(`There is no scenario "${scenarioId}"`);

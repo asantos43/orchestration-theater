@@ -15428,6 +15428,183 @@
       }
     },
     {
+      "id": "listScenarioTemplates",
+      "method": "GET",
+      "path": "/v1/scenario-templates",
+      "kind": "json",
+      "summary": "The scenario templates the installed and enabled bundles brought, with the fields each asks for",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "bundleId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "base": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "workflow": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "delivery": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "profile": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "default": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 1024
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "into": {
+                        "type": "string",
+                        "enum": [
+                          "name",
+                          "repo",
+                          "base",
+                          "config"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label",
+                      "required",
+                      "default",
+                      "into"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "creatable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "bundleId",
+                "title",
+                "description",
+                "base",
+                "workflow",
+                "roles",
+                "delivery",
+                "profile",
+                "fields",
+                "creatable"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
       "id": "listScenarioTypes",
       "method": "GET",
       "path": "/v1/scenario-types",
@@ -15863,6 +16040,27 @@
               "empty_commit",
               "empty_repo"
             ]
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "fields": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 1024
+            }
           }
         },
         "additionalProperties": false

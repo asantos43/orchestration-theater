@@ -29,6 +29,9 @@ describe('bundles', () => {
         '  sections:',
         '    workflows:',
         '      max_workflows: 3',
+        '    scenarios:',
+        '      max_templates: 4',
+        '      max_profiles: 2',
         '  plugins:',
         '    references: off',
         '    enable: on_install',
@@ -51,6 +54,7 @@ describe('bundles', () => {
       sections: {
         workflows: { max_workflows: 3 },
         roles: { max_roles: 20 },
+        scenarios: { max_templates: 4, max_profiles: 2 },
         prompts: { max_prompts: 50, max_prompt_bytes: 64 * 1024 },
       },
       plugins: { references: 'off', enable: 'on_install' },

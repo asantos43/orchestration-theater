@@ -54,6 +54,7 @@ async function world(maxRoles?: number): Promise<World> {
       sections: {
         workflows: DEFAULT_BUNDLES_SETTINGS.sections.workflows,
         roles: { max_roles: maxRoles ?? DEFAULT_BUNDLES_SETTINGS.sections.roles.max_roles },
+        scenarios: DEFAULT_BUNDLES_SETTINGS.sections.scenarios,
       },
       plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
     }),
