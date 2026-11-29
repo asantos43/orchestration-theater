@@ -29,6 +29,9 @@ describe('bundles', () => {
         '  sections:',
         '    workflows:',
         '      max_workflows: 3',
+        '    scenarios:',
+        '      max_templates: 4',
+        '      max_profiles: 2',
         '',
       ].join('\n'),
     );
@@ -45,7 +48,10 @@ describe('bundles', () => {
         max_bytes: 2 * 1024 * 1024,
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
-      sections: { workflows: { max_workflows: 3 } },
+      sections: {
+        workflows: { max_workflows: 3 },
+        scenarios: { max_templates: 4, max_profiles: 2 },
+      },
     });
   });
 

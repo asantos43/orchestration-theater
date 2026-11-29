@@ -2,6 +2,7 @@
 import {
   knownRoleIds,
   NotFound,
+  OFFICIAL_SCENARIO_TYPES,
   type Clock,
   type CodeHost,
   type IssueTracker,
@@ -28,6 +29,8 @@ import {
   createWorkflowsSection,
   type BundlesSettings,
 } from '../bundles/index.js';
+import { createScenariosSection } from '../bundles/sections/scenarios.js';
+import type { ScenarioCatalog } from '../scenarios/catalog.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
@@ -115,6 +118,11 @@ export interface ComposeWorkflowsInput {
         readonly settings: () => BundlesSettings;
       }
     | undefined;
+  /**
+   * Where the `scenarios` section of a bundle saves its templates and profiles (P8 of Phase 11c).
+   * Absent: the installer has no `scenarios` section.
+   */
+  readonly scenarioCatalog?: ScenarioCatalog | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -267,14 +275,26 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     collaborators: input.collaborators,
   });
   const paths = bundlePaths(input.dataDir);
+  const bundleSections = (): BundleSectionRegistry => {
+    const sections = new BundleSectionRegistry().register(
+      createWorkflowsSection({ library, validateOptions, logger }),
+    );
+    if (input.scenarioCatalog !== undefined) {
+      sections.register(
+        createScenariosSection({
+          catalog: input.scenarioCatalog,
+          baseTypes: () => OFFICIAL_SCENARIO_TYPES.map((type) => type.id),
+        }),
+      );
+    }
+    return sections;
+  };
   const bundles =
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Only the `workflows` section exists in this step; each later section is registered here.
-          sections: new BundleSectionRegistry().register(
-            createWorkflowsSection({ library, validateOptions, logger }),
-          ),
+          // Each section of a bundle is registered here, the `workflows` one first.
+          sections: bundleSections(),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,

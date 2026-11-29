@@ -73,6 +73,7 @@ async function world(
         workflows: {
           max_workflows: maxWorkflows ?? DEFAULT_BUNDLES_SETTINGS.sections.workflows.max_workflows,
         },
+        scenarios: DEFAULT_BUNDLES_SETTINGS.sections.scenarios,
       },
     }),
     stagingDir: paths.staging,

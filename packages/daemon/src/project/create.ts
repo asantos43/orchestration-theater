@@ -9,7 +9,7 @@ import {
   type ProjectConventions,
   type Vcs,
 } from '@otheater/core';
-import { SOFTWARE_TEMPLATE_VERSION, softwareTemplate } from './template.js';
+import { renderProfile, SOFTWARE_PROFILE_ENTRY, type ProfileEntry } from './profiles.js';
 
 export interface CreateSoftwareProjectInput {
   readonly vcs: Vcs;
@@ -19,6 +19,8 @@ export interface CreateSoftwareProjectInput {
   readonly name?: string;
   /** The main branch. Default `main`. */
   readonly branch?: string;
+  /** The profile of the registry the project is born with (P8). Default: the official `software`. */
+  readonly profile?: ProfileEntry;
 }
 
 export interface CreatedProject {
@@ -26,14 +28,17 @@ export interface CreatedProject {
   readonly branch: string;
   /** The commit with the structure of the profile. */
   readonly head: string;
+  /** The name of the profile it was made with (`software`, or `<bundle>/<id>`). */
+  readonly profile: string;
   readonly conventions: ProjectConventions;
 }
 
 /**
- * Makes a project with the `software` profile: the folder becomes a git repository whose first
- * commit has the structure of the template (README, `.gitignore`, a changelog in Keep a Changelog
- * format, the test script and the GitHub Actions CI). Nothing is downloaded. A folder that has
- * something in it is refused: a project that already exists is imported, not created.
+ * Makes a project with a profile of the registry, the `software` one by default: the folder becomes
+ * a git repository whose first commit has the structure of the profile (for `software`: README,
+ * `.gitignore`, a changelog in Keep a Changelog format, the test script and the GitHub Actions
+ * CI). Nothing is downloaded. A folder that has something in it is refused: a project that already
+ * exists is imported, not created.
  */
 export async function createSoftwareProject(
   input: CreateSoftwareProjectInput,
@@ -53,8 +58,9 @@ export async function createSoftwareProject(
     branch: requested,
     message: 'chore: initial commit',
   });
+  const entry = input.profile ?? SOFTWARE_PROFILE_ENTRY;
   const executable: string[] = [];
-  for (const file of softwareTemplate({
+  for (const file of renderProfile(entry.profile, {
     name: input.name ?? basename(folder),
     mainBranch: branch,
   })) {
@@ -66,9 +72,9 @@ export async function createSoftwareProject(
   }
   const head = await vcs.commitAll(
     folder,
-    `chore: scaffold the project from the software profile\n\nProfile: software (template ${String(SOFTWARE_TEMPLATE_VERSION)})`,
+    `chore: scaffold the project from the ${entry.name} profile\n\nProfile: ${entry.name} (template ${String(entry.profile.version)})`,
     { executable },
   );
   if (head === undefined) throw new Error(`The template left nothing to commit in "${folder}"`);
-  return { folder, branch, head, conventions: profileConventions(branch) };
+  return { folder, branch, head, profile: entry.name, conventions: profileConventions(branch) };
 }
