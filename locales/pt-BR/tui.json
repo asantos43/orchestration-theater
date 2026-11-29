@@ -9,7 +9,8 @@
     "settings": "Configurações",
     "setup": "Assistente de configuração",
     "plugins": "Plugins",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "bundles": "Bundles"
   },
   "tabs": {
     "overview": "Visão geral",
@@ -19,7 +20,8 @@
     "directives": "Diretrizes",
     "settings": "Configurações",
     "plugins": "Plugins",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "bundles": "Bundles"
   },
   "actions": {
     "layout": {
@@ -200,6 +202,18 @@
       "save": "Gravar o texto como versão da biblioteca",
       "saveActivate": "Gravar o texto e torná-lo a versão ativa",
       "close": "Sair do editor"
+    },
+    "bundles": {
+      "itemPrev": "Bundle anterior",
+      "itemNext": "Próximo bundle",
+      "install": "Instalar um bundle (pede a origem e mostra a prévia completa)",
+      "update": "Atualizar o bundle sob o cursor (mostra antes o que mudou)",
+      "enable": "Ligar os plugins do bundle no projeto (mostra antes o que eles pedem)",
+      "disable": "Desligar os plugins do bundle no projeto",
+      "turnOn": "Ligar o bundle inteiro (todos os projetos)",
+      "turnOff": "Desligar o bundle inteiro (todos os projetos)",
+      "remove": "Remover o bundle e tudo o que ele trouxe",
+      "reload": "Ler os bundles de novo"
     }
   },
   "bar": {
@@ -1759,6 +1773,149 @@
       "approvalNote": "Conferido aqui com as regras do validador; o daemon confere o que está instalado ao gravar.",
       "elsewhere": "Mudou em outro lugar enquanto você edita: {{id}} {{version}} {{change}}. O seu texto não foi mexido; ao gravar, ele é conferido com a biblioteca como está agora.",
       "originRemoved": "{{id}} {{version}}, a versão que você abriu, foi removida em outro lugar. O seu texto não foi mexido; ao gravar, ele é gravado de novo."
+    }
+  },
+  "bundles": {
+    "scope": {
+      "none": "Projeto: nenhum selecionado (escolha um na barra lateral para ligar ou desligar os plugins de um bundle)",
+      "project": "Projeto: {{name}}"
+    },
+    "loading": "Lendo os bundles...",
+    "loadFailed": "Não foi possível ler os bundles: {{message}}",
+    "empty": "Nenhum bundle instalado. Tecle {{key}} para instalar um.",
+    "sections": {
+      "installed": "Instalados",
+      "detail": "Detalhes"
+    },
+    "origin": {
+      "file": "pasta",
+      "git": "git"
+    },
+    "signature": {
+      "verified": "assinado",
+      "invalid": "assinatura inválida",
+      "unverified": "assinatura não verificada",
+      "absent": "sem assinatura",
+      "skipped": "assinatura não checada"
+    },
+    "state": {
+      "on": "ligado",
+      "off": "desligado"
+    },
+    "projectState": {
+      "none": "Não trouxe plugin, então não há o que ligar por projeto.",
+      "on": "Em {{project}}: ligado.",
+      "partial": "Em {{project}}: parte dos plugins está ligada.",
+      "needs_approval": "Em {{project}}: um plugin mudou e precisa de nova aprovação.",
+      "broken": "Em {{project}}: um plugin do bundle não pode ser usado.",
+      "off": "Em {{project}}: desligado."
+    },
+    "detail": {
+      "origin": "Origem: {{origin}}",
+      "hash": "Hash: {{hash}}",
+      "permissions": "Permissões: {{list}}",
+      "section": "Trouxe ({{name}}): {{list}}",
+      "none": "nenhuma",
+      "confirmedUnsigned": "Você o aprovou sem uma assinatura verificada.",
+      "noProject": "Escolha um projeto na barra lateral para ver e ligar os plugins dele.",
+      "keys": "{{install}} instala, {{update}} atualiza, {{enable}}/{{disable}} plugins no projeto, {{turnOn}}/{{turnOff}} bundle inteiro, {{remove}} remove"
+    },
+    "install": {
+      "question": "Instalar um bundle. Origem (uma pasta, ou git:<url>#<ref>):",
+      "hint": "Enter lê e mostra a prévia, Esc cancela"
+    },
+    "approve": {
+      "install": "Instalar {{id}} {{version}}? Isto é o que ele traz:",
+      "update": "Atualizar {{id}} de {{from}} para {{to}}? Isto é o que muda:",
+      "hint": {
+        "enter": "Enter aprova e instala, Cima/Baixo rolam, Esc cancela",
+        "yes": "Leia os avisos abaixo. {{yes}} aprova e instala, Cima/Baixo rolam, Esc cancela",
+        "refused": "Não há o que aprovar: o bundle foi recusado. Esc fecha"
+      }
+    },
+    "prompt": {
+      "yes": "s",
+      "hint": "s confirma, qualquer outra tecla cancela"
+    },
+    "preview": {
+      "title": "Bundle {{id}} {{version}}",
+      "origin": "Origem: {{origin}}",
+      "requires": "Precisa do OTheater {{version}} ou mais novo",
+      "signature": "Assinatura: {{state}}",
+      "signatureBy": "Assinatura: {{state}} (chave {{signer}})",
+      "replaces": "Substitui a versão {{version}}",
+      "section": "Seção {{name}}: {{n}} item(ns)",
+      "more": "  ... e mais {{n}}",
+      "permissions": "O que ele pode fazer:",
+      "newPermissions": "Permissões novas, não aprovadas antes: {{list}}",
+      "refused": "Recusado ({{reason}}): {{detail}}"
+    },
+    "permission": {
+      "tools": "Ferramentas: {{list}}",
+      "plugins": "Plugins: {{list}}",
+      "effects": "Efeitos: {{list}}",
+      "publicWrites": "Escritas em lugares públicos: {{list}}",
+      "none": "Não pede nenhuma permissão."
+    },
+    "refused": {
+      "invalid": "bundle inválido",
+      "not_signed": "sem assinatura",
+      "not_verified": "assinatura não verificada"
+    },
+    "confirm": {
+      "unsigned": "Não tem assinatura verificada: aprovar significa confiar na origem.",
+      "new_permissions": "Pede permissões que você não tinha aprovado antes."
+    },
+    "update": {
+      "title": "Atualizar {{id}}: {{from}} -> {{to}}",
+      "same": "Mesma versão e mesmo conteúdo do instalado: nada muda.",
+      "unchanged": "Seção {{name}}: sem mudança ({{n}} item(ns))",
+      "section": "Seção {{name}}:",
+      "kept": "  {{n}} sem mudança",
+      "noNewPermissions": "Nenhuma permissão nova."
+    },
+    "enable": {
+      "question": "Ligar os plugins de {{id}} em {{project}}? Isto é o que eles pedem:",
+      "hint": "Enter aprova e liga, Esc cancela",
+      "plugin": "Plugin {{plugin}} {{version}}"
+    },
+    "disable": {
+      "question": "Desligar os plugins de {{id}} em {{project}}? s/n"
+    },
+    "turnOff": {
+      "question": "Desligar {{id}} em todos os projetos? Ele continua instalado. s/n"
+    },
+    "remove": {
+      "question": "Remover {{id}} e tudo o que ele trouxe? Não dá para desfazer. s/n"
+    },
+    "working": {
+      "preview": "Lendo o bundle...",
+      "install": "Instalando...",
+      "read": "Lendo o que os plugins pedem...",
+      "turnOn": "Ligando o bundle...",
+      "turnOff": "Desligando o bundle...",
+      "enable": "Ligando os plugins...",
+      "disable": "Desligando os plugins...",
+      "remove": "Removendo o bundle..."
+    },
+    "result": {
+      "installed": "{{id}} {{version}} instalado.",
+      "updated": "{{id}} atualizado de {{previous}} para {{version}}.",
+      "unchanged": "{{id}} {{version}} já estava instalado com este conteúdo.",
+      "previewOnly": "Nada foi salvo.",
+      "failed": "Falhou: {{message}}",
+      "noPlugins": "{{id}} não trouxe plugin para ligar por projeto ({{key}} liga o bundle inteiro).",
+      "noProject": "Escolha um projeto na barra lateral antes.",
+      "broken": "Um plugin de {{id}} não pode ser usado: veja a aba de plugins.",
+      "alreadyOn": "Os plugins de {{id}} já estão ligados neste projeto.",
+      "notOn": "Os plugins de {{id}} não estão ligados neste projeto.",
+      "wholeAlreadyOn": "{{id}} já está ligado.",
+      "wholeNotOn": "{{id}} já está desligado.",
+      "turnedOn": "{{id}} está ligado.",
+      "turnedOff": "{{id}} está desligado.",
+      "enabled": "Os plugins de {{id}} estão ligados em {{project}}.",
+      "disabled": "Os plugins de {{id}} estão desligados em {{project}}.",
+      "removed": "{{id}} removido."
     }
   },
   "accountForm": {
