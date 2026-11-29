@@ -159,12 +159,15 @@ describe('the roles section of a bundle (Phase 11c, P3)', () => {
       { path: 'roles/plain.yaml', text: roleYaml('plain') },
     ]);
     const seen: BundlePreview[] = [];
-    await w.installer.install(folder, {
-      approve: (preview) => {
-        seen.push(preview);
-        return false;
-      },
-    });
+    // Not approving ends the install with an error: the preview is what this test reads.
+    await expect(
+      w.installer.install(folder, {
+        approve: (preview) => {
+          seen.push(preview);
+          return false;
+        },
+      }),
+    ).rejects.toThrow('was not approved');
     const items = seen[0]?.sections.find((section) => section.name === 'roles')?.items;
     expect(items).toMatchObject([
       { ref: 'acme/doer', maxEffect: 'read', extends: 'actor' },
