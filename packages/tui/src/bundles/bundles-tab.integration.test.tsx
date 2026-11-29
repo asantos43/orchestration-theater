@@ -78,7 +78,7 @@ const LANGUAGES = [
     empty: 'Nenhum bundle instalado.',
     question: 'Instalar um bundle. Origem',
     ask: 'Instalar ib 1.0.0? Isto é o que ele traz:',
-    unsigned: 'Ele não tem assinatura verificada',
+    unsigned: 'Não tem assinatura verificada',
     yes: 's',
     installed: 'ib 1.0.0 instalado.',
     row: /ib\s+1\.0\.0\s+pasta\s+sem assinatura\s+ligado/,

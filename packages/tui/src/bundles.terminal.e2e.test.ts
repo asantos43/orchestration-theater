@@ -150,9 +150,12 @@ describe.each(backends)('the tab Bundles in a real terminal (%s)', (backend) => 
           await term.getByText('Failed:').expect();
           expect(await bundlesOf(up)).toEqual(['1.0.1:on']);
           await term.type('f');
+          await term.getByText('Turn ib off in every project?').expect();
           await term.type('y');
           await term.getByText(`${ID} is off.`).expect();
+          await term.waitIdle();
           await term.type('x');
+          await term.getByText('Remove ib and everything it brought?').expect();
           await term.type('y');
           await term.getByText(`${ID} removed.`).expect();
           await term.getByText('No bundle installed.').expect();
