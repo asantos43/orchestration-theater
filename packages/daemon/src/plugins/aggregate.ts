@@ -5,7 +5,6 @@ import type { Logger } from '../logger.js';
 import type { PluginServerTool } from './mcp-client.js';
 import { PluginCallError, type PluginProcessPool } from './process-pool.js';
 import type { PluginNoticeSink } from './runtime-config.js';
-import type { PluginTargets } from './targets.js';
 
 /** A plugin active in a project, as the registry of the plugins (P4) hands it over. */
 export interface ActivePlugin {
@@ -53,6 +52,12 @@ interface Reconciled {
   readonly available: ReadonlyMap<string, PluginServerTool>;
 }
 
+/** What the aggregator needs of the choice of the target (`PluginTargets` is the one that does it). */
+export interface PluginTargetResolver {
+  /** The target of the plugin in the project; `undefined` when the plugin declares no targets. */
+  resolve(plugin: ActivePlugin, project: string): Promise<string | undefined>;
+}
+
 export interface PluginAggregatorOptions {
   readonly source: ActivePluginSource;
   readonly pool: PluginProcessPool;
@@ -65,7 +70,7 @@ export interface PluginAggregatorOptions {
    * Chooses the target of a plugin that declares `targets` (P7 of the Phase 11c) before its process
    * is used. Default: none, and no plugin has a target.
    */
-  readonly targets?: Pick<PluginTargets, 'resolve'>;
+  readonly targets?: PluginTargetResolver;
 }
 
 /**
