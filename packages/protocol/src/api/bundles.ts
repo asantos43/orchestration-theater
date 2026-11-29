@@ -15,15 +15,42 @@ import { defineRoute, defineRoutes } from './route.js';
 
 const SignatureStateSchema = z.enum(['verified', 'invalid', 'unverified', 'absent', 'skipped']);
 
-/**
- * How many characters of the hash of a plugin manifest a client shows in a preview (Phase 11c, P16c
- * [proposta]; the API always carries the whole hash).
- */
-export const PLUGIN_HASH_SHOWN_LENGTH = 12;
+/** The characters of a plugin manifest hash (sha256, hexadecimal): the most a preview can show. */
+export const PLUGIN_HASH_LENGTH = 64;
 
-/** The hash of a plugin manifest as a preview shows it: its first `PLUGIN_HASH_SHOWN_LENGTH` characters. */
-export function shortManifestHash(hash: string): string {
-  return hash.slice(0, PLUGIN_HASH_SHOWN_LENGTH);
+/** The characters the `short` mode shows (Phase 11c, P16c [proposta]); the one place for this number. */
+export const PLUGIN_HASH_SHORT_LENGTH = 12;
+
+/** The fewest characters a number of `ui.bundle_plugin_hash` may ask for (P16d [proposta]). */
+export const PLUGIN_HASH_MIN_LENGTH = 8;
+
+/** The named modes of `ui.bundle_plugin_hash`; a number of characters is the fourth mode. */
+export const BUNDLE_PLUGIN_HASH_MODES = ['short', 'full', 'off'] as const;
+
+/**
+ * `ui.bundle_plugin_hash` (Phase 11c, P16d [proposta]): how much of the manifest hash of a plugin the
+ * preview of a bundle shows. `short` (the default) is the first {@link PLUGIN_HASH_SHORT_LENGTH}
+ * characters, `full` the whole hash, `off` none (the line has no hash), and a number is that many
+ * characters (from {@link PLUGIN_HASH_MIN_LENGTH} to {@link PLUGIN_HASH_LENGTH}). Only the
+ * presentation changes: the API and `--json` always carry the whole `manifestHash`.
+ */
+export const BundlePluginHashSettingSchema = z.union([
+  z.enum(BUNDLE_PLUGIN_HASH_MODES),
+  z.number().int().min(PLUGIN_HASH_MIN_LENGTH).max(PLUGIN_HASH_LENGTH),
+]);
+export type BundlePluginHashSetting = z.infer<typeof BundlePluginHashSettingSchema>;
+
+/** The value of `ui.bundle_plugin_hash` when the key is not written. */
+export const DEFAULT_BUNDLE_PLUGIN_HASH: BundlePluginHashSetting = 'short';
+
+/**
+ * The hash of a plugin manifest as a preview shows it under `mode`, or `undefined` for `off` (the
+ * preview shows no hash). A number longer than the hash shows all of it.
+ */
+export function shortManifestHash(hash: string, mode: BundlePluginHashSetting): string | undefined {
+  if (mode === 'off') return undefined;
+  if (mode === 'full') return hash;
+  return hash.slice(0, mode === 'short' ? PLUGIN_HASH_SHORT_LENGTH : mode);
 }
 
 /**
