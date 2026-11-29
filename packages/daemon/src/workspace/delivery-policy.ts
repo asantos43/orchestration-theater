@@ -49,6 +49,8 @@ export interface DeliveryDecision {
  *   (or the Producer's own answer to `ask`).
  * - `ask` makes the Director ask the Producer; with nobody looking it becomes `pr`.
  * - Without `allow_direct_merge`, `direct_merge` and `ask` become `pr`.
+ * - `applied_change` delivers by a tool of a plugin (no git): it holds whatever `allow_direct_merge`
+ *   says, and who asked for it does not matter [proposta].
  *
  * [proposta] A `direct_merge` that only the global config or the project asked for (nobody on the
  * play or the task) is read as "not requested" and becomes `pr`: the safe side of an ambiguity in
@@ -64,6 +66,12 @@ export function resolveDeliveryMode(input: DeliveryPolicyInput): DeliveryDecisio
     reason,
   });
   if (request.mode === 'pr') return { ...base, mode: 'pr', downgraded: false };
+  // `applied_change` (Phase 11c, P9, D4) does not touch the repository: it needs no permission to
+  // merge, and nothing to downgrade to. The Producer's approval of the call is the gate (the
+  // service asks it), so with nobody to answer the apply is simply denied, never done by itself.
+  if (request.mode === 'applied_change') {
+    return { ...base, mode: 'applied_change', downgraded: false };
+  }
   if (!input.allowDirectMerge) return toPr('direct_merge_not_allowed');
   if (request.mode === 'ask') {
     return input.attended ? { ...base, mode: 'ask', downgraded: false } : toPr('unattended');

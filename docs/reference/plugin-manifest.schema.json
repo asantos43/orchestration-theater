@@ -133,6 +133,14 @@
             "description": "When true, every call waits for the approval of the Producer.",
             "type": "boolean"
           },
+          "delivery": {
+            "description": "Marks the tool as the one that applies the work (apply) or takes it back (undo) in the delivery mode applied_change.",
+            "type": "string",
+            "enum": [
+              "apply",
+              "undo"
+            ]
+          },
           "description": {
             "type": "string",
             "minLength": 1,

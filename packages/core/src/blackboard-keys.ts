@@ -101,6 +101,45 @@ export function deliverySettings(value: unknown): DeliverySettings | undefined {
 }
 
 /**
+ * [proposta] How a play delivers through a plugin (Phase 11c, P9, D4): the key `applied_change`
+ * holds the declaration of the scenario for the delivery mode `applied_change`: the plugin, the
+ * tool that applies the work, the tool that undoes it (when the plugin has one), what it acts on
+ * (`target`) and the arguments of the call. Written by the daemon, read as data; a value that is
+ * not that shape is ignored. The arguments are kept WITHOUT secrets: a secret goes in the
+ * environment of the plugin server (the manifest's `secrets`), never in an argument.
+ */
+export const APPLIED_CHANGE_KEY = 'applied_change';
+
+export interface AppliedChangeDeclaration {
+  readonly plugin: string;
+  /** The tool that applies the work: the public name is `<plugin>__<applyTool>`. */
+  readonly applyTool: string;
+  readonly undoTool?: string;
+  /** What the change acts on (a site, a table, a document...); the key of `first_per_target`. */
+  readonly target: string;
+  readonly args: Readonly<Record<string, unknown>>;
+}
+
+/** The declaration in a value of the key `applied_change`; `undefined` for anything else. */
+export function appliedChangeDeclaration(value: unknown): AppliedChangeDeclaration | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { plugin, applyTool, undoTool, target, args } = value as Record<string, unknown>;
+  const text = (item: unknown): item is string => typeof item === 'string' && item !== '';
+  if (!text(plugin) || !text(applyTool) || !text(target)) return undefined;
+  if (undoTool !== undefined && !text(undoTool)) return undefined;
+  if (args !== undefined && (typeof args !== 'object' || args === null || Array.isArray(args))) {
+    return undefined;
+  }
+  return {
+    plugin,
+    applyTool,
+    ...(undoTool === undefined ? {} : { undoTool }),
+    target,
+    args: (args ?? {}) as Readonly<Record<string, unknown>>,
+  };
+}
+
+/**
  * [proposta] What a held play left (P10f-b): the key `held` holds where the work is and what the
  * delivery needs to run later with the same text it would have had (`demandIds`, `partial`,
  * `criticWaived`, `criticSkippedBy` are the fields of the `deliver` effect of the machine).

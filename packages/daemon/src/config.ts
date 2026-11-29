@@ -860,6 +860,21 @@ export const DELIVERY_ASK_LEAVE_MODES = ['pr', 'wait'] as const;
 export type DeliveryAskLeaveMode = (typeof DELIVERY_ASK_LEAVE_MODES)[number];
 
 /**
+ * [proposta] `delivery.applied_change.approval` (Phase 11c, P9, D4): whether the Producer approves
+ * every apply of a delivery by a tool of a plugin (`always`, default) or only the first one at each
+ * target, with the yes remembered for the next ones (`first_per_target`).
+ */
+export const APPLIED_CHANGE_APPROVAL_MODES = ['always', 'first_per_target'] as const;
+export type AppliedChangeApprovalMode = (typeof APPLIED_CHANGE_APPROVAL_MODES)[number];
+
+/**
+ * `delivery.applied_change.undo` (Phase 11c, P9, D4): `offer` (default) offers the undo of a change
+ * on the API when the plugin declares an undo tool; `off` offers none.
+ */
+export const APPLIED_CHANGE_UNDO_MODES = ['offer', 'off'] as const;
+export type AppliedChangeUndoMode = (typeof APPLIED_CHANGE_UNDO_MODES)[number];
+
+/**
  * `profiles.same_provider_notice` (Phase 5, P2; N127 decided the drain keys on 2026-11-18, this one stays
  * [proposta]). When registering a second
  * subscription profile of the same provider: `once` warns until the Producer accepts it (the
@@ -3276,6 +3291,19 @@ export const DaemonConfigSchema = z
           .strictObject({
             timeout: z.union([z.literal(0), DurationSchema]).prefault('10m'),
             on_leave: z.enum(DELIVERY_ASK_LEAVE_MODES).default('pr'),
+          })
+          .prefault({}),
+        /**
+         * The delivery by a tool of a plugin, `mode: applied_change` (Phase 11c, P9, D4; the keys and
+         * the defaults are the owner's, N342). `approval`: see {@link APPLIED_CHANGE_APPROVAL_MODES}.
+         * `undo`: see {@link APPLIED_CHANGE_UNDO_MODES}. `receipt_retention`: how long the receipt of
+         * a change stays on offer (a longer ago one is neither listed nor undone; `90d`).
+         */
+        applied_change: z
+          .strictObject({
+            approval: z.enum(APPLIED_CHANGE_APPROVAL_MODES).default('always'),
+            undo: z.enum(APPLIED_CHANGE_UNDO_MODES).default('offer'),
+            receipt_retention: DurationSchema.prefault('90d'),
           })
           .prefault({}),
       })

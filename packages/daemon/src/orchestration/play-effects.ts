@@ -3,6 +3,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
   AdapterUnavailable,
+  APPLIED_CHANGE_KEY,
+  appliedChangeDeclaration,
   assemblePrefix,
   Conflict,
   attemptBranch,
@@ -60,6 +62,7 @@ import {
   type PlayRunner,
 } from '../pipeline/index.js';
 import type { PromptDispatcher } from '../prompt-dispatcher.js';
+import type { AppliedChangeService } from '../workspace/applied-change.js';
 import type { DeliverInput, Workspace } from '../workspace/index.js';
 import type { DirectorSessions } from './director.js';
 import { buildDeliveryArtifacts, changelogModeOf, planChangelog } from '../project/artifacts.js';
@@ -195,6 +198,11 @@ export interface OrchestrationEffectsOptions {
    * `delivery.mode: ask` is `pr` (N89). Absent means nobody.
    */
   readonly attended?: ((scope: PlayEffectScope) => boolean) | undefined;
+  /**
+   * The delivery through a plugin (P9 of Phase 11c): what `delivery.mode: applied_change` delivers
+   * with. A getter, because the service is built after the plugins and the workflows.
+   */
+  readonly appliedChange?: (() => AppliedChangeService | undefined) | undefined;
   /** The time of the question of `delivery.mode: ask` (`delivery.ask.timeout`). */
   readonly clock: Clock;
   /**
@@ -1917,6 +1925,11 @@ export class OrchestrationEffects implements PlayEffects, PlayDeliveries {
       logger.error({ playId }, 'the delivery needs a code host and the daemon has none');
       return;
     }
+    // P9 of Phase 11c: with `applied_change` nothing goes by git (no drift to catch up, no push).
+    if (config.delivery.mode === 'applied_change') {
+      await this.#deliverApplied(scope, generation);
+      return;
+    }
     const repo = await this.#repoOf(scenarioId);
     // P10f-b: what the workflow that opened the play asked (stop before the push; a base that is
     // the branch of a pull request, which is not the base branch of the project)
@@ -2009,6 +2022,42 @@ export class OrchestrationEffects implements PlayEffects, PlayDeliveries {
     logger.error(
       { playId, result },
       'the delivery did not finish; the play stays in DELIVERING until it is resumed',
+    );
+  }
+
+  /**
+   * The delivery `applied_change` (P9 of Phase 11c): the scenario declared a plugin and its tools
+   * on the blackboard (`applied_change`), and the service approves with the Producer, calls the tool
+   * and keeps the receipt. The play is delivered when the change was applied; a refusal or a failure
+   * is told as `delivery.apply_failed` and the play stays in DELIVERING, as an unfinished delivery.
+   */
+  async #deliverApplied(scope: PlayEffectScope, generation: number): Promise<void> {
+    const { playId, scenarioId } = scope;
+    const service = this.#options.appliedChange?.();
+    if (service === undefined) {
+      this.#options.logger.error(
+        { playId },
+        'the delivery applied_change needs the plugin service and the daemon has none',
+      );
+      return;
+    }
+    const declaration = appliedChangeDeclaration(
+      await this.#blackboard(playId, APPLIED_CHANGE_KEY),
+    );
+    const outcome = await service.apply({
+      scenarioId,
+      playId,
+      declaration,
+      // the deadline of one call of the tool is `plugins.call_timeout`, inside the service
+      signal: new AbortController().signal,
+    });
+    if (outcome.kind === 'applied') {
+      await this.#send(playId, generation, { type: 'DELIVERED' });
+      return;
+    }
+    this.#options.logger.warn(
+      { playId, reason: outcome.reason },
+      'the delivery applied_change did not finish; the play stays in DELIVERING until it is resumed',
     );
   }
 

@@ -1,0 +1,123 @@
+{
+  "name": "claude-skill-lock-nosrc",
+  "client": "claude",
+  "scenario": "skill",
+  "tag": "lock-nosrc",
+  "date": "2026-11-29T02:49:33.933Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/claude-agent-acp",
+    "title": "Claude Agent",
+    "version": "0.107.0"
+  },
+  "agentCapabilities": {
+    "_meta": {
+      "claudeCode": {
+        "promptQueueing": true
+      },
+      "authStatus": {}
+    },
+    "promptCapabilities": {
+      "image": true,
+      "embeddedContext": true
+    },
+    "mcpCapabilities": {
+      "http": true,
+      "sse": true
+    },
+    "auth": {
+      "logout": {},
+      "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+      "additionalDirectories": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "list": {},
+      "options": {},
+      "resume": {},
+      "status": {},
+      "systemPrompt": {
+        "mode": {
+          "override": {}
+        }
+      },
+      "title": {}
+    }
+  },
+  "sessionNewMs": 854,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "auto",
+      "values": [
+        "default",
+        "acceptEdits",
+        "plan",
+        "auto",
+        "bypassPermissions"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "sonnet",
+      "values": [
+        "default",
+        "opus",
+        "claude-fable-5-2[1m]",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    {
+      "id": "effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "default",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    {
+      "id": "agent",
+      "current": "default",
+      "values": [
+        "default",
+        "claude-code-guide",
+        "web-fetch"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept auto",
+    "model": "haiku",
+    "effort": "low",
+    "agent": "kept default"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 373,
+    "cachedReadTokens": 0,
+    "cachedWriteTokens": 25836,
+    "totalTokens": 26211
+  },
+  "promptMs": 4508,
+  "answer": "Not found: this conversation contains no OTheater spike codeword or secondary codeword, and I did not query the spike server.",
+  "toolCalls": [],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "server/discover": 1,
+    "resources/list": 1,
+    "tools/list": 1
+  }
+}
