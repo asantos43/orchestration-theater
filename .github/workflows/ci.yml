@@ -359,7 +359,7 @@ jobs:
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - run: pnpm exec vitest run packages/tui/src/tui-terminal.e2e.test.ts packages/tui/src/pty.focus.test.ts
+      - run: pnpm exec vitest run packages/tui/src/tui-terminal.e2e.test.ts packages/tui/src/workflows-editor.terminal.e2e.test.ts packages/tui/src/pty.focus.test.ts
         env:
           OT_REQUIRE_PTY: '1'
           OT_TUI_TEST_BACKEND: ${{ vars.OT_TUI_TEST_BACKEND || 'alacritty' }}
