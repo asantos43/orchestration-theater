@@ -11,6 +11,7 @@ import type { ProfileRegistry } from './profiles.js';
 import type { PromptQueue } from './prompt-queue.js';
 import type { QuotaSnapshotRegistry } from './quota-snapshots.js';
 import type { AttachmentRegistry, ScenarioRegistry, ScenarioRepoRegistry } from './scenarios.js';
+import type { ScheduleRegistry, ScheduleRunRegistry } from './schedules.js';
 import type { SessionRegistry } from './sessions.js';
 import type { SideEffectRegistry } from './side-effects.js';
 import type { UsageRegistry } from './usage.js';
@@ -34,8 +35,10 @@ import type { WorkflowBindingRegistry, WorkflowDefinitionRegistry } from './work
  *   (`DISK_FULL`), with nothing of it kept (Phase 11, P5, N279).
  * - 0.9.0 added the workflow library and the bindings of the scenarios (`workflowDefinitions`,
  *   `workflowBindings`, Phase 11b, P5, N296).
+ * - 0.10.0 added the schedules of the scheduler and the history of their moments (`schedules`,
+ *   `scheduleRuns`, Phase 9b, P1).
  */
-export const STORE_PORT_VERSION = '0.9.0';
+export const STORE_PORT_VERSION = '0.10.0';
 
 /**
  * The aggregates of the store (architecture section 7), one registry per table. [proposta] Each
@@ -66,6 +69,8 @@ export interface StoreAggregates {
   readonly setupRuns: SetupRunRegistry;
   readonly workflowDefinitions: WorkflowDefinitionRegistry;
   readonly workflowBindings: WorkflowBindingRegistry;
+  readonly schedules: ScheduleRegistry;
+  readonly scheduleRuns: ScheduleRunRegistry;
 }
 
 /**

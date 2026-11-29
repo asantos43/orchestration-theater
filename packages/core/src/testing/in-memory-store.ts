@@ -53,6 +53,8 @@ export class InMemoryStore implements Store {
   readonly setupRuns: Store['setupRuns'];
   readonly workflowDefinitions: Store['workflowDefinitions'];
   readonly workflowBindings: Store['workflowBindings'];
+  readonly schedules: Store['schedules'];
+  readonly scheduleRuns: Store['scheduleRuns'];
   readonly #clock: Pick<Clock, 'now'>;
   readonly #committed: InMemoryEventLog;
   readonly #committedAttempts: InMemoryAttemptRegistry;
@@ -96,6 +98,8 @@ export class InMemoryStore implements Store {
     this.setupRuns = aggregates.setupRuns;
     this.workflowDefinitions = aggregates.workflowDefinitions;
     this.workflowBindings = aggregates.workflowBindings;
+    this.schedules = aggregates.schedules;
+    this.scheduleRuns = aggregates.scheduleRuns;
   }
 
   transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T> {
