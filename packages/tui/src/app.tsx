@@ -3,6 +3,8 @@ import { Box, useApp, useWindowSize } from 'ink';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import type { i18n as I18nInstance } from 'i18next';
+import type { TuiEdition } from './edition.js';
+import { EditionProvider, useProductTitle } from './layout/edition-context.js';
 import { ThemeProvider } from './layout/theme-context.js';
 import { TOKEN } from './layout/theme.js';
 import { Text } from './layout/themed-text.js';
@@ -33,6 +35,8 @@ export interface AppProps {
   readonly i18n: I18nInstance;
   readonly locale: LocaleController;
   readonly settings: UiSettings;
+  /** The edition in use (P12): the name in the title, the mark and colours in the header. */
+  readonly edition?: TuiEdition | undefined;
   /** What happened to the patches of Ink, to warn about a refusal nobody asked for. */
   readonly patch?: InkPatchOutcome | undefined;
   /** Makes Ink paint the frame at once (`ui.render.keyRender: flush`). */
@@ -117,6 +121,7 @@ function Screen(props: AppProps): ReactNode {
     props.settings.setup.open === 'never' ? props.settings.setup : (daemonSetup ?? 'pending');
   useQuitKeys(keymap, view.kind !== 'online');
   const warning = patchWarning(props.patch);
+  const title = useProductTitle();
   if (view.kind === 'online') {
     return (
       <Shell
@@ -144,7 +149,7 @@ function Screen(props: AppProps): ReactNode {
   return (
     <Box flexDirection="column" width={columns} height={rows} borderStyle="round" paddingX={1}>
       <Text bold color={TOKEN.info}>
-        {t('app.title')}
+        {title}
       </Text>
       <StatusScreen view={view} />
       {warning !== undefined && (
@@ -176,17 +181,19 @@ export function App(props: AppProps): ReactNode {
     <I18nextProvider i18n={props.i18n}>
       <RenderControlProvider value={control}>
         <ThemeProvider mode={props.settings.theme}>
-          <MouseLayer
-            mode={props.settings.mouse}
-            copy={props.settings.clipboardCopy}
-            tuning={props.settings.tuiMouse}
-            terminal={props.mouseTerminal}
-            clipboard={props.mouseClipboard}
-          >
-            <KeyFeedProvider>
-              <Screen {...props} />
-            </KeyFeedProvider>
-          </MouseLayer>
+          <EditionProvider edition={props.edition}>
+            <MouseLayer
+              mode={props.settings.mouse}
+              copy={props.settings.clipboardCopy}
+              tuning={props.settings.tuiMouse}
+              terminal={props.mouseTerminal}
+              clipboard={props.mouseClipboard}
+            >
+              <KeyFeedProvider>
+                <Screen {...props} />
+              </KeyFeedProvider>
+            </MouseLayer>
+          </EditionProvider>
         </ThemeProvider>
       </RenderControlProvider>
     </I18nextProvider>

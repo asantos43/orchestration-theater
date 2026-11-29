@@ -130,7 +130,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (#457) |
-| P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
+| P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | feito (PR a abrir) |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | a fazer |
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | a fazer |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | a fazer |
@@ -215,7 +215,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `bundles.presets.approved` | lista vazia de `<bundle>/<predefinição>@<versão>` | P11 | [proposta] |
 | `bundles.presets.deny` | `security`, `sandbox`, `shell`, `api`, `vault`, `plugins`, `mcp`, `adapters`, `store`, `service`, `updates`, `telemetry`, `backup`, `faults` | P11 | [proposta] |
 | `bundles.sections.presets.max_presets` | `20` | P11 | [proposta] |
-| `edition.file` | `auto` (ao lado do executável ou na pasta de dados) ou o caminho | P12 | D5 |
+| `edition.file` | `auto` (a variável `OT_EDITION_FILE`, a pasta de dados e ao lado do executável, nessa ordem), `off` ou o caminho | P12 | D5; a ordem e o `off` são [proposta] |
 | `edition.preinstalled.enable` | `ask`, `off` | P12 | D5, dono, 2026-11-28 |
 | `mcp.long_calls` | `block`, `task`, `auto` | P13 | N336 (padrão depois do P1) |
 | `mcp.skills` | `off`, `role_prompts` | P13 | N336 (padrão depois do P1) |
@@ -239,7 +239,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P9: `delivery.applied` (alvo, ferramenta, recibo), `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`.
 - P10: `bundle.docs.read`, `bundle.docs.denied` (papel ou cenário sem acesso) e `bundle.docs.limit_reached`.
 - P11: `config.preset.applied` (a predefinição entrou na camada `bundle`), `config.layer.shadowed` (um valor do usuário encobre o do bundle ou da edição), `config.layer.rejected` ([proposta]: a predefinição não entrou; motivo `denied_key`, `invalid` ou `not_approved`) e `config.layer.remount_failed` ([proposta]: as predefinições de um bundle mudaram, mas o daemon não conseguiu montar as camadas de novo).
-- P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão).
+- P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão) e, [proposta], `edition.preinstalled` (o bundle entrou, desligado) e `edition.preinstall_failed` (hash diferente do fixado, instalador recusou ou sem instalador).
 - P13: `mcp.task.started`, `mcp.task.finished` e `mcp.task.input_required`, se entrarem; senão, nenhum.
 - P15: `bundle.draft.created` (pasta ou PR) e `bundle.draft.invalid` (o que o `validate_bundle` recusou).
 
@@ -550,6 +550,28 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - os binários, as pastas de dados e o instalador não mudam nesta fase (D5).
 
 **Aceite:** um `edition.yaml` de teste troca o nome na CLI e na TUI e aplica os padrões; o bundle pré-instalado aparece desligado; uma edição inválida é ignorada com `edition.invalid`.
+
+**Como ficou (P12)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **O arquivo.** `daemon/src/edition.ts` (novo) lê o `edition.yaml` e nunca lança: devolve `none`, `off`, `loaded` ou `invalid` (com o motivo). Campos: `id` (minúsculas, dígitos, `-` e `_`), `name` (um texto, ou um texto por idioma: `{ en: ..., pt-BR: ... }`), `short_name` (até 12 caracteres: a marca no cabeçalho da TUI), `colors.primary` e `colors.accent` (`#rrggbb`), `bundles` (até 20, cada um com `origin` e `hash: sha256:<64 hex>`) e `config` (o pedaço da camada `edition` do P11, validado pelo `DaemonConfigSchema`; não pode definir `edition.*`). O schema é estrito: campo desconhecido invalida. [V: `tsc -b`]
+- **Onde o arquivo é lido [proposta].** `edition.file: auto` (padrão) procura `OT_EDITION_FILE`, depois `<dados>/edition.yaml`, depois `edition.yaml` ao lado do executável (só no executável único); `off` não procura; qualquer outro valor é o caminho (relativo à pasta de dados). Um arquivo nomeado (variável ou caminho) que não existe é `invalid`; um lugar sem arquivo, que ninguém nomeou, é só "sem edição". `edition.file` é lido do `config.yaml` do usuário e de mais nenhuma camada: a edição não se move sozinha.
+- **O nome na CLI e na TUI.** `ot --version` imprime `<nome> (OTheater <versão>)` e `ot --help` abre com `<nome>: uma edição do OTheater.` (chaves `version.withEdition` e `help.edition` em `locales/{en,pt-BR}/cli.json`). O nome vem no idioma da CLI, senão em inglês, senão o primeiro escrito. A CLI passa a marca ao `launchTui`, que a leva ao processo da TUI em `OT_TUI_EDITION` (JSON; a TUI nunca importa o daemon, e a variável nunca é herdada). Na TUI, o título é `<nome> (OTheater)` (chave `app.title_edition` em `locales/*/tui.json`; `layout/edition-context.tsx` e `tui/src/edition.ts`) e o cabeçalho mostra `◆ <short_name>` na cor `colors.primary`, no lugar de `◆ ot`. Sem edição, nada muda.
+- **Os padrões.** O `config` do arquivo é a camada `edition` do P11: o `loadLayeredConfig` lê o arquivo e o anunciador diz o fato uma vez só (`edition.loaded` com o estado do pedaço: `applied`, `empty`, `rejected` ou `skipped`; `edition.invalid` com a origem, o motivo e o detalhe, e uma linha de aviso no log). O `loadLayeredConfig` aceita `env` e `execDir` para os testes; a função `edition` que já existia continua valendo e dispensa o arquivo.
+- **Os bundles pré-instalados.** `daemon/src/edition-preinstall.ts` (novo): na partida, cada bundle da edição é instalado pelo instalador do P5 com `activate: never`, então fica instalado e **desligado** até o usuário ligar (`ot bundle enable <id>`). `edition.preinstalled.enable`: `ask` (padrão: instala desligado, e ligar é a aprovação) ou `off` (nada). O `hash` fixado no arquivo faz o papel da confirmação de um bundle sem assinatura: um bundle com outro hash não entra (`edition.preinstall_failed`, motivo `hash_mismatch`). `<dados>/edition-state.json` (modo 0600) lembra o que já entrou, por edição, origem e hash: um bundle que o usuário removeu não volta, e uma origem ou hash novos no arquivo são uma entrada nova. Uma falha não é gravada e é tentada de novo na partida seguinte. Um bundle que já está instalado, em outra versão, não é mexido. O `BundleInstaller.install` ganhou a opção `activate`, que troca `bundles.packages.activate` só naquela instalação.
+- **Eventos** (o catálogo do protocolo passa de 211 para 215 tipos; o registro do daemon fica em 217 com os dois de jogada): `edition.loaded` (`id`, `name`, `shortName`, `source`, `bundles`, `config`), `edition.invalid` (`source`, `reason`: `unreadable`, `not_yaml`, `schema`, `bundle` ou `fragment`; `detail`), `edition.preinstalled` ([proposta]: `editionId`, `bundleId`, `version`, `origin`, `hash`, `enabled: false`) e `edition.preinstall_failed` ([proposta]: `editionId`, `origin`, `reason`: `hash_mismatch`, `install_failed` ou `no_installer`; `detail`). O caminho do arquivo não vai nos eventos.
+- **Chaves novas:** `edition.file` e `edition.preinstalled.enable`. A variável `OT_EDITION_FILE` não é chave.
+- **Binários, pastas de dados e instalador:** não mudaram (D5).
+- **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm verify:docs` [V se o comando acima passou]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `edition.test.ts` (o carregador: os lugares, a ordem, `off`, os motivos de `invalid`, a origem relativa, o nome por idioma), `edition-config.test.ts` (as chaves, a camada, `OT_EDITION_FILE`, `edition.loaded` e `edition.invalid` uma vez só), `edition-preinstall.test.ts` (com um `BundleInstaller` de verdade: o bundle entra desligado, o evento, o estado, sem reinstalar, `hash_mismatch`, origem ilegível, `no_installer`, `off`), `cli-edition.test.ts` (`--version`, `--help`, a marca ao `launchTui`), `tui/src/edition.test.tsx` (a leitura da marca, a variável, o título e o cabeçalho) e `protocol/src/edition-events.test.ts`. Não houve rodada com o daemon real, nem bundle de um repositório git de verdade, nem a TUI num terminal de verdade [N].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **Onde a edição mora:** `edition.file` com `auto`, `off` ou um caminho, e a variável `OT_EDITION_FILE`, na ordem variável, pasta de dados, ao lado do executável.
+- **`edition.preinstalled.enable` só com `ask` e `off`:** o bundle entra desligado, e ligá-lo é a aprovação; não há modo que ligue sozinho.
+- **O hash fixado faz o papel da confirmação** do bundle sem assinatura; a origem é uma pasta (relativa ao arquivo) ou `git:<url>#<ref>` com o ref escrito, nunca `npm:`.
+- **O `edition-state.json`**, para um bundle removido não voltar; um bundle que falhou é tentado de novo na partida seguinte; um bundle já instalado não é mexido.
+- **O nome** como texto ou como texto por idioma dentro do `edition.yaml`, e não como chave de `locales`: a edição é só dados, e o arquivo não mexe nos catálogos do produto. O que `locales/` traz é o molde (`app.title_edition`, `version.withEdition`, `help.edition`).
+- **`short_name` e `colors.primary` no cabeçalho** da TUI; `colors.accent` é lido e levado à TUI, mas ainda sem uso na tela.
+- **`OT_TUI_EDITION`** (JSON) leva a marca da CLI à TUI, que nunca importa o daemon.
+- **Os quatro eventos**, os nomes dos campos e os motivos; `edition.invalid` carrega o motivo e o detalhe, nunca o caminho do arquivo.
+- **O `config` do arquivo não define `edition.*`:** a edição não se move nem se desliga sozinha.
 
 ### P13. O MCP conforme o P1
 

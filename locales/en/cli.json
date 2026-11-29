@@ -719,7 +719,11 @@
     "changed": "The vault of the secrets is now {{mode}} (it was {{before}}), in {{path}}. Secrets saved before stay in the vault they were saved in.",
     "restartHint": "A running daemon uses the new vault when it restarts."
   },
+  "version": {
+    "withEdition": "{{name}} (OTheater {{version}})"
+  },
   "help": {
+    "edition": "{{name}}: an edition of OTheater.",
     "about": "OTheater: multi-agent, multi-account orchestration that runs the official clients (Claude Code, Codex, OpenCode) as Executors.",
     "mainUsage": "ot <command> [action] [options]",
     "section": {

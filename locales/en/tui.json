@@ -322,6 +322,7 @@
   },
   "app": {
     "title": "OTheater",
+    "title_edition": "{{name}} (OTheater)",
     "quit_hint": "Ctrl+Q quits",
     "crash": "The TUI stopped on an error: {{message}}",
     "patch": {

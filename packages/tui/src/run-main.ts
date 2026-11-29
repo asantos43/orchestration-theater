@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { EDITION_ENV, parseEditionEnv } from './edition.js';
 import { UI_ENV } from './launcher.js';
 import { parseUiSettings } from './settings.js';
 import { startTui } from './start.js';
@@ -31,6 +32,7 @@ export async function runTuiMain(argv: readonly string[]): Promise<void> {
   const running = await startTui({
     dataDir: parseDataDir(argv),
     ui,
+    edition: parseEditionEnv(process.env[EDITION_ENV]),
     stdin: process.stdin,
     stdout: process.stdout,
     stderr: process.stderr,
