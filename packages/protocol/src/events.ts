@@ -280,6 +280,11 @@ import {
   EditionPreinstalledPayloadSchema,
   EditionPreinstallFailedPayloadSchema,
 } from './edition-events.js';
+import {
+  ScheduleKeepAwakeFailedPayloadSchema,
+  ScheduleKeepAwakeReleasedPayloadSchema,
+  ScheduleKeepAwakeStartedPayloadSchema,
+} from './keep-awake-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1397,6 +1402,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ConfigLayerRemountFailedPayloadSchema,
   }),
+  // Keeping the machine awake while a scheduled workflow runs (docs/30; plan of Phase 9b, P4).
+  defineEventType({
+    type: 'schedule.keep_awake_started',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.keep_awake_released',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeReleasedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.keep_awake_failed',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeFailedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1695,6 +1716,9 @@ export type EditionLoadedPayload = DaemonEventPayloads['edition.loaded'];
 export type EditionInvalidPayload = DaemonEventPayloads['edition.invalid'];
 export type EditionPreinstalledPayload = DaemonEventPayloads['edition.preinstalled'];
 export type EditionPreinstallFailedPayload = DaemonEventPayloads['edition.preinstall_failed'];
+export type ScheduleKeepAwakeStartedPayload = DaemonEventPayloads['schedule.keep_awake_started'];
+export type ScheduleKeepAwakeReleasedPayload = DaemonEventPayloads['schedule.keep_awake_released'];
+export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_awake_failed'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

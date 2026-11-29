@@ -39,6 +39,7 @@ export * from './terminal-output.js';
 export * from './ports/executor.js';
 export * from './ports/process-launcher.js';
 export * from './ports/memory-probe.js';
+export * from './ports/keep-awake.js';
 export * from './ports/vcs.js';
 export * from './ports/code-host.js';
 export * from './ports/issue-tracker.js';
