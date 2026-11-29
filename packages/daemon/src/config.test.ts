@@ -982,6 +982,7 @@ describe('parseConfig, execution keys', () => {
         mode: 'ask',
         empty_mode: mode,
         message: 'chore: initial commit',
+        profile: 'software',
       });
     }
     expect(() => parseConfig('projects:\n  init:\n    empty_mode: commit_all\n')).toThrow(
