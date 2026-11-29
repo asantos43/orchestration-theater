@@ -33,6 +33,11 @@ export async function askProducerToApprove(
   ask: AskApproval | undefined,
   project: string,
   question: string,
+  /** What the two buttons say they do; the defaults are about one call to a tool. */
+  descriptions: { readonly approve: string; readonly deny: string } = {
+    approve: 'Run this call; the next call asks again.',
+    deny: 'Do not run it; the agent is told it was refused.',
+  },
 ): Promise<ApprovalOutcome> {
   const opened =
     ask === undefined
@@ -42,11 +47,8 @@ export async function askProducerToApprove(
             {
               question,
               options: [
-                { label: APPROVE_LABEL, description: 'Run this call; the next call asks again.' },
-                {
-                  label: DENY_LABEL,
-                  description: 'Do not run it; the agent is told it was refused.',
-                },
+                { label: APPROVE_LABEL, description: descriptions.approve },
+                { label: DENY_LABEL, description: descriptions.deny },
               ],
               multi_select: false,
               open: false,

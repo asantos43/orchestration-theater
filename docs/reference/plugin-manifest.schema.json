@@ -158,6 +158,30 @@
         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
       }
     },
+    "targets": {
+      "description": "The targets the secrets are kept for (two databases, two accounts). The target \"default\" always exists. A scenario picks one in plugins.<id>.target (its config override). Without this field the plugin keeps the secrets as before.",
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "description": "The name of the target; the vault key is plugin/<id>/<name>/<NAME>."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
     "events": {
       "default": [],
       "description": "Event names, with no prefix: the daemon publishes them as plugin.<id>.<name>.",

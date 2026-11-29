@@ -1315,6 +1315,7 @@ describe('parseConfig, plugins (Phase 9, P5)', () => {
       event_max_bytes: 16_384,
       event_rate: { max: 100, window: 10_000 },
       project_dir: 'scenario',
+      targets: { default: 'default', on_missing: 'fail' },
       panel: { max_rows: 200, max_bytes: 1_048_576 },
       install: { sources: [...PLUGIN_INSTALL_SOURCES], timeout: 300_000, npm: 'auto' },
       permissions: {
@@ -1390,6 +1391,24 @@ describe('parseConfig, plugins project_dir', () => {
   it('takes each mode and rejects an unknown one', () => {
     expect(parseConfig('plugins:\n  project_dir: off\n').plugins.project_dir).toBe('off');
     expect(() => parseConfig('plugins:\n  project_dir: repo\n')).toThrow(/project_dir/);
+  });
+});
+
+describe('parseConfig, plugins targets (Phase 11c, P7)', () => {
+  it('takes each mode of on_missing and a name for the default target', () => {
+    expect(parseConfig('plugins:\n  targets:\n    on_missing: ask\n').plugins.targets).toEqual({
+      default: 'default',
+      on_missing: 'ask',
+    });
+    expect(
+      parseConfig('plugins:\n  targets:\n    default: staging\n').plugins.targets.default,
+    ).toBe('staging');
+  });
+
+  it('rejects an unknown mode, a name that is not a target name and a key that does not exist', () => {
+    expect(() => parseConfig('plugins:\n  targets:\n    on_missing: skip\n')).toThrow(/on_missing/);
+    expect(() => parseConfig('plugins:\n  targets:\n    default: Prod\n')).toThrow(/default/);
+    expect(() => parseConfig('plugins:\n  targets:\n    extra: 1\n')).toThrow(/targets/);
   });
 });
 

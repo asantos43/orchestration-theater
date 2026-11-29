@@ -2,7 +2,7 @@
 import { InvalidInput, Secret, VaultLocked, type SecretVault } from '@otheater/core';
 import type { Logger } from '../logger.js';
 import { PluginCallError, type PluginPoolOptions } from './process-pool.js';
-import type { PluginNoticeSink } from './runtime-config.js';
+import { PLUGIN_DEFAULT_TARGET, type PluginNoticeSink } from './runtime-config.js';
 
 /**
  * The secrets of the plugins (architecture 5.14; Phase 9, P7; N239 (a)). They live in the
@@ -11,6 +11,10 @@ import type { PluginNoticeSink } from './runtime-config.js';
  * - `plugin/<id>/<NAME>`: the value for every project;
  * - `plugin/<id>/<project>/<NAME>`: the value for one project, which wins over the general one.
  *   [proposta]
+ * - `plugin/<id>/<target>/<NAME>`: the value of one target, for a plugin whose manifest declares
+ *   `targets` (Phase 11c, P7, D11). It has the shape of the key of a project, and for such a plugin
+ *   the middle segment is a target, never a project; the plugin without `targets` keeps the keys
+ *   above. The default target also falls back to the general key. [proposta]
  *
  * `NAME` is a name the manifest declares in `secrets` and the name of the environment variable the
  * server of the plugin gets. The value goes to that process and to nothing else: not to the
@@ -53,6 +57,30 @@ export class PluginSecrets {
   /** Whether the vault holds the value (no value is returned). */
   async has(id: string, name: string, project?: string): Promise<boolean> {
     return (await this.#read(id, name, project)) !== undefined;
+  }
+
+  /**
+   * The values of `names` for the plugin in one of its targets (P7 of the Phase 11c): the key of
+   * the target alone; the default target (`general`) also falls back to the general key, so a
+   * plugin that got `targets` later keeps working with the secret it had. An empty value counts as
+   * missing. Rejects with `VaultLocked` when the vault cannot be read now.
+   */
+  async resolveTarget(
+    id: string,
+    names: readonly string[],
+    target: string,
+    general: boolean,
+  ): Promise<ResolvedPluginSecrets> {
+    const env: Record<string, string> = {};
+    const missing: string[] = [];
+    for (const name of names) {
+      const value =
+        (await this.#readOfProject(id, name, target)) ??
+        (general ? await this.#read(id, name, undefined) : undefined);
+      if (value === undefined) missing.push(name);
+      else env[name] = value;
+    }
+    return { env, missing };
   }
 
   /**
@@ -105,6 +133,8 @@ export interface PluginExtraEnvOptions {
    * later (N243, item 60). It must not reject; if it does, the start goes on and the log says so.
    */
   readonly refreshRedaction?: (() => Promise<void>) | undefined;
+  /** The name of the default target, which also reads the general key (default `default`). */
+  readonly defaultTarget?: (() => string) | undefined;
 }
 
 /**
@@ -130,10 +160,19 @@ export function pluginExtraEnv(
   return async (plugin, project) => {
     const names = plugin.manifest.secrets ?? [];
     if (names.length === 0) return {};
-    const key = `${project}\u0000${plugin.id}`;
+    const target = plugin.target;
+    const key = `${project}\u0000${plugin.id}\u0000${target ?? ''}`;
     let found: ResolvedPluginSecrets;
     try {
-      found = await secrets.resolve(plugin.id, names, project);
+      found =
+        target === undefined
+          ? await secrets.resolve(plugin.id, names, project)
+          : await secrets.resolveTarget(
+              plugin.id,
+              names,
+              target,
+              target === (options.defaultTarget?.() ?? PLUGIN_DEFAULT_TARGET),
+            );
     } catch (error) {
       if (error instanceof VaultLocked) {
         options.logger.warn(
@@ -163,7 +202,12 @@ export function pluginExtraEnv(
     if (told.get(key) !== list) {
       told.set(key, list);
       options.logger.warn(
-        { plugin: plugin.id, project, secrets: found.missing },
+        {
+          plugin: plugin.id,
+          project,
+          secrets: found.missing,
+          ...(target === undefined ? {} : { target }),
+        },
         'the plugin declares secrets that have no value; the server does not start in this project',
       );
       try {
@@ -179,7 +223,7 @@ export function pluginExtraEnv(
     }
     throw new PluginCallError(
       'unavailable',
-      `The server of the plugin does not start: secrets without a value (${list}). Set them with "ot plugin secret set ${plugin.id} <NAME> [--project <project>]".`,
+      `The server of the plugin does not start: secrets without a value (${list}). Set them with "ot plugin secret set ${plugin.id} <NAME> ${target === undefined ? '[--project <project>]' : `--target ${target}`}".`,
     );
   };
 }

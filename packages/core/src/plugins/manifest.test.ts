@@ -340,6 +340,14 @@ describe('the manifest of a plugin', () => {
       expect(only(refused((m) => (m.secrets = ['PG_URL', 'PG_URL']))).path).toBe('secrets[1]');
     });
 
+    it('targets: a name that is not valid, or that is repeated (Phase 11c, P7)', () => {
+      expect(only(refused((m) => (m.targets = [{ name: 'Prod' }]))).path).toBe('targets[0].name');
+      const twice = only(refused((m) => (m.targets = [{ name: 'prod' }, { name: 'prod' }])));
+      expect(twice.path).toBe('targets[1].name');
+      expect(twice.message).toContain('declared twice');
+      expect(refused((m) => (m.targets = [{ name: 'prod', extra: 1 }])).length).toBeGreaterThan(0);
+    });
+
     it('a secret named like a variable the daemon always sets (item 63)', () => {
       for (const name of PLUGIN_BASE_ENV_NAMES) {
         const problem = only(refused((m) => (m.secrets = ['PG_URL', name])));
@@ -354,6 +362,19 @@ describe('the manifest of a plugin', () => {
       expect(
         parsePluginManifest({ ...postgres(), secrets: ['PG_URL', 'HOMEDIR', 'PATHS'] }).ok,
       ).toBe(true);
+    });
+
+    it('accepts targets with a description, and none (the plugin then has only the default)', () => {
+      const result = parsePluginManifest({
+        ...postgres(),
+        targets: [{ name: 'staging', description: 'The test database' }, { name: 'prod' }],
+      });
+      expect(result.ok).toBe(true);
+      if (result.ok)
+        expect(result.manifest.targets?.map((target) => target.name)).toEqual(['staging', 'prod']);
+      const none = parsePluginManifest(postgres());
+      expect(none.ok).toBe(true);
+      if (none.ok) expect(none.manifest.targets).toBeUndefined();
     });
 
     it('collects every problem, not only the first', () => {

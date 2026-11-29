@@ -169,6 +169,43 @@ export const PluginSecretMissingPayloadSchema = z.strictObject({
 });
 export type PluginSecretMissingPayload = z.infer<typeof PluginSecretMissingPayloadSchema>;
 
+/**
+ * Why a target of a plugin could not be used (P7 of the Phase 11c, N349): the target has no secret
+ * in the vault (`no_secret`), the manifest does not declare it (`unknown_target`), or the name the
+ * scenario gave is not a valid one (`invalid_target`).
+ */
+export const PLUGIN_TARGET_MISSING_REASONS = [
+  'no_secret',
+  'unknown_target',
+  'invalid_target',
+] as const;
+export type PluginTargetMissingReason = (typeof PLUGIN_TARGET_MISSING_REASONS)[number];
+
+/** What came of it: the server did not start (`refused`), or it started with another target (`fallback`). */
+export const PLUGIN_TARGET_MISSING_OUTCOMES = ['refused', 'fallback'] as const;
+export type PluginTargetMissingOutcome = (typeof PLUGIN_TARGET_MISSING_OUTCOMES)[number];
+
+/**
+ * `plugin.target_missing` (P7 of the Phase 11c; the plan calls it `plugin.target.missing`, but a
+ * daemon event of `plugin.*` has one name segment, [proposta]): the scenario (`project`) picked a
+ * target the plugin cannot use. `secrets` has the names with no value (reason `no_secret`), never a
+ * value. With `plugins.targets.on_missing: ask` and a yes of the Producer the outcome is `fallback`
+ * and `fallback` is the target the server started with.
+ */
+export const PluginTargetMissingPayloadSchema = z.strictObject({
+  plugin: pluginId,
+  project: id,
+  target: z.string().min(1).max(128),
+  reason: z.enum(PLUGIN_TARGET_MISSING_REASONS),
+  outcome: z.enum(PLUGIN_TARGET_MISSING_OUTCOMES),
+  secrets: z
+    .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+    .max(64)
+    .optional(),
+  fallback: z.string().min(1).max(128).optional(),
+});
+export type PluginTargetMissingPayload = z.infer<typeof PluginTargetMissingPayloadSchema>;
+
 /** Why the data of a block of the panel was cut: more rows than `plugins.panel.max_rows`, or more bytes than `plugins.panel.max_bytes`. */
 export const PLUGIN_PANEL_TRUNCATED_REASONS = ['rows', 'bytes'] as const;
 export type PluginPanelTruncatedReason = (typeof PLUGIN_PANEL_TRUNCATED_REASONS)[number];

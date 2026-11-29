@@ -10,6 +10,7 @@ import {
   PluginServerFailedPayloadSchema,
   PluginServerStartedPayloadSchema,
   PluginServerStoppedPayloadSchema,
+  PluginTargetMissingPayloadSchema,
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
 
@@ -44,6 +45,18 @@ const valid = {
     PluginEventRejectedPayloadSchema,
     { plugin: 'pg', project: 's1', name: 'x', reason: 'too_large', bytes: 20000, limit: 16384 },
   ],
+  'plugin.target_missing': [
+    PluginTargetMissingPayloadSchema,
+    {
+      plugin: 'pg',
+      project: 's1',
+      target: 'prod',
+      reason: 'no_secret',
+      outcome: 'fallback',
+      secrets: ['PG_URL'],
+      fallback: 'default',
+    },
+  ],
 } as const;
 
 describe('the plugin events of the daemon (P8)', () => {
@@ -73,6 +86,26 @@ describe('the plugin events of the daemon (P8)', () => {
     expect(PluginEventRejectedPayloadSchema.safeParse({ ...sample, windowMs: 0 }).success).toBe(
       false,
     );
+  });
+
+  it('takes target_missing with no list of secrets and refuses a reason or an outcome outside the list (Phase 11c, P7)', () => {
+    const sample = {
+      plugin: 'pg',
+      project: 's1',
+      target: 'x',
+      reason: 'unknown_target',
+      outcome: 'refused',
+    };
+    expect(PluginTargetMissingPayloadSchema.parse(sample)).toEqual(sample);
+    expect(PluginTargetMissingPayloadSchema.safeParse({ ...sample, reason: 'other' }).success).toBe(
+      false,
+    );
+    expect(PluginTargetMissingPayloadSchema.safeParse({ ...sample, outcome: 'ok' }).success).toBe(
+      false,
+    );
+    expect(
+      PluginTargetMissingPayloadSchema.safeParse({ ...sample, secrets: ['bad'] }).success,
+    ).toBe(false);
   });
 
   it('refuse a reason outside the list and leave the optional fields out', () => {

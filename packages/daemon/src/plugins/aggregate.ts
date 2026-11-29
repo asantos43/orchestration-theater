@@ -5,6 +5,7 @@ import type { Logger } from '../logger.js';
 import type { PluginServerTool } from './mcp-client.js';
 import { PluginCallError, type PluginProcessPool } from './process-pool.js';
 import type { PluginNoticeSink } from './runtime-config.js';
+import type { PluginTargets } from './targets.js';
 
 /** A plugin active in a project, as the registry of the plugins (P4) hands it over. */
 export interface ActivePlugin {
@@ -60,6 +61,11 @@ export interface PluginAggregatorOptions {
   readonly reservedNames: () => Iterable<string>;
   /** Where the notices go besides the log (P8). */
   readonly onNotice?: PluginNoticeSink;
+  /**
+   * Chooses the target of a plugin that declares `targets` (P7 of the Phase 11c) before its process
+   * is used. Default: none, and no plugin has a target.
+   */
+  readonly targets?: Pick<PluginTargets, 'resolve'>;
 }
 
 /**
@@ -238,15 +244,16 @@ export class PluginAggregator {
     signal?: AbortSignal,
   ): Promise<CallToolResult> {
     try {
-      const started = await this.#options.pool.ensure(plugin, project);
-      const reconciled = this.#reconcile(plugin, project, started);
+      const spec = await this.#targeted(plugin, project);
+      const started = await this.#options.pool.ensure(spec, project);
+      const reconciled = this.#reconcile(spec, project, started);
       if (!reconciled.available.has(toolName)) {
         return failure(
           'tool_unavailable',
           `The server of the plugin ${plugin.id} does not expose the tool ${toolName}.`,
         );
       }
-      return await this.#options.pool.call(plugin, project, toolName, args, signal);
+      return await this.#options.pool.call(spec, project, toolName, args, signal);
     } catch (error) {
       if (!(error instanceof PluginCallError)) throw error;
       this.#options.logger.warn(
@@ -274,9 +281,10 @@ export class PluginAggregator {
     if (known !== undefined) return known;
     const { pool } = this.#options;
     try {
+      const spec = await this.#targeted(plugin, snapshot.project);
       const started =
-        pool.known(plugin, snapshot.project) ?? (await pool.ensure(plugin, snapshot.project));
-      const value = this.#reconcile(plugin, snapshot.project, started);
+        pool.known(spec, snapshot.project) ?? (await pool.ensure(spec, snapshot.project));
+      const value = this.#reconcile(spec, snapshot.project, started);
       snapshot.setResolved(plugin.id, value);
       return value;
     } catch (error) {
@@ -285,13 +293,26 @@ export class PluginAggregator {
     }
   }
 
+  /**
+   * The plugin with the target it runs for in the project (`plugins.<id>.target`; P7 of the
+   * Phase 11c), which the pool tells processes apart by. Rejects with `PluginCallError` when the
+   * target cannot be used. A plugin that declares no `targets` goes through unchanged.
+   */
+  async #targeted(
+    plugin: ActivePlugin,
+    project: string,
+  ): Promise<ActivePlugin & { readonly target?: string | undefined }> {
+    const target = await this.#options.targets?.resolve(plugin, project);
+    return target === undefined ? plugin : { ...plugin, target };
+  }
+
   /** Checks what the server exposes against the manifest; says so once per run of the process. */
   #reconcile(
-    plugin: ActivePlugin,
+    plugin: ActivePlugin & { readonly target?: string | undefined },
     project: string,
     started: { readonly generation: number; readonly tools: readonly PluginServerTool[] },
   ): Reconciled {
-    const key = `${project}\u0000${plugin.id}\u0000${plugin.manifestHash}`;
+    const key = `${project}\u0000${plugin.id}\u0000${plugin.manifestHash}\u0000${plugin.target ?? ''}`;
     const before = this.#reconciled.get(key);
     if (before?.generation === started.generation) return before;
     const declared = new Set(plugin.manifest.tools.map((tool) => tool.name));

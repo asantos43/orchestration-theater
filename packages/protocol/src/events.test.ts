@@ -189,6 +189,7 @@ describe('daemon event registry', () => {
       'plugin.event_rejected',
       'plugin.secret_missing',
       'plugin.panel_truncated',
+      'plugin.target_missing',
       'daemon.update',
       'workflow.run.started',
       'workflow.step.started',

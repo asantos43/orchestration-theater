@@ -153,6 +153,7 @@ import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
+import { PluginTargets } from './plugins/targets.js';
 import { buildDaemonRegistries, defaultRegistryEntries, RegistryHolder } from './registries.js';
 import {
   applyRoleSettings,
@@ -668,6 +669,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           vault: composition.vault,
           logger: composition.logger,
           onNotice: pluginNotices,
+          // Phase 11c, P7: the default target also reads the general key of the plugin.
+          defaultTarget: () => pluginRuntimeFromConfig(config.plugins).defaultTarget,
           // N243 (item 60): the redaction of the telemetry knows the values before the server runs.
           refreshRedaction: async () => telemetry?.refreshVaultValues(),
         }),
@@ -688,6 +691,15 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       logger: composition.logger,
       reservedNames: () => registries.tools.list().map((tool) => tool.name),
       onNotice: pluginNotices,
+      // Phase 11c, P7 (D11): the target of each plugin that declares `targets`, chosen by the scenario.
+      targets: new PluginTargets({
+        vault: composition.vault,
+        scenarios: pluginScenarios,
+        runtime: () => pluginRuntimeFromConfig(config.plugins),
+        logger: composition.logger,
+        onNotice: pluginNotices,
+        ask: (scenarioId, input) => orchestrationHandlers.openApproval(scenarioId, input),
+      }),
     });
     mcp = await FrameworkMcpServer.start({
       registries,

@@ -125,7 +125,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | feito (#454) |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
 | P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | feito (#455) |
-| P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
+| P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | feito (PR a abrir) |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | feito (#456) |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
@@ -234,7 +234,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P4: `prompt.layer_applied` (papel e camada que valeu) e `prompt.fallback` (faltou o prompt e valeu o do pai).
 - P5: `bundle.installed`, `bundle.updated`, `bundle.removed`, `bundle.rejected` (motivo e caminho) e `bundle.signature_failed`. Eles substituem os `workflow.package.*` da 11b (D1).
 - P6: `bundle.plugin.installed` e `bundle.plugin.hash_changed` (o plugin desliga, como na Fase 9).
-- P7: `plugin.target.missing` (plugin, alvo e cenário).
+- P7: `plugin.target_missing` (plugin, alvo, projeto, motivo e desfecho; o `plugin.target.missing` do rascunho não é um nome válido do registro).
 - P8: `scenario.template.applied` (modelo, bundle e cenário criado).
 - P9: `delivery.applied` (alvo, ferramenta, recibo), `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`.
 - P10: `bundle.docs.read`, `bundle.docs.denied` (papel ou cenário sem acesso) e `bundle.docs.limit_reached`.
@@ -434,6 +434,29 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 **Forma [proposta]:** o manifesto declara `targets` (nomes e descrição), com `default` implícito; a chave do cofre é `plugin/<id>/<alvo>/<NOME>`; o cenário ou a tarefa escolhe o alvo em `plugins.<id>.target`; sem alvo, vale `plugins.targets.default`; um alvo sem segredo segue `plugins.targets.on_missing`.
 
 **Aceite:** dois alvos do mesmo plugin chegam a dois servidores falsos diferentes; a falta de segredo gera `plugin.target.missing`.
+
+**Como ficou (P7)** (2026-11-29, horário de São Paulo; branch `fase11c/p7-segredos-alvos`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e a regeração do `docs/reference/plugin-manifest.schema.json`. **[N]** não foi confirmado: nenhum teste rodou localmente (ordem do dono: o agente de código não roda vitest), então os testes novos e os antigos dependem da CI leve.
+- **Manifesto.** `targets` é uma lista (até 32) de `{name, description?}`, com `name` no formato do id do plugin; um nome repetido é recusado com o caminho `targets[i].name`. O alvo `default` existe sempre, declarado ou não. O JSON Schema de `docs/reference` foi regerado [V].
+- **Chave do cofre.** Para um plugin que declara `targets`: `plugin/<id>/<alvo>/<NOME>`; o alvo `default` (ou o que `plugins.targets.default` nomear) também cai na chave geral `plugin/<id>/<NOME>`. A chave por projeto antiga (`plugin/<id>/<projeto>/<NOME>`) tem o mesmo formato, então num plugin **com** `targets` o segmento do meio é sempre um alvo, nunca um projeto.
+- **Escolha do alvo.** `daemon/src/plugins/targets.ts` (`PluginTargets`) lê `plugins.<id>.target` do `configOverride` do cenário, em chave plana (`plugins.<id>.target`) ou aninhada (`plugins: {<id>: {target}}`), na cadeia de origem (a tarefa herda do projeto; a camada mais nova vale). Sem escolha, vale `plugins.targets.default`. O `PluginAggregator` resolve o alvo antes de cada chamada e de cada reconciliação; o alvo faz parte da identidade do processo no `PluginProcessPool` (um alvo novo troca o processo, como uma mudança de hash, com `process_stopped` e razão `replaced`), e o `pluginExtraEnv` põe no ambiente só os segredos daquele alvo.
+- **Alvo sem segredo (`plugins.targets.on_missing`).** `fail` (padrão) recusa a chamada (`plugin_unavailable`) com a mensagem `ot plugin secret set <id> <NOME> --target <alvo>`. `ask` pergunta ao Produtor se o alvo `default` pode valer no lugar; só pergunta quando o `default` tem os segredos e não é o próprio alvo escolhido. A decisão (aprovada ou negada) fica guardada por projeto, plugin e alvo até o segredo aparecer; "sem ninguém para perguntar" e "pergunta cancelada" não ficam guardadas. Um alvo que o manifesto não declara (`unknown_target`) ou um nome inválido (`invalid_target`) também recusa a chamada.
+- **Evento novo: `plugin.target_missing`** (`plugin`, `project`, `target`, `reason` `no_secret`|`unknown_target`|`invalid_target`, `outcome` `refused`|`fallback`, `secrets?` só os nomes, `fallback?`), com o aviso `target_missing` do `PluginNotice` e a linha no log; sai uma vez por situação de um plugin num projeto. O nome do plano, `plugin.target.missing`, é inválido no registro (o evento do daemon `plugin.<nome>` tem um segmento só), então ficou `plugin.target_missing`. Contagem do registro de eventos: 211 para 212 no protocolo e 211 para 212 no daemon. Nenhum valor de segredo vai ao evento, ao aviso ou ao log.
+- **Chaves novas.** `plugins.targets.default` (padrão `default`) e `plugins.targets.on_missing` (`fail`, `ask`).
+- **CLI.** `ot plugin secret set <id> <NOME> --target <alvo>` (não combina com `--project`; recusa um alvo que o manifesto não declara, salvo `default`). Chaves de tradução novas em `en` e `pt-BR`: `usage.pluginSecretTarget`, `usage.pluginSecretTargetProject`, `plugin.secretStoredTarget`, `plugin.secretTargetUnknown` e a opção `target` da ajuda.
+- **Plugin sem `targets`.** Segue como hoje: mesma chave geral e por projeto, mesmo processo. `plugins.<id>.target` num plugin assim é ignorado se faltar ou for `default`, e recusado com `unknown_target` se nomear outro. `plugins.targets.default` só vale para plugins que declaram `targets`.
+- **Testes escritos** (não rodados) [N]: `plugins/targets.test.ts` (escolha plana e aninhada, cadeia da tarefa, `fail`, `ask` com aprovação, negação e sem ninguém para perguntar, `unknown_target`, `invalid_target`, cofre trancado), `plugins/targets-daemon.test.ts` (o aceite: dois cenários com alvos diferentes chegam a dois processos, pid e sha256 do segredo diferentes, e o alvo sem segredo gera o evento no log, uma vez), `secrets.test.ts`, `process-pool.test.ts` (alvo novo troca o processo), `manifest.test.ts`, `config.test.ts`, `events.test.ts` dos dois pacotes e a contagem do registro. Cofre em memória; nada toca o chaveiro real.
+- **Não verificado.** Vitest não rodou (ordem do dono) [N]; a TUI não mostra o alvo (fica para o P14) [N]; a escolha do alvo por modelo de cenário (P8) só funciona pelo `configOverride`, que o modelo já preenche [N].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- o nome do evento `plugin.target_missing` e os campos dele (`reason`, `outcome`, `fallback`);
+- o `ask` pergunta se o alvo `default` pode valer no lugar (não pergunta o valor de um segredo), e a decisão fica guardada até o segredo aparecer;
+- o alvo `default` também lê a chave geral `plugin/<id>/<NOME>`, para um plugin que passa a declarar `targets` não perder os segredos que já tinha;
+- um plugin sem `targets` fica como hoje; `plugins.<id>.target` fora de `default` nele é recusado (`unknown_target`);
+- `plugins.targets.default` só vale para plugins que declaram `targets`;
+- o alvo é parte da identidade do processo: trocar o alvo troca o processo (`replaced`);
+- `ot plugin secret set --target <alvo>` e a exclusão mútua com `--project`;
+- a chave por projeto e a chave por alvo têm o mesmo formato; num plugin com `targets` vale o alvo;
+- o `secret_missing` do `pluginExtraEnv` continua saindo se o segredo some entre a escolha do alvo e a partida do servidor.
 
 ### P8. Cenários e perfis de projeto em registro
 

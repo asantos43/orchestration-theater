@@ -170,7 +170,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     name: 'plugin',
     group: 'work',
     actions: ['install', 'list', 'update', 'remove', 'enable', 'disable', 'secret set'],
-    options: ['project', 'yes', 'json'],
+    options: ['project', 'target', 'yes', 'json'],
     notes: true,
   },
   { name: 'trajectory', group: 'work', actions: ['export'], options: ['unit', 'content', 'out'] },

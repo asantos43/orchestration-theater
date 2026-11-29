@@ -79,6 +79,34 @@ describe('pluginSecretKey', () => {
   });
 });
 
+describe('the key of a target (Phase 11c, P7)', () => {
+  it('has the shape plugin/<id>/<target>/<NAME>', () => {
+    expect(pluginSecretKey('demo', 'API_TOKEN', 'staging')).toBe('plugin/demo/staging/API_TOKEN');
+  });
+});
+
+describe('PluginSecrets, targets (Phase 11c, P7)', () => {
+  it('reads the key of the target alone; the default target also reads the general key', async () => {
+    const vault = new InMemorySecretVault();
+    const secrets = new PluginSecrets(vault);
+    await secrets.set('demo', 'API_TOKEN', new Secret(TOKEN));
+    await secrets.set('demo', 'API_TOKEN', new Secret(PROJECT_TOKEN), 'staging');
+    expect(await secrets.resolveTarget('demo', ['API_TOKEN'], 'staging', false)).toEqual({
+      env: { API_TOKEN: PROJECT_TOKEN },
+      missing: [],
+    });
+    // `prod` has no value of its own and the general one is not for it.
+    expect(await secrets.resolveTarget('demo', ['API_TOKEN'], 'prod', false)).toEqual({
+      env: {},
+      missing: ['API_TOKEN'],
+    });
+    expect(await secrets.resolveTarget('demo', ['API_TOKEN'], 'default', true)).toEqual({
+      env: { API_TOKEN: TOKEN },
+      missing: [],
+    });
+  });
+});
+
 describe('PluginSecrets', () => {
   it('stores under the key and reads it back', async () => {
     const vault = new InMemorySecretVault();
@@ -175,6 +203,25 @@ describe('pluginExtraEnv', () => {
     // Another project is told on its own.
     await expect(extra(plugin, 'p2')).rejects.toBeInstanceOf(PluginCallError);
     expect(notices).toHaveLength(2);
+  });
+
+  it('a plugin with a target reads the key of the target, and says which target lacks the value (Phase 11c, P7)', async () => {
+    const vault = new InMemorySecretVault();
+    await new PluginSecrets(vault).set('demo', 'API_TOKEN', new Secret(TOKEN), 'staging');
+    const { logger, lines } = captureLogger();
+    const notices: PluginNotice[] = [];
+    const extra = pluginExtraEnv({ vault, logger, onNotice: (notice) => notices.push(notice) });
+    const plugin = withSecrets(['API_TOKEN']);
+    expect(await extra({ ...plugin, target: 'staging' }, 'p1')).toEqual({ API_TOKEN: TOKEN });
+    const failure = await extra({ ...plugin, target: 'prod' }, 'p1').catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(PluginCallError);
+    expect((failure as PluginCallError).message).toContain('--target prod');
+    expect(notices).toEqual([
+      { kind: 'secret_missing', plugin: 'demo', project: 'p1', secrets: ['API_TOKEN'] },
+    ]);
+    expect(JSON.stringify(lines)).not.toContain(TOKEN);
   });
 
   it('says it again when the set of missing names changes, or after it worked', async () => {

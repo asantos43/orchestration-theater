@@ -17,6 +17,7 @@ import { defaultRegistryEntries } from '../registries.js';
 import { formatActivation, summarizeActivation } from './activation-text.js';
 import { originTextOf, PluginInstaller, type InstallResult } from './install.js';
 import { PluginRegistry, type PluginView } from './registry.js';
+import { PLUGIN_DEFAULT_TARGET, PLUGIN_TARGET_NAME_PATTERN } from './runtime-config.js';
 import { PluginSecrets } from './secrets.js';
 import type { CommandRunner } from './sources.js';
 
@@ -39,6 +40,11 @@ export function isPluginAction(name: string): name is PluginAction {
 export interface PluginOptions {
   /** `enable`, `disable`: the project; `list`: only the plugins on in that project. */
   readonly project?: string | undefined;
+  /**
+   * `secret set`: the target of the plugin the value is for (`plugin/<id>/<target>/<NAME>`; P7 of the
+   * Phase 11c). It cannot go with `--project`: the two keys have the same shape.
+   */
+  readonly target?: string | undefined;
   /** `enable`: approve without asking (the activation text is printed all the same). */
   readonly yes: boolean;
   readonly json: boolean;
@@ -114,6 +120,12 @@ export async function runPluginCommand(
       if (args.length > 3) return usage('usage.pluginTooMany');
       if (!PLUGIN_SECRET_NAME_PATTERN.test(args[2] ?? '')) return usage('usage.pluginSecretName');
       if (options.project === '') return usage('usage.pluginSecretProject');
+      if (options.target !== undefined && !PLUGIN_TARGET_NAME_PATTERN.test(options.target)) {
+        return usage('usage.pluginSecretTarget');
+      }
+      if (options.target !== undefined && options.project !== undefined) {
+        return usage('usage.pluginSecretTargetProject');
+      }
       break;
   }
 
@@ -272,8 +284,10 @@ async function readSecretValue(
 }
 
 /**
- * `ot plugin secret set <id> <NAME> [--project <p>]` (N239): stores the value in the vault, under
- * `plugin/<id>/<NAME>` or, with `--project`, `plugin/<id>/<project>/<NAME>`. The plugin must be
+ * `ot plugin secret set <id> <NAME> [--project <p> | --target <t>]` (N239): stores the value in the
+ * vault, under `plugin/<id>/<NAME>` or, with `--project`, `plugin/<id>/<project>/<NAME>` or, with
+ * `--target` (P7 of the Phase 11c; a target the manifest declares, or `default`),
+ * `plugin/<id>/<target>/<NAME>`. The plugin must be
  * installed and must declare the name (a typo would never be read). The value is never printed.
  * A running daemon reads it the next time the server of the plugin starts. [proposta] The
  * encrypted-file vault belongs to one process, so with it the command refuses while the daemon runs.
@@ -309,6 +323,22 @@ async function setSecret(
     return EXIT_FAILED;
   }
 
+  if (
+    options.target !== undefined &&
+    options.target !== PLUGIN_DEFAULT_TARGET &&
+    !(manifest.targets ?? []).some((target) => target.name === options.target)
+  ) {
+    context.err(
+      t('plugin.secretTargetUnknown', {
+        id,
+        target: options.target,
+        declared:
+          (manifest.targets ?? []).map((target) => target.name).join(', ') || PLUGIN_DEFAULT_TARGET,
+      }),
+    );
+    return EXIT_FAILED;
+  }
+
   const paths = dataPaths(context.dataDir);
   // The vault in use (`adapters.vault: auto` chooses it here): the keyring has no lock to take.
   const { vault, record } = await composeVault(config, paths.dataDir, context.overrides);
@@ -331,7 +361,7 @@ async function setSecret(
       }
     }
     try {
-      await new PluginSecrets(vault).set(id, name, secret, options.project);
+      await new PluginSecrets(vault).set(id, name, secret, options.target ?? options.project);
     } finally {
       if (isLockableSecretVault(vault)) await vault.lock();
     }
@@ -339,14 +369,23 @@ async function setSecret(
     await lock?.release();
   }
   if (options.json) {
-    printJson(context, { id, name, project: options.project ?? null, stored: true });
+    printJson(context, {
+      id,
+      name,
+      project: options.project ?? null,
+      target: options.target ?? null,
+      stored: true,
+    });
   } else {
     context.out(
-      t(options.project === undefined ? 'plugin.secretStored' : 'plugin.secretStoredProject', {
-        id,
-        name,
-        project: options.project ?? '',
-      }),
+      t(
+        options.target !== undefined
+          ? 'plugin.secretStoredTarget'
+          : options.project === undefined
+            ? 'plugin.secretStored'
+            : 'plugin.secretStoredProject',
+        { id, name, project: options.project ?? '', target: options.target ?? '' },
+      ),
     );
   }
   return EXIT_OK;

@@ -143,6 +143,21 @@ export function recordPluginNotice(situations: SituationSink, notice: PluginNoti
         correlation,
       );
       return;
+    case 'target_missing':
+      situations.record(
+        'plugin.target_missing',
+        {
+          plugin,
+          project,
+          target: notice.target,
+          reason: notice.reason,
+          outcome: notice.outcome,
+          ...(notice.secrets === undefined ? {} : { secrets: [...notice.secrets] }),
+          ...(notice.fallback === undefined ? {} : { fallback: notice.fallback }),
+        },
+        correlation,
+      );
+      return;
     case 'panel_truncated':
       situations.record(
         'plugin.panel_truncated',
