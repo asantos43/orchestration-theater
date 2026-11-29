@@ -1,6 +1,6 @@
 # 28. Plano da Fase 11c
 
-Versão 1, de 2026-11-28. Este documento divide em passos a Fase 11c da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 11c — Bundles"). O desenho de partida é a N299, e a fase foi aberta pela N300. Os documentos vêm da N327, o spike do MCP da N336 e os papéis novos da N337. O formato segue o do [docs/26](26-PLANO-DA-FASE-11B.md).
+Versão 2, de 2026-11-28 (a versão 1 é o PR #447). Este documento divide em passos a Fase 11c da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 11c — Bundles"). O desenho de partida é a N299, e a fase foi aberta pela N300. Os documentos vêm da N327, o spike do MCP da N336 e os papéis novos da N337. O formato segue o do [docs/26](26-PLANO-DA-FASE-11B.md).
 
 A Fase 11b terminou: os passos P0 a P18 do docs/26 estão na main, e o fechamento é a N338 [V: `git log`, PRs #359 a #446]. Pela N319, os PRs desta fase mesclam com a CI verde e por squash, sem o ok do dono em cada PR. O PR deste plano também.
 
@@ -28,6 +28,14 @@ Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. E
 | D11 | N349 | **Os segredos de vários alvos ficam num alvo nomeado no cofre:** `plugin/<id>/<alvo>/<NOME>`. O manifesto declara os alvos, e o padrão é `default`. O cenário ou a tarefa escolhe o alvo. Reaproveita o cofre da Fase 9. |
 | D12 | N350 | **A 11c é uma fase só, em ondas:** 18 passos (P0 a P17) em 4 ondas. O merge com a CI verde e sem pedir continua valendo (N319). |
 | D13 | N351 | **Um workflow pronto cria bundles e plugins**, o `bundle-author` (sugestão do dono, 2026-11-28), num passo próprio (P15). Ele gera os dados do bundle e também o código do servidor MCP de um plugin, em TypeScript com o SDK. Entrega por `bundle_author.delivery` (`folder`, padrão; ou `pr`, com aprovação antes do push). Nunca instala sozinho e nunca assina. O bundle de exemplo do aceite é gerado por ele e conferido contra o escrito à mão. |
+
+**Respostas do dono às escolhas do plano (2026-11-28, por múltipla escolha, iguais às recomendações; N350 do docs/13):**
+- as ondas e a estimativa ficam como estão, com o P2 sozinho na suíte completa;
+- papéis e prompts ("Todas acima"): `roles.bundle.on_collision: reject`, `roles.bundle.escalation: ask_producer`, `prompts.derived.mode: extend`, `prompts.on_missing: fallback_to_parent` e `prompts.layers: [builtin, bundle, user]`;
+- entrega `applied_change` ("Todas acima"): `delivery.applied_change.approval: always`, `undo: offer` e `receipt_retention: 90d`;
+- camadas e edição ("Todas acima"): `config.layers: [defaults, edition, bundle, user]`, `bundles.presets.apply: ask`, `edition.preinstalled.enable: ask` e `edition.file: auto`.
+
+As outras marcas [proposta] (nomes de eventos, arquivos, formas de detalhe) seguem abertas e vão ao dono no PR de cada passo.
 
 ## Como usar
 
@@ -129,7 +137,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
-Ondas **[proposta]**:
+Ondas (aceitas pelo dono em 2026-11-28, N350):
 
 - onda 1, logo depois do merge deste plano: **P1, P2, P5 e P9**, em paralelo. O P1 é uma medição e não escreve código do produto: o código dele vai em `spikes/`;
 - onda 2: **P3, P4, P6, P8 e P11**, cinco agentes, depois do merge do P2 e do P5;
@@ -162,7 +170,7 @@ Tudo com o `fake-agent`, servidores MCP falsos e repositórios git locais, na CI
 6. **Autoria:** o `bundle-author`, rodando com o `fake-agent`, gera o `tech-docs` (dados e o servidor MCP falso em TypeScript); o resultado passa no `ot bundle validate` e bate com o escrito à mão nas partes conferidas pelo teste; o resultado não é instalado nem assinado sozinho.
 7. **Spike:** o relatório do P1 diz, para cada cliente, o que foi medido **[V]** e o que não foi **[N]**, e o P13 diz o que entrou por causa dele.
 
-**Estimativa [proposta]:** 4 a 5 semanas sem agentes; 2 a 3 com.
+**Estimativa** (aceita pelo dono em 2026-11-28, N350): 4 a 5 semanas sem agentes; 2 a 3 com.
 
 ## Chaves de configuração
 
@@ -183,17 +191,17 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `bundles.plugins.references` | `pinned`, `off` (só embutidos) | P6 | D2 |
 | `bundles.plugins.enable` | `ask`, `on_install` | P6 | [proposta] |
 | `roles.bundle.default_max_effect` | `read`, `local_write` | P3 | D3 |
-| `roles.bundle.on_collision` | `reject`, `prefix` | P2 | N337 ([proposta]) |
-| `roles.bundle.escalation` | `ask_producer`, `deny` | P3 | N299 ([proposta]) |
+| `roles.bundle.on_collision` | `reject`, `prefix` | P2 | N337, dono, 2026-11-28 |
+| `roles.bundle.escalation` | `ask_producer`, `deny` | P3 | N299, dono, 2026-11-28 |
 | `roles.unknown_in_config` | `warn`, `reject` (um `roles.<papel>` de papel que saiu) | P3 | [proposta] |
 | `roles.custom` | mapa vazio (papéis do usuário, na mesma forma do bundle) | P3 | N337 ([proposta]) |
-| `prompts.layers` | `[builtin, bundle, user]` | P4 | [proposta] |
-| `prompts.derived.mode` | `extend`, `replace` | P4 | [proposta] |
-| `prompts.on_missing` | `fallback_to_parent`, `fail` | P4 | [proposta] |
+| `prompts.layers` | `[builtin, bundle, user]` | P4 | dono, 2026-11-28 |
+| `prompts.derived.mode` | `extend`, `replace` | P4 | dono, 2026-11-28 |
+| `prompts.on_missing` | `fallback_to_parent`, `fail` | P4 | dono, 2026-11-28 |
 | `delivery.mode` | acrescenta `applied_change` | P9 | D4 |
-| `delivery.applied_change.approval` | `always`, `first_per_target` | P9 | D4 ([proposta] o segundo modo) |
+| `delivery.applied_change.approval` | `always`, `first_per_target` | P9 | D4, dono, 2026-11-28 |
 | `delivery.applied_change.undo` | `offer`, `off` | P9 | D4 |
-| `delivery.applied_change.receipt_retention` | `90d` | P9 | [proposta] |
+| `delivery.applied_change.receipt_retention` | `90d` | P9 | dono, 2026-11-28 |
 | `bundles.docs.access` | `declared_roles`, `all_roles`, `off` | P10 | N327 |
 | `bundles.docs.search` | `lexical`, `off` | P10 | N327, D10 |
 | `bundles.docs.max_read_chars` | `20000` | P10 | N327 |
@@ -202,10 +210,10 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `bundles.docs.untrusted_text` | `mark`, `mark_and_truncate` | P10 | N327 |
 | `plugins.targets.default` | `default` | P7 | D11 |
 | `plugins.targets.on_missing` | `fail`, `ask` | P7 | D11 ([proposta] os modos) |
-| `config.layers` | `[defaults, edition, bundle, user]` | P11 | [proposta] |
-| `bundles.presets.apply` | `ask`, `on_enable`, `off` | P11 | [proposta] |
+| `config.layers` | `[defaults, edition, bundle, user]` | P11 | dono, 2026-11-28 |
+| `bundles.presets.apply` | `ask`, `on_enable`, `off` | P11 | dono, 2026-11-28 |
 | `edition.file` | `auto` (ao lado do executável ou na pasta de dados) ou o caminho | P12 | D5 |
-| `edition.preinstalled.enable` | `ask`, `off` | P12 | D5 ([proposta] os modos) |
+| `edition.preinstalled.enable` | `ask`, `off` | P12 | D5, dono, 2026-11-28 |
 | `mcp.long_calls` | `block`, `task`, `auto` | P13 | N336 (padrão depois do P1) |
 | `mcp.skills` | `off`, `role_prompts` | P13 | N336 (padrão depois do P1) |
 | `bundle_author.delivery` | `folder`, `pr` | P15 | D13 |
