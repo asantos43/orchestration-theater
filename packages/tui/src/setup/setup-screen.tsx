@@ -63,7 +63,14 @@ import {
   type ModelChoice,
   type ModelPick,
 } from './model-pick.js';
-import { rolePickKey, rolePickLines, rolePickStart, type RolePick } from './role-pick.js';
+import {
+  OFFICIAL_ROLE_OPTIONS,
+  rolePickKey,
+  rolePickLines,
+  rolePickStart,
+  type RoleOption,
+  type RolePick,
+} from './role-pick.js';
 import {
   accountClients,
   accountsCursorMoved,
@@ -347,6 +354,8 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
   const alive = useRef(true);
   // The draft of each step already answered, to bring back when the person goes back to it.
   const memory = useRef(new Map<string, Draft>());
+  // The roles the list of roles shows: the official ones, then the registry's (P3 of Phase 11c).
+  const roleOptions = useRef<readonly RoleOption[]>(OFFICIAL_ROLE_OPTIONS);
 
   const update = (patch: Partial<State>): void => {
     const next = { ...ref.current, ...patch };
@@ -489,6 +498,13 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
   useEffect(() => {
     alive.current = true;
     void open();
+    // The roles of the registry come apart from the run: a failure leaves the seven official ones.
+    void api.roles?.().then(
+      (options) => {
+        if (alive.current) roleOptions.current = options;
+      },
+      () => undefined,
+    );
     return () => {
       alive.current = false;
     };
@@ -1049,7 +1065,12 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
         // The roles of a row that is not checked are blocked (decided by the owner on 2026-11-27).
         if (!row.on) say(t('setup.executors.needsMark'), 'warn');
         else {
-          const pick = rolePickStart({ kind: 'row', index }, row.model, rowRoles(run, row));
+          const pick = rolePickStart(
+            { kind: 'row', index },
+            row.model,
+            rowRoles(run, row),
+            roleOptions.current,
+          );
           update({ mode: { kind: 'roles', pick } });
         }
         return;
@@ -1286,7 +1307,12 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
         const id = reviewExecutors(plan)[current.reviewCursor];
         if (id === undefined) say(t('setup.review.noRoleNone'), 'warn');
         else {
-          const pick = rolePickStart({ kind: 'review', executorId: id }, id, planRolesOf(plan, id));
+          const pick = rolePickStart(
+            { kind: 'review', executorId: id },
+            id,
+            planRolesOf(plan, id),
+            roleOptions.current,
+          );
           update({ mode: { kind: 'roles', pick } });
         }
         return;

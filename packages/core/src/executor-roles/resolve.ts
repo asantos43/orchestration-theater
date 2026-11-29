@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { InvalidInput } from '../errors.js';
-import { ROLE_IDS, type OfficialRoleId } from '../registries/roles.js';
+import { isOfficialRoleId, ROLE_IDS, type OfficialRoleId } from '../registries/roles.js';
+import { baseRoleOf } from '../roles/behavior.js';
 import { OFFICIAL_CLIENT_OF_PROVIDER, providerOfClient, tryParseExecutorId } from './names.js';
 import {
   DEFAULT_ROLE_PRESET,
   DEFAULT_ROLE_REQUIRES,
+  NEW_ROLE_PRESET_ROW,
+  NEW_ROLE_REQUIRES,
   ROLE_PRESETS,
   type RolePresetName,
   type RoleRequires,
@@ -65,6 +68,32 @@ export type RolesLayer = {
   readonly api_fallback?: ApiFallbackMode | undefined;
 } & Partial<Record<OfficialRoleId, RoleLayer | undefined>>;
 
+/** `roles.<role>` of a layer for any role of the registry (an official one, a bundle's, the user's). */
+function layerOf(layer: RolesLayer | undefined, role: string): RoleLayer | undefined {
+  return (layer as Readonly<Record<string, RoleLayer | undefined>> | undefined)?.[role];
+}
+
+/**
+ * The minimums of a role of the registry (P3): an official role's own, a derived role's parent's,
+ * the generic ones of a new role.
+ */
+export function defaultRequiresOf(role: string): RoleRequires {
+  if (isOfficialRoleId(role)) return DEFAULT_ROLE_REQUIRES[role];
+  const base = baseRoleOf(role);
+  return base === undefined ? NEW_ROLE_REQUIRES : DEFAULT_ROLE_REQUIRES[base];
+}
+
+/**
+ * A role of the registry that is not one of the 7 official ones (Phase 11c, P3): what the selection
+ * needs of it. `base` is the official role it extends (its preset and minimums are the parent's);
+ * `null` is a new role, which gets the generic row (`NEW_ROLE_PRESET_ROW`, `NEW_ROLE_REQUIRES`).
+ * `executors` is the list its contract declares: it stands below every layer of the configuration.
+ */
+export interface ExtraRole {
+  readonly id: string;
+  readonly base: OfficialRoleId | null;
+  readonly executors: readonly string[];
+}
 /** An Executor that exists: one `executors.<id>` of the configuration, or one found by a catalog. */
 export interface ExecutorEntry {
   /** `<model>-<effort>@<client>/<profile>`. */
@@ -125,6 +154,8 @@ export interface ResolveInput {
   readonly capabilities?: ReadonlyMap<string, ExecutorCapabilities> | undefined;
   /** `executors.cross_client`; default `api_only`. */
   readonly crossClient?: CrossClientMode | undefined;
+  /** The roles of the registry that are not official (P3); each one gets a list like the 7 do. */
+  readonly extraRoles?: readonly ExtraRole[] | undefined;
 }
 
 export type Shortfall =
@@ -146,7 +177,7 @@ export interface ResolvedExecutor {
 }
 
 export interface ResolvedRole {
-  readonly role: OfficialRoleId;
+  readonly role: string;
   readonly executors: readonly ResolvedExecutor[];
   readonly whenExhausted: WhenExhausted;
   readonly requires: RoleRequires;
@@ -168,7 +199,7 @@ export const NOTE_CODES = [
 export interface ResolveNote {
   readonly severity: 'info' | 'warning';
   readonly code: (typeof NOTE_CODES)[number];
-  readonly role: OfficialRoleId;
+  readonly role: string;
   readonly executorId: string | null;
   /** The `<model>-<effort>` of the preset a `no_account` note is about (N324), for the screens to group. */
   readonly head?: string | undefined;
@@ -180,7 +211,9 @@ export interface ResolvedRoles {
   readonly capabilityCheck: CapabilityCheckMode;
   /** `roles.allowed_profiles` in force; null: every account. */
   readonly allowedProfiles: readonly string[] | null;
-  readonly roles: Readonly<Record<OfficialRoleId, ResolvedRole>>;
+  /** The 7 official roles always; the roles of the registry that are not official when given. */
+  readonly roles: Readonly<Record<OfficialRoleId, ResolvedRole>> &
+    Readonly<Record<string, ResolvedRole | undefined>>;
   readonly notes: readonly ResolveNote[];
 }
 
@@ -330,31 +363,45 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
     .filter((entry) => apiFallback === 'all_registered' || presetHeads.has(headOf(entry.id)))
     .sort(officialFirst);
 
-  const roles = {} as Record<OfficialRoleId, ResolvedRole>;
+  const roles = {} as Record<string, ResolvedRole>;
+  const extra = new Map((input.extraRoles ?? []).map((item) => [item.id, item]));
+  const everyRole: readonly string[] = [...ROLE_IDS, ...extra.keys()];
 
-  for (const role of ROLE_IDS) {
+  for (const role of everyRole) {
+    const extraRole = extra.get(role);
+    // The row of the preset and the minimums this role takes: its own, its parent's, or the generic.
+    const row: OfficialRoleId =
+      extraRole === undefined ? (role as OfficialRoleId) : (extraRole.base ?? NEW_ROLE_PRESET_ROW);
+    const baseRequires = extraRole?.base === null ? NEW_ROLE_REQUIRES : DEFAULT_ROLE_REQUIRES[row];
     // The base of this role: what the strongest layer names, else the old format, else the preset.
     let explicit: { ids: readonly string[]; index: number } | undefined;
     for (let index = layers.length - 1; index >= cutoff; index -= 1) {
-      const ids = layers[index]?.[role]?.executors;
+      const ids = layerOf(layers[index], role)?.executors;
       if (ids !== undefined) {
         explicit = { ids, index };
         break;
       }
     }
-    const legacy = explicit === undefined && cutoff === 0 ? input.legacy?.[role] : undefined;
+    // The list the contract of the role declares stands below every layer (index -1).
+    if (explicit === undefined && extraRole !== undefined && extraRole.executors.length > 0) {
+      explicit = { ids: extraRole.executors, index: -1 };
+    }
+    const legacy =
+      explicit === undefined && cutoff === 0 && extraRole === undefined
+        ? input.legacy?.[role as OfficialRoleId]
+        : undefined;
 
     const requires = layers.reduce<RoleRequires>((acc, layer) => {
-      const given = layer[role]?.requires;
+      const given = layerOf(layer, role)?.requires;
       return {
         ...acc,
         ...(given?.context !== undefined && { context: given.context }),
         ...(given?.reasoning !== undefined && { reasoning: given.reasoning }),
       };
-    }, DEFAULT_ROLE_REQUIRES[role]);
+    }, baseRequires);
     const whenExhausted =
-      lastOf(layers, (layer) => layer[role]?.when_exhausted)?.value ??
-      ROLE_PRESETS[preset][role].whenExhausted;
+      lastOf(layers, (layer) => layerOf(layer, role)?.when_exhausted)?.value ??
+      ROLE_PRESETS[preset][row].whenExhausted;
 
     const source: ResolvedRole['source'] =
       explicit !== undefined ? 'config' : legacy !== undefined ? 'legacy' : 'preset';
@@ -410,7 +457,7 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
       const entry = legacyEntry(legacy);
       push(entry, 'legacy', invalidReasonOf(entry));
     } else {
-      for (const head of ROLE_PRESETS[preset][role].heads) {
+      for (const head of ROLE_PRESETS[preset][row].heads) {
         const named = input.catalog.filter((entry) => headOf(entry.id) === head && usable(entry));
         const candidates = named.filter(expandable).sort(officialFirst);
         if (candidates.length === 0) {
@@ -513,16 +560,22 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
       whenExhausted,
       requires,
       source,
-      sourceLayer: explicit?.index ?? null,
+      sourceLayer: explicit === undefined || explicit.index < 0 ? null : explicit.index,
     };
   }
 
-  return { preset, capabilityCheck, allowedProfiles, roles, notes };
+  return {
+    preset,
+    capabilityCheck,
+    allowedProfiles,
+    roles: roles as ResolvedRoles['roles'],
+    notes,
+  };
 }
 
 /** One place an Executor may go (5.7, `executors.on_register`). */
 export interface RegistrationPlacement {
-  readonly role: OfficialRoleId;
+  readonly role: string;
   /** Where in the current list of the role it goes (0 is the first). */
   readonly position: number;
   /** The preset of the role names the Executor's `<model>-<effort>`. */
@@ -547,11 +600,20 @@ export function planRegistration(input: {
   readonly executorId: string;
   readonly mode: OnRegisterMode;
   readonly preset: RolePresetName;
-  readonly currentLists?: Readonly<Partial<Record<OfficialRoleId, readonly string[]>>> | undefined;
+  readonly currentLists?: Readonly<Record<string, readonly string[] | undefined>> | undefined;
+  /** The roles of the registry that are not official (P3), to offer the Executor to them too. */
+  readonly extraRoles?: readonly Pick<ExtraRole, 'id' | 'base'>[] | undefined;
 }): RegistrationPlan {
   const head = headOf(input.executorId);
-  const options: RegistrationPlacement[] = ROLE_IDS.map((role) => {
-    const heads = ROLE_PRESETS[input.preset][role].heads;
+  const targets: readonly { readonly role: string; readonly row: OfficialRoleId }[] = [
+    ...ROLE_IDS.map((role) => ({ role, row: role })),
+    ...(input.extraRoles ?? []).map((item) => ({
+      role: item.id,
+      row: item.base ?? NEW_ROLE_PRESET_ROW,
+    })),
+  ];
+  const options: RegistrationPlacement[] = targets.map(({ role, row }) => {
+    const heads = ROLE_PRESETS[input.preset][row].heads;
     const own = heads.indexOf(head);
     const current = input.currentLists?.[role] ?? [];
     if (own === -1) return { role, position: current.length, preselected: false };

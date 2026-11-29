@@ -8,7 +8,7 @@ import type { RegisteredRole, RoleMaxEffect } from './contract.js';
  * is what the role can already do, so describing it as the ceiling takes nothing from it; P3 is
  * the one that enforces the ceiling.
  */
-function maxEffectOf(role: string): RoleMaxEffect {
+export function maxEffectOf(role: string): RoleMaxEffect {
   let highest = 0;
   for (const tool of OFFICIAL_TOOLS) {
     if (tool.roles.includes(role)) {

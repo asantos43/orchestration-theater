@@ -45,7 +45,7 @@ describe('bundles', () => {
         max_bytes: 2 * 1024 * 1024,
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
-      sections: { workflows: { max_workflows: 3 } },
+      sections: { workflows: { max_workflows: 3 }, roles: { max_roles: 20 } },
     });
   });
 
@@ -62,7 +62,10 @@ describe('bundles', () => {
       /trusted_keys/,
     );
     expect(() => parseConfig('bundles:\n  packages:\n    nothing: 1\n')).toThrow(/nothing/);
-    expect(() => parseConfig('bundles:\n  sections:\n    roles:\n      max: 1\n')).toThrow(/roles/);
+    expect(() => parseConfig('bundles:\n  sections:\n    nothing:\n      max: 1\n')).toThrow(
+      /nothing/,
+    );
+    expect(() => parseConfig('bundles:\n  sections:\n    roles:\n      max: 1\n')).toThrow(/max/);
   });
 
   it('does not read the old workflows.packages block', () => {

@@ -16,6 +16,41 @@ export type PickRole = SetupRolePlacement['roles'][number];
 /** The seven roles, in the order of the registry. */
 export const ROLE_IDS: readonly PickRole[] = SETUP_OFFICIAL_ROLE_IDS;
 
+/**
+ * A role of the list (Phase 11c, P3): the seven official ones, then the roles of the registry that
+ * a bundle, the user or a package of workflows brought, each with its origin.
+ */
+export interface RoleOption {
+  readonly id: PickRole;
+  readonly origin: string;
+}
+
+/** The seven official roles as options of the list. */
+export const OFFICIAL_ROLE_OPTIONS: readonly RoleOption[] = ROLE_IDS.map((id) => ({
+  id,
+  origin: 'builtin',
+}));
+
+/** The options of the list: the official ones, then the others (none twice), in the order given. */
+export function roleOptionsOf(
+  roles: readonly { readonly role: string; readonly origin: string }[],
+): readonly RoleOption[] {
+  const extra: RoleOption[] = [];
+  for (const entry of roles) {
+    if (ROLE_IDS.includes(entry.role) || extra.some((option) => option.id === entry.role)) continue;
+    extra.push({ id: entry.role, origin: entry.origin });
+  }
+  return [...OFFICIAL_ROLE_OPTIONS, ...extra];
+}
+
+/** The roles in the order of the list: the official ones first, then the others as they came. */
+export function roleOrder(roles: readonly PickRole[]): PickRole[] {
+  return [
+    ...ROLE_IDS.filter((role) => roles.includes(role)),
+    ...roles.filter((role, index) => !ROLE_IDS.includes(role) && roles.indexOf(role) === index),
+  ];
+}
+
 /** What the roles are for: an Executor of the plan at the review, or a row of the table. */
 export type RolePickTarget =
   | { readonly kind: 'review'; readonly executorId: string }
@@ -29,16 +64,29 @@ export interface RolePick {
   readonly initial: readonly PickRole[];
   readonly checked: readonly PickRole[];
   readonly cursor: number;
+  /** The roles the list shows, in order (the official ones, then the registry's others). */
+  readonly options: readonly RoleOption[];
 }
 
-/** The list opens with `initial` checked, in the order of the registry. */
+/**
+ * The list opens with `initial` checked, in the order of the list. A role of `initial` that the
+ * options do not have (a role of a bundle that is gone) is added at the end, so it can be unchecked.
+ */
 export function rolePickStart(
   target: RolePickTarget,
   name: string,
   initial: readonly PickRole[] = [],
+  options: readonly RoleOption[] = OFFICIAL_ROLE_OPTIONS,
 ): RolePick {
-  const checked = ROLE_IDS.filter((role) => initial.includes(role));
-  return { target, name, initial: checked, checked, cursor: 0 };
+  const known = new Set(options.map((option) => option.id));
+  const all = [
+    ...options,
+    ...initial
+      .filter((role, index) => !known.has(role) && initial.indexOf(role) === index)
+      .map((id) => ({ id, origin: 'unknown' })),
+  ];
+  const checked = all.map((option) => option.id).filter((role) => initial.includes(role));
+  return { target, name, initial: checked, checked, cursor: 0, options: all };
 }
 
 /** The checked roles are not the ones the list opened with. */
@@ -57,7 +105,7 @@ export interface RolePickStep {
 
 /** One key: ↑/↓ walk the roles, Space checks or unchecks, Enter takes the choice, Esc leaves it. */
 export function rolePickKey(pick: RolePick, combo: string | undefined): RolePickStep {
-  const last = ROLE_IDS.length - 1;
+  const last = pick.options.length - 1;
   switch (combo) {
     case 'Esc':
       return { pick, done: 'cancel' };
@@ -68,11 +116,13 @@ export function rolePickKey(pick: RolePick, combo: string | undefined): RolePick
     case 'Down':
       return { pick: { ...pick, cursor: Math.min(last, pick.cursor + 1) } };
     case 'Space': {
-      const role = ROLE_IDS[pick.cursor];
+      const role = pick.options[pick.cursor]?.id;
       if (role === undefined) return { pick };
       const checked = pick.checked.includes(role)
         ? pick.checked.filter((id) => id !== role)
-        : ROLE_IDS.filter((id) => id === role || pick.checked.includes(id));
+        : pick.options
+            .map((option) => option.id)
+            .filter((id) => id === role || pick.checked.includes(id));
       return { pick: { ...pick, checked } };
     }
     default:
@@ -93,10 +143,13 @@ export function rolePickLines(pick: RolePick, t: TFunction): readonly RolePickLi
   const lines: RolePickLine[] = [
     { key: 'rp.title', text: t('setup.roles.title', { executor: pick.name }), tone: 'accent' },
   ];
-  ROLE_IDS.forEach((role, index) => {
+  pick.options.forEach((option, index) => {
+    // A role of the registry that is not official shows where it comes from.
+    const origin =
+      option.origin === 'builtin' ? '' : `  (${t(`setup.roles.origin.${option.origin}`)})`;
     lines.push({
-      key: `rp.${role}`,
-      text: `${pick.checked.includes(role) ? '[x]' : '[ ]'} ${role}`,
+      key: `rp.${option.id}`,
+      text: `${pick.checked.includes(option.id) ? '[x]' : '[ ]'} ${option.id}${origin}`,
       selected: index === pick.cursor,
     });
   });

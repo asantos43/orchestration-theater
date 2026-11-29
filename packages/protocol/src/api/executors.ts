@@ -3,6 +3,7 @@ import {
   CAPABILITY_CHECK_MODES,
   NOTE_CODES,
   roleIdSchema,
+  ROLE_ORIGINS,
   ROLE_PRESET_NAMES,
   WHEN_EXHAUSTED_MODES,
 } from '@otheater/core';
@@ -71,6 +72,10 @@ export type ApiRoleExecutor = z.infer<typeof ApiRoleExecutorSchema>;
 
 export const ApiRoleSchema = z.strictObject({
   role: roleIdSchema(),
+  /** Where the role comes from: the framework, a bundle, the user or a package of workflows (P3). */
+  origin: z.enum(ROLE_ORIGINS),
+  /** The role it extends (its preset and minimums are the parent's); null: none. */
+  extends: roleIdSchema().nullable(),
   /** `preset`: expanded; `config`: a list somebody wrote; `legacy`: the old fixed Executor. */
   source: z.enum(['preset', 'config', 'legacy']),
   whenExhausted: z.enum(WHEN_EXHAUSTED_MODES),

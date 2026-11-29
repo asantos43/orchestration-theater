@@ -10,7 +10,7 @@ import type {
   SetupRolePlacement,
   SetupRunView,
 } from '@otheater/protocol';
-import { ROLE_IDS } from './role-pick.js';
+import { roleOrder } from './role-pick.js';
 
 /**
  * The list of models of the step "Executores" (N333, the owner on 2026-11-26): per account, the
@@ -400,8 +400,8 @@ export function rowRolesSet(
   roles: readonly RowRole[],
   base: readonly RowRole[],
 ): ExecutorRow[] {
-  const wanted = ROLE_IDS.filter((role) => roles.includes(role));
-  const same = wanted.join(',') === ROLE_IDS.filter((role) => base.includes(role)).join(',');
+  const wanted = roleOrder(roles);
+  const same = wanted.join(',') === roleOrder(base).join(',');
   return rows.map((row, at) => {
     if (at !== index || row.registered) return row;
     const next: { -readonly [K in keyof ExecutorRow]: ExecutorRow[K] } = { ...row };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   assemblePrefix,
+  rolePromptOf,
   resolveSecretPaths,
   type ExecutorEntry,
   type PromptSource,
@@ -105,7 +106,7 @@ export function createDaemonHandoff(deps: DaemonHandoffDeps): HandoffPort {
       ? ''
       : assemblePrefix({
           role,
-          rolePrompt: await prompts.get(role),
+          rolePrompt: await rolePromptOf(prompts, role),
           tools: registries.tools.list(),
         });
 

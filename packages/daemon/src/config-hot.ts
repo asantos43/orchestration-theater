@@ -36,6 +36,9 @@ const HOT_PROFILE_BLOCKS: readonly string[] = ['budget', 'local'];
  */
 export function isHotPath(path: string): boolean {
   const [head = '', second, third] = path.split('.');
+  // Phase 11c, P3: the roles of the user are registered at the start, and so is the check of the
+  // keys of roles that are not there (`roles.unknown_in_config`).
+  if (head === 'roles' && (second === 'custom' || second === 'unknown_in_config')) return false;
   if ((HOT_CONFIG_SECTIONS as readonly string[]).includes(head)) return true;
   if (head === 'executors') return true;
   if (head === 'profiles' && second?.includes('/') === true) {

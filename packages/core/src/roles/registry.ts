@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { isOfficialRoleId, OFFICIAL_ROLE_IDS, type RoleDefinition } from '../registries/roles.js';
+import { DEFAULT_ROLE_MAX_EFFECT, lowerEffect, type RoleDefaultMaxEffect } from './behavior.js';
 import { officialRoleEntries } from './builtin.js';
 import {
   DEFAULT_ROLE_COLLISION_MODE,
@@ -33,6 +34,11 @@ export type RoleRegistration =
       readonly message: string;
     };
 
+export interface RoleCheckOptions {
+  /** The roles of the same origin and owner may be replaced (the update of a bundle). */
+  readonly replacing?: boolean | undefined;
+}
+
 /** The most a `prefix` collision tries before it gives up: `<role>_2` to `<role>_99`. */
 const MAX_COLLISION_SUFFIX = 99;
 
@@ -50,6 +56,7 @@ const MAX_COLLISION_SUFFIX = 99;
 export class RoleRegistry {
   readonly #roles = new Map<string, RegisteredRole>();
   #collision: RoleCollisionMode;
+  #defaultMaxEffect: RoleDefaultMaxEffect = DEFAULT_ROLE_MAX_EFFECT;
 
   constructor(collision: RoleCollisionMode = DEFAULT_ROLE_COLLISION_MODE) {
     this.#collision = collision;
@@ -63,6 +70,16 @@ export class RoleRegistry {
 
   setCollisionMode(mode: RoleCollisionMode): void {
     this.#collision = mode;
+  }
+
+  /** `roles.bundle.default_max_effect`: the ceiling of a role with no `extends` and no `max_effect`. */
+  get defaultMaxEffect(): RoleDefaultMaxEffect {
+    return this.#defaultMaxEffect;
+  }
+
+  /** Holds for the roles registered after the call; the ones already in keep their ceiling. */
+  setDefaultMaxEffect(effect: RoleDefaultMaxEffect): void {
+    this.#defaultMaxEffect = effect;
   }
 
   has(id: string): boolean {
@@ -95,7 +112,18 @@ export class RoleRegistry {
    * Validates a contract and, when it is valid, puts it in the registry. A rejection never
    * throws and never changes the registry; the result carries the reason.
    */
-  register(input: unknown, source: RoleSource): RoleRegistration {
+  register(input: unknown, source: RoleSource, options: RoleCheckOptions = {}): RoleRegistration {
+    const result = this.check(input, source, options);
+    if (result.ok) this.#roles.set(result.role.id, result.role);
+    return result;
+  }
+
+  /**
+   * The same checks as {@link RoleRegistry.register} and the same result, with nothing put in the
+   * registry. With `replacing`, the roles the same owner already has do not count as taken: the
+   * update of a bundle checks (and registers) over the roles of its own earlier version.
+   */
+  check(input: unknown, source: RoleSource, options: RoleCheckOptions = {}): RoleRegistration {
     const parsed = RoleContractSchema.safeParse(input);
     const asked = declaredId(input);
     if (!parsed.success) {
@@ -139,12 +167,21 @@ export class RoleRegistry {
       );
     }
 
+    const taken = (name: string): boolean => {
+      const entry = this.#roles.get(name);
+      if (entry === undefined) return false;
+      return !(
+        options.replacing === true &&
+        entry.origin === source.origin &&
+        entry.owner === source.owner
+      );
+    };
     let id = requested;
-    if (this.#roles.has(id)) {
+    if (taken(id)) {
       if (this.#collision === 'reject') {
         return rejected('collision', requested, `the role "${requested}" already exists`);
       }
-      const free = this.#freeName(source.owner, local);
+      const free = this.#freeName(source.owner, local, taken);
       if (free === null) {
         return rejected(
           'collision',
@@ -168,12 +205,17 @@ export class RoleRegistry {
       plugins: Object.freeze([...contract.plugins]),
       ...(contract.output_schema === undefined ? {} : { output_schema: contract.output_schema }),
       executors: Object.freeze([...contract.executors]),
-      // Without `max_effect`: the parent's ceiling, or `read` for a role with no parent (D3).
-      max_effect: contract.max_effect ?? parent?.max_effect ?? 'read',
+      // A derived role only restricts: the lower of the parent's ceiling and the declared one. A
+      // role with no parent has the declared one, or `roles.bundle.default_max_effect` (D3, P3).
+      max_effect:
+        parent === undefined
+          ? (contract.max_effect ?? this.#defaultMaxEffect)
+          : contract.max_effect === undefined
+            ? parent.max_effect
+            : lowerEffect(parent.max_effect, contract.max_effect),
       ...(contract.escalates_to === undefined ? {} : { escalates_to: contract.escalates_to }),
       specialties: Object.freeze([...contract.specialties]),
     });
-    this.#roles.set(id, role);
     return { ok: true, role, requested };
   }
 
@@ -196,10 +238,10 @@ export class RoleRegistry {
     return removed;
   }
 
-  #freeName(owner: string, local: string): string | null {
+  #freeName(owner: string, local: string, taken: (name: string) => boolean): string | null {
     for (let n = 2; n <= MAX_COLLISION_SUFFIX; n += 1) {
       const candidate = `${owner}/${local}_${String(n)}`;
-      if (!this.#roles.has(candidate)) return candidate;
+      if (!taken(candidate)) return candidate;
     }
     return null;
   }

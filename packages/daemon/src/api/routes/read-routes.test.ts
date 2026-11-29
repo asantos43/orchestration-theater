@@ -500,6 +500,32 @@ describe('profiles, Executors and roles', () => {
     const free = critic?.executors.find((item) => item.blockedBy === null);
     expect(critic?.next ?? null).toBe(free?.id ?? null);
   });
+
+  it('lists the roles that are not official after the official ones, with their origin and parent (P3)', async () => {
+    await seedProfile();
+    daemon.roleRegistry.register(
+      { id: 'legal', name: 'Legal', summary: 'Reads contracts.', extends: 'reviewer' },
+      { origin: 'bundle', owner: 'acme' },
+    );
+    daemon.roleRegistry.register(
+      { id: 'fresh', name: 'Fresh', summary: 'Takes notes.' },
+      { origin: 'user', owner: 'user' },
+    );
+    try {
+      const body = (await get('/v1/roles')).json<{
+        roles: { role: string; origin: string; extends: string | null; executors: unknown[] }[];
+      }>();
+      const by = (id: string) => body.roles.find((role) => role.role === id);
+      expect(by('critic')).toMatchObject({ origin: 'builtin', extends: null });
+      expect(by('acme/legal')).toMatchObject({ origin: 'bundle', extends: 'reviewer' });
+      expect(by('user/fresh')).toMatchObject({ origin: 'user', extends: null });
+      const names = body.roles.map((role) => role.role);
+      expect(names.indexOf('acme/legal')).toBeGreaterThan(names.indexOf('critic'));
+    } finally {
+      daemon.roleRegistry.unregisterOwner('bundle', 'acme');
+      daemon.roleRegistry.unregisterOwner('user', 'user');
+    }
+  });
 });
 
 describe('orders, ideas, consumption and the budget', () => {

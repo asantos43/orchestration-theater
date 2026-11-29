@@ -121,7 +121,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
 | P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | feito (#449) |
 | P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | feito (#452) |
-| P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
+| P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | feito (PR a abrir) |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
 | P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | a fazer |
@@ -309,6 +309,26 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - a TUI mostra a origem de cada papel e permite escolher o Executor de um papel novo.
 
 **Aceite:** um papel derivado e um novo rodam num passo `agent` com o `fake-agent`; a negação acima do teto e a escalada são testadas; a tela de Executores lista os dois com a origem.
+
+**Como ficou (P3)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **Verificado localmente [V]:** `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados, e o catálogo da API (`docs/reference/api-routes.json`) regenerado. **Não verificado localmente [N]:** os testes novos e a suíte inteira, porque o agente de código não roda vitest (ordem do dono); o critério de merge é a CI.
+- **A herança** está em `core/src/roles/behavior.ts` (`roleBehaviorOf`, `baseRoleOf`, `toolVisibleToRole`, `effectFits`, `lowerEffect`, `extraRolesOf`). O papel com `extends` usa a linha do preset, os requisitos, a política e as ferramentas do pai (`executor-roles/presets.ts`, `resolve.ts`, `selection.ts`); o teto é o menor entre o do pai e o declarado. Sem `extends`, o papel usa as ferramentas comuns (inclusive `submit`) e as declaradas em `tools`.
+- **A política** (`orchestration/role-policy.ts`): `WRITING_ROLES` e `SHELL_ROLES` continuam valendo para os 7 oficiais; para os outros, a escrita no worktree e os shells saem do teto (`local_write` ou mais). O papel derivado lê primeiro as chaves `roles.<pai>.policy` e depois as suas.
+- **O teto no portão do MCP** (`mcp/server.ts`): a ferramenta acima do teto é negada na chamada, com `{error: 'effect_denied'}` e o evento `role.effect_denied` (papel, ferramenta, efeito, teto, motivo). Com `roles.bundle.escalation: ask_producer` (padrão), o servidor antes pede ao Produtor (cartão de aprovação) e grava `role.escalation_requested` e `role.escalation_answered`; o `escalates_to` do contrato vai no pedido. Sem cartão ou sem resposta, a chamada é negada (`escalation_unavailable`); com `deny`, é negada na hora.
+- **Os papéis do usuário** vêm de `roles.custom` (nome curto em snake case, contrato sem `id`) e entram como `user/<nome>`. `roles.unknown_in_config` (`warn` ou `reject`) trata o `roles.<dono>/<papel>` de um papel que não existe (`role.config_unknown`). Os dois valem só na partida.
+- **A seção `roles` do bundle** (`daemon/src/bundles/sections/roles.ts`, registrada em `workflows/compose.ts`, junto da `workflows`): `roles/*.yaml`, nome `<bundle>/<papel>`, origem `bundle`, limite `bundles.sections.roles.max_roles`. Os contratos ficam em `<dados>/bundles/roles.json` e voltam ao registro na partida (`restoreBundleRoles`), só dos bundles ligados.
+- **As limitações do P2 saíram:** o `setup/plan.ts`, o `handoff`, as tabelas de Executores (`GET /v1/executors` e `GET /v1/roles` listam os papéis novos, com `origin` e `extends`) e a escolha de papéis da TUI (a origem aparece, e o Executor de um papel novo se escolhe) deixaram de ficar nos 7 oficiais.
+- **Os eventos novos** são `role.effect_denied`, `role.escalation_requested`, `role.escalation_answered` e `role.config_unknown` (198 para 202 tipos do daemon).
+- **O aceite:** `execution/role-behavior-e2e.test.ts` roda um papel derivado e um novo numa tentativa do passo `agent` com o `fake-agent` real (a entrega, as ferramentas listadas e a negação acima do teto); `mcp/role-ceiling-server.test.ts` cobre a negação e a escalada (sim, não e sem cartão); a tela de Executores (a seção de papéis da Configuração e a escolha de papéis do assistente) lista os dois com a origem.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O teto vale na chamada, não na lista:** a ferramenta acima do teto aparece na lista do papel e é negada ou escalada ao ser chamada, porque o Produtor pode liberá-la.
+- **O papel novo usa a linha do preset do Autor** e o mínimo de contexto de 64k (`NEW_ROLE_REQUIRES`); os `executors` do contrato ficam abaixo das camadas da config.
+- **O prompt do papel é gerado do contrato** até o P4: o derivado leva o do pai mais uma linha com o nome e o resumo; o novo leva só essa linha (`core/src/prompts/role-prompt.ts`).
+- **O papel derivado usa a lista de ferramentas de plugin do pai.**
+- **`roles.unknown_in_config`** (`warn`, `reject`) e **`bundles.sections.roles.max_roles`** (20) são chaves novas, e os eventos `role.escalation_answered` e `role.config_unknown` não estavam na lista do plano.
+- **Os contratos ficam em `bundles/roles.json`**, fora do `registry.json` dos bundles, e a prévia das permissões mostra `role_<efeito>` (por exemplo `role_local_write`).
+- **`ApiRole`** ganhou `origin` e `extends`; a TUI mostra `[origem]` só nos papéis que não são oficiais e monta as opções do assistente a partir de `GET /v1/roles`.
 
 ### P4. `PromptSource` em camadas
 

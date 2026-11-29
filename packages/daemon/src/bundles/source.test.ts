@@ -35,7 +35,10 @@ function settings(
 ): BundlesSettings {
   return {
     packages: { ...DEFAULT_BUNDLES_SETTINGS.packages, ...packages },
-    sections: { workflows: { max_workflows: maxWorkflows } },
+    sections: {
+      workflows: { max_workflows: maxWorkflows },
+      roles: DEFAULT_BUNDLES_SETTINGS.sections.roles,
+    },
   };
 }
 

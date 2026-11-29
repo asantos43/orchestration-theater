@@ -25,15 +25,17 @@ export function roleListsOf(
       { config, scenarios: store.scenarios },
       { profiles },
     );
-    return Object.values(resolved.roles).map((role) => ({
-      role: role.role,
-      executors: role.executors.map((executor) => ({
-        profileId: formatProfileId({
-          client: executor.entry.client,
-          profile: executor.entry.profile,
-        }),
-        valid: executor.validity === 'valid',
-      })),
-    }));
+    return Object.values(resolved.roles)
+      .filter((role): role is NonNullable<typeof role> => role !== undefined)
+      .map((role) => ({
+        role: role.role,
+        executors: role.executors.map((executor) => ({
+          profileId: formatProfileId({
+            client: executor.entry.client,
+            profile: executor.entry.profile,
+          }),
+          valid: executor.validity === 'valid',
+        })),
+      }));
   };
 }

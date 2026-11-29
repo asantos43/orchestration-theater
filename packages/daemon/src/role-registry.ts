@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   clearActiveRoleRegistry,
+  InvalidInput,
+  ROLE_NAME_PATTERN,
   RoleRegistry,
   setActiveRoleRegistry,
+  USER_ROLE_OWNER,
+  type RoleCheckOptions,
   type RoleCollisionMode,
+  type RoleDefaultMaxEffect,
   type RoleRegistration,
   type RoleSource,
+  type RoleUnknownInConfigMode,
 } from '@otheater/core';
 import type { Logger } from './logger.js';
 import { situationText, type SituationSink } from './situations.js';
@@ -43,6 +49,79 @@ export function applyRoleCollisionMode(
   registry.setCollisionMode(config.roles.bundle?.on_collision ?? 'reject');
 }
 
+/** What the daemon reads of `roles` to set the registry and to register the roles of the user. */
+export interface RolesSettingsView {
+  readonly bundle?:
+    | {
+        readonly on_collision: RoleCollisionMode;
+        readonly default_max_effect: RoleDefaultMaxEffect;
+      }
+    | undefined;
+  readonly unknown_in_config?: RoleUnknownInConfigMode | undefined;
+  readonly custom?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+}
+
+/**
+ * `roles.bundle.on_collision` and `roles.bundle.default_max_effect` (P3) of the configuration, set
+ * in the registry. The ceiling holds for the roles registered after it (a reload of the
+ * configuration sets it again, and the roles already in keep theirs).
+ */
+export function applyRoleSettings(
+  registry: RoleRegistry,
+  config: { readonly roles: RolesSettingsView },
+): void {
+  applyRoleCollisionMode(registry, {
+    roles: config.roles.bundle === undefined ? {} : { bundle: config.roles.bundle },
+  });
+  registry.setDefaultMaxEffect(config.roles.bundle?.default_max_effect ?? 'read');
+}
+
+/**
+ * Registers the roles of `roles.custom` (P3, N337) as `user/<name>`, with the origin `user`. A
+ * contract that does not fit is rejected like any other (`role.rejected`) and the rest go on.
+ * Returns the names registered.
+ */
+export function registerCustomRoles(
+  deps: RegisterRoleDeps,
+  roles: Pick<RolesSettingsView, 'custom'>,
+): readonly string[] {
+  const registered: string[] = [];
+  for (const [name, contract] of Object.entries(roles.custom ?? {})) {
+    const result = registerRole(
+      deps,
+      { ...contract, id: name },
+      { origin: 'user', owner: USER_ROLE_OWNER },
+    );
+    if (result.ok) registered.push(result.role.id);
+  }
+  return registered;
+}
+
+/**
+ * `roles.unknown_in_config` (P3) [proposta]: a `roles.<bundle>/<role>` of a role that is not in the
+ * registry (its bundle left, or it was never installed). `warn` (default) ignores the key and
+ * records `role.config_unknown`; `reject` records it and stops the start-up. A key that is not a
+ * qualified name was already refused by the schema.
+ */
+export function checkRolesInConfig(
+  deps: RegisterRoleDeps,
+  roles: Pick<RolesSettingsView, 'unknown_in_config'> & Readonly<Record<string, unknown>>,
+): void {
+  const mode = roles.unknown_in_config ?? 'warn';
+  const unknown = Object.keys(roles).filter(
+    (key) => key.includes('/') && ROLE_NAME_PATTERN.test(key) && !deps.registry.has(key),
+  );
+  for (const role of unknown) {
+    deps.logger?.warn({ role, mode }, 'roles.<role> of a role that is not registered');
+    deps.situations?.record('role.config_unknown', { role, mode });
+  }
+  if (mode === 'reject' && unknown.length > 0) {
+    throw new InvalidInput(
+      `roles.${unknown.join(', roles.')}: no such role (roles.unknown_in_config is reject)`,
+    );
+  }
+}
+
 export interface RegisterRoleDeps {
   readonly registry: RoleRegistry;
   readonly situations?: SituationSink | undefined;
@@ -57,8 +136,9 @@ export function registerRole(
   deps: RegisterRoleDeps,
   input: unknown,
   source: RoleSource,
+  options: RoleCheckOptions = {},
 ): RoleRegistration {
-  const result = deps.registry.register(input, source);
+  const result = deps.registry.register(input, source, options);
   if (result.ok) {
     deps.logger?.info(
       { role: result.role.id, origin: source.origin, owner: source.owner },

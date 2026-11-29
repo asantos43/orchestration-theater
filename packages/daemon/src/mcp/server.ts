@@ -6,7 +6,13 @@ import { createAdaptorServer, serve } from '@hono/node-server';
 import {
   AdapterUnavailable,
   askProducerInput,
+  baseRoleOf,
+  DEFAULT_ROLE_ESCALATION_MODE,
+  effectFits,
+  roleBehaviorOf,
+  toolVisibleToRole,
   type Registries,
+  type RoleEscalationMode,
   type ToolDefinition,
 } from '@otheater/core';
 import { buildDaemonEvent } from '@otheater/protocol';
@@ -104,6 +110,12 @@ export interface FrameworkMcpOptions {
    * still reaches its handler, which refuses it.
    */
   readonly hiddenTools?: () => ReadonlySet<string>;
+  /**
+   * `roles.bundle.escalation` (Phase 11c, P3): what a call of a tool above the `max_effect` of the
+   * role does. A getter, so a change of the configuration holds at the next call. Default:
+   * `ask_producer`.
+   */
+  readonly roleEscalation?: () => RoleEscalationMode;
   /**
    * The messages of the Director's supervision (P14 of Phase 11b) waiting for an Actor attempt:
    * called after each tool call of an Actor (not a `submit*`), it returns the text blocks to add
@@ -376,7 +388,7 @@ export class FrameworkMcpServer implements McpAccess {
       if (project === undefined) return [];
       return allowedPluginTools(
         plugins.snapshot(project).names,
-        query.role,
+        baseRoleOf(query.role) ?? query.role,
         query.policy,
         this.#permissions(),
       );
@@ -433,7 +445,7 @@ export class FrameworkMcpServer implements McpAccess {
         if (record === undefined) return server;
         const hidden = this.#options.hiddenTools?.() ?? new Set<string>();
         for (const tool of this.#options.registries.tools.list()) {
-          if (!tool.roles.includes(record.input.role)) continue;
+          if (!toolVisibleToRole(tool, record.input.role)) continue;
           if (hidden.has(tool.name)) continue;
           if (record.input.tools !== undefined && !record.input.tools.includes(tool.name)) continue;
           server.registerTool(
@@ -484,7 +496,9 @@ export class FrameworkMcpServer implements McpAccess {
       }
       const resolved = await snapshot;
       if (resolved === undefined) return [];
-      return await plugins.tools(resolved, input.role, input.pluginTools ?? input.tools);
+      // A derived role is queried as its parent (the manifests of the plugins name official roles).
+      const asRole = baseRoleOf(input.role) ?? input.role;
+      return await plugins.tools(resolved, asRole, input.pluginTools ?? input.tools);
     } catch (error) {
       this.#options.logger.warn({ err: error }, 'plugin tools could not be listed');
       return [];
@@ -650,7 +664,102 @@ export class FrameworkMcpServer implements McpAccess {
     }
   }
 
-  /** One call of a tool: the order is revoked? submit? input valid? handler? */
+  /**
+   * The ceiling of the role (Phase 11c, P3): `undefined` when the tool fits under the `max_effect`
+   * of the role (or the registry does not know the role: the 7 official ones are then checked
+   * against their own tools, which always fit). Above it the call is refused with
+   * `role.effect_denied`; in the mode `ask_producer` of `roles.bundle.escalation` the Producer is
+   * asked first (`role.escalation_requested`, then `role.escalation_answered`) and a yes lets
+   * this one call run.
+   */
+  async #aboveCeiling(record: GrantRecord, tool: ToolDefinition): Promise<ToolReply | undefined> {
+    const { input } = record;
+    const behavior = roleBehaviorOf(input.role);
+    if (behavior === undefined || effectFits(tool.effect, behavior.ceiling)) return undefined;
+    const mode = this.#options.roleEscalation?.() ?? DEFAULT_ROLE_ESCALATION_MODE;
+    const base = {
+      role: input.role,
+      tool: tool.name,
+      effect: tool.effect,
+      ceiling: behavior.ceiling,
+      ...(input.correlation.playId === undefined ? {} : { playId: input.correlation.playId }),
+      ...(input.correlation.demandId === undefined ? {} : { demandId: input.correlation.demandId }),
+      attemptId: input.attemptId,
+    };
+    const denied = async (
+      reason: 'above_ceiling' | 'escalation_denied' | 'escalation_unavailable',
+      message: string,
+    ): Promise<ToolReply> => {
+      await this.#recordRole(record, buildDaemonEvent('role.effect_denied', { ...base, reason }));
+      this.#options.logger.warn(
+        {
+          role: input.role,
+          tool: tool.name,
+          effect: tool.effect,
+          ceiling: behavior.ceiling,
+          reason,
+        },
+        'tool call above the ceiling of the role refused',
+      );
+      return { ok: false, value: { error: 'effect_denied', message } };
+    };
+    if (mode === 'deny') {
+      return await denied(
+        'above_ceiling',
+        `The tool ${tool.name} (${tool.effect}) is above the ceiling of your role (${behavior.ceiling}).`,
+      );
+    }
+    await this.#recordRole(
+      record,
+      buildDaemonEvent('role.escalation_requested', {
+        ...base,
+        escalatesTo: behavior.escalatesTo ?? null,
+        mode,
+      }),
+    );
+    const project =
+      input.project ?? (await this.#options.projectOf?.(input).catch(() => undefined));
+    const outcome =
+      project === undefined
+        ? 'approval_unavailable'
+        : await askProducerToApprove(
+            this.#options.askApproval,
+            project,
+            `Allow the tool ${tool.name} (${tool.effect}) for the role ${input.role}, whose ceiling is ${behavior.ceiling}?`,
+          );
+    const answer = {
+      approved: 'approved',
+      approval_denied: 'denied',
+      approval_unavailable: 'unavailable',
+      approval_cancelled: 'cancelled',
+    }[outcome] as 'approved' | 'denied' | 'unavailable' | 'cancelled';
+    await this.#recordRole(
+      record,
+      buildDaemonEvent('role.escalation_answered', { ...base, answer }),
+    );
+    if (outcome === 'approved')
+      return isRevoked(record) ? { ok: false, value: { error: 'revoked' } } : undefined;
+    return await denied(
+      outcome === 'approval_denied' ? 'escalation_denied' : 'escalation_unavailable',
+      outcome === 'approval_denied'
+        ? `The Producer did not approve the tool ${tool.name}, which is above the ceiling of your role.`
+        : `The tool ${tool.name} is above the ceiling of your role and nobody could approve it right now.`,
+    );
+  }
+
+  /** A role event of the call, recorded at the attempt; a failure only costs the event. */
+  async #recordRole(
+    record: GrantRecord,
+    event: ReturnType<typeof buildDaemonEvent>,
+  ): Promise<void> {
+    try {
+      await record.input.record(event);
+    } catch (error) {
+      this.#options.logger.warn({ err: error }, 'role event of a tool call not recorded');
+    }
+  }
+
+  /** One call of a tool: the order is revoked? submit? ceiling? input valid? handler? */
   async #call(
     record: GrantRecord,
     tool: ToolDefinition,
@@ -663,6 +772,8 @@ export class FrameworkMcpServer implements McpAccess {
       if (isSubmitTool(tool.name)) {
         return await runSubmit(record, tool, args, this.#options.submitRetries);
       }
+      const above = await this.#aboveCeiling(record, tool);
+      if (above !== undefined) return above;
       const parsed = tool.input.safeParse(args ?? {});
       if (!parsed.success) {
         return {

@@ -102,6 +102,7 @@ function rolesOf(
   order: readonly string[],
   whenExhausted: 'next' | 'wait',
   reviewer: readonly string[] = [],
+  bundle: readonly string[] = [],
 ): ApiRoles {
   const all = [A, B, C];
   const listOf = (ids: readonly string[]) =>
@@ -116,6 +117,8 @@ function rolesOf(
     roles: [
       {
         role: 'author',
+        origin: 'builtin',
+        extends: null,
         source: 'config',
         whenExhausted,
         executors: listOf(order),
@@ -126,9 +129,25 @@ function rolesOf(
         : [
             {
               role: 'reviewer',
+              origin: 'builtin',
+              extends: null,
               source: 'config',
               whenExhausted: 'wait',
               executors: listOf(reviewer),
+              next: null,
+            },
+          ]),
+      // A role of a bundle (P3 of Phase 11c): it shows where it comes from.
+      ...(bundle.length === 0
+        ? []
+        : [
+            {
+              role: 'acme/legal',
+              origin: 'bundle',
+              extends: 'reviewer',
+              source: 'config',
+              whenExhausted: 'next',
+              executors: listOf(bundle),
               next: null,
             },
           ]),
@@ -143,6 +162,8 @@ class FakeSettingsApi implements SettingsApi {
   whenExhausted: 'next' | 'wait' = 'next';
   /** A second role, to walk between roles (none by default). */
   reviewer: string[] = [];
+  /** A role that a bundle brought (none by default). */
+  bundle: string[] = [];
   limits: Record<string, unknown> = { attempts_per_demand: 3 };
   edits: ConfigEditBody[] = [];
   added: AddProfileBody[] = [];
@@ -185,7 +206,7 @@ class FakeSettingsApi implements SettingsApi {
     return Promise.resolve([A, B, C]);
   }
   roles(): Promise<ApiRoles> {
-    return Promise.resolve(rolesOf(this.order, this.whenExhausted, this.reviewer));
+    return Promise.resolve(rolesOf(this.order, this.whenExhausted, this.reviewer, this.bundle));
   }
   config(): Promise<ApiConfig> {
     return Promise.resolve({
@@ -913,6 +934,15 @@ describe('the tab Settings', () => {
     expect(api.edits[0]?.set).toEqual([
       { path: ['roles', 'author', 'executors'], value: [B.id, A.id, C.id] },
     ]);
+  });
+
+  it('shows the origin of a role that is not official (Phase 11c, P3)', async () => {
+    const api = new FakeSettingsApi();
+    api.bundle = [C.id];
+    const { app } = await open(api);
+    const frame = await key(app, DOWN);
+    expect(frame).toMatch(/acme\/legal \[bundle\] +gpt-.*→ go to the next/);
+    expect(frame).not.toMatch(/author \[/);
   });
 
   it('flips the rule next/wait of a role', async () => {

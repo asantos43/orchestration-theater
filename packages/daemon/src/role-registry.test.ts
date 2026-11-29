@@ -17,7 +17,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseConfig } from './config.js';
 import { parseRolesOverride } from './orchestration/role-policy.js';
 import { buildDaemonRegistries, defaultRegistryEntries } from './registries.js';
-import { applyRoleCollisionMode, installRoleRegistry, registerRole } from './role-registry.js';
+import {
+  applyRoleCollisionMode,
+  applyRoleSettings,
+  checkRolesInConfig,
+  installRoleRegistry,
+  registerCustomRoles,
+  registerRole,
+} from './role-registry.js';
 import type { SituationSink } from './situations.js';
 
 const BUNDLE: RoleSource = { origin: 'bundle', owner: 'acme' };
@@ -172,5 +179,116 @@ describe('the refusals of the role registry', () => {
     const config = parseConfig('roles:\n  author:\n    executors: [a@b/c]\n');
     expect(config.roles.author).toEqual({ executors: ['a@b/c'] });
     expect(() => parseConfig('roles:\n  wizard:\n    executors: [a@b/c]\n')).toThrow();
+  });
+});
+
+const USER_CONTRACT = { name: 'Notes', summary: 'Keeps notes.', max_effect: 'local_write' };
+
+describe('the keys of the roles of Phase 11c, P3', () => {
+  it('roles.bundle.default_max_effect and escalation have defaults and fixed modes', () => {
+    const config = parseConfig('roles:\n  bundle:\n    on_collision: reject\n');
+    expect(config.roles.bundle).toEqual({
+      on_collision: 'reject',
+      default_max_effect: 'read',
+      escalation: 'ask_producer',
+    });
+    expect(() => parseConfig('roles:\n  bundle:\n    default_max_effect: network\n')).toThrow();
+    expect(() => parseConfig('roles:\n  bundle:\n    escalation: maybe\n')).toThrow();
+  });
+
+  it('applyRoleSettings sets the collision mode and the default ceiling of the registry', () => {
+    applyRoleSettings(
+      registry,
+      parseConfig(
+        'roles:\n  bundle:\n    default_max_effect: local_write\n    on_collision: prefix\n',
+      ),
+    );
+    expect(registry.defaultMaxEffect).toBe('local_write');
+    expect(registry.collisionMode).toBe('prefix');
+    const bare = registerRole({ registry }, { id: 'bare', name: 'B', summary: 'S.' }, BUNDLE);
+    expect(bare.ok && bare.role.max_effect).toBe('local_write');
+    applyRoleSettings(registry, parseConfig(''));
+    expect(registry.defaultMaxEffect).toBe('read');
+  });
+
+  it('roles.custom registers the roles of the user as user/<name>, and rejects the bad ones', () => {
+    const { sink, events } = recordingSink();
+    const config = parseConfig(
+      [
+        'roles:',
+        '  custom:',
+        '    notes:',
+        '      name: Notes',
+        '      summary: Keeps notes.',
+        '      max_effect: local_write',
+        '      tools: [read_contract]',
+        '    author_two:',
+        '      name: Two',
+        '      summary: Another.',
+        '      extends: actor',
+      ].join('\n'),
+    );
+    const registered = registerCustomRoles({ registry, situations: sink }, config.roles);
+    expect(registered).toEqual(['user/notes', 'user/author_two']);
+    expect(registry.get('user/notes')).toMatchObject({
+      origin: 'user',
+      max_effect: 'local_write',
+      tools: ['read_contract'],
+    });
+    expect(registry.get('user/author_two')?.extends).toBe('actor');
+    expect(events.map((event) => event.type)).toEqual(['role.registered', 'role.registered']);
+    // A role that is not valid is rejected by the registry (an official name is not a user name
+    // here, but a repeated one is a collision) and the rest go on.
+    const again = registerCustomRoles(
+      { registry, situations: sink },
+      { custom: { notes: USER_CONTRACT } },
+    );
+    expect(again).toEqual([]);
+    expect(events.at(-1)).toMatchObject({
+      type: 'role.rejected',
+      payload: { reason: 'collision' },
+    });
+  });
+
+  it('roles.custom refuses a key that is not a short snake case name and an unknown field', () => {
+    expect(() =>
+      parseConfig('roles:\n  custom:\n    Bad-Name:\n      name: X\n      summary: Y.\n'),
+    ).toThrow();
+    expect(() =>
+      parseConfig('roles:\n  custom:\n    ok:\n      name: X\n      summary: Y.\n      id: z\n'),
+    ).toThrow();
+  });
+
+  it('roles.<bundle>/<role> is read, and roles.unknown_in_config says what a missing role does', () => {
+    const yaml = 'roles:\n  acme/gone:\n    executors: [a@b/c]\n';
+    const config = parseConfig(yaml);
+    expect(config.roles['acme/gone']).toEqual({ executors: ['a@b/c'] });
+
+    const { sink, events } = recordingSink();
+    // warn (default): the key is ignored and the situation is an event
+    expect(() => {
+      checkRolesInConfig({ registry, situations: sink }, config.roles);
+    }).not.toThrow();
+    expect(events).toEqual([
+      { type: 'role.config_unknown', payload: { role: 'acme/gone', mode: 'warn' } },
+    ]);
+    // reject: the event and then the start-up stops
+    const strict = parseConfig(`${yaml}  unknown_in_config: reject\n`);
+    expect(() => {
+      checkRolesInConfig({ registry, situations: sink }, strict.roles);
+    }).toThrow(/acme\/gone/);
+    expect(events.at(-1)).toMatchObject({ payload: { mode: 'reject' } });
+    // a role that is registered raises nothing
+    registerRole({ registry }, { ...LEGAL, id: 'gone' }, BUNDLE);
+    const quiet = recordingSink();
+    expect(() => {
+      checkRolesInConfig({ registry, situations: quiet.sink }, strict.roles);
+    }).not.toThrow();
+    expect(quiet.events).toEqual([]);
+  });
+
+  it('a key that is not a qualified name and not a role is still a typo', () => {
+    expect(() => parseConfig('roles:\n  wizard:\n    executors: [a@b/c]\n')).toThrow();
+    expect(() => parseConfig('roles:\n  unknown_in_config: ignore\n')).toThrow();
   });
 });

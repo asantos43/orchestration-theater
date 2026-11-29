@@ -2438,6 +2438,7 @@ export const DaemonConfigSchema = z
      * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_files` (500),
      *   `packages.max_bytes` (`50MB`) and `packages.ssh_keygen` (`auto`, or the path of the program).
      * - `sections.workflows.max_workflows`: how many workflows one bundle may bring (default 50).
+     * - `sections.roles.max_roles` (P3, [proposta]): how many roles one bundle may bring (default 20).
      */
     bundles: z
       .strictObject({
@@ -2469,6 +2470,11 @@ export const DaemonConfigSchema = z
             workflows: z
               .strictObject({
                 max_workflows: z.int().min(1).max(500).default(50),
+              })
+              .prefault({}),
+            roles: z
+              .strictObject({
+                max_roles: z.int().min(1).max(200).default(20),
               })
               .prefault({}),
           })

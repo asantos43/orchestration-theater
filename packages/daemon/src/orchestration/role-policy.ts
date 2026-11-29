@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  effectFits,
   InvalidInput,
+  roleBehaviorOf,
+  toolVisibleToRole,
   type JsonObject,
   type PermissionRule,
   type RolePolicy,
@@ -87,11 +90,32 @@ export const BROWSER_TOOLS: ReadonlySet<string> = new Set([
  */
 const SHELL_ROLES: ReadonlySet<string> = new Set(['actor']);
 
+/**
+ * Whether a role writes in its worktree and gets the shells by default (Phase 11c, P3). The 7
+ * official roles keep the two sets above: their ceiling (`maxEffectOf`) is what their tools can
+ * already do, not what the policy gives (the Critic runs tests and still only reads). A role that
+ * a bundle or the user brought gets them from its ceiling `max_effect`: a derived role has what
+ * its parent has when the ceiling allows `local_write`, a new role has them when the ceiling does.
+ */
+function writingOf(role: string): { readonly writes: boolean; readonly shells: boolean } {
+  const behavior = roleBehaviorOf(role);
+  if (behavior === undefined || behavior.origin === 'builtin') {
+    return { writes: WRITING_ROLES.has(role), shells: SHELL_ROLES.has(role) };
+  }
+  const fits = effectFits('local_write', behavior.ceiling);
+  if (behavior.base === null) return { writes: fits, shells: fits };
+  return {
+    writes: fits && WRITING_ROLES.has(behavior.base),
+    shells: fits && SHELL_ROLES.has(behavior.base),
+  };
+}
+
 /** The policy of a role with no configuration: the default of the role, before any key changes it. */
 export function defaultPolicySettings(role: string): PolicySettings {
+  const { writes, shells } = writingOf(role);
   return {
-    nativeTools: WRITING_ROLES.has(role) ? ['read', 'search', 'edit', 'write'] : ['read', 'search'],
-    nativeShell: SHELL_ROLES.has(role) ? 'shells' : 'none',
+    nativeTools: writes ? ['read', 'search', 'edit', 'write'] : ['read', 'search'],
+    nativeShell: shells ? 'shells' : 'none',
     network: { allow: [] },
     browser: 'none',
     onAsk: 'reject',
@@ -99,7 +123,7 @@ export function defaultPolicySettings(role: string): PolicySettings {
     // [V: real acceptance of 2026-11-20] Codex has no mode that edits with no request: the edit of
     // the Actor reached layer 2 and `on_ask: reject` cancelled the piece. [proposta] N182: the roles
     // that write get the edit inside the worktree by default; the others have nothing to edit.
-    editInWorktree: WRITING_ROLES.has(role) ? 'allow' : 'ask',
+    editInWorktree: writes ? 'allow' : 'ask',
   };
 }
 
@@ -134,7 +158,7 @@ export function frameworkToolsOf(
   tools: readonly ToolDefinition[],
 ): string[] {
   return tools
-    .filter((tool) => tool.roles.includes(role))
+    .filter((tool) => toolVisibleToRole(tool, role))
     .filter((tool) => settings.nativeShell === 'shells' || tool.effect !== 'local_write')
     .filter((tool) => settings.network.allow.length > 0 || !NETWORK_TOOLS.has(tool.name))
     .filter((tool) => browserToolAllowed(tool, settings.browser))
@@ -301,14 +325,19 @@ export async function resolveRolePolicy(
   scenarioId?: string,
 ): Promise<RolePolicy> {
   let settings = defaultPolicySettings(role);
-  const global = (resolver.config.roles as RolePolicyLayers)[role]?.policy;
-  if (global !== undefined) settings = applyPolicyLayer(settings, global);
-  if (scenarioId !== undefined) {
-    for (const record of await scenarioChain(resolver.scenarios, scenarioId)) {
-      const layer = rolesOverrideOf(
-        record.configOverride,
-        `scenario "${record.id}" configOverride`,
-      )[role]?.policy;
+  // A derived role inherits the policy of its parent (Phase 11c, P3): the keys of the parent's
+  // layers come first and the ones of the role itself win.
+  const parent = roleBehaviorOf(role)?.base ?? undefined;
+  const names = parent !== undefined && parent !== role ? [parent, role] : [role];
+  const chain = scenarioId === undefined ? [] : await scenarioChain(resolver.scenarios, scenarioId);
+  for (const name of names) {
+    const global = (resolver.config.roles as RolePolicyLayers)[name]?.policy;
+    if (global !== undefined) settings = applyPolicyLayer(settings, global);
+  }
+  for (const record of chain) {
+    const layers = rolesOverrideOf(record.configOverride, `scenario "${record.id}" configOverride`);
+    for (const name of names) {
+      const layer = layers[name]?.policy;
       if (layer !== undefined) settings = applyPolicyLayer(settings, layer);
     }
   }

@@ -152,8 +152,10 @@ import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
 import { buildDaemonRegistries, defaultRegistryEntries, RegistryHolder } from './registries.js';
 import {
-  applyRoleCollisionMode,
+  applyRoleSettings,
+  checkRolesInConfig,
   installRoleRegistry,
+  registerCustomRoles,
   uninstallRoleRegistry,
 } from './role-registry.js';
 import { BackupService, type BackupOutcome } from './recovery/backup.js';
@@ -465,7 +467,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // `roles.<role>` and `short_output_roles` are checked against it.
     roleRegistry = installRoleRegistry(options.roleRegistry);
     const config = options.config ?? (await loadConfig(paths.config));
-    applyRoleCollisionMode(roleRegistry, config);
+    applyRoleSettings(roleRegistry, config);
     // Phase 11, P1: the plan of faults of the chaos tests; empty with `faults.inject: off` and in the release build.
     armFaults(
       await resolveFaultPlan({
@@ -702,6 +704,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       notices: (context) => supervision.noticesFor(context),
       // Phase 11b, P13: `collab.notes.mode: off` leaves the notes board out of every listing.
       // P14: the same for the tools of the supervision the mode or the switches turn off.
+      // Phase 11c, P3: what a call above the ceiling of a role does.
+      roleEscalation: () => config.roles.bundle?.escalation ?? 'ask_producer',
       hiddenTools: () =>
         new Set<string>([
           ...(config.collab.notes.mode === 'off' ? NOTE_TOOL_NAMES : []),
@@ -1003,8 +1007,16 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           pullRequests: composition.triggerPorts.pullRequests,
           collaborators: composition.triggerPorts.collaborators,
           bundleEnv: { env: process.env, cwd: process.cwd(), settings: () => config.bundles },
+          roleRegistry,
           situations: composition.situations,
         });
+  // Phase 11c, P3: the roles of the user (`roles.custom`) and the ones of the enabled bundles are
+  // registered now, and a `roles.<bundle>/<role>` that no role answers to is told
+  // (`roles.unknown_in_config`).
+  const roleDeps = { registry: roleRegistry, situations: composition.situations, logger };
+  registerCustomRoles(roleDeps, config.roles);
+  await workflows?.restoreBundleRoles();
+  checkRolesInConfig(roleDeps, config.roles);
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a
   // binding names them, and nothing runs before the Producer binds one. P10b: the built-in `play`
   // goes in too when it is absent (it only becomes active when the workflow has no active version).
@@ -1754,6 +1766,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     onHot: async (hot) => {
       if (hot.some((path) => path.startsWith('profiles.') || path.startsWith('executors.'))) {
         await budget.applySettings(budgetSettingsOf(config));
+      }
+      // Phase 11c, P3: the ceiling of a role with no `extends` and no `max_effect` is read again.
+      if (hot.some((path) => path.startsWith('roles.bundle'))) {
+        applyRoleSettings(roleRegistry, config);
       }
     },
   });

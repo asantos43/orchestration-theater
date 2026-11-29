@@ -5,6 +5,7 @@ import {
   type Clock,
   type CodeHost,
   type IssueTracker,
+  type RoleRegistry,
   type Store,
 } from '@otheater/core';
 import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
@@ -23,11 +24,16 @@ import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
 import {
   BundleInstaller,
   BundleRegistry,
+  BundleRolesStore,
   BundleSectionRegistry,
   bundlePaths,
+  bundleRolesFile,
+  createRolesSection,
   createWorkflowsSection,
+  restoreBundleRoles,
   type BundlesSettings,
 } from '../bundles/index.js';
+import { registerRole } from '../role-registry.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
@@ -115,6 +121,11 @@ export interface ComposeWorkflowsInput {
         readonly settings: () => BundlesSettings;
       }
     | undefined;
+  /**
+   * The role registry of the daemon (Phase 11c, P3): the `roles` section of a bundle registers its
+   * roles in it. Absent: no `roles` section, and a bundle that has one is refused.
+   */
+  readonly roleRegistry?: RoleRegistry | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -132,6 +143,12 @@ export interface ComposedWorkflows {
   readonly agents: LateAgentRunPort;
   /** The installer of bundles (P5 of Phase 11c); absent when `input.bundleEnv` is. */
   readonly bundles: BundleInstaller | undefined;
+  /**
+   * Registers again the roles of the enabled bundles (P3): the registry of roles is in memory, the
+   * contracts are in `<data>/bundles/roles.json`. The daemon calls it once, at the start. Resolves
+   * the names registered; with no installer it resolves empty.
+   */
+  readonly restoreBundleRoles: () => Promise<readonly string[]>;
   /**
    * What the validator of the library and of the runtime checks against, read live: the rule
    * `workflows.security.require_approval` of the configuration of now (P10b).
@@ -267,15 +284,45 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     collaborators: input.collaborators,
   });
   const paths = bundlePaths(input.dataDir);
+  const bundleRegistry = new BundleRegistry(paths.file);
+  // The roles of the bundles (P3): one registry in memory, the contracts in a file of the data dir.
+  const roleRegistry = input.roleRegistry;
+  const roleDeps =
+    roleRegistry === undefined
+      ? undefined
+      : {
+          registry: roleRegistry,
+          register: (
+            roleInput: unknown,
+            source: Parameters<typeof registerRole>[2],
+            options?: Parameters<typeof registerRole>[3],
+          ) =>
+            registerRole(
+              {
+                registry: roleRegistry,
+                situations: input.situations,
+                logger,
+              },
+              roleInput,
+              source,
+              options,
+            ),
+          store: new BundleRolesStore(bundleRolesFile(input.dataDir)),
+          logger,
+        };
   const bundles =
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Only the `workflows` section exists in this step; each later section is registered here.
-          sections: new BundleSectionRegistry().register(
-            createWorkflowsSection({ library, validateOptions, logger }),
-          ),
-          registry: new BundleRegistry(paths.file),
+          // `workflows` (P5) and `roles` (P3); each later section is registered here, at the same point.
+          sections: (() => {
+            const sections = new BundleSectionRegistry().register(
+              createWorkflowsSection({ library, validateOptions, logger }),
+            );
+            if (roleDeps !== undefined) sections.register(createRolesSection(roleDeps));
+            return sections;
+          })(),
+          registry: bundleRegistry,
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
           events: store.events,
@@ -295,6 +342,15 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     deliveries,
     agents,
     bundles,
+    restoreBundleRoles: async () =>
+      roleDeps === undefined || bundles === undefined
+        ? []
+        : restoreBundleRoles({
+            bundles: bundleRegistry,
+            store: roleDeps.store,
+            register: roleDeps.register,
+            logger,
+          }),
     validateOptions,
   };
 }

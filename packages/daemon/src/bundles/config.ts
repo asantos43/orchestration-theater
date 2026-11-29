@@ -24,6 +24,8 @@
  *
  * `bundles.sections.workflows.max_workflows` [proposta] is the limit of the `workflows` section
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
+ * `bundles.sections.roles.max_roles` [proposta] is the one of the `roles` section (P3): how many
+ * roles one bundle may bring (default 20).
  */
 export const BUNDLE_SOURCES = ['file', 'git'] as const;
 export type BundleSource = (typeof BUNDLE_SOURCES)[number];
@@ -68,6 +70,7 @@ export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
+    readonly roles: { readonly max_roles: number };
   };
 }
 
@@ -85,5 +88,5 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     max_bytes: 50 * 1024 * 1024,
     ssh_keygen: BUNDLE_SSH_KEYGEN_AUTO,
   },
-  sections: { workflows: { max_workflows: 50 } },
+  sections: { workflows: { max_workflows: 50 }, roles: { max_roles: 20 } },
 };
