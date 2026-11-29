@@ -71,8 +71,8 @@ function demoPlugin(): ActivePlugin {
         effects: 'external_write',
         requires_producer_approval: true,
       },
-      { name: 'env_report', roles: ['actor'], effects: 'external_write' },
-      { name: 'pid', roles: ['actor'], effects: 'read' },
+      { name: 'env_report', roles: ['actor', 'author'], effects: 'external_write' },
+      { name: 'pid', roles: ['actor', 'author'], effects: 'read' },
     ],
   });
   if (!result.ok) throw new Error(JSON.stringify(result.problems));
@@ -190,6 +190,9 @@ async function callTool(
 }
 
 const typesOf = (events: readonly NewEvent[]): string[] => events.map((event) => event.type);
+/** The events of the ceiling of the roles only (a call that goes on also records its own). */
+const roleEventsOf = (events: readonly NewEvent[]): string[] =>
+  typesOf(events).filter((type) => type.startsWith('role.'));
 
 describe('the ceiling of the role on a plugin tool (P17c)', () => {
   it('refuses an external_write tool for a role lowered to read, with role.effect_denied, before any approval and without reaching the plugin', async () => {
@@ -286,7 +289,7 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
         const official = await callTool(server, grantFor('author'), 'demo__env_report');
         expect(official.result?.isError ?? false).toBe(false);
         expect(call).toHaveBeenCalledTimes(1);
-        expect(typesOf(events)).toEqual(['role.effect_denied']);
+        expect(roleEventsOf(events)).toEqual(['role.effect_denied']);
       }
     });
 
@@ -299,7 +302,7 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
       expect(reply.result?.isError).toBe(true);
       expect(reply.result?.structuredContent?.error).toBe('effect_denied');
       expect(call).not.toHaveBeenCalled();
-      expect(typesOf(events)).toEqual(['role.effect_denied']);
+      expect(roleEventsOf(events)).toEqual(['role.effect_denied']);
       expect(events[0]?.payload).toMatchObject({
         role: 'author',
         tool: 'demo__env_report',
@@ -312,7 +315,7 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
       expect(read.result?.isError ?? false).toBe(false);
       const actor = await callTool(server, grantFor('actor'), 'demo__env_report');
       expect(actor.result?.isError ?? false).toBe(false);
-      expect(typesOf(events)).toEqual(['role.effect_denied']);
+      expect(roleEventsOf(events)).toEqual(['role.effect_denied']);
     });
 
     it('off holds nobody back: a bundle role above its ceiling passes, with no event and no question', async () => {
@@ -324,7 +327,7 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
       expect(reply.result?.isError ?? false).toBe(false);
       expect(call).toHaveBeenCalledTimes(1);
       expect(asked).toEqual([]);
-      expect(events).toEqual([]);
+      expect(roleEventsOf(events)).toEqual([]);
     });
   });
 });

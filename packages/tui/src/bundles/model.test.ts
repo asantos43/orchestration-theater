@@ -267,7 +267,7 @@ describe('previewRows', () => {
       }),
       t,
     ).map((row) => row.text);
-    expect(texts).toContain('  acme/doer  bundles.preview.role effect=read parent=actor  Doer');
+    expect(texts).toContain('  acme/doer  Doer  bundles.preview.role effect=read parent=actor');
     expect(texts).toContain('  acme/plain  bundles.preview.roleNew effect=read');
     expect(texts).toContain('  acme/old');
   });

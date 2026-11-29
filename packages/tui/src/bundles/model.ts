@@ -256,7 +256,7 @@ export function previewRows(
                     parent: safeText(item.extends),
                   })
             }`;
-      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${role}${description}` });
+      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${description}${role}` });
     }
     if (section.items.length > ITEMS_SHOWN) {
       rows.push({
