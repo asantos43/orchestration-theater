@@ -134,7 +134,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
-| P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (PR a abrir) |
+| P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -736,6 +736,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **As chaves `bundle_author.generate_plugin_code` e `bundle_author.output_dir`** (o plano só nomeia as duas, sem os modos) e os dois eventos com os campos acima.
 - **Limites conhecidos:** o `validate_bundle` confere o bundle (manifesto, seções, hashes, permissões), não compila nem roda o TypeScript do plugin; o modo `pr` empurra para o remoto do repositório do projeto e não cria repositório.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P15: o rascunho e a validação (o agente entrega arquivos `{path, content}` e o daemon sela o `bundle.yaml`; o `validate_bundle` devolve `valid: false` com o evento em vez de falhar o passo, com o motivo novo `draft_files`; a rota `POST /v1/bundles/validate` e o `validateBundle` do cliente); a entrega (o `deliver_bundle` como tipo de passo próprio, escrita pública `push` com aprovação antes, que revalida e confere o hash; o modo `pr` num `git worktree` temporário, na branch `bundle-author/<id>-<versão>`, com o PR em rascunho); o `ot bundle new` local com `--id` e `--plugin`, o workflow sem gatilho com o Diretor e o autor, as chaves `bundle_author.generate_plugin_code` e `bundle_author.output_dir` e os eventos `bundle.draft.*` sem o conteúdo. Registro na N351.
+
 ### P16. Bundle de exemplo `tech-docs` (D8)
 
 **Arquivos:** `examples/bundles/tech-docs/` (novo) e os testes de aceite.
@@ -753,7 +755,7 @@ O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`
 
 **Aceite:** é o insumo do P17.
 
-**Como ficou (P16)** (2026-11-29, horário de São Paulo; branch `fase11c/p16-tech-docs`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `pnpm verify:docs`; o plugin foi exercido à mão, em processo e por stdio real, com scripts descartáveis. **[N]** não foi confirmado: nenhum teste do vitest rodou localmente (ordem do dono: o agente de código não roda vitest), então os três aceites e os testes do plugin dependem da CI leve; as formas das respostas da API no teste (a) foram escritas a partir da leitura do código.
+**Como ficou (P16)** (2026-11-29, horário de São Paulo; branch `fase11c/p16-tech-docs`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `pnpm verify:docs`; o plugin foi exercido à mão, em processo e por stdio real, com scripts descartáveis. **[N]** não foi confirmado: nenhum teste do vitest rodou localmente (ordem do dono: o agente de código não roda vitest), então os três aceites e os testes do plugin dependem da CI; a CI leve (Agent CI, run 46264064092, commit `fea396a1`) passou; as formas das respostas da API no teste (a) foram escritas a partir da leitura do código.
 - **O bundle** está em `examples/bundles/tech-docs/` (`bundle.yaml` com as sete seções, `manifest_version: 1`, sem `requires`):
   - `roles/writer.yaml` (`extends: actor`) e `roles/diagrammer.yaml` (sem `extends`, teto `read`, uma ferramenta de plugin) e os dois prompts em `prompts/`;
   - `docs/style-guide.md` e `docs/glossary.md`, com título, etiquetas e papéis no manifesto;
