@@ -130,10 +130,19 @@ const publicName = (plugin: string, tool: string): string => `${plugin}__${tool}
 
 /** What the response of the apply calls the change, when it says: `external_id`, `id` or `url`. */
 export function externalIdOf(response: JsonValue): string | undefined {
-  if (typeof response !== 'object' || response === null || Array.isArray(response))
-    return undefined;
+  // A plugin of the SDK answers with a text block of JSON and no structured content (P16b), so a
+  // text that holds a JSON object is read as the object.
+  let body: JsonValue = response;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body) as JsonValue;
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
   for (const name of ['external_id', 'externalId', 'id', 'url']) {
-    const value = response[name];
+    const value = body[name];
     if (typeof value === 'string' && value !== '') return value.slice(0, 512);
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   }
