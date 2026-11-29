@@ -6,7 +6,6 @@ import { isSeaProcess } from '@otheater/client/node';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
 import { DaemonConfigSchema, describeZodError } from './config.js';
-import type { PlainObject } from './config-layers.js';
 import {
   EDITION_FILE_AUTO,
   EDITION_FILE_ENV,
@@ -18,6 +17,9 @@ import {
 import { LOCALES, type Locale } from './i18n.js';
 import type { Env } from './paths.js';
 import { parseOrigin } from './plugins/sources.js';
+
+/** The same shape as `PlainObject` of `config-layers.ts`, kept here so the two files do not import each other. */
+type PlainObject = Record<string, unknown>;
 
 /**
  * The edition of a distribution (Phase 11c, P12; owner's decision D5/N343: only data). An
