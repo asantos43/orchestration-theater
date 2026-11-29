@@ -33,6 +33,7 @@ import {
   BundleSectionRegistry,
   bundlePaths,
   bundleRolesFile,
+  createDocsSection,
   createPluginsSection,
   createPresetsSection,
   createPromptsSection,
@@ -43,6 +44,7 @@ import {
   presetStorePath,
   type BundleSection,
   type BundlesSettings,
+  type DocsSectionDeps,
   type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { registerRole } from '../role-registry.js';
@@ -152,6 +154,8 @@ export interface ComposeWorkflowsInput {
           | undefined;
         /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
         readonly prompts?: PromptsSectionDeps | undefined;
+        /** The `docs` section of a bundle (Phase 11c, P10); absent: bundles cannot bring documents. */
+        readonly docs?: DocsSectionDeps | undefined;
       }
     | undefined;
   /**
@@ -441,6 +445,7 @@ function bundleSections(
   const sections = new BundleSectionRegistry().register(workflows);
   if (roles !== undefined) sections.register(roles);
   if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
+  if (env.docs !== undefined) sections.register(createDocsSection(env.docs));
   const { plugins } = env;
   if (plugins !== undefined) {
     sections.register(

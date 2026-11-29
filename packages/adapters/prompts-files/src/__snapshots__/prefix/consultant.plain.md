@@ -34,6 +34,9 @@ These are the only framework tools you can call:
 - `read_decision`
 - `read_indication`
 - `read_attachment`
+- `bundle_docs_list`
+- `bundle_docs_read`
+- `bundle_docs_search`
 - `submit`
 - `http_get` (reaches the network)
 - `browser_open` (reaches the network)

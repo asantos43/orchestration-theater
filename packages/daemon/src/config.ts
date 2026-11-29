@@ -142,6 +142,9 @@ import {
 } from './workflows/runtime-config.js';
 import {
   BUNDLE_ACTIVATE_MODES,
+  BUNDLE_DOCS_ACCESS_MODES,
+  BUNDLE_DOCS_SEARCH_MODES,
+  BUNDLE_DOCS_UNTRUSTED_MODES,
   BUNDLE_PLUGIN_ENABLE_MODES,
   BUNDLE_PLUGIN_REFERENCES_MODES,
   BUNDLE_SIGNATURE_MODES,
@@ -2572,6 +2575,11 @@ export const DaemonConfigSchema = z
      *   templates and how many project profiles one bundle may bring (default 50 and 20).
      * - `sections.prompts.max_prompts` and `max_prompt_bytes` [proposta]: how many prompts one bundle
      *   may bring (default 50) and the size of each (`64KB`).
+     * - `sections.docs.max_docs` (P10, [proposta]): how many documents one bundle may bring (default 200).
+     * - `docs` (P10, N327 and D10): the documents of a bundle. `access`: `declared_roles` (default),
+     *   `all_roles` or `off`; `search`: `lexical` (default) or `off`; `max_read_chars` (20000) and
+     *   `max_results` (10) cut what one call returns; `max_file_bytes` (`1MB`) is the size of a
+     *   document; `untrusted_text`: `mark_and_truncate` (default) or `mark`.
      * - `plugins.references` (P6): `pinned` (default) lets a bundle cite a plugin by a commit or an
      *   exact version, `off` allows only the plugins embedded in the bundle.
      * - `plugins.enable` (P6): `ask` (default) leaves each project to turn an installed plugin on,
@@ -2634,6 +2642,24 @@ export const DaemonConfigSchema = z
                 ).prefault('64KB'),
               })
               .prefault({}),
+            docs: z
+              .strictObject({
+                max_docs: z.int().min(1).max(5000).default(200),
+              })
+              .prefault({}),
+          })
+          .prefault({}),
+        docs: z
+          .strictObject({
+            access: z.enum(BUNDLE_DOCS_ACCESS_MODES).default('declared_roles'),
+            search: z.enum(BUNDLE_DOCS_SEARCH_MODES).default('lexical'),
+            max_read_chars: z.int().min(100).max(1_000_000).default(20_000),
+            max_results: z.int().min(1).max(200).default(10),
+            max_file_bytes: SizeSchema.refine(
+              (bytes) => bytes > 0,
+              'expected a size above zero',
+            ).prefault('1MB'),
+            untrusted_text: z.enum(BUNDLE_DOCS_UNTRUSTED_MODES).default('mark_and_truncate'),
           })
           .prefault({}),
         presets: z

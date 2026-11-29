@@ -253,6 +253,11 @@ import {
 } from './mcp-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
 import {
+  BundleDocsDeniedPayloadSchema,
+  BundleDocsLimitReachedPayloadSchema,
+  BundleDocsReadPayloadSchema,
+} from './bundle-docs-events.js';
+import {
   RoleConfigUnknownPayloadSchema,
   RoleEffectDeniedPayloadSchema,
   RoleEscalationAnsweredPayloadSchema,
@@ -1393,6 +1398,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'prompt.fallback',
     schemaVersion: 1,
     payload: PromptFallbackPayloadSchema,
+  }),
+  // The documents of a bundle (plan of Phase 11c, P10).
+  defineEventType({
+    type: 'bundle.docs.read',
+    schemaVersion: 1,
+    payload: BundleDocsReadPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.docs.denied',
+    schemaVersion: 1,
+    payload: BundleDocsDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.docs.limit_reached',
+    schemaVersion: 1,
+    payload: BundleDocsLimitReachedPayloadSchema,
   }),
   // The MCP server and the long calls (plan of Phase 11c, P13, N336).
   defineEventType({

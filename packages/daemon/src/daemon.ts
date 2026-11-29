@@ -97,6 +97,7 @@ import { UsageAudit, UsageService, usageAuditSettingsOf, usageSettingsOf } from 
 import { ToolHandlers } from './mcp/handlers.js';
 import { registerBrowserTools, secretPathCheck, type BrowserTools } from './browser/index.js';
 import { nodePathHost, registerWorkTools, type ToolsDeps } from './tools/index.js';
+import { hiddenBundleDocsTools, registerBundleDocsTools } from './mcp/docs-tools.js';
 import { registerReadTools } from './mcp/read-tools.js';
 import { AskDirectorService, hiddenAskDirectorTools } from './collab/ask-director.js';
 import { NOTE_TOOL_NAMES, registerNoteTools } from './collab/notes.js';
@@ -148,7 +149,13 @@ import { profileSecretEnv } from './profiles/secret-env.js';
 import { ExecutorService } from './executors/service.js';
 import { ProfileLoginService } from './profiles/login.js';
 import { ProfileService, profileSettingsOf } from './profiles/service.js';
-import { BundlePromptStore, bundlePromptsFile } from './bundles/index.js';
+import {
+  BundleDocsService,
+  BundleDocsStore,
+  BundlePromptStore,
+  bundleDocsFile,
+  bundlePromptsFile,
+} from './bundles/index.js';
 import { defaultPromptSource, PromptEventNotifier } from './prompts.js';
 import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
@@ -498,6 +505,9 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // registry that extends another one is checked here too.
     const dynamicRoles = roleRegistry;
     const bundlePrompts = new BundlePromptStore(bundlePromptsFile(paths.dataDir));
+    // Phase 11c, P10: the documents the bundles brought, and the index the tools search.
+    const bundleDocs = new BundleDocsStore(bundleDocsFile(paths.dataDir));
+    const bundleDocsService = new BundleDocsService(bundleDocs);
     const promptNotifier = new PromptEventNotifier();
     const prompts =
       options.prompts ??
@@ -737,10 +747,17 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           supervision.register(
             registerWorkTools(
               askDirector.register(
-                registerNoteTools(registerReadTools(handlers, composition.store), {
-                  store: composition.store,
-                  settings: () => config.collab.notes,
-                }),
+                registerNoteTools(
+                  registerBundleDocsTools(registerReadTools(handlers, composition.store), {
+                    service: bundleDocsService,
+                    store: composition.store,
+                    settings: () => config.bundles.docs,
+                  }),
+                  {
+                    store: composition.store,
+                    settings: () => config.collab.notes,
+                  },
+                ),
               ),
               workDeps,
             ),
@@ -758,6 +775,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           ...(config.collab.notes.mode === 'off' ? NOTE_TOOL_NAMES : []),
           ...hiddenSupervisionTools(config.supervision),
           ...hiddenAskDirectorTools(config.collab.ask_director),
+          ...hiddenBundleDocsTools(config.bundles.docs),
         ]),
       logger: composition.logger,
       version,
@@ -790,6 +808,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       version,
       prompts,
       bundlePrompts,
+      bundleDocs,
       orchestrationHandlers,
       scenarioHandlers,
       supervision,
@@ -847,6 +866,8 @@ interface RunInput {
   readonly prompts: PromptSource;
   /** The prompts the bundles brought (the `prompts` section of a bundle writes to it). */
   readonly bundlePrompts: BundlePromptStore;
+  /** The documents the bundles brought (the `docs` section of a bundle writes to it). */
+  readonly bundleDocs: BundleDocsStore;
   readonly orchestrationHandlers: OrchestrationHandlers;
   readonly scenarioHandlers: ScenarioHandlers;
   readonly supervision: SupervisionService;
@@ -879,6 +900,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     version,
     prompts,
     bundlePrompts,
+    bundleDocs,
     gate,
     apiRef,
   } = input;
@@ -1075,6 +1097,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
               store: bundlePrompts,
               allowOfficial: () => config.prompts.bundle.official_roles === 'allow',
             },
+            docs: { store: bundleDocs },
             // Phase 11c, P6: the plugins a bundle brings go in through the installer of Phase 9,
             // into the registry the daemon watches (`bundles.plugins.enable` says where they are on).
             plugins: {
