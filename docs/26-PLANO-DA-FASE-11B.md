@@ -107,7 +107,7 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P13 | Mural de recados da peça (N308, opção 1): `post_note`, `read_notes` | P0 | P1, P7 | feito (#360) |
 | P14 | Supervisão do Diretor (N309): sinais, `warn` e `redirect`, o canal pela resposta MCP (D8) e os três extras | P13 | P2, P5 | feito (#414) |
 | P15 | `ask_director` (N308, opção 2): o `blocked` que não encerra, com espera, prazo e o modo `relay` pelo canal do P14 | P14 | P3 a P12 | feito (#420) |
-| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d, P10e e P10f), P17, P18 | nada | feito (aceite automático; o teste manual do dono no Windows fica por fora) |
+| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d, P10e e P10f), P17, P18 | nada | feito (aceite automático e os três extras da N338: Chaos completo, #443 e #444; o teste manual do dono no Windows fica como item aberto) |
 | P17 | Testes da TUI num terminal real com o `@microsoft/tui-test` (N320) | P1, P7, P13 | os da onda 2 | feito (este PR) |
 | P18a | Nova detecção dos clientes (N321, itens 2 e 5): sem reiniciar o daemon, a cada abertura do assistente e ao criar uma conta; no Windows, o `Path` do registro; o motivo de cada cliente não achado na API | P7 | os da onda 2 | feito (#367) |
 | P18b | O assistente resolve na tela (N321, itens 1 e 4): as teclas I, R e A, o motivo na tela e as mensagens sem comandos `ot` | P18a | os da onda 2 | feito (#371) |
@@ -1001,7 +1001,7 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - [N] **O teste manual do dono no Windows.** Fica por fora, e o fechamento da fase espera por ele.
   - [N] Nenhuma rodada real com Claude Code, Codex ou OpenCode: tudo é `fake-agent`, e o comportamento com um modelo real não foi medido.
 - **O que fica para depois** (da lista do passo): a pergunta direta a outro Ator (N308, opção 3), depois da 10b; o editor visual, na Fase 12; a Fase 9b completa, como fase própria. Mais o que está marcado [N] acima.
-- **Estado da fase:** o aceite automático está feito, e a §10 da arquitetura diz isso. **A Fase 11b não está declarada fechada**: ela espera o teste manual do dono no Windows.
+- **Estado da fase** (ao fim do P16): o aceite automático está feito, e a §10 da arquitetura diz isso. A fase ainda não estava fechada. O fechamento veio depois, pela N338 (abaixo, "Fechamento da fase").
 - **[proposta] (a decidir pelo dono):**
   1. **Fechar a Fase 11b só depois do teste manual no Windows** (instalar um pacote assinado, abrir a aba Workflows, ativar uma versão), com um roteiro curto que diga o que o aceite automático já cobriu. Alternativa: fechar já, e o Windows vira um item aberto.
   2. **Rodar o `pnpm test:chaos` (o `kill -9` de verdade sobre a migração e os passos) uma vez antes do fechamento**, e não só quando alguém lembrar. Alternativa: deixar como está, só na CI completa.
@@ -1012,6 +1012,48 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - item 1: **a fase fecha já, sem esperar o teste manual no Windows**, que vira um item aberto; o fechamento acontece quando entrarem os três extras abaixo (Claude entendeu as duas respostas juntas assim: "fechar já" e "os extras antes do fechamento");
   - itens 2, 4 e 5 ("Todas acima"): os três extras entram antes do fechamento, cada um no seu PR: o `pnpm test:chaos` completo (o workflow `Chaos` por `workflow_dispatch` na main, porque no #441 ele foi pulado: nenhum caminho do filtro mudou [V]), o e2e do editor da TUI num terminal real e a chave `OT_REQUIRE_SSH_KEYGEN`;
   - item 3: **a peça real ligada ao `WorkflowRuntime` vira um passo próprio da Fase 12** (a `play` 2.1 migrando de verdade, sem o `PlayStageHost` falso).
+
+#### Fechamento da fase (2026-11-28, N338)
+
+Os três extras da N338 entraram na main, e **a Fase 11b está fechada** [V]:
+
+| Extra | Onde | Resultado |
+|---|---|---|
+| `pnpm test:chaos` completo | workflow `Chaos` por `workflow_dispatch` na main, run 46208418211, no commit 28bf9ec2 (o merge do P16) | os seis shards e o `chaos sea (linux-x64)` passaram [V] |
+| Chave `OT_REQUIRE_SSH_KEYGEN` | PR #443 | com `OT_REQUIRE_SSH_KEYGEN=1` e sem o `ssh-keygen` no PATH, os testes do pacote assinado falham em vez de pular. A chave está ligada no `linux-tests` da CI e no `Agent CI` [V] |
+| e2e do editor da TUI num terminal real | PR #444 | o `workflows-editor.terminal.e2e.test.ts` passou no job `tui-terminal` no Linux, no macOS e no Windows [V] |
+
+**Como ficou o #443:**
+- O `packages.test-support.ts` ganhou o `hasSshKeygen()` e o `describeWithSshKeygen(nome, [opções,] corpo)`:
+  - com o `ssh-keygen` no PATH, é um `describe` comum;
+  - sem ele e com a chave em `1`, vira um teste que falha com "OT_REQUIRE_SSH_KEYGEN=1 but ssh-keygen is not available in PATH: install the OpenSSH client.";
+  - sem ele e sem a chave, pula, como antes.
+- Usam o helper: o `phase11b-acceptance.e2e.test.ts`, o `install.test.ts` e o `sshsig.test.ts`.
+- No `cross` (macOS e Windows), a chave não está ligada; lá há só um comentário [N: não foi conferido se os runners têm o `ssh-keygen` no PATH].
+
+**Como ficou o #444:**
+- O teste é um `it` único, num terminal de 240x60, contra o daemon do `fake-agent`:
+  1. F7 abre a aba Workflows, e `n` cria um workflow novo;
+  2. um YAML inválido mostra "1 error", a posição `9:5` e o caminho `edges[0]`;
+  3. o Ctrl+S é recusado;
+  4. depois da correção, a 0.1.0 é gravada e nasce ativa;
+  5. `e` reabre a versão, e Ctrl+G com `y` ativa a 0.2.0;
+  6. pelo `ApiClient`, no mesmo daemon, a biblioteca mostra `0.1.0:inactive` e `0.2.0:active`, com pelo menos 3 eventos `workflow.library.changed`.
+- O `terminal.test-support.ts` passou a exportar o `LOGIN_URL` e o `startTerminalDaemon()`, que o `tui-terminal.e2e.test.ts` também usa.
+- O teste rodou só com o terminal `alacritty`, o padrão [N: o `xtermjs` e o `ghostty` não rodaram]. Isso cobre o [N] "O editor da TUI" do P16: o editor de verdade agora roda num terminal real.
+
+**Itens abertos depois do fechamento:**
+- o teste manual do dono no Windows: instalar um pacote assinado, abrir a aba Workflows e ativar uma versão. O e2e do #444 já cobre a aba no Windows, mas com um workflow criado no editor, e não com um pacote assinado instalado de um repositório git;
+- a peça real ligada ao `WorkflowRuntime`, num passo próprio da Fase 12 (N338);
+- o que ficou [N] no "Como ficou" do P16 e não foi coberto pelos extras: a migração da `play` 2.1 sobre a peça real (vai ao passo da Fase 12) e nenhuma rodada real com Claude Code, Codex ou OpenCode. O `kill -9` de verdade foi coberto pelo Chaos completo.
+
+**[proposta] (a decidir pelo dono):**
+1. O helper do `ssh-keygen` fica no `packages.test-support.ts`, junto do suporte dos pacotes, e não num arquivo próprio.
+2. O `install-sh.test.ts`, que exige OpenSSH 8.0 ou mais novo, fica fora da chave e continua pulando sozinho.
+3. A mensagem de falha da chave é em inglês, como as outras mensagens dos testes.
+4. O e2e do editor usa um `it` único, num terminal de 240x60, com o suporte em `terminal.test-support.ts`.
+5. O e2e confere pelo menos 3 eventos `workflow.library.changed`, e não um número exato.
+6. Para navegar, o e2e desce com `j` até "Origin: yours" e usa PageUp e End, e não Ctrl+Home e Ctrl+End.
 
 ### P17. Testes da TUI num terminal real (N320)
 
