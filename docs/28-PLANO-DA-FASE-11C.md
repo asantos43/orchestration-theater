@@ -120,7 +120,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
 | P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | feito (#449) |
-| P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | feito (PR a abrir) |
+| P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | feito (#452) |
 | P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
@@ -258,6 +258,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Como ficou (P1):** feito em 2026-11-28, em `spikes/mcp-skills-tasks/` (servidor MCP mínimo escrito à mão, sem dependências, e o script das rodadas). O relatório, com a tabela cliente × recurso e os trechos dos logs, está em [spikes/mcp-skills-tasks/README.md](../spikes/mcp-skills-tasks/README.md). Resumo [V, rodadas reais baratas, com as ferramentas de arquivo e shell travadas]: o Claude Code 2.1.323 fala `2026-07-28` sem estado (`server/discover`), o Codex 0.172.0 manda `initialize` com `2025-06-18` e o OpenCode 1.19.6 com `2025-11-25`; nenhum chama `skills/list` ou `skills/get`, nem usa a skill sozinho; com a URI no prompt, o Claude e o Codex leem a skill por `resources/read`; nenhum aceita a chamada longa como task (o Claude só declara a extensão no `discover`); o Claude não responde à elicitation em 20 s e o Codex cancela na hora; o `settingSources: []` não corta as skills do MCP. O OpenCode ficou [N] nas rodadas com modelo, porque a chave do provedor `opencode/` expirou; só o handshake foi medido. O que o P13 herda [proposta]: `mcp.skills: off | role_prompts` com o texto da skill posto pelo OTheater no prompt do papel (o cliente não carrega sozinho), `mcp.long_calls` com padrão `block`, e a elicitation dos plugins pela fila do Produtor, não pelo cliente. A repetição das rodadas do OpenCode fica para quando houver chave válida.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas as três propostas para o P13: `mcp.skills: off | role_prompts` (padrão `off` até o P4), `mcp.long_calls: block | task | auto` (padrão `block`; `auto` só vira task quando o cliente declarar a extensão no `_meta` da chamada) e a elicitation dos plugins pela fila de aprovação do Produtor. Registro na N336.
+
 ### P2. Registro de papéis em tempo de execução (D3)
 
 **Arquivos:** `core/src/registries/roles.ts`, `core/src/registries/registries.ts`, `core/src/roles/` (novo: o schema do papel), `protocol/src/api/executors.ts`, `protocol/src/api/setup.ts`, `core/src/plugins/manifest.ts` (só o campo `roles`), `workflows/src/step-types.ts` e `workflows/src/validate.ts` (só o `allowed` do `agent`), e os tipos nos consumidores do daemon.
@@ -291,6 +293,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **O modo de colisão vale só na partida**, sem recarga a quente.
 - **`SetupRolePlacementSchema`:** o limite de papéis por posicionamento passou de 7 fixo para o número de papéis do registro; e `SETUP_OFFICIAL_ROLE_IDS` (protocolo) dá à TUI a lista dos 7 sem importar o core.
 - **Até o P3:** os papéis não oficiais em posicionamentos de `setup/plan.ts` são ignorados pelos filtros dos 7; o `handoff` devolve `no_role` para um papel não oficial; e a escolha de papéis da TUI lista só os 7.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P2: o registro ativo por processo e o prefixo do dono; o `extends` só dos 7 e o `max_effect` herdado (senão `read`); a colisão no modo `prefix` com sufixo `_2` a `_99`, só na partida. Registro na N341.
 
 ### P3. O comportamento dos papéis novos
 
@@ -345,6 +349,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Eventos.** `bundle.installed`, `bundle.updated`, `bundle.removed`, `bundle.rejected` (com o motivo e o caminho) e `bundle.signature_failed` substituem os `workflow.package.*`. O `bundle.rejected` também sai na prévia recusada.
 - **Migração no mesmo PR.** Os testes de pacote da 11b (instalador, fontes, assinatura, permissões, registro, rotas, CLI e o aceite `phase11b-acceptance.e2e.test.ts`), as notas do `OT_REQUIRE_SSH_KEYGEN` no `ci.yml` e as traduções `en` e `pt-BR` passaram para o formato novo. Ficaram sem mudança, por serem históricos, o docs/26 e as menções à 11b neste plano.
 - **Verificado.** `tsc -b` (todo o repositório) passa [V]; eslint e prettier nos arquivos tocados passam [V]; `pnpm verify:docs` passa [V]; vitest não foi rodado pelo agente (ordem do dono) [N]; a Agent CI do branch passou (run 46219857063) [V].
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P5: o bundle só como pasta ou commit; os limites `max_files` 500, `max_bytes` 50MB e `max_workflows` 50 (chaves); o `remove` só com o bundle desligado, a saída do `ot flow list packages` e a dica da chave antiga. Registro na N339.
 
 ### P6. Plugins no bundle (D2)
 
@@ -408,6 +414,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - Ligação: a declaração é lida do quadro, na chave `applied_change` (`AppliedChangeDeclaration {plugin, applyTool, undoTool?, target, args}`), pelo `#deliver` do `play-effects` quando `delivery.mode` é `applied_change`; com `applied` a jogada segue para `DELIVERED`, e com qualquer recusa ela fica em `DELIVERING` com um aviso no log. `ToolRef` ganhou o campo `delivery`, preenchido pelo adaptador `createPluginToolCaller`.
 - Testes escritos e **não rodados [N]**: `workspace/applied-change.test.ts` (só depois da aprovação, recibo sem segredo, `first_per_target`, desfazer, `undo: off`, retenção, ferramenta sem `external_write`, `external_write: deny`, erro da ferramenta), mais os do manifesto, da declaração do quadro, dos eventos e das rotas. O servidor falso é um `ToolCaller` em memória (um blog de mentira), não o servidor MCP local do `test-server-fixture`; o e2e com um plugin MCP real **[N]**.
 - Não feito **[N]**: quem escreve a chave `applied_change` no quadro a partir do passo `deliver` ou de um workflow (hoje a declaração entra pela API ou pelo quadro); o desfazer na TUI (P14).
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P9: a marca `delivery: apply | undo` (exige `external_write`; `undo` exige `apply`); o recibo como registro do diário de efeitos, sem migração, com a retenção aplicada na leitura; as rotas `/v1/scenarios/:scenarioId/applied-changes` e `.../:receiptId/undo`, com a recusa em 200 e `outcome: failed`. Registro na N342.
 
 ### P10. Documentos do bundle (N327, D10)
 
