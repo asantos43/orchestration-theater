@@ -95,7 +95,8 @@ export class FilePromptSource implements PromptSource {
     const entries = await readdir(this.directory, { withFileTypes: true });
     const names: string[] = [];
     for (const entry of entries) {
-      if (entry.isDirectory()) {
+      // An entry named like a prompt file is listed as before, even if it is a folder.
+      if (entry.isDirectory() && !entry.name.endsWith(EXTENSION)) {
         let inner: string[];
         try {
           inner = await readdir(join(this.directory, entry.name));
