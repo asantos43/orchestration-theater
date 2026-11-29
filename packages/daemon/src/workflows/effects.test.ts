@@ -8,6 +8,7 @@ import {
   WORKFLOW_EFFECT_TYPES,
   registerWorkflowEffects,
   verifyApproval,
+  verifyCode,
   verifyNotify,
 } from './effects.js';
 
@@ -73,5 +74,32 @@ describe('verifyApproval and registerWorkflowEffects', () => {
     for (const type of Object.values(WORKFLOW_EFFECT_TYPES)) {
       expect(registry.has(type)).toBe(true);
     }
+  });
+});
+
+describe('verifyCode and the verifier registered for code', () => {
+  it('rerun says the script did not happen: the step runs it again', () => {
+    expect(verifyCode('rerun')).toEqual({ verdict: 'not_done' });
+  });
+
+  it('fail says nobody can tell, with the reason', () => {
+    const verdict = verifyCode('fail');
+    expect(verdict.verdict).toBe('ambiguous');
+    expect(JSON.stringify(verdict)).toContain('on_resume');
+  });
+
+  it('the registered verifier reads the mode live, and defaults to rerun', async () => {
+    const store = new InMemoryStore({ clock: new FakeClock() });
+    const record = { ...recordOf(null), type: WORKFLOW_EFFECT_TYPES.code };
+    const fallback = new PluginEffectRegistry();
+    registerWorkflowEffects(fallback, store);
+    expect(await fallback.verify(record)).toEqual({ verdict: 'not_done' });
+
+    let mode: 'rerun' | 'fail' = 'rerun';
+    const live = new PluginEffectRegistry();
+    registerWorkflowEffects(live, store, { codeOnResume: () => mode });
+    expect(await live.verify(record)).toEqual({ verdict: 'not_done' });
+    mode = 'fail';
+    expect((await live.verify(record))?.verdict).toBe('ambiguous');
   });
 });

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import { DELIVERY_MODES, type RoleId } from '@otheater/core';
 import { z } from 'zod';
+import { relativePathProblem } from './code-path.js';
 import { DURATION_PATTERN } from './definition.js';
 import { FieldTypeSchema, FIELD_NAME_PATTERN, NO_OUTPUT, type FieldType } from './field-types.js';
+import { compileJsonSchema } from './json-schema-check.js';
 
 /**
  * The step types the engine knows (docs/24, §4). This package only declares them: the params, the
@@ -622,6 +624,161 @@ export const BUNDLE_AUTHOR_STEP_TYPES: readonly StepTypeSpec[] = [
   }),
 ];
 
+/** The names `code` always puts in its output; a declared field cannot take them. */
+export const CODE_RESERVED_OUTPUT_FIELDS = ['exit_code', 'stdout', 'stderr', 'truncated'] as const;
+
+/** Where the script of a `code` step lives: the folder of the task, or the one of the workflow. */
+export const CODE_SCRIPT_BASES = ['task', 'workflow'] as const;
+export type CodeScriptBase = (typeof CODE_SCRIPT_BASES)[number];
+
+/** How a `delivery` step reaches its recipient. [proposta] One way for now; the enum stays open. */
+export const DELIVERY_VIAS = ['plugin_tool'] as const;
+export type DeliveryVia = (typeof DELIVERY_VIAS)[number];
+
+/** The name of an argument of a tool: the shape the manifests of the plugins use. */
+const TOOL_ARG_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** A JSON Schema of the params: an object the engine can turn into a check. */
+const JsonSchemaParam = z.record(z.string(), z.unknown()).superRefine((schema, context) => {
+  const compiled = compileJsonSchema(schema);
+  if (!compiled.ok) context.addIssue({ code: 'custom', message: compiled.error });
+});
+
+/**
+ * The typed steps (Phase 9b, P2; architecture 5.20, "Passos tipados"). [proposta] The params, the
+ * outputs and the reasons of failure are ours; the architecture fixes what each one does.
+ *
+ * - `code` runs a script of the task or workflow folder with no model, under the `ProcessLauncher`
+ *   and the sandbox the daemon already uses for local tools. It has an idempotency key (the
+ *   `runEffect` of the visit, handed to the script as `OT_IDEMPOTENCY_KEY`) and a timeout. The
+ *   output is `exit_code`, `stdout`, `stderr`, `truncated` and the fields of `output` (the script
+ *   prints them as one JSON object on stdout). The path is relative and never has `..`.
+ * - `model` makes one call to a role, with no tools, and validates the answer against a JSON Schema
+ *   (and the input, when it has a schema). A schema failure ends the step with its reason.
+ * - `delivery` sends the final artifact through a tool of a plugin to a recipient that the
+ *   definition fixes (never read from an earlier node), so what the model wrote cannot choose where
+ *   it goes. Only `via: plugin_tool` until the `Notifier` is there.
+ */
+export const TASK_STEP_TYPES: readonly StepTypeSpec[] = [
+  spec({
+    id: 'code',
+    description:
+      'Runs a script of the task or workflow folder with no model, in the sandbox of the local ' +
+      'tools, with an idempotency key and a timeout. The output is its exit code, its text and ' +
+      'the fields it declares.',
+    params: z.strictObject({
+      script: z
+        .string()
+        .min(1)
+        .superRefine((path, context) => {
+          const problem = relativePathProblem(path);
+          if (problem !== null) context.addIssue({ code: 'custom', message: problem });
+        }),
+      /** The folder the script is looked for in; absent: the folder of the task. */
+      from: z.enum(CODE_SCRIPT_BASES).optional(),
+      args: z.array(z.string()).max(64).optional(),
+      /** The fields the script prints as one JSON object on stdout; absent: only the text. */
+      output: z
+        .record(
+          z.string().regex(FIELD_NAME_PATTERN, 'a field is lowercase snake case'),
+          FieldTypeSchema,
+        )
+        .refine(
+          (fields) => CODE_RESERVED_OUTPUT_FIELDS.every((name) => !Object.hasOwn(fields, name)),
+          `${CODE_RESERVED_OUTPUT_FIELDS.join(', ')} are always in the output`,
+        )
+        .optional(),
+      /** The longest the script runs; absent: `workflows.runtime.code.timeout`. */
+      timeout: Duration.optional(),
+    }),
+    output: {
+      object: { exit_code: 'number', stdout: 'string', stderr: 'string', truncated: 'boolean' },
+    },
+    outputFor: (params) => ({
+      object: {
+        exit_code: 'number',
+        stdout: 'string',
+        stderr: 'string',
+        truncated: 'boolean',
+        ...((params.output ?? {}) as Readonly<Record<string, FieldType>>),
+      },
+    }),
+    role: null,
+    effects: ['workspace'],
+    // A run in the middle of a process is not a safe point.
+    safePoint: false,
+  }),
+  spec({
+    id: 'model',
+    description:
+      'One call to a role, with no tools, whose answer is checked against a JSON Schema. A ' +
+      'schema failure ends the step with its reason.',
+    params: z.strictObject({
+      prompt: z.string().min(1),
+      /** What the call is about, as JSON; checked against `input_schema` when there is one. */
+      input: z.json().optional(),
+      input_schema: JsonSchemaParam.optional(),
+      /** The JSON Schema the answer must follow. */
+      output_schema: JsonSchemaParam,
+      /** The longest the step waits for the answer; absent: `workflows.runtime.model.timeout`. */
+      timeout: Duration.optional(),
+    }),
+    output: { object: { result: 'unknown' } },
+    role: { required: true, allowed: 'registered' },
+    effects: ['agent'],
+    // The session of the call is not resumed.
+    safePoint: false,
+  }),
+  spec({
+    id: 'delivery',
+    description:
+      'Sends the final artifact through a tool of a plugin to a recipient the definition fixes.',
+    params: z
+      .strictObject({
+        via: z.enum(DELIVERY_VIAS),
+        /** The public name of the tool, `<plugin>__<tool>`. */
+        tool: z.string().min(1),
+        /** Where it goes. Fixed text: no `${` (an earlier node cannot choose the recipient). */
+        recipient: z
+          .string()
+          .min(1)
+          .refine((text) => !text.includes('${'), 'the recipient is fixed in the definition'),
+        /** The argument of the tool that takes the recipient. */
+        recipient_arg: z.string().regex(TOOL_ARG_NAME, 'the name of an argument of the tool'),
+        /** What is sent: usually a reference to an earlier node (`${nodes.write.result}`). */
+        artifact: z.json(),
+        /** The argument of the tool that takes the artifact. */
+        artifact_arg: z.string().regex(TOOL_ARG_NAME, 'the name of an argument of the tool'),
+        /** Other arguments of the tool, as they are. */
+        args: z.record(z.string(), z.unknown()).optional(),
+        timeout: Duration.optional(),
+      })
+      .superRefine((params, context) => {
+        // The recipient and the artifact each have their own argument, and `args` cannot take either.
+        if (params.recipient_arg === params.artifact_arg) {
+          context.addIssue({
+            code: 'custom',
+            path: ['artifact_arg'],
+            message: 'the recipient and the artifact go in different arguments',
+          });
+        }
+        for (const name of [params.recipient_arg, params.artifact_arg]) {
+          if (params.args !== undefined && Object.hasOwn(params.args, name)) {
+            context.addIssue({
+              code: 'custom',
+              path: ['args', name],
+              message: `${name} is set by the step: it cannot also be in args`,
+            });
+          }
+        }
+      }),
+    output: { object: { delivered: 'boolean', recipient: 'string', result: 'unknown' } },
+    role: null,
+    effects: ['tool'],
+    safePoint: true,
+  }),
+];
+
 /** The registry of step types of engine version 1. */
 export const BUILTIN_STEP_TYPES: readonly StepTypeSpec[] = [
   ...GENERIC_STEP_TYPES,
@@ -630,6 +787,7 @@ export const BUILTIN_STEP_TYPES: readonly StepTypeSpec[] = [
   ...BRIDGE_STEP_TYPES,
   ...AGENT_STEP_TYPES,
   ...BUNDLE_AUTHOR_STEP_TYPES,
+  ...TASK_STEP_TYPES,
 ];
 
 /** A lookup by id; a duplicated id is an error of the caller. */

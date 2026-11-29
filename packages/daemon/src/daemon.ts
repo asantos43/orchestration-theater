@@ -1146,6 +1146,30 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           },
           roleRegistry,
           situations: composition.situations,
+          // Phase 9b, P2: the `code` step runs its script as the local tools run a command: the same
+          // launcher (written down like the clients'), sandbox and environment.
+          code: {
+            launcher:
+              composition.launcher === undefined
+                ? undefined
+                : new TrackingLauncher(
+                    composition.launcher,
+                    store,
+                    clock,
+                    logger,
+                    composition.situations,
+                  ),
+            confine: composition.sandbox?.confineCommand,
+            env: () =>
+              buildClientEnv(
+                {
+                  env_inherit: config.tools.env_inherit,
+                  env_allow: config.tools.env_allow,
+                  env: {},
+                },
+                input.clientEnv,
+              ),
+          },
         });
   // Phase 11c, P3: the roles of the user (`roles.custom`) and the ones of the enabled bundles are
   // registered now, and a `roles.<bundle>/<role>` that no role answers to is told

@@ -96,6 +96,8 @@ function noticeText(t: Translate, notice: ScenarioSystemMessagePayload): string 
         spent: notice.spentUsd.toFixed(2),
         budget: notice.budgetUsd.toFixed(2),
       });
+    case 'notification':
+      return t(`${ROOT}.notification.${notice.notificationKind}`, { title: notice.title });
     case 'recovery':
       return t(`${ROOT}.recovery`, {
         resumed: notice.resumed.length,

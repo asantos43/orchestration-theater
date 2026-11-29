@@ -249,6 +249,13 @@
         "pause": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação fica pausada até o próximo período; você pode retomá-la.",
         "stop": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação foi parada."
       },
+      "notification": {
+        "finished": "Sistema: concluída: {{title}}",
+        "failed": "Sistema: falhou: {{title}}",
+        "paused": "Sistema: pausada: {{title}}",
+        "decision_needed": "Sistema: precisa da sua decisão: {{title}}",
+        "info": "Sistema: {{title}}"
+      },
       "handoff": "Sistema: a tentativa {{attemptId}} passou o bastão de {{from}} para {{to}} ({{cause}}); o trabalho continua do estado guardado.",
       "selectionWait": "Sistema: o {{role}} espera um Executor que não seja do mesmo {{what}} do trabalho ({{crossCheck}}); não há outro disponível: {{on}}. Segue sozinho quando houver.",
       "resetWait": "Sistema: a tentativa {{attemptId}} espera {{what}} de {{executor}} voltar, até {{until}}; ela retoma a mesma conversa sozinha.",

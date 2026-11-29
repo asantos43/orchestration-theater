@@ -10,6 +10,7 @@ import {
   DELIVERY_MODES,
   InvalidInput,
   NOTE_TEXT_MAX,
+  NOTIFICATION_CHANNELS,
   isKnownTimezone,
   parseAllowEntry,
   ProjectCommandSchema,
@@ -146,8 +147,12 @@ import {
 import { IdeasConfigSchema } from './ideas/settings.js';
 import { PUBLIC_WRITES } from '@otheater/workflows';
 import {
+  DEFAULT_CODE_INTERPRETERS,
   WORKFLOW_AGENT_ON_INVALID_OUTPUT,
   WORKFLOW_APPROVAL_ON_TIMEOUT,
+  WORKFLOW_CODE_ON_RESUME,
+  WORKFLOW_CODE_UNCONFINED,
+  WORKFLOW_MODEL_ON_INVALID_OUTPUT,
 } from './workflows/runtime-config.js';
 import {
   BUNDLE_ACTIVATE_MODES,
@@ -1091,6 +1096,16 @@ export type RescriptReuseMode = (typeof RESCRIPT_REUSE_MODES)[number];
  */
 export const RECOVERY_NOTICE_MODES = ['always', 'unclean_only', 'off'] as const;
 export type RecoveryNoticeMode = (typeof RECOVERY_NOTICE_MODES)[number];
+
+/**
+ * `notification.os` [proposta] (Phase 9b, P3): when the `os` channel of the `Notifier` shows a
+ * notification of the operating system. `when_graphical` (default): only when the daemon finds a
+ * graphical session (on Linux, `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS`); without
+ * one the channel is skipped with `notification.failed` and `reason: no_session`; `always`: tries
+ * with no check; `off`: the channel is never used, whatever `notification.channels` says.
+ */
+export const NOTIFICATION_OS_MODES = ['when_graphical', 'always', 'off'] as const;
+export type NotificationOsMode = (typeof NOTIFICATION_OS_MODES)[number];
 
 /**
  * `recovery.orphans` [proposta] (Phase 11, P3): what the start-up does with a client process that a
@@ -2428,6 +2443,28 @@ export const DaemonConfigSchema = z
      * - `runtime.agent.on_invalid_output` (P10f-a): `retry_once` (default) asks the agent once more,
      *   telling it what was wrong with an answer outside the schema; `fail` ends the step at once.
      *   Both write `workflow.agent.output_invalid`.
+     * - `runtime.code.timeout` (Phase 9b, P2, [proposta]): the deadline of a `code` that names none
+     *   (default `10m`); `off` has none. At the deadline the process tree is killed and the step
+     *   fails with `code_timeout`.
+     * - `runtime.code.output_max_bytes` (P2): how much of stdout and of stderr a `code` keeps, each
+     *   (default `1MB`); the output says `truncated`.
+     * - `runtime.code.on_resume` (P2): `rerun` (default) runs the script again when the daemon
+     *   stopped in the middle of it and the journal cannot say whether it ended (the script gets the
+     *   same `OT_IDEMPOTENCY_KEY`); `fail` ends the step with `effect_ambiguous`. A script that
+     *   ended is never run again.
+     * - `runtime.code.unconfined` (P2): `allow` (default) runs the script with no sandbox when the
+     *   daemon has none, as the local tools do, and writes `workflow.code.unconfined`; `refuse`
+     *   does not run it and writes `workflow.code.refused`.
+     * - `runtime.code.interpreters` (P2): the program (and leading arguments) of each script
+     *   extension (default `.js`, `.mjs`: `node`; `.sh`: `sh`; `.py`: `python3`). Another extension
+     *   is refused. A value replaces the whole map.
+     * - `runtime.model.timeout` (P2): the deadline of a `model` that names none (default `10m`);
+     *   `off` waits for the role.
+     * - `runtime.model.on_invalid_output` (P2): `retry_once` (default) asks the role once more,
+     *   telling it what was wrong with an answer outside the JSON Schema; `fail` ends the step at
+     *   once. Both write `workflow.model.schema_invalid`.
+     * - `runtime.delivery.timeout` (P2): the deadline of a `delivery` that names none; `off`
+     *   (default) leaves it to `plugins.call_timeout`.
      * `triggers` (P6, D3, D6; the keys are described in `workflows/triggers/config.ts`; `authors`,
      * `authors_list`, `plugin_events` and `poll.mode`, `.interval` and `.on_error` are the plan's,
      * `poll.backoff_max`, `poll.limit` and `event_poll` are [proposta]):
@@ -2492,6 +2529,30 @@ export const DaemonConfigSchema = z
                 on_invalid_output: z.enum(WORKFLOW_AGENT_ON_INVALID_OUTPUT).default('retry_once'),
               })
               .prefault({}),
+            code: z
+              .strictObject({
+                timeout: OffOrDurationSchema.prefault('10m'),
+                output_max_bytes: SizeSchema.refine(
+                  (bytes) => bytes > 0,
+                  'expected a size above zero',
+                ).prefault('1MB'),
+                on_resume: z.enum(WORKFLOW_CODE_ON_RESUME).default('rerun'),
+                unconfined: z.enum(WORKFLOW_CODE_UNCONFINED).default('allow'),
+                interpreters: z
+                  .record(
+                    z.string().regex(/^\.[a-z0-9]{1,10}$/, 'an extension such as .js'),
+                    z.array(z.string().min(1)).min(1).max(8),
+                  )
+                  .default({ ...DEFAULT_CODE_INTERPRETERS } as Record<string, string[]>),
+              })
+              .prefault({}),
+            model: z
+              .strictObject({
+                timeout: OffOrDurationSchema.prefault('10m'),
+                on_invalid_output: z.enum(WORKFLOW_MODEL_ON_INVALID_OUTPUT).default('retry_once'),
+              })
+              .prefault({}),
+            delivery: z.strictObject({ timeout: OffOrDurationSchema.prefault('off') }).prefault({}),
           })
           .prefault({}),
         triggers: z
@@ -3079,6 +3140,22 @@ export const DaemonConfigSchema = z
       .strictObject({
         notice: z.enum(RECOVERY_NOTICE_MODES).default('always'),
         orphans: z.enum(RECOVERY_ORPHAN_MODES).default('kill'),
+      })
+      .prefault({}),
+    /**
+     * The `Notifier` port (Phase 9b, P3; architecture 5.15 and 5.18), [proposta] all of it.
+     * `channels`: where a notification goes (`chat`, `os`, `plugin`; all by default; a channel
+     * listed twice counts once). `os`: see {@link NOTIFICATION_OS_MODES}. `timeout`: how long a
+     * channel has to deliver before it is given up as `timeout` (`10s`).
+     */
+    notification: z
+      .strictObject({
+        channels: z
+          .array(z.enum(NOTIFICATION_CHANNELS))
+          .default([...NOTIFICATION_CHANNELS])
+          .transform((list) => [...new Set(list)]),
+        os: z.enum(NOTIFICATION_OS_MODES).default('when_graphical'),
+        timeout: DurationSchema.prefault('10s'),
       })
       .prefault({}),
     /** Retries and checkpoints (architecture 5.16). Resolved: the preset is already applied. */
