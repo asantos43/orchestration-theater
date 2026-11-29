@@ -557,6 +557,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **A busca só olha o texto cru**: sem lematização, sem tradução e sem índice semântico (que continua para depois, como na N327).
 - **O evento `bundle.docs.read` existe mesmo sem falha**, porque o plano pede o rastro de quem leu o quê, sem o texto.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P10: o acesso e o sigilo (o documento negado responde `not_found`, como o inexistente, e o motivo vai só ao evento; o papel casa pelo nome inteiro, sem herança; o documento com `scenarios` exige jogada); os limites e a instalação (o corte gera `bundle.docs.limit_reached` e `truncated: true`, sem erro; o documento vazio ou fora de UTF-8 é recusado; o texto fica no `bundle-docs.json`); a busca lexical no texto cru e o evento `bundle.docs.read` sem o texto. Registro na N327.
+
 ### P11. Camada de padrões e predefinições
 
 **Arquivos:** `daemon/src/config.ts` (a montagem em camadas), `daemon/src/config-layers.ts` (novo), `daemon/src/config-reload.ts`, `daemon/src/commands/config.ts` e `daemon/src/bundles/sections/presets.ts` (novo).
@@ -628,6 +630,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Os quatro eventos**, os nomes dos campos e os motivos; `edition.invalid` carrega o motivo e o detalhe, nunca o caminho do arquivo.
 - **O `config` do arquivo não define `edition.*`:** a edição não se move nem se desliga sozinha.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P12: o arquivo e as chaves (`edition.file` com `auto`, `off` ou um caminho, mais o `OT_EDITION_FILE`; a busca na variável, na pasta de dados e ao lado do executável; `edition.preinstalled.enable` com `ask` ou `off`; o config da edição sem `edition.*`); a pré-instalação (o bundle entra instalado e desligado e ligar é a aprovação; o hash fixado no arquivo faz o papel da confirmação; a origem pasta ou `git:<url>#<ref>`, nunca npm; o `edition-state.json` impede a volta de um bundle removido); o nome por idioma no `edition.yaml`, o `short_name` e o `colors.primary` no cabeçalho da TUI, o `OT_TUI_EDITION` e os eventos `edition.*` sem caminhos. Registro na N343.
+
 ### P13. O MCP conforme o P1
 
 **Arquivos:** `daemon/src/mcp/` e `daemon/src/collab/` (o `ask_director`), conforme o resultado do P1.
@@ -662,6 +666,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Os eventos `mcp.elicitation.answered` e `mcp.skills.digest_mismatch`** além dos três do plano, porque são situações que só iriam ao log.
 - **Limites conhecidos:** o cartão de uma task cancelada não é retirado da fila do Produtor; o digest do `role_prompts` é conferido na leitura do texto guardado, e não relendo o arquivo do bundle.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P13: a leitura do escopo (as skills como a conferência do digest do prompt de papel do bundle, o `taskId` do livro de tasks, só o `ask_director` e as ferramentas de plugin como task); a semântica das tasks (o resultado com `isError` termina `completed` e só a exceção dá `failed`; o `tasks/update` em `input_required` dá `-32602`; as tasks em memória, presas à concessão); as chaves `mcp.elicitation` (`off` ou `producer`), `mcp.task.ttl` e `mcp.task.poll_interval`, os eventos `mcp.elicitation.answered` e `mcp.skills.digest_mismatch` e o texto do cartão ainda em inglês. Registro na N336.
+
 ### P14. TUI dos bundles
 
 **Arquivos:** `tui/src/bundles/` (novo), a aba ou a tela de extensões da TUI, `packages/client` (as chamadas da API do P5) e os `locales`.
@@ -692,6 +698,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **A atualização lê a origem gravada** em vez de pedir de novo (um bundle de pasta lê a pasta, um `git:` lê a mesma `ref`).
 - **A chave de idempotência** de cada comando é nova por chamada (`randomUUID`), como nas outras abas.
 - **Sem evento e sem chave de configuração novos:** o que a aba faz já gera os eventos `bundle.*` e `plugin.*` do daemon.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P14: a pasta `tui/src/bundles/`, a aba própria F8 e as teclas soltas (K/J, I, U, E/D, O/F, X e R); o ligar por projeto nos plugins do bundle e o bundle inteiro para todos, com a aprovação por Enter na prévia limpa, y/s quando o daemon pede e nenhuma tecla na recusa; as permissões antes das listas, a prévia que rola com até 8 itens por seção, a atualização pela origem gravada, a idempotência por comando e a releitura em `bundle.*` e `plugin.*`. Registro na N299.
 
 ### P15. Workflow `bundle-author` (D13, N351)
 
