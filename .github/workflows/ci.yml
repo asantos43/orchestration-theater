@@ -112,6 +112,9 @@ jobs:
       # OT_REQUIRE_PTY=1 (owner, N271): the tests of the TUI in a real terminal (pty.focus.test.ts and
       # tui-terminal.e2e.test.ts) fail, not skip, if @microsoft/tui-test does not load or the build is
       # missing. On macOS and Windows they run in the job `tui-terminal` (N320), not in `cross`.
+      # OT_REQUIRE_SSH_KEYGEN=1 (owner, 2026-11-28): the tests of the signed workflow packages (those
+      # that use describeWithSshKeygen, in packages.test-support.ts) fail, not skip, if ssh-keygen is
+      # missing. The ubuntu-latest image has the OpenSSH client [N: not checked on the runner here].
       - run: bash tools/ci/test-affected.sh HEAD^1
         env:
           NODE_OPTIONS: --max-old-space-size=6144
@@ -123,6 +126,7 @@ jobs:
           OT_REQUIRE_SANDBOX: '1'
           OT_REQUIRE_TMUX: '1'
           OT_REQUIRE_PTY: '1'
+          OT_REQUIRE_SSH_KEYGEN: '1'
 
   # Decides what a pull request runs. A PR is "docs only" when every changed path is under docs/
   # (except docs/reference/, whose api-routes.json the tests check against the code), spikes/ or

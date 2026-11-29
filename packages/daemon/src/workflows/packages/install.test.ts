@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-import { execFileSync } from 'node:child_process';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AdapterUnavailable, Conflict, InvalidInput, NotFound } from '@otheater/core';
@@ -15,10 +14,12 @@ import {
   type WorkflowPackageInstallerDeps,
 } from './install.js';
 import {
+  describeWithSshKeygen,
   fileUrl,
   generateTestKey,
   gitCommitAll,
   gitInit,
+  hasSshKeygen,
   removeTempFolders,
   signSshsig,
   tempFolder,
@@ -30,15 +31,6 @@ import { WorkflowPackageRegistry, workflowPackagePaths } from './registry.js';
 import { parseTrustedKey, type KeygenRunner, type SignatureCheck } from './sshsig.js';
 
 afterEach(removeTempFolders);
-
-function hasSshKeygen(): boolean {
-  try {
-    execFileSync('ssh-keygen', ['-?'], { stdio: 'ignore' });
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
-  }
-}
 
 interface World {
   readonly store: InMemoryStore;
@@ -295,7 +287,7 @@ describe('installing a folder with no signature', () => {
   });
 });
 
-describe.skipIf(!hasSshKeygen())('acceptance: signatures checked with ssh-keygen -Y verify', () => {
+describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify', () => {
   it('installs a package that a trusted key signed, without needing a confirmation', async () => {
     const key = generateTestKey();
     const w = await world({ trusted_keys: [key.publicLine], unsigned: 'reject' });

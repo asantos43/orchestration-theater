@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- the answers of the API are read as loose JSON */
-import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +74,7 @@ import {
 import { registerWorkflowEffects } from './workflows/effects.js';
 import { ticketV20, ticketV22NoMapping } from './workflows/fixtures/migration-fixture.js';
 import {
+  describeWithSshKeygen,
   fileUrl,
   generateTestKey,
   gitCommitAll,
@@ -171,15 +171,6 @@ async function eventsOfType(
 
 function fileOf(harness: PlayHarness, playId: string, name: string): Promise<string> {
   return testGit(harness.rig.repo, 'show', `play/${playId}/integration:${name}`);
-}
-
-function hasSshKeygen(): boolean {
-  try {
-    execFileSync('ssh-keygen', ['-?'], { stdio: 'ignore' });
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -480,7 +471,7 @@ describe('1.3 uma issue de autor fora da lista não dispara nada e gera workflow
   });
 });
 
-describe.skipIf(!hasSshKeygen())(
+describeWithSshKeygen(
   '1.4 um pacote git assinado, numa ref fixa, é instalado com as permissões mostradas, validado, simulado e ativado pela API, pela CLI e pelo cliente, sem reiniciar o daemon',
   { timeout: 120_000 },
   () => {
