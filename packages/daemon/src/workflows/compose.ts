@@ -4,6 +4,7 @@ import {
   NotFound,
   type Clock,
   type CodeHost,
+  type EventLog,
   type IssueTracker,
   type RoleRegistry,
   type Store,
@@ -14,10 +15,13 @@ import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
+import type { PluginInstaller } from '../plugins/install.js';
+import type { PluginRegistry } from '../plugins/registry.js';
 import {
   situationSubject,
   situationText,
   writeSituation,
+  type SituationErrorLog,
   type SituationSink,
 } from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
@@ -28,10 +32,14 @@ import {
   BundleSectionRegistry,
   bundlePaths,
   bundleRolesFile,
+  createPluginsSection,
+  createPromptsSection,
   createRolesSection,
   createWorkflowsSection,
   restoreBundleRoles,
+  type BundleSection,
   type BundlesSettings,
+  type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { registerRole } from '../role-registry.js';
 import { packageVersion } from '../version.js';
@@ -119,6 +127,20 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /**
+         * What the `plugins` section of a bundle needs (P6): the registry and the installer of
+         * plugins and the projects (scenarios) a plugin may be turned on in. Absent: bundles have no
+         * `plugins` section.
+         */
+        readonly plugins?:
+          | {
+              readonly registry: Pick<PluginRegistry, 'get' | 'enable' | 'disable'>;
+              readonly installer: Pick<PluginInstaller, 'stageCited' | 'stageEmbedded' | 'remove'>;
+              readonly projects: () => Promise<readonly string[]>;
+            }
+          | undefined;
+        /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
+        readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
   /**
@@ -314,14 +336,15 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // `workflows` (P5) and `roles` (P3); each later section is registered here, at the same point.
-          sections: (() => {
-            const sections = new BundleSectionRegistry().register(
-              createWorkflowsSection({ library, validateOptions, logger }),
-            );
-            if (roleDeps !== undefined) sections.register(createRolesSection(roleDeps));
-            return sections;
-          })(),
+          // Each section of a bundle is registered here (`workflows`, P5; `roles`, P3; `prompts`, P4;
+          // `plugins`, P6). `roles` comes before the sections that validate a role by the registry.
+          sections: bundleSections(
+            createWorkflowsSection({ library, validateOptions, logger }),
+            roleDeps === undefined ? undefined : createRolesSection(roleDeps),
+            input.bundleEnv,
+            store.events,
+            logger,
+          ),
           registry: bundleRegistry,
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
@@ -384,4 +407,31 @@ async function announceBudget(
     },
     { scenarioId: binding.scenarioId },
   );
+}
+
+/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+function bundleSections(
+  workflows: BundleSection,
+  roles: BundleSection | undefined,
+  env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  events: Pick<EventLog, 'append'>,
+  logger: SituationErrorLog,
+): BundleSectionRegistry {
+  const sections = new BundleSectionRegistry().register(workflows);
+  if (roles !== undefined) sections.register(roles);
+  if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
+  const { plugins } = env;
+  if (plugins !== undefined) {
+    sections.register(
+      createPluginsSection({
+        registry: plugins.registry,
+        installer: plugins.installer,
+        projects: plugins.projects,
+        settings: () => env.settings().plugins,
+        events,
+        logger,
+      }),
+    );
+  }
+  return sections;
 }

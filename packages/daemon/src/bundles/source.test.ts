@@ -39,6 +39,7 @@ function settings(
       workflows: { max_workflows: maxWorkflows },
       roles: DEFAULT_BUNDLES_SETTINGS.sections.roles,
     },
+    plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
   };
 }
 

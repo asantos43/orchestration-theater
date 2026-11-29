@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NotFound } from '../errors.js';
 import { clearActiveRoleRegistry, setActiveRoleRegistry } from '../roles/active.js';
 import { RoleRegistry } from '../roles/registry.js';
-import { rolePromptOf } from './role-prompt.js';
+import { registryRolePromptOf as rolePromptOf } from './role-prompt.js';
 
 const BUNDLE = { origin: 'bundle', owner: 'acme' } as const;
 
@@ -19,7 +19,7 @@ afterEach(() => {
   clearActiveRoleRegistry();
 });
 
-describe('rolePromptOf (Phase 11c, P3)', () => {
+describe('registryRolePromptOf (Phase 11c, P3)', () => {
   it('gives an official role its own prompt, untouched', async () => {
     expect(await rolePromptOf(SOURCE, 'author')).toBe('PROMPT OF author\n');
   });

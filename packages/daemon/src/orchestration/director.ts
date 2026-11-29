@@ -12,6 +12,7 @@ import {
 import {
   AdapterUnavailable,
   assemblePrefix,
+  rolePromptOf,
   Conflict,
   type ExecutorConfig,
   InvalidInput,
@@ -801,7 +802,7 @@ export class DirectorSessions {
     const { dispatcher, logger } = this.#options;
     const prefix = assemblePrefix({
       role: DIRECTOR_ROLE,
-      rolePrompt: await this.#options.prompts.get(DIRECTOR_ROLE),
+      ...(await rolePromptOf(this.#options.prompts, DIRECTOR_ROLE)),
       tools: this.#options.registries.tools.list(),
     });
     const session: DirectorSession = {

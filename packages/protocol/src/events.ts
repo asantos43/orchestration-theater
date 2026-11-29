@@ -144,6 +144,8 @@ import {
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
 import {
   BundleInstalledPayloadSchema,
+  BundlePluginHashChangedPayloadSchema,
+  BundlePluginInstalledPayloadSchema,
   BundleRejectedPayloadSchema,
   BundleRemovedPayloadSchema,
   BundleSignatureFailedPayloadSchema,
@@ -242,6 +244,7 @@ import {
   PluginServerStoppedPayloadSchema,
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
+import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
 import {
   RoleConfigUnknownPayloadSchema,
   RoleEffectDeniedPayloadSchema,
@@ -1279,6 +1282,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: BundleSignatureFailedPayloadSchema,
   }),
+  // The plugins a bundle brings (plan of Phase 11c, P6).
+  defineEventType({
+    type: 'bundle.plugin.installed',
+    schemaVersion: 1,
+    payload: BundlePluginInstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.plugin.hash_changed',
+    schemaVersion: 1,
+    payload: BundlePluginHashChangedPayloadSchema,
+  }),
   // The triggers of the bindings and the poll loop (docs/24 §8; plan of Phase 11b, P6).
   defineEventType({
     type: 'workflow.trigger.fired',
@@ -1327,6 +1341,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'role.config_unknown',
     schemaVersion: 1,
     payload: RoleConfigUnknownPayloadSchema,
+  }),
+  // The layered prompts (plan of Phase 11c, P4).
+  defineEventType({
+    type: 'prompt.layer_applied',
+    schemaVersion: 1,
+    payload: PromptLayerAppliedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'prompt.fallback',
+    schemaVersion: 1,
+    payload: PromptFallbackPayloadSchema,
   }),
 ] as const;
 
@@ -1495,6 +1520,8 @@ export type BundleUpdatedPayload = DaemonEventPayloads['bundle.updated'];
 export type BundleRemovedPayload = DaemonEventPayloads['bundle.removed'];
 export type BundleRejectedPayload = DaemonEventPayloads['bundle.rejected'];
 export type BundleSignatureFailedPayload = DaemonEventPayloads['bundle.signature_failed'];
+export type BundlePluginInstalledPayload = DaemonEventPayloads['bundle.plugin.installed'];
+export type BundlePluginHashChangedPayload = DaemonEventPayloads['bundle.plugin.hash_changed'];
 export type WorkflowTriggerFiredPayload = DaemonEventPayloads['workflow.trigger.fired'];
 export type WorkflowTriggerSkippedPayload = DaemonEventPayloads['workflow.trigger.skipped'];
 export type WorkflowPollFailedPayload = DaemonEventPayloads['workflow.poll.failed'];

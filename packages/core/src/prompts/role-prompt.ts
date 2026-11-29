@@ -6,8 +6,9 @@ import { activeRoleRegistry } from '../roles/active.js';
 import { baseRoleOf } from '../roles/behavior.js';
 
 /**
- * The prompt of a role of the registry (Phase 11c, P3) [proposta]. The `PromptSource` only has the
- * 7 official prompts (`prompts/<role>.md`); the layers of the prompts of a bundle are P4. Until then:
+ * The prompt of a role of the registry from a plain `PromptSource` (Phase 11c, P3) [proposta]: what
+ * `rolePromptOf` gives when the source does not resolve layers, and for a new role that no layer of
+ * the layered source (P4) has a prompt for:
  *
  * - an official role: its prompt, as before;
  * - a derived role (`extends`): the prompt of its parent, then what the contract says of the role;
@@ -15,7 +16,7 @@ import { baseRoleOf } from '../roles/behavior.js';
  *
  * The result is never empty, so a session of a role of a bundle always has a role section.
  */
-export async function rolePromptOf(
+export async function registryRolePromptOf(
   source: Pick<PromptSource, 'get'>,
   role: string,
 ): Promise<string> {

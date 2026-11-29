@@ -28,7 +28,12 @@ describe('the prompts config keys', () => {
   it('default to the files adapter with no options', () => {
     const config = parseConfig('');
     expect(config.adapters.prompts).toBe('files');
-    expect(config.prompts).toEqual({});
+    expect(config.prompts).toEqual({
+      layers: ['builtin', 'bundle', 'user'],
+      derived: { mode: 'extend' },
+      on_missing: 'fallback_to_parent',
+      bundle: { official_roles: 'allow' },
+    });
     expect(PROMPT_ADAPTER_IDS).toEqual(['files']);
   });
 
@@ -54,7 +59,10 @@ describe('defaultPromptSource', () => {
         parseConfig(`prompts:\n  directory: ${join(tmp.dir, 'mine')}\n`),
         '/elsewhere',
       );
-      expect(await absolute.roles()).toEqual(['actor']);
+      // The folder is the user layer: it replaces the prompt of `actor` only, the others stay official.
+      expect(await absolute.roles()).toEqual(OFFICIAL_ROLES.map((role) => role.id).sort());
+      expect(await absolute.get('actor')).toBe('You are my actor.');
+      expect(await absolute.get('critic')).not.toBe('You are my actor.');
     } finally {
       await tmp.dispose();
     }

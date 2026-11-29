@@ -106,7 +106,7 @@ export function createDaemonHandoff(deps: DaemonHandoffDeps): HandoffPort {
       ? ''
       : assemblePrefix({
           role,
-          rolePrompt: await rolePromptOf(prompts, role),
+          ...(await rolePromptOf(prompts, role)),
           tools: registries.tools.list(),
         });
 

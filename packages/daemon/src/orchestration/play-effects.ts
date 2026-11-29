@@ -813,7 +813,7 @@ export class OrchestrationEffects implements PlayEffects, PlayDeliveries {
     const { prompts, registries } = this.#options;
     return assemblePrefix({
       role,
-      rolePrompt: await rolePromptOf(prompts, role),
+      ...(await rolePromptOf(prompts, role)),
       tools: registries.tools.list(),
       ...(contract === undefined ? {} : { contract }),
     });
