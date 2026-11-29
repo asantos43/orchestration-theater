@@ -2717,7 +2717,7 @@ Pedir pelo chat uma mudança na tarefa abre uma nova peça `task.define` sobre a
 
 Segue o "ferramenta primeiro, modelo por último" (P3, P8): o que dá para fazer com código é passo `code`. O papel e o Executor entram só onde há julgamento.
 
-**Execução.** O fluxo `task.run` é um **motor de passos**:
+**Execução.** Desde 2026-11-29 (N356), o `task.run` é um workflow do motor da Fase 11b, com os tipos de passo acima e os gatilhos `schedule.*`, e não um motor próprio ([docs/30](../30-PLANO-DA-FASE-9B.md)). O fluxo `task.run` é um **motor de passos**:
 - ele roda os passos da versão ativa em ordem topológica, com paralelismo limitado pela admissão (5.9);
 - cada execução tem pasta própria (`scenarios/<id>/runs/<n>/`), com entradas, saídas intermediárias e o artefato final. Por padrão, as 30 últimas ficam inteiras; das mais antigas ficam o artefato final e o registro no store (chave `tasks.runs`, em "Padrões e configuração");
 - cada passo de código é um efeito colateral com chave de idempotência, e a retomada (5.16) continua do último passo concluído;
@@ -3710,6 +3710,8 @@ Plano de passos, com dependências, paralelismo e aceite de cada passo: [docs/19
 
 Depende das Fases 5 (sondas de cota e seleção) e 6 (API). Pode andar em paralelo com as Fases 7–9.
 
+**Estado (2026-11-29):** aberta depois da Fase 11c e antes da 10b (N354). O plano é o [docs/30](../30-PLANO-DA-FASE-9B.md) (N356 a N363). As tarefas rodam no motor de workflows da Fase 11b (N356).
+
 - Tabelas `schedules` e `schedule_runs`; croner com fuso; recálculo e gravação do próximo disparo.
 - Tipos: uma vez, cron, intervalo, após reset da cota.
 - Regras por tarefa e padrões globais: execução perdida, sobreposição, cota, decisão sem ninguém olhando; orçamento por execução.
@@ -3857,7 +3859,7 @@ Decidida em 2026-11-24 (N300 do docs/13), por múltipla escolha, igual à recome
 
 ### Fase 10b — Daemon sem login (logo depois da v1)
 
-Decidida em 2026-11-14 (N21): fase própria, logo depois da Fase 11 (5.21). Desde 2026-11-23 (N291), vem depois da Fase 11b e, desde 2026-11-24 (N300), depois da Fase 11c.
+Decidida em 2026-11-14 (N21): fase própria, logo depois da Fase 11 (5.21). Desde 2026-11-23 (N291), vem depois da Fase 11b e, desde 2026-11-24 (N300), depois da Fase 11c. Desde 2026-11-29 (N354), vem depois da Fase 9b. O plano, parcial, é o [docs/31](../31-PLANO-DA-FASE-10B.md) (N355), e a medição corre junto com a 9b.
 - **Medição primeiro.** Verificar se os clientes (Claude Code, Codex, OpenCode) fazem login e rodam sem sessão de usuário aberta, nos três sistemas.
 - Escolher o adaptador de `SecretVault` que destranca sem ninguém digitar nada, pelo critério da 5.21.
 - Instalador com a opção de serviço sem login: systemd de usuário com `linger`, tarefa do Windows "executar estando o usuário conectado ou não", LaunchDaemon com `UserName` no macOS **[a confirmar]**.
@@ -4075,6 +4077,7 @@ Caminho crítico: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 11.
 37. **Supervisão do Diretor sobre os Atores em curso** (aberta e decidida em 2026-11-25, N309 do docs/13; ligada ao item 36). Pedido do dono: o Diretor olha se o Ator está dentro do roteiro e avisa quando ele desvia. Hoje o Diretor só vê o `status` e cancela e relança (`cancel_actor`); o desvio aparece no fim, na verificação e no Crítico. **[proposta]** O daemon observa a trajetória (5.11) com sinais determinísticos (arquivos fora da demanda, contrato mudado, teste falhando em laço, orçamento passando de uma fração), e o Diretor só é chamado quando um sinal dispara. A intervenção sobe em degraus, pela chave `supervision.mode: off | log | warn | redirect`: o `warn` vai junto da resposta da próxima ferramenta do OTheater, e o `redirect` cancela o turno e manda um prompt novo na mesma sessão. No mesmo canal: avisar os dependentes quando o contrato muda, um aviso para todos os Atores e o pedido de situação. Decidido pelo dono, por múltipla escolha, igual à recomendação: entra em passos da Fase 11b, logo depois do mural da N308; o padrão é `warn`; e as três possibilidades extras entram junto, cada uma com chave e limite. Os nomes das chaves e dos eventos se decidem no plano da 11b.
 38. **Plano da Fase 11b** (aberta e decidida em 2026-11-25, N310 a N319 do docs/13; o plano é o [docs/26](../26-PLANO-DA-FASE-11B.md)). Decididas pelo dono, por múltipla escolha, todas iguais à recomendação: a v1 fica depois da 11c e antes da 10b, sem usuário a migrar (N310); a `play` 2.0 substitui a máquina escrita à mão sem migrar a 1.x (N311); da Fase 9b, só o laço de sondagem (N312); porta `IssueTracker` própria (N313); SSHSIG com `trusted_keys` por usuário (N314); eventos de plugin só declarados (N315); aceite em três partes (N316); mural, supervisão e `ask_director` em série, com o aviso na resposta MCP (N317); o pacote `@otheater/workflows` e as ondas em paralelo (N318); merge sem pedir nas 11b e 11c (N319).
 39. **Plano da Fase 11c** (aberta e decidida em 2026-11-28, N339 a N351 do docs/13; o plano é o [docs/28](../28-PLANO-DA-FASE-11C.md)). Decididas pelo dono, por múltipla escolha, todas iguais à recomendação: o `bundle.yaml` substitui o `package.yaml` (N339); plugins embutidos ou citados por origem fixa (N340); registro de papéis com `extends` opcional e os 7 protegidos (N341); o modo de entrega `applied_change` (N342); a edição só em dados (N343); o SSHSIG da 11b, com o namespace `otheater-bundle` (N344); o modelo da Fase 9 para as ferramentas de rede (N345); o bundle de exemplo `tech-docs` no aceite (N346); o spike do MCP como P1 (N347); documentos em Markdown e texto (N348); alvo nomeado no cofre (N349); uma fase só, em ondas (N350); e o workflow `bundle-author` (N351, sugestão do dono).
+40. **Planos das Fases 9b e 10b** (abertos e decididos em 2026-11-29, N354 a N363 do docs/13; os planos são o [docs/30](../30-PLANO-DA-FASE-9B.md) e o [docs/31](../31-PLANO-DA-FASE-10B.md)). Decididas pelo dono, por múltipla escolha: a v1 espera a autorização, a 9b vem antes da 10b e os PRs mesclam com a CI verde sem ok (N354); na 10b, a medição simulada e na CI, o macOS só na CI, o `service.elevate` com padrão `run` (escolha do dono, contra a recomendação de só imprimir), a subida simulada e a porta `Notifier` (N355); na 9b, as tarefas no motor de workflows (N356), o croner (N357), um despertador só (N358), o aceite na CI com o roteiro do Windows (N359), uma fase em ondas (N360), manter acordada pelos comandos do sistema (N361), a `chat.unanswered` nas decisões sem ninguém olhando (N362) e a aba Agenda na F9 (N363). Continua em aberto o item 17 (o cofre sem senha), depois da medição.
 
 Decididas:
 - fechamento da Fase 2 (2026-11-16, seção 10, N75): fechada com portões, com o critério de aceite cumprido em Linux; o aceite real no nível `prompts` com o Codex e com o OpenCode é condição da primeira peça real com cada um como Executor, e a medição de `K` acima de 6 é condição de qualquer padrão de `K` maior que 6;
