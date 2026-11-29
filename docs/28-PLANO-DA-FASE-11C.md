@@ -135,7 +135,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
-| P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (PR a abrir) |
+| P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -788,6 +788,8 @@ O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`
 - **Os documentos com `roles: [writer, diagrammer]`** e sem `requires` no manifesto.
 - **A forma da comparação do teste (b):** os arquivos são idênticos byte a byte, cada seção lista os mesmos caminhos com o mesmo `sha256`, e o instalador mostra a mesma prévia (itens por seção e permissões); o `bundle.yaml` em si não é comparado, pelo quarto limite.
 - **O teste (a) fica em `packages/daemon/src/api/`**, onde estão os outros e2e da API, com o teste de desvio do manifesto.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P16: a estrutura do plugin (o glob `examples/bundles/*/plugins/*` no workspace, com o importer no lockfile e a referência no `tsconfig`; o id `docs_publish` rodado por `node src/server.ts`; o cliente só em loopback; a ferramenta `check_diagram` só de leitura, com no máximo 12 nós; o manifesto só com os arquivos de runtime); o conteúdo do bundle (as ferramentas do plugin com `roles: []` e o workflow usando `actor`; o alvo padrão `staging`; o preset sobre o `economical`; os documentos com `roles: [writer, diagrammer]` e sem `requires`); e a forma dos testes (o teste (b) compara os arquivos byte a byte, os caminhos e o sha256 por seção e a prévia do instalador, não o `bundle.yaml`; o teste (a) em `daemon/src/api`, mais o teste de deriva do manifesto). Os limites [N] do P16 ficam como pendências. Registro na N346.
 
 ### P16c. O hash do manifesto de cada plugin na prévia (critério 1b)
 
