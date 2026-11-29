@@ -6,6 +6,7 @@ import {
   AdapterUnavailable,
   conventionsToJson,
   InvalidInput,
+  type JsonObject,
   parseConventions,
   type ProjectConventions,
   type Registries,
@@ -21,6 +22,12 @@ import type { ConventionsMode } from '../config.js';
 import { createSoftwareProject, type CreatedProject } from '../project/create.js';
 import { detectConventions } from '../project/detect.js';
 import { initProjectFolder, type InitOutcome, type InitSettings } from '../project/init.js';
+import {
+  SOFTWARE_PROFILE_ENTRY,
+  SOFTWARE_PROFILE_ID,
+  type ProfileEntry,
+  type ProfileLookup,
+} from '../project/profiles.js';
 
 export interface ScenarioServiceOptions {
   readonly store: Pick<Store, 'events' | 'scenarioRepos' | 'scenarios'>;
@@ -38,6 +45,11 @@ export interface ScenarioServiceOptions {
    * a repository. Default `ask` and `chore: initial commit`.
    */
   readonly initSettings?: () => InitSettings;
+  /**
+   * Where a project profile is found by its name (Phase 11c, P8): the registry of the profiles the
+   * bundles bring. Default: only the official `software` profile.
+   */
+  readonly profiles?: ProfileLookup;
 }
 
 export interface CreateScenarioInput {
@@ -63,6 +75,18 @@ export interface CreateScenarioInput {
    * notice, when `repo` already is a repository; with `newProject` it is `InvalidInput`.
    */
   readonly init?: FolderInitChoice;
+  /**
+   * [proposta] (P8) The project profile a new project is born with (`software`, or `<bundle>/<id>`).
+   * Default `projects.init.profile`. Ignored when the project is not new (an import), and an
+   * unknown profile is `InvalidInput`.
+   */
+  readonly profile?: string;
+  /**
+   * [proposta] (P8) The keys of the configuration this scenario overrides, as its `configOverride`
+   * (flat dotted keys). Written when the scenario is created; a scenario that already existed
+   * keeps its own. The caller (the template service) has checked the keys.
+   */
+  readonly configOverride?: JsonObject;
 }
 
 export interface CreatedScenario {
@@ -116,6 +140,7 @@ export class ScenarioService {
   readonly #options: ScenarioServiceOptions;
   readonly #conventionsMode: () => ConventionsMode;
   readonly #initSettings: () => InitSettings;
+  readonly #profiles: ProfileLookup;
 
   constructor(options: ScenarioServiceOptions) {
     this.#options = options;
@@ -123,6 +148,22 @@ export class ScenarioService {
     this.#initSettings =
       options.initSettings ??
       (() => ({ mode: 'ask', emptyMode: 'ask', message: 'chore: initial commit' }));
+    this.#profiles =
+      options.profiles ??
+      ((name) =>
+        Promise.resolve(name === SOFTWARE_PROFILE_ID ? SOFTWARE_PROFILE_ENTRY : undefined));
+  }
+
+  /** The profile a new project is made with: the one asked for, else `projects.init.profile`. */
+  async #profileOf(named: string | undefined): Promise<ProfileEntry> {
+    const name = named ?? this.#initSettings().profile ?? SOFTWARE_PROFILE_ID;
+    const entry = await this.#profiles(name);
+    if (entry === undefined) {
+      throw new InvalidInput(
+        `There is no project profile "${name}" (the official one is ${SOFTWARE_PROFILE_ID}; a bundle brings others as <bundle>/<id>)`,
+      );
+    }
+    return entry;
   }
 
   async create(input: CreateScenarioInput): Promise<CreatedScenario> {
@@ -157,10 +198,11 @@ export class ScenarioService {
     const id = projectScenarioId(path);
     const existing = await store.scenarios.get(id);
     // A new project is born with the structure of the profile; its conventions are the profile's.
-    const makeSoftware = (): Promise<CreatedProject> =>
+    const makeSoftware = async (): Promise<CreatedProject> =>
       createSoftwareProject({
         vcs,
         folder: path,
+        profile: await this.#profileOf(input.profile),
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.base === undefined ? {} : { branch: input.base }),
       });
@@ -208,9 +250,12 @@ export class ScenarioService {
         flowId: flow,
         name: input.name ?? basename(path),
         folder: path,
-        profile: 'software',
+        profile: born?.profile ?? SOFTWARE_PROFILE_ID,
         baseBranch: base,
         ...(stored === undefined ? {} : { conventions: stored }),
+        ...(input.configOverride === undefined
+          ? {}
+          : { configOverride: { ...input.configOverride } }),
       });
     } else if (stored !== undefined && parseConventions(scenario.conventions) === undefined) {
       // Reopened without conventions (before P7, or a shape this version does not know).
@@ -297,6 +342,9 @@ export class ScenarioService {
       folder,
       profile: null,
       baseBranch: branch,
+      ...(input.configOverride === undefined
+        ? {}
+        : { configOverride: { ...input.configOverride } }),
     });
     await this.#announce(scenario, type);
     return { scenario, created: true };

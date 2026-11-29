@@ -41,6 +41,44 @@ export interface ScenarioTypeChoice {
 }
 
 /**
+ * A scenario template the prompt can choose (P8 of Phase 11c): what `GET /v1/scenario-templates`
+ * says about it, reduced to what the row shows.
+ */
+export interface ScenarioTemplateChoice {
+  /** `<bundle>/<id>`: what `openScenario.template` takes. */
+  readonly name: string;
+  readonly title: string;
+  /** The official type the template is over. */
+  readonly base: string;
+  /** Whether the daemon can open that type yet. */
+  readonly creatable: boolean;
+}
+
+/** The templates the prompt offers for `type`: the ones over it that the daemon can open. */
+export function templatesFor(
+  templates: readonly ScenarioTemplateChoice[],
+  type: string,
+): readonly ScenarioTemplateChoice[] {
+  return templates.filter((template) => template.base === type && template.creatable);
+}
+
+/**
+ * The next template for `type` after `current` (`undefined`: none), going around through "none"
+ * [proposta]: the person always can go back to the plain scenario.
+ */
+export function stepTemplate(
+  templates: readonly ScenarioTemplateChoice[],
+  type: string,
+  current: string | undefined,
+): string | undefined {
+  const names = templatesFor(templates, type).map((template) => template.name);
+  if (names.length === 0) return undefined;
+  if (current === undefined) return names[0];
+  const at = names.indexOf(current);
+  return at < 0 || at === names.length - 1 ? undefined : names[at + 1];
+}
+
+/**
  * The types when the daemon does not say them (a daemon older than `GET /v1/scenario-types`): the
  * three official ones, with the task off, as the daemon of N329 creates them.
  */
@@ -61,8 +99,10 @@ export type NewScenarioRequest =
       readonly repo: string;
       readonly init?: FolderInitChoice;
       readonly newProject?: true;
+      /** The template the scenario is made from (`<bundle>/<id>`), when one was chosen. */
+      readonly template?: string;
     }
-  | { readonly type: 'chat'; readonly name?: string };
+  | { readonly type: 'chat'; readonly name?: string; readonly template?: string };
 
 /** Whether the TUI knows how to ask for a type: the daemon may list a type the TUI has no field for. */
 function askable(id: string): id is NewProjectTypeMode {
@@ -99,13 +139,17 @@ export function newScenarioRequest(
   text: string,
   cwd: string,
   home: string = homedir(),
+  template?: string,
 ): NewScenarioRequest | { readonly missing: string } {
+  const chosen = template === undefined ? {} : { template };
   if (type === 'chat') {
     const name = text.trim();
-    return name === '' ? { type: 'chat' } : { type: 'chat', name };
+    return name === '' ? { type: 'chat', ...chosen } : { type: 'chat', name, ...chosen };
   }
   const repo = resolveRepo(text, cwd, home);
-  return repo === '' ? { missing: 'layout.newProject.noRepo' } : { type: 'project', repo };
+  return repo === ''
+    ? { missing: 'layout.newProject.noRepo' }
+    : { type: 'project', repo, ...chosen };
 }
 
 /** The root of the Git repository `folder` is in, or `folder` itself when it is in none. */
@@ -177,6 +221,11 @@ export interface NewProjectPromptProps {
   readonly cwd: string;
   /** Reads the types from the daemon; without it, or when it fails, the prompt shows the fallback. */
   readonly types?: () => Promise<readonly ScenarioTypeChoice[]>;
+  /**
+   * Reads the scenario templates of the bundles from the daemon (P8 of Phase 11c). Without it, or
+   * when it fails (a daemon without the route), the prompt has no template row.
+   */
+  readonly templates?: () => Promise<readonly ScenarioTemplateChoice[]>;
   /** Opens the scenario; throws what went wrong. */
   readonly open: (request: NewScenarioRequest) => Promise<void>;
   /**
@@ -217,6 +266,9 @@ interface Latest {
   readonly type: NewProjectTypeMode;
   readonly texts: Record<NewProjectTypeMode, string>;
   readonly types: readonly ScenarioTypeChoice[];
+  readonly templates: readonly ScenarioTemplateChoice[];
+  /** The template chosen (`<bundle>/<id>`), or `undefined`: the plain scenario. */
+  readonly template: string | undefined;
   readonly moved: boolean;
   readonly mode: 'browser' | 'field';
   readonly question: InitQuestionState | undefined;
@@ -249,11 +301,22 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
   );
   // N332: the question of what to do with a folder that is not a repository (`undefined`: none).
   const [question, setQuestion] = useState<InitQuestionState | undefined>(undefined);
-  const latest = useRef<Latest>({ type, texts, types, moved: false, mode, question: undefined });
+  const [templates, setTemplates] = useState<readonly ScenarioTemplateChoice[]>([]);
+  const [template, setTemplate] = useState<string | undefined>(undefined);
+  const latest = useRef<Latest>({
+    type,
+    texts,
+    types,
+    templates,
+    template,
+    moved: false,
+    mode,
+    question: undefined,
+  });
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
-  const { capture, types: readTypes, initialType } = props;
+  const { capture, types: readTypes, templates: readTemplates, initialType } = props;
   useEffect(() => {
     capture.current = true;
     mounted.current = true;
@@ -278,6 +341,19 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
     );
   }, [readTypes, initialType]);
 
+  useEffect(() => {
+    if (readTemplates === undefined) return;
+    readTemplates().then(
+      (read) => {
+        if (!mounted.current) return;
+        latest.current = { ...latest.current, templates: read };
+        setTemplates(read);
+      },
+      // A daemon without the route: the prompt has no template row.
+      () => undefined,
+    );
+  }, [readTemplates]);
+
   const diskFs = useMemo(() => props.fs ?? nodeFolderFs(), [props.fs]);
   const picker = useFolderPicker({
     fs: diskFs,
@@ -296,6 +372,7 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
       chosen ?? now.texts[now.type],
       props.cwd,
       diskFs.home,
+      now.template,
     );
     if ('missing' in request) {
       setError(t(request.missing));
@@ -450,8 +527,18 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
     }
     if (event.combo === 'Tab' || event.combo === 'Shift+Tab') {
       const next = stepType(now.types, now.type, event.combo === 'Tab' ? 1 : -1);
-      latest.current = { ...now, type: next, moved: true };
+      // A template is over one type: going to another type goes back to the plain scenario.
+      latest.current = { ...now, type: next, moved: true, template: undefined };
       setType(next);
+      setTemplate(undefined);
+      if (error !== undefined) setError(undefined);
+      return;
+    }
+    if (event.combo === 'Ctrl+T') {
+      // [proposta] Ctrl+T goes through the templates of the type, and back to none.
+      const next = stepTemplate(now.templates, now.type, now.template);
+      latest.current = { ...now, template: next };
+      setTemplate(next);
       if (error !== undefined) setError(undefined);
       return;
     }
@@ -484,11 +571,15 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
 
   const palette = useTheme();
   const browsing = browser && type === 'project' && mode === 'browser' && question === undefined;
+  const offered = templatesFor(templates, type);
+  const chosenTemplate = offered.find((item) => item.name === template);
+  // The row of the template is one more line, only when the type has templates.
+  const extra = question === undefined && offered.length > 0 ? 1 : 0;
   const rect = overlayRect(
     props.screen,
     browsing
-      ? { width: BROWSER_WIDTH, height: BROWSER_HEIGHT }
-      : { width: 72, height: question === undefined ? 11 : QUESTION_HEIGHT },
+      ? { width: BROWSER_WIDTH, height: BROWSER_HEIGHT + extra }
+      : { width: 72, height: (question === undefined ? 11 : QUESTION_HEIGHT) + extra },
   );
   const inner = Math.max(1, rect.width - 4);
   const value = texts[type];
@@ -557,6 +648,17 @@ export function NewProjectPrompt(props: NewProjectPromptProps): ReactNode {
                 ? ' '
                 : off.map((choice) => typeOff(choice.id, t as never)).join(' · ')}
             </Text>
+            {offered.length > 0 && (
+              <Text wrap="truncate">
+                <Text dimColor>{t('layout.newProject.template.label')} </Text>
+                {chosenTemplate === undefined ? (
+                  <Text dimColor>{t('layout.newProject.template.none')}</Text>
+                ) : (
+                  <Text color={TOKEN.accent}>{chosenTemplate.title}</Text>
+                )}
+                <Text dimColor>{`  (${t('layout.newProject.template.hint')})`}</Text>
+              </Text>
+            )}
             {browsing ? (
               <>
                 <FolderPicker

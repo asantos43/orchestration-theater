@@ -12,7 +12,10 @@ import {
   openFailure,
   resolveRepo,
   startType,
+  stepTemplate,
   stepType,
+  templatesFor,
+  type ScenarioTemplateChoice,
 } from './new-project.js';
 
 const made: string[] = [];
@@ -142,6 +145,46 @@ describe('newScenarioRequest (N329)', () => {
     expect(newScenarioRequest('chat', '  ideias  ', '/work')).toEqual({
       type: 'chat',
       name: 'ideias',
+    });
+  });
+});
+
+const TEMPLATES: readonly ScenarioTemplateChoice[] = [
+  { name: 'kit/a', title: 'A', base: 'project', creatable: true },
+  { name: 'kit/b', title: 'B', base: 'project', creatable: true },
+  { name: 'kit/c', title: 'C', base: 'chat', creatable: true },
+  { name: 'kit/t', title: 'T', base: 'task', creatable: false },
+];
+
+describe('the scenario templates of the prompt (P8 of Phase 11c)', () => {
+  it('offers the templates over the type that the daemon can open', () => {
+    expect(templatesFor(TEMPLATES, 'project').map((item) => item.name)).toEqual(['kit/a', 'kit/b']);
+    expect(templatesFor(TEMPLATES, 'chat').map((item) => item.name)).toEqual(['kit/c']);
+    expect(templatesFor(TEMPLATES, 'task')).toEqual([]);
+  });
+
+  it('steps through them and back to none', () => {
+    expect(stepTemplate(TEMPLATES, 'project', undefined)).toBe('kit/a');
+    expect(stepTemplate(TEMPLATES, 'project', 'kit/a')).toBe('kit/b');
+    expect(stepTemplate(TEMPLATES, 'project', 'kit/b')).toBeUndefined();
+    expect(stepTemplate(TEMPLATES, 'project', 'kit/c')).toBeUndefined();
+    expect(stepTemplate(TEMPLATES, 'task', undefined)).toBeUndefined();
+  });
+
+  it('puts the chosen template in the request', () => {
+    expect(newScenarioRequest('project', '/work/app', '/x', '/home/x', 'kit/a')).toEqual({
+      type: 'project',
+      repo: resolve('/work/app'),
+      template: 'kit/a',
+    });
+    expect(newScenarioRequest('chat', '', '/work', '/home/x', 'kit/c')).toEqual({
+      type: 'chat',
+      template: 'kit/c',
+    });
+    expect(newScenarioRequest('chat', ' n ', '/work', '/home/x', 'kit/c')).toEqual({
+      type: 'chat',
+      name: 'n',
+      template: 'kit/c',
     });
   });
 });

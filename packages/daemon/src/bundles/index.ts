@@ -10,6 +10,7 @@ export * from './registry.js';
 export * from './sections.js';
 export * from './sections/plugins.js';
 export * from './sections/prompts.js';
+export * from './sections/scenarios.js';
 export * from './sections/workflows.js';
 export * from './source.js';
 export * from './sshsig.js';

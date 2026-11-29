@@ -96,6 +96,24 @@ export const OpenScenarioBodySchema = z.strictObject({
    * with `newProject` it is `invalid_input`.
    */
   init: FolderInitChoiceSchema.optional(),
+  /**
+   * [proposta] (Phase 11c, P8) The project profile a new project is born with (`newProject`, or an
+   * empty folder with `projects.init.empty_mode: software`): `software`, or `<bundle>/<id>` for a
+   * profile a bundle brought. Default `projects.init.profile`. Ignored when the project is not new;
+   * an unknown profile is `invalid_input`.
+   */
+  profile: z.string().min(1).max(160).optional(),
+  /**
+   * [proposta] (P8) Opens the scenario from a template of a bundle (`<bundle>/<id>`, see
+   * `listScenarioTemplates`): the template says the type, the workflow bound to the scenario, the
+   * roles, the delivery and the default overrides, and `fields` are the values of what it asks the
+   * user. `type` may be left out; if it is given it must be the template's. An unknown or disabled
+   * template, a missing required field and a role the registry does not know (with
+   * `scenarios.templates.roles: strict`) are `invalid_input`. Reopening a scenario that exists
+   * applies nothing and writes no event.
+   */
+  template: z.string().min(1).max(160).optional(),
+  fields: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), z.string().max(1024)).optional(),
 });
 export type OpenScenarioBody = z.input<typeof OpenScenarioBodySchema>;
 
@@ -142,9 +160,54 @@ export const listScenarioTypes = defineRoute({
   response: ApiScenarioTypeListSchema,
 });
 
+/**
+ * A scenario template of an installed bundle, as an interface shows it (Phase 11c, P8). [proposta]
+ * Only what is needed to choose it and to ask for its fields; the override and the text of the
+ * profile stay on the daemon. `creatable` is whether the daemon can open its base type yet.
+ */
+export const ApiScenarioTemplateFieldSchema = z.strictObject({
+  id: z.string().min(1).max(32),
+  label: z.string().min(1).max(120),
+  required: z.boolean(),
+  default: z.string().max(1024).nullable(),
+  into: z.enum(['name', 'repo', 'base', 'config']),
+});
+export type ApiScenarioTemplateField = z.infer<typeof ApiScenarioTemplateFieldSchema>;
+
+export const ApiScenarioTemplateSchema = z.strictObject({
+  /** `<bundle>/<id>`: what `openScenario.template` takes. */
+  name: z.string().min(1).max(160),
+  bundleId: z.string().min(1).max(160),
+  title: z.string().min(1).max(120),
+  description: z.string().max(1000).nullable(),
+  base: z.string().min(1).max(64),
+  workflow: z.string().min(1).max(64).nullable(),
+  roles: z.array(z.string().min(1).max(160)),
+  delivery: z.string().min(1).max(32).nullable(),
+  profile: z.string().min(1).max(160).nullable(),
+  fields: z.array(ApiScenarioTemplateFieldSchema),
+  creatable: z.boolean(),
+});
+export type ApiScenarioTemplate = z.infer<typeof ApiScenarioTemplateSchema>;
+
+export const ApiScenarioTemplateListSchema = z.strictObject({
+  items: z.array(ApiScenarioTemplateSchema),
+});
+export type ApiScenarioTemplateList = z.infer<typeof ApiScenarioTemplateListSchema>;
+
+export const listScenarioTemplates = defineRoute({
+  id: 'listScenarioTemplates',
+  method: 'GET',
+  path: '/v1/scenario-templates',
+  summary:
+    'The scenario templates the installed and enabled bundles brought, with the fields each asks for',
+  response: ApiScenarioTemplateListSchema,
+});
+
 export const SCENARIO_ROUTES = defineRoutes(
   listScenarios,
   getScenario,
   openScenario,
   listScenarioTypes,
+  listScenarioTemplates,
 );

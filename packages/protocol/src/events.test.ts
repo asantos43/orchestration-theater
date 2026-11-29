@@ -222,6 +222,7 @@ describe('daemon event registry', () => {
       'workflow.poll.failed',
       'role.registered',
       'role.rejected',
+      'scenario.template.applied',
       'prompt.layer_applied',
       'prompt.fallback',
     ]);

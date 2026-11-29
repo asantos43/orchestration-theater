@@ -246,6 +246,7 @@ import {
 } from './plugin-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
 import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
+import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
 import {
@@ -1312,6 +1313,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'role.rejected',
     schemaVersion: 1,
     payload: RoleRejectedPayloadSchema,
+  }),
+  // A scenario made from a template of a bundle (plan of Phase 11c, P8).
+  defineEventType({
+    type: 'scenario.template.applied',
+    schemaVersion: 1,
+    payload: ScenarioTemplateAppliedPayloadSchema,
   }),
   // The layered prompts (plan of Phase 11c, P4).
   defineEventType({
