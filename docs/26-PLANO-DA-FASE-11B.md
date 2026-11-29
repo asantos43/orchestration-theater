@@ -197,8 +197,8 @@ Todas **[proposta]**, salvo as que o docs/24 (§12) ou as decisões já fixaram.
 | `workflows.builtin.on_change` | `replace`, `keep` | P10e | dono, 2026-11-28 (nome e modos também, na mesma data) |
 | `workflows.runtime.agent.timeout` | `30m` | P10f-a | N337 (nome e padrão: dono, 2026-11-28) |
 | `workflows.runtime.agent.on_invalid_output` | `retry_once`, `fail` | P10f-a | N337 (nome e modos: dono, 2026-11-28) |
-| `workflows.codehost.pr_branch_max_attempts` | `3` (inteiro de 1 a 20) | P10f-b | dono, 2026-11-28 (nome e padrão [proposta]) |
-| `workflows.codehost.held_summary` | `stat`, `none` | P10f-b | dono, 2026-11-28 (nome e modos [proposta]) |
+| `workflows.codehost.pr_branch_max_attempts` | `3` (inteiro de 1 a 20) | P10f-b | dono, 2026-11-28 (nome e padrão também, na mesma data) |
+| `workflows.codehost.held_summary` | `stat`, `none` | P10f-b | dono, 2026-11-28 (nome e modos também, na mesma data) |
 
 A chave `flows.<id>` (N243) continua aceita. O P3 a traduz para parâmetros da definição `play`, com o mesmo efeito, e o `ot config` mostra a forma nova.
 
@@ -809,6 +809,8 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   6. o `LocalCodeHost` sem `pushRefTo` (`push_unsupported`), em vez de simular o push a outra branch com `git`;
   7. a aprovação única antes do `push_play`, cobrindo o `comment` seguinte (o `reply`), como já era nos outros workflows;
   8. no `deny_all` da simulação, o efeito `play` do trabalho segue anotado (é local, e não uma escrita pública).
+  9. (acrescentada na revisão do orquestrador) a recusa `pr_head_elsewhere` quando a branch de mesmo nome no remoto não está na cabeça do PR (um PR de fork), e o teto contado por cenário.
+- **Decisões do dono, 2026-11-28** [V]: as escolhas [proposta] acima (de 1 a 9) foram aceitas ("Todas acima" nas três perguntas: nomes, segurança do push à branch do PR e comportamento), por múltipla escolha, igual à recomendação. O P10f-b não tem N próprio no docs/13.
 
 ### P12. Workflows prontos (N293)
 
