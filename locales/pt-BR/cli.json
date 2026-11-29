@@ -719,7 +719,11 @@
     "changed": "O cofre dos segredos agora é {{mode}} (era {{before}}), em {{path}}. Os segredos gravados antes ficam no cofre em que foram gravados.",
     "restartHint": "Um daemon em execução usa o novo cofre quando reiniciar."
   },
+  "version": {
+    "withEdition": "{{name}} (OTheater {{version}})"
+  },
   "help": {
+    "edition": "{{name}}: uma edição do OTheater.",
     "about": "OTheater: orquestração multiagente e multiconta que usa os clientes oficiais (Claude Code, Codex, OpenCode) como Executores.",
     "mainUsage": "ot <comando> [ação] [opções]",
     "section": {

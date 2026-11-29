@@ -3,6 +3,7 @@ import { render, type Instance } from 'ink';
 import type { Resource } from 'i18next';
 import type { ReactNode } from 'react';
 import { App } from './app.js';
+import type { TuiEdition } from './edition.js';
 import type { DaemonConnector } from './daemon-connection.js';
 import type { InkPatchOutcome } from './ink-patch.js';
 import type { HistoryStore } from './input/index.js';
@@ -30,6 +31,8 @@ export interface RunTuiOptions {
   readonly stderr: NodeJS.WriteStream;
   readonly connector: DaemonConnector;
   readonly settings: UiSettings;
+  /** The edition in use (P12): its name in the title and its brand in the header. */
+  readonly edition?: TuiEdition | undefined;
   readonly patch?: InkPatchOutcome | undefined;
   /** The history of the text box (P12). */
   readonly history?: HistoryStore | undefined;
@@ -75,6 +78,7 @@ export async function startTuiApp(options: RunTuiOptions): Promise<RunningTui> {
       i18n={i18n}
       locale={locale}
       settings={settings}
+      edition={options.edition}
       patch={options.patch}
       history={options.history}
       flush={flush}

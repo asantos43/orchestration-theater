@@ -70,6 +70,7 @@ import {
   type ProductionClientsOptions,
 } from './compose.js';
 import { CLIENT_IDS, type DaemonConfig } from './config.js';
+import { preinstallEdition } from './edition-preinstall.js';
 import { ConfigLayerAnnouncer, loadLayeredConfig, type AssembledConfig } from './config-layers.js';
 import { createConfigReloader } from './config-reload.js';
 import { Execution } from './execution/service.js';
@@ -1126,6 +1127,18 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   registerCustomRoles(roleDeps, config.roles);
   await workflows?.restoreBundleRoles();
   checkRolesInConfig(roleDeps, config.roles);
+  // Phase 11c, P12 (D5): the bundles of the edition are installed, disabled, at the first start with
+  // that edition (`edition.preinstalled.enable`); the user turns them on.
+  if (assembledConfig !== undefined) {
+    await preinstallEdition({
+      load: assembledConfig.editionLoad,
+      mode: config.edition.preinstalled.enable,
+      dataDir: paths.dataDir,
+      installer: workflows?.bundles,
+      events: store.events,
+      logger,
+    });
+  }
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a
   // binding names them, and nothing runs before the Producer binds one. P10b: the built-in `play`
   // goes in too when it is absent (it only becomes active when the workflow has no active version).

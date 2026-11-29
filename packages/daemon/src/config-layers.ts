@@ -12,6 +12,14 @@ import {
   type ConfigLayerName,
   type PresetApplyMode,
 } from './config-layers-keys.js';
+import {
+  editionFragment,
+  editionName,
+  loadEdition,
+  NO_EDITION,
+  type EditionLoad,
+} from './edition.js';
+import type { Env } from './paths.js';
 import type { Logger } from './logger.js';
 import { writeSituation } from './situations.js';
 
@@ -19,7 +27,7 @@ import { writeSituation } from './situations.js';
  * The layered configuration (plan of Phase 11c, P11). The effective configuration comes, in the
  * order of `config.layers` (default `[defaults, edition, bundle, user]`), from
  * - `defaults`: the defaults of `DaemonConfigSchema` (always the base);
- * - `edition`: the fragment of the edition (`edition.yaml`, P12; empty until it exists);
+ * - `edition`: the fragment of the edition (`edition.yaml`, P12; empty when there is none);
  * - `bundle`: the presets of the enabled bundles (`bundles/sections/presets.ts`), the ones
  *   `bundles.presets.apply` lets in;
  * - `user`: the `config.yaml`, the only file the user edits.
@@ -146,6 +154,8 @@ export interface AssembledConfig {
   readonly origins: ReadonlyMap<string, ValueOrigin>;
   readonly presets: readonly PresetState[];
   readonly edition: EditionState;
+  /** What was found of the `edition.yaml` (P12): the edition in use, an invalid file, or nothing. */
+  readonly editionLoad: EditionLoad;
   readonly shadowed: readonly ShadowedValue[];
 }
 
@@ -153,8 +163,10 @@ export interface AssembledConfig {
 export interface ConfigLayersInput {
   /** The `config.yaml` as parsed (`{}` for a missing or empty file). */
   readonly user: PlainObject;
-  /** The fragment of the edition (`{}` until `edition.yaml` exists, P12). */
+  /** The fragment of the edition (`{}` when there is none). */
   readonly edition?: PlainObject | undefined;
+  /** What the loader found of the `edition.yaml` (P12); the fragment above is taken from it. */
+  readonly editionLoad?: EditionLoad | undefined;
   /** What the `presets` section of the bundles saved. */
   readonly bundles?: Readonly<Record<string, StoredBundlePresets>> | undefined;
 }
@@ -345,6 +357,7 @@ export function assembleConfig(input: ConfigLayersInput): AssembledConfig {
     origins,
     presets: states,
     edition: editionState,
+    editionLoad: input.editionLoad ?? NO_EDITION,
     shadowed,
   };
 }
@@ -403,8 +416,15 @@ export interface LoadLayeredConfigOptions {
   readonly configPath: string;
   /** The data directory (`bundle-presets.json` is in it). */
   readonly dataDir: string;
-  /** The fragment of the edition; `{}` when there is none (P12 gives it). */
+  /**
+   * The fragment of the edition, when the caller gives it (the tests); by default it is the one of
+   * the `edition.yaml` that {@link loadEdition} finds (P12).
+   */
   readonly edition?: (() => Promise<PlainObject> | PlainObject) | undefined;
+  /** The environment the edition is looked for in (`OT_EDITION_FILE`). Default: `process.env`. */
+  readonly env?: Env | undefined;
+  /** The folder of the executable, where an `edition.yaml` may sit. Default: see `loadEdition`. */
+  readonly execDir?: string | undefined;
 }
 
 /**
@@ -425,11 +445,20 @@ export async function loadLayeredConfig(
     }
     text = '';
   }
-  parseConfig(text, options.configPath);
+  const own = parseConfig(text, options.configPath);
   const user = parseUserDocument(text, options.configPath);
   const bundles = await new PresetStore(presetStorePath(options.dataDir)).read();
-  const edition = (await options.edition?.()) ?? {};
-  return assembleConfig({ user, edition, bundles });
+  if (options.edition !== undefined) {
+    return assembleConfig({ user, edition: await options.edition(), bundles });
+  }
+  // `edition.file` is read from the user's document alone: the edition cannot move itself.
+  const editionLoad = await loadEdition({
+    setting: own.edition.file,
+    dataDir: options.dataDir,
+    env: options.env ?? process.env,
+    execDir: options.execDir,
+  });
+  return assembleConfig({ user, edition: editionFragment(editionLoad), editionLoad, bundles });
 }
 
 /** The leaves of the effective configuration (redacted), each with its origin, sorted by path. */
@@ -517,13 +546,58 @@ export class ConfigLayerAnnouncer {
         detail: assembled.edition.detail ?? 'the edition does not fit the configuration',
       });
     }
+    await this.#announceEdition(assembled, fresh, write);
     for (const value of assembled.shadowed) {
       if (!fresh(`shadowed|${value.path}|${value.source}|${value.coveredSource}`)) continue;
       await write('config.layer.shadowed', { ...value });
     }
     this.#told = now;
   }
+
+  /** `edition.loaded` once for each edition read, `edition.invalid` once for each fault of the file. */
+  async #announceEdition(
+    assembled: AssembledConfig,
+    fresh: (key: string) => boolean,
+    write: <T extends LayerEventType>(type: T, payload: DaemonEventPayloads[T]) => Promise<void>,
+  ): Promise<void> {
+    const load = assembled.editionLoad;
+    if (load.status === 'loaded') {
+      const { edition, source } = load;
+      const state = assembled.edition.status;
+      if (!fresh(`edition|${edition.id}|${source}|${state}|${String(edition.bundles.length)}`)) {
+        return;
+      }
+      this.#logger.info(
+        { edition: edition.id, source, config: state },
+        'edition: loaded the edition.yaml',
+      );
+      await write('edition.loaded', {
+        id: edition.id,
+        name: editionName(edition.name, 'en'),
+        shortName: edition.shortName,
+        source,
+        bundles: edition.bundles.length,
+        config: state,
+      });
+    } else if (load.status === 'invalid') {
+      if (!fresh(`edition-invalid|${load.source}|${load.reason}|${load.detail}`)) return;
+      this.#logger.warn(
+        { source: load.source, reason: load.reason },
+        `edition: the edition.yaml is ignored: ${load.detail}`,
+      );
+      await write('edition.invalid', {
+        source: load.source,
+        reason: load.reason,
+        detail: load.detail,
+      });
+    }
+  }
 }
 
 /** The events the announcer writes (a slice of the catalog). */
-type LayerEventType = 'config.preset.applied' | 'config.layer.shadowed' | 'config.layer.rejected';
+type LayerEventType =
+  | 'config.preset.applied'
+  | 'config.layer.shadowed'
+  | 'config.layer.rejected'
+  | 'edition.loaded'
+  | 'edition.invalid';

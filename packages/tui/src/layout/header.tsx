@@ -3,6 +3,7 @@ import { Box } from 'ink';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDensity } from './density-context.js';
+import { useEdition } from './edition-context.js';
 import { useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import type { Link } from './data.js';
@@ -47,15 +48,18 @@ export function Header(props: HeaderProps): ReactNode {
         : `${props.scenarioName} › ${props.play}`;
   const palette = useTheme();
   const { pad } = useDensity();
+  // The brand of the edition (P12): its short name and its primary colour, when it has them.
+  const edition = useEdition();
+  const brand = edition === undefined ? BRAND : ` ◆ ${edition.shortName}`;
   const daemon = t('layout.header.daemon', { address: props.address });
   // The margin is taken from both ends: `pad` before the brand and `pad` more after the daemon.
-  const room = Math.max(0, width - daemon.length - 6 - 4 - 2 * pad);
+  const room = Math.max(0, width - daemon.length - brand.length - 1 - 4 - 2 * pad);
   return (
     <Box width={width} height={1} backgroundColor={palette.resolve(TOKEN.header)}>
       <Text color={TOKEN.headerText} wrap="truncate">
-        <Text color={TOKEN.headerKey} bold>
+        <Text color={edition?.colors.primary ?? TOKEN.headerKey} bold>
           {' '.repeat(pad)}
-          {BRAND}
+          {brand}
         </Text>
         {' │ '}
         {clip(where, Math.max(8, Math.floor(room / 2)))}

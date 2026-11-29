@@ -271,6 +271,12 @@ import {
   ConfigLayerShadowedPayloadSchema,
   ConfigPresetAppliedPayloadSchema,
 } from './config-layer-events.js';
+import {
+  EditionInvalidPayloadSchema,
+  EditionLoadedPayloadSchema,
+  EditionPreinstalledPayloadSchema,
+  EditionPreinstallFailedPayloadSchema,
+} from './edition-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1399,6 +1405,27 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: PromptFallbackPayloadSchema,
   }),
+  // The edition of a distribution, in data (plan of Phase 11c, P12).
+  defineEventType({
+    type: 'edition.loaded',
+    schemaVersion: 1,
+    payload: EditionLoadedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'edition.invalid',
+    schemaVersion: 1,
+    payload: EditionInvalidPayloadSchema,
+  }),
+  defineEventType({
+    type: 'edition.preinstalled',
+    schemaVersion: 1,
+    payload: EditionPreinstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'edition.preinstall_failed',
+    schemaVersion: 1,
+    payload: EditionPreinstallFailedPayloadSchema,
+  }),
   // The documents of a bundle (plan of Phase 11c, P10).
   defineEventType({
     type: 'bundle.docs.read',
@@ -1642,6 +1669,10 @@ export type ConfigPresetAppliedPayload = DaemonEventPayloads['config.preset.appl
 export type ConfigLayerShadowedPayload = DaemonEventPayloads['config.layer.shadowed'];
 export type ConfigLayerRejectedPayload = DaemonEventPayloads['config.layer.rejected'];
 export type ConfigLayerRemountFailedPayload = DaemonEventPayloads['config.layer.remount_failed'];
+export type EditionLoadedPayload = DaemonEventPayloads['edition.loaded'];
+export type EditionInvalidPayload = DaemonEventPayloads['edition.invalid'];
+export type EditionPreinstalledPayload = DaemonEventPayloads['edition.preinstalled'];
+export type EditionPreinstallFailedPayload = DaemonEventPayloads['edition.preinstall_failed'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];
