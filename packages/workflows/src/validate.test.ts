@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { compareVersions, type WorkflowDefinition } from './definition.js';
-import { BUILTIN_STEP_TYPES } from './step-types.js';
+import { BUILTIN_STEP_TYPES, effectsOfStep } from './step-types.js';
 import {
   engineInRange,
   formatPath,
@@ -482,6 +482,22 @@ describe('validateWorkflow: the details', () => {
     expect(outcome({ mode: 'pr' })).toEqual({
       object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } },
     });
+  });
+
+  it('declares the effects of the delivery by its mode (P16b)', () => {
+    const type = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'deliver');
+    expect(type).toBeDefined();
+    if (type === undefined) return;
+    // A call of a tool of a plugin: no workspace and no code host.
+    expect(effectsOfStep(type, { mode: 'applied_change', plugin: 'p', tool: 't' })).toEqual([
+      'tool',
+    ]);
+    expect(effectsOfStep(type, { mode: 'pr' })).toEqual(['workspace', 'write_code_host']);
+    expect(effectsOfStep(type, {})).toEqual(['workspace', 'write_code_host']);
+    expect(effectsOfStep(type, undefined)).toEqual(['workspace', 'write_code_host']);
+    // A step type with no `effectsFor` keeps its fixed effects.
+    const agent = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'agent');
+    expect(agent && effectsOfStep(agent, { role: 'actor' })).toEqual(['agent']);
   });
 
   it('takes the step types and the engine version by option', () => {

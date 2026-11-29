@@ -4,6 +4,7 @@ import type { SimulatedEffect, WorkflowSimulateMode } from '@otheater/protocol';
 import {
   BUILTIN_STEP_TYPES,
   chooseEdge,
+  effectsOfStep,
   isEnumType,
   isListType,
   isObjectType,
@@ -212,7 +213,7 @@ function walk(
       step: node.step,
       role: node.role,
       output,
-      effects: spec?.effects ?? [],
+      effects: spec === undefined ? [] : effectsOfStep(spec, node.params),
     };
     if (fails.has(at)) {
       path.push({ ...common, via: 'step_failed', to: 'failed' });

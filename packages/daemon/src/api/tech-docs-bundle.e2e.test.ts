@@ -127,6 +127,12 @@ describeWithLauncher('the tech-docs example bundle in a daemon (P16 of Phase 11c
       expect(validated.json.permissions.effects).toEqual(
         expect.arrayContaining(['plugin_external_write', 'plugin_secrets', 'plugin_server_stdio']),
       );
+      // The delivery applied_change calls a tool of a plugin: it asks for the effect `tool`, and for
+      // no workspace and no code host (P16b).
+      expect(validated.json.permissions.effects).toEqual(expect.arrayContaining(['agent', 'tool']));
+      expect(validated.json.permissions.effects).not.toContain('workspace');
+      expect(validated.json.permissions.effects).not.toContain('write_code_host');
+      expect(validated.json.permissions.publicWrites).toEqual([]);
     });
   });
 

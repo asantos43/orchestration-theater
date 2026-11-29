@@ -55,6 +55,12 @@ export interface StepTypeSpec {
   /** `null`: the step uses no role. */
   readonly role: StepRoleSpec | null;
   readonly effects: readonly StepEffect[];
+  /**
+   * The effects of a node with these params, when they depend on them (the `deliver` step, whose
+   * `applied_change` mode calls a tool of a plugin instead of writing code); absent,
+   * {@link StepTypeSpec.effects}.
+   */
+  readonly effectsFor?: (params: Readonly<Record<string, unknown>>) => readonly StepEffect[];
   /** A run may move to a new version of its definition between steps only at a safe point (N295). */
   readonly safePoint: boolean;
   /** The public writes of a node with these params (already checked against `params`). */
@@ -83,6 +89,16 @@ export function outputOfStep(
   return type.outputFor !== undefined && params !== undefined
     ? type.outputFor(params)
     : type.output;
+}
+
+/** The effects of a node: what its params make of them, or what the step type declares. */
+export function effectsOfStep(
+  type: StepTypeSpec,
+  params: Readonly<Record<string, unknown>> | undefined,
+): readonly StepEffect[] {
+  return type.effectsFor !== undefined && params !== undefined
+    ? type.effectsFor(params)
+    : type.effects;
 }
 
 function spec(
@@ -357,6 +373,10 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
         : { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
     role: null,
     effects: ['workspace', 'write_code_host'],
+    // [proposta] `applied_change` touches neither the workspace nor the code host: it calls a tool
+    // of a plugin (`tool`, the effect of `call_tool`), and the tool itself is `external_write`.
+    effectsFor: (params) =>
+      params.mode === 'applied_change' ? ['tool'] : ['workspace', 'write_code_host'],
     safePoint: true,
     // `applied_change` (Phase 11c, P9) pushes nothing: it calls a tool of a plugin, which the
     // Producer approves in the delivery itself.
