@@ -99,7 +99,7 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P10a | Os gatilhos do P6 e o motor na composição do daemon e os leitores GitHub de PR, colaborador e CI (a troca da máquina passou ao P10c) | P3, P6, P8 | nada | feito (#423) |
 | P10c | A peça pela `play.yaml`: o `PlayStageHost` no runtime, as cinco diferenças do P3, o snapshot e a retomada da peça, e o `playMachine` sai (critério 4); a parte da N295 que vale só para a peça | P4, P12 | nada | parcial (a troca passou ao P10d) |
 | P10d | A troca da máquina reescrita por estágio (opção A do dono): um redutor por estágio, o driver da peça sobre o runtime, um `Model` novo e a suíte da máquina substituída por uma equivalente; o `playMachine` sai; o caos I1 a I8 sobre a `play` 2.0, o I3 e o I6; os desvios do docs/24 §11 que dependem da peça; o `simulate` rodando o `fake-agent` e a triagem pelo Diretor no `github-issues` (decisões do dono sobre o P10b) | P10b, P10c | nada | feito (em camadas; o restante passou ao P10f) |
-| P10e | O evento da biblioteca (a aba Workflows da TUI recarrega ao recebê-lo) e a troca do `body_from` dos workflows prontos pela interpolação `${nodes...}` (decisões do dono, 2026-11-28) | P10d, P11 | nada | a fazer |
+| P10e | O evento da biblioteca (a aba Workflows da TUI recarrega ao recebê-lo) e a troca do `body_from` dos workflows prontos pela interpolação `${nodes...}` (decisões do dono, 2026-11-28) | P10d, P11 | nada | feito (#433) |
 | P10f | O que ficou do P10d: os desvios do docs/24 §11 que dependem da peça (`pr-review` só com o Crítico, a aprovação depois do trabalho com parada antes do push, `ci-fix` na mesma branch do PR), o `simulate` rodando o `fake-agent`, a triagem pelo Diretor no `github-issues` e o passo genérico `agent` (papel, prompt e schema de saída), com o papel conferido contra o registro e só os papéis que já existem (N337) (decisões do dono, 2026-11-28) | P10d | nada | feito (P10f-a, P10f-b e P10f-c: ver "Como ficou" de cada um) |
 | P10b | API e CLI: validar, simular com o `fake-agent`, salvar, ativar, desativar, diff, listar, instalar (`ot flow ...`) | P4, P5, P9, P10a | P12, P10c | feito |
 | P11 | Editor do YAML na TUI, com o validador do P1 | P10b | P15, P16 (a parte automática) | feito |
@@ -107,7 +107,7 @@ O `@otheater/workflows` é pacote novo do monorepo, não dependência de fora. E
 | P13 | Mural de recados da peça (N308, opção 1): `post_note`, `read_notes` | P0 | P1, P7 | feito (#360) |
 | P14 | Supervisão do Diretor (N309): sinais, `warn` e `redirect`, o canal pela resposta MCP (D8) e os três extras | P13 | P2, P5 | feito (#414) |
 | P15 | `ask_director` (N308, opção 2): o `blocked` que não encerra, com espera, prazo e o modo `relay` pelo canal do P14 | P14 | P3 a P12 | feito (#420) |
-| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d, P10e e P10f), P17, P18 | nada | a fazer |
+| P16 | Aceite da fase | P1 a P15 (com P10a, P10b, P10c, P10d, P10e e P10f), P17, P18 | nada | feito (aceite automático; o teste manual do dono no Windows fica por fora) |
 | P17 | Testes da TUI num terminal real com o `@microsoft/tui-test` (N320) | P1, P7, P13 | os da onda 2 | feito (este PR) |
 | P18a | Nova detecção dos clientes (N321, itens 2 e 5): sem reiniciar o daemon, a cada abertura do assistente e ao criar uma conta; no Windows, o `Path` do registro; o motivo de cada cliente não achado na API | P7 | os da onda 2 | feito (#367) |
 | P18b | O assistente resolve na tela (N321, itens 1 e 4): as teclas I, R e A, o motivo na tela e as mensagens sem comandos `ot` | P18a | os da onda 2 | feito (#371) |
@@ -966,7 +966,48 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   - o editor visual fica para a Fase 12;
   - a Fase 9b completa continua fase própria.
 
-**Como ficou:** a preencher.
+**Como ficou (P16)** (2026-11-28; [V] com tsc, eslint e prettier nos arquivos tocados e a leitura da CI leve (`Agent CI`) do push da branch; **nenhum vitest rodou na máquina do agente** (ordem do dono sobre a CI leve); só com o `fake-agent`, o `FakeCodeHost`, o `FakeIssueTracker`, o relógio falso e fakes em memória, sem rede, sem cliente real e sem credencial):
+
+- **Um arquivo, o critério inteiro** [V]: `daemon/src/phase11b-acceptance.e2e.test.ts` percorre os itens 1 a 4 do critério acima. Cada `describe` ou `it` leva o número e o texto do item no nome (por exemplo, "1.2 push, comentário e rótulo só depois da aprovação" e "2.3 a migração pedida espera um ponto seguro e recusa sem mapeamento"). O apoio de que ele precisa foi **importado, não copiado**: o dos workflows prontos foi para `workflows/definitions/ready-workflows.test-support.ts` (o `makeRig`, o `bind`, o `answer`, o `holdPlay` e afins; o `ready-workflows.e2e.test.ts` passou a importá-lo) e o da migração da peça para `workflows/play-migration.test-support.ts` (o `makeHost`, o `startHeld`, o `load`; o `play-migration.test.ts` passou a importá-lo). Nenhum caso existente mudou o que confere. As poucas funções pequenas dos e2e de orquestração (`deliveredPlay`, `typesOf`, `eventsOfType`, `fileOf`) seguem privadas nos três e2e de lá e foram redefinidas no arquivo, sem refatorar esses três.
+- **Tabela do critério para o teste** (o nome do teste começa pelo número do item):
+
+| Item | Teste (`it` ou `describe`) | Apoio importado |
+| --- | --- | --- |
+| 1.1 `play` | a peça 2.0 entrega um PR pelo code host falso, com o `fake-agent` (daemon inteiro) | `orchestration/e2e-fixture.ts` (`withPlayDaemon`), `launcher-fixture.ts` |
+| 1.1 `github-issues` | triagem pelo Diretor, a peça para antes do push, a entrega só depois do Allow, o texto da issue como dado | `ready-workflows.test-support.ts` |
+| 1.1 `pr-review` | revisão pelo Crítico, comentário só depois do Allow | `ready-workflows.test-support.ts` |
+| 1.1 `ci-fix` | o CI que falhou, a correção na branch do mesmo PR, só depois do Allow | `ready-workflows.test-support.ts` |
+| 1.2 push, comentário, rótulo | cinco casos: push antes do Allow e com `Deny`; PR que andou (`pr_moved`); comentário com `Deny`; rótulo só depois do Allow; um workflow com o nó de rótulo e sem aprovação é recusado pelo motor | `ready-workflows.test-support.ts` |
+| 1.3 autor fora da lista | a issue do estranho não abre execução, pergunta, peça nem comentário; `workflow.trigger.skipped` com `reason: author`, sem `fired` | `ready-workflows.test-support.ts` |
+| 1.4 pacote git assinado | prévia com assinatura, permissões e hash; hash errado dá 409; instalado numa ref fixa (sha); a versão ativada pela API, pela CLI (`runFlowCommand`) e pelo cliente (`ApiClient`), com validação e simulação pelas três portas, sobre o mesmo servidor e a mesma composição (sem reiniciar); `workflow.library.changed` a cada mudança; a CLI instala só com `--approve` | `api/routes/workflows.test-support.ts`, `workflows/packages/packages.test-support.ts` |
+| 1.5 assinatura inválida | o manifesto editado depois de assinado é recusado (`invalid`), nada é instalado, sai `workflow.package.signature_failed`, e a CLI sai com 1 | idem |
+| 2.1 `play` 2.0 | a peça 2.0 termina `DONE` com o daemon inteiro e, depois de parar o daemon, valem I1, I2, I4, I5, I6, I7 e I8, e o I3 no Linux | `chaos/invariants.ts`, `chaos/census.ts`, `orchestration/e2e-fixture.ts` |
+| 2.1 workflow gerado | três sementes do `generateWorkflowPair`, no motor genérico, sobre um SQLite em disco: migra uma vez de 1.0.0 para 1.1.0, cada efeito uma vez, e valem I1, I2, I4, I5, I7 e I8 | `chaos/workflow-generator.test-support.ts`, `workflows/runtime.test-support.ts` |
+| 2.2 continua na 2.0 | a execução nascida na 2.0.0, com a 2.1.0 ativada (`pin`), termina na 2.0.0, sem `workflow.migrated` | `play-migration.test-support.ts` |
+| 2.3 ponto seguro e sem mapeamento | a migração pedida fica `pending` até o fim do estágio e se faz entre dois estágios, sem repetir nenhum (`workflow.migrated` com `scripting -> scripting`); sem mapeamento sai `no_mapping` com `workflow.migration_refused` e a execução segue na versão dela | `play-migration.test-support.ts`, `workflows/fixtures/migration-fixture.ts` |
+| 2.4 snapshot 1.x | `reject` (padrão): a peça não é tocada, sai `workflow.snapshot_rejected` e `play.notice`; `cancel`: a peça termina `CANCELLED` | `pipeline/runner.ts` (`PlayRunner`) |
+| 3.1 recado pelo mural | o recado de `alpha` chega a `beta`, marcado como dado; `max_per_actor` recusa com `collab.limit_reached` | `orchestration/e2e-fixture.ts` |
+| 3.2 desvio e aviso | `supervision.signal` (`outside_demand`), aviso na fila e depois entregue na resposta MCP, registro no mural | idem |
+| 3.3 `redirect` | `supervision.redirect`, `attempt.cancelled` e a demanda relançada com o aviso | idem |
+| 3.4 `ask_director` | respondida pelo Diretor; prazo vencido com `on_timeout: continue` (o relógio falso anda 5 s) e com `blocked` (a demanda bloqueia e a peça não termina) | idem |
+| 3.5 limites | `collab.limit_reached` (`ask_director.max_per_demand`) e `supervision.limit_reached` (`max_warnings_per_demand` e `director_budget`) | idem |
+| 4 suíte da máquina | confere que a suíte equivalente existe (`pipeline/machine.test.ts`, `runner.test.ts`, `runner-legacy.test.ts`, `runner-xstate-snapshot.test.ts`, `flow-machine.test.ts`, `workflows/play-migration.test.ts`, `steps/play/play-steps.test.ts`) e anda a `play` 2.0 pelos oito estágios, na ordem da máquina antiga | `play-migration.test-support.ts` |
+
+- **Resultado** [V]: o `Agent CI` do push do commit `55942bee` ficou verde (gate, estática e os dois shards de testes); o arquivo de aceite rodou com 33 testes em cerca de 58 s, nenhum pulado (o `ssh-keygen` existe na CI de Linux). Um 34º teste (a conferência da suíte do item 4) entrou no commit seguinte, e o resultado dele está na linha da CI no fim deste bloco. O tempo cabe na CI: os grupos de `ask_director` e de supervisão são `describe`s com prazo próprio de 120 s e 180 s.
+- **O que NÃO foi coberto, e por quê** (marcado [N]; nada foi inventado):
+  - [N] **O `kill -9` de verdade.** O harness do caos mata o processo filho, e este arquivo roda tudo no mesmo processo. Os invariantes I1 a I8 valem aqui sobre o store em disco de uma execução limpa; a morte do processo está nos `workflows/migration.chaos.test.ts`, `call-tool.chaos.test.ts`, `comment.chaos.test.ts` e nos `chaos/*.chaos.test.ts`, que rodam por `pnpm test:chaos`, **fora** do `Agent CI`. O I3 e o I6 não se aplicam ao workflow gerado em processo (não há cliente nem subida do daemon), como o `migration.chaos.test.ts` já documenta.
+  - [N] **A migração da `play` 2.1 e o `pin` da 2.0 sobre a peça de verdade.** A peça real roda no `PlayRunner` e nos redutores (P10d), não no `WorkflowRuntime`; os itens 2.2 e 2.3 rodam a `play.yaml` e a `fixtures/play-2.1.yaml` no motor genérico com um `PlayStageHost` falso (como o `play-migration.test.ts`). A peça real cobre o item 2.1 (caos) e o item 2.4 (snapshot 1.x, no `PlayRunner`). Para a recusa sem mapeamento não há uma 2.x da `play` sem mapeamento, então ela roda na definição `ticket` da fixture de migração.
+  - [N] **O editor da TUI.** O item 1.4 diz "pela API, pela CLI e pelo editor da TUI": aqui são a API, a CLI (`runFlowCommand`) e o cliente (`ApiClient`), que é o caminho que o editor usa. O editor de verdade (tela, teclas, validação ao digitar) está em `packages/tui/src/tabs/workflows/workflows-tab.integration.test.tsx` (mais `workflows-tab.test.tsx` e `model.test.ts`), e não num terminal real contra o daemon do `fake-agent`.
+  - [N] **O teste manual do dono no Windows.** Fica por fora, e o fechamento da fase espera por ele.
+  - [N] Nenhuma rodada real com Claude Code, Codex ou OpenCode: tudo é `fake-agent`, e o comportamento com um modelo real não foi medido.
+- **O que fica para depois** (da lista do passo): a pergunta direta a outro Ator (N308, opção 3), depois da 10b; o editor visual, na Fase 12; a Fase 9b completa, como fase própria. Mais o que está marcado [N] acima.
+- **Estado da fase:** o aceite automático está feito, e a §10 da arquitetura diz isso. **A Fase 11b não está declarada fechada**: ela espera o teste manual do dono no Windows.
+- **[proposta] (a decidir pelo dono):**
+  1. **Fechar a Fase 11b só depois do teste manual no Windows** (instalar um pacote assinado, abrir a aba Workflows, ativar uma versão), com um roteiro curto que diga o que o aceite automático já cobriu. Alternativa: fechar já, e o Windows vira um item aberto.
+  2. **Rodar o `pnpm test:chaos` (o `kill -9` de verdade sobre a migração e os passos) uma vez antes do fechamento**, e não só quando alguém lembrar. Alternativa: deixar como está, só na CI completa.
+  3. **Ligar a peça real ao `WorkflowRuntime`** (a `play` 2.1 migrando de verdade), num passo próprio da Fase 12, ou aceitar que a migração da peça fique coberta só com o `PlayStageHost` falso.
+  4. **Um e2e do editor da TUI num terminal real** contra o daemon do `fake-agent` (o `@microsoft/tui-test` do P17), que abre a aba Workflows, valida, grava e ativa uma versão. Alternativa: manter o editor coberto só pelo `workflows-tab.integration.test.tsx`.
+  5. **Uma chave (por exemplo `OT_REQUIRE_SSH_KEYGEN=1`, no estilo do `OT_REQUIRE_PTY`)** que transforme em falha o pulo dos itens 1.4 e 1.5 quando o `ssh-keygen` não existe, para uma máquina sem OpenSSH não passar o aceite em silêncio. Alternativa: manter o pulo.
 
 ### P17. Testes da TUI num terminal real (N320)
 

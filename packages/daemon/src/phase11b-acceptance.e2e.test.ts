@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- the answers of the API are read as loose JSON */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ApiClient } from '@otheater/client';
 import type { EventEnvelope, PlayRecord } from '@otheater/core';
 import { notesKey, questionsKey, supervisionKey } from '@otheater/core';
@@ -1385,6 +1386,21 @@ describe(
 // 4. A suíte da máquina escrita à mão passa sobre a play 2.0
 
 describe('4 a suíte que a máquina escrita à mão tinha passa sobre a play 2.0, sem mudar o que cada teste confere', () => {
+  it('4 a suíte equivalente (a da máquina, agora sobre os redutores e o `play.yaml`) existe', () => {
+    const files = [
+      'pipeline/machine.test.ts',
+      'pipeline/runner.test.ts',
+      'pipeline/runner-legacy.test.ts',
+      'pipeline/runner-xstate-snapshot.test.ts',
+      'pipeline/flow-machine.test.ts',
+      'workflows/play-migration.test.ts',
+      'workflows/steps/play/play-steps.test.ts',
+    ];
+    for (const file of files) {
+      expect(existsSync(fileURLToPath(new URL(file, import.meta.url))), file).toBe(true);
+    }
+  });
+
   it('4 a peça 2.0 anda pelos mesmos estágios, na mesma ordem, que a máquina antiga andava', async () => {
     // The equivalent suite is `pipeline/*.test.ts` and `workflows/steps/play/*.test.ts` (P10d), which
     // run in the Agent CI. This is the representative case: the whole path of the play 2.0 on the
