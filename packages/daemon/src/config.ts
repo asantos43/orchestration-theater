@@ -142,6 +142,9 @@ import {
 } from './workflows/runtime-config.js';
 import {
   BUNDLE_ACTIVATE_MODES,
+  BUNDLE_DOCS_ACCESS_MODES,
+  BUNDLE_DOCS_SEARCH_MODES,
+  BUNDLE_DOCS_UNTRUSTED_MODES,
   BUNDLE_PLUGIN_ENABLE_MODES,
   BUNDLE_PLUGIN_REFERENCES_MODES,
   BUNDLE_SIGNATURE_MODES,
@@ -306,6 +309,26 @@ export const CODE_HOST_ADAPTER_IDS = ['auto', 'github', 'none', 'fake'] as const
  */
 export const ISSUE_TRACKER_ADAPTER_IDS = ['same_as_code_host', 'github', 'none'] as const;
 export const OPENCODE_PROCESS_MODELS = ['per_profile', 'per_session'] as const;
+/**
+ * `mcp.long_calls` (Phase 11c, P13, N336): what a long MCP call does. `block` (default): the call
+ * holds the HTTP request open until the answer, as it always did; `task`: it becomes an MCP task
+ * (`io.modelcontextprotocol/tasks`) the client polls; `auto`: a task only when the client declares
+ * the extension in the `_meta` of the call, `block` otherwise.
+ */
+export const MCP_LONG_CALLS_MODES = ['block', 'task', 'auto'] as const;
+/**
+ * `mcp.skills` (Phase 11c, P13, N336): `off` (default) or `role_prompts`: the OTheater puts the
+ * role prompt the bundle brings into the role prompt of the Executor (the clients do not load the
+ * MCP skills by themselves, P1 spike).
+ */
+export const MCP_SKILLS_MODES = ['off', 'role_prompts'] as const;
+/**
+ * `mcp.elicitation` (Phase 11c, P13, N336; [proposta] the key and its default): what a plugin server
+ * that asks for input (`elicitation/create`) gets. `off` (default, as it always was): the OTheater
+ * does not declare the capability, so the server is not asked to wait for anyone; `producer`: it
+ * declares it and the question goes to the Producer's approval queue, never to the client.
+ */
+export const MCP_ELICITATION_MODES = ['off', 'producer'] as const;
 export const RESUME_PRESET_NAMES = ['balanced', 'patient', 'agile'] as const;
 
 /**
@@ -2250,6 +2273,32 @@ export const DaemonConfigSchema = z
     mcp: z
       .strictObject({
         port: z.union([z.literal('auto'), z.int().min(1024).max(65535)]).default('auto'),
+        /**
+         * What a long call (`ask_director`, a plugin tool call) does (Phase 11c, P13, N336, the
+         * owner's decision of 2026-11-29): `block` (default) holds the request; `task` makes it an
+         * MCP task (`io.modelcontextprotocol/tasks`), with the `taskId` in the registry snapshot and
+         * `input_required` taken to the Producer's approval; `auto` is a task only when the client
+         * declares the extension in the `_meta` of the call.
+         */
+        long_calls: z.enum(MCP_LONG_CALLS_MODES).default('block'),
+        /**
+         * `off` (default) or `role_prompts`: the OTheater puts the role prompt of the bundle (or
+         * the skill it brings) into the role prompt, checking the digest of the bundle approval.
+         */
+        skills: z.enum(MCP_SKILLS_MODES).default('off'),
+        /** `off` (default) or `producer`: the plugin elicitation goes through the Producer's approval queue. */
+        elicitation: z.enum(MCP_ELICITATION_MODES).default('off'),
+        /**
+         * The MCP tasks (`mcp.long_calls` other than `block`). [proposta] `ttl`: how long a task
+         * stays readable after it began (the client's `tasks/get` after it answers `not found`);
+         * `poll_interval`: the pause the server asks the client to leave between two `tasks/get`.
+         */
+        task: z
+          .strictObject({
+            ttl: DurationSchema.prefault('1h'),
+            poll_interval: DurationSchema.prefault('2s'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**
@@ -2535,6 +2584,11 @@ export const DaemonConfigSchema = z
      *   templates and how many project profiles one bundle may bring (default 50 and 20).
      * - `sections.prompts.max_prompts` and `max_prompt_bytes` [proposta]: how many prompts one bundle
      *   may bring (default 50) and the size of each (`64KB`).
+     * - `sections.docs.max_docs` (P10, [proposta]): how many documents one bundle may bring (default 200).
+     * - `docs` (P10, N327 and D10): the documents of a bundle. `access`: `declared_roles` (default),
+     *   `all_roles` or `off`; `search`: `lexical` (default) or `off`; `max_read_chars` (20000) and
+     *   `max_results` (10) cut what one call returns; `max_file_bytes` (`1MB`) is the size of a
+     *   document; `untrusted_text`: `mark_and_truncate` (default) or `mark`.
      * - `plugins.references` (P6): `pinned` (default) lets a bundle cite a plugin by a commit or an
      *   exact version, `off` allows only the plugins embedded in the bundle.
      * - `plugins.enable` (P6): `ask` (default) leaves each project to turn an installed plugin on,
@@ -2597,6 +2651,24 @@ export const DaemonConfigSchema = z
                 ).prefault('64KB'),
               })
               .prefault({}),
+            docs: z
+              .strictObject({
+                max_docs: z.int().min(1).max(5000).default(200),
+              })
+              .prefault({}),
+          })
+          .prefault({}),
+        docs: z
+          .strictObject({
+            access: z.enum(BUNDLE_DOCS_ACCESS_MODES).default('declared_roles'),
+            search: z.enum(BUNDLE_DOCS_SEARCH_MODES).default('lexical'),
+            max_read_chars: z.int().min(100).max(1_000_000).default(20_000),
+            max_results: z.int().min(1).max(200).default(10),
+            max_file_bytes: SizeSchema.refine(
+              (bytes) => bytes > 0,
+              'expected a size above zero',
+            ).prefault('1MB'),
+            untrusted_text: z.enum(BUNDLE_DOCS_UNTRUSTED_MODES).default('mark_and_truncate'),
           })
           .prefault({}),
         presets: z

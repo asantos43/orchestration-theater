@@ -39,6 +39,7 @@ import {
   DEFAULT_PLUGIN_PERMISSIONS,
   type PluginPermissionSettings,
 } from '../plugins/permissions.js';
+import type { PluginElicitations } from '../plugins/elicitation.js';
 import type { PluginNotice, PluginNoticeSink } from '../plugins/runtime-config.js';
 import type { RecoveryGate } from '../recovery/gate.js';
 import { resolveSelfCommand } from '../sea/self-command.js';
@@ -47,6 +48,14 @@ import { producerQuestionErrors, type ProducerQuestionMode } from './ask-produce
 import { notImplemented, ToolFailure, ToolHandlers, ToolWithImage } from './handlers.js';
 import { describeIssues, isSubmitTool, runSubmit, type ToolReply } from './submit.js';
 import { SHIM_AUTHORIZATION_ENV, SHIM_SOCKET_ENV, STDIO_SHIM_PATH } from './stdio-shim.js';
+import {
+  MCP_CLIENT_CAPABILITIES_META,
+  MCP_TASKS_EXTENSION,
+  McpTaskBook,
+  type McpLongCallsMode,
+  type McpTaskHooks,
+  type McpTaskSpec,
+} from './tasks.js';
 import { bearerToken, GrantBook, type GrantRecord } from './tokens.js';
 
 /** The only path of the server; everything else is a 404. */
@@ -127,6 +136,46 @@ export interface FrameworkMcpOptions {
     readonly playId: string;
     readonly demandId: string;
   }) => Promise<readonly string[]>;
+  /**
+   * `mcp.long_calls` (Phase 11c, P13, N336): `block` keeps `ask_director` and the calls of plugin
+   * tools as they always were; `task` makes them MCP tasks (`io.modelcontextprotocol/tasks`);
+   * `auto` only for a client that declares the extension in the `_meta` of the call. A getter, so a
+   * change of the configuration holds at the next call. Default: `block`.
+   */
+  readonly longCalls?: () => McpLongCallsMode;
+  /** `mcp.task.ttl` and `mcp.task.poll_interval`, in ms; getters. Default: 1 h and 2 s. */
+  readonly taskSettings?: {
+    readonly ttl: () => number;
+    readonly pollInterval: () => number;
+  };
+  /**
+   * The questions the plugin servers ask the Producer (`mcp.elicitation: producer`): a task whose
+   * plugin asks goes `input_required` until the Producer answers. Default: none watched.
+   */
+  readonly elicitations?: Pick<PluginElicitations, 'watch'>;
+}
+
+/** The framework tools whose call can last: they wait for the Director (P13). */
+const LONG_FRAMEWORK_TOOLS: ReadonlySet<string> = new Set(['ask_director']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Whether the `_meta` of a call declares the tasks extension (the stateless protocol's way). */
+function declaresTasks(meta: unknown): boolean {
+  if (!isRecord(meta)) return false;
+  const capabilities = meta[MCP_CLIENT_CAPABILITIES_META];
+  if (!isRecord(capabilities) || !isRecord(capabilities.extensions)) return false;
+  return capabilities.extensions[MCP_TASKS_EXTENSION] !== undefined;
+}
+
+function rpcResult(id: string | number, result: Record<string, unknown>): Response {
+  return Response.json({ jsonrpc: '2.0', id, result });
+}
+
+function rpcError(id: string | number, code: number, message: string): Response {
+  return Response.json({ jsonrpc: '2.0', id, error: { code, message } });
 }
 
 /**
@@ -265,6 +314,7 @@ export class FrameworkMcpServer implements McpAccess {
   readonly #http: HttpServer;
   readonly #unix: HttpServer | undefined;
   readonly #mcp: McpHttpHandler;
+  readonly #tasks: McpTaskBook;
   /** The plugins a grant sees, taken at its first request and kept for its life. */
   readonly #snapshots = new WeakMap<McpGrantInput, Promise<PluginSnapshot | undefined>>();
   #url: string;
@@ -281,6 +331,11 @@ export class FrameworkMcpServer implements McpAccess {
     this.#http = http;
     this.#unix = unix;
     this.#url = `http://${MCP_HOST}:${String(port)}${MCP_PATH}`;
+    this.#tasks = new McpTaskBook({
+      ttl: options.taskSettings?.ttl ?? (() => 3_600_000),
+      pollInterval: options.taskSettings?.pollInterval ?? (() => 2000),
+      logger: options.logger,
+    });
     const socketPath = unix === undefined ? undefined : options.socketPath;
     this.#book = new GrantBook(
       () => this.#url,
@@ -402,6 +457,7 @@ export class FrameworkMcpServer implements McpAccess {
   stop(): Promise<void> {
     this.#stopped ??= (async () => {
       this.#book.revokeAll();
+      this.#tasks.stop();
       await this.#mcp.close().catch(() => undefined);
       await Promise.all([
         closeServer(this.#http),
@@ -433,7 +489,129 @@ export class FrameworkMcpServer implements McpAccess {
       scopes: [record.input.role],
       extra: { record },
     };
+    const task = await this.#intercept(request, record);
+    if (task !== undefined) return task;
     return this.#mcp.fetch(request, { authInfo });
+  }
+
+  // ---- long calls as MCP tasks (Phase 11c, P13) ----
+
+  /**
+   * The requests the SDK cannot answer: the `tools/call` of a long tool that becomes a task, and
+   * `tasks/get`, `tasks/update` and `tasks/cancel`. `undefined` hands the request to the SDK, as
+   * before: under `mcp.long_calls: block`, with no task alive, nothing is read or changed.
+   */
+  async #intercept(request: Request, record: GrantRecord): Promise<Response | undefined> {
+    const mode = this.#options.longCalls?.() ?? 'block';
+    if (mode === 'block' && this.#tasks.size === 0) return undefined;
+    if (request.method !== 'POST') return undefined;
+    let message: unknown;
+    try {
+      message = await request.clone().json();
+    } catch {
+      return undefined;
+    }
+    if (!isRecord(message) || typeof message.method !== 'string') return undefined;
+    const { id } = message;
+    if (typeof id !== 'string' && typeof id !== 'number') return undefined;
+    const params = isRecord(message.params) ? message.params : {};
+    const taskId = typeof params.taskId === 'string' ? params.taskId : undefined;
+    switch (message.method) {
+      case 'tools/call':
+        return await this.#startTask(record, mode, id, params);
+      case 'tasks/get': {
+        const snapshot = taskId === undefined ? undefined : this.#tasks.get(record, taskId);
+        return snapshot === undefined
+          ? rpcError(id, -32602, 'unknown task')
+          : rpcResult(id, { resultType: 'complete', ...snapshot });
+      }
+      case 'tasks/update': {
+        const snapshot = taskId === undefined ? undefined : this.#tasks.get(record, taskId);
+        if (snapshot === undefined) return rpcError(id, -32602, 'unknown task');
+        // [proposta] The Producer answers what a task waits for; the client has nothing to supply.
+        return snapshot.status === 'input_required'
+          ? rpcError(
+              id,
+              -32602,
+              'The Producer answers what this task waits for; the client does not.',
+            )
+          : rpcResult(id, { resultType: 'complete' });
+      }
+      case 'tasks/cancel':
+        return taskId !== undefined && this.#tasks.cancel(record, taskId)
+          ? rpcResult(id, { resultType: 'complete' })
+          : rpcError(id, -32602, 'unknown task');
+      default:
+        return undefined;
+    }
+  }
+
+  /** `tools/call` of a long tool: a task when the mode says so, `undefined` (blocks) otherwise. */
+  async #startTask(
+    record: GrantRecord,
+    mode: McpLongCallsMode,
+    id: string | number,
+    params: Record<string, unknown>,
+  ): Promise<Response | undefined> {
+    if (mode === 'block' || record.revoked) return undefined;
+    if (mode === 'auto' && !declaresTasks(params._meta)) return undefined;
+    const name = typeof params.name === 'string' ? params.name : undefined;
+    if (name === undefined) return undefined;
+    const work = await this.#longWork(record, name, params.arguments);
+    if (work === undefined) return undefined;
+    const view = this.#tasks.start(record, { tool: name.slice(0, 256), mode, ...work });
+    return rpcResult(id, { resultType: 'task', ...view });
+  }
+
+  /** The work of a long tool of this grant, or `undefined` for a tool that is not long or not its. */
+  async #longWork(
+    record: GrantRecord,
+    name: string,
+    args: unknown,
+  ): Promise<Pick<McpTaskSpec, 'source' | 'run'> | undefined> {
+    if (LONG_FRAMEWORK_TOOLS.has(name)) {
+      const tool = this.#options.registries.tools.get(name);
+      if (tool === undefined || !toolVisibleToRole(tool, record.input.role)) return undefined;
+      if (this.#options.hiddenTools?.().has(name) === true) return undefined;
+      if (record.input.tools !== undefined && !record.input.tools.includes(name)) return undefined;
+      return {
+        source: 'framework',
+        run: async (signal) =>
+          await this.#withNotices(
+            record,
+            tool,
+            asResult(await this.#call(record, tool, args, signal)),
+          ),
+      };
+    }
+    const binding = (await this.#pluginTools(record)).find((candidate) => candidate.name === name);
+    if (binding === undefined) return undefined;
+    return {
+      source: 'plugin',
+      run: async (_signal, hooks) => await this.#callPlugin(record, binding, args, hooks),
+    };
+  }
+
+  /**
+   * Tells the task when the plugin asks the Producer something in the middle of the call
+   * (`mcp.elicitation: producer`): `input_required` until it is answered. Returns what stops it.
+   */
+  #watchElicitation(binding: PluginToolBinding, hooks: McpTaskHooks): (() => void) | undefined {
+    const { elicitations } = this.#options;
+    if (elicitations === undefined) return undefined;
+    let release: (() => void) | undefined;
+    const stop = elicitations.watch(binding.plugin.id, binding.project, (state) => {
+      if (state === 'asked') {
+        release ??= hooks.inputRequired('elicitation');
+      } else {
+        release?.();
+        release = undefined;
+      }
+    });
+    return () => {
+      stop();
+      release?.();
+    };
   }
 
   #createHandler(): McpHttpHandler {
@@ -513,6 +691,7 @@ export class FrameworkMcpServer implements McpAccess {
     record: GrantRecord,
     binding: PluginToolBinding,
     args: unknown,
+    hooks?: McpTaskHooks,
   ): Promise<CallToolResult> {
     if (record.revoked) return asResult({ ok: false, value: { error: 'revoked' } });
     const { input } = record;
@@ -534,12 +713,24 @@ export class FrameworkMcpServer implements McpAccess {
         : undefined;
     const approval = approvalOf(binding.tool, this.#permissions());
     if (approval !== 'none') {
-      const refusal = await this.#askProducer(record, binding, given);
+      // A task shows `input_required` while the card waits for the Producer.
+      const done = hooks?.inputRequired('approval');
+      let refusal: CallToolResult | undefined;
+      try {
+        refusal = await this.#askProducer(record, binding, given);
+      } finally {
+        done?.();
+      }
       if (refusal !== undefined) return refusal;
       // The session may have ended while the Producer decided (the flag is read again on purpose).
       if (isRevoked(record)) return asResult({ ok: false, value: { error: 'revoked' } });
     }
-    return await plugins.call(binding, given);
+    const stopWatching = hooks === undefined ? undefined : this.#watchElicitation(binding, hooks);
+    try {
+      return await plugins.call(binding, given);
+    } finally {
+      stopWatching?.();
+    }
   }
 
   #permissions(): PluginPermissionSettings {

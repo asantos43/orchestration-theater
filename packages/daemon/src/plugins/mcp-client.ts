@@ -43,7 +43,33 @@ export interface PluginConnectSpec {
    * before it reaches the log. Optional: without it nothing is replaced.
    */
   readonly secretValues?: readonly string[];
+  /**
+   * `mcp.elicitation: producer` (Phase 11c, P13, N336): answers the `elicitation/create` the server
+   * sends in the middle of a call. Given, the client declares the `elicitation` capability; absent
+   * (the default), it does not, which is how it always connected.
+   */
+  readonly onElicitation?: PluginElicitationHandler;
 }
+
+/** What a plugin server asked for in `elicitation/create`, reduced to what the approval card needs. */
+export interface PluginElicitationRequest {
+  readonly mode: 'form' | 'url';
+  readonly message: string;
+  /** For a `form`: how many fields the server needs filled (the `required` of its schema). */
+  readonly requiredFields: number;
+}
+
+/** What the daemon answers a server: the action, and the content of an accepted form. */
+// A type alias on purpose: an interface has no index signature, and the SDK wants one here.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type PluginElicitationResult = {
+  action: 'accept' | 'decline' | 'cancel';
+  content?: Record<string, string | number | boolean | string[]>;
+};
+
+export type PluginElicitationHandler = (
+  request: PluginElicitationRequest,
+) => Promise<PluginElicitationResult>;
 
 /**
  * The MCP notification a plugin sends to publish one of the events its manifest declares (Phase 9,
@@ -218,7 +244,27 @@ function relayStderr(transport: Transport, logger: Logger, secrets: readonly str
 export const connectPluginServer: PluginConnector = async (spec) => {
   const { transport, pid } = transportFor(spec);
   relayStderr(transport, spec.logger, spec.secretValues ?? []);
-  const client = new Client({ name: 'otheater', version: '0.0.0' });
+  const onElicitation = spec.onElicitation;
+  const client = new Client(
+    { name: 'otheater', version: '0.0.0' },
+    onElicitation === undefined
+      ? undefined
+      : { capabilities: { elicitation: { form: {}, url: {} } } },
+  );
+  if (onElicitation !== undefined) {
+    client.setRequestHandler('elicitation/create', async (request) => {
+      const { params } = request;
+      if (params.mode === 'url') {
+        return await onElicitation({ mode: 'url', message: params.message, requiredFields: 0 });
+      }
+      const required = params.requestedSchema.required;
+      return await onElicitation({
+        mode: 'form',
+        message: params.message,
+        requiredFields: required?.length ?? 0,
+      });
+    });
+  }
   let closing = false;
   let listener: ((reason: string) => void) | undefined;
   let ended = false;

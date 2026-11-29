@@ -20,11 +20,29 @@ export interface GrantRecord {
   readonly submits: Map<string, SubmitCounter>;
   sessionId: string | undefined;
   revoked: boolean;
+  /**
+   * What runs once when the grant ends (revoked, or the server stops): the MCP tasks of the grant
+   * are cancelled (Phase 11c, P13). Cleared after it runs.
+   */
+  readonly onRevoke: Set<() => void>;
 }
 
 /** Digest of a token: the book holds this, never the token. */
 function digest(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/** Runs the hooks of a grant that ended, once; a hook that fails does not stop the others. */
+function runRevokeHooks(record: GrantRecord): void {
+  const hooks = [...record.onRevoke];
+  record.onRevoke.clear();
+  for (const hook of hooks) {
+    try {
+      hook();
+    } catch {
+      // The grant is over either way.
+    }
+  }
 }
 
 /**
@@ -64,6 +82,7 @@ export class GrantBook {
       submits: new Map(),
       sessionId: undefined,
       revoked: false,
+      onRevoke: new Set(),
     };
     this.#byDigest.set(key, record);
     const url = this.#url();
@@ -86,6 +105,7 @@ export class GrantBook {
       revoke: () => {
         record.revoked = true;
         this.#byDigest.delete(key);
+        runRevokeHooks(record);
       },
     };
   }
@@ -98,8 +118,10 @@ export class GrantBook {
 
   /** Ends every token (the server is stopping). */
   revokeAll(): void {
-    for (const record of this.#byDigest.values()) record.revoked = true;
+    const records = [...this.#byDigest.values()];
+    for (const record of records) record.revoked = true;
     this.#byDigest.clear();
+    for (const record of records) runRevokeHooks(record);
   }
 }
 

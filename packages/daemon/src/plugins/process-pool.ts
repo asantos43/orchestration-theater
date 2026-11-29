@@ -17,6 +17,7 @@ import {
   PluginStartRefused,
   type PluginConnection,
   type PluginConnector,
+  type PluginElicitationHandler,
   type PluginServerSpec,
   type PluginServerTool,
 } from './mcp-client.js';
@@ -113,6 +114,12 @@ export interface PluginPoolOptions {
    * Must not throw: a throw is caught and logged.
    */
   readonly onEvent?: PluginEventSink;
+  /**
+   * The handler a server of `plugin` in `project` takes for its `elicitation/create` (Phase 11c,
+   * P13), read when the server is about to start; `undefined` is no handler (the capability is not
+   * declared). The questions go to the Producer, not to the client.
+   */
+  readonly elicitation?: (plugin: string, project: string) => PluginElicitationHandler | undefined;
 }
 
 interface Entry {
@@ -453,6 +460,7 @@ export class PluginProcessPool {
         startTimeoutMs: runtime.startTimeoutMs,
         http: runtime.http,
         logger: logger.child({ plugin: plugin.id, project: entry.project }),
+        ...elicitationOf(this.#options.elicitation?.(plugin.id, entry.project)),
       });
       this.#forwardEvents(entry, connection);
       const tools = await connection.listTools();
@@ -588,6 +596,12 @@ export class PluginProcessPool {
       this.#options.logger.warn({ err: error, kind: notice.kind }, 'plugin notice sink failed');
     }
   }
+}
+
+function elicitationOf(handler: PluginElicitationHandler | undefined): {
+  onElicitation?: PluginElicitationHandler;
+} {
+  return handler === undefined ? {} : { onElicitation: handler };
 }
 
 function keyOf(project: string, id: string): string {
