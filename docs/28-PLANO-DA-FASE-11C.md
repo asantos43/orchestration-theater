@@ -135,7 +135,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
-| P16b | A entrega `applied_change` a partir do workflow (critério 4a): o passo `deliver` com `mode: applied_change` e o bundle `tech-docs` sobre `project` | P9, P16 | P16c, P17a | a fazer (CI leve) |
+| P16b | A entrega `applied_change` a partir do workflow (critério 4a): o passo `deliver` com `mode: applied_change` e o bundle `tech-docs` sobre `project` | P9, P16 | P16c, P17a | feito (#471) |
 | P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
 | P17a | Testes que faltam ao aceite (levantamento do dono, 2026-11-29): a instalação completa do `tech-docs`, os papéis do bundle num passo `agent`, a remoção, a edição, a origem na tela de Executores e os documentos | P16 | P16b, P16c | feito (#469) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
@@ -821,6 +821,20 @@ O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`
 - Com `on_missing: ask` caindo no alvo padrão, o alvo declarado pode diferir do realmente usado.
 - O papel `agent` do workflow não roda no `fake-agent`; o e2e usa uma definição derivada.
 - O limite do P16 "não há quem grave a declaração a partir de um workflow" fica resolvido por este passo; "não há como criar um cenário a partir de um modelo `task`" continua até a Fase 9b (o modelo usa `project`).
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P16b:
+- o desenho do `deliver` com `mode: applied_change`: um só caminho pelo `AppliedChangeService`, com a `playId` igual ao `runId` e `deliver_mode_unsupported` nos outros modos;
+- a ordem do alvo (nó, cenário, padrão do plugin) e a forma da saída, em que uma recusa vira saída;
+- o `externalIdOf` lendo o JSON de um bloco de texto;
+- a forma do e2e.
+
+Dos limites, só os efeitos declarados foram corrigidos agora: o modo `applied_change` declara o efeito `tool`, o mesmo do `call_tool`, em vez de um efeito novo, também por decisão do dono. Os outros quatro ficam como pendências [proposta]:
+- o recibo repetido ao revisitar o mesmo nó e alvo;
+- a pergunta de novo num reinício com `approval: always`;
+- o validador, que não confere o plugin e a ferramenta do `deliver`;
+- o alvo declarado com `on_missing: ask`.
+
+Registro na N352.
 
 ### P16c. O hash do manifesto de cada plugin na prévia (critério 1b)
 
