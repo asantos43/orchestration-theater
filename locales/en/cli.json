@@ -72,9 +72,11 @@
     "pluginNeedsOrigin": "\"ot plugin install\" needs the origin: a folder, npm:<package>@<version> or git:<url>#<ref>.",
     "pluginNeedsId": "This action of \"ot plugin\" needs the plugin id.",
     "pluginNeedsProject": "\"ot plugin enable\" and \"ot plugin disable\" need --project <project>.",
-    "pluginSecretUsage": "Usage: ot plugin secret set <id> <NAME> [--project <project>] (the value is read from the standard input).",
+    "pluginSecretUsage": "Usage: ot plugin secret set <id> <NAME> [--project <project> | --target <target>] (the value is read from the standard input).",
     "pluginSecretName": "The name of a secret has uppercase letters, digits and \"_\", and starts with a letter.",
     "pluginSecretProject": "--project needs a project name.",
+    "pluginSecretTarget": "--target needs the name of a target: lowercase letters, digits, \"_\" or \"-\", starting with a letter.",
+    "pluginSecretTargetProject": "--target and --project cannot go together: the target is the middle part of the key, as the project is.",
     "pluginSecretNoInput": "\"ot plugin secret set\" reads the value from the standard input: pipe it in or use a terminal.",
     "missingAdaptersAction": "Missing action for \"ot adapters\". Use status or install.",
     "unknownAdaptersAction": "Unknown action \"{{action}}\" for \"ot adapters\". Use status or install.",
@@ -539,6 +541,8 @@
     "secretVaultLocked": "The vault is locked: nothing was stored.",
     "secretStored": "Stored secret {{name}} of plugin {{id}}, for every project. A running server reads it the next time it starts.",
     "secretStoredProject": "Stored secret {{name}} of plugin {{id}}, for project {{project}}. A running server reads it the next time it starts.",
+    "secretStoredTarget": "Stored secret {{name}} of plugin {{id}}, for the target {{target}}. A running server reads it the next time it starts.",
+    "secretTargetUnknown": "The plugin {{id}} does not declare the target {{target}} (declared: {{declared}}).",
     "activation": {
       "title": "Plugin {{id}} {{version}} asks for:",
       "serverStdio": "  Server (runs on this machine): {{command}} (folder: {{cwd}})",
@@ -1333,6 +1337,10 @@
           "project": {
             "summary": "enable, disable: the project; list: only the plugins of that project; secret set: the value is only for that project",
             "value": "<p>"
+          },
+          "target": {
+            "summary": "secret set: the value is only for that target of the plugin (the manifest declares them in targets; default always exists)",
+            "value": "<t>"
           },
           "yes": {
             "summary": "enable: do not ask (what the plugin asks for is printed all the same)"

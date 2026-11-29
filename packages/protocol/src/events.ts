@@ -239,6 +239,7 @@ import {
   PluginPanelTruncatedPayloadSchema,
   PluginRemovedPayloadSchema,
   PluginSecretMissingPayloadSchema,
+  PluginTargetMissingPayloadSchema,
   PluginServerFailedPayloadSchema,
   PluginServerStartedPayloadSchema,
   PluginServerStoppedPayloadSchema,
@@ -1172,6 +1173,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'plugin.panel_truncated',
     schemaVersion: 1,
     payload: PluginPanelTruncatedPayloadSchema,
+  }),
+  // Phase 11c, P7 (N349): the target a scenario picked has no secret, or is not one of the plugin.
+  defineEventType({
+    type: 'plugin.target_missing',
+    schemaVersion: 1,
+    payload: PluginTargetMissingPayloadSchema,
   }),
   defineEventType({
     type: 'daemon.update',

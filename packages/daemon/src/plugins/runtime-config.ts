@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { DaemonConfig, PluginEventMode, PluginProjectDirMode } from '../config.js';
+import type {
+  DaemonConfig,
+  PluginEventMode,
+  PluginProjectDirMode,
+  PluginTargetOnMissing,
+} from '../config.js';
+
+/** The target every plugin that declares `targets` has, declared or not (Phase 11c, P7). */
+export const PLUGIN_DEFAULT_TARGET = 'default';
+
+/** What a name of a target looks like (the same as the id of a plugin). */
+export const PLUGIN_TARGET_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
 
 /**
  * What the processes of the plugins and the calls to them read of the configuration
@@ -34,6 +45,10 @@ export interface PluginRuntimeConfig {
   readonly panelMaxRows: number;
   /** `plugins.panel.max_bytes` (P10): the most bytes of the JSON of one block; `null` is `off`. */
   readonly panelMaxBytes: number | null;
+  /** `plugins.targets.default` (P7 of the Phase 11c): the target a scenario that picks none uses. */
+  readonly defaultTarget: string;
+  /** `plugins.targets.on_missing` (P7 of the Phase 11c): what a target with no secret does. */
+  readonly targetOnMissing: PluginTargetOnMissing;
 }
 
 /** `plugins.event_rate`: at most `max` events and refusals per `windowMs`, per plugin and project. */
@@ -56,6 +71,8 @@ export const DEFAULT_PLUGIN_RUNTIME: PluginRuntimeConfig = {
   projectDir: 'scenario',
   panelMaxRows: 200,
   panelMaxBytes: 1_048_576,
+  defaultTarget: PLUGIN_DEFAULT_TARGET,
+  targetOnMissing: 'fail',
 };
 
 /** The runtime values of a parsed `plugins` section. */
@@ -79,6 +96,8 @@ export function pluginRuntimeFromConfig(section: DaemonConfig['plugins']): Plugi
     projectDir: section.project_dir,
     panelMaxRows: section.panel.max_rows,
     panelMaxBytes: section.panel.max_bytes,
+    defaultTarget: section.targets.default,
+    targetOnMissing: section.targets.on_missing,
   };
 }
 
@@ -170,6 +189,23 @@ export type PluginNotice =
       readonly plugin: string;
       readonly project: string;
       readonly secrets: readonly string[];
+    }
+  | {
+      /**
+       * The target a scenario picked cannot be used (Phase 11c, P7, N349): it has no secret in the
+       * vault (`no_secret`), the manifest does not declare it (`unknown_target`) or the name is not
+       * valid (`invalid_target`). `refused`: the server does not start; `fallback`: the Producer
+       * agreed (`plugins.targets.on_missing: ask`) and it started with the target `fallback`.
+       * Only names, never a value. [proposta]
+       */
+      readonly kind: 'target_missing';
+      readonly plugin: string;
+      readonly project: string;
+      readonly target: string;
+      readonly reason: 'no_secret' | 'unknown_target' | 'invalid_target';
+      readonly outcome: 'refused' | 'fallback';
+      readonly secrets?: readonly string[];
+      readonly fallback?: string;
     }
   | {
       /**

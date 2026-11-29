@@ -60,6 +60,7 @@ export const PLUGIN_DAEMON_EVENT_NAMES = [
   'event_rejected',
   'secret_missing',
   'panel_truncated',
+  'target_missing',
 ] as const;
 
 /** True when `id` is one of the {@link PLUGIN_DAEMON_EVENT_NAMES}, which no plugin may take as id. */

@@ -104,6 +104,43 @@ describe('ot plugin secret set', () => {
     });
   });
 
+  it('with --target, stores the value of that target; a target the manifest does not declare is refused (P7 of the Phase 11c)', async () => {
+    await scene(async ({ data, work, vault }) => {
+      const refused = await ot(
+        ['plugin', 'secret', 'set', 'demo-db', NAME, '--target', 'staging'],
+        data,
+        work,
+        withValue(vault, `${VALUE}\n`),
+      );
+      expect(refused.code).not.toBe(0);
+      expect(await vault.list()).toEqual([]);
+      const together = await ot(
+        ['plugin', 'secret', 'set', 'demo-db', NAME, '--target', 'default', '--project', 'p1'],
+        data,
+        work,
+        withValue(vault, `${VALUE}\n`),
+      );
+      expect(together.code).not.toBe(0);
+      expect(await vault.list()).toEqual([]);
+      const run = await ot(
+        ['plugin', 'secret', 'set', 'demo-db', NAME, '--target', 'default', '--json'],
+        data,
+        work,
+        withValue(vault, `${VALUE}\n`),
+      );
+      expect(run.code).toBe(0);
+      expect((await vault.get(`plugin/demo-db/default/${NAME}`))?.reveal()).toBe(VALUE);
+      expect(JSON.parse(run.out.join('\n'))).toEqual({
+        id: 'demo-db',
+        name: NAME,
+        project: null,
+        target: 'default',
+        stored: true,
+      });
+      expect([...run.out, ...run.err].join('\n')).not.toContain(VALUE);
+    });
+  });
+
   it('keeps spaces inside the value, and prints JSON without the value', async () => {
     await scene(async ({ data, work, vault }) => {
       const run = await ot(
@@ -118,6 +155,7 @@ describe('ot plugin secret set', () => {
         id: 'demo-db',
         name: NAME,
         project: null,
+        target: null,
         stored: true,
       });
     });

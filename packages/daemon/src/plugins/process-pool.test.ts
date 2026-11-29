@@ -407,6 +407,23 @@ describe('PluginProcessPool', () => {
       expect(connections[0]?.closed).toBe(true);
     });
 
+    it('a new target does not reuse the old process (P7 of the Phase 11c)', async () => {
+      const { pool, connections, notices } = setup();
+      await pool.ensure({ ...plugin, target: 'staging' }, 'p1');
+      await pool.ensure({ ...plugin, target: 'staging' }, 'p1');
+      expect(connections).toHaveLength(1);
+      expect(pool.known({ ...plugin, target: 'prod' }, 'p1')).toBeUndefined();
+      expect(pool.known({ ...plugin, target: 'staging' }, 'p1')).toBeDefined();
+      await pool.ensure({ ...plugin, target: 'prod' }, 'p1');
+      expect(connections).toHaveLength(2);
+      expect(connections[0]?.closed).toBe(true);
+      expect(connections[1]?.closed).toBe(false);
+      expect(pool.running).toBe(1);
+      expect(notices.some((n) => n.kind === 'process_stopped' && n.reason === 'replaced')).toBe(
+        true,
+      );
+    });
+
     it('retain stops what is no longer active in the project, and nothing else', async () => {
       const { pool, connections, notices } = setup();
       const second = fixturePlugin({ id: 'other' });

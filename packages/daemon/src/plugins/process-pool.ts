@@ -40,6 +40,11 @@ export interface PluginProcessSpec {
   readonly dir: string;
   /** Changes when the manifest does: a process of an older manifest is not reused. */
   readonly manifestHash: string;
+  /**
+   * The target the process runs for (P7 of the Phase 11c): the aggregator sets it for a plugin whose
+   * manifest declares `targets`. A process started for another target is not reused: it is replaced.
+   */
+  readonly target?: string | undefined;
 }
 
 /** Why a call to a plugin did not give a result of the server. */
@@ -121,6 +126,8 @@ interface Entry {
   readonly project: string;
   readonly id: string;
   hash: string;
+  /** The target the process was started for (`undefined`: the plugin has none). */
+  target: string | undefined;
   connection: PluginConnection | undefined;
   starting: Promise<PluginStarted> | undefined;
   /** What the server exposed the last time it ran; kept across stops, dropped with the manifest. */
@@ -233,7 +240,13 @@ export class PluginProcessPool {
    */
   known(plugin: PluginProcessSpec, project: string): PluginStarted | undefined {
     const entry = this.#entries.get(keyOf(project, plugin.id));
-    if (entry?.tools === undefined || entry.hash !== plugin.manifestHash) return undefined;
+    if (
+      entry?.tools === undefined ||
+      entry.hash !== plugin.manifestHash ||
+      entry.target !== plugin.target
+    ) {
+      return undefined;
+    }
     return { generation: entry.generation, tools: entry.tools };
   }
 
@@ -359,7 +372,10 @@ export class PluginProcessPool {
     if (this.#stopped) throw new PluginCallError('unavailable', 'The daemon is stopping.');
     const key = keyOf(project, plugin.id);
     let entry = this.#entries.get(key);
-    if (entry !== undefined && entry.hash !== plugin.manifestHash) {
+    if (
+      entry !== undefined &&
+      (entry.hash !== plugin.manifestHash || entry.target !== plugin.target)
+    ) {
       this.#entries.delete(key);
       await this.#close(entry, 'replaced');
       entry = undefined;
@@ -369,6 +385,7 @@ export class PluginProcessPool {
         project,
         id: plugin.id,
         hash: plugin.manifestHash,
+        target: plugin.target,
         connection: undefined,
         starting: undefined,
         tools: undefined,
@@ -460,7 +477,13 @@ export class PluginProcessPool {
         this.#died(entry, live, reason);
       });
       logger.info(
-        { plugin: entry.id, project: entry.project, pid: connection.pid, tools: tools.length },
+        {
+          plugin: entry.id,
+          project: entry.project,
+          pid: connection.pid,
+          tools: tools.length,
+          ...(entry.target === undefined ? {} : { target: entry.target }),
+        },
         'plugin server started',
       );
       this.#notify({

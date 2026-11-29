@@ -468,7 +468,12 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           },
           action,
           args,
-          { project: values.project, yes: values.yes === true, json: values.json === true },
+          {
+            project: values.project,
+            target: values.target,
+            yes: values.yes === true,
+            json: values.json === true,
+          },
         );
       }
       case 'trajectory': {
@@ -690,6 +695,7 @@ export const CLI_OPTIONS = {
   yes: { type: 'boolean', short: 'y' },
   // The options of `ot plugin` (`yes`, `json` are shared).
   project: { type: 'string' },
+  target: { type: 'string' },
   // The options of `ot executor` (`role`, `all`, `json` are shared).
   effort: { type: 'string' },
   family: { type: 'string' },

@@ -697,6 +697,15 @@ export const PLUGIN_PROJECT_DIR_MODES = ['scenario', 'off'] as const;
 export type PluginProjectDirMode = (typeof PLUGIN_PROJECT_DIR_MODES)[number];
 
 /**
+ * What a target of a plugin with no secret in the vault does (`plugins.targets.on_missing`; Phase
+ * 11c, P7, N349; the modes are [proposta]): `fail` (default) keeps the server from starting, with
+ * `plugin.target_missing`; `ask` asks the Producer whether to run it with the secrets of
+ * `plugins.targets.default` instead (and `fail` when nobody answers yes).
+ */
+export const PLUGIN_TARGET_ON_MISSING_MODES = ['fail', 'ask'] as const;
+export type PluginTargetOnMissing = (typeof PLUGIN_TARGET_ON_MISSING_MODES)[number];
+
+/**
  * `events.unknown_type` (owner's decision N80, 2026-11-17): what `append` does with an event
  * whose type is not in the event registry or whose payload fails its schema. `reject` throws
  * and stores nothing; `warn` stores it and logs a warning.
@@ -2787,6 +2796,26 @@ export const DaemonConfigSchema = z
          * falls back to the `cwd` of the process (the folder of the plugin). [proposta]
          */
         project_dir: z.enum(PLUGIN_PROJECT_DIR_MODES).default('scenario'),
+        /**
+         * The targets of a plugin that declares `targets` in its manifest (Phase 11c, P7, N349): the
+         * secrets are kept per target in the vault (`plugin/<id>/<target>/<NAME>`) and a scenario or a
+         * task picks one in `plugins.<id>.target` of its `configOverride`. `default` (default
+         * `default`): the target of a scenario that picks none. `on_missing`: `fail` (default) or
+         * `ask`, see `PLUGIN_TARGET_ON_MISSING_MODES`. A plugin with no `targets` is not touched by
+         * these keys. [proposta] for the modes.
+         */
+        targets: z
+          .strictObject({
+            default: z
+              .string()
+              .regex(
+                /^[a-z][a-z0-9_-]{0,63}$/,
+                'must be lowercase letters, digits, "_" or "-", and start with a letter',
+              )
+              .default('default'),
+            on_missing: z.enum(PLUGIN_TARGET_ON_MISSING_MODES).default('fail'),
+          })
+          .prefault({}),
         /**
          * The data of the panel of a plugin (P10, [proposta]). The daemon calls the `source` tools of
          * the blocks and sends what they answer to the interface; a plugin that answers too much

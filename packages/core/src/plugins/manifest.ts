@@ -237,6 +237,16 @@ interface RuleIssue {
   readonly message: string;
 }
 
+/**
+ * One target of a plugin (Phase 11c, P7, N349): a name the secrets in the vault hang from
+ * (`plugin/<id>/<target>/<NAME>`) and a line that says what it is (a production and a test
+ * database, two accounts of a service). The target `default` always exists, declared or not.
+ */
+const targetDefinition = z.strictObject({
+  name: idToken.describe('The name of the target; the vault key is plugin/<id>/<name>/<NAME>.'),
+  description: z.string().min(1).max(500).optional(),
+});
+
 const manifestObject = z.strictObject({
   manifest_version: z
     .literal(PLUGIN_MANIFEST_VERSION)
@@ -266,6 +276,13 @@ const manifestObject = z.strictObject({
     .max(64)
     .default([])
     .describe('Names read from the vault and handed only to the server of the plugin.'),
+  targets: z
+    .array(targetDefinition)
+    .max(32)
+    .optional()
+    .describe(
+      'The targets the secrets are kept for (two databases, two accounts). The target "default" always exists. A scenario picks one in plugins.<id>.target (its config override). Without this field the plugin keeps the secrets as before.',
+    ),
   events: z
     .array(
       z
@@ -360,6 +377,12 @@ function crossRules(manifest: z.output<typeof manifestObject>): RuleIssue[] {
         ['secrets', index],
         `secret "${name}" is a variable the daemon always sets in the environment of the server (${PLUGIN_BASE_ENV_NAMES.join(', ')}), so the secret would never reach it: pick another name`,
       );
+    }
+  });
+
+  manifest.targets?.forEach((target, index) => {
+    if (manifest.targets?.findIndex((other) => other.name === target.name) !== index) {
+      add(['targets', index, 'name'], `target "${target.name}" is declared twice`);
     }
   });
 
