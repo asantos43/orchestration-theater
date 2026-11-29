@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { compareVersions, type WorkflowDefinition } from './definition.js';
-import { BUILTIN_STEP_TYPES } from './step-types.js';
+import { BUILTIN_STEP_TYPES, effectsOfStep } from './step-types.js';
 import {
   engineInRange,
   formatPath,
@@ -447,6 +447,57 @@ describe('validateWorkflow: the details', () => {
     expect(codes(deliver({ mode: 'ask' }))).toEqual([]);
     expect(codes(deliver({ mode: 'pr' }))).toEqual(['approval_missing']);
     expect(codes(deliver({ mode: 'direct_merge' }))).toEqual(['approval_missing']);
+  });
+
+  it('takes the delivery applied_change with its plugin and tool, as its own approval (P16b)', () => {
+    const deliver = (params: Record<string, unknown>): WorkflowDefinition => ({
+      ...base(),
+      nodes: { ship: { step: 'deliver', params } },
+      edges: ['ship -> done when output.outcome == "delivered"', 'ship -> failed'],
+    });
+    const applied = {
+      mode: 'applied_change',
+      plugin: 'docs_publish',
+      tool: 'publish_doc',
+      undo_tool: 'unpublish_doc',
+      target: 'staging',
+      args: { slug: 'a' },
+    };
+    expect(codes(deliver(applied))).toEqual([]);
+    expect(codes(deliver({ mode: 'applied_change', plugin: 'p', tool: 't' }))).toEqual([]);
+    // Without the plugin and the tool the node delivers nothing; with another mode they mean nothing.
+    expect(codes(deliver({ mode: 'applied_change' }))).toEqual(['params']);
+    expect(codes(deliver({ mode: 'applied_change', plugin: 'p' }))).toEqual(['params']);
+    expect(codes(deliver({ mode: 'pr', plugin: 'p', tool: 't' }))).toEqual(['params']);
+    expect(codes(deliver({ plugin: 'p', tool: 't' }))).toEqual(['params']);
+  });
+
+  it('describes the output of the delivery applied_change by its own shape (P16b)', () => {
+    const type = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'deliver');
+    const outcome = (params: Record<string, unknown>): unknown =>
+      type?.outputFor?.(params) ?? type?.output;
+    expect(outcome({ mode: 'applied_change', plugin: 'p', tool: 't' })).toMatchObject({
+      object: { outcome: { enum: ['delivered', 'failed'] }, receipt: 'string' },
+    });
+    expect(outcome({ mode: 'pr' })).toEqual({
+      object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } },
+    });
+  });
+
+  it('declares the effects of the delivery by its mode (P16b)', () => {
+    const type = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'deliver');
+    expect(type).toBeDefined();
+    if (type === undefined) return;
+    // A call of a tool of a plugin: no workspace and no code host.
+    expect(effectsOfStep(type, { mode: 'applied_change', plugin: 'p', tool: 't' })).toEqual([
+      'tool',
+    ]);
+    expect(effectsOfStep(type, { mode: 'pr' })).toEqual(['workspace', 'write_code_host']);
+    expect(effectsOfStep(type, {})).toEqual(['workspace', 'write_code_host']);
+    expect(effectsOfStep(type, undefined)).toEqual(['workspace', 'write_code_host']);
+    // A step type with no `effectsFor` keeps its fixed effects.
+    const agent = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'agent');
+    expect(agent && effectsOfStep(agent, { role: 'actor' })).toEqual(['agent']);
   });
 
   it('takes the step types and the engine version by option', () => {

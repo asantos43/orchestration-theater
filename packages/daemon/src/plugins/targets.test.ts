@@ -12,7 +12,7 @@ import {
   type PluginRuntimeConfig,
 } from './runtime-config.js';
 import { PluginSecrets } from './secrets.js';
-import { pluginTargetOverrideKey, PluginTargets } from './targets.js';
+import { pluginTargetOverrideKey, PluginTargets, scenarioPluginTarget } from './targets.js';
 import { fixturePlugin } from './test-plugin-fixture.js';
 
 const TOKEN = 'tok-staging-0123456789';
@@ -70,7 +70,16 @@ function setup(
       ...(origin === undefined ? {} : { originScenarioId: origin }),
     });
   };
-  return { targets, vault, scenario, notices, questions, lines, secrets: new PluginSecrets(vault) };
+  return {
+    targets,
+    vault,
+    scenario,
+    scenarios: store.scenarios,
+    notices,
+    questions,
+    lines,
+    secrets: new PluginSecrets(vault),
+  };
 }
 
 describe('PluginTargets (Phase 11c, P7)', () => {
@@ -248,5 +257,30 @@ describe('PluginTargets (Phase 11c, P7)', () => {
     const base = fixturePlugin({ targets: ['prod'] });
     expect(await t.targets.resolve(base, 'p1')).toBe('prod');
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('scenarioPluginTarget (Phase 11c, P16b)', () => {
+  it('reads the target the scenario or its chain names, and nothing when none is named', async () => {
+    const t = setup();
+    await t.scenario('p1', { [pluginTargetOverrideKey('demo')]: 'staging' });
+    await t.scenario('p2', { plugins: { demo: { target: 'prod' } } });
+    await t.scenario('p3', {});
+    await t.scenario('task1', { [pluginTargetOverrideKey('demo')]: 'prod' }, 'p1');
+    await t.scenario('task2', {}, 'p1');
+    const { scenarios } = t;
+    expect(await scenarioPluginTarget(scenarios, 'demo', 'p1')).toBe('staging');
+    expect(await scenarioPluginTarget(scenarios, 'demo', 'p2')).toBe('prod');
+    expect(await scenarioPluginTarget(scenarios, 'demo', 'p3')).toBeUndefined();
+    expect(await scenarioPluginTarget(scenarios, 'demo', 'task1')).toBe('prod');
+    expect(await scenarioPluginTarget(scenarios, 'demo', 'task2')).toBe('staging');
+    // Another plugin is not touched by the choice made for this one.
+    expect(await scenarioPluginTarget(scenarios, 'other', 'p1')).toBeUndefined();
+  });
+
+  it('gives nothing for a name that is not valid (the call of the plugin refuses it)', async () => {
+    const t = setup();
+    await t.scenario('p1', { [pluginTargetOverrideKey('demo')]: 'not valid!' });
+    expect(await scenarioPluginTarget(t.scenarios, 'demo', 'p1')).toBeUndefined();
   });
 });

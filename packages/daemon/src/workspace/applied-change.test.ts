@@ -497,4 +497,11 @@ describe('externalIdOf', () => {
     expect(externalIdOf(null)).toBeUndefined();
     expect(externalIdOf([1])).toBeUndefined();
   });
+
+  it('reads it from a text that holds a JSON object, as a plugin of the SDK answers (P16b)', () => {
+    expect(externalIdOf('{"external_id":"page-1","slug":"a"}')).toBe('page-1');
+    expect(externalIdOf('{"nothing":1}')).toBeUndefined();
+    expect(externalIdOf('[1]')).toBeUndefined();
+    expect(externalIdOf('{broken')).toBeUndefined();
+  });
 });

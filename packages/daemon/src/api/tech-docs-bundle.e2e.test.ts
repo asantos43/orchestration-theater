@@ -127,6 +127,12 @@ describeWithLauncher('the tech-docs example bundle in a daemon (P16 of Phase 11c
       expect(validated.json.permissions.effects).toEqual(
         expect.arrayContaining(['plugin_external_write', 'plugin_secrets', 'plugin_server_stdio']),
       );
+      // The delivery applied_change calls a tool of a plugin: it asks for the effect `tool`, and for
+      // no workspace and no code host (P16b).
+      expect(validated.json.permissions.effects).toEqual(expect.arrayContaining(['agent', 'tool']));
+      expect(validated.json.permissions.effects).not.toContain('workspace');
+      expect(validated.json.permissions.effects).not.toContain('write_code_host');
+      expect(validated.json.permissions.publicWrites).toEqual([]);
     });
   });
 
@@ -158,13 +164,14 @@ describeWithLauncher('the tech-docs example bundle in a daemon (P16 of Phase 11c
       expect(bundle.status).toBe(200);
       expect(bundle.json.bundle).toMatchObject({ id: 'tech-docs', version: '1.0.0' });
 
-      // The scenario template is listed under the name of the bundle, over the `task` type.
+      // The scenario template is listed under the name of the bundle, over the `project` type (it
+      // goes back to `task` with Phase 9b; P16b, owner decision of 2026-11-29).
       const templates = await call(harness, 'GET', '/v1/scenario-templates');
       expect(templates.json.items).toEqual([
         expect.objectContaining({
           name: 'tech-docs/document-module',
           bundleId: 'tech-docs',
-          base: 'task',
+          base: 'project',
         }),
       ]);
 

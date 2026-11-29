@@ -55,6 +55,12 @@ export interface StepTypeSpec {
   /** `null`: the step uses no role. */
   readonly role: StepRoleSpec | null;
   readonly effects: readonly StepEffect[];
+  /**
+   * The effects of a node with these params, when they depend on them (the `deliver` step, whose
+   * `applied_change` mode calls a tool of a plugin instead of writing code); absent,
+   * {@link StepTypeSpec.effects}.
+   */
+  readonly effectsFor?: (params: Readonly<Record<string, unknown>>) => readonly StepEffect[];
   /** A run may move to a new version of its definition between steps only at a safe point (N295). */
   readonly safePoint: boolean;
   /** The public writes of a node with these params (already checked against `params`). */
@@ -83,6 +89,16 @@ export function outputOfStep(
   return type.outputFor !== undefined && params !== undefined
     ? type.outputFor(params)
     : type.output;
+}
+
+/** The effects of a node: what its params make of them, or what the step type declares. */
+export function effectsOfStep(
+  type: StepTypeSpec,
+  params: Readonly<Record<string, unknown>> | undefined,
+): readonly StepEffect[] {
+  return type.effectsFor !== undefined && params !== undefined
+    ? type.effectsFor(params)
+    : type.effects;
 }
 
 function spec(
@@ -312,16 +328,55 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
   spec({
     id: 'deliver',
     description: 'Delivers by branch, PR, merge or a tool of a plugin, by `delivery.mode`.',
-    params: z.strictObject({
-      /** Absent: the `delivery.mode` of the rules (5.5, 5.17). */
-      mode: z.enum(DELIVERY_MODES).optional(),
-      link_issue: z.enum(['fixes', 'refs', 'none']).optional(),
-    }),
+    params: z
+      .strictObject({
+        /** Absent: the `delivery.mode` of the rules (5.5, 5.17). */
+        mode: z.enum(DELIVERY_MODES).optional(),
+        link_issue: z.enum(['fixes', 'refs', 'none']).optional(),
+        /**
+         * Only with `mode: applied_change` (Phase 11c, P16b): what the node delivers. The plugin
+         * and the tool that applies it (the public name is `<plugin>__<tool>`), the tool that takes
+         * it back, the target and the arguments of the call. [proposta]
+         */
+        plugin: z.string().min(1).optional(),
+        tool: z.string().min(1).optional(),
+        undo_tool: z.string().min(1).optional(),
+        /** Absent: the target the scenario picks for the plugin (`plugins.<id>.target`). */
+        target: z.string().min(1).optional(),
+        args: z.record(z.string(), z.unknown()).optional(),
+      })
+      .refine(
+        (params) =>
+          params.mode === 'applied_change'
+            ? params.plugin !== undefined && params.tool !== undefined
+            : [params.plugin, params.tool, params.undo_tool, params.target, params.args].every(
+                (value) => value === undefined,
+              ),
+        'plugin and tool go together with mode applied_change, and only with it',
+      ),
     // `base_moved`: the base moved and does not merge cleanly; `delivery.base_drift: update` goes
     // back to the script (N83).
     output: { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
+    // `applied_change` answers `delivered` or `failed` (the Producer did not approve, the tool
+    // answered an error, nothing was declared...), and the receipt it left when it did.
+    outputFor: (params) =>
+      params.mode === 'applied_change'
+        ? {
+            object: {
+              outcome: { enum: ['delivered', 'failed'] },
+              receipt: 'string',
+              target: 'string',
+              external_id: 'string',
+              reason: 'string',
+            },
+          }
+        : { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
     role: null,
     effects: ['workspace', 'write_code_host'],
+    // [proposta] `applied_change` touches neither the workspace nor the code host: it calls a tool
+    // of a plugin (`tool`, the effect of `call_tool`), and the tool itself is `external_write`.
+    effectsFor: (params) =>
+      params.mode === 'applied_change' ? ['tool'] : ['workspace', 'write_code_host'],
     safePoint: true,
     // `applied_change` (Phase 11c, P9) pushes nothing: it calls a tool of a plugin, which the
     // Producer approves in the delivery itself.

@@ -2,6 +2,7 @@
 import type { PluginManifest } from '@otheater/core';
 import {
   BUILTIN_STEP_TYPES,
+  effectsOfStep,
   type PublicWrite,
   type StepTypeSpec,
   type ValidWorkflow,
@@ -13,7 +14,7 @@ import { PLUGIN_TOOL_SEPARATOR } from '../plugins/aggregate.js';
  * 11b, P9, and of Phase 11c, P5). Each section says what it asks for (the `workflows` section reads
  * the validated definitions, never what the author says: the tools a `call_tool` node names and a
  * `requires.tools` entry, the plugins in `requires.plugins`, and the effects and public writes of
- * the step types its nodes use: `StepTypeSpec.effects` and `publicWrites`), and the bundle asks for
+ * the step types its nodes use: `StepTypeSpec.effects` (or `effectsFor`, by the params of the node) and `publicWrites`), and the bundle asks for
  * the sum ({@link mergePermissions}). [proposta] The kinds of the keys below (`tool`, `plugin`,
  * `effect`, `public_write`) and the rule that `none` is not an effect worth showing.
  */
@@ -66,7 +67,8 @@ export function describeWorkflowPermissions(
     for (const node of Object.values(workflow.nodes)) {
       const spec = specs.get(node.step);
       if (spec === undefined) continue;
-      for (const effect of spec.effects) if (effect !== 'none') effects.add(effect);
+      for (const effect of effectsOfStep(spec, node.params))
+        if (effect !== 'none') effects.add(effect);
       for (const write of spec.publicWrites(node.params)) publicWrites.add(write);
       const tool = node.step === 'call_tool' ? node.params.tool : undefined;
       if (typeof tool === 'string') tools.add(tool);
