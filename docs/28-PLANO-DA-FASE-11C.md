@@ -141,7 +141,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P17a | Testes que faltam ao aceite (levantamento do dono, 2026-11-29): a instalação completa do `tech-docs`, os papéis do bundle num passo `agent`, a remoção, a edição, a origem na tela de Executores e os documentos | P16 | P16b, P16c | feito (#469) |
 | P17b | Testes que faltam ao aceite, segunda leva (levantamento de 2026-11-29): a prévia do `tech-docs` com os cenários e os papéis, a negação acima do teto com um papel do `tech-docs` e o resultado do `bundle-author` sem assinatura | P16 | P17c | feito (#472) |
 | P17c | O teto dos papéis (decisão do dono, 2026-11-29): o teto e o `extends` em cada item de papel da prévia, e o teto do papel nas ferramentas de plugin (D7), com a chave `roles.plugin_ceiling` | P3, P6 | P17b | feito (#473) |
-| P17 | Aceite da fase | P1 a P17c | nada | a fazer |
+| P17 | Aceite da fase | P1 a P17c | nada | feito (#474) |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
 
@@ -971,6 +971,71 @@ Passo acrescentado pelo dono em 2026-11-29, a partir de dois achados do P17b: a 
 ### P17. Aceite da fase
 
 Roda os critérios 1 a 7, o Chaos completo e os `Dist` (SEA, MSI, `install.sh` e `acceptance`) sobre a main. O roteiro manual do dono fica só com o que exige o dono: o olhar visual da TUI dos bundles e uma rodada real com um bundle, se ele quiser. O resto é coberto pelos testes.
+
+**Como ficou (P17)** (2026-11-29, horário de São Paulo; branch `fase11c/p17-aceite`). **[V]** é conferido aqui: a CI completa verde de cada PR da fase (com o `cross` de macOS e Windows, o Chaos e os `Dist`), os dispatches abaixo e `pnpm verify:docs` neste PR. **[N]** não foi confirmado: nenhum vitest rodou localmente neste passo, e tudo roda com o `fake-agent`, servidores MCP falsos e repositórios git locais. O P17 é só de docs: os testes do aceite entraram nos passos anteriores, sobretudo no P17a (#469), no P17b (#472) e no P17c (#473).
+
+**Critérios para os testes** (os caminhos são relativos a `packages/`; cada teste rodou verde na CI completa do PR indicado e nas seguintes):
+
+| Critério | Testes | PR |
+|---|---|---|
+| 1a, instalação com uma aprovação pela API, pela CLI e pela TUI, sem reiniciar | `daemon/src/bundles/tech-docs-install.e2e.test.ts` (API e CLI); `tui/src/bundles/tech-docs.integration.test.tsx` (TUI); `tui/src/bundles.terminal.e2e.test.ts` (a aba Bundles num terminal real, F8) | #462, #469 |
+| 1b, a prévia | `daemon/src/api/tech-docs-bundle.e2e.test.ts` (seções e permissões); `bundles/sections/roles.test.ts` (papéis, teto e `extends`); `sections/plugins.test.ts` (`manifestHash` de cada plugin); `sections/docs.test.ts`, `sections/presets.test.ts`; `commands/bundle.test.ts` (o hash, `ui.bundle_plugin_hash` e a linha do papel na CLI); `tui/src/bundles/model.test.ts` (`previewRows`); `bundles/tech-docs-install.e2e.test.ts` e `tui/src/bundles/tech-docs.integration.test.tsx` (os cenários e o teto dos dois papéis na prévia do `tech-docs`) | #455, #457, #458, #460, #462, #467, #468, #470, #472, #473 |
+| 1c, assinatura inválida recusada; sem assinatura segue `bundles.packages.unsigned` | `daemon/src/bundles/install.test.ts`; `daemon/src/phase11b-acceptance.e2e.test.ts` (1.5) | #451 |
+| 1d, a atualização com mais permissão pede de novo | `bundles/install.test.ts` ("an update that adds one asks again"); `tui/src/bundles/bundles-tab.test.tsx` | #451, #462 |
+| 1e, a remoção tira tudo | `bundles/tech-docs-install.e2e.test.ts` | #469 |
+| 1f, pacote só com workflows no formato novo | `phase11b-acceptance.e2e.test.ts` (1.4, sobre `bundle.yaml`); `bundles/install.test.ts` | #451 |
+| 2a, `tech-docs/writer` e `tech-docs/diagrammer` num passo `agent` | `daemon/src/execution/tech-docs-roles-e2e.test.ts` | #469 |
+| 2b, ferramenta acima do teto negada com evento | `mcp/role-ceiling-server.test.ts`; `execution/role-behavior-e2e.test.ts`; `execution/tech-docs-roles-e2e.test.ts` (o `tech-docs/diagrammer`, numa cópia que declara `run_tests`); `mcp/role-ceiling-plugin-server.test.ts` (as ferramentas de plugin e a chave `roles.plugin_ceiling`) | #458, #472, #473 |
+| 2c, redefinir papel oficial ou repetir nome é recusado | `bundles/sections/roles.test.ts` | #458 |
+| 2d, bundle acima do oficial, usuário acima do bundle | `core/src/prompts/layered.test.ts`; `daemon/src/prompts-layers.test.ts`; `bundles/sections/prompts.test.ts` | #454 |
+| 2e, a origem dos papéis na TUI | `tui/src/setup/bundle-roles.test.tsx` | #469 |
+| 3, documentos por papel e cenário, marcados, limites | `mcp/tech-docs-docs.e2e.test.ts`; `mcp/docs-tools.test.ts` (`bundle.docs.limit_reached`) | #460, #469 |
+| 4a, `applied_change` a partir do cenário: aprovação antes, recibo, desfazer | `daemon/src/api/tech-docs-applied-change.e2e.test.ts`; `workflows/steps/applied-change.test.ts`; `workspace/applied-change.test.ts` | #450, #471 |
+| 4b, dois alvos, dois segredos, dois servidores | `api/tech-docs-applied-change.e2e.test.ts` (4b); `plugins/secrets.test.ts` | #464, #471 |
+| 5, a edição | `bundles/tech-docs-edition.e2e.test.ts`; `cli-edition.test.ts`; `tui/src/edition.test.tsx`; `edition-config.test.ts` | #463, #469 |
+| 6, a autoria | `workflows/definitions/tech-docs-author.e2e.test.ts` (com a conferência de que não há assinatura); `bundle-author.e2e.test.ts`; `commands/bundle-new.test.ts` | #466, #467, #472 |
+| 7, o spike | `spikes/mcp-skills-tasks/README.md` (tabela por cliente com [V] e [N]); seções P1 e P13 deste documento; N336 | #449, #461 |
+
+**Chaos e `Dist` na main** (decisão do dono, N352: por `workflow_dispatch`, um por vez, depois do merge do P17c; commit 3013a4a0, o merge do P17c):
+
+| Workflow | Run | Resultado |
+|---|---|---|
+| `Chaos` | 46290002492 | os shards e o `chaos sea` passaram [V] |
+| `Dist SEA` | 46290897238 | passou [V] |
+| `Dist MSI` | 46291206284 | passou [V] |
+| `Dist install.sh` | 46291603356 | passou [V] |
+| `Dist acceptance` | 46291816898 | passou na segunda tentativa [V]. Na primeira, os três `acceptance` (Linux, macOS e Windows) passaram, e o job `msi` foi cancelado depois de 35 minutos, parado na sonda "msiexec with ot vault use only (VAULT=encrypted-file)". O limite de 6 minutos do passo não disparou, como nos travamentos de 2026-11-25 que deram origem às sondas da N322. O mesmo passo tinha passado minutos antes no `Dist MSI`, no mesmo commit. `gh run rerun --failed` rodou só o `msi`, e ele passou |
+| `Dist service` | 46295179331 | passou [V] |
+
+**O que NÃO foi coberto, e por quê** (marcado [N]; nada foi inventado):
+- [N] **Nenhuma rodada real com Claude Code, Codex ou OpenCode.** Tudo roda com o `fake-agent`. O comportamento dos papéis de bundle com um modelo real (se o `writer` segue o prompt do bundle, se o `diagrammer` tenta ferramentas acima do teto) não foi medido.
+- [N] **O olhar visual da TUI dos bundles.** O `bundles.terminal.e2e.test.ts` roda a aba num terminal real (`alacritty`, o padrão) e confere o texto e as teclas, mas ninguém olhou cores, cortes e alinhamento.
+- [N] **A assinatura do `tech-docs` com a chave do dono.** Os testes assinam com uma chave gerada no próprio teste; nenhum bundle assinado de verdade foi instalado.
+- [N] **Dois testes instáveis**, fora dos arquivos dos PRs em que falharam: `tui/src/setup/setup-screen.test.tsx` (uma vez no Agent CI do P17c) e `daemon/src/compose-clients.test.ts`, "installs the missing adapter in the background..." (uma vez no `cross (windows-latest, 1/4)` do #473, verde ao rodar de novo). A causa não foi investigada.
+- [N] **A sonda do MSI travou de novo** (a da N322, com `VAULT=encrypted-file`), uma vez em dois MSIs construídos do mesmo commit, e passou ao rodar de novo. A causa continua desconhecida; as sondas ficam até ela aparecer.
+
+**Roteiro manual do dono** (curto; o resto está coberto acima):
+1. Copiar `examples/bundles/tech-docs` para uma pasta temporária e fazer dela um repositório git com um commit (`git init`, `git add .`, `git commit -m tech-docs`); anotar o commit (`git rev-parse HEAD`).
+2. Com o daemon de pé, rodar `ot bundle install git:file://<pasta>#<commit>`. A prévia deve mostrar os dois papéis com o teto (`tech-docs/writer (teto external_write, estende actor)` e `tech-docs/diagrammer (teto read, papel novo)`), o plugin com o hash, os documentos, o modelo de cenário, a predefinição, o workflow e o aviso de bundle sem assinatura. Nada é instalado ainda.
+3. Rodar de novo com `--approve <hash>` (o hash da prévia). `ot bundle list` mostra o `tech-docs` ligado.
+4. Na TUI: F8 abre a aba Bundles; conferir a prévia e os textos; na tela de Executores, conferir a origem dos dois papéis (bundle). Depois desligar, ligar e remover o bundle pela aba.
+5. Opcional: uma rodada real curta, com um modelo barato, de uma tarefa pelo modelo de cenário `document-module`, para ver o `writer` e o `diagrammer` com um cliente de verdade.
+
+Já cobertos sem o dono: a instalação pela API, pela CLI e pela TUI (inclusive num terminal real), a prévia, a remoção, os tetos, os prompts, os documentos, o `applied_change` em dois alvos, a edição e o `bundle-author`.
+
+**[proposta] e respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações; N353 do [docs/13](13-DECISOES-EM-ABERTO.md)):
+1. **A fase fecha já**, assim que os seis dispatches acima passarem, sem esperar o roteiro manual, que fica como item aberto. A alternativa era fechar só depois do roteiro.
+2. **Os dois testes instáveis viram um passo próprio**, depois do fechamento, para investigar e corrigir os dois. Ele não segura a fase. A alternativa era só registrar e esperar que voltassem a falhar.
+
+#### Fechamento da fase (2026-11-29, N353)
+
+Os seis dispatches passaram na main, no commit 3013a4a0, e **a Fase 11c está fechada** [V]. O `Dist acceptance` precisou de uma segunda tentativa do job `msi` (o travamento conhecido da sonda do MSI, acima).
+
+**Itens abertos depois do fechamento:**
+- o roteiro manual do dono, acima (a prévia, a TUI dos bundles e a rodada real opcional);
+- o passo próprio dos dois testes instáveis (`tui/src/setup/setup-screen.test.tsx` e `daemon/src/compose-clients.test.ts` no Windows);
+- o que ficou [N] acima e no "Como ficou" de cada passo: nenhuma rodada real com Claude Code, Codex ou OpenCode, e nenhum bundle assinado com a chave do dono;
+- o que o plano já mandou para depois: a sandbox do sistema operacional para as ferramentas de rede, na Fase 12 (N345); PDF e imagem nos documentos (N348); binários, pastas e instalador próprios da edição, depois do R1 (N343); e o que sair do spike (N336).
 
 ## Riscos
 
