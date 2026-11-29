@@ -248,6 +248,8 @@ describe('daemon event registry', () => {
       'mcp.skills.digest_mismatch',
       'bundle.draft.created',
       'bundle.draft.invalid',
+      'schedule.os_trigger_set',
+      'schedule.os_trigger_failed',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

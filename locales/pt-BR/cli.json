@@ -670,6 +670,20 @@
     "startFailed_timeout": "O daemon não publicou a API em {{detail}}. A interface abre sem ele; \"ot daemon\" num terminal mostra o motivo.",
     "serviceFallback": "O serviço não conseguiu subir o daemon ({{detail}}); subiu um daemon do próprio usuário no lugar."
   },
+  "run": {
+    "startFailed_no_command": "Não foi possível subir o daemon: a entrada do \"ot\" é desconhecida ({{detail}}).",
+    "startFailed_spawn_failed": "Não foi possível subir o daemon: {{detail}}.",
+    "startFailed_timeout": "O daemon não publicou a API em {{detail}}. \"ot daemon\" mostra o motivo num terminal.",
+    "noApi": "Há um daemon rodando nesta pasta de dados, mas a API dele está desligada ou o api.json está velho. Confira \"ot daemon\" e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para pedir o disparo ao daemon.",
+    "unreachable": "Não foi possível falar com a API do daemon em {{url}}.",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode ser antigo: confira se é deste daemon.",
+    "failed": "O daemon não conseguiu disparar (HTTP {{status}}).",
+    "noRoute": "Este daemon não tem a rota de disparo das agendas (o agendador não está neste build).",
+    "noRouteOrTask": "O daemon não conhece essa tarefa, ou não tem a rota de disparo das agendas.",
+    "nothingDue": "Nada estava vencido.",
+    "fired": "Agendas disparadas: {{n}}."
+  },
   "uninstall": {
     "refused_root": "Recusei apagar {{dir}}: é a raiz de um disco.",
     "refused_home": "Recusei apagar {{dir}}: é a sua pasta pessoal, ou a contém.",
@@ -797,6 +811,11 @@
         "summary": "Abre a interface de terminal",
         "description": "Abre a interface de terminal. Sobe o daemon quando nenhum está no ar (tui.start_daemon).",
         "usage": "ot tui"
+      },
+      "run": {
+        "usage": "ot run [<tarefa>]",
+        "summary": "Dispara o que estiver vencido (o que o gatilho do sistema roda)",
+        "description": "Acorda o daemon (sobe um quando não há nenhum) e pede que dispare as agendas vencidas. Com uma tarefa (o id de uma agenda, como SCH3), dispara só ela. É o que o gatilho de despertar do sistema operacional roda (schedule.os_trigger)."
       },
       "chat": {
         "summary": "Conversa com o Diretor de um repositório",

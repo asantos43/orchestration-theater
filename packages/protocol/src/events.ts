@@ -256,6 +256,10 @@ import {
 } from './mcp-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
 import {
+  ScheduleOsTriggerFailedPayloadSchema,
+  ScheduleOsTriggerSetPayloadSchema,
+} from './os-trigger-events.js';
+import {
   BundleDocsDeniedPayloadSchema,
   BundleDocsLimitReachedPayloadSchema,
   BundleDocsReadPayloadSchema,
@@ -1487,6 +1491,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'bundle.draft.invalid',
     schemaVersion: 1,
     payload: BundleDraftInvalidPayloadSchema,
+  }),
+  // The wake-up trigger of the operating system (plan of Phase 9b, P9).
+  defineEventType({
+    type: 'schedule.os_trigger_set',
+    schemaVersion: 1,
+    payload: ScheduleOsTriggerSetPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.os_trigger_failed',
+    schemaVersion: 1,
+    payload: ScheduleOsTriggerFailedPayloadSchema,
   }),
 ] as const;
 
