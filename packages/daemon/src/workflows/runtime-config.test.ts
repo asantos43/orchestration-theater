@@ -96,7 +96,7 @@ describe('workflows.runtime', () => {
     );
     expect(() =>
       parseConfig('workflows:\n  runtime:\n    code: { interpreters: { js: [node] } }\n'),
-    ).toThrow(/extension/);
+    ).toThrow(/code\.interpreters/);
     expect(() =>
       parseConfig('workflows:\n  runtime:\n    code: { output_max_bytes: 0B }\n'),
     ).toThrow(/above zero/);
