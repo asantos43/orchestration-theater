@@ -233,6 +233,9 @@ describe('daemon event registry', () => {
       'scenario.template.applied',
       'prompt.layer_applied',
       'prompt.fallback',
+      'bundle.docs.read',
+      'bundle.docs.denied',
+      'bundle.docs.limit_reached',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);
