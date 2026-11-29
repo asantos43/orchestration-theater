@@ -249,6 +249,99 @@ describeWithLauncher('the tech-docs bundle installed whole (P17a of Phase 11c)',
       });
     });
 
+    it('the preview through the API shows the scenario template and the two roles with their ceiling (1b)', async () => {
+      const key = generateTestKey();
+      const source = await techDocsInGit(key);
+      await withDaemon(trustedKeyYaml(key), async (harness) => {
+        const preview = await apiCall(harness, 'POST', '/v1/bundles/install', {
+          origin: source.origin,
+        });
+        expect(preview.json.status).toBe('preview');
+        const sections = preview.json.preview.sections as {
+          name: string;
+          items: { ref: string; path: string; description: string | null }[];
+        }[];
+        const itemsOf = (name: string) => sections.find((section) => section.name === name)?.items;
+
+        // The scenarios: the one template of the bundle, by its ref, with the words of its description.
+        expect(itemsOf('scenarios')).toEqual([
+          {
+            ref: 'template:document-module',
+            path: 'scenarios/document-module.yaml',
+            description: expect.stringContaining('publishes it to the documentation server'),
+          },
+        ]);
+        // The roles: both, qualified, in the order of the manifest, each with its summary.
+        expect(itemsOf('roles')).toEqual([
+          {
+            ref: 'tech-docs/writer',
+            path: 'roles/writer.yaml',
+            description: expect.stringContaining('documentation of a module'),
+          },
+          {
+            ref: 'tech-docs/diagrammer',
+            path: 'roles/diagrammer.yaml',
+            description: expect.stringContaining('diagrams'),
+          },
+        ]);
+
+        // The ceilings the Producer approves, as the registry resolves them: the writer inherits the
+        // one of the Actor, so the preview lists that effect; the diagrammer reads, which is not
+        // listed (only what goes above `read` is). The preview adds up the effects of the roles; it
+        // has no row for each role.
+        const actorCeiling = harness.daemon.roleRegistry.get('actor')?.max_effect;
+        expect(actorCeiling).toBeDefined();
+        expect(actorCeiling).not.toBe('read');
+        const roleEffects = (preview.json.preview.permissions.effects as string[]).filter(
+          (effect) => effect.startsWith('role_'),
+        );
+        expect(roleEffects).toEqual([`role_${String(actorCeiling)}`]);
+        expect(preview.json.preview.permissions.plugins).toContain('docs_publish');
+        // Nothing was written by the preview.
+        expect(harness.daemon.roleRegistry.has('tech-docs/diagrammer')).toBe(false);
+      });
+    });
+
+    it('the preview of the CLI (ot bundle install, no --approve) has the lines of the roles, the ceiling and the scenarios (1b)', async () => {
+      const key = generateTestKey();
+      const source = await techDocsInGit(key);
+      await withDaemon(trustedKeyYaml(key), async (harness) => {
+        const token = (await readFile(dataPaths(harness.dataDir).apiToken, 'utf8')).trim();
+        const client = new ApiClient({ url: harness.daemon.api.url, token });
+        const out: string[] = [];
+        const err: string[] = [];
+        const code = await runBundleCommand(
+          {
+            dataDir: harness.dataDir,
+            t: await createTranslator('en'),
+            out: (line) => out.push(line),
+            err: (line) => err.push(line),
+          },
+          { client },
+          'install',
+          [source.origin],
+          { json: false },
+        );
+        expect(code, err.join('\n')).toBe(EXIT_OK);
+        const lines = out;
+
+        expect(lines).toContain('  roles: tech-docs/writer, tech-docs/diagrammer');
+        expect(lines).toContain('  scenarios: template:document-module');
+        // The ceiling of the writer (the one of the Actor) is in the permissions line.
+        const actorCeiling = String(harness.daemon.roleRegistry.get('actor')?.max_effect);
+        const permissions = lines.find((line) => line.startsWith('Permissions: ')) ?? '';
+        expect(permissions.slice('Permissions: '.length).split(', ')).toContain(
+          `role_${actorCeiling}`,
+        );
+        expect(permissions).toContain('docs_publish');
+        expect(lines).toContain(
+          `To install it as shown, run the command again with --approve ${source.hash}`,
+        );
+        // A preview installs nothing.
+        expect(harness.daemon.roleRegistry.has('tech-docs/writer')).toBe(false);
+      });
+    });
+
     it('after disable and remove, no registry holds what the bundle brought (1e)', async () => {
       const key = generateTestKey();
       const source = await techDocsInGit(key);

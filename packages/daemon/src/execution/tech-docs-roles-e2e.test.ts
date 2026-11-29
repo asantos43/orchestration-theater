@@ -64,6 +64,7 @@ function chunksOf(events: readonly EventEnvelope[]): string {
 
 async function withDaemon(
   body: (daemon: DaemonHandle, repo: string, dataDir: string) => Promise<void>,
+  extraConfig: readonly string[] = [],
 ): Promise<void> {
   const tmp = await makeTempDataDir();
   const real = defaultLauncher();
@@ -76,6 +77,7 @@ async function withDaemon(
       '  unenforced: warn',
       'limits:',
       '  submit_retries: 1',
+      ...extraConfig,
     ].join('\n'),
   );
   const daemon = await startDaemon({
@@ -206,5 +208,60 @@ describeWithLauncher('the roles of tech-docs in an attempt of the agent step (P1
       expect(listing).not.toContain('submit_plan');
       expect(listing).not.toContain('submit_plan_review');
     });
+  }, 120_000);
+
+  it('the diagrammer, with a tool above its ceiling declared, is refused with role.effect_denied (2b)', async () => {
+    await withDaemon(
+      async (daemon, repo, dataDir) => {
+        // A copy of the example in which the diagrammer (ceiling `read`) also declares `run_tests`,
+        // an official tool that writes; the role is the one of the bundle, the only change is the line.
+        const folder = await copyTechDocs({
+          'roles/diagrammer.yaml': (text) => `${text.trimEnd()}\ntools: [run_tests]\n`,
+        });
+        const done = await installThroughApi({ daemon, dataDir }, folder);
+        expect(done.status).toBe(200);
+        expect(daemon.roleRegistry.get('tech-docs/diagrammer')).toMatchObject({
+          max_effect: 'read',
+          tools: ['run_tests'],
+        });
+
+        // The tool is listed (the Producer could allow it) ...
+        const listing = await listingOf(daemon, repo, 'diagrammer-tools', 'tech-docs/diagrammer');
+        expect(listing).toContain('run_tests');
+
+        // ... and the call is refused at the gate, before the tool.
+        const runner = daemon.execution?.runner;
+        if (runner === undefined) throw new Error('the daemon has no execution');
+        const result = await runner.run(
+          specOf(
+            repo,
+            'diagrammer-denied',
+            '#script:mcp-call {"tool":"run_tests"}\nx',
+            'tech-docs/diagrammer',
+          ),
+        );
+        expect(result).toMatchObject({ state: 'completed' });
+        const all = await daemon.store.events.readFrom(0, 100_000);
+        expect(chunksOf(ofAttempt(all, result.attemptId))).toContain('effect_denied');
+        const denied = all.filter(
+          (event) => event.type === 'role.effect_denied' && event.attemptId === result.attemptId,
+        );
+        expect(denied).toHaveLength(1);
+        expect(denied[0]?.payload).toMatchObject({
+          role: 'tech-docs/diagrammer',
+          tool: 'run_tests',
+          effect: 'local_write',
+          ceiling: 'read',
+          reason: 'above_ceiling',
+        });
+        // Nobody was asked (escalation: deny), and the tool never ran: it records `tool.called`
+        // and `tool.finished` when it does, and neither is there.
+        const types = all.map((event) => event.type);
+        expect(types).not.toContain('role.escalation_requested');
+        expect(types).not.toContain('tool.called');
+        expect(types).not.toContain('tool.finished');
+      },
+      ['roles:', '  bundle:', '    escalation: deny'],
+    );
   }, 120_000);
 });
