@@ -1,0 +1,446 @@
+# 28. Plano da Fase 11c
+
+Versão 1, de 2026-11-28. Este documento divide em passos a Fase 11c da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 11c — Bundles"). O desenho de partida é a N299, e a fase foi aberta pela N300. Os documentos vêm da N327, o spike do MCP da N336 e os papéis novos da N337. O formato segue o do [docs/26](26-PLANO-DA-FASE-11B.md).
+
+A Fase 11b terminou: os passos P0 a P18 do docs/26 estão na main, e o fechamento é a N338 [V: `git log`, PRs #359 a #446]. Pela N319, os PRs desta fase mesclam com a CI verde e por squash, sem o ok do dono em cada PR. O PR deste plano também.
+
+**Regra central da fase:** o que hoje só os módulos oficiais estendem passa a aceitar dados de um bundle (papéis, prompts, cenários, documentos, predefinições, plugins e workflows).
+- O que vale para um papel ou um workflow oficial vale para o de um bundle: o teto de efeitos, a aprovação antes do que é público e os eventos.
+- Nenhum código de terceiros roda no processo do daemon nem na interface. O código de um bundle vive só nos servidores MCP dos plugins, fora do processo (§5.14).
+- Isso é conferido por teste, e não só pela leitura do código.
+
+## Decisões do plano (2026-11-28)
+
+Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) e na §12 da arquitetura (item 39).
+
+| D | N | Decisão |
+|---|---|---|
+| D1 | N339 | **O `bundle.yaml` substitui o `package.yaml` da 11b.** Um formato e um instalador só: o pacote de workflow vira um bundle que só tem a seção `workflows`. Não há versão lançada, então não há compatibilidade a manter (N310). O código da 11b (hash por arquivo, assinatura única, prévia, reaprovação, registro, origem git fixa) é reaproveitado. |
+| D2 | N340 | **Os plugins do bundle vão embutidos ou citados.** Embutido é uma pasta do bundle. Citado é uma origem fixa: git com commit ou npm com versão exata. Tudo é instalado com uma aprovação só, e a prévia mostra o hash de cada um. |
+| D3 | N341 | **Os papéis passam a ser um registro em tempo de execução, com `extends` opcional.** O `ROLE_IDS` deixa de ser a lista que valida, e os schemas validam pelo registro. Um papel com `extends` herda de um papel oficial. Sem `extends`, o efeito máximo padrão é `read`, e o resto é declarado. Os 7 papéis oficiais ficam protegidos: um bundle só os estende. |
+| D4 | N342 | **A entrega por mudança aplicada é um modo oficial novo**, `applied_change`, em `DELIVERY_MODES`. A entrega chama uma ferramenta de plugin com efeito `external_write` e aprovação do Produtor. Ela grava um recibo (o que mudou e onde) e, se o plugin declarar, a ferramenta que desfaz a mudança. |
+| D5 | N343 | **A edição de distribuição fica só em dados.** Um `edition.yaml` com nome, marca, bundles pré-instalados e padrões de configuração, lido pela CLI, pela TUI e pelo daemon. Os binários, as pastas e o instalador próprios da edição ficam para depois do R1. |
+| D6 | N344 | **A assinatura reaproveita o SSHSIG da 11b** (N314), com o namespace `otheater-bundle`. As chaves `bundles.packages.*` (`signature`, `trusted_keys`, `unsigned`) substituem as `workflows.packages.*`. |
+| D7 | N345 | **As ferramentas de rede seguem o modelo da Fase 9.** Os plugins rodam em processo próprio, com efeitos declarados, aprovação e o teto do papel (`max_effect`). A sandbox do sistema operacional fica **[proposta]** para a Fase 12. |
+| D8 | N346 | **O aceite usa um bundle de exemplo que exercita tudo:** um bundle de documentação técnica, `tech-docs`. Ele traz um papel derivado, um papel novo sem `extends`, prompts, documentos, um modelo de cenário, uma predefinição, um workflow e um plugin MCP falso de publicação, com a entrega por mudança aplicada num servidor local. Roda com o `fake-agent`. |
+| D9 | N347 | **O spike do MCP (N336) é o P1, e o resto depende dele.** Ele mede os três clientes pela sessão ACP numa rodada real barata. Se as skills passarem, os prompts de papel do bundle podem ir como skill (P13). Se não passarem, os prompts ficam como texto e vale `mcp.long_calls: block`. A fase não para por causa do resultado. |
+| D10 | N348 | **Os documentos do bundle (N327) entram em Markdown e texto** (`.md` e `.txt`), com a busca `lexical` ou `off`, os limites como chaves e o texto marcado como vindo do bundle. PDF e imagem ficam **[proposta]** para depois. |
+| D11 | N349 | **Os segredos de vários alvos ficam num alvo nomeado no cofre:** `plugin/<id>/<alvo>/<NOME>`. O manifesto declara os alvos, e o padrão é `default`. O cenário ou a tarefa escolhe o alvo. Reaproveita o cofre da Fase 9. |
+| D12 | N350 | **A 11c é uma fase só, em ondas:** 18 passos (P0 a P17) em 4 ondas. O merge com a CI verde e sem pedir continua valendo (N319). |
+| D13 | N351 | **Um workflow pronto cria bundles e plugins**, o `bundle-author` (sugestão do dono, 2026-11-28), num passo próprio (P15). Ele gera os dados do bundle e também o código do servidor MCP de um plugin, em TypeScript com o SDK. Entrega por `bundle_author.delivery` (`folder`, padrão; ou `pr`, com aprovação antes do push). Nunca instala sozinho e nunca assina. O bundle de exemplo do aceite é gerado por ele e conferido contra o escrito à mão. |
+
+## Como usar
+
+- Cada passo tem uma branch e um PR, com o título "Fase 11c: ...".
+  - A branch parte da main, sem branch sobre branch. O passo que depende de outro só começa depois do merge dele.
+  - O PR que conclui um passo muda o estado dele na tabela e preenche o "Como ficou".
+- O merge é feito com squash, depois da CI verde. Vale a CI do próprio head ou a de uma rodada verde da mesma árvore. Nunca se usa `gh pr merge --auto`.
+- **CI:** só um PR roda a CI completa por vez. Os agentes de código fazem push da branch sem PR e leem o `Agent CI` (só Linux, só os testes afetados), que não ocupa a vez.
+- Todo passo exige, além do aceite próprio, `build`, `lint`, `format:check`, `test`, `verify` e `deps` verdes.
+- O que está marcado **[proposta]** é detalhe deste plano, ainda sem decisão do dono. Todo padrão novo vira uma chave de configuração, com um padrão e os seus modos (seção "Chaves de configuração").
+- Toda situação que só iria ao log (aviso, desvio, falha que degrada) também gera um evento no protocolo (seção "Eventos").
+- Marcas de confiança:
+  - **[V]** verificado nesta máquina, lendo o código ou rodando;
+  - **[S]** fonte secundária (documentação, arquitetura), com a data;
+  - **[N]** não confirmado; o passo que usa a informação tem de medir.
+- Paralelismo:
+  - no máximo cinco agentes de código ao mesmo tempo (com a CI leve). Eles rodam só `tsc` e eslint e prettier nos arquivos tocados; o vitest local fica com o orquestrador;
+  - dois passos nunca mexem nos mesmos arquivos. As exceções são as das fases anteriores, e em cada uma o passo acrescenta só o seu bloco:
+    - o `DaemonConfigSchema` (`daemon/src/config.ts`);
+    - o catálogo de eventos;
+    - o registro de ferramentas (`core/src/registries/tools.ts`);
+    - o `compose.ts` e a composição do `daemon.ts`;
+    - os tipos de passo (`workflows/src/step-types.ts`);
+    - o registro de seções do bundle (P5);
+    - a tabela de estado deste documento.
+- **Nada real roda nos testes (N57).** Os clientes são o `fake-agent`. Os plugins são servidores MCP falsos, locais. Os bundles git são repositórios locais em pasta temporária, e as chaves SSH de teste são geradas no teste e não ficam no repositório. A única exceção é o P1, uma medição com rodadas reais baratas, autorizadas sem ok por rodada; ela não lê credenciais e não faz login pelo dono.
+- **Nenhuma dependência nova sem decisão do dono.** O caminho recomendado não traz nenhuma (seção "Dependências novas").
+
+## Ponto de partida
+
+Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #446). Os pontos foram levantados por um subagente que leu o código; a parte do MCP foi conferida de novo pelo orquestrador **[V]**. Os caminhos são relativos a `packages/`, salvo indicação.
+
+- **Papéis:**
+  - a lista é fechada em `core/src/registries/roles.ts` (`ROLE_IDS`, 7 papéis; `EXECUTOR_ROLE_IDS` tira o Diretor; `OFFICIAL_ROLES` só tem id e resumo);
+  - o registro (`core/src/registries/registries.ts`, `officialRegistryEntries`) já aceita papéis como dados, e o `RegistryHolder.contribute` (`daemon/src/registries.ts`) também aceitaria, mas hoje só os eventos de plugin usam esse ponto;
+  - dependem do enum fechado:
+    - os schemas zod da API: `protocol/src/api/executors.ts` e `protocol/src/api/setup.ts`;
+    - a config `roles.<papel>`, um `strictObject` montado a partir de `ROLE_IDS` (`daemon/src/role-policy-config.ts`), e o `short_output_roles` (`daemon/src/config.ts`);
+    - as tabelas `Record<RoleId, …>` dos presets e requisitos (`core/src/executor-roles/presets.ts`) e da resolução dos Executores (`executor-roles/resolve.ts`);
+    - os laços sobre `ROLE_IDS` em `daemon/src/setup/plan.ts`, `executors/service.ts` e `orchestration/role-executors.ts`;
+  - as permissões por papel saem de `defaultPolicySettings(role)` (`daemon/src/orchestration/role-policy.ts`), com os conjuntos fixos `WRITING_ROLES` e `SHELL_ROLES`;
+  - no MCP, cada ferramenta tem `roles: string[]` (`core/src/registries/tools.ts`, com `COMMON = EXECUTOR_ROLE_IDS`), e o servidor filtra em `daemon/src/mcp/server.ts`;
+  - o manifesto de plugin aceita só os papéis de Executor (`z.enum(EXECUTOR_ROLE_IDS)` em `core/src/plugins/manifest.ts`);
+  - o passo `agent` declara `allowed: ROLE_IDS` (`workflows/src/step-types.ts`), e o validador usa `options.roles ?? ROLE_IDS` (`workflows/src/validate.ts`); o daemon não passa `roles` (`daemon/src/workflows/compose.ts`).
+- **Prompts:**
+  - a porta é `core/src/ports/prompt-source.ts` (`roles()` e `get(role)`, um texto por papel, sem template);
+  - a única implementação real é `adapters/prompts-files/src/file-prompt-source.ts`, que lê `prompts/<papel>.md` do repositório ou dos assets do executável;
+  - o override é um só, `prompts.directory` (`daemon/src/prompts.ts`), e troca a pasta inteira;
+  - na partida, `assertValidPrompts` (`core/src/prompts/validate.ts`) falha se faltar o prompt de um papel registrado, se houver papel desconhecido ou se o prompt citar uma ferramenta que o papel não vê.
+- **Cenários e entrega:**
+  - os tipos são `project`, `task` e `chat` (`core/src/registries/scenario-types.ts`), com uma segunda lista fechada em `core/src/ports/scenarios.ts` (`SCENARIO_RECORD_KINDS`);
+  - o perfil de projeto é texto livre no registro, mas só `software` existe, fixo em código (`daemon/src/project/template.ts`, `scenarios/service.ts`, `project/init.ts` e `EMPTY_INIT_MODES` em `config.ts`);
+  - a entrega é o enum `DELIVERY_MODES = ['pr', 'direct_merge', 'ask']` (`core/src/registries/rule-keys.ts`), decidida pela função pura `resolveDeliveryMode` (`daemon/src/workspace/delivery-policy.ts`); o passo `deliver` aceita `mode`.
+- **Plugins (Fase 9):**
+  - o manifesto `plugin.yaml` (`core/src/plugins/manifest.ts`, `manifest_version: 1`) tem `server` (stdio ou http), `tools` (com `roles`, `effects` e `requires_producer_approval`), `secrets`, `events`, `triggers`, `panel` e `i18n`;
+  - a instalação é um plugin por vez (`daemon/src/plugins/install.ts`; origens `path`, `npm:` e `git:url#ref`) e nunca liga o plugin; o `enable` é por projeto, mostra o texto de ativação e grava o hash aprovado em `<data>/plugins.json`;
+  - a API não tem rota de instalação; os segredos ficam em `plugin/<id>/<NOME>` e `plugin/<id>/<projeto>/<NOME>` (`plugins/secrets.ts`).
+- **Pacotes de workflow (11b), a base do bundle:**
+  - `daemon/src/workflows/packages/`: o `package.yaml` (`{id, version, description, workflows: [{path, sha256}]}`) com a assinatura única `package.yaml.sshsig`, a leitura segura das origens (`source.ts`, sem symlink e com limites), a origem git com commit fixo (`git-source.ts`), o SSHSIG (`sshsig.ts`, namespace `otheater-workflow-package`), a prévia de permissões (`permissions.ts`), o instalador tudo-ou-nada (`install.ts`) e o registro `<data>/workflow-packages.json`;
+  - as chaves `workflows.packages.sources`, `signature`, `trusted_keys`, `unsigned`, `activate` (`when_none`, `always`, `never`), `fetch_timeout`, `verify_timeout`, `max_workflows` e `ssh_keygen`;
+  - os eventos `workflow.package.installed`, `workflow.package.removed` e `workflow.package.signature_failed`;
+  - as rotas `POST /v1/workflow-packages/install`, `GET` e `DELETE /:packageId`, e a CLI `ot flow install` (em duas chamadas, com `--approve <hash>`) e `ot flow list packages`.
+- **MCP:**
+  - o servidor usa `@modelcontextprotocol/server` 2.4.0; nenhum `protocolVersion` é fixo no daemon, e o `stdio-shim` só repassa a versão que o `initialize` devolveu. O `2025-06-18` aparece só no cliente de teste de plugin do SDK (`sdk/src/plugin/stdio-client.ts`) e no `fake-agent` **[V, corrige a N336]**;
+  - as ferramentas por papel são montadas a cada requisição (registro × `tool.roles` × ferramentas escondidas × concessões, mais as dos plugins ativos);
+  - o servidor não tem estado, e o shim não faz requisição do servidor para o cliente: nada de skills, tasks, elicitation, prompts ou resources.
+- **Configuração:** um só `config.yaml`, num `DaemonConfigSchema` estrito com padrões do zod, editado e recarregado a quente (`config-edit.ts`, `config-reload.ts`). Não há camada de padrões abaixo do `config.yaml`. Os presets estão em código (`limits`, `resume` e `roles.preset`). A política por papel tem camadas: o padrão do papel, `roles.<papel>.policy` e o `configOverride` do cenário.
+- **Edição e marca:** tudo fixo: `app.name` e `app.title` nos `locales`, os binários `ot` e `otheater`, as pastas de dados (`daemon/src/paths.ts`) e o instalador (`installer/install.sh`, `installer/wix`).
+
+## Dependências novas
+
+**Nenhuma no caminho recomendado [proposta]:**
+- o YAML, o zod, o SSHSIG (pelo `ssh-keygen` do sistema) e a origem git já existem na 11b;
+- a origem npm dos plugins citados reaproveita a instalação da Fase 9;
+- a busca `lexical` dos documentos é escrita no código, sem biblioteca de índice;
+- os documentos são só `.md` e `.txt` (D10), sem leitor de PDF;
+- o código de plugin que o `bundle-author` gera usa o `@otheater/sdk` e o SDK MCP que já são dependência do monorepo, e ele mesmo não traz dependência nova ao OTheater.
+
+## Passos
+
+| Passo | Título | Depende de | Pode correr junto com | Estado |
+|---|---|---|---|---|
+| P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
+| P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | a fazer |
+| P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | a fazer |
+| P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
+| P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
+| P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | a fazer |
+| P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | a fazer |
+| P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
+| P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | a fazer |
+| P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | a fazer |
+| P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
+| P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | a fazer |
+| P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
+| P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | a fazer |
+| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | a fazer |
+| P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | a fazer |
+| P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
+| P17 | Aceite da fase | P1 a P16 | nada | a fazer |
+
+Ondas **[proposta]**:
+
+- onda 1, logo depois do merge deste plano: **P1, P2, P5 e P9**, em paralelo. O P1 é uma medição e não escreve código do produto: o código dele vai em `spikes/`;
+- onda 2: **P3, P4, P6, P8 e P11**, cinco agentes, depois do merge do P2 e do P5;
+- onda 3: **P7, P10, P12, P13 e P14**, assim que as dependências de cada um mesclarem, e depois o **P15**;
+- onda 4: **P16** e por fim o **P17**.
+
+O P2 é o passo de maior risco, porque o `RoleId` aparece em todo o daemon. Ele corre na suíte completa sozinho: enquanto ele roda, os outros agentes da onda 1 só leem o `Agent CI` dos próprios testes afetados.
+
+## Critério de aceite
+
+Tudo com o `fake-agent`, servidores MCP falsos e repositórios git locais, na CI em Linux **[proposta, partes decididas na D8]**.
+
+1. **Bundle e instalação:**
+   - o bundle `tech-docs`, assinado e num repositório git local com commit fixo, é instalado com uma aprovação só pela API, pela CLI e pela TUI, sem reiniciar o daemon;
+   - a prévia mostra os papéis novos e os tetos deles, os plugins (embutidos e citados) com os efeitos e os hashes, os documentos, os cenários, as predefinições e os workflows;
+   - um bundle com assinatura inválida é recusado; um sem assinatura segue `bundles.packages.unsigned`;
+   - uma atualização que pede mais permissão pede a aprovação de novo; a remoção tira tudo o que o bundle trouxe;
+   - um pacote só com workflows, no formato novo, instala como antes (os testes da 11b passam sobre o `bundle.yaml`).
+2. **Papéis e prompts:**
+   - o papel derivado `tech-docs/writer` (`extends: actor`) e o papel novo `tech-docs/diagrammer` (sem `extends`, teto `read`) rodam num passo `agent`;
+   - uma ferramenta acima do teto do papel é negada e gera o evento;
+   - um bundle que tenta redefinir um dos 7 papéis oficiais, ou repetir um nome, é recusado;
+   - o prompt do bundle vale acima do oficial, e o do usuário vale acima do bundle;
+   - a tela de Executores mostra a origem de cada papel.
+3. **Documentos:** os documentos do bundle são listados, lidos e buscados só pelos papéis e cenários que podem; o texto chega marcado como vindo do bundle; os limites geram `bundle.docs.limit_reached`.
+4. **Cenários, plugins e entrega:**
+   - o modelo de cenário do bundle cria uma tarefa que termina por `applied_change` no servidor falso: a aprovação vem antes, o recibo é gravado e o desfazer funciona;
+   - dois alvos do mesmo plugin, com segredos diferentes, chegam a dois servidores falsos diferentes.
+5. **Edição:** um `edition.yaml` de teste troca o nome na CLI e na TUI, aplica os padrões dele e deixa o bundle pré-instalado desligado até a aprovação.
+6. **Autoria:** o `bundle-author`, rodando com o `fake-agent`, gera o `tech-docs` (dados e o servidor MCP falso em TypeScript); o resultado passa no `ot bundle validate` e bate com o escrito à mão nas partes conferidas pelo teste; o resultado não é instalado nem assinado sozinho.
+7. **Spike:** o relatório do P1 diz, para cada cliente, o que foi medido **[V]** e o que não foi **[N]**, e o P13 diz o que entrou por causa dele.
+
+**Estimativa [proposta]:** 4 a 5 semanas sem agentes; 2 a 3 com.
+
+## Chaves de configuração
+
+Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem primeiro. As chaves entram no `DaemonConfigSchema`, cada passo com o seu bloco.
+
+| Chave | Modos ou valores (padrão primeiro) | Passo | Origem |
+|---|---|---|---|
+| `bundles.packages.sources` | `[file, git]`, `file`, `git` | P5 | D1 (substitui `workflows.packages.sources`) |
+| `bundles.packages.signature` | `verify_if_present`, `require`, `off` | P5 | D6 |
+| `bundles.packages.trusted_keys` | lista vazia (chaves públicas SSH) | P5 | D6 |
+| `bundles.packages.unsigned` | `confirm`, `reject` | P5 | D6 |
+| `bundles.packages.activate` | `when_none`, `always`, `never` | P5 | 11b (substitui `workflows.packages.activate`) |
+| `bundles.packages.fetch_timeout` | `2m` | P5 | 11b |
+| `bundles.packages.verify_timeout` | `15s` | P5 | 11b |
+| `bundles.packages.max_files` | `500` | P5 | [proposta] (substitui `max_workflows`, que vira limite da seção) |
+| `bundles.packages.max_bytes` | `50MB` | P5 | [proposta] |
+| `bundles.packages.ssh_keygen` | `auto` ou o caminho | P5 | 11b |
+| `bundles.plugins.references` | `pinned`, `off` (só embutidos) | P6 | D2 |
+| `bundles.plugins.enable` | `ask`, `on_install` | P6 | [proposta] |
+| `roles.bundle.default_max_effect` | `read`, `local_write` | P3 | D3 |
+| `roles.bundle.on_collision` | `reject`, `prefix` | P2 | N337 ([proposta]) |
+| `roles.bundle.escalation` | `ask_producer`, `deny` | P3 | N299 ([proposta]) |
+| `roles.unknown_in_config` | `warn`, `reject` (um `roles.<papel>` de papel que saiu) | P3 | [proposta] |
+| `roles.custom` | mapa vazio (papéis do usuário, na mesma forma do bundle) | P3 | N337 ([proposta]) |
+| `prompts.layers` | `[builtin, bundle, user]` | P4 | [proposta] |
+| `prompts.derived.mode` | `extend`, `replace` | P4 | [proposta] |
+| `prompts.on_missing` | `fallback_to_parent`, `fail` | P4 | [proposta] |
+| `delivery.mode` | acrescenta `applied_change` | P9 | D4 |
+| `delivery.applied_change.approval` | `always`, `first_per_target` | P9 | D4 ([proposta] o segundo modo) |
+| `delivery.applied_change.undo` | `offer`, `off` | P9 | D4 |
+| `delivery.applied_change.receipt_retention` | `90d` | P9 | [proposta] |
+| `bundles.docs.access` | `declared_roles`, `all_roles`, `off` | P10 | N327 |
+| `bundles.docs.search` | `lexical`, `off` | P10 | N327, D10 |
+| `bundles.docs.max_read_chars` | `20000` | P10 | N327 |
+| `bundles.docs.max_results` | `10` | P10 | N327 |
+| `bundles.docs.max_file_bytes` | `1MB` | P10 | N327 |
+| `bundles.docs.untrusted_text` | `mark`, `mark_and_truncate` | P10 | N327 |
+| `plugins.targets.default` | `default` | P7 | D11 |
+| `plugins.targets.on_missing` | `fail`, `ask` | P7 | D11 ([proposta] os modos) |
+| `config.layers` | `[defaults, edition, bundle, user]` | P11 | [proposta] |
+| `bundles.presets.apply` | `ask`, `on_enable`, `off` | P11 | [proposta] |
+| `edition.file` | `auto` (ao lado do executável ou na pasta de dados) ou o caminho | P12 | D5 |
+| `edition.preinstalled.enable` | `ask`, `off` | P12 | D5 ([proposta] os modos) |
+| `mcp.long_calls` | `block`, `task`, `auto` | P13 | N336 (padrão depois do P1) |
+| `mcp.skills` | `off`, `role_prompts` | P13 | N336 (padrão depois do P1) |
+| `bundle_author.delivery` | `folder`, `pr` | P15 | D13 |
+| `bundle_author.generate_plugin_code` | `on`, `off` | P15 | D13 ([proposta] a chave) |
+| `bundle_author.output_dir` | `<data>/bundle-drafts` | P15 | [proposta] |
+
+As chaves `workflows.packages.*` saem no P5, e o `ot config` aponta a chave nova quando acha a antiga **[proposta]**. Como nunca houve release, não há migração automática do arquivo (N310).
+
+## Eventos
+
+Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e no do daemon, no passo que o emite.
+
+- P1: nenhum no produto; o relatório vai ao `spikes/` e ao docs/13.
+- P2 e P3: `role.registered` (id, origem, `extends`), `role.rejected` (motivo: `protected`, `collision`, `unknown_extends`, `invalid`), `role.effect_denied` (papel, ferramenta, efeito, teto) e `role.escalation_requested`.
+- P4: `prompt.layer_applied` (papel e camada que valeu) e `prompt.fallback` (faltou o prompt e valeu o do pai).
+- P5: `bundle.installed`, `bundle.updated`, `bundle.removed`, `bundle.rejected` (motivo e caminho) e `bundle.signature_failed`. Eles substituem os `workflow.package.*` da 11b (D1).
+- P6: `bundle.plugin.installed` e `bundle.plugin.hash_changed` (o plugin desliga, como na Fase 9).
+- P7: `plugin.target.missing` (plugin, alvo e cenário).
+- P8: `scenario.template.applied` (modelo, bundle e cenário criado).
+- P9: `delivery.applied` (alvo, ferramenta, recibo), `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`.
+- P10: `bundle.docs.read`, `bundle.docs.denied` (papel ou cenário sem acesso) e `bundle.docs.limit_reached`.
+- P11: `config.preset.applied` e `config.layer.shadowed` (um valor do usuário encobre o do bundle ou da edição).
+- P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão).
+- P13: `mcp.task.started`, `mcp.task.finished` e `mcp.task.input_required`, se entrarem; senão, nenhum.
+- P15: `bundle.draft.created` (pasta ou PR) e `bundle.draft.invalid` (o que o `validate_bundle` recusou).
+
+## Detalhe dos passos
+
+### P1. Spike do MCP (N336, D9)
+
+**Arquivos:** `spikes/mcp-skills-tasks/` (novo), o relatório no próprio spike e o resumo na N336 do docs/13.
+
+**O que mede [N, nada medido ainda]:**
+- se o Claude Code, o Codex e o OpenCode, como clientes ACP, carregam skills (`io.modelcontextprotocol/skills`) de um servidor MCP passado pela sessão (`mcpServers`);
+- se aceitam tasks (`io.modelcontextprotocol/tasks`) e elicitation desse servidor;
+- se o `settingSources: []` (§5.2) corta as skills vindas do MCP;
+- qual `protocolVersion` cada cliente pede no `initialize`.
+
+**Como:** um servidor MCP mínimo do spike, com uma skill, uma ferramenta longa por task e uma elicitation. Rodadas reais baratas, com `timeout`, depois de conferir memória e disco. O spike não lê credenciais e não faz login pelo dono; o cliente sem login pronto fica [N] no relatório.
+
+**Aceite:** a tabela cliente × recurso, cada célula com [V] ou [N], e a proposta do que entra no P13.
+
+### P2. Registro de papéis em tempo de execução (D3)
+
+**Arquivos:** `core/src/registries/roles.ts`, `core/src/registries/registries.ts`, `core/src/roles/` (novo: o schema do papel), `protocol/src/api/executors.ts`, `protocol/src/api/setup.ts`, `core/src/plugins/manifest.ts` (só o campo `roles`), `workflows/src/step-types.ts` e `workflows/src/validate.ts` (só o `allowed` do `agent`), e os tipos nos consumidores do daemon.
+
+**Forma [proposta]:**
+- o contrato do papel, como dados: `id`, `name`, `summary`, `extends` (opcional, um dos 7), `prompt` (caminho), `tools` e `plugins` declarados, `output_schema` (opcional), `executors` preferidos, `max_effect` (`read`, `local_write`, `network`, `external_write`), `escalates_to` (opcional) e `specialties`;
+- a origem de cada papel: `builtin`, `bundle`, `user` ou `workflow_package`;
+- os nomes: os 7 oficiais ficam como estão; os de bundle são `<bundle>/<papel>`; os do usuário são `user/<papel>`;
+- o `OfficialRoleId` continua literal para os 7, e o `RoleId` passa a ser texto validado pelo registro;
+- os schemas da API e da config validam com o registro carregado, e não com `z.enum`;
+- este passo só troca o contrato e os tipos. O comportamento novo (herança, política, ferramentas) é do P3.
+
+**Aceite:** a suíte inteira passa sem mudança de comportamento com só os 7 papéis; um papel registrado em teste aparece na API, na config e no `allowed` do passo `agent`; um nome repetido ou protegido é recusado.
+
+### P3. O comportamento dos papéis novos
+
+**Arquivos:** `core/src/executor-roles/presets.ts`, `executor-roles/resolve.ts`, `daemon/src/orchestration/role-policy.ts`, `daemon/src/role-policy-config.ts`, `daemon/src/setup/plan.ts`, `daemon/src/executors/service.ts`, `daemon/src/orchestration/role-executors.ts`, `daemon/src/mcp/server.ts` (o filtro por papel) e `tui/src/setup/role-pick.ts`.
+
+**Forma [proposta]:**
+- o papel com `extends` herda do pai o preset de Executor, os requisitos, a política e as ferramentas, e só pode restringir; o teto dele é o menor entre o do pai e o declarado;
+- o papel sem `extends` recebe as ferramentas comuns de leitura, mais as declaradas que caibam no teto (`roles.bundle.default_max_effect`);
+- os conjuntos fixos `WRITING_ROLES` e `SHELL_ROLES` passam a sair do `max_effect`;
+- uma ferramenta acima do teto é negada com `role.effect_denied`; o `escalates_to` leva o pedido ao Produtor (`roles.bundle.escalation`);
+- os papéis do usuário vêm de `roles.custom`, com a mesma forma do bundle;
+- a TUI mostra a origem de cada papel e permite escolher o Executor de um papel novo.
+
+**Aceite:** um papel derivado e um novo rodam num passo `agent` com o `fake-agent`; a negação acima do teto e a escalada são testadas; a tela de Executores lista os dois com a origem.
+
+### P4. `PromptSource` em camadas
+
+**Arquivos:** `core/src/ports/prompt-source.ts`, `core/src/prompts/validate.ts`, `core/src/prompts/prefix.ts`, `adapters/prompts-files/src/`, `daemon/src/prompts.ts` e `core/src/testing/in-memory-prompt-source.ts`.
+
+**Forma [proposta]:**
+- uma fonte composta, na ordem de `prompts.layers`: a oficial, a de cada bundle ativo e a do usuário (o `prompts.directory` de hoje vira a camada do usuário, por papel e não mais a pasta inteira);
+- o prompt do papel derivado segue `prompts.derived.mode`: `extend` acrescenta ao do pai, `replace` troca;
+- a validação de partida usa o registro dinâmico: falta de prompt num papel novo segue `prompts.on_missing`; a citação de ferramenta fora do papel continua sendo erro;
+- o texto que vem de um bundle é marcado no prefixo, para o Executor saber a origem.
+
+**Aceite:** a ordem das camadas é testada nos três sentidos; o `extend` e o `replace`; um papel novo sem prompt cai no do pai ou falha, conforme a chave.
+
+### P5. `bundle.yaml` e o instalador (D1, D6)
+
+**Arquivos:** `daemon/src/bundles/` (novo, a partir de `daemon/src/workflows/packages/`, que sai), `protocol/src/api/bundles.ts` (novo; as rotas de `workflow-packages` saem de `protocol/src/api/workflows.ts`), `daemon/src/commands/bundle.ts` (novo) e `daemon/src/commands/flow.ts` (o `ot flow install` vira atalho do `ot bundle install`).
+
+**Forma [proposta]:**
+- o manifesto: `manifest_version: 1`, `id`, `version`, `description`, `requires` (a versão mínima do OTheater) e as seções `workflows`, `roles`, `prompts`, `scenarios`, `docs`, `presets` e `plugins`, cada arquivo com o `sha256`;
+- uma assinatura única, `bundle.yaml.sshsig`, com o namespace `otheater-bundle`;
+- um registro de seções: cada seção tem o seu schema, a sua prévia de permissões e o seu instalar e remover. Este passo traz a seção `workflows`; as outras entram nos passos delas;
+- a prévia soma as permissões de todas as seções, e a atualização com permissão a mais pede aprovação de novo (como na 11b);
+- o registro em `<data>/bundles.json`; a instalação é tudo ou nada;
+- a API `POST /v1/bundles/install` (prévia sem `approvedHash`), `GET /v1/bundles`, `GET` e `DELETE /v1/bundles/:id`, e `POST /v1/bundles/:id/enable` e `/disable`;
+- a CLI `ot bundle install|list|show|update|remove|enable|disable`;
+- os testes da 11b (incluindo o e2e do editor e o `Dist acceptance` com `OT_REQUIRE_SSH_KEYGEN`) migram para o formato novo no mesmo PR.
+
+**Aceite:** os critérios da 11b para pacotes passam sobre o `bundle.yaml`; um bundle com uma seção desconhecida é recusado com o caminho do erro.
+
+### P6. Plugins no bundle (D2)
+
+**Arquivos:** `daemon/src/bundles/sections/plugins.ts` (novo), `daemon/src/plugins/install.ts`, `daemon/src/plugins/registry.ts`, `daemon/src/plugins/command.ts` e `core/src/plugins/manifest.ts` (a referência a papéis de bundle).
+
+**Forma [proposta]:**
+- um plugin embutido é uma pasta do bundle, coberta pelos hashes do manifesto;
+- um citado é `git:<url>#<commit>` ou `npm:<nome>@<versão exata>` (`bundles.plugins.references`); uma ref que não é commit nem versão exata é recusada;
+- a aprovação do bundle grava o hash do manifesto de cada plugin no `plugins.json`, como o `enable` da Fase 9; se o hash mudar, o plugin desliga com `bundle.plugin.hash_changed`;
+- a ativação é por projeto e por cenário (`bundles.plugins.enable`);
+- o `roles` de uma ferramenta de plugin pode citar papéis do bundle.
+
+**Aceite:** um bundle com um plugin embutido e um citado instala com uma aprovação; a ferramenta só aparece para os papéis declarados; a mudança de hash desliga.
+
+### P7. Segredos de vários alvos (D11)
+
+**Arquivos:** `core/src/plugins/manifest.ts` (o campo `targets`), `daemon/src/plugins/secrets.ts`, `daemon/src/plugins/` (a escolha do alvo na chamada) e o `configOverride` do cenário.
+
+**Forma [proposta]:** o manifesto declara `targets` (nomes e descrição), com `default` implícito; a chave do cofre é `plugin/<id>/<alvo>/<NOME>`; o cenário ou a tarefa escolhe o alvo em `plugins.<id>.target`; sem alvo, vale `plugins.targets.default`; um alvo sem segredo segue `plugins.targets.on_missing`.
+
+**Aceite:** dois alvos do mesmo plugin chegam a dois servidores falsos diferentes; a falta de segredo gera `plugin.target.missing`.
+
+### P8. Cenários e perfis de projeto em registro
+
+**Arquivos:** `core/src/registries/scenario-types.ts`, `core/src/ports/scenarios.ts`, `daemon/src/project/template.ts`, `daemon/src/project/init.ts`, `daemon/src/scenarios/service.ts` e `daemon/src/bundles/sections/scenarios.ts` (novo).
+
+**Forma [proposta]:**
+- um modelo de cenário é dado sobre um dos três tipos oficiais: tipo base, workflow, papéis, entrega, `configOverride` padrão e os campos que o usuário preenche;
+- o perfil de projeto vira entrada de registro, com o template em dados; o `software` passa a ser o perfil oficial nessa forma;
+- os tipos base continuam só oficiais.
+
+**Aceite:** um modelo de bundle cria um cenário pela API e pela TUI; o perfil `software` continua igual; um modelo sobre um tipo que não existe é recusado.
+
+### P9. Entrega `applied_change` (D4)
+
+**Arquivos:** `core/src/registries/rule-keys.ts`, `daemon/src/workspace/delivery-policy.ts`, `daemon/src/workspace/applied-change.ts` (novo), `workflows/src/step-types.ts` (o `mode` do `deliver`) e `core/src/plugins/manifest.ts` (a marca `delivery: apply | undo` numa ferramenta) **[proposta]**.
+
+**Forma [proposta]:**
+- o modo `applied_change` entra em `DELIVERY_MODES`; o cenário declara o plugin, a ferramenta de aplicar e, se houver, a de desfazer;
+- a ferramenta de aplicar tem de ter efeito `external_write` e passa pela aprovação do Produtor (`delivery.applied_change.approval`);
+- o recibo guarda o alvo, a ferramenta, os argumentos (sem segredos), a resposta e o identificador externo; fica `delivery.applied_change.receipt_retention`;
+- o desfazer é oferecido na TUI e na API quando o plugin declara a ferramenta (`delivery.applied_change.undo`).
+
+**Aceite:** uma tarefa entrega num servidor falso só depois da aprovação, grava o recibo e desfaz; uma ferramenta sem `external_write` é recusada para esse modo.
+
+### P10. Documentos do bundle (N327, D10)
+
+**Arquivos:** `daemon/src/bundles/sections/docs.ts` (novo), `daemon/src/bundles/docs/` (novo: o índice e a busca), `core/src/registries/tools.ts` (as ferramentas oficiais) e `daemon/src/mcp/` (o filtro por papel e por cenário).
+
+**Forma [proposta]:**
+- a seção `docs` lista os arquivos `.md` e `.txt`, com título, etiquetas e os papéis que podem ler;
+- as ferramentas `bundle_docs_list`, `bundle_docs_read` e `bundle_docs_search` (`effects: read`), dadas conforme `bundles.docs.access`;
+- a busca `lexical` é um índice simples em memória, montado na ativação;
+- o texto lido chega marcado como vindo do bundle (`bundles.docs.untrusted_text`) e cortado nos limites.
+
+**Aceite:** só os papéis e cenários permitidos leem; a busca acha pelo termo; os limites geram o evento.
+
+### P11. Camada de padrões e predefinições
+
+**Arquivos:** `daemon/src/config.ts` (a montagem em camadas), `daemon/src/config-layers.ts` (novo), `daemon/src/config-reload.ts`, `daemon/src/commands/config.ts` e `daemon/src/bundles/sections/presets.ts` (novo).
+
+**Forma [proposta]:**
+- a configuração efetiva sai, em ordem, dos padrões do zod, da edição, dos bundles ativos e do `config.yaml` do usuário (`config.layers`);
+- uma predefinição de bundle é um pedaço de config validado pelo mesmo schema; aplicá-la segue `bundles.presets.apply`;
+- o `ot config get` mostra de que camada veio cada valor; um valor do usuário que encobre um do bundle gera `config.layer.shadowed`;
+- o `config.yaml` continua sendo o único arquivo que o usuário edita.
+
+**Aceite:** a ordem das camadas é testada; remover o bundle tira os padrões dele sem mexer no `config.yaml`; o reload a quente continua funcionando.
+
+### P12. Edição em dados (D5)
+
+**Arquivos:** `daemon/src/edition.ts` (novo), `locales/` (o nome por chave), `tui/src/app.tsx` (o título), `daemon/src/commands/` (a ajuda e a versão) e o primeiro arranque (os bundles pré-instalados).
+
+**Forma [proposta]:**
+- o `edition.yaml` tem `id`, `name`, `short_name`, as cores da marca na TUI, a lista de bundles pré-instalados (caminho ou origem fixa, com hash) e um pedaço de config que entra na camada `edition` do P11;
+- os bundles pré-instalados ficam instalados e desligados até o usuário aprovar (`edition.preinstalled.enable`);
+- os binários, as pastas de dados e o instalador não mudam nesta fase (D5).
+
+**Aceite:** um `edition.yaml` de teste troca o nome na CLI e na TUI e aplica os padrões; o bundle pré-instalado aparece desligado; uma edição inválida é ignorada com `edition.invalid`.
+
+### P13. O MCP conforme o P1
+
+**Arquivos:** `daemon/src/mcp/` e `daemon/src/collab/` (o `ask_director`), conforme o resultado do P1.
+
+**Forma [proposta]:** depende do P1, e o escopo vai ao dono antes de começar.
+- se as skills passarem nos três clientes: os prompts de papel do bundle podem ir como skill (`mcp.skills: role_prompts`), com o digest reaproveitado da aprovação do bundle;
+- se as tasks passarem: o `ask_director` e o `call_tool` longo viram tasks (`mcp.long_calls: task` ou `auto`), com o `taskId` no snapshot e o `input_required` levado à aprovação do Produtor;
+- se nada passar: o passo só registra a chave `mcp.long_calls` com o modo `block` e fecha.
+
+**Aceite:** o que entrar é testado com o `fake-agent` (que ganha o suporte necessário); o que não entrar fica registrado na N336.
+
+### P14. TUI dos bundles
+
+**Arquivos:** `tui/src/bundles/` (novo), a aba ou a tela de extensões da TUI, `packages/client` (as chamadas da API do P5) e os `locales`.
+
+**Forma [proposta]:** a lista dos bundles com versão, origem, assinatura e estado; instalar com a prévia completa e a aprovação; ligar e desligar por projeto; atualizar com a prévia do que mudou; remover. Os testes num terminal real reaproveitam o `@microsoft/tui-test` (N320).
+
+**Aceite:** instalar, ligar, atualizar e remover pela TUI com o `fake-agent`, num teste de terminal real.
+
+### P15. Workflow `bundle-author` (D13, N351)
+
+**Arquivos:** `daemon/src/commands/bundle.ts` (`new` e `validate`), `daemon/src/bundles/validate.ts` (o mesmo validador do instalador, exposto), `workflows/src/step-types.ts` (o tipo de passo `validate_bundle`), `daemon/src/workflows/builtin/bundle-author.yaml` (novo) e um guia curto em `docs/` **[proposta]**.
+
+**Forma [proposta]:**
+- `ot bundle new <pasta>` cria o esqueleto (o `bundle.yaml`, as pastas das seções e, se pedido, um servidor MCP mínimo em TypeScript com o `@otheater/sdk`);
+- `ot bundle validate <pasta>` roda o validador do instalador e mostra a prévia de permissões, sem instalar;
+- o workflow `bundle-author`: um passo `agent` reúne o pedido (o domínio, os papéis, as ferramentas); outro escreve os dados e, se `bundle_author.generate_plugin_code` estiver ligado, o código do plugin; o `validate_bundle` confere; a simulação roda com o `fake-agent`; a aprovação vem antes da entrega;
+- a entrega segue `bundle_author.delivery`: `folder` grava em `bundle_author.output_dir`; `pr` abre um PR no repositório do bundle, com aprovação antes do push;
+- o workflow nunca instala nem assina o que gerou: a instalação passa pela prévia e pela aprovação normais, e um bundle sem assinatura segue `bundles.packages.unsigned`.
+
+**Aceite:** com o `fake-agent`, o workflow gera um bundle válido com um plugin; um bundle inválido gerado volta com `bundle.draft.invalid` e o motivo; nada é instalado.
+
+### P16. Bundle de exemplo `tech-docs` (D8)
+
+**Arquivos:** `examples/bundles/tech-docs/` (novo) e os testes de aceite.
+
+**Conteúdo [proposta]:**
+- os papéis `tech-docs/writer` (`extends: actor`) e `tech-docs/diagrammer` (sem `extends`, teto `read`, com uma ferramenta de plugin);
+- os prompts dos dois;
+- uma pasta de documentos (um guia de estilo e um glossário);
+- o modelo de cenário "documentar um módulo", sobre o tipo `task`, com a entrega `applied_change`;
+- uma predefinição (os limites de uma peça curta);
+- um workflow `publish-docs`;
+- um plugin MCP falso, embutido, que publica num servidor local e sabe desfazer, com dois alvos.
+
+O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`, e o resultado é conferido contra o escrito à mão.
+
+**Aceite:** é o insumo do P17.
+
+### P17. Aceite da fase
+
+Roda os critérios 1 a 7, o Chaos completo e os `Dist` (SEA, MSI, `install.sh` e `acceptance`) sobre a main. O roteiro manual do dono fica só com o que exige o dono: o olhar visual da TUI dos bundles e uma rodada real com um bundle, se ele quiser. O resto é coberto pelos testes.
+
+## Riscos
+
+Este plano acrescenta cinco **[proposta]**:
+- **O P2 mexe no `RoleId`, que aparece em todo o daemon.** Mitigação: o `OfficialRoleId` continua literal para os 7, o P2 só troca o contrato e os tipos (sem mudar o comportamento), e a suíte inteira verde é condição de merge. O comportamento novo fica para o P3.
+- **Um papel novo sem `extends` pode pedir mais do que deveria.** Mitigação: o teto padrão `read`, a negação com evento e a escalada só pelo Produtor; o teste nega uma ferramenta acima do teto em cada efeito.
+- **Trocar o `package.yaml` mexe no que a 11b testou** (o e2e do editor e o `Dist acceptance` com pacote assinado). Mitigação: o P5 migra esses testes no mesmo PR, e a CI completa (com os `Dist`) é condição de merge.
+- **O spike depende dos logins do dono nos três clientes [N].** Se um cliente não tiver login pronto, a célula fica [N], e o P13 entra só com o que foi medido. A fase não para por isso (D9).
+- **A mudança aplicada pode não ter volta.** Mitigação: a aprovação sempre antes, o recibo e o desfazer só quando o plugin declara; a TUI diz quando não há desfazer. O código de plugin gerado pelo `bundle-author` passa pelas mesmas regras de qualquer plugin: roda fora do daemon e só depois da instalação aprovada.

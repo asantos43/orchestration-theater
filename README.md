@@ -48,7 +48,7 @@ O resumo por componente está em [docs/02-NUCLEO-COMUM.md](docs/02-NUCLEO-COMUM.
 
 | Arquivo | Conteúdo |
 |---|---|
-| [arquitetura.md](docs/framework-ideas/arquitetura.md) | **Documento-base de construção** (v0.96, 2026-11-25): princípios, componentes, modelo de dados, stack, estrutura do repositório, fases, riscos, decisões |
+| [arquitetura.md](docs/framework-ideas/arquitetura.md) | **Documento-base de construção** (v0.97, 2026-11-28): princípios, componentes, modelo de dados, stack, estrutura do repositório, fases, riscos, decisões |
 | [framework_multiagentes.md](docs/framework-ideas/framework_multiagentes.md) | O pipeline teatral, passo a passo |
 | [framework_multiagentes_orquestrador_e_executores.md](docs/framework-ideas/framework_multiagentes_orquestrador_e_executores.md) | As entidades Executor e Orquestrador |
 | [principais-papeis.md](docs/framework-ideas/principais-papeis.md) | Os papéis e suas responsabilidades |
@@ -85,6 +85,7 @@ O resumo por componente está em [docs/02-NUCLEO-COMUM.md](docs/02-NUCLEO-COMUM.
 | [25-GUIA-DE-ADAPTADORES-E-PLUGINS.md](docs/25-GUIA-DE-ADAPTADORES-E-PLUGINS.md) | Guia de quem escreve um adaptador (porta, regra de dependência, falso, suíte de conformidade, erros tipados, versão, montagem no `compose.ts`) ou um plugin (aponta para o `sdk/README.md`), com o exemplo que roda em [examples/adapter-clock](examples/adapter-clock) |
 | [26-PLANO-DA-FASE-11B.md](docs/26-PLANO-DA-FASE-11B.md) | Plano da Fase 11b: 17 passos (P0 a P16) em 5 ondas para o motor de workflows (pacote `@otheater/workflows`, a `play` 2.0, biblioteca, gatilhos, `IssueTracker`, pacotes assinados, API, CLI e editor na TUI, workflows prontos) e a conversa e a supervisão dos Executores (N310 a N319) |
 | [27-GUIA-DOS-WORKFLOWS-PRONTOS.md](docs/27-GUIA-DOS-WORKFLOWS-PRONTOS.md) | Guia dos três workflows prontos (`github-issues`, `pr-review`, `ci-fix`): o desenho comum com a aprovação antes da peça, a ponte `run_play`, as chaves de configuração que precisam estar certas (autores, aprovação), como foram testados sem nada real e o que ainda não fazem (2026-11-28) |
+| [28-PLANO-DA-FASE-11C.md](docs/28-PLANO-DA-FASE-11C.md) | Plano da Fase 11c: 18 passos (P0 a P17) em 4 ondas para os bundles (o `bundle.yaml` no lugar do pacote de workflow, papéis em registro com `extends` opcional, prompts em camadas, plugins embutidos ou citados, segredos de vários alvos, cenários e perfis em registro, a entrega `applied_change`, documentos, padrões em camadas, a edição em dados, o MCP conforme o spike, a TUI dos bundles e o workflow `bundle-author`), com o bundle de exemplo `tech-docs` no aceite |
 | [reference/phoenix.md](docs/reference/phoenix.md) | Receita do Arize Phoenix opcional (ELv2, só uso local): importar o ATIF exportado e, por um Collector, o OTLP; revisada contra a documentação pública em 2026-11-21, com [S], [V] e [N] |
 | [FONTES.md](docs/FONTES.md) | Links consultados e grau de confirmação |
 | [adr/](docs/adr/) | Registros das decisões de arquitetura (ADRs): 0001, projeto próprio sem fork (N1); 0002, TUI em Ink (N11) |
