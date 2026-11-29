@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ATTACHMENT_SOURCES } from '@otheater/core';
+import { ATTACHMENT_SOURCES, NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES } from '@otheater/core';
 import { z } from 'zod';
 import { InterruptionCauseSchema } from './session-events.js';
 
@@ -279,6 +279,23 @@ export const ScenarioWorkflowBudgetNoticeSchema = z.strictObject({
   period: z.enum(['day', 'week', 'month']),
 });
 
+/**
+ * The `notification` kind (Phase 9b, P3, [proposta]): the `chat` channel of the `Notifier`. A task
+ * of the scenario ended, failed, paused or asks for a decision; `title` and `body` are the words
+ * of the sender (the scheduler, a workflow step) with no secret; `notificationKind` and `severity`
+ * let the interface pick the icon and the color.
+ */
+export const ScenarioNotificationNoticeSchema = z.strictObject({
+  scenarioId,
+  kind: z.literal('notification'),
+  notificationKind: z.enum(NOTIFICATION_KINDS),
+  severity: z.enum(NOTIFICATION_SEVERITIES),
+  title: z.string().min(1).max(200),
+  body: z.string().max(4000),
+  playId: z.string().min(1).optional(),
+  executionId: z.string().min(1).optional(),
+});
+
 export const ScenarioSystemMessagePayloadSchema = z.discriminatedUnion('kind', [
   ScenarioRecoveryNoticeSchema,
   ScenarioHandoffNoticeSchema,
@@ -287,6 +304,7 @@ export const ScenarioSystemMessagePayloadSchema = z.discriminatedUnion('kind', [
   ScenarioDirectorFailoverNoticeSchema,
   ScenarioDirectorSwitchNoticeSchema,
   ScenarioWorkflowBudgetNoticeSchema,
+  ScenarioNotificationNoticeSchema,
 ]);
 
 /** What a `play.notice` tells (P16b, [proposta]): a situation of the play the daemon used to only log. */

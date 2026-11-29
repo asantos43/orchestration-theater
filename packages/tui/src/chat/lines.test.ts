@@ -246,6 +246,27 @@ describe('a ! command (P18)', () => {
     expect(text).not.toContain('what=?');
   });
 
+  it('says a notification of the Notifier by its kind and its title (Phase 9b, P3)', () => {
+    const text = messageOf(
+      t,
+      entry(
+        {
+          kind: 'system',
+          notice: {
+            kind: 'notification',
+            scenarioId: 'S1',
+            notificationKind: 'failed',
+            severity: 'error',
+            title: 'Nightly run',
+            body: '',
+          },
+        },
+        { who: 'system' },
+      ),
+    ).text;
+    expect(text).toBe('[layout.chat.entry.notification.failed title=Nightly run]');
+  });
+
   it('says why the Director is unavailable, when the daemon tells (N331)', () => {
     const text = (detail: string | null): string =>
       messageOf(

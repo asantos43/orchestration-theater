@@ -127,6 +127,10 @@ import {
   DeliveryUndonePayloadSchema,
 } from './applied-change-events.js';
 import {
+  NotificationFailedPayloadSchema,
+  NotificationSentPayloadSchema,
+} from './notification-events.js';
+import {
   WorkflowBindingChangedPayloadSchema,
   WorkflowBudgetExhaustedPayloadSchema,
 } from './workflow-binding-events.js';
@@ -585,6 +589,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'delivery.undo_failed',
     schemaVersion: 1,
     payload: DeliveryUndoFailedPayloadSchema,
+  }),
+  // The `Notifier` port (Phase 9b, P3): one event for each delivery tried.
+  defineEventType({
+    type: 'notification.sent',
+    schemaVersion: 1,
+    payload: NotificationSentPayloadSchema,
+  }),
+  defineEventType({
+    type: 'notification.failed',
+    schemaVersion: 1,
+    payload: NotificationFailedPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1554,6 +1569,8 @@ export type DeliveryAppliedPayload = DaemonEventPayloads['delivery.applied'];
 export type DeliveryApplyFailedPayload = DaemonEventPayloads['delivery.apply_failed'];
 export type DeliveryUndonePayload = DaemonEventPayloads['delivery.undone'];
 export type DeliveryUndoFailedPayload = DaemonEventPayloads['delivery.undo_failed'];
+export type NotificationSentPayload = DaemonEventPayloads['notification.sent'];
+export type NotificationFailedPayload = DaemonEventPayloads['notification.failed'];
 export type DirectiveCreatedPayload = DaemonEventPayloads['directive.created'];
 export type DirectiveActivatedPayload = DaemonEventPayloads['directive.activated'];
 export type DirectiveValidityChangedPayload = DaemonEventPayloads['directive.validity_changed'];
@@ -1596,6 +1613,10 @@ export type ScenarioDirectorSwitchNotice = Extract<
 export type ScenarioWorkflowBudgetNotice = Extract<
   ScenarioSystemMessagePayload,
   { kind: 'workflow_budget' }
+>;
+export type ScenarioNotificationNotice = Extract<
+  ScenarioSystemMessagePayload,
+  { kind: 'notification' }
 >;
 export type ScenarioSelectionWaitNotice = Extract<
   ScenarioSystemMessagePayload,
