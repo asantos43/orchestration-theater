@@ -136,6 +136,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
 | P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
+| P16d | A chave `ui.bundle_plugin_hash`: quanto do hash do plugin a prévia mostra (decisão do dono, 2026-11-29, N352) | P16c | nada | feito (PR a abrir) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -809,6 +810,26 @@ O critério 1 pede que a prévia da instalação mostre "os plugins (embutidos e
 - **O campo opcional no item** (e não um campo obrigatório `null` em todos os itens de todas as seções), para não mexer na forma dos itens das outras seções.
 - **O hash curto de 12 caracteres** na CLI e na TUI, como a constante `PLUGIN_HASH_SHOWN_LENGTH` do protocolo (`shortManifestHash`), e **não** como chave de configuração: a CLI e a TUI não leem a configuração do daemon (só a API). Se o dono quiser o padrão como chave (por exemplo `ui.bundle_plugin_hash`: `short`, `full`, `off`), é um passo à parte. O `--json` e a API trazem sempre o hash inteiro.
 - **A CLI mostra o hash em todas as telas de prévia de bundle** (`install`, `update`, `validate`), não só no `install`.
+
+### P16d. A chave `ui.bundle_plugin_hash`
+
+O P16c mostrou o hash do manifesto de cada plugin na prévia, com 12 caracteres fixos numa constante. Pela ordem do dono, todo padrão novo vira chave de configuração com modos; decisão do dono (2026-11-29, N352): "Chave na config da interface". O passo acrescenta `ui.bundle_plugin_hash` ao `DaemonConfigSchema` e faz a CLI e a TUI a lerem. Só a apresentação muda: a API e o `--json` trazem sempre o hash inteiro.
+
+**Arquivos:** `packages/protocol/src/api/bundles.ts`, `packages/daemon/src/config.ts`, `packages/daemon/src/commands/bundle.ts`, `packages/tui/src/settings.ts`, `packages/tui/src/bundles/model.ts` e `bundles-tab.tsx`, e os testes.
+
+**Como ficou (P16d)** (2026-11-29, horário de São Paulo; branch `fase11c/p16d-chave-hash-plugin`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `api:catalog` sem diferença (a chave não está em nenhuma rota do catálogo). **[N]** não foi confirmado: nenhum teste do passo rodou localmente, por ordem do dono; dependem da CI.
+- **A chave:** `ui.bundle_plugin_hash` [proposta o nome], com os modos `short` (o padrão: os 12 primeiros caracteres), `full` (o hash inteiro), `off` (a prévia não mostra o hash) ou um número de caracteres, de 8 a 64 (o tamanho do hash), no estilo de `ui.help_width`. Um número fora da faixa, uma fração ou outra palavra faz o daemon recusar a config.
+- **A função:** `shortManifestHash(hash, mode)` do protocolo devolve o texto mostrado, ou `undefined` no `off`. O 12 virou `PLUGIN_HASH_SHORT_LENGTH`, o valor do modo `short`, num lugar só (no lugar de `PLUGIN_HASH_SHOWN_LENGTH`); um número maior que o hash mostra o hash todo. O schema da chave (`BundlePluginHashSettingSchema`) e o padrão (`DEFAULT_BUNDLE_PLUGIN_HASH`) também ficam no protocolo, e o `DaemonConfigSchema` os usa.
+- **Como a CLI lê [V, leitura do código]:** como `ui.help_width` e `ui.locale`, lê o `config.yaml` da pasta de dados (`loadConfig`) ao imprimir a prévia (`install`, `update`, `validate` e `ot flow install`). Sem arquivo ou com a config ilegível, usa `short`: uma config quebrada não impede a prévia (o daemon já a recusa por conta própria).
+- **Como a TUI lê [V, leitura do código]:** pela rota que já existe, `GET /v1/config`: `parseUiSettings` ganhou `bundlePluginHash` (leitura tolerante: valor inválido vira `short`) e a aba Bundles o passa a `previewRows`. Nenhuma rota nova.
+- **No `off`** a linha do item é só o `ref` (e a descrição), sem espaço nem parênteses vazios, na CLI e na TUI.
+- **Testes (escritos, não rodados [N]):** `protocol/src/api/bundles.test.ts` (a função nos quatro modos e o schema: padrão `short`, 7 e 65 recusados), `daemon/src/config.test.ts` (padrão, modos e recusas), `daemon/src/commands/bundle.test.ts` (CLI com `full`, número e `off`, config ilegível e `--json` inteiro), `tui/src/settings.test.ts` e `tui/src/bundles/model.test.ts` (TUI com `full`, número e `off`).
+- **Sem eventos novos.** A nota do P16c de que a CLI e a TUI "não leem a configuração do daemon" valia só para o caminho das rotas; as duas já têm como ler a config da interface, e é o que este passo usa.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O nome `ui.bundle_plugin_hash`** e o bloco `ui` (a chave de apresentação mora ao lado de `locale`, `bare_command` e `help_width`).
+- **O número de caracteres como quarto modo**, de 8 a 64, no estilo de `ui.help_width`.
+- **Config ilegível na CLI cai em `short`** sem aviso extra: a prévia continua, e o erro da config aparece onde ela é usada de fato.
 
 ### P17. Aceite da fase
 

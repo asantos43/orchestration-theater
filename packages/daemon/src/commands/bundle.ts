@@ -2,13 +2,17 @@
 import { resolve } from 'node:path';
 import { ApiRequestError, type ApiClient } from '@otheater/client';
 import {
+  DEFAULT_BUNDLE_PLUGIN_HASH,
   shortManifestHash,
   type ApiBundlePreview,
   type ApiInstalledBundle,
+  type BundlePluginHashSetting,
   type ValidateBundleResult,
 } from '@otheater/protocol';
 import { connectLocal } from '../chat-command.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
+import { loadConfig } from '../config.js';
+import { dataPaths } from '../paths.js';
 import { runBundleNew } from './bundle-new.js';
 
 /**
@@ -107,20 +111,39 @@ function permissionsOf(preview: ApiBundlePreview): string[] {
 }
 
 /**
+ * `ui.bundle_plugin_hash` (P16d [proposta]) from the configuration of the data folder: the default
+ * when there is no file or it cannot be read (a broken config must not stop a preview; the daemon
+ * says so itself).
+ */
+async function pluginHashSettingOf(context: CommandContext): Promise<BundlePluginHashSetting> {
+  try {
+    return (await loadConfig(dataPaths(context.dataDir).config)).ui.bundle_plugin_hash;
+  } catch {
+    return DEFAULT_BUNDLE_PLUGIN_HASH;
+  }
+}
+
+/**
  * One item of a preview: its ref, and for a plugin the start of the hash of its manifest (P16c
  * [proposta]; `ot plugin show` has the whole one), so the Producer sees what the approval records.
+ * `mode` is `ui.bundle_plugin_hash` (P16d): `off` leaves the hash out.
  */
 function itemLabel(
   { t }: CommandContext,
   item: { readonly ref: string; readonly manifestHash?: string | undefined },
+  mode: BundlePluginHashSetting,
 ): string {
-  return item.manifestHash === undefined
-    ? item.ref
-    : t('bundle.install.itemHash', { ref: item.ref, hash: shortManifestHash(item.manifestHash) });
+  const hash =
+    item.manifestHash === undefined ? undefined : shortManifestHash(item.manifestHash, mode);
+  return hash === undefined ? item.ref : t('bundle.install.itemHash', { ref: item.ref, hash });
 }
 
 /** Prints the preview of a bundle: what it brings, its permissions, signature and how to approve it. */
-function printPreview(context: CommandContext, preview: ApiBundlePreview): void {
+function printPreview(
+  context: CommandContext,
+  preview: ApiBundlePreview,
+  mode: BundlePluginHashSetting,
+): void {
   const { t, out, err } = context;
   const count = preview.sections.reduce((sum, section) => sum + section.items.length, 0);
   out(
@@ -135,7 +158,7 @@ function printPreview(context: CommandContext, preview: ApiBundlePreview): void 
     out(
       t('bundle.install.section', {
         name: section.name,
-        list: section.items.map((item) => itemLabel(context, item)).join(', '),
+        list: section.items.map((item) => itemLabel(context, item, mode)).join(', '),
       }),
     );
   }
@@ -185,7 +208,7 @@ export async function runBundleInstall(
   if (options.json) {
     out(JSON.stringify(result, null, 2));
   } else if (result.status === 'preview') {
-    printPreview(context, result.preview);
+    printPreview(context, result.preview, await pluginHashSettingOf(context));
   } else {
     out(
       t('bundle.install.done', {
@@ -209,7 +232,11 @@ export async function runBundleInstall(
 }
 
 /** Prints the result of `validate`: what the bundle brings and asks, or why it is not valid. */
-function printValidation(context: CommandContext, result: ValidateBundleResult): void {
+function printValidation(
+  context: CommandContext,
+  result: ValidateBundleResult,
+  mode: BundlePluginHashSetting,
+): void {
   const { t, out, err } = context;
   if (!result.valid) {
     err(
@@ -234,7 +261,7 @@ function printValidation(context: CommandContext, result: ValidateBundleResult):
     out(
       t('bundle.install.section', {
         name: section.name,
-        list: section.items.map((item) => itemLabel(context, item)).join(', '),
+        list: section.items.map((item) => itemLabel(context, item, mode)).join(', '),
       }),
     );
   }
@@ -326,7 +353,7 @@ export async function runBundleCommand(
       case 'validate': {
         const result = await client.validateBundle({ path: resolve(first) });
         if (options.json) show(result);
-        else printValidation(context, result);
+        else printValidation(context, result, await pluginHashSettingOf(context));
         return result.valid ? EXIT_OK : EXIT_FAILED;
       }
 

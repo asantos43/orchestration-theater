@@ -239,6 +239,33 @@ describe('previewRows', () => {
     expect(texts).toContain('  plain@1.0.0');
   });
 
+  it('shows the whole hash with full, a number of characters with a number, and no hash with off (P16d)', () => {
+    const hash = 'ab12cd34ef56'.repeat(5) + 'abcd';
+    const withHash = preview({
+      sections: [
+        {
+          name: 'plugins',
+          items: [
+            { ref: 'notes@1.0.0', path: 'plugins/notes', description: 'Notes', manifestHash: hash },
+            { ref: 'plain@1.0.0', path: 'plugins/plain', description: null },
+          ],
+        },
+      ],
+    });
+    const rows = (mode: Parameters<typeof previewRows>[2]): string[] =>
+      previewRows(withHash, t, mode).map((row) => row.text);
+    expect(rows('full')).toContain(
+      `  notes@1.0.0  bundles.preview.manifestHash hash=${hash}  Notes`,
+    );
+    expect(rows(10)).toContain(
+      '  notes@1.0.0  bundles.preview.manifestHash hash=ab12cd34ef  Notes',
+    );
+    // `off`: the row is the ref and the description, with no gap where the hash was.
+    expect(rows('off')).toContain('  notes@1.0.0  Notes');
+    expect(rows('off').join('\n')).not.toContain('manifestHash');
+    expect(rows('off')).toContain('  plain@1.0.0');
+  });
+
   it('says what replaces what, what is new and why the approval is not a formality', () => {
     const texts = previewRows(
       preview({

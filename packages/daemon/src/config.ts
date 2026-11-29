@@ -27,6 +27,8 @@ import {
 import { DEFAULT_UI_REGISTRY, resolveKeymap } from '@otheater/client';
 import {
   BACKUP_CONTENTS,
+  BundlePluginHashSettingSchema,
+  DEFAULT_BUNDLE_PLUGIN_HASH,
   LAYOUT_STORES,
   LAYOUT_SYNCS,
   TERMINAL_OUTPUT_MODES,
@@ -3913,6 +3915,13 @@ export const DaemonConfigSchema = z
         help_width: z
           .union([z.enum(['readable', 'terminal']), z.number().int().min(40).max(1000)])
           .default('readable'),
+        /**
+         * How much of the manifest hash of each plugin the preview of a bundle shows, in `ot bundle`
+         * and in the tab Bundles (Phase 11c, P16d [proposta]): `short` (the default; the first 12
+         * characters), `full` (the whole hash), `off` (none) or a number of characters (8 to 64).
+         * The API and `--json` always carry the whole hash.
+         */
+        bundle_plugin_hash: BundlePluginHashSettingSchema.default(DEFAULT_BUNDLE_PLUGIN_HASH),
         /**
          * The layout preferences of the interfaces (architecture 5.13, N170; P12 of docs/17). The
          * daemon keeps them either way; these keys are what a client reads (`GET /v1/config`) to

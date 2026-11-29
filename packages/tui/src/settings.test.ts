@@ -75,6 +75,7 @@ describe('parseUiSettings', () => {
       },
       quota: { show: 'remaining' },
       security: { banner: 'on' },
+      bundlePluginHash: 'short',
     });
   });
 
@@ -214,6 +215,7 @@ describe('parseUiSettings', () => {
       workflowsTab: DEFAULT_UI_SETTINGS.workflowsTab,
       quota: DEFAULT_UI_SETTINGS.quota,
       security: DEFAULT_UI_SETTINGS.security,
+      bundlePluginHash: DEFAULT_UI_SETTINGS.bundlePluginHash,
     });
   });
 
@@ -397,6 +399,15 @@ describe('parseUiSettings', () => {
     expect(parseUiSettings({ security: { banner: 'off' } }).security.banner).toBe('off');
     expect(parseUiSettings({ security: { banner: 'hide' } }).security.banner).toBe('on');
     expect(parseUiSettings({ security: 3 }).security.banner).toBe('on');
+  });
+
+  it('reads ui.bundle_plugin_hash and falls back to short (P16d, [proposta])', () => {
+    expect(parseUiSettings({}).bundlePluginHash).toBe('short');
+    expect(parseUiSettings({ bundle_plugin_hash: 'full' }).bundlePluginHash).toBe('full');
+    expect(parseUiSettings({ bundle_plugin_hash: 'off' }).bundlePluginHash).toBe('off');
+    expect(parseUiSettings({ bundle_plugin_hash: 16 }).bundlePluginHash).toBe(16);
+    expect(parseUiSettings({ bundle_plugin_hash: 7 }).bundlePluginHash).toBe('short');
+    expect(parseUiSettings({ bundle_plugin_hash: 'long' }).bundlePluginHash).toBe('short');
   });
 
   it('reads ui.login and falls back to auto', () => {
