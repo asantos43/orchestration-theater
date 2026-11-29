@@ -83,7 +83,7 @@ describe('the notice at load of a strict cross-review that cannot be met (P15b, 
       await store(PROFILES),
     );
     expect(notices.filter((notice) => notice.role === 'reviewer')).toEqual([]);
-    expect(notices.some((notice) => (notice.role as string) === 'author')).toBe(false);
+    expect(notices.some((notice) => notice.role === 'author')).toBe(false);
   });
 
   it('crossCheckNotices skips an empty list of a role', () => {

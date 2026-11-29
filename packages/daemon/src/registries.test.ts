@@ -14,9 +14,9 @@ import { makeTempDataDir, NO_CLIENTS } from './test-helpers.js';
 const MANUAL = parseConfig('backup:\n  when: manual\n');
 
 describe('the daemon registries', () => {
-  it('are valid with the official entries and hold the 190 daemon and 2 play event types', () => {
+  it('are valid with the official entries and hold the 192 daemon and 2 play event types', () => {
     const registries = buildDaemonRegistries();
-    expect(registries.events.size).toBe(192);
+    expect(registries.events.size).toBe(194);
     expect(registries.events.has('daemon.started')).toBe(true);
     expect(registries.roles.size).toBe(7);
     expect(registries.ruleKeys.size).toBe(6);
