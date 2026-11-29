@@ -454,6 +454,14 @@ export class ApiClient {
     return this.call(API_ROUTES.installBundle, { body, ...options });
   }
 
+  /** `POST /v1/bundles/validate` (Phase 11c, P15): the checks of the installer on a folder, installing nothing. */
+  validateBundle(
+    body: RouteBody<typeof API_ROUTES.validateBundle>,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.validateBundle>> {
+    return this.call(API_ROUTES.validateBundle, { body, ...options });
+  }
+
   /** `GET /v1/bundles`. */
   listBundles(options: CallControl = {}): Promise<RouteResponse<typeof API_ROUTES.listBundles>> {
     return this.call(API_ROUTES.listBundles, options);

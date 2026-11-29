@@ -1101,6 +1101,12 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           issueTracker: composition.issueTracker,
           pullRequests: composition.triggerPorts.pullRequests,
           collaborators: composition.triggerPorts.collaborators,
+          // Phase 11c, P15: `bundle_author` of the configuration, read live by the steps.
+          bundleAuthor: () => ({
+            delivery: config.bundle_author.delivery,
+            generatePluginCode: config.bundle_author.generate_plugin_code,
+            outputDir: config.bundle_author.output_dir,
+          }),
           bundleEnv: {
             env: process.env,
             cwd: process.cwd(),

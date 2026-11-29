@@ -133,7 +133,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | feito (#463) |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
-| P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | a fazer |
+| P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
@@ -713,6 +713,28 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - o workflow nunca instala nem assina o que gerou: a instalação passa pela prévia e pela aprovação normais, e um bundle sem assinatura segue `bundles.packages.unsigned`.
 
 **Aceite:** com o `fake-agent`, o workflow gera um bundle válido com um plugin; um bundle inválido gerado volta com `bundle.draft.invalid` e o motivo; nada é instalado.
+
+**Como ficou (P15)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]). O guia está em [docs/29](29-GUIA-DO-BUNDLE-AUTHOR.md).
+- **`ot bundle new <pasta>`** (`commands/bundle-new.ts`, local, sem daemon): cria o `bundle.yaml` (versão `0.1.0`, sem assinatura), as pastas das seções e um `docs/README.md` para o esqueleto já passar no `validate`. Com `--plugin`, também `plugins/<id>/` com `plugin.yaml`, `package.json` (com o `@otheater/sdk`), `tsconfig.json` e `src/server.ts` (uma ferramenta, com `servePlugin`). Recusa uma pasta que não está vazia e não grava nada. As opções novas são `--id` e `--plugin`.
+- **`ot bundle validate <pasta>`**: chama a rota nova `POST /v1/bundles/validate` (`{path}`), que roda o mesmo validador do instalador (`bundles/validate.ts`, extraído do `install.ts`, que passou a usá-lo; `BundleInstaller.validate`) e mostra seções, itens, permissões e hash. Sai com 1 se o bundle não vale e termina dizendo que nada foi instalado nem assinado. O cliente ganhou `validateBundle`.
+- **`validate_bundle` e `deliver_bundle`** (`workflows/src/step-types.ts`, `daemon/src/workflows/steps/bundle-author.ts`). O `validate_bundle` sela o rascunho numa pasta temporária (`bundles/draft.ts`: o agente entrega arquivos `{path, content}` e o daemon escreve o `bundle.yaml` com os hashes), valida e devolve `valid` e o hash aprovado; um rascunho inválido não falha o passo, devolve `valid: false` e gera `bundle.draft.invalid`. O `deliver_bundle` confere de novo o rascunho e o hash, e conta como escrita pública `push`, então o validador do motor exige uma `approval` antes dele.
+- **O workflow `bundle-author`** (`definitions/bundle-author.yaml`, embutido em `ready-yaml.ts`, instalado na subida como os outros prontos, sem gatilho): `gather` (`agent`, Diretor) → `draft` (`agent`, autor) → `validate` (`validate_bundle`) → `ask` (`approval`) → `deliver` (`deliver_bundle`). A definição passa pelo `validateWorkflowYaml` sem erro e sem aviso [V].
+- **Entrega.** `folder` grava em `<output_dir>/<id>-<versão>/` (recusa uma pasta que já existe). `pr` faz a branch `bundle-author/<id>-<versão>` e o commit num `git worktree` temporário (o checkout do usuário não é tocado; o worktree sai no fim), com os arquivos em `bundles/<id>-<versão>/`; depois o `pushRef` e o `openPullRequest` (rascunho) pelo diário de efeitos, com a verificação da entrega. Nunca instala e nunca assina.
+- **Eventos** (depois do P7, do P12 e do P13, o catálogo do protocolo passa de 224 para 226 tipos; o registro do daemon, de 226 para 228): `bundle.draft.created` (`bundleId`, `version`, `delivery: folder|pr`, `location`, `files`, `plugin`, `hash`) e `bundle.draft.invalid` (`bundleId` e `version` ou nulos, `reason`, `path`, `detail`). Nenhum leva o conteúdo dos arquivos. Cada um vai também ao log.
+- **Chaves novas:** `bundle_author.delivery` (`folder`, `pr`; padrão `folder`), `bundle_author.generate_plugin_code` (`on`, `off`; padrão `on`; [proposta]) e `bundle_author.output_dir` (`auto` = `<data>/bundle-drafts`, ou uma pasta; no modo `pr`, `auto` é `bundles/` dentro do repositório; [proposta]).
+- **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm api:catalog` e `pnpm verify:docs` [V]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `bundles/draft.test.ts`, `bundles/validate.test.ts`, `commands/bundle-new.test.ts`, `workflows/definitions/bundle-author.e2e.test.ts` (folder e pr, `Deny`, rascunhos inválidos, a simulação com o `fake-agent`, nada instalado), `api/routes/bundles.test.ts`, `config.test.ts`, `commands/bundle.test.ts` e as contagens de `events.test.ts`, `event-registry.test.ts` e `registries.test.ts`. Não houve rodada com um cliente real [N]; o git dos testes é um repositório local numa pasta temporária e o host de código é o `FakeCodeHost`.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O agente entrega arquivos `{path, content}` e o daemon sela o `bundle.yaml`.** O agente nunca calcula hash nem escreve o manifesto; um `bundle.yaml` entre os arquivos é recusado.
+- **O `validate_bundle` devolve `valid: false` em vez de falhar o passo**, para o workflow poder mostrar o motivo ao Produtor; o motivo `draft_files` (lista vazia, caminho que sai da pasta, `bundle.yaml` entre os arquivos, ou plugin com `generate_plugin_code: off`) é novo, além dos do `bundle.rejected`.
+- **O `deliver_bundle` como tipo de passo próprio**, com `publicWrites: ['push']`, que re-valida o rascunho e confere o `expected_hash` aprovado antes de gravar.
+- **O PR é feito num `git worktree` temporário**, com a branch `bundle-author/<id>-<versão>` e o PR em rascunho; uma branch que já existe é recusada.
+- **A rota `POST /v1/bundles/validate`** e o método `validateBundle` do cliente (o plano só fala do comando).
+- **`ot bundle new` é local** e escreve um `docs/README.md` para o esqueleto passar no `validate`; as opções `--id` e `--plugin`.
+- **`--plugin` cria um plugin de uma ferramenta**, em TypeScript com o `servePlugin` do SDK; o código não é compilado nem testado pelo comando.
+- **O workflow não tem gatilho**; roda quando alguém o inicia. Os papéis são o Diretor (`gather`) e um papel autor (`draft`).
+- **As chaves `bundle_author.generate_plugin_code` e `bundle_author.output_dir`** (o plano só nomeia as duas, sem os modos) e os dois eventos com os campos acima.
+- **Limites conhecidos:** o `validate_bundle` confere o bundle (manifesto, seções, hashes, permissões), não compila nem roda o TypeScript do plugin; o modo `pr` empurra para o remoto do repositório do projeto e não cria repositório.
 
 ### P16. Bundle de exemplo `tech-docs` (D8)
 

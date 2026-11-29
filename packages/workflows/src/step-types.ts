@@ -486,6 +486,87 @@ export const AGENT_STEP_TYPES: readonly StepTypeSpec[] = [
   }),
 ];
 
+/**
+ * The params the two steps of `bundle-author` share (Phase 11c, P15): the header of the draft and
+ * its files. Each may be a reference to an earlier node (`${nodes.draft.files}`), which the runtime
+ * resolves before the step runs, so a field accepts the reference as text. [proposta]
+ */
+const DraftParams = {
+  id: z.string().min(1),
+  version: z.string().min(1),
+  description: z.string().min(1).optional(),
+  files: z.union([
+    z.string().min(1),
+    z.array(z.strictObject({ path: z.string().min(1), content: z.string() })).min(1),
+  ]),
+};
+
+/**
+ * The steps of the `bundle-author` workflow (Phase 11c, P15, D13). [proposta] Both: the plan fixes
+ * `validate_bundle` and the delivery by `bundle_author.delivery`; the names, params and outputs are
+ * ours.
+ *
+ * - `validate_bundle` writes the `bundle.yaml` of a draft (the files an agent wrote), reads it back
+ *   with the validator of the installer and says what it would bring and ask. It installs nothing,
+ *   signs nothing, writes nothing outside a staging folder it removes. An invalid draft is not an
+ *   error of the step: `valid` is false, `reason` and `detail` say why, and the event
+ *   `bundle.draft.invalid` tells it.
+ * - `deliver_bundle` puts the draft where `bundle_author.delivery` says: a folder
+ *   (`bundle_author.output_dir`) or a branch and a pull request of the repository of the scenario.
+ *   The `pr` mode pushes, so it counts as a public write and the workflow needs an `approval` before
+ *   it. It never installs the bundle.
+ */
+export const BUNDLE_AUTHOR_STEP_TYPES: readonly StepTypeSpec[] = [
+  spec({
+    id: 'validate_bundle',
+    description:
+      'Seals a draft of a bundle (bundle.yaml with the hashes), checks it with the validator of the ' +
+      'installer and shows its permissions. Installs nothing.',
+    params: z.strictObject(DraftParams),
+    output: {
+      object: {
+        valid: 'boolean',
+        bundle_id: 'string',
+        version: 'string',
+        hash: 'string',
+        files: 'number',
+        plugin: 'boolean',
+        permissions: 'string',
+        reason: 'string',
+        detail: 'string',
+      },
+    },
+    role: null,
+    effects: ['workspace'],
+    safePoint: true,
+  }),
+  spec({
+    id: 'deliver_bundle',
+    description:
+      'Delivers a validated draft of a bundle: a folder, or a branch and a pull request. Never ' +
+      'installs or signs it.',
+    params: z.strictObject({
+      ...DraftParams,
+      /** The `hash` of `validate_bundle`: the draft delivered must be the one that was validated. */
+      expected_hash: z.string().min(1).optional(),
+    }),
+    output: {
+      object: {
+        delivered: 'boolean',
+        delivery: { enum: ['folder', 'pr'] },
+        location: 'string',
+        reason: 'string',
+      },
+    },
+    role: null,
+    effects: ['workspace', 'write_code_host'],
+    safePoint: true,
+    // `pr` pushes; `folder` writes nothing in public, but the node does not know the mode (it is a
+    // setting read at run time), so the validator asks for the approval in both.
+    publicWrites: () => ['push'],
+  }),
+];
+
 /** The registry of step types of engine version 1. */
 export const BUILTIN_STEP_TYPES: readonly StepTypeSpec[] = [
   ...GENERIC_STEP_TYPES,
@@ -493,6 +574,7 @@ export const BUILTIN_STEP_TYPES: readonly StepTypeSpec[] = [
   ...PLAY_STEP_TYPES,
   ...BRIDGE_STEP_TYPES,
   ...AGENT_STEP_TYPES,
+  ...BUNDLE_AUTHOR_STEP_TYPES,
 ];
 
 /** A lookup by id; a duplicated id is an error of the caller. */

@@ -2486,3 +2486,34 @@ describe('the security review of Phase 11 (P8b) [proposta]', () => {
     }
   });
 });
+
+describe('bundle_author (Phase 11c, P15)', () => {
+  it('defaults: a folder in the data directory, with the code of a plugin allowed', () => {
+    expect(parseConfig('').bundle_author).toEqual({
+      delivery: 'folder',
+      generate_plugin_code: 'on',
+      output_dir: 'auto',
+    });
+  });
+
+  it('takes each key with its modes', () => {
+    const text =
+      'bundle_author:\n  delivery: pr\n  generate_plugin_code: off\n  output_dir: drafts\n';
+    expect(parseConfig(text).bundle_author).toEqual({
+      delivery: 'pr',
+      generate_plugin_code: 'off',
+      output_dir: 'drafts',
+    });
+  });
+
+  it('refuses what is not a mode, an empty folder and unknown keys', () => {
+    for (const bad of [
+      'bundle_author:\n  delivery: email\n',
+      'bundle_author:\n  generate_plugin_code: maybe\n',
+      'bundle_author:\n  output_dir: ""\n',
+      'bundle_author:\n  install: true\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});

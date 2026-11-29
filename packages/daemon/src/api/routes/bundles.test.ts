@@ -127,4 +127,41 @@ describe('the bundles', () => {
     expect(await rig.composed.library.list()).toHaveLength(0);
     expect((await rig.call('DELETE', '/v1/bundles/review-kit')).status).toBe(404);
   });
+
+  it('validates a folder (P15): the preview of what it would bring and ask, nothing installed', async () => {
+    const rig = await makeRig();
+    const origin = await makeBundle();
+    const checked = await rig.call('POST', '/v1/bundles/validate', { path: origin });
+    expect(checked.status).toBe(200);
+    expect(checked.json).toMatchObject({
+      valid: true,
+      bundleId: 'review-kit',
+      version: '1.0.0',
+      sections: [{ name: 'workflows', items: [{ ref: 'review@1.0.0' }] }],
+    });
+    expect(checked.json.hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(checked.json.permissions).toBeDefined();
+    expect(await rig.composed.library.list()).toHaveLength(0);
+    expect((await rig.call('GET', '/v1/bundles')).json.items).toEqual([]);
+  });
+
+  it('validates a bundle that is not valid as an answer (200, valid: false) with the reason and the path', async () => {
+    const rig = await makeRig();
+    const origin = await makeBundle([
+      { name: 'roles', files: [{ path: 'roles/reviewer.yaml', text: 'id: reviewer\n' }] },
+    ]);
+    const checked = await rig.call('POST', '/v1/bundles/validate', { path: origin });
+    expect(checked.status).toBe(200);
+    expect(checked.json).toMatchObject({
+      valid: false,
+      bundleId: 'review-kit',
+      reason: 'unknown_section',
+    });
+    expect(checked.json.message).toMatch(/roles/);
+    const empty = await rig.call('POST', '/v1/bundles/validate', {
+      path: await tempFolder('otroutes-empty-'),
+    });
+    expect(empty.json).toMatchObject({ valid: false, reason: 'manifest' });
+    expect((await rig.call('POST', '/v1/bundles/validate', {})).status).toBe(400);
+  });
 });

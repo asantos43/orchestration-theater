@@ -318,6 +318,17 @@ export const OPENCODE_PROCESS_MODELS = ['per_profile', 'per_session'] as const;
  */
 export const MCP_LONG_CALLS_MODES = ['block', 'task', 'auto'] as const;
 /**
+ * `bundle_author.delivery` (Phase 11c, P15, D13): where the `bundle-author` workflow puts the
+ * bundle it drafted. `folder` (default) writes it into `bundle_author.output_dir`; `pr` opens a
+ * pull request in the repository of the bundle, after the approval of the push. Nothing is ever
+ * installed or signed by the workflow.
+ */
+export const BUNDLE_AUTHOR_DELIVERY_MODES = ['folder', 'pr'] as const;
+export type BundleAuthorDeliveryMode = (typeof BUNDLE_AUTHOR_DELIVERY_MODES)[number];
+/** `bundle_author.generate_plugin_code`: `on` (default) lets the workflow write the code of a plugin too, `off` only data. [proposta] */
+export const BUNDLE_AUTHOR_PLUGIN_CODE_MODES = ['on', 'off'] as const;
+export type BundleAuthorPluginCodeMode = (typeof BUNDLE_AUTHOR_PLUGIN_CODE_MODES)[number];
+/**
  * `mcp.skills` (Phase 11c, P13, N336): `off` (default) or `role_prompts`: the OTheater puts the
  * role prompt the bundle brings into the role prompt of the Executor (the clients do not load the
  * MCP skills by themselves, P1 spike).
@@ -2710,6 +2721,22 @@ export const DaemonConfigSchema = z
             enable: z.enum(BUNDLE_PLUGIN_ENABLE_MODES).default('ask'),
           })
           .prefault({}),
+      })
+      .prefault({}),
+    /**
+     * The `bundle-author` workflow (Phase 11c, P15, D13). The keys are [proposta] but for `delivery`.
+     * - `delivery`: `folder` (default) writes the draft into `output_dir`; `pr` opens a pull request
+     *   in the repository of the bundle (the push needs the approval of the Producer).
+     * - `generate_plugin_code`: `on` (default) lets the workflow write the code of a plugin
+     *   (a minimal MCP server with `@otheater/sdk`) beside the data; `off` writes only data.
+     * - `output_dir`: `auto` (default) is `<data>/bundle-drafts`; or a folder. One folder per draft
+     *   inside it, named `<bundle id>-<version>`.
+     */
+    bundle_author: z
+      .strictObject({
+        delivery: z.enum(BUNDLE_AUTHOR_DELIVERY_MODES).default('folder'),
+        generate_plugin_code: z.enum(BUNDLE_AUTHOR_PLUGIN_CODE_MODES).default('on'),
+        output_dir: z.string().min(1).default('auto'),
       })
       .prefault({}),
     /**

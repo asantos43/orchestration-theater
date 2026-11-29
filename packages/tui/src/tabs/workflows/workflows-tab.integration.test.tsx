@@ -193,7 +193,8 @@ describe('the tab Workflows, with a daemon', () => {
       await app.waitForText('SCENARIOS');
       app.press(F7);
       await app.waitForText(/my-workflow\s+0\.1\.0\s+active/);
-      // The ready-made ones come first in the list: ci-fix, github-issues, then my-workflow.
+      // The ready-made ones come first in the list: bundle-author, ci-fix, github-issues, then my-workflow.
+      await key(app, 'j');
       await key(app, 'j');
       await key(app, 'j');
       await app.waitForText(/Version\s+my-workflow 0\.1\.0/);

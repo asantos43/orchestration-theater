@@ -150,3 +150,51 @@ export const BundlePluginHashChangedPayloadSchema = z.strictObject({
   currentHash: ManifestHashSchema,
   projects: z.array(z.string().min(1)),
 });
+
+/** How `bundle-author` delivered a draft (`bundle_author.delivery`). */
+export const BUNDLE_DRAFT_DELIVERIES = ['folder', 'pr'] as const;
+
+/**
+ * `bundle.draft.created` (Phase 11c, P15, D13; the fields are [proposta]): the `bundle-author`
+ * workflow delivered a bundle it drafted. `delivery` is `folder` (`location` is the folder inside
+ * `bundle_author.output_dir`) or `pr` (`location` is the address of the pull request, or the branch
+ * when the code host gave none). `files` counts the files of the bundle, `bundle.yaml` included;
+ * `plugin` says the draft carries the code of a plugin. `hash` is `sha256:<hex>` of `bundle.yaml`.
+ * The draft is not installed and not signed: installing it goes through the preview and the approval
+ * of `ot bundle install`, like any other bundle.
+ */
+export const BundleDraftCreatedPayloadSchema = z.strictObject({
+  bundleId: BundleIdSchema,
+  version: z.string().min(1),
+  delivery: z.enum(BUNDLE_DRAFT_DELIVERIES),
+  location: z.string().min(1),
+  files: z.int().min(1),
+  plugin: z.boolean(),
+  hash: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+});
+
+/**
+ * `bundle.draft.invalid` (Phase 11c, P15; the fields are [proposta]): the step `validate_bundle`
+ * refused what the workflow drafted. `reason` is one of `bundle.rejected` (`manifest`,
+ * `unknown_section`, `section_invalid`, `requires`, `limits`, `source_not_allowed`, `conflict`) or
+ * `draft_files`: the list of files itself is not a bundle (an empty list, a path that leaves the
+ * folder, `bundle.yaml` among the files). `path` says where the problem is, as in
+ * `bundle.rejected`; `detail` is the text of the validator. `bundleId` and `version` are `null` when
+ * the draft had no readable header.
+ */
+export const BundleDraftInvalidPayloadSchema = z.strictObject({
+  bundleId: BundleIdSchema.nullable(),
+  version: z.string().min(1).nullable(),
+  reason: z.enum([
+    'manifest',
+    'unknown_section',
+    'section_invalid',
+    'requires',
+    'limits',
+    'source_not_allowed',
+    'conflict',
+    'draft_files',
+  ]),
+  path: z.string(),
+  detail: z.string().min(1),
+});

@@ -581,6 +581,8 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         return await runBundleCommand(context, { signal: deps.signal }, action, args, {
           json: values.json === true,
           approve: values.approve,
+          id: values.id,
+          plugin: values.plugin === true,
         });
       }
       case 'config': {
@@ -731,6 +733,9 @@ export const CLI_OPTIONS = {
   approvals: { type: 'string' },
   activate: { type: 'boolean' },
   approve: { type: 'string' },
+  // The options of `ot bundle new` (P15).
+  id: { type: 'string' },
+  plugin: { type: 'boolean' },
   range: { type: 'string' },
   params: { type: 'string' },
   triggers: { type: 'string' },

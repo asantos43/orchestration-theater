@@ -143,6 +143,8 @@ import {
 } from './workflow-trigger-events.js';
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
 import {
+  BundleDraftCreatedPayloadSchema,
+  BundleDraftInvalidPayloadSchema,
   BundleInstalledPayloadSchema,
   BundlePluginHashChangedPayloadSchema,
   BundlePluginInstalledPayloadSchema,
@@ -1475,6 +1477,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: McpSkillsDigestMismatchPayloadSchema,
   }),
+  // The drafts of the `bundle-author` workflow (plan of Phase 11c, P15).
+  defineEventType({
+    type: 'bundle.draft.created',
+    schemaVersion: 1,
+    payload: BundleDraftCreatedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.draft.invalid',
+    schemaVersion: 1,
+    payload: BundleDraftInvalidPayloadSchema,
+  }),
 ] as const;
 
 type DaemonEventDefinition = (typeof DAEMON_EVENT_DEFINITIONS)[number];
@@ -1642,6 +1655,8 @@ export type BundleUpdatedPayload = DaemonEventPayloads['bundle.updated'];
 export type BundleRemovedPayload = DaemonEventPayloads['bundle.removed'];
 export type BundleRejectedPayload = DaemonEventPayloads['bundle.rejected'];
 export type BundleSignatureFailedPayload = DaemonEventPayloads['bundle.signature_failed'];
+export type BundleDraftCreatedPayload = DaemonEventPayloads['bundle.draft.created'];
+export type BundleDraftInvalidPayload = DaemonEventPayloads['bundle.draft.invalid'];
 export type BundlePluginInstalledPayload = DaemonEventPayloads['bundle.plugin.installed'];
 export type BundlePluginHashChangedPayload = DaemonEventPayloads['bundle.plugin.hash_changed'];
 export type WorkflowTriggerFiredPayload = DaemonEventPayloads['workflow.trigger.fired'];
