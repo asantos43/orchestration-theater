@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ApiClient } from '@otheater/client';
@@ -203,6 +203,40 @@ describe('ot bundle install, the manifest hash of a plugin (P16c)', () => {
     expect(pt.out).toContain(
       `  plugins: notes@1.0.0 (manifesto ${HASH.slice(0, 12)}), other@2.0.0`,
     );
+  });
+
+  it('shows the whole hash with ui.bundle_plugin_hash: full, and a number of characters when it is one (P16d)', async () => {
+    await writeFile(join(folder, 'config.yaml'), 'ui:\n  bundle_plugin_hash: full\n');
+    const full = await previewWith('en');
+    expect(full.out).toContain(`  plugins: notes@1.0.0 (manifest ${HASH}), other@2.0.0`);
+    await writeFile(join(folder, 'config.yaml'), 'ui:\n  bundle_plugin_hash: 20\n');
+    const twenty = await previewWith('pt-BR');
+    expect(twenty.out).toContain(
+      `  plugins: notes@1.0.0 (manifesto ${HASH.slice(0, 20)}), other@2.0.0`,
+    );
+  });
+
+  it('leaves the hash out with ui.bundle_plugin_hash: off, with no empty parentheses (P16d)', async () => {
+    await writeFile(join(folder, 'config.yaml'), 'ui:\n  bundle_plugin_hash: "off"\n');
+    const off = await previewWith('en');
+    expect(off.code).toBe(EXIT_OK);
+    expect(off.out).toContain('  plugins: notes@1.0.0, other@2.0.0');
+    expect(off.out.join('\n')).not.toContain('manifest');
+  });
+
+  it('falls back to short when the config cannot be read (P16d)', async () => {
+    await writeFile(join(folder, 'config.yaml'), 'ui:\n  bundle_plugin_hash: 3\n');
+    const broken = await previewWith('en');
+    expect(broken.out).toContain(
+      `  plugins: notes@1.0.0 (manifest ${HASH.slice(0, 12)}), other@2.0.0`,
+    );
+  });
+
+  it('keeps the whole hash in the JSON of the answer, whatever the mode (P16d)', async () => {
+    await writeFile(join(folder, 'config.yaml'), 'ui:\n  bundle_plugin_hash: "off"\n');
+    const off = await previewWith('en', true);
+    const answer = JSON.parse(off.out.join('\n')) as { preview: typeof preview };
+    expect(answer.preview.sections[0]?.items[0]).toHaveProperty('manifestHash', HASH);
   });
 
   it('keeps the whole hash in the JSON of the answer', async () => {

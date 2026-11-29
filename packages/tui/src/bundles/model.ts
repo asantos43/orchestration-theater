@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  DEFAULT_BUNDLE_PLUGIN_HASH,
   shortManifestHash,
   type ApiBundlePreview,
   type ApiInstalledBundle,
   type ApiPlugin,
+  type BundlePluginHashSetting,
   type InstallBundleResult,
 } from '@otheater/protocol';
 import { safeText, stateOf, type Translate } from '../tabs/plugins/model.js';
@@ -157,8 +159,14 @@ export function permissionRows(preview: ApiBundlePreview, tr: Translate): Row[] 
 /**
  * The full preview of a bundle (P5): what it is, where it comes from, how its signature checked,
  * what each section brings, what it may do and what is new. A refused bundle ends with the reason.
+ * `hashMode` is `ui.bundle_plugin_hash` (P16d [proposta]): how much of the manifest hash of a plugin
+ * follows its ref, and with `off` no hash at all (the row has no gap).
  */
-export function previewRows(preview: ApiBundlePreview, tr: Translate): Row[] {
+export function previewRows(
+  preview: ApiBundlePreview,
+  tr: Translate,
+  hashMode: BundlePluginHashSetting = DEFAULT_BUNDLE_PLUGIN_HASH,
+): Row[] {
   const rows: Row[] = [];
   rows.push({
     tone: 'title',
@@ -231,10 +239,12 @@ export function previewRows(preview: ApiBundlePreview, tr: Translate): Row[] {
     });
     for (const item of section.items.slice(0, ITEMS_SHOWN)) {
       const description = item.description === null ? '' : `  ${safeText(item.description)}`;
-      const hash =
+      const shown =
         item.manifestHash === undefined
-          ? ''
-          : `  ${tr('bundles.preview.manifestHash', { hash: shortManifestHash(item.manifestHash) })}`;
+          ? undefined
+          : shortManifestHash(item.manifestHash, hashMode);
+      const hash =
+        shown === undefined ? '' : `  ${tr('bundles.preview.manifestHash', { hash: shown })}`;
       rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${description}` });
     }
     if (section.items.length > ITEMS_SHOWN) {

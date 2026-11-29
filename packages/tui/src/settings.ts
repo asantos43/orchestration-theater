@@ -8,6 +8,11 @@
  * repeated on purpose.
  */
 import {
+  BundlePluginHashSettingSchema,
+  DEFAULT_BUNDLE_PLUGIN_HASH,
+  type BundlePluginHashSetting,
+} from '@otheater/protocol';
+import {
   DEFAULT_INPUT_SETTINGS,
   parseInputSettings,
   type InputSettings,
@@ -281,6 +286,8 @@ export interface UiSecuritySettings {
 
 export interface UiSettings {
   readonly locale: LocaleSetting;
+  /** `ui.bundle_plugin_hash` (P16d [proposta]): how much of a plugin's manifest hash a bundle preview shows. */
+  readonly bundlePluginHash: BundlePluginHashSetting;
   readonly render: UiRenderSettings;
   readonly runtime: UiRuntimeSettings;
   readonly keyboard: UiKeyboardSettings;
@@ -407,6 +414,7 @@ export const DEFAULT_SECURITY: UiSecuritySettings = { banner: 'on' };
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   locale: 'auto',
+  bundlePluginHash: DEFAULT_BUNDLE_PLUGIN_HASH,
   render: DEFAULT_RENDER,
   runtime: DEFAULT_RUNTIME,
   keyboard: DEFAULT_KEYBOARD,
@@ -481,6 +489,12 @@ function overrides(value: unknown): UiKeymapSettings['overrides'] {
   return result;
 }
 
+/** `ui.bundle_plugin_hash`: a mode or a number of characters; anything else is the default. */
+function pluginHash(value: unknown): BundlePluginHashSetting {
+  const parsed = BundlePluginHashSettingSchema.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_BUNDLE_PLUGIN_HASH;
+}
+
 /** Reads `ui` (the object under the `ui` key of the configuration), never throwing. */
 export function parseUiSettings(ui: unknown): UiSettings {
   const source = record(ui);
@@ -504,6 +518,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
   const security = record(field(source, 'security'));
   return {
     locale: oneOf(field(source, 'locale'), LOCALE_SETTINGS, DEFAULT_UI_SETTINGS.locale),
+    bundlePluginHash: pluginHash(field(source, 'bundle_plugin_hash')),
     render: {
       keyRender: oneOf(field(render, 'keyRender'), KEY_RENDER_MODES, DEFAULT_RENDER.keyRender),
       maxFps: integer(field(render, 'maxFps'), 1, 240, DEFAULT_RENDER.maxFps),

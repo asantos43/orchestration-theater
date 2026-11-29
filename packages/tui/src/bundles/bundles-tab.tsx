@@ -157,7 +157,7 @@ interface TabProps {
 
 function BundlesTab({ content, options }: TabProps): ReactNode {
   const { t, i18n } = useTranslation();
-  const { stores, keymap, capture } = useTabHost();
+  const { stores, keymap, capture, settings } = useTabHost();
   const spaced = useDensity().sections;
   const { afterKey } = useRenderControl();
   const scenarioId = content.scenarioId;
@@ -661,7 +661,7 @@ function BundlesTab({ content, options }: TabProps): ReactNode {
     });
     const body: Row[] = [
       ...(mode.installed === undefined ? [] : changeRows(mode.installed, preview, tr)),
-      ...previewRows(preview, tr),
+      ...previewRows(preview, tr, settings.bundlePluginHash),
     ];
     const rest: Line[] = [];
     pushRows(rest, 'p.r', body);

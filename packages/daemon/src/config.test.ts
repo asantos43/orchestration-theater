@@ -46,6 +46,20 @@ describe('parseDuration / parseTimeOfDay', () => {
     expect(() => parseConfig('ui:\n  bare_command: gui\n')).toThrow(/ui\.bare_command/);
   });
 
+  it('ui.bundle_plugin_hash is short by default, takes a mode or 8 to 64 characters, and nothing else (P16d)', () => {
+    expect(parseConfig('').ui.bundle_plugin_hash).toBe('short');
+    for (const mode of ['short', 'full', 'off'])
+      expect(parseConfig(`ui:\n  bundle_plugin_hash: "${mode}"\n`).ui.bundle_plugin_hash).toBe(
+        mode,
+      );
+    expect(parseConfig('ui:\n  bundle_plugin_hash: 8\n').ui.bundle_plugin_hash).toBe(8);
+    expect(parseConfig('ui:\n  bundle_plugin_hash: 64\n').ui.bundle_plugin_hash).toBe(64);
+    for (const bad of ['7', '65', 'long', '8.5'])
+      expect(() => parseConfig(`ui:\n  bundle_plugin_hash: ${bad}\n`)).toThrow(
+        /ui\.bundle_plugin_hash/,
+      );
+  });
+
   it('reads units and rejects the rest', () => {
     expect(parseDuration('30m')).toBe(1_800_000);
     expect(parseDuration('2h')).toBe(7_200_000);
@@ -93,6 +107,7 @@ describe('parseConfig', () => {
     });
     expect(config.ui.locale).toBe('auto');
     expect(config.ui.bare_command).toBe('tui');
+    expect(config.ui.bundle_plugin_hash).toBe('short');
     expect(config.log).toEqual({
       level: 'info',
       destination: 'file',
