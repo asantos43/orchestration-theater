@@ -218,12 +218,30 @@ describe('a bundle with an embedded and a cited plugin', () => {
     expect(previews).toHaveLength(1);
     expect(result.status).toBe('installed');
     const preview = previews[0];
+    // The preview carries the hash of the manifest of each plugin, embedded or cited (P16c): the
+    // one `plugins.json` records, and `bundle.plugin.installed` tells.
+    const shown = preview?.sections[0]?.items.map((item) => item.manifestHash);
+    expect(shown).toEqual([
+      w.plugins.get('notes')?.manifestHash,
+      w.plugins.get('cited-db')?.manifestHash,
+    ]);
+    expect(shown?.every((hash) => /^[0-9a-f]{64}$/.test(hash ?? ''))).toBe(true);
     expect(preview?.sections).toEqual([
       {
         name: 'plugins',
         items: [
-          { ref: 'notes@1.0.0', path: 'plugins/notes', description: 'A fixture plugin' },
-          { ref: 'cited-db@1.0.0', path: ref, description: 'A fixture plugin' },
+          {
+            ref: 'notes@1.0.0',
+            path: 'plugins/notes',
+            description: 'A fixture plugin',
+            manifestHash: shown?.[0],
+          },
+          {
+            ref: 'cited-db@1.0.0',
+            path: ref,
+            description: 'A fixture plugin',
+            manifestHash: shown?.[1],
+          },
         ],
       },
     ]);
@@ -260,7 +278,7 @@ describe('a bundle with an embedded and a cited plugin', () => {
         version: '1.0.0',
         source: 'embedded',
         reference: null,
-        manifestHash: w.plugins.get('notes')?.manifestHash,
+        manifestHash: shown?.[0],
         enabledProjects: [],
         update: false,
       }),
@@ -268,6 +286,7 @@ describe('a bundle with an embedded and a cited plugin', () => {
         plugin: 'cited-db',
         source: 'git',
         reference: ref,
+        manifestHash: shown?.[1],
         enabledProjects: [],
         update: false,
       }),
@@ -601,6 +620,7 @@ describe('a failure while installing', () => {
     });
     const preview = await w.installer.preview(folder);
     expect(preview.sections[0]?.items).toHaveLength(2);
+    expect(preview.sections[0]?.items.every((item) => item.manifestHash?.length === 64)).toBe(true);
     expect(w.plugins.list()).toEqual([]);
     expect(await exists(join(w.dataDir, 'plugins', 'notes'))).toBe(false);
     expect(await readdir(pluginPaths(w.dataDir).staging).catch(() => [])).toEqual([]);

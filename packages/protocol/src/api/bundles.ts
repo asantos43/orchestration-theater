@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { WORKFLOW_HASH_PATTERN } from '@otheater/core';
 import { z } from 'zod';
-import { BundleOriginSchema } from '../bundle-events.js';
+import { BundleOriginSchema, ManifestHashSchema } from '../bundle-events.js';
 import { IdempotencyHeadersSchema } from './page.js';
 import { defineRoute, defineRoutes } from './route.js';
 
@@ -15,11 +15,28 @@ import { defineRoute, defineRoutes } from './route.js';
 
 const SignatureStateSchema = z.enum(['verified', 'invalid', 'unverified', 'absent', 'skipped']);
 
-/** One thing a section brings, as the preview shows it: `ref` is `id@version` for a workflow. */
+/**
+ * How many characters of the hash of a plugin manifest a client shows in a preview (Phase 11c, P16c
+ * [proposta]; the API always carries the whole hash).
+ */
+export const PLUGIN_HASH_SHOWN_LENGTH = 12;
+
+/** The hash of a plugin manifest as a preview shows it: its first `PLUGIN_HASH_SHOWN_LENGTH` characters. */
+export function shortManifestHash(hash: string): string {
+  return hash.slice(0, PLUGIN_HASH_SHOWN_LENGTH);
+}
+
+/**
+ * One thing a section brings, as the preview shows it: `ref` is `id@version` for a workflow.
+ * `manifestHash` (Phase 11c, P16c [proposta]) is only in the items of the `plugins` section: the hash
+ * of the `plugin.yaml` of the plugin, embedded or cited, that the approval of the bundle records in
+ * `plugins.json` (the same one `bundle.plugin.installed` carries after the install).
+ */
 const ApiBundleItemSchema = z.strictObject({
   ref: z.string().min(1),
   path: z.string(),
   description: z.string().nullable(),
+  manifestHash: ManifestHashSchema.optional(),
 });
 
 /** What the Producer sees before a bundle is installed. */

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import type {
-  ApiBundlePreview,
-  ApiInstalledBundle,
-  ApiPlugin,
-  InstallBundleResult,
+import {
+  shortManifestHash,
+  type ApiBundlePreview,
+  type ApiInstalledBundle,
+  type ApiPlugin,
+  type InstallBundleResult,
 } from '@otheater/protocol';
 import { safeText, stateOf, type Translate } from '../tabs/plugins/model.js';
 
@@ -230,7 +231,11 @@ export function previewRows(preview: ApiBundlePreview, tr: Translate): Row[] {
     });
     for (const item of section.items.slice(0, ITEMS_SHOWN)) {
       const description = item.description === null ? '' : `  ${safeText(item.description)}`;
-      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${description}` });
+      const hash =
+        item.manifestHash === undefined
+          ? ''
+          : `  ${tr('bundles.preview.manifestHash', { hash: shortManifestHash(item.manifestHash) })}`;
+      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${description}` });
     }
     if (section.items.length > ITEMS_SHOWN) {
       rows.push({

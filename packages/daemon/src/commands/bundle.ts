@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { resolve } from 'node:path';
 import { ApiRequestError, type ApiClient } from '@otheater/client';
-import type {
-  ApiBundlePreview,
-  ApiInstalledBundle,
-  ValidateBundleResult,
+import {
+  shortManifestHash,
+  type ApiBundlePreview,
+  type ApiInstalledBundle,
+  type ValidateBundleResult,
 } from '@otheater/protocol';
 import { connectLocal } from '../chat-command.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
@@ -105,6 +106,19 @@ function permissionsOf(preview: ApiBundlePreview): string[] {
   ];
 }
 
+/**
+ * One item of a preview: its ref, and for a plugin the start of the hash of its manifest (P16c
+ * [proposta]; `ot plugin show` has the whole one), so the Producer sees what the approval records.
+ */
+function itemLabel(
+  { t }: CommandContext,
+  item: { readonly ref: string; readonly manifestHash?: string | undefined },
+): string {
+  return item.manifestHash === undefined
+    ? item.ref
+    : t('bundle.install.itemHash', { ref: item.ref, hash: shortManifestHash(item.manifestHash) });
+}
+
 /** Prints the preview of a bundle: what it brings, its permissions, signature and how to approve it. */
 function printPreview(context: CommandContext, preview: ApiBundlePreview): void {
   const { t, out, err } = context;
@@ -121,7 +135,7 @@ function printPreview(context: CommandContext, preview: ApiBundlePreview): void 
     out(
       t('bundle.install.section', {
         name: section.name,
-        list: section.items.map((item) => item.ref).join(', '),
+        list: section.items.map((item) => itemLabel(context, item)).join(', '),
       }),
     );
   }
@@ -220,7 +234,7 @@ function printValidation(context: CommandContext, result: ValidateBundleResult):
     out(
       t('bundle.install.section', {
         name: section.name,
-        list: section.items.map((item) => item.ref).join(', '),
+        list: section.items.map((item) => itemLabel(context, item)).join(', '),
       }),
     );
   }
