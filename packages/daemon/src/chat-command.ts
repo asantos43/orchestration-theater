@@ -23,6 +23,7 @@ import {
   type ScenarioDirectorFailoverNotice,
   type ScenarioDirectorSwitchNotice,
   type ScenarioHandoffNotice,
+  type ScenarioNotificationNotice,
   type ScenarioResetWaitNotice,
   type ScenarioSelectionWaitNotice,
   type ScenarioRecoveryNotice,
@@ -131,6 +132,7 @@ export function renderSystemMessage(t: TFunction, notice: ScenarioSystemMessageP
   if (notice.kind === 'director_failover') return renderDirectorFailoverMessage(t, notice);
   if (notice.kind === 'director_switch') return renderDirectorSwitchMessage(t, notice);
   if (notice.kind === 'workflow_budget') return renderWorkflowBudgetMessage(t, notice);
+  if (notice.kind === 'notification') return renderNotificationMessage(t, notice);
   return renderRecoveryMessage(t, notice);
 }
 
@@ -263,6 +265,16 @@ function renderDirectorSwitchMessage(t: TFunction, notice: ScenarioDirectorSwitc
       waited: notice.waited ? t('chat.system.directorSwitch.waited') : '',
     }),
   ];
+}
+
+/**
+ * The `notification` kind (Phase 9b, P3, [proposta]): the `chat` channel of the `Notifier`, one
+ * line with what happened (`finished`, `failed`, `paused`, `decision_needed`, `info`), the title
+ * the sender wrote and, when it has one, the body in the lines below.
+ */
+function renderNotificationMessage(t: TFunction, notice: ScenarioNotificationNotice): string[] {
+  const head = t(`chat.system.notification.${notice.notificationKind}`, { title: notice.title });
+  return notice.body === '' ? [head] : [head, ...notice.body.split('\n')];
 }
 
 /**

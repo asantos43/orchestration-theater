@@ -10,6 +10,7 @@ import {
   DELIVERY_MODES,
   InvalidInput,
   NOTE_TEXT_MAX,
+  NOTIFICATION_CHANNELS,
   isKnownTimezone,
   parseAllowEntry,
   ProjectCommandSchema,
@@ -1088,6 +1089,16 @@ export type RescriptReuseMode = (typeof RESCRIPT_REUSE_MODES)[number];
  */
 export const RECOVERY_NOTICE_MODES = ['always', 'unclean_only', 'off'] as const;
 export type RecoveryNoticeMode = (typeof RECOVERY_NOTICE_MODES)[number];
+
+/**
+ * `notification.os` [proposta] (Phase 9b, P3): when the `os` channel of the `Notifier` shows a
+ * notification of the operating system. `when_graphical` (default): only when the daemon finds a
+ * graphical session (on Linux, `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS`); without
+ * one the channel is skipped with `notification.failed` and `reason: no_session`; `always`: tries
+ * with no check; `off`: the channel is never used, whatever `notification.channels` says.
+ */
+export const NOTIFICATION_OS_MODES = ['when_graphical', 'always', 'off'] as const;
+export type NotificationOsMode = (typeof NOTIFICATION_OS_MODES)[number];
 
 /**
  * `recovery.orphans` [proposta] (Phase 11, P3): what the start-up does with a client process that a
@@ -3122,6 +3133,22 @@ export const DaemonConfigSchema = z
       .strictObject({
         notice: z.enum(RECOVERY_NOTICE_MODES).default('always'),
         orphans: z.enum(RECOVERY_ORPHAN_MODES).default('kill'),
+      })
+      .prefault({}),
+    /**
+     * The `Notifier` port (Phase 9b, P3; architecture 5.15 and 5.18), [proposta] all of it.
+     * `channels`: where a notification goes (`chat`, `os`, `plugin`; all by default; a channel
+     * listed twice counts once). `os`: see {@link NOTIFICATION_OS_MODES}. `timeout`: how long a
+     * channel has to deliver before it is given up as `timeout` (`10s`).
+     */
+    notification: z
+      .strictObject({
+        channels: z
+          .array(z.enum(NOTIFICATION_CHANNELS))
+          .default([...NOTIFICATION_CHANNELS])
+          .transform((list) => [...new Set(list)]),
+        os: z.enum(NOTIFICATION_OS_MODES).default('when_graphical'),
+        timeout: DurationSchema.prefault('10s'),
       })
       .prefault({}),
     /** Retries and checkpoints (architecture 5.16). Resolved: the preset is already applied. */

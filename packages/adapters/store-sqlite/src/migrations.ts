@@ -685,6 +685,62 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
         .execute();
     }),
   },
+  // Phase 9b, P1: the schedules of the scheduler and the history of their moments.
+  '0012_schedules': {
+    up: transactional(async (db) => {
+      await db.schema
+        .createTable('schedules')
+        .ifNotExists()
+        .addColumn('id', 'text', (col) => col.primaryKey())
+        .addColumn('seq', 'integer', (col) => col.notNull().unique())
+        .addColumn('target', 'text', notNull)
+        .addColumn('kind', 'text', notNull)
+        .addColumn('params', 'text', jsonColumn('params'))
+        .addColumn('timezone', 'text', notNull)
+        .addColumn('state', 'text', notNull)
+        .addColumn('rules', 'text', jsonColumn('rules'))
+        .addColumn('next_fire_at', 'integer')
+        .addColumn('created_at', 'integer', notNull)
+        .addColumn('updated_at', 'integer', notNull)
+        .execute();
+      // The loop asks for the active schedules whose moment is due.
+      await db.schema
+        .createIndex('schedules_state_next_fire')
+        .ifNotExists()
+        .on('schedules')
+        .columns(['state', 'next_fire_at'])
+        .execute();
+      await db.schema
+        .createIndex('schedules_target')
+        .ifNotExists()
+        .on('schedules')
+        .columns(['target'])
+        .execute();
+
+      // No foreign key to `schedules`: the history of a removed schedule is kept (P1).
+      await db.schema
+        .createTable('schedule_runs')
+        .ifNotExists()
+        .addColumn('id', 'text', (col) => col.primaryKey())
+        .addColumn('seq', 'integer', (col) => col.notNull().unique())
+        .addColumn('schedule_id', 'text', notNull)
+        .addColumn('scheduled_for', 'integer', notNull)
+        .addColumn('fired_at', 'integer')
+        .addColumn('finished_at', 'integer')
+        .addColumn('state', 'text', notNull)
+        .addColumn('reason', 'text')
+        .addColumn('workflow_run_id', 'text')
+        .addColumn('created_at', 'integer', notNull)
+        .addColumn('updated_at', 'integer', notNull)
+        .execute();
+      await db.schema
+        .createIndex('schedule_runs_schedule')
+        .ifNotExists()
+        .on('schedule_runs')
+        .columns(['schedule_id', 'scheduled_for'])
+        .execute();
+    }),
+  },
 };
 
 /** Applies every pending migration; returns the names applied now (empty when up to date). */

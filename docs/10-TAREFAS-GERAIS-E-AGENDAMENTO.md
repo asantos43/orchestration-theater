@@ -26,7 +26,7 @@ Fica guardada na tabela `schedules` e tem:
 | Por intervalo | a cada 6 h | Conta a partir do fim da execução anterior |
 | Logo após o reset da cota | "depois do próximo reset de claude-code/empresa" | Usa o `resetsAt` das sondas de cota ([08](08-CLIENTES-CLI-REFERENCIA.md)) |
 
-A biblioteca é o **croner** (licença MIT **[a confirmar]**). O próximo disparo de cada tarefa fica gravado no SQLite e sobrevive a reinícios.
+A biblioteca é o **croner** (licença MIT, versão 11.0.1 fixada **[V, 2026-11-29: `npm view`, LICENSE do pacote e API de licença do GitHub]**). O próximo disparo de cada tarefa fica gravado no SQLite e sobrevive a reinícios.
 
 ### Regras por tarefa
 
