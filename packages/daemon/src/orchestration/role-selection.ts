@@ -875,7 +875,7 @@ function emptyResult(
   settings: { readonly crossCheck: SelectionResult['crossCheck']['mode'] },
 ): SelectionResult {
   return {
-    role: role as SelectionResult['role'],
+    role,
     selected: null,
     wait: { mode: 'next', on: [], until: null, notify: false },
     skipped: [],

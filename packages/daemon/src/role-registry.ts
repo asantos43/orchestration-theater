@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   clearActiveRoleRegistry,
+  DEFAULT_ROLE_UNKNOWN_IN_CONFIG_MODE,
   InvalidInput,
   ROLE_NAME_PATTERN,
   RoleRegistry,
@@ -107,7 +108,7 @@ export function checkRolesInConfig(
   deps: RegisterRoleDeps,
   roles: Pick<RolesSettingsView, 'unknown_in_config'> & Readonly<Record<string, unknown>>,
 ): void {
-  const mode = roles.unknown_in_config ?? 'warn';
+  const mode = roles.unknown_in_config ?? DEFAULT_ROLE_UNKNOWN_IN_CONFIG_MODE;
   const unknown = Object.keys(roles).filter(
     (key) => key.includes('/') && ROLE_NAME_PATTERN.test(key) && !deps.registry.has(key),
   );

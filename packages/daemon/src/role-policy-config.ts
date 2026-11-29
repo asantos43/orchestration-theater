@@ -2,7 +2,6 @@
 import {
   DEFAULT_ROLE_ESCALATION_MODE,
   DEFAULT_ROLE_MAX_EFFECT,
-  DEFAULT_ROLE_UNKNOWN_IN_CONFIG_MODE,
   isKnownRole,
   NO_RULE,
   OFFICIAL_ROLE_IDS,
@@ -300,10 +299,7 @@ const rolesShape = {
    * `reject` stops the start-up after the event. A key that is not a qualified name is a typo and
    * is always refused.
    */
-  unknown_in_config: z
-    .enum(ROLE_UNKNOWN_IN_CONFIG_MODES)
-    .default(DEFAULT_ROLE_UNKNOWN_IN_CONFIG_MODE)
-    .optional(),
+  unknown_in_config: z.enum(ROLE_UNKNOWN_IN_CONFIG_MODES).optional(),
   /**
    * `roles.custom` (P3, N337) [proposta]: the roles of the user, by their short name (`notes`
    * becomes `user/notes`), each with the contract of a role of a bundle (without the `id`).

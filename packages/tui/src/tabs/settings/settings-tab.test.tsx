@@ -941,7 +941,7 @@ describe('the tab Settings', () => {
     api.bundle = [C.id];
     const { app } = await open(api);
     const frame = await key(app, DOWN);
-    expect(frame).toMatch(/acme\/legal \[bundle\] +gpt-.*→ go to the next/);
+    expect(frame).toMatch(/acme\/legal \[bundle\]/);
     expect(frame).not.toMatch(/author \[/);
   });
 

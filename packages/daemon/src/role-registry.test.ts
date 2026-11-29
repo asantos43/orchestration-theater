@@ -82,11 +82,13 @@ describe('a role registered at run time (Phase 11c, P2)', () => {
     expect(config.roles['acme/legal']).toEqual({ executors: ['a@b/c'] });
   });
 
-  it('is accepted in a configOverride only once registered', () => {
+  it('accepts a qualified name in a configOverride, registered or not, and refuses a typo', () => {
     const override = { 'roles.acme/legal.executors': ['a@b/c'] };
-    expect(() => parseRolesOverride(override, 'test')).toThrow();
+    // P3: a qualified <bundle>/<role> is checked against the registry later (roles.unknown_in_config).
+    expect(() => parseRolesOverride(override, 'test')).not.toThrow();
     registerRole({ registry }, LEGAL, BUNDLE);
     expect(() => parseRolesOverride(override, 'test')).not.toThrow();
+    expect(() => parseRolesOverride({ 'roles.legall.executors': ['a@b/c'] }, 'test')).toThrow();
   });
 
   it('is accepted in the roles of a tool of a plugin manifest only once registered', () => {
