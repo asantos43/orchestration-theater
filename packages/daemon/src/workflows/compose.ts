@@ -5,6 +5,7 @@ import {
   OFFICIAL_SCENARIO_TYPES,
   type Clock,
   type CodeHost,
+  type EventLog,
   type IssueTracker,
   type Store,
 } from '@otheater/core';
@@ -14,10 +15,13 @@ import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
+import type { PluginInstaller } from '../plugins/install.js';
+import type { PluginRegistry } from '../plugins/registry.js';
 import {
   situationSubject,
   situationText,
   writeSituation,
+  type SituationErrorLog,
   type SituationSink,
 } from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
@@ -26,8 +30,12 @@ import {
   BundleRegistry,
   BundleSectionRegistry,
   bundlePaths,
+  createPluginsSection,
+  createPromptsSection,
   createWorkflowsSection,
+  type BundleSection,
   type BundlesSettings,
+  type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { createScenariosSection } from '../bundles/sections/scenarios.js';
 import type { ScenarioCatalog } from '../scenarios/catalog.js';
@@ -116,6 +124,20 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /**
+         * What the `plugins` section of a bundle needs (P6): the registry and the installer of
+         * plugins and the projects (scenarios) a plugin may be turned on in. Absent: bundles have no
+         * `plugins` section.
+         */
+        readonly plugins?:
+          | {
+              readonly registry: Pick<PluginRegistry, 'get' | 'enable' | 'disable'>;
+              readonly installer: Pick<PluginInstaller, 'stageCited' | 'stageEmbedded' | 'remove'>;
+              readonly projects: () => Promise<readonly string[]>;
+            }
+          | undefined;
+        /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
+        readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
   /**
@@ -275,26 +297,18 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     collaborators: input.collaborators,
   });
   const paths = bundlePaths(input.dataDir);
-  const bundleSections = (): BundleSectionRegistry => {
-    const sections = new BundleSectionRegistry().register(
-      createWorkflowsSection({ library, validateOptions, logger }),
-    );
-    if (input.scenarioCatalog !== undefined) {
-      sections.register(
-        createScenariosSection({
-          catalog: input.scenarioCatalog,
-          baseTypes: () => OFFICIAL_SCENARIO_TYPES.map((type) => type.id),
-        }),
-      );
-    }
-    return sections;
-  };
   const bundles =
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section of a bundle is registered here, the `workflows` one first.
-          sections: bundleSections(),
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `scenarios`, P8).
+          sections: bundleSections(
+            createWorkflowsSection({ library, validateOptions, logger }),
+            input.bundleEnv,
+            input.scenarioCatalog,
+            store.events,
+            logger,
+          ),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
@@ -348,4 +362,38 @@ async function announceBudget(
     },
     { scenarioId: binding.scenarioId },
   );
+}
+
+/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+function bundleSections(
+  workflows: BundleSection,
+  env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  scenarioCatalog: ScenarioCatalog | undefined,
+  events: Pick<EventLog, 'append'>,
+  logger: SituationErrorLog,
+): BundleSectionRegistry {
+  const sections = new BundleSectionRegistry().register(workflows);
+  if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
+  const { plugins } = env;
+  if (plugins !== undefined) {
+    sections.register(
+      createPluginsSection({
+        registry: plugins.registry,
+        installer: plugins.installer,
+        projects: plugins.projects,
+        settings: () => env.settings().plugins,
+        events,
+        logger,
+      }),
+    );
+  }
+  if (scenarioCatalog !== undefined) {
+    sections.register(
+      createScenariosSection({
+        catalog: scenarioCatalog,
+        baseTypes: () => OFFICIAL_SCENARIO_TYPES.map((type) => type.id),
+      }),
+    );
+  }
+  return sections;
 }

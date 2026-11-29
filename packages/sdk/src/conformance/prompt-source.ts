@@ -49,9 +49,20 @@ export function describePromptSourceConformance(
       expect(await rejectionOf(source.get('no_such_role'))).toMatchObject({ code: 'NOT_FOUND' });
     });
 
-    it('get() of something that is not a role id rejects with INVALID_INPUT', async () => {
+    it('get() of something that is not a role name rejects with INVALID_INPUT', async () => {
       const { source } = harness();
-      for (const role of ['', '../secrets', 'a/b', 'Director', 'has space', '.hidden']) {
+      const bad = [
+        '',
+        '../secrets',
+        'a/b/c',
+        'a//b',
+        '/a',
+        'a/',
+        'Director',
+        'has space',
+        '.hidden',
+      ];
+      for (const role of bad) {
         expect(await rejectionOf(source.get(role))).toMatchObject({ code: 'INVALID_INPUT' });
       }
     });

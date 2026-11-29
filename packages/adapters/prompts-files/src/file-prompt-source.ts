@@ -7,11 +7,11 @@ import {
   AdapterUnavailable,
   InvalidInput,
   NotFound,
-  ROLE_ID_PATTERN,
+  ROLE_NAME_PATTERN,
   type PromptSource,
 } from '@otheater/core';
 
-/** Extension of a prompt file: `prompts/<role>.md`. */
+/** Extension of a prompt file: `prompts/<role>.md`, or `prompts/<owner>/<role>.md` for a role of an owner. */
 const EXTENSION = '.md';
 
 /**
@@ -79,20 +79,41 @@ export class FilePromptSource implements PromptSource {
   async roles(): Promise<readonly string[]> {
     let names: string[];
     try {
-      names = this.fromAssets ? (seaRoleNames() ?? []) : await readdir(this.directory);
+      names = this.fromAssets ? (seaRoleNames() ?? []) : await this.listOnDisk();
     } catch (cause) {
       throw new AdapterUnavailable(`Cannot read the prompts folder ${this.directory}`, { cause });
     }
     return names
       .filter((name) => name.endsWith(EXTENSION))
       .map((name) => name.slice(0, -EXTENSION.length))
-      .filter((role) => ROLE_ID_PATTERN.test(role))
+      .filter((role) => ROLE_NAME_PATTERN.test(role))
       .sort();
   }
 
+  /** The files of the folder and, one level down, the ones of an owner's folder (`acme/legal.md`). */
+  private async listOnDisk(): Promise<string[]> {
+    const entries = await readdir(this.directory, { withFileTypes: true });
+    const names: string[] = [];
+    for (const entry of entries) {
+      // An entry named like a prompt file is listed as before, even if it is a folder.
+      if (entry.isDirectory() && !entry.name.endsWith(EXTENSION)) {
+        let inner: string[];
+        try {
+          inner = await readdir(join(this.directory, entry.name));
+        } catch {
+          continue;
+        }
+        for (const file of inner) names.push(`${entry.name}/${file}`);
+      } else {
+        names.push(entry.name);
+      }
+    }
+    return names;
+  }
+
   async get(role: string): Promise<string> {
-    if (!ROLE_ID_PATTERN.test(role)) {
-      throw new InvalidInput(`"${role}" is not a role id`);
+    if (!ROLE_NAME_PATTERN.test(role)) {
+      throw new InvalidInput(`"${role}" is not a role name`);
     }
     let raw: string;
     if (this.fromAssets) {
