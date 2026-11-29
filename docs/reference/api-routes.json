@@ -33464,7 +33464,8 @@
                         "merge",
                         "tool",
                         "notify",
-                        "play"
+                        "play",
+                        "code"
                       ]
                     },
                     "target": {

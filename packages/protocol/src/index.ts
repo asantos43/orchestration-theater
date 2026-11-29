@@ -33,6 +33,7 @@ export * from './supervision-events.js';
 export * from './workflow-events.js';
 export * from './workflow-migration-events.js';
 export * from './workflow-agent-events.js';
+export * from './workflow-task-events.js';
 export * from './workflow-play-events.js';
 export * from './workflow-snapshot-events.js';
 export * from './applied-change-events.js';

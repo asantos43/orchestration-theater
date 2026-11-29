@@ -140,8 +140,12 @@ import {
 import { IdeasConfigSchema } from './ideas/settings.js';
 import { PUBLIC_WRITES } from '@otheater/workflows';
 import {
+  DEFAULT_CODE_INTERPRETERS,
   WORKFLOW_AGENT_ON_INVALID_OUTPUT,
   WORKFLOW_APPROVAL_ON_TIMEOUT,
+  WORKFLOW_CODE_ON_RESUME,
+  WORKFLOW_CODE_UNCONFINED,
+  WORKFLOW_MODEL_ON_INVALID_OUTPUT,
 } from './workflows/runtime-config.js';
 import {
   BUNDLE_ACTIVATE_MODES,
@@ -2432,6 +2436,28 @@ export const DaemonConfigSchema = z
      * - `runtime.agent.on_invalid_output` (P10f-a): `retry_once` (default) asks the agent once more,
      *   telling it what was wrong with an answer outside the schema; `fail` ends the step at once.
      *   Both write `workflow.agent.output_invalid`.
+     * - `runtime.code.timeout` (Phase 9b, P2, [proposta]): the deadline of a `code` that names none
+     *   (default `10m`); `off` has none. At the deadline the process tree is killed and the step
+     *   fails with `code_timeout`.
+     * - `runtime.code.output_max_bytes` (P2): how much of stdout and of stderr a `code` keeps, each
+     *   (default `1MB`); the output says `truncated`.
+     * - `runtime.code.on_resume` (P2): `rerun` (default) runs the script again when the daemon
+     *   stopped in the middle of it and the journal cannot say whether it ended (the script gets the
+     *   same `OT_IDEMPOTENCY_KEY`); `fail` ends the step with `effect_ambiguous`. A script that
+     *   ended is never run again.
+     * - `runtime.code.unconfined` (P2): `allow` (default) runs the script with no sandbox when the
+     *   daemon has none, as the local tools do, and writes `workflow.code.unconfined`; `refuse`
+     *   does not run it and writes `workflow.code.refused`.
+     * - `runtime.code.interpreters` (P2): the program (and leading arguments) of each script
+     *   extension (default `.js`, `.mjs`: `node`; `.sh`: `sh`; `.py`: `python3`). Another extension
+     *   is refused. A value replaces the whole map.
+     * - `runtime.model.timeout` (P2): the deadline of a `model` that names none (default `10m`);
+     *   `off` waits for the role.
+     * - `runtime.model.on_invalid_output` (P2): `retry_once` (default) asks the role once more,
+     *   telling it what was wrong with an answer outside the JSON Schema; `fail` ends the step at
+     *   once. Both write `workflow.model.schema_invalid`.
+     * - `runtime.delivery.timeout` (P2): the deadline of a `delivery` that names none; `off`
+     *   (default) leaves it to `plugins.call_timeout`.
      * `triggers` (P6, D3, D6; the keys are described in `workflows/triggers/config.ts`; `authors`,
      * `authors_list`, `plugin_events` and `poll.mode`, `.interval` and `.on_error` are the plan's,
      * `poll.backoff_max`, `poll.limit` and `event_poll` are [proposta]):
@@ -2496,6 +2522,30 @@ export const DaemonConfigSchema = z
                 on_invalid_output: z.enum(WORKFLOW_AGENT_ON_INVALID_OUTPUT).default('retry_once'),
               })
               .prefault({}),
+            code: z
+              .strictObject({
+                timeout: OffOrDurationSchema.prefault('10m'),
+                output_max_bytes: SizeSchema.refine(
+                  (bytes) => bytes > 0,
+                  'expected a size above zero',
+                ).prefault('1MB'),
+                on_resume: z.enum(WORKFLOW_CODE_ON_RESUME).default('rerun'),
+                unconfined: z.enum(WORKFLOW_CODE_UNCONFINED).default('allow'),
+                interpreters: z
+                  .record(
+                    z.string().regex(/^\.[a-z0-9]{1,10}$/, 'an extension such as .js'),
+                    z.array(z.string().min(1)).min(1).max(8),
+                  )
+                  .default({ ...DEFAULT_CODE_INTERPRETERS } as Record<string, string[]>),
+              })
+              .prefault({}),
+            model: z
+              .strictObject({
+                timeout: OffOrDurationSchema.prefault('10m'),
+                on_invalid_output: z.enum(WORKFLOW_MODEL_ON_INVALID_OUTPUT).default('retry_once'),
+              })
+              .prefault({}),
+            delivery: z.strictObject({ timeout: OffOrDurationSchema.prefault('off') }).prefault({}),
           })
           .prefault({}),
         triggers: z

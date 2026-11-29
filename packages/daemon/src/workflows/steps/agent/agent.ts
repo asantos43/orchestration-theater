@@ -55,6 +55,12 @@ export interface AgentRunRequest {
   readonly prompt: string;
   /** The fields of the answer, `summary` included. */
   readonly fields: Readonly<Record<string, FieldType>>;
+  /**
+   * What the call is. Absent: the `agent` step, a session that may read the repository. `model`
+   * (the `model` step, Phase 9b P2): one answer with no tools, so an Executor is told to use only
+   * `submit`.
+   */
+  readonly mode?: 'model' | undefined;
 }
 
 /** Why the port brought no answer. */
