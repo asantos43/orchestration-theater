@@ -28,6 +28,8 @@ export * from './ports/usage-source.js';
 export * from './ports/setup-runs.js';
 export * from './ports/workflows.js';
 export * from './ports/wakeups.js';
+export * from './ports/schedules.js';
+export * from './schedule/index.js';
 export * from './ports/prompt-source.js';
 export * from './store-kit/index.js';
 export * from './blackboard-keys.js';

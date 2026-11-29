@@ -130,6 +130,8 @@ export class SqliteStore implements Store, StoreMaintenance {
   readonly setupRuns: StoreAggregates['setupRuns'];
   readonly workflowDefinitions: StoreAggregates['workflowDefinitions'];
   readonly workflowBindings: StoreAggregates['workflowBindings'];
+  readonly schedules: StoreAggregates['schedules'];
+  readonly scheduleRuns: StoreAggregates['scheduleRuns'];
   readonly config: SqliteStoreConfig;
   readonly #clock: Pick<Clock, 'now'>;
   readonly #writerRaw: RawDatabase;
@@ -200,6 +202,8 @@ export class SqliteStore implements Store, StoreMaintenance {
     this.setupRuns = aggregates.setupRuns;
     this.workflowDefinitions = aggregates.workflowDefinitions;
     this.workflowBindings = aggregates.workflowBindings;
+    this.schedules = aggregates.schedules;
+    this.scheduleRuns = aggregates.scheduleRuns;
   }
 
   /**

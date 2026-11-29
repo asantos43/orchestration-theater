@@ -28,6 +28,12 @@ import {
   TableScenarioRegistry,
   TableScenarioRepoRegistry,
 } from './scenarios.js';
+import {
+  SCHEDULE_RUNS_SPEC,
+  SCHEDULES_SPEC,
+  TableScheduleRegistry,
+  TableScheduleRunRegistry,
+} from './schedules.js';
 import { SESSIONS_SPEC, TableSessionRegistry } from './sessions.js';
 import { SIDE_EFFECTS_SPEC, TableSideEffectRegistry } from './side-effects.js';
 import { TableUsageRegistry, USAGE_SPEC } from './usage.js';
@@ -52,6 +58,7 @@ export * from './prompt-queue.js';
 export * from './quota-snapshots.js';
 export * from './record-table.js';
 export * from './scenarios.js';
+export * from './schedules.js';
 export * from './sequence.js';
 export * from './sessions.js';
 export * from './side-effects.js';
@@ -85,6 +92,8 @@ export const AGGREGATE_TABLE_NAMES: readonly string[] = [
   SETUP_RUNS_SPEC.name,
   WORKFLOW_DEFINITIONS_SPEC.name,
   WORKFLOW_BINDINGS_SPEC.name,
+  SCHEDULES_SPEC.name,
+  SCHEDULE_RUNS_SPEC.name,
 ];
 
 /**
@@ -122,6 +131,8 @@ export function createStoreAggregates(
       clock,
     ),
     workflowBindings: new TableWorkflowBindingRegistry(tables(WORKFLOW_BINDINGS_SPEC), clock),
+    schedules: new TableScheduleRegistry(tables(SCHEDULES_SPEC), tables(SCHEDULE_RUNS_SPEC), clock),
+    scheduleRuns: new TableScheduleRunRegistry(tables(SCHEDULE_RUNS_SPEC), clock),
   };
 }
 
@@ -154,6 +165,8 @@ export const AGGREGATE_READ_METHODS: Readonly<Record<AggregateName, readonly str
   setupRuns: ['get', 'list'],
   workflowDefinitions: ['get', 'list', 'active'],
   workflowBindings: ['get', 'list'],
+  schedules: ['get', 'list'],
+  scheduleRuns: ['get', 'list'],
 };
 
 /** The methods of each aggregate that write: each one is a single-call transaction outside one. */
@@ -180,6 +193,8 @@ export const AGGREGATE_WRITE_METHODS: Readonly<Record<AggregateName, readonly st
   setupRuns: ['create', 'update'],
   workflowDefinitions: ['put', 'activate', 'deactivate', 'remove'],
   workflowBindings: ['create', 'update', 'transition', 'recordSpend', 'rollPeriod'],
+  schedules: ['create', 'update', 'remove'],
+  scheduleRuns: ['create', 'update'],
 };
 
 type AnyMethod = (...args: unknown[]) => Promise<unknown>;
