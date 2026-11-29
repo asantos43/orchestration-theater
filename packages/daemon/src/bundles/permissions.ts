@@ -7,14 +7,15 @@ import {
 } from '@otheater/workflows';
 
 /**
- * What a workflow package asks for, shown before it is installed (docs/24 section 9, N298; plan of
- * Phase 11b, P9). Read from the validated definitions, never from what the author says: the tools
- * a `call_tool` node names and a `requires.tools` entry, the plugins in `requires.plugins`, and
- * the effects and public writes of the step types its nodes use (`StepTypeSpec.effects` and
- * `publicWrites`). [proposta] The kinds of the keys below (`tool`, `plugin`, `effect`,
- * `public_write`) and the rule that `none` is not an effect worth showing.
+ * What a bundle asks for, shown before it is installed (docs/24 section 9, N298; plan of Phase
+ * 11b, P9, and of Phase 11c, P5). Each section says what it asks for (the `workflows` section reads
+ * the validated definitions, never what the author says: the tools a `call_tool` node names and a
+ * `requires.tools` entry, the plugins in `requires.plugins`, and the effects and public writes of
+ * the step types its nodes use: `StepTypeSpec.effects` and `publicWrites`), and the bundle asks for
+ * the sum ({@link mergePermissions}). [proposta] The kinds of the keys below (`tool`, `plugin`,
+ * `effect`, `public_write`) and the rule that `none` is not an effect worth showing.
  */
-export interface PackagePermissions {
+export interface BundlePermissions {
   /** The tools it may call (`call_tool` and `requires.tools`), sorted. */
   readonly tools: readonly string[];
   /** The plugins it requires (`requires.plugins`), sorted. */
@@ -29,11 +30,29 @@ function sorted<T extends string>(values: Iterable<T>): T[] {
   return [...new Set(values)].sort();
 }
 
-/** The permissions of a set of validated definitions (the workflows of one package). */
-export function describePermissions(
+/** No permission: what a section that asks for nothing contributes. */
+export const NO_PERMISSIONS: BundlePermissions = {
+  tools: [],
+  plugins: [],
+  effects: [],
+  publicWrites: [],
+};
+
+/** The sum of the permissions of the sections of a bundle, each kind sorted and without repeats. */
+export function mergePermissions(all: readonly BundlePermissions[]): BundlePermissions {
+  return {
+    tools: sorted(all.flatMap((permissions) => permissions.tools)),
+    plugins: sorted(all.flatMap((permissions) => permissions.plugins)),
+    effects: sorted(all.flatMap((permissions) => permissions.effects)),
+    publicWrites: sorted(all.flatMap((permissions) => permissions.publicWrites)),
+  };
+}
+
+/** The permissions of a set of validated definitions (the workflows of one bundle). */
+export function describeWorkflowPermissions(
   workflows: readonly ValidWorkflow[],
   stepTypes: readonly StepTypeSpec[] = BUILTIN_STEP_TYPES,
-): PackagePermissions {
+): BundlePermissions {
   const specs = new Map(stepTypes.map((spec) => [spec.id, spec]));
   const tools = new Set<string>();
   const plugins = new Set<string>();
@@ -60,7 +79,7 @@ export function describePermissions(
 }
 
 /** The permissions as flat keys (`tool:x`, `plugin:x`, `effect:x`, `public_write:x`), to compare and to record. */
-export function permissionKeys(permissions: PackagePermissions): string[] {
+export function permissionKeys(permissions: BundlePermissions): string[] {
   return [
     ...permissions.tools.map((name) => `tool:${name}`),
     ...permissions.plugins.map((name) => `plugin:${name}`),
@@ -71,10 +90,10 @@ export function permissionKeys(permissions: PackagePermissions): string[] {
 
 /**
  * The keys of `next` that the Producer had not approved: all of them in a first install, and only
- * what an update adds when the package was installed before (docs/24 section 9: an update that
+ * what an update adds when the bundle was installed before (docs/24 section 9: an update that
  * brings a new permission asks again).
  */
-export function addedPermissions(approved: readonly string[], next: PackagePermissions): string[] {
+export function addedPermissions(approved: readonly string[], next: BundlePermissions): string[] {
   const known = new Set(approved);
   return permissionKeys(next).filter((key) => !known.has(key));
 }

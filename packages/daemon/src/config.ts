@@ -138,12 +138,12 @@ import {
   WORKFLOW_APPROVAL_ON_TIMEOUT,
 } from './workflows/runtime-config.js';
 import {
+  BUNDLE_ACTIVATE_MODES,
+  BUNDLE_SIGNATURE_MODES,
+  BUNDLE_SOURCES,
+  BUNDLE_UNSIGNED_MODES,
   SSH_PUBLIC_KEY_PATTERN,
-  WORKFLOW_PACKAGE_ACTIVATE_MODES,
-  WORKFLOW_PACKAGE_SIGNATURE_MODES,
-  WORKFLOW_PACKAGE_SOURCES,
-  WORKFLOW_PACKAGE_UNSIGNED_MODES,
-} from './workflows/packages/config.js';
+} from './bundles/config.js';
 import {
   WORKFLOW_PLUGIN_EVENT_MODES,
   WORKFLOW_POLL_MAX_LIMIT,
@@ -2284,15 +2284,6 @@ export const DaemonConfigSchema = z
      * - `runtime.agent.on_invalid_output` (P10f-a): `retry_once` (default) asks the agent once more,
      *   telling it what was wrong with an answer outside the schema; `fail` ends the step at once.
      *   Both write `workflow.agent.output_invalid`.
-     * `packages` (P9, N298, D5; `sources`, `signature`, `trusted_keys` and `unsigned` are the plan's,
-     * the rest is [proposta]; the keys are described in `workflows/packages/config.ts`):
-     * - `packages.sources`: `file`, `git` or a list of both (default both).
-     * - `packages.signature`: `verify_if_present` (default), `require` or `off`.
-     * - `packages.trusted_keys`: the public keys (`ssh-ed25519 AAAA...`) whose signatures verify.
-     * - `packages.unsigned`: `confirm` (default) or `reject` for a package that is not verified.
-     * - `packages.activate`: `when_none` (default), `always` or `never`.
-     * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_workflows` and
-     *   `packages.ssh_keygen` (`auto`, or the path of the program).
      * `triggers` (P6, D3, D6; the keys are described in `workflows/triggers/config.ts`; `authors`,
      * `authors_list`, `plugin_events` and `poll.mode`, `.interval` and `.on_error` are the plan's,
      * `poll.backoff_max`, `poll.limit` and `event_poll` are [proposta]):
@@ -2359,25 +2350,6 @@ export const DaemonConfigSchema = z
               .prefault({}),
           })
           .prefault({}),
-        packages: z
-          .strictObject({
-            sources: z
-              .union([
-                z.enum(WORKFLOW_PACKAGE_SOURCES).transform((one) => [one]),
-                z.array(z.enum(WORKFLOW_PACKAGE_SOURCES)).min(1),
-              ])
-              .transform((list) => [...new Set(list)])
-              .default(['file', 'git']),
-            signature: z.enum(WORKFLOW_PACKAGE_SIGNATURE_MODES).default('verify_if_present'),
-            trusted_keys: z.array(z.string().regex(SSH_PUBLIC_KEY_PATTERN)).max(64).default([]),
-            unsigned: z.enum(WORKFLOW_PACKAGE_UNSIGNED_MODES).default('confirm'),
-            activate: z.enum(WORKFLOW_PACKAGE_ACTIVATE_MODES).default('when_none'),
-            fetch_timeout: DurationSchema.prefault('2m'),
-            verify_timeout: DurationSchema.prefault('15s'),
-            max_workflows: z.int().min(1).max(500).default(50),
-            ssh_keygen: z.string().min(1).default('auto'),
-          })
-          .prefault({}),
         triggers: z
           .strictObject({
             authors: z.enum(WORKFLOW_TRIGGER_AUTHOR_MODES).default('allowlist'),
@@ -2435,6 +2407,55 @@ export const DaemonConfigSchema = z
             comment_marker: z.enum(WORKFLOW_COMMENT_MARKER_MODES).default('on'),
             pr_branch_max_attempts: z.int().min(1).max(20).default(3),
             held_summary: z.enum(WORKFLOW_HELD_SUMMARY_MODES).default('stat'),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
+    /**
+     * The bundles (Phase 11c, P5; they replace the `workflows.packages` of Phase 11b, with no
+     * compatibility; the keys of `packages` are described in `bundles/config.ts`). `sources`,
+     * `signature`, `trusted_keys` and `unsigned` are the plan's, the rest is [proposta].
+     * - `packages.sources`: `file`, `git` or a list of both (default both).
+     * - `packages.signature`: `verify_if_present` (default), `require` or `off`.
+     * - `packages.trusted_keys`: the public keys (`ssh-ed25519 AAAA...`) whose signatures verify.
+     * - `packages.unsigned`: `confirm` (default) or `reject` for a bundle that is not verified.
+     * - `packages.activate`: `when_none` (default), `always` or `never`.
+     * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_files` (500),
+     *   `packages.max_bytes` (`50MB`) and `packages.ssh_keygen` (`auto`, or the path of the program).
+     * - `sections.workflows.max_workflows`: how many workflows one bundle may bring (default 50).
+     */
+    bundles: z
+      .strictObject({
+        packages: z
+          .strictObject({
+            sources: z
+              .union([
+                z.enum(BUNDLE_SOURCES).transform((one) => [one]),
+                z.array(z.enum(BUNDLE_SOURCES)).min(1),
+              ])
+              .transform((list) => [...new Set(list)])
+              .default(['file', 'git']),
+            signature: z.enum(BUNDLE_SIGNATURE_MODES).default('verify_if_present'),
+            trusted_keys: z.array(z.string().regex(SSH_PUBLIC_KEY_PATTERN)).max(64).default([]),
+            unsigned: z.enum(BUNDLE_UNSIGNED_MODES).default('confirm'),
+            activate: z.enum(BUNDLE_ACTIVATE_MODES).default('when_none'),
+            fetch_timeout: DurationSchema.prefault('2m'),
+            verify_timeout: DurationSchema.prefault('15s'),
+            max_files: z.int().min(1).max(10_000).default(500),
+            max_bytes: SizeSchema.refine(
+              (bytes) => bytes > 0,
+              'expected a size above zero',
+            ).prefault('50MB'),
+            ssh_keygen: z.string().min(1).default('auto'),
+          })
+          .prefault({}),
+        sections: z
+          .strictObject({
+            workflows: z
+              .strictObject({
+                max_workflows: z.int().min(1).max(500).default(50),
+              })
+              .prefault({}),
           })
           .prefault({}),
       })
@@ -3863,9 +3884,22 @@ export function parseConfig(text: string, source = 'config.yaml'): DaemonConfig 
   // An empty file (or only comments) parses as null: same as no file.
   const parsed = DaemonConfigSchema.safeParse(raw ?? {});
   if (!parsed.success) {
-    throw new InvalidInput(`${source}: ${describeZodError(parsed.error)}`, { cause: parsed.error });
+    throw new InvalidInput(`${source}: ${describeZodError(parsed.error)}${movedKeyHint(raw)}`, {
+      cause: parsed.error,
+    });
   }
   return parsed.data;
+}
+
+/**
+ * [proposta] When the file still has `workflows.packages` (Phase 11b), says where it went: Phase
+ * 11c moved it to `bundles.packages`, and `max_workflows` to `bundles.sections.workflows`.
+ */
+function movedKeyHint(raw: unknown): string {
+  if (typeof raw !== 'object' || raw === null) return '';
+  const workflows = (raw as Record<string, unknown>).workflows;
+  if (typeof workflows !== 'object' || workflows === null || !('packages' in workflows)) return '';
+  return ' (workflows.packages is now bundles.packages; max_workflows is now bundles.sections.workflows.max_workflows)';
 }
 
 /** Reads `config.yaml`; a missing file is the default configuration. */

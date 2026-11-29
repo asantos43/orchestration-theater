@@ -19,9 +19,11 @@ import { defineRoute, defineRoutes } from './route.js';
 
 /**
  * The workflows over REST (Phase 11b, P10b of docs/26): the library (validate, simulate, save,
- * activate, deactivate, diff, list), the installed packages, the bindings of the scenarios and the
+ * activate, deactivate, diff, list), the bindings of the scenarios and the
  * runs. Every route and every shape here is [proposta]; the plan only says "the routes of
  * validate, simulate, save, activate, deactivate, diff, list, install, bindings and runs".
+ * The routes that install a workflow package left for `bundles.ts` in Phase 11c (P5, D1): a package
+ * is a bundle that only has the `workflows` section.
  * A definition travels as text (`yaml`) or as the parsed document (`definition`), never both.
  */
 
@@ -359,132 +361,6 @@ export const diffWorkflow = defineRoute({
 });
 
 // ---------------------------------------------------------------------------------------------
-// the packages
-// ---------------------------------------------------------------------------------------------
-
-const PackageOriginSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('file'), path: z.string().min(1) }),
-  z.strictObject({
-    kind: z.literal('git'),
-    url: z.string().min(1),
-    ref: z.string().min(1),
-    commit: z.string().regex(/^[0-9a-f]{40,64}$/),
-  }),
-]);
-const SignatureStateSchema = z.enum(['verified', 'invalid', 'unverified', 'absent', 'skipped']);
-
-/** What the Producer sees before a package is installed. */
-export const ApiPackagePreviewSchema = z.strictObject({
-  packageId: z.string().min(1),
-  version: z.string().min(1),
-  description: z.string().nullable(),
-  origin: PackageOriginSchema,
-  hash: z.string().regex(WORKFLOW_HASH_PATTERN),
-  workflows: z.array(
-    z.strictObject({
-      id: z.string(),
-      version: z.string(),
-      path: z.string(),
-      description: z.string().nullable(),
-    }),
-  ),
-  permissions: z.strictObject({
-    tools: z.array(z.string()),
-    plugins: z.array(z.string()),
-    effects: z.array(z.string()),
-    publicWrites: z.array(z.string()),
-  }),
-  /** The permission keys the Producer had not approved before (all of them in a first install). */
-  newPermissions: z.array(z.string()),
-  previousVersion: z.string().nullable(),
-  signature: z.strictObject({
-    state: SignatureStateSchema,
-    signer: z.string().nullable(),
-    detail: z.string(),
-  }),
-  outcome: z.discriminatedUnion('kind', [
-    z.strictObject({
-      kind: z.literal('refused'),
-      reason: z.enum(['invalid', 'not_signed', 'not_verified']),
-      detail: z.string(),
-    }),
-    z.strictObject({
-      kind: z.literal('ready'),
-      /** Why the approval cannot be a formality. */
-      confirm: z.array(z.enum(['unsigned', 'new_permissions'])),
-    }),
-  ]),
-});
-export type ApiPackagePreview = z.infer<typeof ApiPackagePreviewSchema>;
-
-export const InstallWorkflowPackageBodySchema = z.strictObject({
-  /** A folder, a file, or `git:<url>#<ref>`. */
-  origin: z.string().min(1).max(4096),
-  /**
-   * The `hash` of the preview the Producer approved. Without it the route only previews
-   * (`status: preview`); with it, the package is installed when its hash is still that one, and
-   * 409 `conflict` otherwise (the package changed between the preview and the approval).
-   */
-  approvedHash: z.string().regex(WORKFLOW_HASH_PATTERN).optional(),
-});
-export type InstallWorkflowPackageBody = z.infer<typeof InstallWorkflowPackageBodySchema>;
-
-export const InstallWorkflowPackageResultSchema = z.strictObject({
-  /** `preview`: nothing was saved. `unchanged`: the same version with the same content was already there. */
-  status: z.enum(['preview', 'installed', 'updated', 'unchanged']),
-  preview: ApiPackagePreviewSchema,
-  workflows: z.array(z.strictObject({ id: z.string(), version: z.string(), active: z.boolean() })),
-});
-export type InstallWorkflowPackageResult = z.infer<typeof InstallWorkflowPackageResultSchema>;
-
-export const installWorkflowPackage = defineRoute({
-  id: 'installWorkflowPackage',
-  method: 'POST',
-  path: '/v1/workflow-packages/install',
-  summary:
-    'Reads and checks a package (folder, file or git:<url>#<ref>) and answers its preview; with `approvedHash` equal to the preview it installs it. The permissions are always in the preview',
-  body: InstallWorkflowPackageBodySchema,
-  response: InstallWorkflowPackageResultSchema,
-  errors: ['conflict', 'unavailable'],
-});
-
-export const ApiInstalledPackageSchema = z.strictObject({
-  id: z.string(),
-  version: z.string(),
-  hash: z.string().regex(WORKFLOW_HASH_PATTERN),
-  origin: PackageOriginSchema,
-  workflows: z.array(z.string()),
-  signature: SignatureStateSchema,
-  signer: z.string().nullable(),
-  confirmedUnsigned: z.boolean(),
-  permissions: z.array(z.string()),
-  installedAt: z.int().min(0),
-  updatedAt: z.int().min(0),
-});
-export type ApiInstalledPackage = z.infer<typeof ApiInstalledPackageSchema>;
-
-export const listWorkflowPackages = defineRoute({
-  id: 'listWorkflowPackages',
-  method: 'GET',
-  path: '/v1/workflow-packages',
-  summary: 'The installed workflow packages, by id',
-  response: z.strictObject({ items: z.array(ApiInstalledPackageSchema) }),
-  errors: ['unavailable'],
-});
-
-export const removeWorkflowPackage = defineRoute({
-  id: 'removeWorkflowPackage',
-  method: 'DELETE',
-  path: '/v1/workflow-packages/:packageId',
-  summary:
-    'Removes a package and the versions it brought; 409 `conflict` while one of them is the active version (deactivate or replace it first) or a live run is in it',
-  headers: IdempotencyHeadersSchema,
-  params: z.strictObject({ packageId: z.string().min(1).max(64) }),
-  response: z.strictObject({ removed: z.string() }),
-  errors: ['not_found', 'conflict', 'unavailable'],
-});
-
-// ---------------------------------------------------------------------------------------------
 // the bindings
 // ---------------------------------------------------------------------------------------------
 
@@ -630,9 +506,6 @@ export const WORKFLOW_ROUTES = defineRoutes(
   activateWorkflow,
   deactivateWorkflow,
   diffWorkflow,
-  installWorkflowPackage,
-  listWorkflowPackages,
-  removeWorkflowPackage,
   listWorkflowBindings,
   bindWorkflow,
   pauseWorkflowBinding,

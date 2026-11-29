@@ -13,11 +13,18 @@ import {
   type SituationSink,
 } from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
+import {
+  BundleInstaller,
+  BundleRegistry,
+  BundleSectionRegistry,
+  bundlePaths,
+  createWorkflowsSection,
+  type BundlesSettings,
+} from '../bundles/index.js';
+import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
 import { registerWorkflowEffects } from './effects.js';
-import { WorkflowPackageInstaller, WorkflowPackageRegistry } from './packages/index.js';
-import { workflowPackagePaths } from './packages/registry.js';
 import { WorkflowLibrary } from './library.js';
 import { createPluginToolCaller } from './plugin-tool-caller.js';
 import { workflowRuntimeSettings } from './runtime-config.js';
@@ -90,10 +97,17 @@ export interface ComposeWorkflowsInput {
   /** Where the library records `workflow.library.changed` (P10e); absent: it records nothing. */
   readonly situations?: SituationSink | undefined;
   /**
-   * What the installer of packages runs `git` and `ssh-keygen` with, and where a relative origin is
-   * resolved from. Absent: the daemon composes no installer and the package routes answer 503.
+   * What the installer of bundles runs `git` and `ssh-keygen` with, where a relative origin is
+   * resolved from, and `bundles` of the configuration, read live. Absent: the daemon composes no
+   * installer and the bundle routes answer 503.
    */
-  readonly packageEnv?: { readonly env: Env; readonly cwd: string } | undefined;
+  readonly bundleEnv?:
+    | {
+        readonly env: Env;
+        readonly cwd: string;
+        readonly settings: () => BundlesSettings;
+      }
+    | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -109,8 +123,8 @@ export interface ComposedWorkflows {
   readonly deliveries: LatePlayDeliveries;
   /** The door of the `agent` step to the sessions of the roles; the daemon binds it (P10f-a). */
   readonly agents: LateAgentRunPort;
-  /** The installer of packages (P9); absent when `input.packageEnv` is. */
-  readonly packages: WorkflowPackageInstaller | undefined;
+  /** The installer of bundles (P5 of Phase 11c); absent when `input.bundleEnv` is. */
+  readonly bundles: BundleInstaller | undefined;
   /**
    * What the validator of the library and of the runtime checks against, read live: the rule
    * `workflows.security.require_approval` of the configuration of now (P10b).
@@ -242,21 +256,24 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     ci: input.codeHost,
     collaborators: input.collaborators,
   });
-  const paths = workflowPackagePaths(input.dataDir);
-  const packages =
-    input.packageEnv === undefined
+  const paths = bundlePaths(input.dataDir);
+  const bundles =
+    input.bundleEnv === undefined
       ? undefined
-      : new WorkflowPackageInstaller({
-          library,
-          registry: new WorkflowPackageRegistry(paths.file),
-          settings: () => input.config().packages,
-          validateOptions,
+      : new BundleInstaller({
+          // Only the `workflows` section exists in this step; each later section is registered here.
+          sections: new BundleSectionRegistry().register(
+            createWorkflowsSection({ library, validateOptions, logger }),
+          ),
+          registry: new BundleRegistry(paths.file),
+          settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
           events: store.events,
           logger,
           clock,
-          env: input.packageEnv.env,
-          cwd: input.packageEnv.cwd,
+          env: input.bundleEnv.env,
+          cwd: input.bundleEnv.cwd,
+          otheaterVersion: packageVersion(),
         });
   return {
     library,
@@ -267,7 +284,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     plays,
     deliveries,
     agents,
-    packages,
+    bundles,
     validateOptions,
   };
 }

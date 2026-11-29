@@ -88,6 +88,9 @@
     "unknownFlowAction": "Unknown action \"{{action}}\" for \"ot flow\". Use validate, simulate, save, activate, deactivate, diff, list, install, bind, pause, resume or stop.",
     "flowArguments": "Wrong arguments for \"ot flow {{action}}\". Use: ot flow {{action}} {{shape}}",
     "flowBadOption": "Option --{{option}}: {{reason}}",
+    "missingBundleAction": "Missing action for \"ot bundle\". Use install, list, show, update, remove, enable or disable.",
+    "unknownBundleAction": "Unknown action \"{{action}}\" for \"ot bundle\". Use install, list, show, update, remove, enable or disable.",
+    "bundleArguments": "Wrong arguments for \"ot bundle {{action}}\". Use: ot bundle {{action}} {{shape}}",
     "flowReason": {
       "present": "a value is needed",
       "json": "not valid JSON ({{detail}})",
@@ -343,17 +346,6 @@
       "before": "      before: {{value}}",
       "after": "      after: {{value}}"
     },
-    "install": {
-      "package": "Package {{id}} {{version}}: {{count}} workflow(s), hash {{hash}}.",
-      "permissions": "Permissions: {{list}}",
-      "newPermissions": "New permissions: {{list}}",
-      "signature": "Signature: {{state}} ({{detail}})",
-      "refused": "Refused ({{reason}}): {{detail}}",
-      "confirm": "Needs your confirmation: {{list}}",
-      "approve": "To install it as shown, run the command again with --approve {{hash}}",
-      "done": "Package {{id}} {{version}}: {{status}}.",
-      "workflow": "  {{id}} {{version}} ({{state}})"
-    },
     "bound": "Binding {{id}}: {{workflowId}} {{range}} in scenario {{scenarioId}} ({{count}} trigger(s), {{state}}).",
     "bindingNow": "Binding {{id}} is {{state}}.",
     "noBudget": "no budget",
@@ -362,9 +354,40 @@
       "none": "Nothing to list.",
       "version": "{{id}} {{version}} [{{state}}] ({{source}})",
       "binding": "{{id}} [{{state}}] {{workflowId}} {{range}} in {{scenarioId}}; {{budget}}",
-      "run": "{{runId}} [{{status}}] {{workflowId}} {{version}} in {{scenarioId}}: {{state}}, {{steps}} step(s)",
-      "package": "{{id}} {{version}}: {{workflows}} (signature: {{signature}})"
+      "run": "{{runId}} [{{status}}] {{workflowId}} {{version}} in {{scenarioId}}: {{state}}, {{steps}} step(s)"
     }
+  },
+  "bundle": {
+    "none": "none",
+    "issue": "{{path}}: {{message}}",
+    "refused": "The daemon refused ({{code}}): {{message}}",
+    "install": {
+      "bundle": "Bundle {{id}} {{version}}: {{count}} item(s), hash {{hash}}.",
+      "section": "  {{name}}: {{list}}",
+      "permissions": "Permissions: {{list}}",
+      "newPermissions": "New permissions: {{list}}",
+      "signature": "Signature: {{state}} ({{detail}})",
+      "refused": "Refused ({{reason}}): {{detail}}",
+      "confirm": "Needs your confirmation: {{list}}",
+      "approve": "To install it as shown, run the command again with --approve {{hash}}",
+      "done": "Bundle {{id}} {{version}}: {{status}}.",
+      "saved": "  {{section}}: {{ref}} ({{state}})"
+    },
+    "list": {
+      "none": "No bundle installed.",
+      "item": "{{id}} {{version}} [{{state}}] {{sections}} (signature: {{signature}})"
+    },
+    "show": {
+      "head": "{{id}} {{version}} [{{state}}]",
+      "origin": "Origin: {{origin}}",
+      "hash": "Hash: {{hash}}",
+      "signature": "Signature: {{state}} (signer: {{signer}})",
+      "permissions": "Permissions: {{list}}",
+      "section": "  {{name}}: {{list}}"
+    },
+    "removed": "Removed bundle {{id}}.",
+    "enabled": "Bundle {{id}} is enabled: what it brought is in use again.",
+    "disabled": "Bundle {{id}} is disabled: what it brought is not in use."
   },
   "profile": {
     "daemonRunning": "The daemon is running on this data directory. Stop it before changing profiles (the live control of a running daemon is not built yet).",
@@ -1031,7 +1054,7 @@
       },
       "flow": {
         "summary": "Workflows: check, simulate, save, turn on, bind to a scenario",
-        "description": "The workflows of the running daemon: check a definition, walk it with no executor, save and activate versions, compare them, install a package, bind a workflow to a scenario and stop, pause or resume that binding (the daemon must be running).",
+        "description": "The workflows of the running daemon: check a definition, walk it with no executor, save and activate versions, compare them, install a bundle, bind a workflow to a scenario and stop, pause or resume that binding (the daemon must be running).",
         "usage": "ot flow <action> [arguments] [options]",
         "actions": {
           "validate": {
@@ -1059,11 +1082,11 @@
             "args": "<id> <from> <to>"
           },
           "list": {
-            "summary": "List the versions, the bindings, the runs or the packages",
-            "args": "[workflows | bindings | runs | packages]"
+            "summary": "List the versions, the bindings or the runs",
+            "args": "[workflows | bindings | runs]"
           },
           "install": {
-            "summary": "Show a package, then install it with --approve",
+            "summary": "Shortcut of ot bundle install: show a bundle, then install it with --approve",
             "args": "<origin> [--approve <hash>]"
           },
           "bind": {
@@ -1120,7 +1143,7 @@
             "summary": "save: also make the new version the active one"
           },
           "approve": {
-            "summary": "install: the hash of the package you saw, to install it",
+            "summary": "install: the hash of the bundle you saw, to install it",
             "value": "<hash>"
           },
           "range": {
@@ -1159,7 +1182,51 @@
             "summary": "Print JSON instead of text"
           }
         },
-        "notes": "simulate never runs an Executor nor touches the outside world: in dry mode it follows the edges with the outputs you give; in fake_agent mode it runs the real engine with the fake agent over a throwaway store, writes down what it would do outside (comment, push, pull request) without doing it, and answers the questions by the --approvals policy. It stops at workflows.simulate.max_steps. A definition can be YAML or JSON. install shows the package, its permissions and its signature first; only the same hash with --approve installs it, and a changed package asks again."
+        "notes": "simulate never runs an Executor nor touches the outside world: in dry mode it follows the edges with the outputs you give; in fake_agent mode it runs the real engine with the fake agent over a throwaway store, writes down what it would do outside (comment, push, pull request) without doing it, and answers the questions by the --approvals policy. It stops at workflows.simulate.max_steps. A definition can be YAML or JSON. install is a shortcut of ot bundle install, which shows the bundle first; only the same hash with --approve installs it."
+      },
+      "bundle": {
+        "summary": "Bundles: install, update and remove packs of workflows (and more to come)",
+        "description": "The bundles of the running daemon: a folder (or a git commit) with a bundle.yaml that lists the files of each section. Install one after seeing what it brings, its permissions and its signature; update it, turn it off and on, or remove it (the daemon must be running).",
+        "usage": "ot bundle <action> [arguments] [options]",
+        "actions": {
+          "install": {
+            "summary": "Show a bundle, then install it with --approve",
+            "args": "<origin> [--approve <hash>]"
+          },
+          "list": {
+            "summary": "List the installed bundles"
+          },
+          "show": {
+            "summary": "Show an installed bundle: origin, signature, permissions and what each section saved",
+            "args": "<id>"
+          },
+          "update": {
+            "summary": "Install the bundle again from its origin (or from another), showing the changes first",
+            "args": "<id> [origin] [--approve <hash>]"
+          },
+          "remove": {
+            "summary": "Remove a bundle and what it brought (turn it off first)",
+            "args": "<id>"
+          },
+          "enable": {
+            "summary": "Put what the bundle brought in use",
+            "args": "<id>"
+          },
+          "disable": {
+            "summary": "Take what the bundle brought out of use",
+            "args": "<id>"
+          }
+        },
+        "options": {
+          "approve": {
+            "summary": "install, update: the hash of the bundle you saw, to install it",
+            "value": "<hash>"
+          },
+          "json": {
+            "summary": "Print JSON instead of text"
+          }
+        },
+        "notes": "The origin is a folder with bundle.yaml or git:<url>#<ref> (a git bundle is pinned to the commit the ref had). install shows the bundle, its permissions and its signature first; only the same hash with --approve installs it, all or nothing, and a bundle that changed asks again. A section this daemon does not know refuses the bundle. ot flow install is a shortcut of ot bundle install."
       },
       "plugin": {
         "summary": "Install and manage plugins",

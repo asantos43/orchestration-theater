@@ -14,7 +14,7 @@ import { WorkflowBindings } from '../bindings.js';
 import { DEFAULT_WORKFLOWS_SETTINGS } from '../config.js';
 import { WorkflowLibrary } from '../library.js';
 import type { StartWorkflowInput, StartWorkflowResult } from '../runtime.js';
-import { tempFolder } from '../packages/packages.test-support.js';
+import { tempFolder } from '../../bundles/bundles.test-support.js';
 import { DEFAULT_WORKFLOW_TRIGGERS_SETTINGS, type WorkflowTriggersSettings } from './config.js';
 import type { ActivePluginReader } from './plugin-events.js';
 import { createWorkflowTriggers, type WorkflowTriggers } from './service.js';

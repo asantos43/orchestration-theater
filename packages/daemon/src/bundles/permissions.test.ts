@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { PLAY_WORKFLOW, validateWorkflow, type ValidWorkflow } from '@otheater/workflows';
 import { describe, expect, it } from 'vitest';
-import { workflowYaml } from './packages.test-support.js';
-import { addedPermissions, describePermissions, permissionKeys } from './permissions.js';
+import { workflowYaml } from './bundles.test-support.js';
+import { addedPermissions, describeWorkflowPermissions, permissionKeys } from './permissions.js';
 
 function valid(document: unknown): ValidWorkflow {
   const result = validateWorkflow(document);
@@ -10,13 +10,13 @@ function valid(document: unknown): ValidWorkflow {
   return result.workflow;
 }
 
-describe('describePermissions', () => {
+describe('describeWorkflowPermissions', () => {
   it('reads tools, plugins, effects and public writes from the validated definition', () => {
     const workflow = valid({
       ...JSON.parse(workflowYaml('triage', '1.0.0', { requiresTools: ['lint'] })),
       requires: { tools: ['lint'], plugins: ['github'] },
     });
-    const permissions = describePermissions([workflow]);
+    const permissions = describeWorkflowPermissions([workflow]);
     expect(permissions.tools).toEqual(['lint']);
     expect(permissions.plugins).toEqual(['github']);
     expect(permissions.publicWrites).toEqual(['comment']);
@@ -32,13 +32,13 @@ describe('describePermissions', () => {
       nodes: { run: { step: 'call_tool', params: { tool: 'lint' } } },
       edges: ['run -> done when output.ok', 'run -> failed'],
     });
-    const permissions = describePermissions([valid(base), withTool, valid(base)]);
+    const permissions = describeWorkflowPermissions([valid(base), withTool, valid(base)]);
     expect(permissions.tools).toEqual(['lint']);
     expect(permissions.publicWrites).toEqual(['comment']);
   });
 
   it('shows nothing for a workflow that asks for nothing', () => {
-    const permissions = describePermissions([valid(PLAY_WORKFLOW)]);
+    const permissions = describeWorkflowPermissions([valid(PLAY_WORKFLOW)]);
     expect(permissions.tools).toEqual([]);
     expect(permissions.plugins).toEqual([]);
   });

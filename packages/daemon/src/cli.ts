@@ -60,6 +60,7 @@ import {
   type ServiceHost,
 } from './commands/service.js';
 import { spawnDetachedDaemon, type DaemonSpawn } from './service/ensure-daemon.js';
+import { isBundleAction, runBundleCommand } from './commands/bundle.js';
 import { isAdaptersAction, runAdaptersCommand, type AdaptersSeam } from './commands/adapters.js';
 import { isManagedClient } from './adapters/manager.js';
 import { runInitCommand } from './commands/init.js';
@@ -170,6 +171,7 @@ export const COMMANDS = [
   'adapters',
   'vault',
   'flow',
+  'bundle',
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -526,6 +528,15 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           flowOptions(values),
         );
       }
+      case 'bundle': {
+        const [action, ...args] = rest;
+        if (action === undefined) return usageError(t('usage.missingBundleAction'));
+        if (!isBundleAction(action)) return usageError(t('usage.unknownBundleAction', { action }));
+        return await runBundleCommand(context, { signal: deps.signal }, action, args, {
+          json: values.json === true,
+          approve: values.approve,
+        });
+      }
       case 'tui': {
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
         if (deps.interactive !== true) return usageError(t('usage.tuiNeedsTerminal'));
@@ -655,7 +666,7 @@ export const CLI_OPTIONS = {
   'purge-data': { type: 'boolean' },
   // The option of `ot init`.
   'no-tui': { type: 'boolean' },
-  // The options of `ot flow` (`scenario`, `until`, `json` are shared).
+  // The options of `ot flow` (`scenario`, `until`, `json` are shared; `approve` is also the one of `ot bundle`).
   workflow: { type: 'string' },
   state: { type: 'string' },
   input: { type: 'string' },

@@ -10,25 +10,21 @@ import {
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import {
-  buildPackageManifest,
-  PACKAGE_MANIFEST_FILE,
-  PACKAGE_SIGNATURE_SUFFIX,
-} from './manifest.js';
 import { describe, it, type TestOptions } from 'vitest';
-import { WORKFLOW_PACKAGE_SSHSIG_NAMESPACE } from './sshsig.js';
+import { buildBundleManifest, BUNDLE_MANIFEST_FILE, BUNDLE_SIGNATURE_SUFFIX } from './manifest.js';
+import { BUNDLE_SSHSIG_NAMESPACE } from './sshsig.js';
 
 /**
- * Helpers of the tests of the workflow packages: temporary folders that are deleted at the end,
+ * Helpers of the tests of the bundles: temporary folders that are deleted at the end,
  * Ed25519 keys made in the test (nothing real, nothing read from the machine), an SSHSIG signer in
- * plain `node:crypto` (the daemon does not import `tools/`), workflow documents and package folders,
+ * plain `node:crypto` (the daemon does not import `tools/`), workflow documents and bundle folders,
  * and a git repository made with the real `git`.
  */
 
 const folders: string[] = [];
 
 /** A new temporary folder; {@link removeTempFolders} deletes every one made so far. */
-export async function tempFolder(prefix = 'otpkg-'): Promise<string> {
+export async function tempFolder(prefix = 'otbundle-'): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), prefix));
   folders.push(folder);
   return folder;
@@ -118,7 +114,7 @@ export function generateTestKey(): TestKey {
 export function signSshsig(
   message: Uint8Array,
   key: TestKey,
-  namespace: string = WORKFLOW_PACKAGE_SSHSIG_NAMESPACE,
+  namespace: string = BUNDLE_SSHSIG_NAMESPACE,
   hashAlgorithm: 'sha256' | 'sha512' = 'sha512',
 ): string {
   const digest = createHash(hashAlgorithm).update(message).digest();
@@ -146,7 +142,7 @@ export function signSshsig(
 }
 
 // ---------------------------------------------------------------------------------------------
-// workflows and packages
+// workflows and bundles
 
 export interface WorkflowOptions {
   readonly requiresTools?: readonly string[];
@@ -183,19 +179,27 @@ export function workflowYaml(id: string, version: string, options: WorkflowOptio
   )}\n`;
 }
 
-export interface PackageFile {
+export interface BundleFile {
   readonly path: string;
   readonly text: string;
 }
 
-export interface WritePackageOptions {
+export interface WriteBundleOptions {
   readonly id: string;
   readonly version: string;
-  readonly files: readonly PackageFile[];
-  /** Signs the manifest with this key (`package.yaml.sshsig`). */
+  /** The files of the `workflows` section. */
+  readonly files: readonly BundleFile[];
+  /** Other sections, by name, with the files they list (for the tests of a section the daemon does not know). */
+  readonly extraSections?: readonly {
+    readonly name: string;
+    readonly files: readonly BundleFile[];
+  }[];
+  /** Signs the manifest with this key (`bundle.yaml.sshsig`). */
   readonly signWith?: TestKey;
   readonly namespace?: string;
   readonly description?: string;
+  /** `requires.otheater`. */
+  readonly requires?: string;
 }
 
 async function write(file: string, text: string): Promise<void> {
@@ -203,23 +207,30 @@ async function write(file: string, text: string): Promise<void> {
   await writeFile(file, text);
 }
 
-/** Writes a package folder (`package.yaml`, the files and, when asked, the signature) in `root`. */
-export async function writePackageFolder(
-  root: string,
-  options: WritePackageOptions,
-): Promise<void> {
-  for (const file of options.files) await write(join(root, file.path), file.text);
-  const manifest = buildPackageManifest({
+/** Writes a bundle folder (`bundle.yaml`, the files and, when asked, the signature) in `root`. */
+export async function writeBundleFolder(root: string, options: WriteBundleOptions): Promise<void> {
+  const sections = [
+    ...(options.files.length === 0 ? [] : [{ name: 'workflows', files: options.files }]),
+    ...(options.extraSections ?? []),
+  ];
+  for (const section of sections) {
+    for (const file of section.files) await write(join(root, file.path), file.text);
+  }
+  const manifest = buildBundleManifest({
     id: options.id,
     version: options.version,
     description: options.description,
-    workflows: options.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
+    requires: options.requires === undefined ? undefined : { otheater: options.requires },
+    sections: sections.map((section) => ({
+      name: section.name,
+      files: section.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
+    })),
   });
-  const manifestFile = join(root, PACKAGE_MANIFEST_FILE);
+  const manifestFile = join(root, BUNDLE_MANIFEST_FILE);
   await write(manifestFile, manifest);
   if (options.signWith !== undefined) {
     await write(
-      manifestFile + PACKAGE_SIGNATURE_SUFFIX,
+      manifestFile + BUNDLE_SIGNATURE_SUFFIX,
       signSshsig(Buffer.from(manifest), options.signWith, options.namespace),
     );
   }

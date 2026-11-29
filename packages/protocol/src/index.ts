@@ -34,7 +34,7 @@ export * from './workflow-snapshot-events.js';
 export * from './workflow-binding-events.js';
 export * from './workflow-codehost-events.js';
 export * from './workflow-library-events.js';
-export * from './workflow-package-events.js';
+export * from './bundle-events.js';
 export * from './workflow-trigger-events.js';
 export * from './selection-events.js';
 export * from './notice-events.js';

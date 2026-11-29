@@ -28,6 +28,7 @@ import { TRAJECTORY_ROUTES } from './trajectories.js';
 import { USAGE_ROUTES } from './usage.js';
 import { HEALTH_ROUTES } from './health.js';
 import { UPDATE_ROUTES } from './updates.js';
+import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 
 /**
@@ -64,6 +65,7 @@ export const API_ROUTES = {
   ...ANALYSIS_ROUTES,
   ...TELEMETRY_ROUTES,
   ...UPDATE_ROUTES,
+  ...BUNDLE_ROUTES,
   ...WORKFLOW_ROUTES,
   ...HEALTH_ROUTES,
 } as const;

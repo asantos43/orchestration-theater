@@ -4,17 +4,17 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AdapterUnavailable, InvalidInput } from '@otheater/core';
-import { childEnv } from '../../plugins/sources.js';
-import type { Env } from '../../paths.js';
-import { SSH_PUBLIC_KEY_PATTERN, WORKFLOW_PACKAGE_SSH_KEYGEN_AUTO } from './config.js';
+import { childEnv } from '../plugins/sources.js';
+import type { Env } from '../paths.js';
+import { SSH_PUBLIC_KEY_PATTERN, BUNDLE_SSH_KEYGEN_AUTO } from './config.js';
 
 /**
- * The SSHSIG signature of a workflow package (N298, D5; plan of Phase 11b, P9), checked with
+ * The SSHSIG signature of a bundle (N298, D5; plans of Phase 11b P9 and 11c P5), checked with
  * `ssh-keygen -Y verify` (the same tool and format as the release signature of `install.sh`, N288).
  * Docs/24 section 9 and the plan fix the tool and the list of trusted keys; the rest here is
  * [proposta]:
  *
- * - the namespace is `otheater-workflow-package` (the release uses `otheater-release`, so a
+ * - the namespace is `otheater-bundle` (the release uses `otheater-release`, so a
  *   signature made for one never verifies for the other);
  * - the signature text is read here too (it is a small, documented format), to tell three cases
  *   apart before `ssh-keygen` runs: a signature that is not one (or of another namespace), a
@@ -24,29 +24,29 @@ import { SSH_PUBLIC_KEY_PATTERN, WORKFLOW_PACKAGE_SSH_KEYGEN_AUTO } from './conf
  *   removed when the check ends.
  */
 
-/** The SSHSIG namespace of the signature of a workflow package. */
-export const WORKFLOW_PACKAGE_SSHSIG_NAMESPACE = 'otheater-workflow-package';
+/** The SSHSIG namespace of the signature of a bundle. */
+export const BUNDLE_SSHSIG_NAMESPACE = 'otheater-bundle';
 
-/** What the check of a signature says about a package. */
-export const PACKAGE_SIGNATURE_STATES = [
+/** What the check of a signature says about a bundle. */
+export const BUNDLE_SIGNATURE_STATES = [
   'verified',
   'invalid',
   'unverified',
   'absent',
   'skipped',
 ] as const;
-export type PackageSignatureState = (typeof PACKAGE_SIGNATURE_STATES)[number];
+export type BundleSignatureState = (typeof BUNDLE_SIGNATURE_STATES)[number];
 
 /**
  * - `verified`: a trusted key signed exactly these bytes;
  * - `invalid`: it is not an SSHSIG, it was made for another namespace, or the trusted key's
  *   signature does not match the bytes;
  * - `unverified`: it could not be checked: the key is not trusted, or `ssh-keygen` is not there;
- * - `absent`: the package has no signature;
- * - `skipped`: `workflows.packages.signature` is `off`.
+ * - `absent`: the bundle has no signature;
+ * - `skipped`: `bundles.packages.signature` is `off`.
  */
 export interface SignatureCheck {
-  readonly state: PackageSignatureState;
+  readonly state: BundleSignatureState;
   /** The fingerprint (`SHA256:...`) of the key that signed it, when the signature could be read. */
   readonly signer: string | null;
   /** A short text for the Producer. */
@@ -233,7 +233,7 @@ export const execKeygen: KeygenRunner = (run) =>
 
 export interface VerifyContext {
   readonly trustedKeys: readonly string[];
-  /** `workflows.packages.ssh_keygen`: `auto` or the path of the program. */
+  /** `bundles.packages.ssh_keygen`: `auto` or the path of the program. */
   readonly sshKeygen: string;
   readonly timeoutMs: number;
   readonly env: Env;
@@ -264,7 +264,7 @@ export async function verifySshsig(
   signatureText: string,
   context: VerifyContext,
 ): Promise<SignatureCheck> {
-  const namespace = context.namespace ?? WORKFLOW_PACKAGE_SSHSIG_NAMESPACE;
+  const namespace = context.namespace ?? BUNDLE_SSHSIG_NAMESPACE;
   let parsed: ParsedSshsig;
   try {
     parsed = parseSshsig(signatureText);
@@ -286,7 +286,7 @@ export async function verifySshsig(
     return {
       state: 'unverified',
       signer,
-      detail: `the key ${signer} is not in workflows.packages.trusted_keys`,
+      detail: `the key ${signer} is not in bundles.packages.trusted_keys`,
     };
   }
 
@@ -294,15 +294,14 @@ export async function verifySshsig(
   const dir = await mkdtemp(join(context.tempRoot, 'sig-'));
   try {
     const allowed = join(dir, 'allowed_signers');
-    const signatureFile = join(dir, 'package.sshsig');
+    const signatureFile = join(dir, 'bundle.sshsig');
     await writeFile(
       allowed,
       `${PRINCIPAL} namespaces="${namespace}" ${match.type} ${match.blob.toString('base64')}\n`,
     );
     await writeFile(signatureFile, signatureText);
     const result = await runner({
-      file:
-        context.sshKeygen === WORKFLOW_PACKAGE_SSH_KEYGEN_AUTO ? 'ssh-keygen' : context.sshKeygen,
+      file: context.sshKeygen === BUNDLE_SSH_KEYGEN_AUTO ? 'ssh-keygen' : context.sshKeygen,
       args: ['-Y', 'verify', '-f', allowed, '-I', PRINCIPAL, '-n', namespace, '-s', signatureFile],
       input: message,
       env: childEnv(context.env, 'git'),

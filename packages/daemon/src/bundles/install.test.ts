@@ -1,33 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AdapterUnavailable, Conflict, InvalidInput, NotFound } from '@otheater/core';
 import { FakeClock, InMemoryStore } from '@otheater/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_WORKFLOWS_SETTINGS } from '../config.js';
-import { WorkflowLibrary } from '../library.js';
-import { DEFAULT_WORKFLOW_PACKAGES_SETTINGS, type WorkflowPackagesSettings } from './config.js';
-import {
-  decidePolicy,
-  WorkflowPackageInstaller,
-  type PackagePreview,
-  type WorkflowPackageInstallerDeps,
-} from './install.js';
+import { DEFAULT_WORKFLOWS_SETTINGS } from '../workflows/config.js';
+import { WorkflowLibrary } from '../workflows/library.js';
 import {
   describeWithSshKeygen,
   fileUrl,
   generateTestKey,
   gitCommitAll,
   gitInit,
-  hasSshKeygen,
   removeTempFolders,
-  signSshsig,
   tempFolder,
   workflowYaml,
-  writePackageFolder,
+  writeBundleFolder,
   type TestKey,
-} from './packages.test-support.js';
-import { WorkflowPackageRegistry, workflowPackagePaths } from './registry.js';
+} from './bundles.test-support.js';
+import { DEFAULT_BUNDLES_SETTINGS, type BundlePackagesSettings } from './config.js';
+import {
+  BundleInstaller,
+  decidePolicy,
+  originText,
+  type BundleInstallerDeps,
+  type BundlePreview,
+} from './install.js';
+import { BundleRegistry, bundlePaths } from './registry.js';
+import { BundleSectionRegistry, type BundleSection } from './sections.js';
+import { createWorkflowsSection, type WorkflowsSectionDeps } from './sections/workflows.js';
 import { parseTrustedKey, type KeygenRunner, type SignatureCheck } from './sshsig.js';
 
 afterEach(removeTempFolders);
@@ -35,47 +36,66 @@ afterEach(removeTempFolders);
 interface World {
   readonly store: InMemoryStore;
   readonly library: WorkflowLibrary;
-  readonly registry: WorkflowPackageRegistry;
-  readonly installer: WorkflowPackageInstaller;
+  readonly registry: BundleRegistry;
+  readonly sections: BundleSectionRegistry;
+  readonly installer: BundleInstaller;
   readonly staging: string;
   readonly errors: string[];
-  settings: WorkflowPackagesSettings;
+  settings: BundlePackagesSettings;
+}
+
+interface WorldExtra extends Partial<BundleInstallerDeps> {
+  readonly validateOptions?: WorkflowsSectionDeps['validateOptions'];
+  readonly maxWorkflows?: number;
 }
 
 async function world(
-  settings: Partial<WorkflowPackagesSettings> = {},
-  extra: Partial<WorkflowPackageInstallerDeps> = {},
+  packages: Partial<BundlePackagesSettings> = {},
+  extra: WorldExtra = {},
 ): Promise<World> {
+  const { validateOptions, maxWorkflows, ...deps } = extra;
   const store = new InMemoryStore({ clock: new FakeClock() });
   const library = new WorkflowLibrary({ store, settings: () => DEFAULT_WORKFLOWS_SETTINGS });
-  const paths = workflowPackagePaths(await tempFolder());
-  const registry = new WorkflowPackageRegistry(paths.file);
+  const paths = bundlePaths(await tempFolder());
+  const registry = new BundleRegistry(paths.file);
   const errors: string[] = [];
-  const state = { settings: { ...DEFAULT_WORKFLOW_PACKAGES_SETTINGS, ...settings } };
-  const installer = new WorkflowPackageInstaller({
-    library,
+  const logger = { error: (_fields: unknown, message: string) => errors.push(message) };
+  const sections = new BundleSectionRegistry().register(
+    createWorkflowsSection({ library, validateOptions, logger }),
+  );
+  const state = { packages: { ...DEFAULT_BUNDLES_SETTINGS.packages, ...packages } };
+  const installer = new BundleInstaller({
+    sections,
     registry,
-    settings: () => state.settings,
+    settings: () => ({
+      packages: state.packages,
+      sections: {
+        workflows: {
+          max_workflows: maxWorkflows ?? DEFAULT_BUNDLES_SETTINGS.sections.workflows.max_workflows,
+        },
+      },
+    }),
     stagingDir: paths.staging,
     events: store.events,
-    logger: { error: (_fields, message) => errors.push(message) },
+    logger,
     clock: new FakeClock(),
     env: { PATH: process.env.PATH },
     cwd: await tempFolder(),
-    ...extra,
+    ...deps,
   });
   return {
     store,
     library,
     registry,
+    sections,
     installer,
     staging: paths.staging,
     errors,
     get settings() {
-      return state.settings;
+      return state.packages;
     },
     set settings(value) {
-      state.settings = value;
+      state.packages = value;
     },
   };
 }
@@ -90,20 +110,21 @@ async function eventsOf(
     .map((event) => event.payload as Record<string, unknown>);
 }
 
-interface MakePackage {
+interface MakeBundle {
   readonly id?: string;
   readonly version?: string;
   readonly workflows?: readonly { id: string; version: string; requiresTools?: string[] }[];
   readonly signWith?: TestKey;
   readonly namespace?: string;
+  readonly requires?: string;
 }
 
-/** A package folder with one workflow (or the ones asked for); returns the folder. */
-async function makePackage(options: MakePackage = {}): Promise<string> {
+/** A bundle folder with one workflow (or the ones asked for); returns the folder. */
+async function makeBundle(options: MakeBundle = {}): Promise<string> {
   const root = await tempFolder();
   const version = options.version ?? '1.0.0';
   const workflows = options.workflows ?? [{ id: 'review', version }];
-  await writePackageFolder(root, {
+  await writeBundleFolder(root, {
     id: options.id ?? 'review-kit',
     version,
     description: 'Review workflows',
@@ -115,6 +136,7 @@ async function makePackage(options: MakePackage = {}): Promise<string> {
     })),
     ...(options.signWith === undefined ? {} : { signWith: options.signWith }),
     ...(options.namespace === undefined ? {} : { namespace: options.namespace }),
+    ...(options.requires === undefined ? {} : { requires: options.requires }),
   });
   return root;
 }
@@ -181,11 +203,25 @@ describe('the signature policy', () => {
   });
 });
 
+describe('originText', () => {
+  it('writes an origin the way the Producer would type it', () => {
+    expect(originText({ kind: 'file', path: '/work/kit' })).toBe('/work/kit');
+    expect(
+      originText({
+        kind: 'git',
+        url: 'https://example.invalid/kit.git',
+        ref: 'v1',
+        commit: 'a'.repeat(40),
+      }),
+    ).toBe('git:https://example.invalid/kit.git#v1');
+  });
+});
+
 describe('installing a folder with no signature', () => {
   it('shows the preview, and installs it once the Producer approves', async () => {
     const w = await world();
-    const folder = await makePackage({ workflows: [{ id: 'review', version: '1.0.0' }] });
-    const seen: PackagePreview[] = [];
+    const folder = await makeBundle({ workflows: [{ id: 'review', version: '1.0.0' }] });
+    const seen: BundlePreview[] = [];
     const result = await w.installer.install(folder, {
       approve: (preview) => {
         seen.push(preview);
@@ -194,11 +230,17 @@ describe('installing a folder with no signature', () => {
     });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({
-      packageId: 'review-kit',
+      bundleId: 'review-kit',
       version: '1.0.0',
       description: 'Review workflows',
+      requires: null,
       origin: { kind: 'file', path: folder },
-      workflows: [{ id: 'review', version: '1.0.0', path: 'workflows/review-1.0.0.yaml' }],
+      sections: [
+        {
+          name: 'workflows',
+          items: [{ ref: 'review@1.0.0', path: 'workflows/review-1.0.0.yaml' }],
+        },
+      ],
       previousVersion: null,
       signature: { state: 'absent' },
       outcome: { kind: 'ready', confirm: ['unsigned'] },
@@ -206,49 +248,50 @@ describe('installing a folder with no signature', () => {
     expect(seen[0]?.permissions.publicWrites).toEqual(['comment']);
     expect(seen[0]?.newPermissions).toContain('public_write:comment');
     expect(result.status).toBe('installed');
-    expect(result.workflows).toEqual([{ id: 'review', version: '1.0.0', active: true }]);
+    expect(result.saved).toEqual([{ section: 'workflows', ref: 'review@1.0.0', active: true }]);
     expect(await versionsOf(w)).toEqual(['1.0.0:active']);
     expect((await w.library.get('review', '1.0.0'))?.packageId).toBe('review-kit');
     expect(await w.registry.get('review-kit')).toMatchObject({
       version: '1.0.0',
       signature: 'absent',
       confirmedUnsigned: true,
-      workflows: ['review@1.0.0'],
+      enabled: true,
+      sections: { workflows: ['review@1.0.0'] },
       origin: { kind: 'file', path: folder },
     });
-    expect(await eventsOf(w.store, 'workflow.package.installed')).toEqual([
+    expect(await eventsOf(w.store, 'bundle.installed')).toEqual([
       expect.objectContaining({
-        packageId: 'review-kit',
+        bundleId: 'review-kit',
         version: '1.0.0',
-        previousVersion: null,
         signature: 'absent',
         confirmedUnsigned: true,
-        workflows: ['review@1.0.0'],
+        sections: { workflows: ['review@1.0.0'] },
       }),
     ]);
+    expect(await eventsOf(w.store, 'bundle.updated')).toEqual([]);
   });
 
   it('installs nothing when the Producer does not approve', async () => {
     const w = await world();
-    await expect(w.installer.install(await makePackage(), { approve: no })).rejects.toThrow(
+    await expect(w.installer.install(await makeBundle(), { approve: no })).rejects.toThrow(
       /was not approved/,
     );
     expect(await w.library.list()).toEqual([]);
     expect(await w.registry.list()).toEqual([]);
-    expect(await eventsOf(w.store, 'workflow.package.installed')).toEqual([]);
+    expect(await eventsOf(w.store, 'bundle.installed')).toEqual([]);
   });
 
   it('refuses it with `unsigned: reject`, writes the event and never asks', async () => {
     const w = await world({ unsigned: 'reject' });
     const approve = vi.fn(yes);
-    await expect(w.installer.install(await makePackage(), { approve })).rejects.toThrow(
+    await expect(w.installer.install(await makeBundle(), { approve })).rejects.toThrow(
       InvalidInput,
     );
     expect(approve).not.toHaveBeenCalled();
     expect(await w.library.list()).toEqual([]);
-    expect(await eventsOf(w.store, 'workflow.package.signature_failed')).toEqual([
+    expect(await eventsOf(w.store, 'bundle.signature_failed')).toEqual([
       expect.objectContaining({
-        packageId: 'review-kit',
+        bundleId: 'review-kit',
         mode: 'verify_if_present',
         unsigned: 'reject',
         reason: 'not_signed',
@@ -258,19 +301,19 @@ describe('installing a folder with no signature', () => {
 
   it('refuses it with `signature: require`, even with `unsigned: confirm`', async () => {
     const w = await world({ signature: 'require', unsigned: 'confirm' });
-    await expect(w.installer.install(await makePackage(), { approve: yes })).rejects.toThrow(
+    await expect(w.installer.install(await makeBundle(), { approve: yes })).rejects.toThrow(
       /signature is require/,
     );
-    expect(await eventsOf(w.store, 'workflow.package.signature_failed')).toEqual([
+    expect(await eventsOf(w.store, 'bundle.signature_failed')).toEqual([
       expect.objectContaining({ mode: 'require', reason: 'not_signed' }),
     ]);
   });
 
   it('does not look at signatures with `signature: off`', async () => {
     const w = await world({ signature: 'off' });
-    const folder = await makePackage();
-    await writeFile(join(folder, 'package.yaml.sshsig'), 'garbage');
-    const approve = vi.fn((preview: PackagePreview) => preview.outcome.kind === 'ready');
+    const folder = await makeBundle();
+    await writeFile(join(folder, 'bundle.yaml.sshsig'), 'garbage');
+    const approve = vi.fn((preview: BundlePreview) => preview.outcome.kind === 'ready');
     const result = await w.installer.install(folder, { approve });
     expect(result.preview.signature.state).toBe('skipped');
     expect(result.preview.outcome).toEqual({ kind: 'ready', confirm: [] });
@@ -279,8 +322,8 @@ describe('installing a folder with no signature', () => {
 
   it('previews without saving or writing an event', async () => {
     const w = await world();
-    const preview = await w.installer.preview(await makePackage());
-    expect(preview.packageId).toBe('review-kit');
+    const preview = await w.installer.preview(await makeBundle());
+    expect(preview.bundleId).toBe('review-kit');
     expect(await w.library.list()).toEqual([]);
     expect(await w.registry.list()).toEqual([]);
     expect((await w.store.events.readFrom(0, 100)).length).toBe(0);
@@ -288,10 +331,10 @@ describe('installing a folder with no signature', () => {
 });
 
 describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify', () => {
-  it('installs a package that a trusted key signed, without needing a confirmation', async () => {
+  it('installs a bundle that a trusted key signed, without needing a confirmation', async () => {
     const key = generateTestKey();
     const w = await world({ trusted_keys: [key.publicLine], unsigned: 'reject' });
-    const result = await w.installer.install(await makePackage({ signWith: key }), {
+    const result = await w.installer.install(await makeBundle({ signWith: key }), {
       approve: yes,
     });
     expect(result.preview.signature).toMatchObject({
@@ -309,16 +352,15 @@ describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify'
   it('refuses an invalid signature, even when the Producer would approve', async () => {
     const key = generateTestKey();
     const w = await world({ trusted_keys: [key.publicLine], unsigned: 'confirm' });
-    const folder = await makePackage({ signWith: key });
+    const folder = await makeBundle({ signWith: key });
     // The manifest changes after it was signed: the signature no longer matches it.
-    const manifest = join(folder, 'package.yaml');
-    const { readFile } = await import('node:fs/promises');
+    const manifest = join(folder, 'bundle.yaml');
     await writeFile(manifest, `${await readFile(manifest, 'utf8')}# edited\n`);
     const approve = vi.fn(yes);
     await expect(w.installer.install(folder, { approve })).rejects.toThrow(/does not accept/);
     expect(approve).not.toHaveBeenCalled();
     expect(await w.library.list()).toEqual([]);
-    expect(await eventsOf(w.store, 'workflow.package.signature_failed')).toEqual([
+    expect(await eventsOf(w.store, 'bundle.signature_failed')).toEqual([
       expect.objectContaining({
         reason: 'invalid',
         unsigned: 'confirm',
@@ -330,17 +372,24 @@ describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify'
   it('refuses a signature made for another namespace', async () => {
     const key = generateTestKey();
     const w = await world({ trusted_keys: [key.publicLine] });
-    const folder = await makePackage({ signWith: key, namespace: 'otheater-release' });
+    const folder = await makeBundle({ signWith: key, namespace: 'otheater-release' });
     await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(/namespace/);
-    expect(await eventsOf(w.store, 'workflow.package.signature_failed')).toEqual([
+    expect(await eventsOf(w.store, 'bundle.signature_failed')).toEqual([
       expect.objectContaining({ reason: 'invalid' }),
     ]);
+  });
+
+  it('refuses a signature made for the namespace of the old packages', async () => {
+    const key = generateTestKey();
+    const w = await world({ trusted_keys: [key.publicLine] });
+    const folder = await makeBundle({ signWith: key, namespace: 'otheater-workflow-package' });
+    await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(/namespace/);
   });
 
   it('treats a key that is not trusted as not verified: it asks, or refuses with `reject`', async () => {
     const signer = generateTestKey();
     const other = generateTestKey();
-    const folder = await makePackage({ signWith: signer });
+    const folder = await makeBundle({ signWith: signer });
 
     const asks = await world({ trusted_keys: [other.publicLine], unsigned: 'confirm' });
     const preview = await asks.installer.preview(folder);
@@ -354,7 +403,7 @@ describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify'
 
     const rejects = await world({ trusted_keys: [other.publicLine], unsigned: 'reject' });
     await expect(rejects.installer.install(folder, { approve: yes })).rejects.toThrow(InvalidInput);
-    expect(await eventsOf(rejects.store, 'workflow.package.signature_failed')).toEqual([
+    expect(await eventsOf(rejects.store, 'bundle.signature_failed')).toEqual([
       expect.objectContaining({ reason: 'not_verified', unsigned: 'reject' }),
     ]);
   });
@@ -363,9 +412,9 @@ describeWithSshKeygen('acceptance: signatures checked with ssh-keygen -Y verify'
 describe('without ssh-keygen', () => {
   const missing: KeygenRunner = () => Promise.reject(new AdapterUnavailable('not found'));
 
-  it('counts a signed package as not verified and follows `unsigned`', async () => {
+  it('counts a signed bundle as not verified and follows `unsigned`', async () => {
     const key = generateTestKey();
-    const folder = await makePackage({ signWith: key });
+    const folder = await makeBundle({ signWith: key });
     const asks = await world(
       { trusted_keys: [key.publicLine], unsigned: 'confirm' },
       { keygenRunner: missing },
@@ -394,11 +443,11 @@ describe('without ssh-keygen', () => {
   });
 });
 
-describe('a package that is a git repository', () => {
-  async function repoWithPackage(): Promise<{ root: string; first: string }> {
+describe('a bundle that is a git repository', () => {
+  async function repoWithBundle(): Promise<{ root: string; first: string }> {
     const root = await tempFolder();
     await gitInit(root);
-    await writePackageFolder(root, {
+    await writeBundleFolder(root, {
       id: 'review-kit',
       version: '1.0.0',
       files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.0.0') }],
@@ -407,7 +456,7 @@ describe('a package that is a git repository', () => {
   }
 
   it('pins a branch to the commit at the install, and a moved ref changes nothing installed', async () => {
-    const { root, first } = await repoWithPackage();
+    const { root, first } = await repoWithBundle();
     const w = await world();
     const origin = `git:${fileUrl(root)}#main`;
     const result = await w.installer.install(origin, { approve: yes });
@@ -422,8 +471,8 @@ describe('a package that is a git repository', () => {
       origin: { kind: 'git', ref: 'main', commit: first },
     });
 
-    // The branch moves at the remote: a new version of the package is published on `main`.
-    await writePackageFolder(root, {
+    // The branch moves at the remote: a new version of the bundle is published on `main`.
+    await writeBundleFolder(root, {
       id: 'review-kit',
       version: '1.1.0',
       files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.1.0') }],
@@ -448,60 +497,69 @@ describe('a package that is a git repository', () => {
   });
 
   it('installs what a commit holds when the ref is the commit', async () => {
-    const { root, first } = await repoWithPackage();
+    const { root, first } = await repoWithBundle();
     const w = await world();
     const result = await w.installer.install(`git:${fileUrl(root)}#${first}`, { approve: yes });
     expect(result.preview.origin).toMatchObject({ kind: 'git', commit: first });
   });
 
-  it('is refused when `workflows.packages.sources` does not allow git, and for npm', async () => {
-    const { root } = await repoWithPackage();
+  it('is refused when `bundles.packages.sources` does not allow git, and for npm', async () => {
+    const { root } = await repoWithBundle();
     const w = await world({ sources: ['file'] });
     await expect(w.installer.install(`git:${fileUrl(root)}`, { approve: yes })).rejects.toThrow(
       /does not allow git/,
     );
     const onlyGit = await world({ sources: ['git'] });
-    await expect(onlyGit.installer.install(await makePackage(), { approve: yes })).rejects.toThrow(
+    await expect(onlyGit.installer.install(await makeBundle(), { approve: yes })).rejects.toThrow(
       /does not allow file/,
     );
     await expect(
       onlyGit.installer.install('npm:some-package@1.0.0', { approve: yes }),
     ).rejects.toThrow(/not npm/);
+    expect(await eventsOf(onlyGit.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({ reason: 'source_not_allowed' }),
+      expect.objectContaining({ reason: 'source_not_allowed' }),
+    ]);
   });
 });
 
-describe('a file that is a single workflow', () => {
-  it('is installed as a package of its own', async () => {
+describe('what a bundle is', () => {
+  it('is a folder with bundle.yaml: a single workflow file is refused', async () => {
     const folder = await tempFolder();
     const file = join(folder, 'review.yaml');
-    const key = generateTestKey();
-    const text = workflowYaml('review', '1.0.0');
-    await writeFile(file, text);
-    await writeFile(`${file}.sshsig`, signSshsig(Buffer.from(text), key));
-    const w = await world({ trusted_keys: [key.publicLine] });
-    const result = await w.installer.install(file, { approve: yes });
-    expect(result.preview.packageId).toBe('review');
-    expect(result.preview.signature.state).toBe(hasSshKeygen() ? 'verified' : 'unverified');
-    expect(await versionsOf(w)).toEqual(['1.0.0:active']);
+    await writeFile(file, workflowYaml('review', '1.0.0'));
+    const w = await world();
+    await expect(w.installer.install(file, { approve: yes })).rejects.toThrow(/not a bundle/);
+    expect(await w.library.list()).toEqual([]);
+  });
+
+  it('does not read the package.yaml of Phase 11b', async () => {
+    const folder = await makeBundle();
+    const { rename } = await import('node:fs/promises');
+    await rename(join(folder, 'bundle.yaml'), join(folder, 'package.yaml'));
+    const w = await world();
+    await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(
+      /bundle.yaml does not exist/,
+    );
   });
 });
 
 describe('what is checked before anything is saved', () => {
-  it('refuses the whole package when one workflow is not valid', async () => {
+  it('refuses the whole bundle when one workflow is not valid', async () => {
     const w = await world();
-    const folder = await makePackage({
+    const folder = await makeBundle({
       workflows: [
         { id: 'a', version: '1.0.0' },
         { id: 'b', version: '1.0.0' },
       ],
     });
     await writeFile(join(folder, 'workflows/b-1.0.0.yaml'), 'not: a workflow\n');
-    // The manifest hash no longer matches: the package is refused before it is validated.
+    // The manifest hash no longer matches: the bundle is refused before it is validated.
     await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(InvalidInput);
     expect(await w.library.list()).toEqual([]);
 
     const bad = await tempFolder();
-    await writePackageFolder(bad, {
+    await writeBundleFolder(bad, {
       id: 'bad-kit',
       version: '1.0.0',
       files: [
@@ -512,6 +570,19 @@ describe('what is checked before anything is saved', () => {
     await expect(w.installer.install(bad, { approve: yes })).rejects.toThrow(/b\.yaml/);
     expect(await w.library.list()).toEqual([]);
     expect(await w.registry.list()).toEqual([]);
+    expect(await eventsOf(w.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({
+        bundleId: null,
+        reason: 'manifest',
+        path: 'workflows/b-1.0.0.yaml',
+      }),
+      expect.objectContaining({
+        bundleId: 'bad-kit',
+        version: '1.0.0',
+        reason: 'section_invalid',
+        path: 'b.yaml',
+      }),
+    ]);
   });
 
   it('refuses a workflow that needs a tool that is not installed', async () => {
@@ -519,17 +590,17 @@ describe('what is checked before anything is saved', () => {
       {},
       { validateOptions: () => ({ installed: { tools: [], plugins: [] } }) },
     );
-    const folder = await makePackage({
+    const folder = await makeBundle({
       workflows: [{ id: 'review', version: '1.0.0', requiresTools: ['lint'] }],
     });
     await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(/not valid/);
     expect(await w.library.list()).toEqual([]);
   });
 
-  it('refuses the same workflow version twice in one package', async () => {
+  it('refuses the same workflow version twice in one bundle', async () => {
     const w = await world();
     const root = await tempFolder();
-    await writePackageFolder(root, {
+    await writeBundleFolder(root, {
       id: 'dup-kit',
       version: '1.0.0',
       files: [
@@ -538,18 +609,74 @@ describe('what is checked before anything is saved', () => {
       ],
     });
     await expect(w.installer.install(root, { approve: yes })).rejects.toThrow(
-      /already in the package/,
+      /already in the bundle/,
     );
+  });
+
+  it('refuses a section the daemon does not know, with the path, and writes bundle.rejected', async () => {
+    const w = await world();
+    const root = await tempFolder();
+    await writeBundleFolder(root, {
+      id: 'wide-kit',
+      version: '1.0.0',
+      files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.0.0') }],
+      extraSections: [{ name: 'roles', files: [{ path: 'roles/reviewer.yaml', text: 'id: x\n' }] }],
+    });
+    await expect(w.installer.install(root, { approve: yes })).rejects.toThrow(
+      /roles is a section this OTheater does not know/,
+    );
+    expect(await w.library.list()).toEqual([]);
+    expect(await w.registry.list()).toEqual([]);
+    expect(await eventsOf(w.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({
+        bundleId: null,
+        reason: 'unknown_section',
+        path: 'bundle.yaml: roles',
+        origin: root,
+      }),
+    ]);
+  });
+
+  it('refuses a bundle that needs a newer OTheater than the one that runs', async () => {
+    const w = await world({}, { otheaterVersion: '0.4.0' });
+    const folder = await makeBundle({ requires: '0.5.0' });
+    await expect(w.installer.install(folder, { approve: yes })).rejects.toThrow(
+      /needs OTheater 0.5.0 or newer; this is 0.4.0/,
+    );
+    expect(await eventsOf(w.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({ reason: 'requires', path: 'bundle.yaml: requires' }),
+    ]);
+    const enough = await world({}, { otheaterVersion: '0.5.0' });
+    const preview = await enough.installer.preview(folder);
+    expect(preview.requires).toBe('0.5.0');
+  });
+
+  it('keeps to the limits of the files, the bytes and the workflows', async () => {
+    const folder = await makeBundle({
+      workflows: [
+        { id: 'a', version: '1.0.0' },
+        { id: 'b', version: '1.0.0' },
+      ],
+    });
+    const files = await world({ max_files: 1 });
+    await expect(files.installer.preview(folder)).rejects.toThrow(/max_files/);
+    const bytes = await world({ max_bytes: 500 });
+    await expect(bytes.installer.preview(folder)).rejects.toThrow(/max_bytes/);
+    const many = await world({}, { maxWorkflows: 1 });
+    await expect(many.installer.preview(folder)).rejects.toThrow(/max_workflows/);
+    expect(await eventsOf(many.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({ reason: 'limits' }),
+    ]);
   });
 
   it('shows the permissions, and an update that adds one asks again', async () => {
     const w = await world();
-    await w.installer.install(await makePackage({ version: '1.0.0' }), { approve: yes });
-    const update = await makePackage({
+    await w.installer.install(await makeBundle({ version: '1.0.0' }), { approve: yes });
+    const update = await makeBundle({
       version: '1.1.0',
       workflows: [{ id: 'review', version: '1.1.0', requiresTools: ['lint'] }],
     });
-    const seen: PackagePreview[] = [];
+    const seen: BundlePreview[] = [];
     const result = await w.installer.install(update, {
       approve: (preview) => {
         seen.push(preview);
@@ -565,46 +692,50 @@ describe('what is checked before anything is saved', () => {
     });
     expect(result.status).toBe('updated');
     expect((await w.registry.get('review-kit'))?.permissions).toContain('tool:lint');
-    expect(await eventsOf(w.store, 'workflow.package.installed')).toEqual([
-      expect.anything(),
+    expect(await eventsOf(w.store, 'bundle.installed')).toHaveLength(1);
+    expect(await eventsOf(w.store, 'bundle.updated')).toEqual([
       expect.objectContaining({
+        bundleId: 'review-kit',
+        version: '1.1.0',
         previousVersion: '1.0.0',
         newPermissions: ['tool:lint'],
       }),
     ]);
-    // The same package again adds nothing new.
+    // The same bundle again adds nothing new.
     const again = await w.installer.preview(update);
     expect(again.newPermissions).toEqual([]);
   });
 });
 
 describe('versions never change', () => {
-  it('installing the same package again changes nothing and asks nothing', async () => {
+  it('installing the same bundle again changes nothing and asks nothing', async () => {
     const w = await world();
-    const folder = await makePackage();
+    const folder = await makeBundle();
     await w.installer.install(folder, { approve: yes });
     const approve = vi.fn(yes);
     const again = await w.installer.install(folder, { approve });
     expect(again.status).toBe('unchanged');
+    expect(again.saved).toEqual([{ section: 'workflows', ref: 'review@1.0.0', active: true }]);
     expect(approve).not.toHaveBeenCalled();
-    expect(await eventsOf(w.store, 'workflow.package.installed')).toHaveLength(1);
+    expect(await eventsOf(w.store, 'bundle.installed')).toHaveLength(1);
+    expect(await eventsOf(w.store, 'bundle.updated')).toEqual([]);
   });
 
-  it('refuses the same version with other content, in the package and in the workflow', async () => {
+  it('refuses the same version with other content, in the bundle and in the workflow', async () => {
     const w = await world();
-    await w.installer.install(await makePackage(), { approve: yes });
-    // Same package version, other description: other manifest.
+    await w.installer.install(await makeBundle(), { approve: yes });
+    // Same bundle version, other description: other manifest.
     const root = await tempFolder();
-    await writePackageFolder(root, {
+    await writeBundleFolder(root, {
       id: 'review-kit',
       version: '1.0.0',
       description: 'Changed',
       files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.0.0') }],
     });
     await expect(w.installer.install(root, { approve: yes })).rejects.toThrow(Conflict);
-    // Another package that brings review@1.0.0 with other content.
+    // Another bundle that brings review@1.0.0 with other content.
     const other = await tempFolder();
-    await writePackageFolder(other, {
+    await writeBundleFolder(other, {
       id: 'other-kit',
       version: '1.0.0',
       files: [
@@ -612,21 +743,26 @@ describe('versions never change', () => {
       ],
     });
     await expect(w.installer.install(other, { approve: yes })).rejects.toThrow(/other content/);
-    // Another package that brings the very same workflow: it does not belong to it.
+    // Another bundle that brings the very same workflow: it does not belong to it.
     const same = await tempFolder();
-    await writePackageFolder(same, {
+    await writeBundleFolder(same, {
       id: 'same-kit',
       version: '1.0.0',
       files: [{ path: 'review.yaml', text: workflowYaml('review', '1.0.0') }],
     });
     await expect(w.installer.install(same, { approve: yes })).rejects.toThrow(
-      /does not belong to the package same-kit/,
+      /does not belong to the bundle same-kit/,
     );
     expect(await versionsOf(w)).toEqual(['1.0.0:active']);
+    expect(await eventsOf(w.store, 'bundle.rejected')).toEqual([
+      expect.objectContaining({ reason: 'conflict', path: 'bundle.yaml' }),
+      expect.objectContaining({ reason: 'conflict', path: 'review.yaml' }),
+      expect.objectContaining({ reason: 'conflict', path: 'review.yaml' }),
+    ]);
   });
 });
 
-describe('workflows.packages.activate', () => {
+describe('bundles.packages.activate', () => {
   async function seed(w: World): Promise<void> {
     await w.library.install(JSON.parse(workflowYaml('review', '0.9.0')), { source: 'user' });
   }
@@ -635,7 +771,7 @@ describe('workflows.packages.activate', () => {
     const w = await world({ activate: 'when_none' });
     await seed(w);
     await w.installer.install(
-      await makePackage({
+      await makeBundle({
         workflows: [
           { id: 'review', version: '1.0.0' },
           { id: 'extra', version: '1.0.0' },
@@ -647,11 +783,11 @@ describe('workflows.packages.activate', () => {
     expect(await versionsOf(w, 'extra')).toEqual(['1.0.0:active']);
   });
 
-  it('`always` activates the highest version the package brought', async () => {
+  it('`always` activates the highest version the bundle brought', async () => {
     const w = await world({ activate: 'always' });
     await seed(w);
     await w.installer.install(
-      await makePackage({
+      await makeBundle({
         version: '2.0.0',
         workflows: [
           { id: 'review', version: '1.0.0' },
@@ -665,9 +801,10 @@ describe('workflows.packages.activate', () => {
 
   it('`never` only saves', async () => {
     const w = await world({ activate: 'never' });
-    const result = await w.installer.install(await makePackage(), { approve: yes });
+    const result = await w.installer.install(await makeBundle(), { approve: yes });
     expect(await versionsOf(w)).toEqual(['1.0.0:inactive']);
-    expect(result.workflows).toEqual([{ id: 'review', version: '1.0.0', active: false }]);
+    expect(result.saved).toEqual([{ section: 'workflows', ref: 'review@1.0.0', active: false }]);
+    expect((await w.registry.get('review-kit'))?.enabled).toBe(false);
   });
 });
 
@@ -686,20 +823,24 @@ describe('a failure while saving', () => {
       active: w.library.active.bind(w.library),
       list: w.library.list.bind(w.library),
       activate: w.library.activate.bind(w.library),
+      deactivate: w.library.deactivate.bind(w.library),
       remove: w.library.remove.bind(w.library),
     };
-    const installer = new WorkflowPackageInstaller({
-      library: failing,
+    const logger = { error: (_fields: unknown, message: string) => w.errors.push(message) };
+    const installer = new BundleInstaller({
+      sections: new BundleSectionRegistry().register(
+        createWorkflowsSection({ library: failing, logger }),
+      ),
       registry: w.registry,
-      settings: () => w.settings,
+      settings: () => ({ ...DEFAULT_BUNDLES_SETTINGS, packages: w.settings }),
       stagingDir: w.staging,
       events: w.store.events,
-      logger: { error: (_fields, message) => w.errors.push(message) },
+      logger,
       clock: new FakeClock(),
       env: { PATH: process.env.PATH },
       cwd: await tempFolder(),
     });
-    const folder = await makePackage({
+    const folder = await makeBundle({
       workflows: [
         { id: 'review', version: '1.0.0' },
         { id: 'extra', version: '1.0.0' },
@@ -709,25 +850,118 @@ describe('a failure while saving', () => {
     expect(await versionsOf(w, 'review')).toEqual(['0.9.0:active']);
     expect(await w.library.list({ workflowId: 'extra' })).toEqual([]);
     expect(await w.registry.list()).toEqual([]);
-    expect(await eventsOf(w.store, 'workflow.package.installed')).toEqual([]);
+    expect(await eventsOf(w.store, 'bundle.installed')).toEqual([]);
+  });
+
+  it('undoes the sections already saved when a later one fails', async () => {
+    const w = await world({ activate: 'always' });
+    const undone: string[] = [];
+    const first: BundleSection = {
+      ...createWorkflowsSection({ library: w.library, logger: { error: () => undefined } }),
+      name: 'workflows',
+    };
+    const failingSecond: BundleSection = {
+      name: 'prompts',
+      files: () => [],
+      prepare: () =>
+        Promise.resolve({
+          items: [],
+          permissions: { tools: [], plugins: [], effects: [], publicWrites: [] },
+          commit: () => Promise.reject(new Error('second section failed')),
+          states: () => Promise.resolve([]),
+        }),
+      checkRemovable: () => Promise.resolve(),
+      remove: () => Promise.resolve(),
+      enable: () => Promise.resolve(),
+      disable: () => Promise.resolve(),
+    };
+    const wrapped: BundleSection = {
+      ...first,
+      prepare: async (files, context) => {
+        const prepared = await first.prepare(files, context);
+        return {
+          ...prepared,
+          commit: async (commitContext) => {
+            const done = await prepared.commit(commitContext);
+            return {
+              saved: done.saved,
+              undo: async () => {
+                undone.push('workflows');
+                await done.undo();
+              },
+            };
+          },
+        };
+      },
+    };
+    const sections = new BundleSectionRegistry().register(wrapped).register(failingSecond);
+    // `readBundle` only reads sections that `bundle.yaml` lists, so the bundle lists both.
+    const folder = await tempFolder();
+    await writeBundleFolder(folder, {
+      id: 'two-kit',
+      version: '1.0.0',
+      files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.0.0') }],
+      extraSections: [{ name: 'prompts', files: [] }],
+    });
+    const installer = new BundleInstaller({
+      sections,
+      registry: w.registry,
+      settings: () => DEFAULT_BUNDLES_SETTINGS,
+      stagingDir: w.staging,
+      events: w.store.events,
+      logger: { error: () => undefined },
+      clock: new FakeClock(),
+      env: { PATH: process.env.PATH },
+      cwd: await tempFolder(),
+    });
+    await expect(installer.install(folder, { approve: yes })).rejects.toThrow(
+      /second section failed/,
+    );
+    expect(undone).toEqual(['workflows']);
+    expect(await w.library.list()).toEqual([]);
+    expect(await w.registry.list()).toEqual([]);
   });
 });
 
-describe('removing a package', () => {
+describe('enabling and disabling', () => {
+  it('disable takes the versions out of use and enable puts them back', async () => {
+    const w = await world({ activate: 'always' });
+    await w.installer.install(await makeBundle(), { approve: yes });
+    expect(await versionsOf(w)).toEqual(['1.0.0:active']);
+
+    const disabled = await w.installer.disable('review-kit');
+    expect(disabled.enabled).toBe(false);
+    expect(await versionsOf(w)).toEqual(['1.0.0:inactive']);
+    expect((await w.registry.get('review-kit'))?.enabled).toBe(false);
+
+    const enabled = await w.installer.enable('review-kit');
+    expect(enabled.enabled).toBe(true);
+    expect(await versionsOf(w)).toEqual(['1.0.0:active']);
+    expect((await w.installer.get('review-kit'))?.enabled).toBe(true);
+  });
+
+  it('says so when the bundle is not installed', async () => {
+    const w = await world();
+    await expect(w.installer.enable('nothing')).rejects.toThrow(NotFound);
+    await expect(w.installer.disable('nothing')).rejects.toThrow(NotFound);
+  });
+});
+
+describe('removing a bundle', () => {
   it('removes the versions and the entry, and writes the event', async () => {
     const w = await world({ activate: 'never' });
-    await w.installer.install(await makePackage(), { approve: yes });
+    await w.installer.install(await makeBundle(), { approve: yes });
     await w.installer.remove('review-kit');
     expect(await w.library.list()).toEqual([]);
     expect(await w.installer.list()).toEqual([]);
-    expect(await eventsOf(w.store, 'workflow.package.removed')).toEqual([
-      { packageId: 'review-kit', version: '1.0.0', workflows: ['review@1.0.0'] },
+    expect(await eventsOf(w.store, 'bundle.removed')).toEqual([
+      { bundleId: 'review-kit', version: '1.0.0', sections: { workflows: ['review@1.0.0'] } },
     ]);
   });
 
   it('refuses while a version of it is the active one, and removes nothing', async () => {
     const w = await world({ activate: 'always' });
-    await w.installer.install(await makePackage(), { approve: yes });
+    await w.installer.install(await makeBundle(), { approve: yes });
     await expect(w.installer.remove('review-kit')).rejects.toThrow(Conflict);
     expect(await versionsOf(w)).toEqual(['1.0.0:active']);
     expect(await w.registry.get('review-kit')).toBeDefined();
@@ -740,7 +974,15 @@ describe('removing a package', () => {
     expect(await versionsOf(w)).toEqual(['2.0.0:active']);
   });
 
-  it('says so when the package is not installed', async () => {
+  it('can be removed after it was disabled', async () => {
+    const w = await world({ activate: 'always' });
+    await w.installer.install(await makeBundle(), { approve: yes });
+    await w.installer.disable('review-kit');
+    await w.installer.remove('review-kit');
+    expect(await w.library.list()).toEqual([]);
+  });
+
+  it('says so when the bundle is not installed', async () => {
     const w = await world();
     await expect(w.installer.remove('nothing')).rejects.toThrow(NotFound);
   });
@@ -748,7 +990,7 @@ describe('removing a package', () => {
   it('keeps what it could not remove in the registry when a live run holds a version', async () => {
     const w = await world({ activate: 'never' });
     await w.installer.install(
-      await makePackage({
+      await makeBundle({
         version: '2.0.0',
         workflows: [
           { id: 'review', version: '1.0.0' },
@@ -775,17 +1017,34 @@ describe('removing a package', () => {
       flowVersion: 1,
     });
     await expect(w.installer.remove('review-kit')).rejects.toThrow(Conflict);
-    expect(await eventsOf(w.store, 'workflow.package.removed')).toEqual([]);
+    expect(await eventsOf(w.store, 'bundle.removed')).toEqual([]);
     expect((await w.registry.get('review-kit'))?.version).toBe('2.0.0');
+  });
+});
+
+describe('the section registry', () => {
+  it('refuses a name that is not a section name and a section registered twice', () => {
+    const library = undefined as never;
+    const logger = { error: () => undefined };
+    const registry = new BundleSectionRegistry().register(
+      createWorkflowsSection({ library, logger }),
+    );
+    expect(registry.names()).toEqual(['workflows']);
+    expect(registry.get('roles')).toBeUndefined();
+    expect(() => registry.register(createWorkflowsSection({ library, logger }))).toThrow(
+      /already registered/,
+    );
+    const bad = { ...createWorkflowsSection({ library, logger }), name: 'Bad-Name' };
+    expect(() => new BundleSectionRegistry().register(bad)).toThrow(/not a section name/);
   });
 });
 
 describe('housekeeping', () => {
   it('leaves nothing in the staging folder, after an install and after a refusal', async () => {
     const w = await world({ unsigned: 'reject' });
-    await expect(w.installer.install(await makePackage(), { approve: yes })).rejects.toThrow();
+    await expect(w.installer.install(await makeBundle(), { approve: yes })).rejects.toThrow();
     const accepting = await world();
-    await accepting.installer.install(await makePackage(), { approve: yes });
+    await accepting.installer.install(await makeBundle(), { approve: yes });
     for (const place of [w, accepting]) {
       expect(await readdir(place.staging).catch(() => [])).toEqual([]);
     }
@@ -793,8 +1052,8 @@ describe('housekeeping', () => {
 
   it('runs installs one after the other', async () => {
     const w = await world();
-    const a = await makePackage({ id: 'a-kit', workflows: [{ id: 'alpha', version: '1.0.0' }] });
-    const b = await makePackage({ id: 'b-kit', workflows: [{ id: 'beta', version: '1.0.0' }] });
+    const a = await makeBundle({ id: 'a-kit', workflows: [{ id: 'alpha', version: '1.0.0' }] });
+    const b = await makeBundle({ id: 'b-kit', workflows: [{ id: 'beta', version: '1.0.0' }] });
     await Promise.all([
       w.installer.install(a, { approve: yes }),
       w.installer.install(b, { approve: yes }),

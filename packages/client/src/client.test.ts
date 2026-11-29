@@ -469,9 +469,6 @@ describe('workflows (P10b)', () => {
     await run(client.activateWorkflow('play', '1.0.0'));
     await run(client.deactivateWorkflow('play', '1.0.0'));
     await run(client.diffWorkflow('play', '1.0.0', '1.1.0'));
-    await run(client.installWorkflowPackage({ origin: './pack' }));
-    await run(client.listWorkflowPackages());
-    await run(client.removeWorkflowPackage('pack'));
     await run(client.listWorkflowBindings({ scenarioId: 'S1' }));
     await run(client.bindWorkflow({ scenarioId: 'S1', workflowId: 'play', triggers: [] }));
     await run(client.pauseWorkflowBinding('WB1'));
@@ -488,9 +485,6 @@ describe('workflows (P10b)', () => {
       'POST /v1/workflows/play/versions/1.0.0/activate',
       'POST /v1/workflows/play/versions/1.0.0/deactivate',
       'GET /v1/workflows/play/diff?from=1.0.0&to=1.1.0',
-      'POST /v1/workflow-packages/install',
-      'GET /v1/workflow-packages',
-      'DELETE /v1/workflow-packages/pack',
       'GET /v1/workflow-bindings?scenarioId=S1',
       'POST /v1/workflow-bindings',
       'POST /v1/workflow-bindings/WB1/pause',
@@ -500,6 +494,36 @@ describe('workflows (P10b)', () => {
     ]);
     expect(JSON.parse(started.requests[2]?.body ?? '{}')).toEqual({ ...document, activate: true });
     expect(started.requests[2]?.headers['idempotency-key']).toBe('k-1');
+  });
+});
+
+describe('bundles (Phase 11c, P5)', () => {
+  it('sends each call to its route with the params, the body and the key', async () => {
+    const started = await daemon({
+      handler: () => ({ status: 404, json: apiError('not_found', 'nothing here') }),
+    });
+    const client = clientOf(started);
+    const run = async (call: Promise<unknown>): Promise<void> => {
+      const error = await call.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ApiRequestError);
+    };
+    await run(client.installBundle({ origin: './kit' }));
+    await run(client.listBundles());
+    await run(client.getBundle('kit'));
+    await run(client.removeBundle('kit', { idempotencyKey: 'k-2' }));
+    await run(client.enableBundle('kit'));
+    await run(client.disableBundle('kit'));
+    const sent = started.requests.map((request) => `${request.method} ${request.target}`);
+    expect(sent).toEqual([
+      'POST /v1/bundles/install',
+      'GET /v1/bundles',
+      'GET /v1/bundles/kit',
+      'DELETE /v1/bundles/kit',
+      'POST /v1/bundles/kit/enable',
+      'POST /v1/bundles/kit/disable',
+    ]);
+    expect(JSON.parse(started.requests[0]?.body ?? '{}')).toEqual({ origin: './kit' });
+    expect(started.requests[3]?.headers['idempotency-key']).toBe('k-2');
   });
 });
 

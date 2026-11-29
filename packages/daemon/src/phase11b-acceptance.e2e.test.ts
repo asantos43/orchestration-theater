@@ -82,8 +82,8 @@ import {
   removeTempFolders,
   tempFolder,
   workflowYaml,
-  writePackageFolder,
-} from './workflows/packages/packages.test-support.js';
+  writeBundleFolder,
+} from './bundles/bundles.test-support.js';
 import { makeHost, startHeld } from './workflows/play-migration.test-support.js';
 import { WorkflowRuntime } from './workflows/runtime.js';
 import {
@@ -505,7 +505,7 @@ describeWithSshKeygen(
       const key = generateTestKey();
       const root = await tempFolder('otacc-pkg-');
       await gitInit(root);
-      await writePackageFolder(root, {
+      await writeBundleFolder(root, {
         id: 'review-kit',
         version: '1.0.0',
         description: 'Review workflows',
@@ -518,16 +518,16 @@ describeWithSshKeygen(
       const sha = await gitCommitAll(root, 'review-kit');
       const origin = `git:${fileUrl(root)}#${sha}`;
       const rig = await makeApiRig({
-        yaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
+        bundlesYaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
       });
       const dataDir = await tempFolder('otacc-cli-');
 
-      // The preview shows what the package asks for and who signed it; nothing is installed yet.
-      const preview = await rig.call('POST', '/v1/workflow-packages/install', { origin });
+      // The preview shows what the bundle asks for and who signed it; nothing is installed yet.
+      const preview = await rig.call('POST', '/v1/bundles/install', { origin });
       expect(preview.status).toBe(200);
       expect(preview.json.status).toBe('preview');
       expect(preview.json.preview).toMatchObject({
-        packageId: 'review-kit',
+        bundleId: 'review-kit',
         version: '1.0.0',
         signature: { state: 'verified' },
         outcome: { kind: 'ready', confirm: [] },
@@ -536,21 +536,28 @@ describeWithSshKeygen(
       expect(preview.json.preview.permissions.publicWrites).toEqual(['comment']);
       expect(await rig.composed.library.list()).toHaveLength(0);
 
-      // A hash that is not the one of the package is a conflict, and installs nothing.
-      const wrong = await rig.call('POST', '/v1/workflow-packages/install', {
+      // A hash that is not the one of the bundle is a conflict, and installs nothing.
+      const wrong = await rig.call('POST', '/v1/bundles/install', {
         origin,
         approvedHash: `sha256:${'0'.repeat(64)}`,
       });
       expect(wrong.status).toBe(409);
       expect(await rig.composed.library.list()).toHaveLength(0);
 
-      const installed = await rig.call('POST', '/v1/workflow-packages/install', {
+      const installed = await rig.call('POST', '/v1/bundles/install', {
         origin,
         approvedHash: preview.json.preview.hash,
       });
       expect(installed.status).toBe(200);
       expect(installed.json.status).toBe('installed');
-      const listed = installed.json.workflows as { id: string; version: string; active: boolean }[];
+      const saved = installed.json.saved as { section: string; ref: string; active: boolean }[];
+      const listed = saved
+        .filter((item) => item.section === 'workflows')
+        .map((item) => ({
+          id: item.ref.split('@')[0] ?? '',
+          version: item.ref.split('@')[1] ?? '',
+          active: item.active,
+        }));
       expect(listed).toHaveLength(VERSIONS.length);
       expect(listed.filter((item) => item.active)).toHaveLength(1);
       const inactive = listed.filter((item) => !item.active).map((item) => item.version);
@@ -630,14 +637,14 @@ describeWithSshKeygen(
     it('1.4 a CLI instala um pacote assinado pela chave confiável: mostra a prévia e só instala com o hash', async () => {
       const key = generateTestKey();
       const root = await tempFolder('otacc-clipkg-');
-      await writePackageFolder(root, {
+      await writeBundleFolder(root, {
         id: 'lint-kit',
         version: '1.0.0',
         files: [{ path: 'workflows/lint-1.0.0.yaml', text: workflowYaml('lint', '1.0.0') }],
         signWith: key,
       });
       const rig = await makeApiRig({
-        yaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
+        bundlesYaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
       });
       const dataDir = await tempFolder('otacc-cli-');
       const preview = await flow(rig, dataDir, 'install', [root]);
@@ -648,31 +655,31 @@ describeWithSshKeygen(
       const hash = /--approve (sha256:[0-9a-f]+)/u.exec(hint)?.[1] ?? '';
       const installed = await flow(rig, dataDir, 'install', [root], { approve: hash });
       expect(installed.code, installed.err.join('\n')).toBe(EXIT_OK);
-      expect(installed.out[0]).toBe('Package lint-kit 1.0.0: installed.');
+      expect(installed.out[0]).toBe('Bundle lint-kit 1.0.0: installed.');
       expect((await rig.composed.library.active('lint'))?.version).toBe('1.0.0');
     });
 
     it('1.5 um pacote com a assinatura inválida é recusado: nada é instalado e o protocolo diz por quê', async () => {
       const key = generateTestKey();
       const root = await tempFolder('otacc-badpkg-');
-      await writePackageFolder(root, {
+      await writeBundleFolder(root, {
         id: 'review-kit',
         version: '1.0.0',
         files: [{ path: 'workflows/review-1.0.0.yaml', text: workflowYaml('review', '1.0.0') }],
         signWith: key,
       });
       // The manifest changes after it was signed: the signature no longer covers it.
-      appendFileSync(join(root, 'package.yaml'), '# edited\n');
+      appendFileSync(join(root, 'bundle.yaml'), '# edited\n');
       const rig = await makeApiRig({
-        yaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
+        bundlesYaml: `  packages:\n    trusted_keys:\n      - "${key.publicLine}"\n    unsigned: reject\n`,
       });
       const dataDir = await tempFolder('otacc-cli-');
 
-      const preview = await rig.call('POST', '/v1/workflow-packages/install', { origin: root });
+      const preview = await rig.call('POST', '/v1/bundles/install', { origin: root });
       expect(preview.status).toBe(200);
       expect(preview.json.preview.outcome).toMatchObject({ kind: 'refused', reason: 'invalid' });
 
-      const refused = await rig.call('POST', '/v1/workflow-packages/install', {
+      const refused = await rig.call('POST', '/v1/bundles/install', {
         origin: root,
         approvedHash: preview.json.preview.hash,
       });
@@ -680,10 +687,10 @@ describeWithSshKeygen(
       expect(refused.json.error.code).toBe('invalid_input');
       expect(await rig.composed.library.list()).toHaveLength(0);
       const failed = (await rig.store.events.readFrom(0, 10_000)).filter(
-        (event) => event.type === 'workflow.package.signature_failed',
+        (event) => event.type === 'bundle.signature_failed',
       );
       expect(failed).toHaveLength(1);
-      expect(failed[0]?.payload).toMatchObject({ packageId: 'review-kit', reason: 'invalid' });
+      expect(failed[0]?.payload).toMatchObject({ bundleId: 'review-kit', reason: 'invalid' });
 
       // The CLI refuses it too, with exit 1, and installs nothing.
       const viaCli = await flow(rig, dataDir, 'install', [root], {

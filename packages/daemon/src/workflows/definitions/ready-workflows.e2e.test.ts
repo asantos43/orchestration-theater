@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { removeTempFolders } from '../packages/packages.test-support.js';
+import { removeTempFolders } from '../../bundles/bundles.test-support.js';
 import {
   REPO,
   SCENARIO,

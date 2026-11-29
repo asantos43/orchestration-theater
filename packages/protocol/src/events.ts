@@ -137,10 +137,12 @@ import {
 } from './workflow-trigger-events.js';
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
 import {
-  WorkflowPackageInstalledPayloadSchema,
-  WorkflowPackageRemovedPayloadSchema,
-  WorkflowPackageSignatureFailedPayloadSchema,
-} from './workflow-package-events.js';
+  BundleInstalledPayloadSchema,
+  BundleRejectedPayloadSchema,
+  BundleRemovedPayloadSchema,
+  BundleSignatureFailedPayloadSchema,
+  BundleUpdatedPayloadSchema,
+} from './bundle-events.js';
 import {
   TelemetryBatchRejectedPayloadSchema,
   TelemetryExportFailedPayloadSchema,
@@ -1216,20 +1218,31 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WorkflowLibraryChangedPayloadSchema,
   }),
+  // The bundles (Phase 11c, P5; they replace the `workflow.package.*` of Phase 11b, D1).
   defineEventType({
-    type: 'workflow.package.installed',
+    type: 'bundle.installed',
     schemaVersion: 1,
-    payload: WorkflowPackageInstalledPayloadSchema,
+    payload: BundleInstalledPayloadSchema,
   }),
   defineEventType({
-    type: 'workflow.package.removed',
+    type: 'bundle.updated',
     schemaVersion: 1,
-    payload: WorkflowPackageRemovedPayloadSchema,
+    payload: BundleUpdatedPayloadSchema,
   }),
   defineEventType({
-    type: 'workflow.package.signature_failed',
+    type: 'bundle.removed',
     schemaVersion: 1,
-    payload: WorkflowPackageSignatureFailedPayloadSchema,
+    payload: BundleRemovedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.rejected',
+    schemaVersion: 1,
+    payload: BundleRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.signature_failed',
+    schemaVersion: 1,
+    payload: BundleSignatureFailedPayloadSchema,
   }),
   // The triggers of the bindings and the poll loop (docs/24 §8; plan of Phase 11b, P6).
   defineEventType({
@@ -1405,10 +1418,11 @@ export type WorkflowApprovalResolvedPayload = DaemonEventPayloads['workflow.appr
 export type WorkflowWriteRefusedPayload = DaemonEventPayloads['workflow.write.refused'];
 export type WorkflowUntrustedTruncatedPayload = DaemonEventPayloads['workflow.untrusted.truncated'];
 export type WorkflowLibraryChangedPayload = DaemonEventPayloads['workflow.library.changed'];
-export type WorkflowPackageInstalledPayload = DaemonEventPayloads['workflow.package.installed'];
-export type WorkflowPackageRemovedPayload = DaemonEventPayloads['workflow.package.removed'];
-export type WorkflowPackageSignatureFailedPayload =
-  DaemonEventPayloads['workflow.package.signature_failed'];
+export type BundleInstalledPayload = DaemonEventPayloads['bundle.installed'];
+export type BundleUpdatedPayload = DaemonEventPayloads['bundle.updated'];
+export type BundleRemovedPayload = DaemonEventPayloads['bundle.removed'];
+export type BundleRejectedPayload = DaemonEventPayloads['bundle.rejected'];
+export type BundleSignatureFailedPayload = DaemonEventPayloads['bundle.signature_failed'];
 export type WorkflowTriggerFiredPayload = DaemonEventPayloads['workflow.trigger.fired'];
 export type WorkflowTriggerSkippedPayload = DaemonEventPayloads['workflow.trigger.skipped'];
 export type WorkflowPollFailedPayload = DaemonEventPayloads['workflow.poll.failed'];

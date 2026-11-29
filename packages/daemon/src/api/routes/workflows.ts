@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  Conflict,
   NotFound,
   type JsonObject,
   type JsonValue,
@@ -8,12 +7,9 @@ import {
   type WorkflowDefinitionRecord,
 } from '@otheater/core';
 import type {
-  ApiInstalledPackage,
-  ApiPackagePreview,
   ApiWorkflowIssue,
   ApiWorkflowRun,
   ApiWorkflowVersion,
-  InstallWorkflowPackageResult,
   SimulateWorkflowResult,
   ValidateWorkflowResult,
   WorkflowDiffResult,
@@ -28,7 +24,6 @@ import {
 } from '@otheater/workflows';
 import { z } from 'zod';
 import { diffWorkflows } from '../../workflows/diff.js';
-import type { WorkflowPackageInstaller } from '../../workflows/packages/index.js';
 import { simulateWorkflow, type SimulateResult } from '../../workflows/simulate.js';
 import { simulateWithFakeAgent } from '../../workflows/simulate-run.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
@@ -39,7 +34,7 @@ import { paginate } from './paging.js';
 /**
  * The workflows over REST (Phase 11b, P10b of docs/26). Every rule below that the plan does not
  * state is [proposta]:
- * - the routes read the library, the bindings and the installer through {@link WorkflowRouteServices};
+ * - the routes read the library and the bindings through {@link WorkflowRouteServices};
  *   a daemon that composes none of them answers 503 `unavailable`;
  * - `validate` always answers 200: an invalid definition is an answer, not a failure of the route;
  *   `save` is the one that refuses (`invalid_input`, with the issues in `details.issues`);
@@ -47,8 +42,6 @@ import { paginate } from './paging.js';
  *   `workflows.simulate.max_steps`; `on_limit: fail` answers 200 with `ok: false`. With
  *   `mode: fake_agent` (P10f-c; default `workflows.simulate.mode`) it runs the engine in a
  *   throwaway store instead, with a fake agent; a daemon without that store answers 503;
- * - installing a package takes two calls: without `approvedHash` it only previews; with the hash
- *   of the preview it installs, and a package that changed in between is a `conflict`;
  * - a binding without `triggers` takes those of the definition its range reaches (the store does
  *   not inherit them); `triggers: []` is none.
  */
@@ -61,13 +54,6 @@ function servicesOf(deps: { readonly workflows?: WorkflowRouteServices | undefin
     throw new ApiFailure('unavailable', 'This daemon runs no workflow engine');
   }
   return services;
-}
-
-function packagesOf(services: WorkflowRouteServices): WorkflowPackageInstaller {
-  if (services.packages === undefined) {
-    throw new ApiFailure('unavailable', 'This daemon has no workflow package installer');
-  }
-  return services.packages;
 }
 
 function issueOf(
@@ -279,11 +265,6 @@ export function registerWorkflowRoutes(handlers: ApiHandlers, deps: ReadRouteDep
       limit: query.limit,
     });
   });
-
-  handlers.register('listWorkflowPackages', async () => {
-    const installer = packagesOf(servicesOf(deps));
-    return { items: [...(await installer.list())] satisfies ApiInstalledPackage[] };
-  });
 }
 
 export function registerWorkflowCommands(register: CommandRegistrar, deps: CommandRouteDeps): void {
@@ -412,37 +393,6 @@ export function registerWorkflowCommands(register: CommandRegistrar, deps: Comma
     return { version: versionOf(await library.deactivate(params.workflowId, params.version)) };
   });
 
-  register('installWorkflowPackage', async ({ body }) => {
-    const installer = packagesOf(servicesOf(deps));
-    const preview = await installer.preview(body.origin);
-    if (body.approvedHash === undefined) {
-      return {
-        status: 'preview',
-        preview: plain(preview) as ApiPackagePreview,
-        workflows: [],
-      } satisfies InstallWorkflowPackageResult;
-    }
-    if (body.approvedHash !== preview.hash) {
-      throw new Conflict(
-        `The package changed since it was previewed (it is ${preview.hash} now); preview it again`,
-      );
-    }
-    // A refused package is refused by the installer (`invalid_input`), which also writes the situation.
-    const result = await installer.install(body.origin, {
-      approve: (current) => current.hash === body.approvedHash,
-    });
-    return {
-      status: result.status,
-      preview: plain(result.preview) as ApiPackagePreview,
-      workflows: result.workflows.map((workflow) => ({ ...workflow })),
-    } satisfies InstallWorkflowPackageResult;
-  });
-
-  register('removeWorkflowPackage', async ({ params }) => {
-    await packagesOf(servicesOf(deps)).remove(params.packageId);
-    return { removed: params.packageId };
-  });
-
   register('bindWorkflow', async ({ body }) => {
     const { bindings, library } = servicesOf(deps);
     let triggers = body.triggers;
@@ -480,9 +430,4 @@ export function registerWorkflowCommands(register: CommandRegistrar, deps: Comma
   register('stopWorkflowBinding', async ({ params }) => {
     return await servicesOf(deps).bindings.stop(params.bindingId);
   });
-}
-
-/** The same value with every `readonly` of the types dropped (a copy through JSON, for what the API answers). */
-function plain(value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value)) as unknown;
 }
