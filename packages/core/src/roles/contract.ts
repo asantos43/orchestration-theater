@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { z } from 'zod';
-import { ROLE_NAME_PATTERN } from '../registries/roles.js';
+import { ROLE_NAME_PATTERN, type RoleDefinition } from '../registries/roles.js';
 import { TOOL_EFFECT_CLASSES, TOOL_NAME_PATTERN } from '../registries/tools.js';
 
 /**
@@ -108,4 +108,16 @@ export interface RegisteredRole {
   readonly max_effect: RoleMaxEffect;
   readonly escalates_to?: string;
   readonly specialties: readonly string[];
+}
+
+/**
+ * What the code that only reads the registry needs of it (`RoleRegistry` has all of it). Kept here
+ * so `active.ts` and `behavior.ts` do not import the registry, which imports them.
+ */
+export interface RoleLookup {
+  has(id: string): boolean;
+  get(id: string): RegisteredRole | undefined;
+  list(): readonly RegisteredRole[];
+  ids(): readonly string[];
+  definitions(): readonly RoleDefinition[];
 }

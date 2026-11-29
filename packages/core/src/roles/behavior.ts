@@ -7,8 +7,7 @@ import {
 } from '../registries/tools.js';
 import { activeRoleRegistry } from './active.js';
 import { maxEffectOf } from './builtin.js';
-import type { RegisteredRole, RoleMaxEffect, RoleOrigin } from './contract.js';
-import type { RoleRegistry } from './registry.js';
+import type { RegisteredRole, RoleLookup, RoleMaxEffect, RoleOrigin } from './contract.js';
 
 /**
  * What a role DOES, from its registry entry (Phase 11c, P3, D3): the part that the registry of P2
@@ -97,7 +96,7 @@ function behaviorOfEntry(entry: RegisteredRole): RoleBehavior {
  */
 export function roleBehaviorOf(
   role: string,
-  registry: Pick<RoleRegistry, 'get'> | null = activeRoleRegistry(),
+  registry: Pick<RoleLookup, 'get'> | null = activeRoleRegistry(),
 ): RoleBehavior | undefined {
   const entry = registry?.get(role);
   if (entry !== undefined) return behaviorOfEntry(entry);
@@ -119,7 +118,7 @@ export function roleBehaviorOf(
  */
 export function baseRoleOf(
   role: string,
-  registry: Pick<RoleRegistry, 'get'> | null = activeRoleRegistry(),
+  registry: Pick<RoleLookup, 'get'> | null = activeRoleRegistry(),
 ): OfficialRoleId | undefined {
   return roleBehaviorOf(role, registry)?.base ?? undefined;
 }
@@ -130,7 +129,7 @@ export function baseRoleOf(
  * the Executors their contract declares.
  */
 export function extraRolesOf(
-  registry: Pick<RoleRegistry, 'list'> | null = activeRoleRegistry(),
+  registry: Pick<RoleLookup, 'list'> | null = activeRoleRegistry(),
 ): readonly { id: string; base: OfficialRoleId | null; executors: readonly string[] }[] {
   if (registry === null) return [];
   return registry
@@ -166,7 +165,7 @@ export function isCommonTool(tool: Pick<ToolDefinition, 'roles' | 'effect'>): bo
 export function toolVisibleToRole(
   tool: Pick<ToolDefinition, 'name' | 'roles' | 'effect'>,
   role: string,
-  registry: Pick<RoleRegistry, 'get'> | null = activeRoleRegistry(),
+  registry: Pick<RoleLookup, 'get'> | null = activeRoleRegistry(),
 ): boolean {
   if (tool.roles.includes(role)) return true;
   const entry = registry?.get(role);
