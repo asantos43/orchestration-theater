@@ -990,6 +990,10 @@ describe('the managed ACP adapters (P13, N254 revised)', () => {
     const t = await setup();
     const fixture = fixtureAdapter();
     const registry = await startFakeRegistry(fixture);
+    // The registry holds its answers until the check below: `launchSpec` prepares the profile
+    // before it asks for the command, and the install from the local registry can end in that
+    // time (it did once on the Windows runner).
+    const release = registry.hold();
     try {
       const situations = new RecordingSituations();
       const config = parseConfig(`${OPEN}clients:\n  adapters:\n    registry: ${registry.url}\n`);
@@ -1009,6 +1013,7 @@ describe('the managed ACP adapters (P13, N254 revised)', () => {
       await expect(claude.launchSpec(t.profile('claude-code'), TEST_POLICY, t.dir)).rejects.toThrow(
         /being installed/,
       );
+      release();
       const entry = join(
         dataPaths(t.dir).adapters,
         'claude-agent-acp',
@@ -1028,6 +1033,7 @@ describe('the managed ACP adapters (P13, N254 revised)', () => {
         { kind: 'adapter_installed' },
       ]);
     } finally {
+      release();
       await registry.close();
       await t.dispose();
     }
