@@ -360,7 +360,7 @@ describe('a bundle with an embedded and a cited plugin', () => {
       bundleId: 'review-kit',
       plugin: 'notes',
       approvedHash: approved,
-      currentHash: w.plugins.get('notes')?.manifestHash,
+      currentHash: w.plugins.get('notes')?.currentManifestHash,
       projects: ['scn-1', 'scn-2'],
     });
   });
@@ -495,6 +495,8 @@ describe('an embedded plugin', () => {
   });
 
   it('is refused when a role of a tool does not exist', async () => {
+    // As in the daemon, a registry is in place: with none, any well-formed <owner>/<role> passes.
+    setActiveRoleRegistry(new RoleRegistry());
     const w = await world();
     const manifest = manifestText({ id: 'notes' }).replace('[actor, critic]', '[nobody/ghost]');
     const folder = await makeBundle({ files: embedded('notes', { 'plugin.yaml': manifest }) });

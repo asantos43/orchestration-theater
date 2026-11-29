@@ -216,6 +216,8 @@ describe('PluginRegistry', () => {
 
   describe('a plugin that belongs to a bundle (P6)', () => {
     const owned = async (): Promise<string> => {
+      // A plugin of a bundle lives under <data>/plugins, like one installed from git or npm.
+      folder = await writePluginFolder(join(pluginPaths(data.dir).dir, 'demo-db', '1.0.0'));
       const hash = await hashOf();
       await registry.register({
         id: 'demo-db',
