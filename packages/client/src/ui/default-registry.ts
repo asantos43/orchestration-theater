@@ -164,6 +164,41 @@ function workflowsActions(): NonNullable<UiRegistryDefinition['actions']> {
 }
 
 /**
+ * The actions of the tab Bundles (P14 of Phase 11c), in the context `bundles`. [proposta] Bare
+ * letters, like the tabs Settings, Plugins and Workflows: `K`/`J` walk the list, `I` installs (asks
+ * for the origin, then shows the full preview), `U` updates the one under the cursor (reads its
+ * origin again and shows what changed), `E` and `D` turn the plugins it brought on and off in the
+ * project selected in the side bar, `O` and `F` turn the whole bundle on and off (all projects),
+ * `X` removes it and `R` reads the list again. The origin is typed in a line that takes the
+ * keyboard while it is open, and every confirmation takes it too. They are not commands of the
+ * palette: they act on the bundle under the cursor.
+ */
+const BUNDLES_KEYS: readonly (readonly [name: string, keys: readonly string[]])[] = [
+  ['itemPrev', ['K']],
+  ['itemNext', ['J']],
+  ['install', ['I']],
+  ['update', ['U']],
+  ['enable', ['E']],
+  ['disable', ['D']],
+  ['turnOn', ['O']],
+  ['turnOff', ['F']],
+  ['remove', ['X']],
+  ['reload', ['R']],
+];
+
+function bundlesActions(): NonNullable<UiRegistryDefinition['actions']> {
+  return BUNDLES_KEYS.map(([name, keys]) => ({
+    id: `bundles.${name}`,
+    textKey: `actions.bundles.${name}`,
+    group: 'bundles',
+    context: 'bundles' as const,
+    surfaces: ['tui' as const],
+    palette: false,
+    keys: terminalKeys(keys),
+  }));
+}
+
+/**
  * The actions of the setup assistant (P17 of docs/18), in the context `setup`: the screen of the
  * assistant is not an area of the layout, so these keys are alive only while it is open. [proposta]
  * The letters are bare because a field is read by the screen itself, which takes every key while a
@@ -230,6 +265,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'settings', textKey: 'groups.settings', order: 37 },
     { id: 'plugins', textKey: 'groups.plugins', order: 39 },
     { id: 'workflows', textKey: 'groups.workflows', order: 39 },
+    { id: 'bundles', textKey: 'groups.bundles', order: 39 },
     { id: 'setup', textKey: 'groups.setup', order: 38 },
     { id: 'general', textKey: 'groups.general', order: 40 },
   ],
@@ -242,6 +278,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'settings', textKey: 'tabs.settings', order: 60, keys: terminalKeys(['F5']) },
     { id: 'plugins', textKey: 'tabs.plugins', order: 70, keys: terminalKeys(['F6']) },
     { id: 'workflows', textKey: 'tabs.workflows', order: 80, keys: terminalKeys(['F7']) },
+    { id: 'bundles', textKey: 'tabs.bundles', order: 90, keys: terminalKeys(['F8']) },
   ],
   actions: [
     {
@@ -754,6 +791,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     ...settingsActions(),
     ...pluginsActions(),
     ...workflowsActions(),
+    ...bundlesActions(),
     ...setupActions(),
     {
       id: 'palette.open',

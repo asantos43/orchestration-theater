@@ -132,7 +132,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (#457) |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
-| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | a fazer |
+| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | a fazer |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
@@ -622,6 +622,29 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 **Forma [proposta]:** a lista dos bundles com versão, origem, assinatura e estado; instalar com a prévia completa e a aprovação; ligar e desligar por projeto; atualizar com a prévia do que mudou; remover. Os testes num terminal real reaproveitam o `@microsoft/tui-test` (N320).
 
 **Aceite:** instalar, ligar, atualizar e remover pela TUI com o `fake-agent`, num teste de terminal real.
+
+**Como ficou (P14)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **A aba.** `packages/tui/src/bundles/` (novo): `api.ts` (as chamadas, sobre o `ApiClient`), `model.ts` (as linhas puras: a prévia, o que mudou, o estado por projeto), `bundles-tab.tsx` (a aba) e `index.ts`. A aba `bundles` (F8, ordem 90) está no registro de interface do `packages/client` (`keys.ts`, `default-registry.ts`) e em `layout/tab-content.ts`. Ela segue as abas Plugins e Workflows: a lista com versão, origem (`pasta` ou `git`), assinatura e estado, e abaixo os detalhes do que está sob o cursor. [V: `tsc -b`]
+- **Instalar** (`I`): a origem é digitada numa linha que toma o teclado; o Enter chama `POST /v1/bundles/install` sem `approvedHash`, só para a prévia, e a tela mostra a prévia inteira (assinatura, o que ele pode fazer, as permissões novas, as seções e os itens). Aprovar reenvia o mesmo pedido com o `hash` da prévia; se o conteúdo mudou entre a prévia e a aprovação o daemon responde 409 e a tela diz isso. Nada é salvo antes da aprovação. A API do `packages/client` já tinha as chamadas do P5 (`listBundles`, `installBundle`, `removeBundle`, `enableBundle`, `disableBundle`); não faltou nenhuma. [V: lido]
+- **Atualizar** (`U`): lê de novo a origem gravada (o caminho ou `git:<url>#<ref>`) e mostra o que mudou, seção por seção (o que entra, o que sai, o que fica) e as permissões novas; mesma versão e mesmo conteúdo diz que nada muda.
+- **Ligar e desligar.** Por projeto (`E`, `D`): liga ou desliga, no projeto escolhido na barra lateral, os plugins que o bundle trouxe, pelas rotas de plugins (a aprovação mostra o que cada um pede e usa o `currentManifestHash`). O bundle inteiro (`O`, `F`) liga e desliga pelas rotas de bundle e vale para todos os projetos. [V: lido nas rotas]
+- **Remover** (`X`): confirma com `y/n`; o daemon recusa (409) enquanto o bundle está ligado, e a tela mostra a falha.
+- **Aprovação.** Enter, quando a prévia está pronta e sem aviso; a letra de sim digitada (`y` em inglês, `s` em português) quando o daemon pede confirmação (`unsigned` ou `new_permissions`); nenhuma tecla quando o bundle foi recusado (só Esc). O que é vindo do bundle passa por `safeText` (nenhum escape ou controle chega ao terminal).
+- **A origem dos papéis** na tela de Executores já estava no P3 (`[origem]` ao lado do papel); o P14 não mexeu nela.
+- **Atualização por evento:** a aba lê de novo em `bundle.*` e `plugin.installed|removed|enabled|disabled` (não há evento de ligar e desligar o bundle; a aba que o fez já lê de novo ao terminar).
+- **Eventos novos:** nenhum. **Chaves de configuração novas:** nenhuma. Chaves de tradução: `tabs.bundles`, `groups.bundles`, `actions.bundles.*` e `bundles.*`, em `en` e `pt-BR`.
+- **Testes escritos, vitest não rodado pelo agente (ordem do dono) [N]:** `model.test.ts` (as linhas puras, o texto hostil), `bundles-tab.test.tsx` (a aba sobre uma API falsa: lista, instalar com `y` e com Enter, recusado, rolagem, 409, atualizar, ligar e desligar por projeto e inteiro, remover, evento, texto hostil), `bundles-tab.integration.test.tsx` (um daemon real no processo, em `en` e `pt-BR`: instalar um bundle local sem assinatura, desligar, ligar, atualizar e remover), `no-bundle-code.test.ts` (a aba não carrega nem executa código) e `bundles.terminal.e2e.test.ts` (terminal real com o `fake-agent`: o mesmo caminho, e confere pelo cliente e pelos eventos `bundle.*`). O e2e foi incluído na lista do job `tui-terminal` da CI. [V: tsc, eslint, prettier]
+- **Não verificado [N]:** nenhuma rodada manual da TUI (o visual, as cores, a rolagem da prévia num terminal real), nenhum teste com um bundle assinado nem com um bundle `git:`, e nenhum teste da ligação por projeto contra um bundle com plugins num daemon real (só sobre a API falsa).
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O diretório** `packages/tui/src/bundles/` (o plano diz `tui/src/bundles/`) e a aba própria `bundles` em F8, em vez de uma tela dentro de Plugins.
+- **As teclas**, letras soltas como nas abas Plugins e Workflows: `K`/`J` andam, `I` instala, `U` atualiza, `E`/`D` plugins no projeto, `O`/`F` o bundle inteiro, `X` remove, `R` lê de novo. Nenhuma está na paleta.
+- **Ligar por projeto é dos plugins do bundle**, e o bundle inteiro liga e desliga para todos os projetos: a API não liga um bundle por projeto, só os plugins. A aba mostra os dois, com teclas diferentes.
+- **A regra da aprovação** (Enter, a letra digitada ou nenhuma), para que um aviso de segurança nunca seja aprovado por um Enter distraído.
+- **As permissões vêm antes das listas de itens** na prévia, e a prévia rola; cada seção mostra até 8 itens e diz quantos faltam.
+- **A atualização lê a origem gravada** em vez de pedir de novo (um bundle de pasta lê a pasta, um `git:` lê a mesma `ref`).
+- **A chave de idempotência** de cada comando é nova por chamada (`randomUUID`), como nas outras abas.
+- **Sem evento e sem chave de configuração novos:** o que a aba faz já gera os eventos `bundle.*` e `plugin.*` do daemon.
 
 ### P15. Workflow `bundle-author` (D13, N351)
 

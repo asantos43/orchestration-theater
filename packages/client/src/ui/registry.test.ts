@@ -34,7 +34,7 @@ describe('interface registry', () => {
       ...DEFAULT_UI_REGISTRY_DEFINITION,
       tabs: [
         ...DEFAULT_UI_REGISTRY_DEFINITION.tabs,
-        { id: 'agenda', textKey: 'tabs.agenda', order: 90, keys: keys(['F8']) },
+        { id: 'agenda', textKey: 'tabs.agenda', order: 100, keys: keys(['F9']) },
       ],
     });
     expect(registry.tabs.map((tab) => tab.id)).toContain('agenda');
@@ -59,6 +59,7 @@ describe('interface registry', () => {
     expect(tabContextOf('settings')).toBe('settings');
     expect(tabContextOf('plugins')).toBe('plugins');
     expect(tabContextOf('workflows')).toBe('workflows');
+    expect(tabContextOf('bundles')).toBe('bundles');
     expect(tabContextOf('agenda')).toBeUndefined();
     // E is taken by directives.extend and settings.edit, each in its own tab.
     expect(DEFAULT_UI_REGISTRY.entry('directives.extend')?.context).toBe('directives');
