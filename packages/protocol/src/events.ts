@@ -253,6 +253,12 @@ import {
   RoleRegisteredPayloadSchema,
   RoleRejectedPayloadSchema,
 } from './role-events.js';
+import {
+  ConfigLayerRejectedPayloadSchema,
+  ConfigLayerRemountFailedPayloadSchema,
+  ConfigLayerShadowedPayloadSchema,
+  ConfigPresetAppliedPayloadSchema,
+} from './config-layer-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1343,6 +1349,27 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: RoleConfigUnknownPayloadSchema,
   }),
+  // The layered configuration (docs/28; plan of Phase 11c, P11).
+  defineEventType({
+    type: 'config.preset.applied',
+    schemaVersion: 1,
+    payload: ConfigPresetAppliedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'config.layer.shadowed',
+    schemaVersion: 1,
+    payload: ConfigLayerShadowedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'config.layer.rejected',
+    schemaVersion: 1,
+    payload: ConfigLayerRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'config.layer.remount_failed',
+    schemaVersion: 1,
+    payload: ConfigLayerRemountFailedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1557,6 +1584,10 @@ export type ApiStreamLaggedPayload = DaemonEventPayloads['api.stream_lagged'];
 export type ScenarioDecisionAnsweredPayload = DaemonEventPayloads['scenario.decision_answered'];
 export type ConfigEditedPayload = DaemonEventPayloads['config.edited'];
 export type ConfigChangedPayload = DaemonEventPayloads['config.changed'];
+export type ConfigPresetAppliedPayload = DaemonEventPayloads['config.preset.applied'];
+export type ConfigLayerShadowedPayload = DaemonEventPayloads['config.layer.shadowed'];
+export type ConfigLayerRejectedPayload = DaemonEventPayloads['config.layer.rejected'];
+export type ConfigLayerRemountFailedPayload = DaemonEventPayloads['config.layer.remount_failed'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

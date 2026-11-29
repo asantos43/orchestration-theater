@@ -111,4 +111,31 @@ describe('hot reload of the configuration (N188)', () => {
     expect(settings.timeoutMs).not.toBe(before);
     expect(settings.timeoutMaxMs).toBe(6 * 60 * 60 * 1000);
   });
+
+  it('takes in the control keys of the layers (P11): config.* and bundles.presets.*', () => {
+    expect(isHotPath('config.layers')).toBe(true);
+    expect(isHotPath('bundles.presets.apply')).toBe(true);
+    expect(isHotPath('bundles.presets.approved')).toBe(true);
+    expect(isHotPath('bundles.packages.sources')).toBe(false);
+    expect(isHotPath('bundles.sections.presets.max_presets')).toBe(false);
+  });
+
+  it('copies bundles.presets in place, and the rest of bundles stays (P11)', () => {
+    const live = parseConfig('bundles:\n  packages:\n    activate: always\n');
+    const presets = live.bundles.presets;
+    const next = parseConfig(
+      'bundles:\n  packages:\n    activate: never\n  presets:\n    apply: on_enable\n    approved: ["acme/strict@1.0.0"]\n',
+    );
+    applyHotSections(live, next, ['bundles.presets.apply']);
+    expect(live.bundles.presets.apply).toBe('on_enable');
+    expect(live.bundles.presets.approved).toEqual(['acme/strict@1.0.0']);
+    expect(presets).toBe(live.bundles.presets);
+    expect(live.bundles.packages.activate).toBe('always');
+  });
+
+  it('copies config.layers in place (P11)', () => {
+    const live = parseConfig('');
+    applyHotSections(live, parseConfig('config:\n  layers: [defaults, user]\n'), ['config.layers']);
+    expect(live.config.layers).toEqual(['defaults', 'user']);
+  });
 });

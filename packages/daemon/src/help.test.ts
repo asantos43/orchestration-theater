@@ -8,6 +8,7 @@ import { VAULT_ACTIONS } from './commands/vault.js';
 import { TRAJECTORY_ACTIONS } from './atif/command.js';
 import { DIRECTIVE_ACTIONS } from './directives/command.js';
 import { BUNDLE_ACTIONS } from './commands/bundle.js';
+import { CONFIG_ACTIONS } from './commands/config.js';
 import { FLOW_ACTIONS } from './commands/flow.js';
 import { EXECUTOR_ACTIONS } from './executors/command.js';
 import { PLUGIN_ACTIONS } from './plugins/command.js';
@@ -36,6 +37,7 @@ const PARSER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   vault: VAULT_ACTIONS,
   flow: FLOW_ACTIONS,
   bundle: BUNDLE_ACTIONS,
+  config: CONFIG_ACTIONS,
   trajectory: TRAJECTORY_ACTIONS,
   api: ['rotate-token'],
 };

@@ -2,6 +2,7 @@
 import type { EventLog } from '@otheater/core';
 import type { DaemonConfig } from './config.js';
 import { applyHotSections, splitByReload } from './config-hot.js';
+import { flattenLeaves, type AssembledConfig, type PlainObject } from './config-layers.js';
 import type { Logger } from './logger.js';
 import { writeSituation } from './situations.js';
 
@@ -16,6 +17,13 @@ import { writeSituation } from './situations.js';
  * - lets the daemon re-read what it copied at the start (`onHot`: the spending caps);
  * - writes the event `config.changed {hot, restart}` when something was hot.
  * A hand edit of the file does not come through here: it waits for the restart.
+ *
+ * P11 of Phase 11c [proposta]: with `layers` the reloader assembles the layers again from the files
+ * (the `config.yaml` the write just changed, the presets of the bundles, the edition) and copies
+ * the hot parts of THAT configuration; the paths it reports are the ones the write named plus every
+ * key whose value changed in the assembly (a preset that entered, a bundle that was disabled).
+ * `remount` is the same without a write: the presets section calls it when a bundle is enabled,
+ * disabled, installed or removed.
  */
 
 /** What a write of the file tells the reloader. */
@@ -41,6 +49,18 @@ export interface ConfigReloader {
   readonly announce: (result: ConfigReloadResult) => Promise<void>;
   /** `apply` and `announce`. */
   readonly reload: (change: ConfigChange) => Promise<ConfigReloadResult>;
+  /** Assembles the layers again (nothing was written to `config.yaml`) and takes in what changed. */
+  readonly remount: () => Promise<ConfigReloadResult>;
+}
+
+/** What the reloader needs to assemble the layers again (`config-layers.ts`). */
+export interface ConfigLayersWiring {
+  /** Reads the files and assembles the effective configuration. */
+  readonly assemble: () => Promise<AssembledConfig>;
+  /** Tells the event log what the assembly decided (`ConfigLayerAnnouncer.announce`). */
+  readonly announce: (assembled: AssembledConfig) => Promise<void>;
+  /** The assembly the daemon started with: what the first reload compares to. */
+  readonly initial?: AssembledConfig | undefined;
 }
 
 export interface ConfigReloaderOptions {
@@ -54,14 +74,49 @@ export interface ConfigReloaderOptions {
    * the file is already written, so an error is logged and the paths stay hot.
    */
   readonly onHot?: ((hot: readonly string[]) => Promise<void> | void) | undefined;
+  /** The layered configuration; without it the reloader copies the result of the write as before. */
+  readonly layers?: ConfigLayersWiring | undefined;
+}
+
+/** The leaf paths whose value differs between two merged documents (both ways: added, changed, removed). */
+export function changedPaths(before: PlainObject, after: PlainObject): string[] {
+  const a = flattenLeaves(before, { keepEmpty: true });
+  const b = flattenLeaves(after, { keepEmpty: true });
+  const paths = new Set<string>();
+  for (const [path, value] of b) {
+    if (!a.has(path) || JSON.stringify(a.get(path)) !== JSON.stringify(value)) paths.add(path);
+  }
+  for (const path of a.keys()) if (!b.has(path)) paths.add(path);
+  return [...paths].sort();
 }
 
 export function createConfigReloader(options: ConfigReloaderOptions): ConfigReloader {
-  const { config, events, logger, onHot } = options;
+  const { config, events, logger, onHot, layers } = options;
+  let previous: PlainObject | undefined = layers?.initial?.raw;
+  /** The configuration to copy from and the paths to split: the assembly when there are layers. */
+  const resolve = async (
+    change: ConfigChange,
+  ): Promise<{ next: ConfigChange['next']; paths: readonly string[] }> => {
+    if (layers === undefined) return change;
+    try {
+      const assembled = await layers.assemble();
+      const moved = previous === undefined ? [] : changedPaths(previous, assembled.raw);
+      previous = assembled.raw;
+      await layers.announce(assembled);
+      return { next: assembled.config, paths: [...new Set([...change.paths, ...moved])].sort() };
+    } catch (error) {
+      logger.error(
+        { err: error },
+        'config reload: could not assemble the layers, using the file alone',
+      );
+      return change;
+    }
+  };
   const apply = async (change: ConfigChange): Promise<ConfigReloadResult> => {
-    const { hot, restart } = splitByReload(change.paths);
+    const resolved = await resolve(change);
+    const { hot, restart } = splitByReload(resolved.paths);
     if (hot.length > 0) {
-      applyHotSections(config, change.next, hot);
+      applyHotSections(config, resolved.next, hot);
       try {
         await onHot?.(hot);
       } catch (error) {
@@ -86,6 +141,11 @@ export function createConfigReloader(options: ConfigReloaderOptions): ConfigRelo
     announce,
     reload: async (change) => {
       const result = await apply(change);
+      await announce(result);
+      return result;
+    },
+    remount: async () => {
+      const result = await apply({ next: config, paths: [] });
       await announce(result);
       return result;
     },

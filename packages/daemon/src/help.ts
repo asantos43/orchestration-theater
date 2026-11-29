@@ -120,6 +120,13 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     notes: true,
   },
   {
+    name: 'config',
+    group: 'work',
+    actions: ['get', 'presets', 'apply', 'revoke'],
+    options: ['json'],
+    notes: true,
+  },
+  {
     name: 'flow',
     group: 'work',
     actions: [

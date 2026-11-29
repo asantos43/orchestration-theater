@@ -17,21 +17,27 @@ import type { DaemonConfig } from './config.js';
  * paths. `profiles.<id>.codex_link` and the fixed keys of `profiles` (`drain`, `shims`...) shape
  * what the start builds and stay for the restart. Editing the file by hand stays a restart.
  *
+ * P11 of Phase 11c [proposta]: the layered configuration (`config-layers.ts`) is assembled again at
+ * run time, so its control keys are hot: `config.*` (the order of the layers) and
+ * `bundles.presets.*` (how the presets of the bundles come in, and which the user approved). The
+ * values that a layer brings are as hot as their own paths: a preset that sets `limits.preset`
+ * changes it at once, one that sets `pool.max_sessions` waits for the restart.
+ *
  * The reload replaces the sections IN PLACE, so every service that holds the `config` object sees
  * the new values without being told. A play already open keeps the limits it opened with (the play
  * copies `limits.*` when it opens), which is how `limits` always worked.
  */
 
 /** The sections of `DaemonConfig` that a running daemon takes in without a restart. */
-export const HOT_CONFIG_SECTIONS = ['ui', 'chat', 'limits', 'roles'] as const;
+export const HOT_CONFIG_SECTIONS = ['ui', 'chat', 'limits', 'roles', 'config'] as const;
 export type HotConfigSection = (typeof HOT_CONFIG_SECTIONS)[number];
 
 /** The blocks of `profiles.<id>` that a running daemon takes in (the other one, `codex_link`, wires the quota at the start). */
 const HOT_PROFILE_BLOCKS: readonly string[] = ['budget', 'local'];
 
 /**
- * Whether the dotted key path applies without a restart: the four sections, `executors.*`, and the
- * `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
+ * Whether the dotted key path applies without a restart: the sections of {@link HOT_CONFIG_SECTIONS},
+ * `executors.*`, `bundles.presets.*`, and the `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
  * with a dot cannot be told from a deeper key, so its path is the conservative answer (restart).
  */
 export function isHotPath(path: string): boolean {
@@ -41,6 +47,7 @@ export function isHotPath(path: string): boolean {
   if (head === 'roles' && (second === 'custom' || second === 'unknown_in_config')) return false;
   if ((HOT_CONFIG_SECTIONS as readonly string[]).includes(head)) return true;
   if (head === 'executors') return true;
+  if (head === 'bundles' && second === 'presets') return true;
   if (head === 'profiles' && second?.includes('/') === true) {
     return third === undefined || HOT_PROFILE_BLOCKS.includes(third);
   }
@@ -113,9 +120,9 @@ function syncProfileEntries(live: DaemonConfig, next: DaemonConfig): void {
 
 /**
  * Copies the hot parts of `next` (the validated result of an edit) into `live`, the object the
- * daemon runs with: the four sections of {@link HOT_CONFIG_SECTIONS}, plus `executors` and the
- * `budget` and `local` blocks of the profiles when `hot` (the paths that changed) says one of them
- * did, or always when `hot` is left out. Nothing else is touched.
+ * daemon runs with: the sections of {@link HOT_CONFIG_SECTIONS}, plus `executors`, `bundles.presets`
+ * and the `budget` and `local` blocks of the profiles when `hot` (the paths that changed) says one
+ * of them did, or always when `hot` is left out. Nothing else is touched.
  */
 export function applyHotSections(
   live: DaemonConfig,
@@ -128,5 +135,10 @@ export function applyHotSections(
     hot === undefined || hot.some((path) => path.split('.')[0] === head);
   for (const section of HOT_CONFIG_SECTIONS) syncSection(target, source, section);
   if (touches('executors')) syncSection(target, source, 'executors');
+  if (touches('bundles')) {
+    const current = target.bundles;
+    const value = source.bundles;
+    if (isPlainObject(current) && isPlainObject(value)) syncSection(current, value, 'presets');
+  }
   if (touches('profiles')) syncProfileEntries(live, next);
 }

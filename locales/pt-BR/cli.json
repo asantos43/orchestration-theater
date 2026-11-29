@@ -99,7 +99,10 @@
       "positive": "é preciso um número positivo",
       "integer": "é preciso um número inteiro positivo",
       "choice": "use um destes: {{detail}}"
-    }
+    },
+    "missingConfigAction": "Falta a ação de \"ot config\". Use get, presets, apply ou revoke.",
+    "unknownConfigAction": "Ação desconhecida \"{{action}}\" para \"ot config\". Use get, presets, apply ou revoke.",
+    "configArguments": "Argumentos errados para \"ot config {{action}}\". Use: ot config {{action}} {{shape}}"
   },
   "daemon": {
     "running": "Daemon do OTheater em execução (pid {{pid}}), dados em {{dataDir}}. Pressione Ctrl+C para parar.",
@@ -388,6 +391,39 @@
     "removed": "Bundle {{id}} removido.",
     "enabled": "Bundle {{id}} ligado: o que ele trouxe voltou a valer.",
     "disabled": "Bundle {{id}} desligado: o que ele trouxe não está em uso."
+  },
+  "config": {
+    "none": "nada",
+    "loadFailed": "Não foi possível montar a configuração: {{reason}}",
+    "refused": "O daemon recusou ({{code}}): {{message}}",
+    "writeFailed": "Não foi possível gravar a configuração: {{reason}}",
+    "get": {
+      "line": "{{path}} = {{value}}  [{{origin}}]",
+      "unknown": "Nenhum valor em \"{{path}}\" na configuração."
+    },
+    "status": {
+      "applied": "em uso",
+      "pending": "espera aprovação",
+      "rejected": "não usada",
+      "off": "desligada",
+      "disabled": "bundle desligado"
+    },
+    "presets": {
+      "mode": "bundles.presets.apply: {{mode}}",
+      "none": "Nenhum bundle instalado traz predefinições.",
+      "line": "{{key}} [{{status}}] define {{sets}}{{why}}",
+      "pendingHint": "Para aprovar uma: ot config apply <bundle>[/<predefinição>]"
+    },
+    "approval": {
+      "unknown": "Nenhuma predefinição corresponde a \"{{selector}}\". Veja: ot config presets",
+      "applied": "Aprovada: {{list}}.",
+      "alreadyApplied": "Já aprovada: {{list}}.",
+      "revoked": "Aprovação retirada: {{list}}.",
+      "notApproved": "Não estava aprovada, nada a retirar: {{list}}.",
+      "modeNote": "bundles.presets.apply é {{mode}}: a aprovação fica no config.yaml e só importa com apply: ask.",
+      "viaDaemon": "Gravado no config.yaml pelo daemon; vale {{applies}}.",
+      "viaFile": "Gravado em {{path}}; o daemon não está em execução, então vale na próxima partida."
+    }
   },
   "profile": {
     "daemonRunning": "O daemon está rodando neste diretório de dados. Pare-o antes de mexer nos perfis (o controle ao vivo de um daemon em execução ainda não existe).",
@@ -1051,6 +1087,34 @@
             "summary": "list: inclui as ordens expiradas e revogadas"
           }
         }
+      },
+      "config": {
+        "summary": "Mostra a configuração com a camada de cada valor e aprova as predefinições dos bundles",
+        "description": "A configuração do daemon é montada em camadas: os padrões, a edição, as predefinições dos bundles ligados e o seu config.yaml, que vence. Aqui você vê o resultado e de onde veio cada valor, e aprova predefinições (bundles.presets.apply: ask). Lê os arquivos, então funciona com o daemon parado.",
+        "usage": "ot config <ação> [argumentos] [opções]",
+        "actions": {
+          "get": {
+            "summary": "Mostra os valores efetivos e a camada de cada um (todos sob o caminho, com os padrões)",
+            "args": "[caminho]"
+          },
+          "presets": {
+            "summary": "Lista as predefinições dos bundles instalados e o que houve com cada uma"
+          },
+          "apply": {
+            "summary": "Aprova as predefinições de um bundle (ou uma delas) para a versão atual",
+            "args": "<bundle>[/<predefinição>]"
+          },
+          "revoke": {
+            "summary": "Retira uma aprovação",
+            "args": "<bundle>[/<predefinição>]"
+          }
+        },
+        "options": {
+          "json": {
+            "summary": "Imprime JSON em vez de texto"
+          }
+        },
+        "notes": "Camadas, da mais fraca: defaults, edition, bundle, user (config.layers muda a ordem). Um valor do config.yaml cobre a mesma chave de uma predefinição ou da edição. Uma predefinição de bundle é um pedaço de config.yaml que o bundle traz; com bundles.presets.apply: ask (o padrão) ela só entra depois de ot config apply, e uma nova versão do bundle pergunta de novo; on_enable a coloca quando o bundle é ligado; off as ignora. O config.yaml é o único arquivo que você edita: desligar ou remover um bundle tira os valores dele sem mexer no arquivo."
       },
       "flow": {
         "summary": "Workflows: conferir, simular, salvar, ativar, ligar a um cenário",
