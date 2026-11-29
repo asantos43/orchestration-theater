@@ -318,7 +318,7 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
       expect(roleEventsOf(events)).toEqual(['role.effect_denied']);
     });
 
-    it('off holds nobody back: a bundle role above its ceiling passes, with no event and no question', async () => {
+    it('off holds nobody back: a bundle role above its ceiling passes, with no role event and no question about the ceiling', async () => {
       const { server, grantFor, asked, call, events } = await setup({
         escalation: 'deny',
         pluginCeiling: 'off',
@@ -326,7 +326,10 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
       const reply = await callTool(server, grantFor('acme/low'), 'demo__env_report');
       expect(reply.result?.isError ?? false).toBe(false);
       expect(call).toHaveBeenCalledTimes(1);
-      expect(asked).toEqual([]);
+      // Only the approval of the tool itself (the policy of the effects) is asked, not the ceiling.
+      expect(asked).toHaveLength(1);
+      expect(asked[0]).toContain('Allow the tool demo__env_report');
+      expect(asked[0]).not.toContain('ceiling');
       expect(roleEventsOf(events)).toEqual([]);
     });
   });
