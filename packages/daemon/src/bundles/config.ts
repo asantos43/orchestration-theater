@@ -25,6 +25,11 @@
  * `bundles.sections.workflows.max_workflows` [proposta] is the limit of the `workflows` section
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
  *
+ * `bundles.plugins` (P6, D2) is the block of the `plugins` section:
+ * - `references`: `pinned` (default) lets a bundle cite a plugin (`git:<url>#<commit>` or
+ *   `npm:<name>@<exact version>`), `off` allows only the plugins embedded in the bundle.
+ * - `enable`: `ask` (default) installs the plugins and leaves each project to turn them on;
+ *   `on_install` turns them on in every project the daemon knows when the bundle is approved.
  * `bundles.sections.prompts` [proposta] is the block of the `prompts` section (Phase 11c, P4):
  * `max_prompts` is how many prompts one bundle may bring (default 50) and `max_prompt_bytes` the
  * size of each one (default `64KB`).
@@ -40,6 +45,12 @@ export type BundleUnsignedMode = (typeof BUNDLE_UNSIGNED_MODES)[number];
 
 export const BUNDLE_ACTIVATE_MODES = ['when_none', 'always', 'never'] as const;
 export type BundleActivateMode = (typeof BUNDLE_ACTIVATE_MODES)[number];
+
+export const BUNDLE_PLUGIN_REFERENCES_MODES = ['pinned', 'off'] as const;
+export type BundlePluginReferencesMode = (typeof BUNDLE_PLUGIN_REFERENCES_MODES)[number];
+
+export const BUNDLE_PLUGIN_ENABLE_MODES = ['ask', 'on_install'] as const;
+export type BundlePluginEnableMode = (typeof BUNDLE_PLUGIN_ENABLE_MODES)[number];
 
 /** The value of `bundles.packages.ssh_keygen` that looks for `ssh-keygen` in `PATH`. */
 export const BUNDLE_SSH_KEYGEN_AUTO = 'auto';
@@ -87,6 +98,10 @@ export interface BundlesSettings {
     /** Optional so that a caller that does not use the `prompts` section need not give it. */
     readonly prompts?: BundlePromptsSettings | undefined;
   };
+  readonly plugins: {
+    readonly references: BundlePluginReferencesMode;
+    readonly enable: BundlePluginEnableMode;
+  };
 }
 
 /** The defaults of `bundles`, for an installer built without a configuration. */
@@ -104,4 +119,5 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     ssh_keygen: BUNDLE_SSH_KEYGEN_AUTO,
   },
   sections: { workflows: { max_workflows: 50 }, prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS },
+  plugins: { references: 'pinned', enable: 'ask' },
 };

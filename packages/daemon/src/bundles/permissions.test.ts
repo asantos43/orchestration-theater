@@ -2,7 +2,13 @@
 import { PLAY_WORKFLOW, validateWorkflow, type ValidWorkflow } from '@otheater/workflows';
 import { describe, expect, it } from 'vitest';
 import { workflowYaml } from './bundles.test-support.js';
-import { addedPermissions, describeWorkflowPermissions, permissionKeys } from './permissions.js';
+import { parsePluginManifest } from '@otheater/core';
+import {
+  addedPermissions,
+  describePluginPermissions,
+  describeWorkflowPermissions,
+  permissionKeys,
+} from './permissions.js';
 
 function valid(document: unknown): ValidWorkflow {
   const result = validateWorkflow(document);
@@ -68,5 +74,53 @@ describe('permissionKeys and addedPermissions', () => {
       'public_write:comment',
     ]);
     expect(addedPermissions(permissionKeys(permissions), permissions)).toEqual([]);
+  });
+});
+
+describe('describePluginPermissions', () => {
+  function manifest(id: string, extra: Record<string, unknown> = {}, effects = 'read') {
+    const result = parsePluginManifest({
+      manifest_version: 1,
+      id,
+      version: '1.0.0',
+      server: { type: 'stdio', command: ['node', 'server.js'] },
+      tools: [{ name: 'query', roles: ['actor'], effects }],
+      ...extra,
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    return result.manifest;
+  }
+
+  it('reads the plugin, its tools and how its server runs from the manifest', () => {
+    expect(describePluginPermissions([manifest('db')])).toEqual({
+      tools: ['db__query'],
+      plugins: ['db'],
+      effects: ['plugin_server_stdio'],
+      publicWrites: [],
+    });
+  });
+
+  it('adds the effect of a tool that is not read, and the secrets, without repeats', () => {
+    const permissions = describePluginPermissions([
+      manifest('db', { secrets: ['PG_URL'] }, 'external_write'),
+      manifest('files', {}, 'local_write'),
+      manifest('more', {}, 'external_write'),
+    ]);
+    expect(permissions.plugins).toEqual(['db', 'files', 'more']);
+    expect(permissions.effects).toEqual([
+      'plugin_external_write',
+      'plugin_local_write',
+      'plugin_secrets',
+      'plugin_server_stdio',
+    ]);
+  });
+
+  it('shows nothing for no plugin', () => {
+    expect(describePluginPermissions([])).toEqual({
+      tools: [],
+      plugins: [],
+      effects: [],
+      publicWrites: [],
+    });
   });
 });

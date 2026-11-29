@@ -148,6 +148,7 @@ import { ProfileLoginService } from './profiles/login.js';
 import { ProfileService, profileSettingsOf } from './profiles/service.js';
 import { BundlePromptStore, bundlePromptsFile } from './bundles/index.js';
 import { defaultPromptSource, PromptEventNotifier } from './prompts.js';
+import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
@@ -1030,6 +1031,23 @@ async function run(input: RunInput): Promise<DaemonHandle> {
             prompts: {
               store: bundlePrompts,
               allowOfficial: () => config.prompts.bundle.official_roles === 'allow',
+            },
+            // Phase 11c, P6: the plugins a bundle brings go in through the installer of Phase 9,
+            // into the registry the daemon watches (`bundles.plugins.enable` says where they are on).
+            plugins: {
+              registry: plugins,
+              installer: new PluginInstaller({
+                registry: plugins,
+                dataDir: paths.dataDir,
+                sources: config.plugins.install.sources,
+                timeoutMs: config.plugins.install.timeout,
+                npm: config.plugins.install.npm,
+                env: process.env,
+                cwd: process.cwd(),
+                logger,
+                frameworkToolNames: registries.tools.list().map((tool) => tool.name),
+              }),
+              projects: async () => (await store.scenarios.list()).map((scenario) => scenario.id),
             },
           },
           situations: composition.situations,

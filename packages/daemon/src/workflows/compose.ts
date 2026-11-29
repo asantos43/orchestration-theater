@@ -4,6 +4,7 @@ import {
   NotFound,
   type Clock,
   type CodeHost,
+  type EventLog,
   type IssueTracker,
   type Store,
 } from '@otheater/core';
@@ -13,10 +14,13 @@ import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
+import type { PluginInstaller } from '../plugins/install.js';
+import type { PluginRegistry } from '../plugins/registry.js';
 import {
   situationSubject,
   situationText,
   writeSituation,
+  type SituationErrorLog,
   type SituationSink,
 } from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
@@ -25,6 +29,7 @@ import {
   BundleRegistry,
   BundleSectionRegistry,
   bundlePaths,
+  createPluginsSection,
   createPromptsSection,
   createWorkflowsSection,
   type BundleSection,
@@ -116,6 +121,18 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /**
+         * What the `plugins` section of a bundle needs (P6): the registry and the installer of
+         * plugins and the projects (scenarios) a plugin may be turned on in. Absent: bundles have no
+         * `plugins` section.
+         */
+        readonly plugins?:
+          | {
+              readonly registry: Pick<PluginRegistry, 'get' | 'enable' | 'disable'>;
+              readonly installer: Pick<PluginInstaller, 'stageCited' | 'stageEmbedded' | 'remove'>;
+              readonly projects: () => Promise<readonly string[]>;
+            }
+          | undefined;
         /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
         readonly prompts?: PromptsSectionDeps | undefined;
       }
@@ -276,10 +293,12 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4).
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6).
           sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
-            input.bundleEnv.prompts,
+            input.bundleEnv,
+            store.events,
+            logger,
           ),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
@@ -336,12 +355,27 @@ async function announceBudget(
   );
 }
 
-/** The section registry of the installer: `workflows` and, when it has a store, `prompts`. */
+/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
 function bundleSections(
   workflows: BundleSection,
-  prompts: PromptsSectionDeps | undefined,
+  env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  events: Pick<EventLog, 'append'>,
+  logger: SituationErrorLog,
 ): BundleSectionRegistry {
   const sections = new BundleSectionRegistry().register(workflows);
-  if (prompts !== undefined) sections.register(createPromptsSection(prompts));
+  if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
+  const { plugins } = env;
+  if (plugins !== undefined) {
+    sections.register(
+      createPluginsSection({
+        registry: plugins.registry,
+        installer: plugins.installer,
+        projects: plugins.projects,
+        settings: () => env.settings().plugins,
+        events,
+        logger,
+      }),
+    );
+  }
   return sections;
 }

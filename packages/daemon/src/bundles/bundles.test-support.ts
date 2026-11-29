@@ -193,6 +193,8 @@ export interface WriteBundleOptions {
   readonly extraSections?: readonly {
     readonly name: string;
     readonly files: readonly BundleFile[];
+    /** What the section cites instead of carrying (`- ref: ...`). */
+    readonly refs?: readonly string[];
   }[];
   /** Signs the manifest with this key (`bundle.yaml.sshsig`). */
   readonly signWith?: TestKey;
@@ -224,6 +226,7 @@ export async function writeBundleFolder(root: string, options: WriteBundleOption
     sections: sections.map((section) => ({
       name: section.name,
       files: section.files.map((file) => ({ path: file.path, bytes: Buffer.from(file.text) })),
+      refs: 'refs' in section ? section.refs : undefined,
     })),
   });
   const manifestFile = join(root, BUNDLE_MANIFEST_FILE);

@@ -29,6 +29,9 @@ describe('bundles', () => {
         '  sections:',
         '    workflows:',
         '      max_workflows: 3',
+        '  plugins:',
+        '    references: off',
+        '    enable: on_install',
         '',
       ].join('\n'),
     );
@@ -49,6 +52,7 @@ describe('bundles', () => {
         workflows: { max_workflows: 3 },
         prompts: { max_prompts: 50, max_prompt_bytes: 64 * 1024 },
       },
+      plugins: { references: 'off', enable: 'on_install' },
     });
   });
 

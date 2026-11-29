@@ -32,7 +32,7 @@ function section() {
   return createPromptsSection({ store, allowOfficial: () => allowOfficial });
 }
 
-const context = { bundleId: 'acme', settings: DEFAULT_BUNDLES_SETTINGS };
+const context = { bundleId: 'acme', settings: DEFAULT_BUNDLES_SETTINGS, value: undefined };
 
 describe('promptRoleOf', () => {
   it('puts a bare name under the bundle and keeps an official role as it is', () => {

@@ -26,6 +26,8 @@ import type { BundleSectionRegistry, LoadedBundleFile } from './sections.js';
 export interface LoadedSection {
   readonly name: string;
   readonly files: readonly LoadedBundleFile[];
+  /** What the manifest says under the key of the section (`PrepareContext.value`). */
+  readonly value: unknown;
 }
 
 /** A bundle as read from disk, before its sections are checked. */
@@ -167,7 +169,11 @@ async function readFolder(
 
   // The sections first: a bundle with a section this daemon does not know is refused before any
   // file of it is read.
-  const listed: { name: string; entries: readonly { path: string; sha256: string }[] }[] = [];
+  const listed: {
+    name: string;
+    value: unknown;
+    entries: readonly { path: string; sha256: string }[];
+  }[] = [];
   const seen = new Set<string>();
   let count = 0;
   for (const [name, value] of manifest.sections) {
@@ -191,7 +197,7 @@ async function readFolder(
       seen.add(entry.path);
     }
     count += entries.length;
-    listed.push({ name, entries });
+    listed.push({ name, value, entries });
   }
   if (count > limits.max_files) {
     throw new BundleRejection(
@@ -204,7 +210,7 @@ async function readFolder(
   const realRoot = await realpath(root);
   let bytesLeft = limits.max_bytes - manifestBytes.length;
   const loadedSections: LoadedSection[] = [];
-  for (const { name, entries } of listed) {
+  for (const { name, value, entries } of listed) {
     const files: LoadedBundleFile[] = [];
     for (const entry of entries) {
       const file = join(root, ...entry.path.split('/'));
@@ -234,7 +240,7 @@ async function readFolder(
       }
       files.push({ path: entry.path, bytes });
     }
-    loadedSections.push({ name, files });
+    loadedSections.push({ name, files, value });
   }
   return {
     header: manifest.header,
