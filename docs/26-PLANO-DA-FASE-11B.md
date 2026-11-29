@@ -1008,6 +1008,10 @@ Depois, o P4 e o P12 correm em paralelo. O **P10b** vem por último, com o resto
   3. **Ligar a peça real ao `WorkflowRuntime`** (a `play` 2.1 migrando de verdade), num passo próprio da Fase 12, ou aceitar que a migração da peça fique coberta só com o `PlayStageHost` falso.
   4. **Um e2e do editor da TUI num terminal real** contra o daemon do `fake-agent` (o `@microsoft/tui-test` do P17), que abre a aba Workflows, valida, grava e ativa uma versão. Alternativa: manter o editor coberto só pelo `workflows-tab.integration.test.tsx`.
   5. **Uma chave (por exemplo `OT_REQUIRE_SSH_KEYGEN=1`, no estilo do `OT_REQUIRE_PTY`)** que transforme em falha o pulo dos itens 1.4 e 1.5 quando o `ssh-keygen` não existe, para uma máquina sem OpenSSH não passar o aceite em silêncio. Alternativa: manter o pulo.
+- **Decisões do dono, 2026-11-28 [V]** (por múltipla escolha; N338 do [docs/13](13-DECISOES-EM-ABERTO.md)):
+  - item 1: **a fase fecha já, sem esperar o teste manual no Windows**, que vira um item aberto; o fechamento acontece quando entrarem os três extras abaixo (Claude entendeu as duas respostas juntas assim: "fechar já" e "os extras antes do fechamento");
+  - itens 2, 4 e 5 ("Todas acima"): os três extras entram antes do fechamento, cada um no seu PR: o `pnpm test:chaos` completo (o workflow `Chaos` por `workflow_dispatch` na main, porque no #441 ele foi pulado: nenhum caminho do filtro mudou [V]), o e2e do editor da TUI num terminal real e a chave `OT_REQUIRE_SSH_KEYGEN`;
+  - item 3: **a peça real ligada ao `WorkflowRuntime` vira um passo próprio da Fase 12** (a `play` 2.1 migrando de verdade, sem o `PlayStageHost` falso).
 
 ### P17. Testes da TUI num terminal real (N320)
 
