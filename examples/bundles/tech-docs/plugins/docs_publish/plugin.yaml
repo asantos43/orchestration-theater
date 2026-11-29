@@ -1,0 +1,65 @@
+# plugin.yaml of the plugin embedded in the example bundle tech-docs (Phase 11c, P16): publishes the
+# pages of the documentation to a server on the loopback and takes them back. The format is described
+# by docs/reference/plugin-manifest.schema.json.
+#
+# - Two targets (P7): the secrets of `staging` and of `production` are kept apart in the vault
+#   (plugin/docs_publish/<target>/<NAME>); the scenario picks one in plugins.docs_publish.target.
+# - The tools that write are marked for the delivery applied_change (P9): `publish_doc` applies the
+#   work and `unpublish_doc` takes it back. No role sees them: the delivery and the panel call them.
+manifest_version: 1
+id: docs_publish
+version: 1.0.0
+description: Publishes documentation pages to a server on the loopback, and takes them back.
+server:
+  type: stdio
+  command: ['node', 'src/server.ts']
+secrets: [DOCS_SERVER_URL, DOCS_SERVER_TOKEN]
+targets:
+  - name: staging
+    description: The draft site, where a page is read before it goes live.
+  - name: production
+    description: The live site.
+tools:
+  - name: list_pages
+    roles: []
+    effects: read
+    description: Lists the pages that the documentation server of the target keeps.
+  - name: check_diagram
+    roles: []
+    effects: read
+    description: Checks a Mermaid flowchart (size and header) before it goes into a page. Reads nothing outside its argument.
+  - name: publish_doc
+    roles: []
+    effects: external_write
+    requires_producer_approval: true
+    delivery: apply
+    description: Publishes a page (slug, title, Markdown) to the documentation server of the target and returns its external_id and url.
+  - name: unpublish_doc
+    roles: []
+    effects: external_write
+    requires_producer_approval: true
+    delivery: undo
+    description: Takes back a page published by publish_doc; it needs the target and the external_id of the page.
+events: [page_published, page_unpublished]
+panel:
+  - type: table
+    title: panel.pages
+    source: list_pages
+    columns:
+      - { key: id, label: column.id }
+      - { key: slug, label: column.slug }
+      - { key: title, label: column.title }
+      - { key: revision, label: column.revision }
+i18n:
+  en:
+    panel.pages: Published pages
+    column.id: Id
+    column.slug: Page
+    column.title: Title
+    column.revision: Revision
+  pt-BR:
+    panel.pages: Páginas publicadas
+    column.id: Id
+    column.slug: Página
+    column.title: Título
+    column.revision: Revisão

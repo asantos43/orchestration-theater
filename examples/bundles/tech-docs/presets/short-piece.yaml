@@ -1,0 +1,9 @@
+# Preset of the example bundle tech-docs (Phase 11c, P16): the limits of a short piece. One page is
+# one demand, so few reviews, few attempts and a short time.
+limits:
+  preset: economical
+  plan_reviews: 1
+  critic_rejections: 1
+  attempts_per_demand: 2
+  demand_timeout: 20m
+  turn_timeout: 10m

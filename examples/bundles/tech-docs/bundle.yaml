@@ -1,0 +1,45 @@
+manifest_version: 1
+id: 'tech-docs'
+version: '1.0.0'
+description: 'Writes and publishes the technical documentation of a module: a writer, a diagrammer, a style guide, a short-piece preset and a publish workflow with a plugin that can undo.'
+workflows:
+  - path: 'workflows/publish-docs.yaml'
+    sha256: 'bf5afa66a90c13adb0ea0e4c00ce44a19c6f020955d06fadaac40a7c1fd48dd7'
+roles:
+  - path: 'roles/writer.yaml'
+    sha256: '667f1f8b8f5c553a8421ad53f47ce5f16596a23a0072aa7e0dd124ad45d37321'
+  - path: 'roles/diagrammer.yaml'
+    sha256: '8dc6ab61345e424fbc5d8c12c3da9c24ba952917a135b7916dc184f7c73d90aa'
+prompts:
+  - path: 'prompts/writer.md'
+    sha256: 'bd36e76e6ff691bc73108c25cf002ab1efb6411557c85b1c33a0a70ce04f2ae5'
+  - path: 'prompts/diagrammer.md'
+    sha256: 'eff442f7fb13a1c00051e7f693ff18c73233f96ae7c51820f6ebecdff1225650'
+docs:
+  - path: 'docs/style-guide.md'
+    sha256: 'e95bb566e08533448094b70a9ceb30a3aec13262eacbdf6970dd15349bbcc20c'
+    title: 'Style guide'
+    tags: ['style', 'writing']
+    roles: ['writer', 'diagrammer']
+  - path: 'docs/glossary.md'
+    sha256: '1f8c185fe4d7bb2ac5cf46f769d5b64a25962ca8da19ae7b7795ca3f9fec601b'
+    title: 'Glossary'
+    tags: ['glossary']
+    roles: ['writer', 'diagrammer']
+plugins:
+  - path: 'plugins/docs_publish/plugin.yaml'
+    sha256: '955ec3f230e485eced9757eb4ba453672b4784dee0144df16f842e7031ff00c9'
+  - path: 'plugins/docs_publish/package.json'
+    sha256: '0a062d2ad6337df803d32b966529d7fa224bcfe4512c6b6c357a5d4c4dd76a36'
+  - path: 'plugins/docs_publish/src/server.ts'
+    sha256: '7a112b823149ad45199775f0c422b5bce2096541af4f1acd8c5b3f57d47b8cd1'
+  - path: 'plugins/docs_publish/src/plugin.ts'
+    sha256: '1620d1f278b3c21e34c1d7826f7a0562b55801f1ee6197182a1c6df55ede32bf'
+  - path: 'plugins/docs_publish/src/docs-client.ts'
+    sha256: 'd3816639372d8a83579107ff87e0730c5cc4484186012adbe42914342f1f4af1'
+scenarios:
+  - path: 'scenarios/document-module.yaml'
+    sha256: 'f10fb4782d5f0c79d3683c79bb52b11cdc137ddaddfb6af296605c0e3b81375c'
+presets:
+  - path: 'presets/short-piece.yaml'
+    sha256: '1f988528f32824cce872566ec3538569ee3e028a5bbb7501492cf611da51af49'

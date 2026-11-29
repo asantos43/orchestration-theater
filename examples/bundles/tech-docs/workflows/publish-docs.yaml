@@ -1,0 +1,42 @@
+# Workflow of the example bundle tech-docs (Phase 11c, P16): an agent writes the page of one module,
+# the Producer approves it, and the plugin docs_publish sends it to the documentation server (the
+# target comes from plugins.docs_publish.target, which the scenario template sets). The publish is
+# an external write that can be undone: the plugin marks it `delivery: apply`, and the undo tool
+# takes the page back.
+id: publish-docs
+version: 1.0.0
+engine: '>=1 <2'
+description: 'An agent writes the page of a module; after the approval it is published to the documentation server.'
+inputs:
+  module: { type: string, description: 'The module to document (a folder of the project).' }
+nodes:
+  write:
+    step: agent
+    role: actor
+    params:
+      prompt: "Write the documentation page of the module below, following the style guide and the glossary of the bundle tech-docs. Answer slug (lowercase letters, digits and -, the name of the page), title and markdown (the whole page).\n\nModule:\n${inputs.module}"
+      output:
+        slug: string
+        title: string
+        markdown: string
+      timeout: 30m
+  ask:
+    step: approval
+    params:
+      prompt: "Publish the page '${nodes.write.title}' (${nodes.write.slug}) to the documentation server?"
+      timeout: 24h
+      on_timeout: stop
+  publish:
+    step: call_tool
+    params:
+      tool: docs_publish__publish_doc
+      args:
+        slug: '${nodes.write.slug}'
+        title: '${nodes.write.title}'
+        markdown: '${nodes.write.markdown}'
+edges:
+  - write -> ask
+  - ask -> publish when output.approved
+  - ask -> cancelled
+  - publish -> done when output.ok
+  - publish -> failed

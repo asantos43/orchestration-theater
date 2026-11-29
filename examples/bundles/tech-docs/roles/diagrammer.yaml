@@ -1,0 +1,8 @@
+# Role of the example bundle tech-docs (Phase 11c, P16): draws the diagrams of a page. It starts from
+# no official role: it reads, and the one tool of its plugin is the way out for what it draws.
+id: diagrammer
+name: Diagrammer
+summary: Draws the diagrams of a documentation page as text (Mermaid) and sends them to the page.
+max_effect: read
+plugins: [docs_publish]
+specialties: [diagrams]

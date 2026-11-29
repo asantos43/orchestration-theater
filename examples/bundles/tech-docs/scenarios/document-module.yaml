@@ -1,0 +1,23 @@
+# Scenario template of the example bundle tech-docs (Phase 11c, P16): "document a module". It is
+# over the official type task, ends in an applied change (the page is published by the plugin, no
+# push and no PR) and asks which server the page goes to.
+kind: scenario_template
+template_version: 1
+id: document-module
+title: Document a module
+description: Writes the page of one module and publishes it to the documentation server, with the approval of the Producer.
+base: task
+workflow: publish-docs
+roles: [tech-docs/writer, tech-docs/diagrammer]
+delivery: applied_change
+fields:
+  - id: name
+    label: Module to document
+    required: true
+    into: name
+  - id: target
+    label: Documentation server (staging or production)
+    required: true
+    default: staging
+    into: config
+    key: plugins.docs_publish.target

@@ -134,7 +134,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
-| P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
+| P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (PR a abrir) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -752,6 +752,39 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`, e o resultado é conferido contra o escrito à mão.
 
 **Aceite:** é o insumo do P17.
+
+**Como ficou (P16)** (2026-11-29, horário de São Paulo; branch `fase11c/p16-tech-docs`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `pnpm verify:docs`; o plugin foi exercido à mão, em processo e por stdio real, com scripts descartáveis. **[N]** não foi confirmado: nenhum teste do vitest rodou localmente (ordem do dono: o agente de código não roda vitest), então os três aceites e os testes do plugin dependem da CI leve; as formas das respostas da API no teste (a) foram escritas a partir da leitura do código.
+- **O bundle** está em `examples/bundles/tech-docs/` (`bundle.yaml` com as sete seções, `manifest_version: 1`, sem `requires`):
+  - `roles/writer.yaml` (`extends: actor`) e `roles/diagrammer.yaml` (sem `extends`, teto `read`, uma ferramenta de plugin) e os dois prompts em `prompts/`;
+  - `docs/style-guide.md` e `docs/glossary.md`, com título, etiquetas e papéis no manifesto;
+  - `scenarios/document-module.yaml` (base `task`, entrega `applied_change`, campos `name` e `target`, este com padrão `staging` e gravado em `plugins.docs_publish.target`);
+  - `presets/short-piece.yaml` (limites de uma peça curta, sobre `economical`);
+  - `workflows/publish-docs.yaml` (`write` com `agent`, `ask` com `approval`, `publish` com `call_tool`);
+  - o plugin embutido `plugins/docs_publish/`.
+- **O plugin `docs_publish`** usa o `servePlugin` do `@otheater/sdk` (nenhuma dependência nova) e fala só com um servidor HTTP na máquina local (o cliente recusa uma URL que não seja de loopback). Quatro ferramentas: `list_pages` e `check_diagram` (leitura), `publish_doc` (`delivery: apply`) e `unpublish_doc` (`delivery: undo`), as duas últimas `external_write` com `requires_producer_approval`. Dois alvos (P7), `staging` e `production`, cada um com `DOCS_SERVER_URL` e `DOCS_SERVER_TOKEN` guardados à parte no cofre; o cenário escolhe o alvo. Emite `page_published` e `page_unpublished`. O servidor falso dos testes (`fake-docs-server.test-support.ts`) guarda as páginas na memória e recusa o token errado.
+- **Os três aceites** (escritos, não rodados [N]):
+  - (a) `packages/daemon/src/api/tech-docs-bundle.e2e.test.ts`: o bundle escrito à mão passa pelo validador (`POST /v1/bundles/validate`) e instala pela API de um daemon de teste (`fake-agent`, cofre em memória), com a prévia mostrando roles, prompts, docs, scenarios, presets, workflows e plugins; um teste à parte confere que o `sha256` de cada arquivo do manifesto é o dos bytes em disco (o manifesto não desvia);
+  - (b) `packages/daemon/src/workflows/definitions/tech-docs-author.e2e.test.ts`: o `bundle-author` (P15) com o `fake-agent` entrega o mesmo bundle, e ele é conferido contra o escrito à mão; para isso o `makeAuthorRig` ganhou a opção `allSections`, que liga as seções que faltavam (papéis, prompts e cenários) como o daemon faz, desligada por padrão para não mexer nos testes do P15;
+  - (c) `examples/bundles/tech-docs/plugins/docs_publish/src/plugin.test.ts` e `conformance.test.ts`: publica e desfaz no servidor falso, nos dois alvos, com 404, 401, segredo ausente, URL fora do loopback e `slug` inválido; a suíte de conformidade do SDK e dois testes por stdio real (nunca vaza o token).
+- **Sem eventos novos e sem chaves de configuração novas.** `docs/reference` não mudou.
+
+**Limites encontrados, sem mudar o motor [N], com a proposta de cada um:**
+- **Uma ferramenta de plugin e o papel `agent` de um workflow não podem citar um papel do próprio bundle na primeira instalação**, porque o instalador prepara todas as seções antes de gravar e a ferramenta e o workflow são conferidos contra o registro ativo, onde o `tech-docs/writer` ainda não está. Por isso as ferramentas do plugin têm `roles: []` e o workflow usa `actor`. Proposta: as seções `plugins` e `workflows` aceitarem `<bundle>/<papel>` do mesmo bundle.
+- **Não há como criar um cenário a partir de um modelo `task` ainda, nem quem grave a declaração `applied_change` a partir de um workflow.** O workflow publica por `call_tool` depois de uma aprovação, então não há recibo nem desfazer pela camada de entrega; o teste (a) só valida, instala e lista. Proposta: o P17 decidir se o exemplo deve ser ligado à camada de entrega.
+- **Um plugin embutido não roda fora do monorepo**, porque depende do `@otheater/sdk` (privado) e de `workspace:*`. Proposta: empacotar o servidor com o esbuild, ou publicar o SDK (publicação é decisão do dono).
+- **O `sealDraft` não escreve metadados dos documentos nem `requires`**, então o `bundle.yaml` gerado pelo `bundle-author` difere do escrito à mão nesses campos. Proposta: o agente poder entregar os metadados e o daemon gravá-los.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O glob `examples/bundles/*/plugins/*` no `pnpm-workspace.yaml`**, o importador novo no `pnpm-lock.yaml` e a referência na raiz do `tsconfig.json`, para o plugin ser compilado e testado como o `examples/plugin-notes`.
+- **O id `docs_publish`** (a regra das chaves de configuração não aceita `-`) e o comando `node src/server.ts`, com imports `.ts` (o Node 24 roda TypeScript) e `rewriteRelativeImportExtensions` no `tsconfig.src.json`.
+- **O cliente só fala com loopback**; qualquer outra URL é um erro, para o exemplo nunca tocar a rede.
+- **A ferramenta `check_diagram`** (só leitura, confere o cabeçalho e no máximo 12 nós) para o `diagrammer` ter uma ferramenta de plugin sem poder publicar; quem publica é a etapa do workflow depois da aprovação.
+- **`roles: []` nas ferramentas e `actor` no workflow**, pelo primeiro limite acima.
+- **O manifesto lista só os arquivos de execução do plugin** (`plugin.yaml`, `package.json` e três de `src/`); os testes, os `tsconfig` e o servidor falso não vão no bundle.
+- **O padrão `staging` do alvo e a predefinição sobre `economical`**, com os limites da peça curta (`plan_reviews: 1`, `critic_rejections: 1`, `attempts_per_demand: 2`, `demand_timeout: 20m`, `turn_timeout: 10m`).
+- **Os documentos com `roles: [writer, diagrammer]`** e sem `requires` no manifesto.
+- **A forma da comparação do teste (b):** os arquivos são idênticos byte a byte, cada seção lista os mesmos caminhos com o mesmo `sha256`, e o instalador mostra a mesma prévia (itens por seção e permissões); o `bundle.yaml` em si não é comparado, pelo quarto limite.
+- **O teste (a) fica em `packages/daemon/src/api/`**, onde estão os outros e2e da API, com o teste de desvio do manifesto.
 
 ### P17. Aceite da fase
 

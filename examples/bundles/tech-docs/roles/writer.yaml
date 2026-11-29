@@ -1,0 +1,7 @@
+# Role of the example bundle tech-docs (Phase 11c, P16): writes the documentation of a module. It is
+# an Actor with a narrower job, so it keeps the tools and the ceiling of the official Actor.
+id: writer
+name: Technical writer
+summary: Writes the documentation of a module of the project, in the style of the bundle.
+extends: actor
+specialties: [documentation, technical-writing]
