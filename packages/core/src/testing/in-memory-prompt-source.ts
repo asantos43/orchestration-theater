@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { InvalidInput, NotFound } from '../errors.js';
 import type { PromptSource } from '../ports/prompt-source.js';
-import { ROLE_ID_PATTERN } from '../registries/roles.js';
+import { ROLE_NAME_PATTERN } from '../registries/roles.js';
 
 /** A `PromptSource` over a plain object, for tests. The texts are returned as given. */
 export class InMemoryPromptSource implements PromptSource {
@@ -16,8 +16,8 @@ export class InMemoryPromptSource implements PromptSource {
   }
 
   get(role: string): Promise<string> {
-    if (!ROLE_ID_PATTERN.test(role)) {
-      return Promise.reject(new InvalidInput(`"${role}" is not a role id`));
+    if (!ROLE_NAME_PATTERN.test(role)) {
+      return Promise.reject(new InvalidInput(`"${role}" is not a role name`));
     }
     const text = this.#prompts.get(role);
     return text === undefined

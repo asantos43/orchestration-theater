@@ -6,6 +6,7 @@ import {
   APPLIED_CHANGE_KEY,
   appliedChangeDeclaration,
   assemblePrefix,
+  rolePromptOf,
   Conflict,
   attemptBranch,
   type Clock,
@@ -812,7 +813,7 @@ export class OrchestrationEffects implements PlayEffects, PlayDeliveries {
     const { prompts, registries } = this.#options;
     return assemblePrefix({
       role,
-      rolePrompt: await prompts.get(role),
+      ...(await rolePromptOf(prompts, role)),
       tools: registries.tools.list(),
       ...(contract === undefined ? {} : { contract }),
     });

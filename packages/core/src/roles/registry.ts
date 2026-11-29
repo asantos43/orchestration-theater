@@ -88,7 +88,12 @@ export class RoleRegistry {
 
   /** The entries as the plain list the registries validate (`RegistryEntries.roles`). */
   definitions(): readonly RoleDefinition[] {
-    return this.list().map((role) => ({ id: role.id, summary: role.summary }));
+    return this.list().map((role) => ({
+      id: role.id,
+      summary: role.summary,
+      ...(role.extends === null ? {} : { extends: role.extends }),
+      ...(role.tools.length === 0 ? {} : { tools: role.tools }),
+    }));
   }
 
   /**

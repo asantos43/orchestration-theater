@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   assemblePrefix,
+  rolePromptOf,
   checkIdeaGroup,
   Conflict,
   type EventEnvelope,
@@ -416,7 +417,7 @@ export class IdeaQueueService {
     const repos = await store.scenarioRepos.list(scenarioId);
     const prefix = assemblePrefix({
       role: GROUPING_ROLE,
-      rolePrompt: await prompts.get(GROUPING_ROLE),
+      ...(await rolePromptOf(prompts, GROUPING_ROLE)),
       tools: registries.tools.list(),
     });
     const body = [

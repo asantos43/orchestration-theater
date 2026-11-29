@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { formatInTimezone } from '../directives/validity.js';
 import type { DirectiveRecord } from '../ports/directives.js';
+import type { PromptPart } from '../ports/prompt-source.js';
 import type { ToolDefinition } from '../registries/tools.js';
 import { toolsOfRole } from './validate.js';
 
@@ -13,6 +14,11 @@ export interface PrefixInput {
   readonly role: string;
   /** The text the `PromptSource` gave for the role. */
   readonly rolePrompt: string;
+  /**
+   * Where the pieces of `rolePrompt` came from (`LayeredPromptSource`). Only read to mark the text
+   * that comes from a bundle; with none from a bundle, the prefix is the same as without this.
+   */
+  readonly rolePromptParts?: readonly PromptPart[] | undefined;
   /** The tool registry's entries (`registries.tools.list()`); the role's own are picked here. */
   readonly tools: readonly ToolDefinition[];
   /** Rules of the project (the repository's own instructions), already read; optional. */
@@ -79,6 +85,25 @@ export function renderOrders(
   return parts.join('\n\n');
 }
 
+/**
+ * The text of the role section. Text that comes from a bundle is not OTheater's own: each piece of
+ * it is preceded by a line that says so [proposta], so the Executor and whoever reads the session
+ * can tell it apart. Without a bundle piece the text is the prompt as it is.
+ */
+function rolePromptText(input: PrefixInput): string {
+  const parts = input.rolePromptParts;
+  if (!parts?.some((part) => part.layer === 'bundle')) {
+    return input.rolePrompt.trim();
+  }
+  return parts
+    .map((part) =>
+      part.layer === 'bundle'
+        ? `(The text below comes from the bundle "${part.source}", not from OTheater.)\n\n${part.text.trim()}`
+        : part.text.trim(),
+    )
+    .join('\n\n');
+}
+
 function toolsSection(role: string, tools: readonly ToolDefinition[]): string {
   const lines = toolsOfRole(tools, role).map(
     (tool) => `- \`${tool.name}\`${EFFECT_NOTE[tool.effect]}`,
@@ -104,7 +129,7 @@ export function assemblePrefix(input: PrefixInput): string {
   if (rules !== undefined && rules !== '') sections.push(`## Project rules\n\n${rules}`);
   const orders = renderOrders(input.role, input.directives ?? []);
   if (orders !== undefined) sections.push(orders);
-  sections.push(`## Your role: ${input.role}\n\n${input.rolePrompt.trim()}`);
+  sections.push(`## Your role: ${input.role}\n\n${rolePromptText(input)}`);
   sections.push(toolsSection(input.role, input.tools));
   const contract = input.contract?.trim();
   if (contract !== undefined && contract !== '') sections.push(`## Contract\n\n${contract}`);
