@@ -115,7 +115,8 @@ export const BundleSignatureFailedPayloadSchema = z.strictObject({
   detail: z.string().min(1),
 });
 
-const ManifestHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
+/** The hash of the `plugin.yaml` of a plugin (sha256, hexadecimal): the one `plugins.json` records. */
+export const ManifestHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /**
  * `bundle.plugin.installed` (Phase 11c, P6, [proposta] the fields): the `plugins` section of a bundle

@@ -382,6 +382,7 @@
     "install": {
       "bundle": "Bundle {{id}} {{version}}: {{count}} item(s), hash {{hash}}.",
       "section": "  {{name}}: {{list}}",
+      "itemHash": "{{ref}} (manifest {{hash}})",
       "permissions": "Permissions: {{list}}",
       "newPermissions": "New permissions: {{list}}",
       "signature": "Signature: {{state}} ({{detail}})",

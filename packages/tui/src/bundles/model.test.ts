@@ -214,6 +214,31 @@ describe('previewRows', () => {
     expect(texts[section + 1]).toBe('  review@1.1.0  Review');
   });
 
+  it('shows the short hash of the manifest of a plugin beside its ref, and nothing for an item without one (P16c)', () => {
+    const hash = 'ab12cd34ef56'.repeat(5) + 'abcd';
+    const texts = previewRows(
+      preview({
+        sections: [
+          {
+            name: 'plugins',
+            items: [
+              {
+                ref: 'notes@1.0.0',
+                path: 'plugins/notes',
+                description: 'Notes',
+                manifestHash: hash,
+              },
+              { ref: 'plain@1.0.0', path: 'plugins/plain', description: null },
+            ],
+          },
+        ],
+      }),
+      t,
+    ).map((row) => row.text);
+    expect(texts).toContain('  notes@1.0.0  bundles.preview.manifestHash hash=ab12cd34ef56  Notes');
+    expect(texts).toContain('  plain@1.0.0');
+  });
+
   it('says what replaces what, what is new and why the approval is not a formality', () => {
     const texts = previewRows(
       preview({

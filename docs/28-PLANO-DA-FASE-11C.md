@@ -135,6 +135,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
+| P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -787,6 +788,27 @@ O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`
 - **Os documentos com `roles: [writer, diagrammer]`** e sem `requires` no manifesto.
 - **A forma da comparação do teste (b):** os arquivos são idênticos byte a byte, cada seção lista os mesmos caminhos com o mesmo `sha256`, e o instalador mostra a mesma prévia (itens por seção e permissões); o `bundle.yaml` em si não é comparado, pelo quarto limite.
 - **O teste (a) fica em `packages/daemon/src/api/`**, onde estão os outros e2e da API, com o teste de desvio do manifesto.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P16: a estrutura do plugin (o glob `examples/bundles/*/plugins/*` no workspace, com o importer no lockfile e a referência no `tsconfig`; o id `docs_publish` rodado por `node src/server.ts`; o cliente só em loopback; a ferramenta `check_diagram` só de leitura, com no máximo 12 nós; o manifesto só com os arquivos de runtime); o conteúdo do bundle (as ferramentas do plugin com `roles: []` e o workflow usando `actor`; o alvo padrão `staging`; o preset sobre o `economical`; os documentos com `roles: [writer, diagrammer]` e sem `requires`); e a forma dos testes (o teste (b) compara os arquivos byte a byte, os caminhos e o sha256 por seção e a prévia do instalador, não o `bundle.yaml`; o teste (a) em `daemon/src/api`, mais o teste de deriva do manifesto). Os limites [N] do P16 ficam como pendências. Registro na N346.
+
+### P16c. O hash do manifesto de cada plugin na prévia (critério 1b)
+
+O critério 1 pede que a prévia da instalação mostre "os plugins (embutidos e citados) com os efeitos e os hashes". Até o P16 o item de plugin da prévia trazia só os efeitos (nas permissões da seção) e o `hash` do bundle inteiro; o `manifestHash` de cada plugin só aparecia no evento `bundle.plugin.installed`, depois de instalar. Decisão do dono (2026-11-29): mostrar na prévia o hash do manifesto de cada plugin, embutido ou citado. O passo põe esse hash no item da prévia, calculado pelo mesmo caminho do evento, e o leva à API, ao catálogo `docs/reference`, à CLI e à TUI.
+
+**Arquivos:** `packages/daemon/src/bundles/sections.ts` e `sections/plugins.ts`, `packages/protocol/src/api/bundles.ts`, `packages/daemon/src/commands/bundle.ts`, `packages/tui/src/bundles/model.ts`, as traduções e os testes.
+
+**Como ficou (P16c)** (2026-11-29, horário de São Paulo; branch `fase11c/p16c-hash-plugin-previa`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e `api:catalog` regerado. **[N]** não foi confirmado: nenhum teste (nem o do P16c) rodou localmente, por ordem do dono; dependem da CI.
+- **A origem do hash [V, leitura do código]:** a seção `plugins` já busca os plugins citados para a área de preparo no `prepare` (para ler o manifesto validado), então o `manifestHash` de um plugin citado (`git:<url>#<commit>` ou `npm:<nome>@<versão>`) já é conhecido antes da aprovação, a partir do manifesto que a busca trouxe, e não precisou de outra busca. O item da prévia recebe `staged.manifestHash`, o mesmo valor que o `commit` grava no `plugins.json` e que o `bundle.plugin.installed` conta; não há segundo cálculo.
+- **O campo:** `manifestHash` (sha256 em hexadecimal, 64 caracteres) é opcional no item da prévia (`ApiBundleItemSchema`), só presente nos itens da seção `plugins`. Vale para a prévia de `POST /v1/bundles/install` e para o resultado de `POST /v1/bundles/validate`. O `ManifestHashSchema` do protocolo passou a ser exportado e é reaproveitado.
+- **A CLI:** `ot bundle install` (e `ot flow install`, `ot bundle update` e `ot bundle validate`) mostra `notes@1.0.0 (manifest ab12cd34ef56)`; o `--json` traz o hash inteiro.
+- **A TUI:** a tela de prévia da aba Bundles mostra `notes@1.0.0  manifest ab12cd34ef56  <descrição>`.
+- **Testes (escritos, não rodados [N]):** em `plugins.test.ts` (um embutido e um citado, o hash da prévia igual ao do registro e ao do evento, e uma prévia sem instalar também traz o hash), em `commands/bundle.test.ts` (en, pt-BR e `--json`) e em `tui/src/bundles/model.test.ts`. A asserção do hash com o `tech-docs` fica para o P17.
+- **Sem eventos novos.** `docs/reference/api-routes.json` foi regerado com `pnpm api:catalog` (o campo novo nas duas respostas).
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O campo opcional no item** (e não um campo obrigatório `null` em todos os itens de todas as seções), para não mexer na forma dos itens das outras seções.
+- **O hash curto de 12 caracteres** na CLI e na TUI, como a constante `PLUGIN_HASH_SHOWN_LENGTH` do protocolo (`shortManifestHash`), e **não** como chave de configuração: a CLI e a TUI não leem a configuração do daemon (só a API). Se o dono quiser o padrão como chave (por exemplo `ui.bundle_plugin_hash`: `short`, `full`, `off`), é um passo à parte. O `--json` e a API trazem sempre o hash inteiro.
+- **A CLI mostra o hash em todas as telas de prévia de bundle** (`install`, `update`, `validate`), não só no `install`.
 
 ### P17. Aceite da fase
 
