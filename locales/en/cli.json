@@ -249,6 +249,13 @@
         "pause": "System: the budget of the binding {{bindingId}} ({{workflowId}}) ran out: {{spent}} of {{budget}} USD this {{period}}. The binding is paused until the next period; you may resume it.",
         "stop": "System: the budget of the binding {{bindingId}} ({{workflowId}}) ran out: {{spent}} of {{budget}} USD this {{period}}. The binding was stopped."
       },
+      "notification": {
+        "finished": "System: finished: {{title}}",
+        "failed": "System: failed: {{title}}",
+        "paused": "System: paused: {{title}}",
+        "decision_needed": "System: needs your decision: {{title}}",
+        "info": "System: {{title}}"
+      },
       "handoff": "System: attempt {{attemptId}} passed the baton from {{from}} to {{to}} ({{cause}}); the work goes on from the saved state.",
       "selectionWait": "System: the {{role}} waits for an Executor that is not of the same {{what}} as the work ({{crossCheck}}); nothing else is available: {{on}}. It goes on by itself when one is.",
       "resetWait": "System: attempt {{attemptId}} waits for {{what}} of {{executor}} to come back, until {{until}}; it resumes the same conversation by itself.",

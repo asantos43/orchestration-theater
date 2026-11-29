@@ -5,6 +5,7 @@ import { InvalidInput, PROMPT_ORDER_MODES } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
 import {
   CHAT_PRESENCE_MODES,
+  NOTIFICATION_OS_MODES,
   RECOVERY_NOTICE_MODES,
   RECOVERY_ORPHAN_MODES,
   SANDBOX_MCP_BRIDGE_MODES,
@@ -1723,6 +1724,38 @@ describe('recovery', () => {
   it('rejects an unknown mode and unknown keys', () => {
     expect(() => parseConfig('recovery:\n  notice: sometimes\n')).toThrow(/recovery\.notice/);
     expect(() => parseConfig('recovery:\n  chat: true\n')).toThrow(InvalidInput);
+  });
+});
+
+describe('notification (Phase 9b, P3)', () => {
+  it('uses the three channels, the OS only with a graphical session, and 10 s by default', () => {
+    expect(parseConfig('').notification).toEqual({
+      channels: ['chat', 'os', 'plugin'],
+      os: 'when_graphical',
+      timeout: 10_000,
+    });
+  });
+
+  it('takes a list of channels, counts a repeated one once and takes an empty list', () => {
+    expect(
+      parseConfig('notification:\n  channels: [plugin, chat, plugin]\n').notification.channels,
+    ).toEqual(['plugin', 'chat']);
+    expect(parseConfig('notification:\n  channels: []\n').notification.channels).toEqual([]);
+  });
+
+  it('takes each mode of notification.os and a timeout', () => {
+    for (const mode of NOTIFICATION_OS_MODES) {
+      expect(parseConfig(`notification:\n  os: ${mode}\n`).notification.os).toBe(mode);
+    }
+    expect(parseConfig('notification:\n  timeout: 3s\n').notification.timeout).toBe(3000);
+  });
+
+  it('rejects an unknown channel, an unknown mode and unknown keys', () => {
+    expect(() => parseConfig('notification:\n  channels: [sms]\n')).toThrow(
+      /notification\.channels/,
+    );
+    expect(() => parseConfig('notification:\n  os: sometimes\n')).toThrow(/notification\.os/);
+    expect(() => parseConfig('notification:\n  email: true\n')).toThrow(InvalidInput);
   });
 });
 

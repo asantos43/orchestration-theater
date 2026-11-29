@@ -63,6 +63,8 @@ describe('daemon event registry', () => {
       'delivery.apply_failed',
       'delivery.undone',
       'delivery.undo_failed',
+      'notification.sent',
+      'notification.failed',
       'directive.created',
       'directive.activated',
       'directive.validity_changed',

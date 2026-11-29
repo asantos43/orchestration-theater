@@ -46,6 +46,7 @@ export * from './ports/local-model-server.js';
 export * from './ports/browser-session.js';
 export * from './ports/model-catalog.js';
 export * from './ports/quota-probe.js';
+export * from './ports/notifier.js';
 export * from './ports/agent-session.js';
 export * from './ports/client-adapter.js';
 export * from './ports/client-otel.js';
