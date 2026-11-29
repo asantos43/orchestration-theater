@@ -12199,11 +12199,14 @@
               "triggers": {
                 "$ref": "#/$defs/__schema26"
               },
-              "panel": {
+              "capabilities": {
                 "$ref": "#/$defs/__schema29"
               },
+              "panel": {
+                "$ref": "#/$defs/__schema32"
+              },
               "i18n": {
-                "$ref": "#/$defs/__schema34"
+                "$ref": "#/$defs/__schema37"
               }
             },
             "required": [
@@ -12636,14 +12639,31 @@
             "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
           },
           "__schema29": {
+            "description": "What the plugin offers the daemon besides its tools (Phase 9b, P3). \"notification\": the daemon sends it the notifications of the Producer (a finished task, a failure, a decision to take) by calling its tool \"notify\", which needs effects: external_write.",
+            "$ref": "#/$defs/__schema30"
+          },
+          "__schema30": {
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema31"
+            }
+          },
+          "__schema31": {
+            "type": "string",
+            "enum": [
+              "notification"
+            ]
+          },
+          "__schema32": {
             "default": [],
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema30"
+              "$ref": "#/$defs/__schema33"
             }
           },
-          "__schema30": {
+          "__schema33": {
             "oneOf": [
               {
                 "type": "object",
@@ -12653,17 +12673,17 @@
                     "const": "table"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema31"
+                    "$ref": "#/$defs/__schema34"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema32"
+                    "$ref": "#/$defs/__schema35"
                   },
                   "columns": {
                     "minItems": 1,
                     "maxItems": 32,
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/__schema33"
+                      "$ref": "#/$defs/__schema36"
                     }
                   }
                 },
@@ -12682,10 +12702,10 @@
                     "const": "list"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema31"
+                    "$ref": "#/$defs/__schema34"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema32"
+                    "$ref": "#/$defs/__schema35"
                   }
                 },
                 "required": [
@@ -12703,10 +12723,10 @@
                     "const": "metrics"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema31"
+                    "$ref": "#/$defs/__schema34"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema32"
+                    "$ref": "#/$defs/__schema35"
                   }
                 },
                 "required": [
@@ -12724,7 +12744,7 @@
                     "const": "action"
                   },
                   "label": {
-                    "$ref": "#/$defs/__schema31"
+                    "$ref": "#/$defs/__schema34"
                   },
                   "tool": {
                     "type": "string",
@@ -12740,23 +12760,23 @@
               }
             ]
           },
-          "__schema31": {
+          "__schema34": {
             "type": "string",
             "maxLength": 128,
             "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
           },
-          "__schema32": {
+          "__schema35": {
             "type": "string",
             "description": "A tool of this plugin with effects: read; its result fills the block."
           },
-          "__schema33": {
+          "__schema36": {
             "type": "object",
             "properties": {
               "key": {
                 "$ref": "#/$defs/__schema14"
               },
               "label": {
-                "$ref": "#/$defs/__schema31"
+                "$ref": "#/$defs/__schema34"
               }
             },
             "required": [
@@ -12765,32 +12785,32 @@
             ],
             "additionalProperties": false
           },
-          "__schema34": {
+          "__schema37": {
             "type": "object",
             "properties": {
               "en": {
-                "$ref": "#/$defs/__schema35"
+                "$ref": "#/$defs/__schema38"
               }
             },
             "required": [
               "en"
             ],
             "additionalProperties": {
-              "$ref": "#/$defs/__schema35"
+              "$ref": "#/$defs/__schema38"
             },
             "description": "One catalog per language; \"en\" is required, and what a language lacks shows in \"en\"."
           },
-          "__schema35": {
+          "__schema38": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/$defs/__schema31"
+              "$ref": "#/$defs/__schema34"
             },
             "additionalProperties": {
-              "$ref": "#/$defs/__schema36"
+              "$ref": "#/$defs/__schema39"
             },
             "description": "Screen texts by key, with \"{{name}}\" placeholders where the text has variables."
           },
-          "__schema36": {
+          "__schema39": {
             "type": "string",
             "minLength": 1,
             "maxLength": 500
@@ -17121,6 +17141,62 @@
                       "budgetUsd",
                       "spentUsd",
                       "period"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scenarioId": {
+                        "$ref": "#/$defs/__schema3"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "const": "notification"
+                      },
+                      "notificationKind": {
+                        "type": "string",
+                        "enum": [
+                          "finished",
+                          "failed",
+                          "paused",
+                          "decision_needed",
+                          "info"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "info",
+                          "warning",
+                          "error"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "playId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "executionId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "scenarioId",
+                      "kind",
+                      "notificationKind",
+                      "severity",
+                      "title",
+                      "body"
                     ],
                     "additionalProperties": false
                   }

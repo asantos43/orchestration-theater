@@ -167,10 +167,12 @@ export function createNotifier(options: NotifierOptions): Notifier {
     );
     try {
       const outcome = await Promise.race([
-        channel.deliver(message, controller.signal).catch((error: unknown) => {
-          logger.error({ err: error, channel: channel.channel }, 'notification: a channel threw');
-          return [failed(channel.channel, 'failed', 'the channel threw an error')];
-        }),
+        Promise.resolve()
+          .then(() => channel.deliver(message, controller.signal))
+          .catch((error: unknown) => {
+            logger.error({ err: error, channel: channel.channel }, 'notification: a channel threw');
+            return [failed(channel.channel, 'failed', 'the channel threw an error')];
+          }),
         timer,
       ]);
       if (outcome === TIMED_OUT) {
