@@ -281,11 +281,12 @@ describe('the edition layer (P11: empty here, P12 fills it)', () => {
 
   it('is left out, and said, when it makes the configuration invalid', () => {
     const assembled = assembleConfig({
-      user: { pool: { max_sessions: 8 } },
+      user: { limits: { preset: 'economical' } },
       edition: { pool: { max_sessions: 'many' } },
     });
     expect(assembled.edition.status).toBe('rejected');
-    expect(assembled.config.pool.max_sessions).toBe(8);
+    expect(assembled.config.pool.max_sessions).toBe(4);
+    expect(assembled.config.limits.preset).toBe('economical');
   });
 });
 

@@ -64,9 +64,9 @@ export class PresetStore {
   }
 
   /** Saves (adds or replaces) the presets of a bundle. Writes are one after the other. */
-  put(bundleId: string, entry: StoredBundlePresets): Promise<void> {
+  async put(bundleId: string, entry: StoredBundlePresets): Promise<void> {
     const parsed = StoredBundleSchema.parse(entry);
-    return this.#write((bundles) => ({ ...bundles, [bundleId]: parsed }));
+    await this.#write((bundles) => ({ ...bundles, [bundleId]: parsed }));
   }
 
   /** Turns the presets of a bundle on or off. Does nothing when the bundle has none. */

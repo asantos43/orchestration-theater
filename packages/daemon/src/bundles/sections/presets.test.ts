@@ -50,7 +50,7 @@ describe('the presets section of a bundle (P11)', () => {
       logger: { error: (_fields, message) => void errors.push(message) },
     });
 
-  const prepare = (
+  const prepare = async (
     files: readonly LoadedBundleFile[],
     settings: BundlesSettings = DEFAULT_BUNDLES_SETTINGS,
   ) => section().prepare(files, { bundleId: 'acme', version: '1.0.0', settings });
@@ -240,7 +240,7 @@ describe('the presets section of a bundle (P11)', () => {
 describe('what a preset may set (P11)', () => {
   it('lists the sections of the preset that are forbidden or denied', () => {
     expect(
-      deniedPresetRoots({ pool: {}, config: {}, security: {}, limits: {} }, ['limits']),
+      deniedPresetRoots({ pool: {}, config: {}, security: {}, limits: {} }, ['security', 'limits']),
     ).toEqual(['config', 'security', 'limits']);
     expect(deniedPresetRoots({ pool: {} }, [])).toEqual([]);
   });

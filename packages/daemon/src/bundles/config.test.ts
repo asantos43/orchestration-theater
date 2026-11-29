@@ -45,7 +45,8 @@ describe('bundles', () => {
         max_bytes: 2 * 1024 * 1024,
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
-      sections: { workflows: { max_workflows: 3 } },
+      presets: DEFAULT_BUNDLES_SETTINGS.presets,
+      sections: { presets: { max_presets: 20 }, workflows: { max_workflows: 3 } },
     });
   });
 
