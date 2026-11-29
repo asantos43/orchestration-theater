@@ -67,9 +67,12 @@ export async function signBundleFolder(root: string, key: TestKey): Promise<void
 /**
  * A copy of the example in a temporary folder, with the hashes of the manifest computed again. Only
  * the files the manifest lists are copied (the plugin folder of the example may hold a build, and a
- * clone in CI does not), so what the installer reads is the same everywhere.
+ * clone in CI does not), so what the installer reads is the same everywhere. `edits` changes the
+ * text of a listed file of the copy (published path -> new text), before the hashes.
  */
-export async function copyTechDocs(): Promise<string> {
+export async function copyTechDocs(
+  edits: Readonly<Record<string, (text: string) => string>> = {},
+): Promise<string> {
   const root = await tempFolder('ot-tech-docs-');
   const manifest = await readFile(join(TECH_DOCS_SOURCE, BUNDLE_MANIFEST_FILE), 'utf8');
   const listed = [...manifest.matchAll(LISTED_FILE)].map((match) => match[3] ?? '');
@@ -77,6 +80,12 @@ export async function copyTechDocs(): Promise<string> {
     const target = join(root, ...path.split('/'));
     await mkdir(dirname(target), { recursive: true });
     await copyFile(join(TECH_DOCS_SOURCE, ...path.split('/')), target);
+  }
+  // `edits` (P17b): a test that needs a file of the example to differ changes its copy here, by
+  // path, before the hashes are computed again (the repository is never written).
+  for (const [path, edit] of Object.entries(edits)) {
+    const target = join(root, ...path.split('/'));
+    await writeFile(target, edit(await readFile(target, 'utf8')));
   }
   await rehashManifest(root);
   return root;
