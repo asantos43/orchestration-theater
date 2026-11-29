@@ -1526,6 +1526,7 @@ describe('chat', () => {
         review: 'Review the work done so far and tell me what is missing: ',
       },
       shell_command: { mode: 'on', timeout: 300_000, context: 'auto', max_running: 4 },
+      unanswered: { mode: 'wait_then_recommended', wait_for: 1_800_000 },
     });
   });
 
