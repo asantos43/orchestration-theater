@@ -7,6 +7,7 @@ Código **descartável** da Fase 0 ([arquitetura](../docs/framework-ideas/arquit
 - Nada daqui segue para a Fase 1. O que for aproveitado é reescrito em `packages/`.
 - Segredos, logins e arquivos de sessão dos clientes nunca entram no repositório.
 - O repositório git de teste e as worktrees de cada spike ficam fora do repositório, em `$SPIKE_SCRATCH` ou, sem a variável, em `<tmpdir>/otheater-spikes/<spike>/`. Caminhos com o nome do usuário não entram no código (2026-11-15).
+- [mcp-skills-tasks/](mcp-skills-tasks/README.md) (Fase 11c, P1, 2026-11-28): skills, tasks e elicitation de um servidor MCP nos três clientes ACP, e o `settingSources: []` do Claude; servidor MCP mínimo e rodadas reais.
 
 O entregável da Fase 0 é o relatório dos spikes, os ADRs (inclusive fork sim ou não) e os ajustes na arquitetura.
 

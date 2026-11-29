@@ -1,0 +1,156 @@
+{
+  "name": "claude-skill-lock",
+  "client": "claude",
+  "scenario": "skill",
+  "tag": "lock",
+  "date": "2026-11-29T02:47:35.924Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/claude-agent-acp",
+    "title": "Claude Agent",
+    "version": "0.107.0"
+  },
+  "agentCapabilities": {
+    "_meta": {
+      "claudeCode": {
+        "promptQueueing": true
+      },
+      "authStatus": {}
+    },
+    "promptCapabilities": {
+      "image": true,
+      "embeddedContext": true
+    },
+    "mcpCapabilities": {
+      "http": true,
+      "sse": true
+    },
+    "auth": {
+      "logout": {},
+      "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+      "additionalDirectories": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "list": {},
+      "options": {},
+      "resume": {},
+      "status": {},
+      "systemPrompt": {
+        "mode": {
+          "override": {}
+        }
+      },
+      "title": {}
+    }
+  },
+  "sessionNewMs": 2341,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "auto",
+      "values": [
+        "default",
+        "acceptEdits",
+        "plan",
+        "auto",
+        "bypassPermissions"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "sonnet",
+      "values": [
+        "default",
+        "opus",
+        "claude-fable-5-2[1m]",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    {
+      "id": "effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "default",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    {
+      "id": "ultracode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "on",
+        "off"
+      ]
+    },
+    {
+      "id": "agent",
+      "current": "default",
+      "values": [
+        "default",
+        "claude-code-guide",
+        "claude-security:attack-surface-redactor",
+        "claude-security:attack-surface-stage",
+        "claude-security:attack-surface-verifier",
+        "claude-security:claude-security",
+        "claude-security:explore",
+        "claude-security:finding-explainer",
+        "claude-security:patch-generator",
+        "claude-security:patch-verifier",
+        "claude-security:scan-component-researcher",
+        "claude-security:scan-context",
+        "claude-security:scan-inventory",
+        "claude-security:scan-loader",
+        "claude-security:scan-path-checker",
+        "claude-security:scan-redactor",
+        "claude-security:scan-researcher",
+        "claude-security:scan-sheet-researcher",
+        "claude-security:scan-verifier",
+        "pr-review-toolkit:code-reviewer",
+        "pr-review-toolkit:code-simplifier",
+        "pr-review-toolkit:comment-analyzer",
+        "pr-review-toolkit:pr-test-analyzer",
+        "pr-review-toolkit:silent-failure-hunter",
+        "pr-review-toolkit:type-design-analyzer",
+        "web-fetch"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept auto",
+    "model": "haiku",
+    "effort": "low",
+    "ultracode": "kept off",
+    "agent": "kept default"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 2,
+    "outputTokens": 444,
+    "cachedReadTokens": 0,
+    "cachedWriteTokens": 32745,
+    "totalTokens": 33191
+  },
+  "promptMs": 6317,
+  "answer": "Not found.",
+  "toolCalls": [],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "server/discover": 1,
+    "resources/list": 1,
+    "tools/list": 1
+  }
+}

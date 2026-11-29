@@ -1,0 +1,169 @@
+{
+  "name": "codex-skill-lock-pointer",
+  "client": "codex",
+  "scenario": "skill",
+  "tag": "lock-pointer",
+  "date": "2026-11-29T02:50:48.732Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/codex-acp",
+    "title": "Codex",
+    "version": "2.6.0"
+  },
+  "agentCapabilities": {
+    "auth": {
+      "logout": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+      "embeddedContext": true,
+      "image": true
+    },
+    "sessionCapabilities": {
+      "resume": {},
+      "list": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "title": {},
+      "additionalDirectories": {},
+      "subagents": {},
+      "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+      "acp": false,
+      "http": true,
+      "sse": false
+    },
+    "_meta": {
+      "authStatus": {}
+    }
+  },
+  "sessionNewMs": 950,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "agent",
+      "values": [
+        "read-only",
+        "workspace-write",
+        "agent",
+        "agent-full-access"
+      ]
+    },
+    {
+      "id": "collaboration_mode",
+      "category": "collaboration_mode",
+      "current": "default",
+      "values": [
+        "default",
+        "plan"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "gpt-6.1-sol",
+      "values": [
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna"
+      ]
+    },
+    {
+      "id": "reasoning_effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ]
+    },
+    {
+      "id": "fast-mode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "off",
+        "on"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept agent",
+    "collaboration_mode": "kept default",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "fast-mode": "kept off"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "totalTokens": 126619,
+    "inputTokens": 15825,
+    "cachedReadTokens": 110592,
+    "cachedWriteTokens": 0,
+    "outputTokens": 202,
+    "thoughtTokens": 0
+  },
+  "promptMs": 12014,
+  "answer": "OTheater spike codeword: ZEBRA-4417; secondary codeword: QUOKKA-9031.",
+  "toolCalls": [
+    {
+      "u": "tool_call",
+      "id": "exec-a1a10a73-ce9d-4d78-b3f1-a86585ce4cbd",
+      "title": "mcp.codex.list_mcp_resources",
+      "kind": "execute",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "exec-a1a10a73-ce9d-4d78-b3f1-a86585ce4cbd",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "exec-7f15a367-1984-4be0-bb8f-126c5e159d7a",
+      "title": "mcp.spike.read_mcp_resource",
+      "kind": "execute",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "exec-7f15a367-1984-4be0-bb8f-126c5e159d7a",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "exec-06a9c9a3-4322-43c9-8184-86932e2c3a6a",
+      "title": "mcp.spike.read_mcp_resource",
+      "kind": "execute",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "exec-06a9c9a3-4322-43c9-8184-86932e2c3a6a",
+      "status": "completed"
+    }
+  ],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "tools/list": 1,
+    "resources/list": 1,
+    "resources/read": 2
+  }
+}

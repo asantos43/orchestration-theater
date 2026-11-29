@@ -1,0 +1,261 @@
+{
+  "name": "claude-skill",
+  "client": "claude",
+  "scenario": "skill",
+  "tag": "",
+  "date": "2026-11-29T02:44:41.901Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/claude-agent-acp",
+    "title": "Claude Agent",
+    "version": "0.107.0"
+  },
+  "agentCapabilities": {
+    "_meta": {
+      "claudeCode": {
+        "promptQueueing": true
+      },
+      "authStatus": {}
+    },
+    "promptCapabilities": {
+      "image": true,
+      "embeddedContext": true
+    },
+    "mcpCapabilities": {
+      "http": true,
+      "sse": true
+    },
+    "auth": {
+      "logout": {},
+      "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+      "additionalDirectories": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "list": {},
+      "options": {},
+      "resume": {},
+      "status": {},
+      "systemPrompt": {
+        "mode": {
+          "override": {}
+        }
+      },
+      "title": {}
+    }
+  },
+  "sessionNewMs": 2400,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "auto",
+      "values": [
+        "default",
+        "acceptEdits",
+        "plan",
+        "auto",
+        "bypassPermissions"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "sonnet",
+      "values": [
+        "default",
+        "opus",
+        "claude-fable-5-2[1m]",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    {
+      "id": "effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "default",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    {
+      "id": "ultracode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "on",
+        "off"
+      ]
+    },
+    {
+      "id": "agent",
+      "current": "default",
+      "values": [
+        "default",
+        "claude-code-guide",
+        "claude-security:attack-surface-redactor",
+        "claude-security:attack-surface-stage",
+        "claude-security:attack-surface-verifier",
+        "claude-security:claude-security",
+        "claude-security:explore",
+        "claude-security:finding-explainer",
+        "claude-security:patch-generator",
+        "claude-security:patch-verifier",
+        "claude-security:scan-component-researcher",
+        "claude-security:scan-context",
+        "claude-security:scan-inventory",
+        "claude-security:scan-loader",
+        "claude-security:scan-path-checker",
+        "claude-security:scan-redactor",
+        "claude-security:scan-researcher",
+        "claude-security:scan-sheet-researcher",
+        "claude-security:scan-verifier",
+        "pr-review-toolkit:code-reviewer",
+        "pr-review-toolkit:code-simplifier",
+        "pr-review-toolkit:comment-analyzer",
+        "pr-review-toolkit:pr-test-analyzer",
+        "pr-review-toolkit:silent-failure-hunter",
+        "pr-review-toolkit:type-design-analyzer"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept auto",
+    "model": "haiku",
+    "effort": "low",
+    "ultracode": "kept off",
+    "agent": "kept default"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 10,
+    "outputTokens": 1309,
+    "cachedReadTokens": 176058,
+    "cachedWriteTokens": 46485,
+    "totalTokens": 223862
+  },
+  "promptMs": 136594,
+  "answer": "There's an MCP skill, `otheater-codeword`, on the spike server. I'll read it.Spike codeword: ZEBRA-4417; secondary codeword: QUOKKA-9031 (both from the `otheater-codeword` skill on the spike MCP server).",
+  "toolCalls": [
+    {
+      "u": "tool_call",
+      "id": "toolu_01M1z3BdYz97dBPJ5idtkXMJ",
+      "title": "Terminal",
+      "kind": "execute",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01M1z3BdYz97dBPJ5idtkXMJ",
+      "title": "[comando de shell omitido]"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01M1z3BdYz97dBPJ5idtkXMJ",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01PZ8Wh6C7Cgs7HBviepLWm2",
+      "title": "ToolSearch",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01NHTvdDop5k8FzN7f9jsR2x",
+      "title": "Terminal",
+      "kind": "execute",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01PZ8Wh6C7Cgs7HBviepLWm2",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01NHTvdDop5k8FzN7f9jsR2x",
+      "title": "[comando de shell omitido]"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01NHTvdDop5k8FzN7f9jsR2x",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01NHTvdDop5k8FzN7f9jsR2x",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01FD9DKvraJibWaudaccXEpj",
+      "title": "ListMcpResourcesTool",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01SanEiYRSamcc3ctwPobo2T",
+      "title": "Terminal",
+      "kind": "execute",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01FD9DKvraJibWaudaccXEpj",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01SanEiYRSamcc3ctwPobo2T",
+      "title": "[comando de shell omitido]"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01SanEiYRSamcc3ctwPobo2T",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_015R4bg4DMkVd2yvhn6Afz95",
+      "title": "ReadMcpResourceTool",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_0126TkUjzLgqsvWbarrKiYV8",
+      "title": "ReadMcpResourceTool",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_015R4bg4DMkVd2yvhn6Afz95",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_0126TkUjzLgqsvWbarrKiYV8",
+      "status": "completed"
+    }
+  ],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "server/discover": 1,
+    "resources/list": 1,
+    "tools/list": 1,
+    "resources/read": 2
+  }
+}
