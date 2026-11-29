@@ -41,30 +41,46 @@ describe('sanitizeReason', () => {
 
 describe('linuxCommand', () => {
   it('is systemd-inhibit with an argument array and no shell', () => {
-    const command = linuxCommand('workflow daily-report');
+    const command = linuxCommand('workflow daily-report', 4242);
     expect(command.cmd).toBe('systemd-inhibit');
     expect(command.args).toEqual([
       '--what=sleep:idle',
       '--who=OTheater',
       '--why=workflow daily-report',
       '--mode=block',
-      'sleep',
-      'infinity',
+      'tail',
+      '--pid=4242',
+      '-f',
+      '/dev/null',
     ]);
     expect(command.adapterId).toBe('systemd-inhibit');
   });
 
   it('puts a hostile reason in ONE argument, cleaned', () => {
-    const { args } = linuxCommand('x\n--mode=delay');
-    expect(args).toHaveLength(6);
+    const { args } = linuxCommand('x\n--mode=delay', 1);
+    expect(args).toHaveLength(8);
     expect(args[2]).toBe('--why=x --mode=delay');
   });
 
   it('passes the session bus variables and nothing secret', () => {
-    const { envNames } = linuxCommand('x');
+    const { envNames } = linuxCommand('x', 1);
     expect(envNames).toContain('DBUS_SYSTEM_BUS_ADDRESS');
     expect(envNames).toContain('PATH');
     expect(envNames.some((name) => /KEY|TOKEN|SECRET|PASSWORD/i.test(name))).toBe(false);
+  });
+});
+
+describe('linuxCommand: the daemon pid', () => {
+  it('ends with the daemon: tail follows /dev/null until that pid ends (SIGKILL included)', () => {
+    const { args } = linuxCommand('x', 99);
+    expect(args.slice(-4)).toEqual(['tail', '--pid=99', '-f', '/dev/null']);
+    expect(args).not.toContain('sleep');
+  });
+
+  it('refuses a pid that is not a positive integer', () => {
+    for (const pid of [0, -1, 1.5, Number.NaN]) {
+      expect(() => linuxCommand('x', pid)).toThrow(RangeError);
+    }
   });
 });
 

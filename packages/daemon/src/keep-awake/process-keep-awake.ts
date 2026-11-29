@@ -87,9 +87,11 @@ export class ProcessKeepAwake implements KeepAwake {
       if (exit !== undefined) {
         await this.#settleStderr(stderr.done);
         await child.killTree({ graceMs: this.#o.releaseGraceMs }).catch(() => undefined);
+        const detail = `${command.cmd} ended at once (${describeExit(exit)})${tailOf(stderr.tail())}`;
+        // `systemd-inhibit` runs `tail`: when `tail` is not there it ends at once and says so.
         throw new KeepAwakeUnavailable(
-          'exited_early',
-          `${command.cmd} ended at once (${describeExit(exit)})${tailOf(stderr.tail())}`,
+          reportsMissingCommand(exit, stderr.tail()) ? 'command_missing' : 'exited_early',
+          detail,
         );
       }
     }
@@ -242,6 +244,12 @@ function isMissingCommand(error: unknown): boolean {
     current = cause;
   }
   return false;
+}
+
+/** Whether a child that ended at once did so because a command it runs is not there (shell codes 126/127, or its stderr). */
+function reportsMissingCommand(exit: ProcessExit, stderr: string): boolean {
+  if (exit.code === 127) return true;
+  return /No such file or directory|command not found|not found in PATH/i.test(stderr);
 }
 
 function describeExit(exit: ProcessExit): string {

@@ -9,9 +9,13 @@
  *
  * What each one does (the platforms are the ones D6 names; the commands were not run in this
  * environment, only built and tested with a fake launcher):
- * - Linux: `systemd-inhibit --what=sleep:idle ... sleep infinity`. The inhibitor lives as long as
- *   `systemd-inhibit` does, and it runs `sleep infinity` as a child. The launcher ends the whole
- *   tree on release (process group), so the `sleep` goes with it.
+ * - Linux: `systemd-inhibit --what=sleep:idle ... tail --pid=<pid> -f /dev/null`. The inhibitor
+ *   lives as long as `systemd-inhibit` does, and it runs `tail` (GNU coreutils) as a child; `tail`
+ *   ends by itself when the daemon's pid ends, so even a daemon killed with `SIGKILL` leaves
+ *   nothing behind, as with `caffeinate -w` on macOS. On release the launcher ends the whole tree
+ *   (process group). If `tail` is not there, `systemd-inhibit` ends at once saying it could not run
+ *   it, and the adapter reads that as `command_missing` [N: the exact text and exit code of
+ *   `systemd-inhibit` were not checked against a real system].
  * - macOS: `caffeinate -i -w <pid>`. `-i` holds off the idle sleep; `-w` makes `caffeinate` end by
  *   itself when the daemon does, so even a daemon killed with `SIGKILL` leaves nothing behind.
  * - Windows: a PowerShell that calls `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`
@@ -56,8 +60,12 @@ export function sanitizeReason(reason: string): string {
     : characters.slice(0, KEEP_AWAKE_REASON_MAX).join('').trimEnd();
 }
 
-/** Linux: `systemd-inhibit --what=sleep:idle --who=OTheater --why=<reason> --mode=block sleep infinity`. */
-export function linuxCommand(reason: string): KeepAwakeCommand {
+/**
+ * Linux: `systemd-inhibit --what=sleep:idle --who=OTheater --why=<reason> --mode=block tail
+ * --pid=<daemon pid> -f /dev/null`.
+ */
+export function linuxCommand(reason: string, daemonPid: number): KeepAwakeCommand {
+  assertPid(daemonPid);
   return {
     adapterId: KEEP_AWAKE_ADAPTER_IDS.linux,
     cmd: 'systemd-inhibit',
@@ -66,8 +74,10 @@ export function linuxCommand(reason: string): KeepAwakeCommand {
       '--who=OTheater',
       `--why=${sanitizeReason(reason)}`,
       '--mode=block',
-      'sleep',
-      'infinity',
+      'tail',
+      `--pid=${String(daemonPid)}`,
+      '-f',
+      '/dev/null',
     ],
     envNames: [
       'PATH',
@@ -166,7 +176,7 @@ export function keepAwakeCommandFor(
   reason: string,
   daemonPid: number,
 ): KeepAwakeCommand | undefined {
-  if (platform === 'linux') return linuxCommand(reason);
+  if (platform === 'linux') return linuxCommand(reason, daemonPid);
   if (platform === 'darwin') return macCommand(daemonPid);
   if (platform === 'win32') return windowsCommand(daemonPid);
   return undefined;

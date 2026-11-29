@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { isAbsolute } from 'node:path';
-import { KeepAwakeUnavailable, type KeepAwakeHandle } from '@otheater/core';
+import {
+  KeepAwakeUnavailable,
+  type KeepAwakeHandle,
+  type LaunchedProcess,
+  type LaunchOptions,
+} from '@otheater/core';
 import { FakeClock, FakeProcessLauncher, type FakeLaunchedProcess } from '@otheater/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { pickEnv, ProcessKeepAwake, type ProcessKeepAwakeOptions } from './process-keep-awake.js';
@@ -62,8 +67,10 @@ describe('ProcessKeepAwake: the command on each system', () => {
       '--who=OTheater',
       '--why=workflow daily-report',
       '--mode=block',
-      'sleep',
-      'infinity',
+      'tail',
+      '--pid=4321',
+      '-f',
+      '/dev/null',
     ]);
     expect(isAbsolute(options.cwd)).toBe(true);
     expect(options.env).toEqual({ PATH: '/usr/bin', HOME: '/home/someone' });
@@ -251,6 +258,80 @@ describe('ProcessKeepAwake: the startup check', () => {
     await pending.catch(() => undefined);
 
     expect(clock.pendingSleeps).toBe(0);
+  });
+});
+
+/** A launcher whose children say `text` on stderr, as `systemd-inhibit` does when it cannot run `tail`. */
+class TalkingLauncher extends FakeProcessLauncher {
+  constructor(private readonly text: string) {
+    super();
+  }
+
+  override async launch(opts: LaunchOptions): Promise<LaunchedProcess> {
+    const child = await super.launch(opts);
+    const text = this.text;
+    const stderr = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(text));
+        controller.close();
+      },
+    });
+    return {
+      pid: child.pid,
+      stdin: child.stdin,
+      stdout: child.stdout,
+      stderr,
+      exited: child.exited,
+      killTree: (options) => child.killTree(options),
+    };
+  }
+}
+
+describe('ProcessKeepAwake: a command the child runs is not there', () => {
+  it('Linux: systemd-inhibit that cannot run tail ends at once and says so: command_missing', async () => {
+    const launcher = new TalkingLauncher('Failed to execute tail: No such file or directory\n');
+    const adapter = new ProcessKeepAwake({
+      launcher,
+      clock: new FakeClock(),
+      platform: 'linux',
+      daemonPid: 4321,
+      startupCheckMs: 500,
+      releaseGraceMs: 5000,
+      parentEnv: PARENT_ENV,
+    });
+    const pending = adapter.acquire('x');
+    await vi.waitFor(() => {
+      expect(launcher.launched).toHaveLength(1);
+    });
+    firstChild(launcher).exit(1);
+
+    const error = await pending.catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(KeepAwakeUnavailable);
+    expect((error as KeepAwakeUnavailable).reason).toBe('command_missing');
+    expect((error as KeepAwakeUnavailable).message).toContain('No such file or directory');
+  });
+
+  it('exit code 127 is command_missing too', async () => {
+    const { launcher, adapter } = setup('linux');
+    const pending = adapter.acquire('x');
+    await vi.waitFor(() => {
+      expect(launcher.launched).toHaveLength(1);
+    });
+    firstChild(launcher).exit(127);
+
+    await expect(pending).rejects.toMatchObject({ reason: 'command_missing' });
+  });
+
+  it('any other early exit stays exited_early', async () => {
+    const { launcher, adapter } = setup('linux');
+    const pending = adapter.acquire('x');
+    await vi.waitFor(() => {
+      expect(launcher.launched).toHaveLength(1);
+    });
+    firstChild(launcher).exit(1);
+
+    await expect(pending).rejects.toMatchObject({ reason: 'exited_early' });
   });
 });
 
