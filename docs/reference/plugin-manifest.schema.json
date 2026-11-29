@@ -99,14 +99,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "consultant",
-                "author",
-                "reviewer",
-                "scriptwriter",
-                "actor",
-                "critic"
-              ]
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>. The Director is not one: it does not run as an Executor."
             },
             "description": "The roles that see the tool; empty when only the panel uses it."
           },

@@ -2,7 +2,7 @@
 import {
   CAPABILITY_CHECK_MODES,
   NOTE_CODES,
-  ROLE_IDS,
+  roleIdSchema,
   ROLE_PRESET_NAMES,
   WHEN_EXHAUSTED_MODES,
 } from '@otheater/core';
@@ -30,7 +30,7 @@ export const ApiExecutorSchema = z.strictObject({
   /** Written in `executors.<id>` of the configuration. */
   configured: z.boolean(),
   /** The roles whose list holds it now. */
-  roles: z.array(z.enum(ROLE_IDS)),
+  roles: z.array(roleIdSchema()),
 });
 export type ApiExecutor = z.infer<typeof ApiExecutorSchema>;
 
@@ -70,7 +70,7 @@ export const ApiRoleExecutorSchema = z.strictObject({
 export type ApiRoleExecutor = z.infer<typeof ApiRoleExecutorSchema>;
 
 export const ApiRoleSchema = z.strictObject({
-  role: z.enum(ROLE_IDS),
+  role: roleIdSchema(),
   /** `preset`: expanded; `config`: a list somebody wrote; `legacy`: the old fixed Executor. */
   source: z.enum(['preset', 'config', 'legacy']),
   whenExhausted: z.enum(WHEN_EXHAUSTED_MODES),
@@ -91,7 +91,7 @@ export const ApiRolesSchema = z.strictObject({
     z.strictObject({
       severity: z.enum(['info', 'warning']),
       code: z.enum(NOTE_CODES),
-      role: z.enum(ROLE_IDS),
+      role: roleIdSchema(),
       executorId: z.string().nullable(),
       /** The `<model>-<effort>` of the preset a `no_account` note is about (N324). */
       head: z.string().optional(),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { InvalidInput } from '../errors.js';
-import { ROLE_IDS, type RoleId } from '../registries/roles.js';
+import { ROLE_IDS, type OfficialRoleId } from '../registries/roles.js';
 import { parseExecutorId, tryParseExecutorId } from './names.js';
 import { parseContextSize, ROLE_PRESETS } from './presets.js';
 import {
@@ -53,7 +53,7 @@ function resolve(input: Partial<ResolveInput> = {}) {
   return resolveRoleExecutors({ layers: [{}], catalog: CATALOG, profiles: PROFILES, ...input });
 }
 
-const idsOf = (result: ReturnType<typeof resolve>, role: RoleId): string[] =>
+const idsOf = (result: ReturnType<typeof resolve>, role: OfficialRoleId): string[] =>
   result.roles[role].executors.map((item) => item.id);
 
 describe('Executor names', () => {

@@ -4620,15 +4620,7 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   }
                 }
               },
@@ -12283,14 +12275,7 @@
           },
           "__schema13": {
             "type": "string",
-            "enum": [
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
+            "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>. The Director is not one: it does not run as an Executor."
           },
           "__schema14": {
             "type": "string",
@@ -15214,15 +15199,7 @@
               "properties": {
                 "role": {
                   "type": "string",
-                  "enum": [
-                    "director",
-                    "consultant",
-                    "author",
-                    "reviewer",
-                    "scriptwriter",
-                    "actor",
-                    "critic"
-                  ]
+                  "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                 },
                 "source": {
                   "type": "string",
@@ -15381,15 +15358,7 @@
                 },
                 "role": {
                   "type": "string",
-                  "enum": [
-                    "director",
-                    "consultant",
-                    "author",
-                    "reviewer",
-                    "scriptwriter",
-                    "actor",
-                    "critic"
-                  ]
+                  "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                 },
                 "executorId": {
                   "type": [
@@ -21684,15 +21653,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -21727,15 +21688,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -21886,23 +21839,11 @@
             ]
           },
           "__schema16": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema17"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema17": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -22836,15 +22777,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -22879,15 +22812,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -23038,23 +22963,11 @@
             ]
           },
           "__schema15": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema16"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema16": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -24023,15 +23936,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -24066,15 +23971,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -24225,23 +24122,11 @@
             ]
           },
           "__schema15": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema16"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema16": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -25209,15 +25094,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -25252,15 +25129,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -25411,23 +25280,11 @@
             ]
           },
           "__schema15": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema16"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema16": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -26395,15 +26252,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -26438,15 +26287,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -26597,23 +26438,11 @@
             ]
           },
           "__schema15": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema16"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema16": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -27581,15 +27410,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "enum": [
-                      "director",
-                      "consultant",
-                      "author",
-                      "reviewer",
-                      "scriptwriter",
-                      "actor",
-                      "critic"
-                    ]
+                    "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                   },
                   {
                     "type": "null"
@@ -27624,15 +27445,7 @@
             "properties": {
               "role": {
                 "type": "string",
-                "enum": [
-                  "director",
-                  "consultant",
-                  "author",
-                  "reviewer",
-                  "scriptwriter",
-                  "actor",
-                  "critic"
-                ]
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
               },
               "executors": {
                 "type": "array",
@@ -27783,23 +27596,11 @@
             ]
           },
           "__schema15": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema16"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema16": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       },
@@ -28145,23 +27946,11 @@
             ]
           },
           "__schema8": {
-            "maxItems": 7,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema9"
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
-          },
-          "__schema9": {
-            "type": "string",
-            "enum": [
-              "director",
-              "consultant",
-              "author",
-              "reviewer",
-              "scriptwriter",
-              "actor",
-              "critic"
-            ]
           }
         }
       }
@@ -28509,15 +28298,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": [
-                        "director",
-                        "consultant",
-                        "author",
-                        "reviewer",
-                        "scriptwriter",
-                        "actor",
-                        "critic"
-                      ]
+                      "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                     },
                     {
                       "type": "null"

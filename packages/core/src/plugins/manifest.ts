@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { z } from 'zod';
 import { isReservedPluginId, PLUGIN_EVENT_PREFIX } from '../registries/events.js';
-import { EXECUTOR_ROLE_IDS } from '../registries/roles.js';
+import { executorRoleIdSchema } from '../roles/schema.js';
 import { OFFICIAL_TOOLS, TOOL_EFFECT_CLASSES, TOOL_NAME_PATTERN } from '../registries/tools.js';
 
 /**
@@ -154,7 +154,7 @@ const toolDefinition = z.strictObject({
     .max(64)
     .regex(TOOL_NAME_PATTERN, 'must be lowercase snake case (letters, digits and "_")'),
   roles: z
-    .array(z.enum(EXECUTOR_ROLE_IDS))
+    .array(executorRoleIdSchema())
     .describe('The roles that see the tool; empty when only the panel uses it.'),
   specialties: z.array(idToken).max(32).optional(),
   effects: z

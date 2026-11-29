@@ -16,6 +16,7 @@ import {
   type PromptSource,
   type Registries,
   type RegistryEntries,
+  type RoleRegistry,
   type Secret,
   type SecretVault,
   type Store,
@@ -150,6 +151,11 @@ import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
 import { buildDaemonRegistries, defaultRegistryEntries, RegistryHolder } from './registries.js';
+import {
+  applyRoleCollisionMode,
+  installRoleRegistry,
+  uninstallRoleRegistry,
+} from './role-registry.js';
 import { BackupService, type BackupOutcome } from './recovery/backup.js';
 import { RecoveryGate } from './recovery/gate.js';
 import { announceRecovery } from './recovery/notice.js';
@@ -229,6 +235,12 @@ export interface StartDaemonOptions {
    */
   readonly registries?: RegistryEntries | undefined;
   /**
+   * The role registry (Phase 11c, P2): the 7 official roles and the ones the tests register. Without
+   * it the daemon makes its own. It is installed before the configuration is read and is the one the
+   * schemas of the API, of the configuration and of the `agent` step check a role id against.
+   */
+  readonly roleRegistry?: RoleRegistry | undefined;
+  /**
    * What runs when a framework tool without a built-in handler is called (the blackboard, orders
    * and chat steps register theirs). Without it those tools answer `not_implemented`. [proposta]
    */
@@ -307,6 +319,8 @@ export interface DaemonHandle {
   readonly vault: SecretVault;
   /** The validated registries the daemon started with (architecture 5.18). */
   readonly registries: Registries;
+  /** The role registry (Phase 11c, P2): the official roles and the ones that came in at run time. */
+  readonly roleRegistry: RoleRegistry;
   /**
    * The installed plugins and where each is on (Phase 9, P4). `activeFor(project)` is what P5 starts
    * the servers from; `onNotice` is the extension point of P8. The daemon watches `plugins.json`,
@@ -440,13 +454,18 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
   let telemetry: TelemetryRuntime | undefined;
   let pluginRegistry: PluginRegistry | undefined;
   let pluginEventLimiter: PluginEventLimiter | undefined;
+  let roleRegistry: RoleRegistry | undefined;
   // The API server is started inside `run`; a failure after that point stops it from here.
   const apiRef: { server?: ApiServer } = {};
   // Closed until the reconciliation of the start-up ends: calls to the MCP server and to the
   // commands of the API wait here (5.21: "os comandos que mudam estado esperam").
   const gate = new RecoveryGate();
   try {
+    // Phase 11c, P2: the role registry is installed before the configuration is read, so that
+    // `roles.<role>` and `short_output_roles` are checked against it.
+    roleRegistry = installRoleRegistry(options.roleRegistry);
     const config = options.config ?? (await loadConfig(paths.config));
+    applyRoleCollisionMode(roleRegistry, config);
     // Phase 11, P1: the plan of faults of the chaos tests; empty with `faults.inject: off` and in the release build.
     armFaults(
       await resolveFaultPlan({
@@ -703,6 +722,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       composition,
       clientEnv,
       registries,
+      roleRegistry,
       mcp,
       telemetry,
       browserTools,
@@ -725,6 +745,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       apiRef,
     });
   } catch (error) {
+    if (roleRegistry !== undefined) uninstallRoleRegistry(roleRegistry);
     disarmFaults();
     gate.open();
     await apiRef.server?.stop().catch(() => undefined);
@@ -749,6 +770,7 @@ interface RunInput {
   /** The environment the clients are searched in and started with (P18, N321). */
   readonly clientEnv: Env;
   readonly registries: Registries;
+  readonly roleRegistry: RoleRegistry;
   readonly mcp: FrameworkMcpServer;
   readonly telemetry: TelemetryRuntime | undefined;
   readonly browserTools: BrowserTools | undefined;
@@ -783,6 +805,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     config,
     composition,
     registries,
+    roleRegistry,
     mcp,
     telemetry,
     browserTools,
@@ -1477,6 +1500,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
         registryHolder.stop();
         return Promise.resolve();
       });
+      await attempt('role registry', () => {
+        uninstallRoleRegistry(roleRegistry);
+        return Promise.resolve();
+      });
       // The MCP server stops the aggregator and the processes of the plugins; only then the registry
       // they read stops watching `plugins.json`.
       await attempt('mcp', () => mcp.stop());
@@ -1895,6 +1922,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     daemonId,
     vault,
     registries,
+    roleRegistry,
     plugins,
     registryHolder,
     adapters: composition.adapters,

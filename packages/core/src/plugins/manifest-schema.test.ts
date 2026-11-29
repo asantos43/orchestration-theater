@@ -33,7 +33,9 @@ describe('the JSON Schema of the plugin manifest', () => {
     const properties = schema.properties as Record<string, unknown>;
     const toolProperties = (
       properties.tools as {
-        items: { properties: Record<string, { enum?: string[]; items?: { enum: string[] } }> };
+        items: {
+          properties: Record<string, { enum?: string[]; items?: { description?: string } }>;
+        };
       }
     ).items.properties;
     expect(properties.manifest_version).toMatchObject({ const: 1 });
@@ -44,8 +46,9 @@ describe('the JSON Schema of the plugin manifest', () => {
       'network',
       'external_write',
     ]);
-    expect(toolProperties.roles?.items?.enum).toContain('actor');
-    expect(toolProperties.roles?.items?.enum).not.toContain('director');
+    // The roles are the ones of the role registry (P2), so the JSON Schema says so in words.
+    expect(toolProperties.roles?.items?.description).toContain('role registry');
+    expect(toolProperties.roles?.items?.description).toContain('Director is not one');
   });
 
   it('is the same on every run and ends with a newline', () => {

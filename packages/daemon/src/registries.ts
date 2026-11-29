@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  activeRoleRegistry,
   buildRegistries,
   officialRegistryEntries,
   type Registries,
@@ -18,7 +19,14 @@ import type { ActivePlugin, PluginRegistry } from './plugins/registry.js';
  * Plugin entries join here when the plugin steps arrive.
  */
 export function defaultRegistryEntries(): RegistryEntries {
-  return officialRegistryEntries([...DAEMON_EVENT_DEFINITIONS, ...PLAY_EVENT_DEFINITIONS]);
+  const official = officialRegistryEntries([
+    ...DAEMON_EVENT_DEFINITIONS,
+    ...PLAY_EVENT_DEFINITIONS,
+  ]);
+  // The roles are the ones of the role registry of the process (Phase 11c, P2): the 7 official
+  // ones and the ones a bundle, a package or the user brought. Without a registry: the official.
+  const roles = activeRoleRegistry();
+  return roles === null ? official : { ...official, roles: roles.definitions() };
 }
 
 /**

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { InvalidInput } from '../errors.js';
-import { ROLE_IDS, type RoleId } from '../registries/roles.js';
+import { ROLE_IDS, type OfficialRoleId } from '../registries/roles.js';
 import { OFFICIAL_CLIENT_OF_PROVIDER, providerOfClient, tryParseExecutorId } from './names.js';
 import {
   DEFAULT_ROLE_PRESET,
@@ -63,7 +63,7 @@ export type RolesLayer = {
   readonly allowed_profiles?: readonly string[] | undefined;
   readonly preset_scope?: PresetScope | undefined;
   readonly api_fallback?: ApiFallbackMode | undefined;
-} & Partial<Record<RoleId, RoleLayer | undefined>>;
+} & Partial<Record<OfficialRoleId, RoleLayer | undefined>>;
 
 /** An Executor that exists: one `executors.<id>` of the configuration, or one found by a catalog. */
 export interface ExecutorEntry {
@@ -117,7 +117,7 @@ export interface ResolveInput {
   /** From the weakest to the strongest: the global `roles`, then the override layers in order. */
   readonly layers: readonly RolesLayer[];
   /** The old format as one Executor per role. It counts as a list of one item of the first layer. */
-  readonly legacy?: Readonly<Partial<Record<RoleId, LegacyExecutor>>> | undefined;
+  readonly legacy?: Readonly<Partial<Record<OfficialRoleId, LegacyExecutor>>> | undefined;
   /** The Executors that exist. Order is the tie-break of an expansion. */
   readonly catalog: readonly ExecutorEntry[];
   /** The profiles, in the order the Producer confirmed their accounts. */
@@ -146,7 +146,7 @@ export interface ResolvedExecutor {
 }
 
 export interface ResolvedRole {
-  readonly role: RoleId;
+  readonly role: OfficialRoleId;
   readonly executors: readonly ResolvedExecutor[];
   readonly whenExhausted: WhenExhausted;
   readonly requires: RoleRequires;
@@ -168,7 +168,7 @@ export const NOTE_CODES = [
 export interface ResolveNote {
   readonly severity: 'info' | 'warning';
   readonly code: (typeof NOTE_CODES)[number];
-  readonly role: RoleId;
+  readonly role: OfficialRoleId;
   readonly executorId: string | null;
   /** The `<model>-<effort>` of the preset a `no_account` note is about (N324), for the screens to group. */
   readonly head?: string | undefined;
@@ -180,7 +180,7 @@ export interface ResolvedRoles {
   readonly capabilityCheck: CapabilityCheckMode;
   /** `roles.allowed_profiles` in force; null: every account. */
   readonly allowedProfiles: readonly string[] | null;
-  readonly roles: Readonly<Record<RoleId, ResolvedRole>>;
+  readonly roles: Readonly<Record<OfficialRoleId, ResolvedRole>>;
   readonly notes: readonly ResolveNote[];
 }
 
@@ -330,7 +330,7 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
     .filter((entry) => apiFallback === 'all_registered' || presetHeads.has(headOf(entry.id)))
     .sort(officialFirst);
 
-  const roles = {} as Record<RoleId, ResolvedRole>;
+  const roles = {} as Record<OfficialRoleId, ResolvedRole>;
 
   for (const role of ROLE_IDS) {
     // The base of this role: what the strongest layer names, else the old format, else the preset.
@@ -522,7 +522,7 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
 
 /** One place an Executor may go (5.7, `executors.on_register`). */
 export interface RegistrationPlacement {
-  readonly role: RoleId;
+  readonly role: OfficialRoleId;
   /** Where in the current list of the role it goes (0 is the first). */
   readonly position: number;
   /** The preset of the role names the Executor's `<model>-<effort>`. */
@@ -547,7 +547,7 @@ export function planRegistration(input: {
   readonly executorId: string;
   readonly mode: OnRegisterMode;
   readonly preset: RolePresetName;
-  readonly currentLists?: Readonly<Partial<Record<RoleId, readonly string[]>>> | undefined;
+  readonly currentLists?: Readonly<Partial<Record<OfficialRoleId, readonly string[]>>> | undefined;
 }): RegistrationPlan {
   const head = headOf(input.executorId);
   const options: RegistrationPlacement[] = ROLE_IDS.map((role) => {

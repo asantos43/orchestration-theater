@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { RoleId } from '../registries/roles.js';
+import type { OfficialRoleId } from '../registries/roles.js';
 
 /**
  * The role presets and the minimums of a role (architecture 5.7). The table is the one of 5.7, in
@@ -39,36 +39,37 @@ const ECONOMICAL_AUTHOR = ['claude-sonnet-medium', 'codex-sol-medium'] as const;
  * The table of 5.7. The Scriptwriter equals the Author. The `when_exhausted` of the roles the table
  * does not mark is `next` [proposta]; the Critic is `wait` and the Actors `next`, as 5.7 writes.
  */
-export const ROLE_PRESETS: Readonly<Record<RolePresetName, Readonly<Record<RoleId, PresetRole>>>> =
-  {
-    quality: {
-      director: role(DIRECTOR),
-      consultant: role(QUALITY_AUTHOR),
-      author: role(QUALITY_AUTHOR),
-      reviewer: role(['codex-sol-high', 'claude-opus-high']),
-      scriptwriter: role(QUALITY_AUTHOR),
-      critic: role(['claude-opus-high', 'codex-sol-high'], 'wait'),
-      actor: role(['codex-sol-high', 'claude-sonnet-medium', 'minimax-m2-medium']),
-    },
-    balanced: {
-      director: role(DIRECTOR),
-      consultant: role(QUALITY_AUTHOR),
-      author: role(BALANCED_AUTHOR),
-      reviewer: role(['codex-sol-medium', 'claude-sonnet-high']),
-      scriptwriter: role(BALANCED_AUTHOR),
-      critic: role(['claude-opus-high', 'codex-sol-high'], 'wait'),
-      actor: role(['claude-sonnet-medium', 'codex-sol-medium', 'minimax-m2-medium']),
-    },
-    economical: {
-      director: role(DIRECTOR),
-      consultant: role(BALANCED_AUTHOR),
-      author: role(ECONOMICAL_AUTHOR),
-      reviewer: role(['codex-sol-medium', 'claude-sonnet-medium']),
-      scriptwriter: role(ECONOMICAL_AUTHOR),
-      critic: role(['claude-sonnet-high', 'codex-sol-medium'], 'wait'),
-      actor: role(['minimax-m2-medium', 'gemma4-medium', 'claude-sonnet-medium']),
-    },
-  };
+export const ROLE_PRESETS: Readonly<
+  Record<RolePresetName, Readonly<Record<OfficialRoleId, PresetRole>>>
+> = {
+  quality: {
+    director: role(DIRECTOR),
+    consultant: role(QUALITY_AUTHOR),
+    author: role(QUALITY_AUTHOR),
+    reviewer: role(['codex-sol-high', 'claude-opus-high']),
+    scriptwriter: role(QUALITY_AUTHOR),
+    critic: role(['claude-opus-high', 'codex-sol-high'], 'wait'),
+    actor: role(['codex-sol-high', 'claude-sonnet-medium', 'minimax-m2-medium']),
+  },
+  balanced: {
+    director: role(DIRECTOR),
+    consultant: role(QUALITY_AUTHOR),
+    author: role(BALANCED_AUTHOR),
+    reviewer: role(['codex-sol-medium', 'claude-sonnet-high']),
+    scriptwriter: role(BALANCED_AUTHOR),
+    critic: role(['claude-opus-high', 'codex-sol-high'], 'wait'),
+    actor: role(['claude-sonnet-medium', 'codex-sol-medium', 'minimax-m2-medium']),
+  },
+  economical: {
+    director: role(DIRECTOR),
+    consultant: role(BALANCED_AUTHOR),
+    author: role(ECONOMICAL_AUTHOR),
+    reviewer: role(['codex-sol-medium', 'claude-sonnet-medium']),
+    scriptwriter: role(ECONOMICAL_AUTHOR),
+    critic: role(['claude-sonnet-high', 'codex-sol-medium'], 'wait'),
+    actor: role(['minimax-m2-medium', 'gemma4-medium', 'claude-sonnet-medium']),
+  },
+};
 
 /** What a role asks of a model (5.7, "Capacidade mínima por papel"): `context` in tokens. */
 export interface RoleRequires {
@@ -77,7 +78,7 @@ export interface RoleRequires {
 }
 
 /** The minimums of 5.7, in tokens: 32k, 64k and 128k. [proposta] until the measurement. */
-export const DEFAULT_ROLE_REQUIRES: Readonly<Record<RoleId, RoleRequires>> = {
+export const DEFAULT_ROLE_REQUIRES: Readonly<Record<OfficialRoleId, RoleRequires>> = {
   director: { context: 32_000 },
   consultant: { context: 128_000, reasoning: true },
   author: { context: 128_000, reasoning: true },

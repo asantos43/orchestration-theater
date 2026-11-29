@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { ROLE_NAME_PATTERN } from '@otheater/core';
 import { z } from 'zod';
 
 /**
@@ -90,7 +91,10 @@ export const NodeSchema = z.strictObject({
   /** A type of the step registry: the validator checks it and the params. */
   step: z.string().regex(ID_PATTERN, 'a step type is lowercase snake case'),
   /** The role, when the step type takes one; default: the role the step type declares. */
-  role: z.string().regex(ID_PATTERN).optional(),
+  role: z
+    .string()
+    .regex(ROLE_NAME_PATTERN, 'a role is an official id, <bundle>/<role> or user/<role>')
+    .optional(),
   params: z.record(z.string(), z.unknown()).optional(),
   description: z.string().max(500).optional(),
 });

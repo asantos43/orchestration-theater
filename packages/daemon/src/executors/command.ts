@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { hasErrorCode, ROLE_IDS, type ClientAdapter, type RoleId } from '@otheater/core';
+import { hasErrorCode, ROLE_IDS, type ClientAdapter } from '@otheater/core';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
 import { compose, productionClients } from '../compose.js';
 import { loadConfig } from '../config.js';
@@ -69,11 +69,11 @@ export function parseRoleOption(text: string): RolePlacementInput | string {
   if (role === undefined || !(ROLE_IDS as readonly string[]).includes(role) || extra.length > 0) {
     return `--role ${JSON.stringify(text)}: use <role> or <role>:<position>; roles: ${ROLE_IDS.join(', ')}`;
   }
-  if (position === undefined) return { role: role as RoleId };
+  if (position === undefined) return { role: role };
   if (!/^\d+$/.test(position)) {
     return `--role ${JSON.stringify(text)}: the position is a number from 0 (0 is the first)`;
   }
-  return { role: role as RoleId, position: Number(position) };
+  return { role: role, position: Number(position) };
 }
 
 /**
