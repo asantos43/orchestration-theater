@@ -30,6 +30,11 @@ export interface BundleItem {
   /** The file in the bundle that it comes from. */
   readonly path: string;
   readonly description: string | null;
+  /**
+   * The hash of the manifest of a plugin (the `plugins` section only; P16c [proposta]): what the
+   * approval of the bundle records, the same as `manifestHash` of `bundle.plugin.installed`.
+   */
+  readonly manifestHash?: string | undefined;
 }
 
 /** What a section saved. `active` is whether the thing is in use (a workflow: its version is the active one). */

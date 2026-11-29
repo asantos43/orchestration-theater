@@ -376,6 +376,8 @@ export function createPluginsSection(deps: PluginsSectionDeps): BundleSection {
         ref: pluginRef(staged),
         path,
         description: staged.manifest.description ?? null,
+        // The same value `commit` records in `plugins.json` and tells in `bundle.plugin.installed`.
+        manifestHash: staged.manifestHash,
       }));
       const section: PreparedSection = {
         items,
