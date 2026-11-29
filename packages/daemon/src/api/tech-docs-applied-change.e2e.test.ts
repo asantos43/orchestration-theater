@@ -520,10 +520,15 @@ describeWithLauncher(
         expect(await receiptsOf(onProduction)).toMatchObject([
           { target: 'production', externalId: production.pages()[0]?.id },
         ]);
-        expect(await eventsOf(harness, 'delivery.applied')).toMatchObject([
-          { scenarioId: onStaging, target: 'staging' },
-          { scenarioId: onProduction, target: 'production' },
-        ]);
+        // The two runs are concurrent, so the events come in either order.
+        const applied = await eventsOf(harness, 'delivery.applied');
+        expect(applied).toHaveLength(2);
+        expect(applied).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ scenarioId: onStaging, target: 'staging' }),
+            expect.objectContaining({ scenarioId: onProduction, target: 'production' }),
+          ]),
+        );
 
         // The undo of the production receipt takes the page from production only.
         const production1 = (await receiptsOf(onProduction))[0];
