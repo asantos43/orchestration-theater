@@ -100,7 +100,7 @@ describe('validateBundle', () => {
     await writeBundleFolder(root, {
       id: 'future-kit',
       version: '1.0.0',
-      requires: '>=999',
+      requires: '999.0.0',
       files: [{ path: 'workflows/review.yaml', text: workflowYaml('review', '1.0.0') }],
     });
     const result = await rig.composed.bundles?.validate(root);

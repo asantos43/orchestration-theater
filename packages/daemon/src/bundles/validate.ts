@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-import { resolve } from 'node:path';
+import { lstat, readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { InvalidInput } from '@otheater/core';
 import semver from 'semver';
+import { parse as parseYaml } from 'yaml';
 import type { BundlesSettings } from './config.js';
 import { BundleRejection, describeRejection, type BundleRejectionReason } from './errors.js';
-import type { PreviewSection } from './install.js';
 import type { BundleHeader } from './manifest.js';
 import { mergePermissions, type BundlePermissions } from './permissions.js';
-import type { BundleSectionRegistry, PreparedSection } from './sections.js';
+import type { BundleItem, BundleSectionRegistry, PreparedSection } from './sections.js';
 import { readBundle, type LoadedBundle } from './source.js';
 
 /**
@@ -19,6 +20,38 @@ import { readBundle, type LoadedBundle } from './source.js';
  * no signature policy, no registry, no event, nothing saved (every section is told to discard what
  * it staged). [proposta] The signature is not part of validating: a draft has none.
  */
+
+/** What one section brings, as the preview shows it. */
+export interface PreviewSection {
+  readonly name: string;
+  readonly items: readonly BundleItem[];
+}
+
+/**
+ * The id and the version a folder says in its `bundle.yaml`, read without any check, so a bundle that
+ * is refused before its header is known (a section the daemon does not know, a file that changed
+ * after the manifest) can still say which bundle it is. `null` fields when it cannot be read.
+ */
+async function peekHeader(
+  path: string,
+): Promise<{ readonly id: string | null; readonly version: string | null }> {
+  const none = { id: null, version: null };
+  try {
+    const target = resolve(path);
+    const file = (await lstat(target)).isDirectory() ? join(target, 'bundle.yaml') : target;
+    const info = await lstat(file);
+    if (!info.isFile() || info.size > 1_048_576) return none;
+    const parsed: unknown = parseYaml(await readFile(file, 'utf8'));
+    if (typeof parsed !== 'object' || parsed === null) return none;
+    const { id, version } = parsed as { id?: unknown; version?: unknown };
+    return {
+      id: typeof id === 'string' && id !== '' ? id : null,
+      version: typeof version === 'string' && version !== '' ? version : null,
+    };
+  } catch {
+    return none;
+  }
+}
 
 /** A section after `prepare`, with the name it came from. */
 export interface PreparedBundleSection {
@@ -153,6 +186,11 @@ export async function validateBundle(
       permissions: prepared.permissions,
     };
   } catch (error) {
+    if (bundleId === null) {
+      const peeked = await peekHeader(resolve(deps.cwd, path));
+      bundleId = peeked.id;
+      version = peeked.version;
+    }
     const rejection = describeRejection(error);
     if (rejection !== undefined) {
       return {

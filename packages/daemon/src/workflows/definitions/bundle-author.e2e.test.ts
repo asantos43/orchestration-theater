@@ -136,7 +136,7 @@ describe('bundle-author in folder mode', () => {
       version: '1.0.0',
       delivery: 'folder',
       location: target,
-      files: 3,
+      files: 4,
       plugin: true,
     });
     expect(await events(rig, 'bundle.draft.invalid')).toEqual([]);

@@ -230,8 +230,8 @@ async function sealAndValidate(
   }
   if (!validation.valid) {
     await invalidEvent(ctx, {
-      bundleId: validation.bundleId,
-      version: validation.version,
+      bundleId: validation.bundleId ?? draft.id,
+      version: validation.version ?? draft.version,
       reason: validation.reason,
       path: validation.path,
       detail: validation.message,

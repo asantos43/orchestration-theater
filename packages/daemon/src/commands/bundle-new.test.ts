@@ -107,7 +107,7 @@ describe('ot bundle new', () => {
       'workflows',
     ]);
     const manifest = await readFile(join(dir, 'bundle.yaml'), 'utf8');
-    expect(manifest).toContain('id: notes-kit');
+    expect(manifest).toContain('id: "notes-kit"');
     expect(manifest).toContain(`version: ${NEW_BUNDLE_VERSION}`);
     // Never signed.
     expect(await exists(join(dir, 'bundle.yaml.sig'))).toBe(false);
@@ -142,7 +142,7 @@ describe('ot bundle new', () => {
     const dir = join(await tempFolder('otnew-'), 'Some Folder');
     const created = await run('new', [dir], { id: 'chosen-id' });
     expect(created.code, created.err.join('\n')).toBe(EXIT_OK);
-    expect(await readFile(join(dir, 'bundle.yaml'), 'utf8')).toContain('id: chosen-id');
+    expect(await readFile(join(dir, 'bundle.yaml'), 'utf8')).toContain('id: "chosen-id"');
   });
 
   it('prints JSON with --json', async () => {

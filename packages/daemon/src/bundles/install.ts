@@ -11,7 +11,7 @@ import { BundleConflict, BundleRejection, describeRejection } from './errors.js'
 import { fetchBundleFromGit } from './git-source.js';
 import { addedPermissions, permissionKeys, type BundlePermissions } from './permissions.js';
 import type { BundleRegistry, InstalledBundle } from './registry.js';
-import type { BundleItem, BundleSectionRegistry } from './sections.js';
+import type { BundleSectionRegistry } from './sections.js';
 import { readBundle, type LoadedBundle } from './source.js';
 import { verifySshsig, type KeygenRunner, type SignatureCheck } from './sshsig.js';
 import {
@@ -21,6 +21,7 @@ import {
   validateBundle,
   type BundleValidation,
   type PreparedBundleSection,
+  type PreviewSection,
 } from './validate.js';
 
 /**
@@ -64,11 +65,7 @@ export type BundleOutcome =
       readonly confirm: readonly BundleConfirmation[];
     };
 
-/** What one section brings, as the preview shows it. */
-export interface PreviewSection {
-  readonly name: string;
-  readonly items: readonly BundleItem[];
-}
+export type { PreviewSection };
 
 /** What the Producer sees before a bundle is installed. */
 export interface BundlePreview {
