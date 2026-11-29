@@ -128,11 +128,11 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | feito (#456) |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
-| P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
+| P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | feito (#460) |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (#457) |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
-| P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | a fazer |
-| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (PR a abrir) |
+| P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
+| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | a fazer |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
@@ -333,6 +333,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Os contratos ficam em `bundles/roles.json`**, fora do `registry.json` dos bundles, e a prévia das permissões mostra `role_<efeito>` (por exemplo `role_local_write`).
 - **`ApiRole`** ganhou `origin` e `extends`; a TUI mostra `[origem]` só nos papéis que não são oficiais e monta as opções do assistente a partir de `GET /v1/roles`.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P3: o teto na chamada e a escalação ao Produtor; o papel novo com o preset do Autor, o prompt gerado do contrato e as ferramentas do pai no derivado; as chaves `roles.unknown_in_config` e `max_roles`, os contratos em `bundles/roles.json` e a ordem das seções. Registro na N341.
+
 ### P4. `PromptSource` em camadas
 
 **Arquivos:** `core/src/ports/prompt-source.ts`, `core/src/prompts/validate.ts`, `core/src/prompts/prefix.ts`, `adapters/prompts-files/src/`, `daemon/src/prompts.ts` e `core/src/testing/in-memory-prompt-source.ts`.
@@ -356,6 +358,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Adaptador de arquivos.** Aceita `<dono>/<papel>.md` para os papéis de bundle; o nome do papel segue o `ROLE_NAME_PATTERN` do P2 (também no `InMemoryPromptSource` e na conformidade do SDK).
 - **[proposta]** (para o dono olhar): o papel da seção sai do nome do arquivo; o efeito `prompt_override` e a chave `official_roles` (padrão `allow`, com a prévia avisando); a ordem entre bundles (o último instalado vence); o `extend` põe o do pai antes; o prompt do usuário relativo vale contra o diretório de dados; os limites de 50 prompts e 64 KB; a marca do bundle no prefixo; os campos dos dois eventos.
 - **Não verificado [N]:** vitest (nada rodou localmente), a CI leve (leitura abaixo, se já veio), e uma rodada real com um Executor lendo o prefixo marcado. Não mexi no P3 (`executor-roles/`, `role-policy*.ts`, `mcp/server.ts`) nem na camada de padrões do P11 (só o bloco `prompts` no schema do `config.yaml`).
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P4: o papel pelo nome do arquivo e o `prompt_override` com `official_roles=allow`; a ordem entre bundles, o `extend` e o caminho relativo; os limites, a marca no prefixo e os campos dos eventos. Registro na N341.
 
 ### P5. `bundle.yaml` e o instalador (D1, D6)
 
@@ -427,6 +431,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - os arquivos embutidos perdem o bit de execução;
 - a ordem da seção `plugins` frente à `roles` do P3 fica para o P3 (o `roles` de uma ferramenta é validado pelo `RoleRegistry` do P2 na leitura do `plugin.yaml`, então o papel citado já precisa existir).
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P6: o formato e os ganchos do instalador; os modos de ativação e as fontes; o ciclo de vida (update, remove e desfazer). Registro na N340.
+
 ### P7. Segredos de vários alvos (D11)
 
 **Arquivos:** `core/src/plugins/manifest.ts` (o campo `targets`), `daemon/src/plugins/secrets.ts`, `daemon/src/plugins/` (a escolha do alvo na chamada) e o `configOverride` do cenário.
@@ -458,6 +464,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Evento `scenario.template.applied`** (`scenarioId`, `template`, `bundleId`, `base`, `workflow`, `bindingId`, `roles`, `ignoredRoles`, `delivery`, `profile`, `overrideKeys`). Os totais de eventos nos testes de registro passaram a 199 (protocolo) e 201 (daemon).
 - **Chaves de configuração.** `scenarios.templates.roles` (`strict`, padrão, ou `ignore`), `projects.init.profile` (`software`, padrão: o perfil de um projeto novo quando o pedido não diz), `bundles.sections.scenarios.max_templates` e `.max_profiles`. O `EMPTY_INIT_MODES` não mudou: o modo `software` continua o mesmo e agora usa o perfil de `projects.init.profile`.
 - **Testes escritos, não rodados [N].** Unidade: `profiles`, `catalog`, `template-rules`, `template-service`, `bundles/sections/scenarios`, o cliente e a TUI (`new-project.test.ts` e o `.browser.test.tsx`, com o Ctrl+T). Aceite pela API: `api/scenario-templates.e2e.test.ts`, com o daemon de verdade e o agente falso: instala o bundle com a prévia e o hash, lista, abre um chat e um projeto a partir dos modelos, confere o evento e a recusa do modelo sobre o tipo `epic`.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P8: o modelo e as regras; o registro e a ordem da criação; as chaves, a rota `GET /v1/scenario-templates` e o Ctrl+T na TUI. Registro na N299.
 
 ### P9. Entrega `applied_change` (D4)
 
@@ -504,6 +512,26 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Aceite:** só os papéis e cenários permitidos leem; a busca acha pelo termo; os limites geram o evento.
 
+**Como ficou (P10)** (2026-11-29, horário de São Paulo; branch `fase11c/p10-docs-bundle`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: o `tsc -b` do repositório inteiro, o eslint e o prettier nos arquivos tocados e o `pnpm verify:docs`. **[N]** não foi confirmado: nenhum teste foi rodado localmente (ordem do dono: o agente de código não roda vitest), então os testes novos e os antigos dependem da CI leve; nenhuma rodada com cliente real, nem a TUI.
+- **A seção `docs`** (`daemon/src/bundles/sections/docs.ts`, registrada em `workflows/compose.ts` com `env.docs`): no `bundle.yaml`, `docs: [{path, sha256, title?, tags?, roles?, scenarios?}]`, só `.md` e `.txt` (PDF, imagem e diagrama são recusados com o caminho da chave). O título vem do manifesto, depois do primeiro título `#` de um `.md` e por fim do nome do arquivo. Os papéis são guardados com o nome inteiro: um nome simples (`legal`) vira `<bundle>/legal`, e um papel oficial (`actor`) ou um nome com barra fica como está. A prévia descreve cada documento e não pede permissão (`effects` vazio); o texto vai para `<data>/bundle-docs.json`. [V: `tsc -b`]
+- **O índice e a busca** (`daemon/src/bundles/docs/`: `store.ts`, `search.ts`, `index.ts`): `BundleDocsStore` guarda os documentos por bundle e conta uma revisão a cada escrita; `BundleDocsService` monta o índice em memória na primeira consulta depois de uma mudança (instalar, ligar, desligar ou remover) e o reaproveita enquanto a revisão não muda. A busca `lexical` ignora maiúsculas e acentos, descarta palavras de uma letra, deixa uma palavra de três letras ou mais casar o começo de outras e põe antes o documento que tem todas as palavras da consulta. Título e etiquetas entram no índice. Um bundle desligado não entra.
+- **As ferramentas** (`core/src/registries/tools.ts`): `bundle_docs_list` (filtros `bundle` e `tag`), `bundle_docs_read` (`bundle` e `path`) e `bundle_docs_search` (`query`, `bundle?`), as três `effects: read`, de todos os papéis Executores (não do Diretor). O filtro por papel e por cenário está em `daemon/src/mcp/docs-tools.ts`, e o `daemon.ts` as registra e esconde as que a configuração desliga (`hiddenBundleDocsTools`). Os 12 retratos do prefixo dos papéis ganharam as três linhas.
+- **Quem lê o quê.** Com `bundles.docs.access: declared_roles` (padrão), o papel de quem chama tem de estar em `roles` do documento (nome inteiro; um papel derivado não herda os documentos do pai). Com `all_roles`, todo papel lê. Um documento com `scenarios` só é lido a partir de uma jogada de um cenário daquele tipo (`project`, `task` ou `chat`); uma sessão sem jogada não lê um documento restrito. Com `off`, as três ferramentas ficam escondidas e, se a chamada chegar assim mesmo, responde `docs_off`.
+- **O texto lido** chega entre uma linha de abertura (documento tal do bundle tal, texto do bundle e não ordem) e uma de fechamento. Com `bundles.docs.untrusted_text: mark_and_truncate` (padrão) o texto é cortado em `bundles.docs.max_read_chars` (20000), com um aviso `[Cut: ...]` no fim; com `mark` só é marcado. O trecho da busca começa com `[bundle text]`.
+- **Eventos** (o catálogo do protocolo passa de 211 para 214 tipos; o registro do daemon, de 213 para 216): `bundle.docs.read` (`bundleId`, `path`, `role`, `chars`, `totalChars`, `truncated`; nunca o texto), `bundle.docs.denied` (`tool`, `bundleId`, `path`, `role`, `reason: role|scenario|access_off`, `scenarioKind`) e `bundle.docs.limit_reached` (`tool`, `limit: max_read_chars|max_results`, `max`, `actual`, `role`, `bundleId`, `path`).
+- **Chaves novas:** `bundles.docs.access`, `.search`, `.max_read_chars`, `.max_results`, `.max_file_bytes` e `.untrusted_text` (as da tabela acima) e `bundles.sections.docs.max_docs` (200). O `max_file_bytes` e o `max_docs` valem na instalação; os outros, a cada chamada (a configuração é lida a quente).
+- **Verificado.** `tsc -b` [V]; eslint e prettier nos arquivos tocados [V]; `pnpm verify:docs` [V]. Testes escritos, vitest **não rodado [N]**: `sections/docs.test.ts` (o manifesto, a prévia, instalar, ligar, desligar, desfazer e remover), `bundles/docs/docs.test.ts` (o depósito, o `tokenize`, o índice e o serviço), `mcp/docs-tools.test.ts` (papéis, cenários, `all_roles`, `off`, a lista, a busca, os cortes e os eventos, a marcação e `search: off`), `bundle-docs-events.test.ts` e os de contagem do protocolo e do registro.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **Um documento que o papel não pode ler responde `not_found`**, igual a um que não existe, para não dizer ao Executor o que o bundle guarda; o motivo vai só ao evento `bundle.docs.denied`. A lista e a busca deixam de fora, sem aviso, o que o papel não lê.
+- **O papel casa pelo nome inteiro, sem herança**: um papel derivado de `actor` não lê os documentos de `actor`.
+- **Um documento com `scenarios` exige jogada**: sem jogada (sessão fora de uma jogada) o tipo do cenário é desconhecido e o documento é negado.
+- **O corte de `max_results` e de `max_read_chars` gera `bundle.docs.limit_reached`**, e a resposta diz `truncated: true`; um corte não é erro.
+- **Um documento vazio e um arquivo que não é UTF-8 são recusados na instalação**, junto com todo outro problema da seção (coletados antes de recusar); um arquivo acima de `bundles.docs.max_file_bytes` é recusado como limite.
+- **O texto vai para o arquivo `bundle-docs.json`**, e não para o `bundles.json` (que só guarda as referências); o índice não é gravado, é remontado.
+- **A busca só olha o texto cru**: sem lematização, sem tradução e sem índice semântico (que continua para depois, como na N327).
+- **O evento `bundle.docs.read` existe mesmo sem falha**, porque o plano pede o rastro de quem leu o quê, sem o texto.
+
 ### P11. Camada de padrões e predefinições
 
 **Arquivos:** `daemon/src/config.ts` (a montagem em camadas), `daemon/src/config-layers.ts` (novo), `daemon/src/config-reload.ts`, `daemon/src/commands/config.ts` e `daemon/src/bundles/sections/presets.ts` (novo).
@@ -540,6 +568,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **O evento `config.layer.remount_failed`** em vez de reaproveitar outro: não existe evento de falha do reload da configuração, e o reload em si não é o que falhou (foi a montagem disparada por um bundle), então o evento leva o `bundleId`.
 - **O `apply` com `bundles.presets.apply` diferente de `ask`** grava mesmo assim e avisa que a aprovação só importa com `ask`.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P11: a aprovação no `config.yaml` e a lista `deny`; os limites, o depósito e a ordem; os eventos e o `ot config get`. Registro na N299.
+
 ### P12. Edição em dados (D5)
 
 **Arquivos:** `daemon/src/edition.ts` (novo), `locales/` (o nome por chave), `tui/src/app.tsx` (o título), `daemon/src/commands/` (a ajuda e a versão) e o primeiro arranque (os bundles pré-instalados).
@@ -561,6 +591,29 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - se nada passar: o passo só registra a chave `mcp.long_calls` com o modo `block` e fecha.
 
 **Aceite:** o que entrar é testado com o `fake-agent` (que ganha o suporte necessário); o que não entrar fica registrado na N336.
+
+**Como ficou (P13)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]). Escopo decidido pelo dono em 2026-11-29 (N336, respostas ao P1): `mcp.skills: off | role_prompts`, `mcp.long_calls: block | task | auto` e a elicitation dos plugins pela fila do Produtor.
+- **`mcp.long_calls`** (`daemon/src/mcp/server.ts`, `mcp/tasks.ts`). `block` (padrão) não muda nada: com o livro de tasks vazio o servidor nem lê o corpo da requisição. `task`: o `ask_director` e as ferramentas de plugin (o `call_tool` longo) viram tasks da extensão `io.modelcontextprotocol/tasks`; `auto`: só quando o `_meta["io.modelcontextprotocol/clientCapabilities"].extensions` da própria chamada declara a extensão. O `@modelcontextprotocol/server` 2.4.0 não tem tasks no servidor, então o `FrameworkMcpServer` intercepta no HTTP: responde `tools/call` das ferramentas longas, `tasks/get`, `tasks/update` e `tasks/cancel`, e deixa o resto para o SDK. O formato é o que o spike (P1) viu; o texto normativo da extensão não foi lido [N]. `tools/call` devolve `{resultType:'task', taskId, status, ttlMs, pollIntervalMs}`, o `tasks/get` devolve `{resultType:'complete', ...}` com `result`, `inputRequests` ou `error`, e uma task desconhecida (ou de outra concessão) dá `-32602`. Estados: `working`, `input_required`, `completed`, `failed`, `cancelled`.
+- **O `taskId` no snapshot** é o do livro de tasks (`McpTaskBook`, em memória, preso à concessão que a criou): o `tasks/get` e os eventos o trazem. Revogar a concessão (o ataque acabou) cancela as tasks dela e aborta a espera do `ask_director`. Uma task que passa de `mcp.task.ttl` (padrão `1h`) é abortada, termina `failed` no fio e `expired` no evento, e é esquecida.
+- **`input_required` vai ao Produtor.** Enquanto o cartão de aprovação de uma ferramenta de plugin está aberto, ou o plugin pergunta algo (elicitation), a task fica `input_required` com `inputRequests: {}`; o cliente não tem o que responder, e `tasks/update` nesse estado é `-32602`. A resposta vem pela fila de aprovação do Produtor, e a task volta a `working`.
+- **A elicitation do plugin pela fila do Produtor** (`plugins/elicitation.ts`, `PluginElicitations`; `mcp.elicitation: off | producer`). Com `producer`, o `elicitation/create` do plugin vira um cartão na fila do projeto (Permitir ou Negar), e o plugin recebe `accept`, `decline` ou `cancel`. Um formulário com campos obrigatórios é recusado sem cartão (`unsupported`): um sim ou um não não o preenche. Um pedido `url` pede só o consentimento, e o OTheater não abre a URL. O evento nunca leva o texto da pergunta.
+- **`mcp.skills: role_prompts`.** O OTheater põe no prompt do papel o texto do prompt do bundle, e o cliente não carrega skill nenhuma sozinho (o P1 mediu que nenhum chama `skills/list`). O digest é o da aprovação do bundle, reaproveitado: com `role_prompts` o texto lido é conferido contra o `sha256` guardado, e um texto que não bate fica de fora do prompt (cai na camada seguinte) e gera `mcp.skills.digest_mismatch`. Com `off` (padrão) vale o comportamento do P4, sem conferência.
+- **O `fake-agent`** (`packages/fake-agent`): o `McpClient` ganhou a opção `tasks` (declara a extensão no `_meta` de `tools/call`, sonda o `tasks/get` até o fim e entrega o resultado como uma chamada normal) e os métodos `startTask`, `getTask`, `updateTask`, `cancelTask` e `awaitTask`; o script `mcp-call` aceita `"tasks": true`.
+- **Eventos** (depois do P10, o catálogo do protocolo passa de 214 para 219 tipos; o registro do daemon, de 216 para 221): `mcp.task.started` (`taskId`, `tool`, `source: framework|plugin`, `mode: task|auto`, ids da jogada), `mcp.task.input_required` (`taskId`, `tool`, `reason: approval|elicitation`), `mcp.task.finished` (`taskId`, `tool`, `status: completed|failed|cancelled|expired`, `durationMs`), `mcp.elicitation.answered` (`plugin`, `outcome`, `reason`; [proposta]) e `mcp.skills.digest_mismatch` (`bundle`, `role`, `expected`, `actual`; [proposta]). Nenhum leva texto de pergunta, de resposta, argumento ou prompt. Cada um vai também ao log.
+- **Chaves novas:** `mcp.long_calls` (`block`, `task`, `auto`; padrão `block`), `mcp.skills` (`off`, `role_prompts`; padrão `off`), `mcp.elicitation` (`off`, `producer`; padrão `off`; [proposta]), `mcp.task.ttl` (padrão `1h`) e `mcp.task.poll_interval` (padrão `2s`) ([proposta]).
+- **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm verify:docs` [V]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `mcp/tasks.test.ts` (o livro de tasks), `mcp/long-calls-server.test.ts` (o servidor HTTP em `block`, `task` e `auto`, o cancelamento, o `input_required` do cartão e da elicitation, a revogação e o ttl), `plugins/elicitation.test.ts`, `protocol/src/mcp-events.test.ts`, `prompts-layers.test.ts` (o digest do `role_prompts`), `config.test.ts` e `fake-agent/src/mcp-scripts.test.ts` (o cliente com tasks contra um servidor de mentira). Não houve rodada com um cliente real (Claude Code, Codex ou OpenCode) [N]; o P1 mediu que nenhum deles declara a extensão na chamada, então hoje `task` e `auto` só se exercitam com o `fake-agent`.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **"Skills" é lido como a conferência do digest dos prompts de papel do bundle.** O bundle não tem um conceito de skill além do prompt de papel, então `role_prompts` põe o texto do prompt no papel e confere o digest da aprovação; o servidor MCP não serve skills.
+- **"O `taskId` no snapshot" é o snapshot do livro de tasks** (o `tasks/get` e os eventos), e não o snapshot XState da jogada.
+- **"`call_tool` longo" são as chamadas de ferramentas de plugin pelo MCP.** O `ask_director` é a única ferramenta do OTheater que vira task; o `ask_producer` não vira.
+- **Uma task cujo resultado tem `isError` termina `completed`** (a ferramenta respondeu); só uma exceção da execução é `failed`, e a mensagem nunca carrega o erro.
+- **O `tasks/update` em `input_required` é `-32602`**, porque quem responde é o Produtor.
+- **As tasks ficam em memória**, presas à concessão: um cliente só as consulta enquanto a concessão vive, e um reinício do daemon as perde.
+- **O `mcp.elicitation`** como chave com os modos `off` e `producer`, porque todo padrão novo é uma chave; `off` mantém o comportamento de antes.
+- **`mcp.task.ttl` e `mcp.task.poll_interval`** como chaves, com `1h` e `2s`.
+- **Os eventos `mcp.elicitation.answered` e `mcp.skills.digest_mismatch`** além dos três do plano, porque são situações que só iriam ao log.
+- **Limites conhecidos:** o cartão de uma task cancelada não é retirado da fila do Produtor; o digest do `role_prompts` é conferido na leitura do texto guardado, e não relendo o arquivo do bundle.
 
 ### P14. TUI dos bundles
 

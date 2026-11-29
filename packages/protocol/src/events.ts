@@ -244,7 +244,19 @@ import {
   PluginServerStoppedPayloadSchema,
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
+import {
+  McpElicitationAnsweredPayloadSchema,
+  McpSkillsDigestMismatchPayloadSchema,
+  McpTaskFinishedPayloadSchema,
+  McpTaskInputRequiredPayloadSchema,
+  McpTaskStartedPayloadSchema,
+} from './mcp-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
+import {
+  BundleDocsDeniedPayloadSchema,
+  BundleDocsLimitReachedPayloadSchema,
+  BundleDocsReadPayloadSchema,
+} from './bundle-docs-events.js';
 import {
   RoleConfigUnknownPayloadSchema,
   RoleEffectDeniedPayloadSchema,
@@ -1386,6 +1398,48 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'prompt.fallback',
     schemaVersion: 1,
     payload: PromptFallbackPayloadSchema,
+  }),
+  // The documents of a bundle (plan of Phase 11c, P10).
+  defineEventType({
+    type: 'bundle.docs.read',
+    schemaVersion: 1,
+    payload: BundleDocsReadPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.docs.denied',
+    schemaVersion: 1,
+    payload: BundleDocsDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'bundle.docs.limit_reached',
+    schemaVersion: 1,
+    payload: BundleDocsLimitReachedPayloadSchema,
+  }),
+  // The MCP server and the long calls (plan of Phase 11c, P13, N336).
+  defineEventType({
+    type: 'mcp.task.started',
+    schemaVersion: 1,
+    payload: McpTaskStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'mcp.task.input_required',
+    schemaVersion: 1,
+    payload: McpTaskInputRequiredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'mcp.task.finished',
+    schemaVersion: 1,
+    payload: McpTaskFinishedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'mcp.elicitation.answered',
+    schemaVersion: 1,
+    payload: McpElicitationAnsweredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'mcp.skills.digest_mismatch',
+    schemaVersion: 1,
+    payload: McpSkillsDigestMismatchPayloadSchema,
   }),
 ] as const;
 

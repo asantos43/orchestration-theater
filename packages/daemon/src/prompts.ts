@@ -16,7 +16,11 @@ import {
   type ResolvedPrompt,
 } from '@otheater/core';
 import semver from 'semver';
-import { bundlePromptLayer, type BundlePromptStore } from './bundles/prompts-store.js';
+import {
+  bundlePromptLayer,
+  type BundlePromptStore,
+  type DigestMismatch,
+} from './bundles/prompts-store.js';
 import { describeZodError, type DaemonConfig } from './config.js';
 import type { SituationSink } from './situations.js';
 
@@ -44,7 +48,9 @@ const LAYER_KEYS: ReadonlySet<string> = new Set(['layers', 'derived', 'on_missin
  */
 export class PromptEventNotifier {
   readonly #seen = new Map<string, string>();
+  readonly #mismatches = new Map<string, DigestMismatch>();
   #pending: ResolvedPrompt[] = [];
+  #pendingMismatches: DigestMismatch[] = [];
   #sink: SituationSink | undefined;
 
   /** Gives the sink and tells what waited. */
@@ -53,6 +59,30 @@ export class PromptEventNotifier {
     const waiting = this.#pending;
     this.#pending = [];
     for (const resolved of waiting) this.#tell(sink, resolved);
+    const waitingMismatches = this.#pendingMismatches;
+    this.#pendingMismatches = [];
+    for (const mismatch of waitingMismatches) this.#tellMismatch(sink, mismatch);
+  }
+
+  /**
+   * `mcp.skills: role_prompts` (Phase 11c, P13): a prompt of a bundle was left out because its text
+   * no longer matches the digest it was approved with. Told once per bundle, role and digest.
+   */
+  digestMismatch(mismatch: DigestMismatch): void {
+    if (this.#sink === undefined) this.#pendingMismatches.push(mismatch);
+    else this.#tellMismatch(this.#sink, mismatch);
+  }
+
+  #tellMismatch(sink: SituationSink, mismatch: DigestMismatch): void {
+    const key = `${mismatch.bundle}|${mismatch.role}`;
+    if (this.#mismatches.get(key)?.actual === mismatch.actual) return;
+    this.#mismatches.set(key, mismatch);
+    sink.record('mcp.skills.digest_mismatch', {
+      bundle: mismatch.bundle.slice(0, 256),
+      role: mismatch.role.slice(0, 256),
+      expected: mismatch.expected,
+      actual: mismatch.actual,
+    });
   }
 
   notify(resolved: ResolvedPrompt): void {
@@ -138,6 +168,9 @@ export function defaultPromptSource(
           bundle: bundlePromptLayer(bundles, {
             isRegistered: (role) => roles().some((info) => info.id === role),
             allowOfficial: () => config.prompts.bundle.official_roles === 'allow',
+            // Phase 11c, P13 (N336): `mcp.skills: role_prompts` checks the digest of the approval.
+            verifyDigest: () => config.mcp.skills === 'role_prompts',
+            onDigestMismatch: (mismatch) => deps.notifier?.digestMismatch(mismatch),
           }),
         }),
   };

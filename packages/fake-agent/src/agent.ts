@@ -37,7 +37,7 @@ import {
   startGrandchild,
   transientError,
 } from './failure-scripts.js';
-import { McpClient, type SessionMcpServer } from './mcp-client.js';
+import { McpClient, type McpClientOptions, type SessionMcpServer } from './mcp-client.js';
 import { type FakeOtel, type OtelTurn } from './otel.js';
 import { directorHangs, directorQuotaFailure, playRolePlay } from './role-play.js';
 import { parsePrompt, ScriptError, type Script } from './scripts.js';
@@ -400,14 +400,18 @@ async function reportMcpCall(
 }
 
 /** The client of the named MCP server of the session, or a message that says why there is none. */
-async function mcpClientFor(turn: TurnContext, server: string): Promise<McpClient | undefined> {
+async function mcpClientFor(
+  turn: TurnContext,
+  server: string,
+  options: McpClientOptions = {},
+): Promise<McpClient | undefined> {
   const found = turn.session.mcpServers.find((candidate) => candidate.name === server);
   if (found === undefined) {
     const names = turn.session.mcpServers.map((candidate) => candidate.name).join(', ');
     await message(turn, `no MCP server "${server}" in this session (has: ${names || 'none'})`);
     return undefined;
   }
-  const client = new McpClient(found);
+  const client = new McpClient(found, options);
   try {
     await client.initialize();
   } catch (error) {
@@ -431,7 +435,7 @@ async function playMcpCall(
   const title = `MCP ${script.server}${script.tool === undefined ? '' : ` ${script.tool}`}`;
   let client: McpClient | undefined;
   try {
-    client = await mcpClientFor(turn, script.server);
+    client = await mcpClientFor(turn, script.server, { tasks: script.tasks === true });
     if (client === undefined) return END_TURN;
     if (script.list) await message(turn, `tools: ${(await client.listTools()).sort().join(', ')}`);
     if (script.tool !== undefined) {
