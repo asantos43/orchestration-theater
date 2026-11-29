@@ -83,6 +83,9 @@ function setup(
   };
 }
 
+/** Lets the channels that answer at once be heard before the clock moves. */
+const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 const note = {
   kind: 'finished',
   title: 'The nightly run finished',
@@ -194,6 +197,7 @@ describe('the Notifier: a failing channel', () => {
     const chat = fakeChannel('chat');
     const { notifier, clock } = setup([chat, slow], { timeoutMs: 5000 });
     const pending = notifier.notify(note);
+    await settle();
     await clock.advance(5000);
     const report = await pending;
     expect(report.deliveries).toEqual([
@@ -308,6 +312,7 @@ describe('the Notifier: the events', () => {
       { timeoutMs: 100 },
     );
     const pending = notifier.notify(note);
+    await settle();
     await clock.advance(100);
     await pending;
     const reasons = (await written()).map((event) => event.payload.reason);
