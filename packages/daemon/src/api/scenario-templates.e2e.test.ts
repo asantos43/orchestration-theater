@@ -9,7 +9,7 @@ import {
   InMemorySecretVault,
 } from '@otheater/core/testing';
 import { disposeTestGitIsolation } from '@otheater/sdk';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import {
   removeTempFolders,
   tempFolder,
@@ -20,6 +20,7 @@ import {
   withPlayDaemon,
   type PlayHarness,
 } from '../orchestration/e2e-fixture.js';
+import { describeWithLauncher } from '../launcher-fixture.js';
 import { dataPaths } from '../paths.js';
 
 /**
@@ -131,7 +132,7 @@ async function appliedEvents(harness: PlayHarness): Promise<any[]> {
   );
 }
 
-describe('opening a scenario from the template of a bundle (P8 of Phase 11c)', () => {
+describeWithLauncher('opening a scenario from the template of a bundle (P8 of Phase 11c)', () => {
   it('lists the templates, opens a chat and a project from them and writes the event', async () => {
     await withDaemon(async (harness) => {
       expect((await call(harness, 'GET', '/v1/scenario-templates')).json.items).toEqual([]);

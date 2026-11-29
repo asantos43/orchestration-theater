@@ -725,7 +725,7 @@ const TEMPLATES: readonly ScenarioTemplateChoice[] = [
   { name: 'docs-kit/epic', title: 'Epic', base: 'task', creatable: false },
 ];
 
-describe('the template of a bundle in the prompt (P8 of Phase 11c)', () => {
+describe.skipIf(!posix)('the template of a bundle in the prompt (P8 of Phase 11c)', () => {
   it('has no template row when the daemon brings no template for the type', async () => {
     const app = await mount({ picker: 'path' });
     expect(app.frame()).not.toContain(app.T('layout.newProject.template.label'));
