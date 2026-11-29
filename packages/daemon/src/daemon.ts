@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -157,6 +158,8 @@ import { faultPlanPath, resolveFaultPlan } from './chaos/faults.js';
 import type { DiskGuard } from './disk/index.js';
 import { reconcileBeforeResume, type RecoveryReport } from './recovery/reconcile.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
+import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
+import { AppliedChangeService } from './workspace/applied-change.js';
 import { installReadyWorkflows } from './workflows/definitions/ready-workflows.js';
 import { createPlayRunPort } from './workflows/steps/play/run-play-port.js';
 import { BackupScheduler, type ActivityProbe } from './recovery/schedule.js';
@@ -986,6 +989,25 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     await installReadyWorkflows(workflows.library);
     await installBuiltinPlay(workflows.library);
   }
+  // Phase 11c, P9 (D4): the delivery through a plugin (`delivery.mode: applied_change`). The tool is
+  // called through the aggregator, the receipts are records of the side-effect journal, and the
+  // keys of `delivery.applied_change` are read at every call (they change without a restart).
+  const appliedChanges = new AppliedChangeService({
+    sideEffects: store.sideEffects,
+    tools: createPluginToolCaller(pluginAggregator),
+    clock,
+    situations: composition.situations,
+    ask: (scenarioId, question) => input.orchestrationHandlers.openApproval(scenarioId, question),
+    ...(workflows === undefined ? {} : { pluginEffects: workflows.pluginEffects }),
+    settings: () => ({
+      approval: config.delivery.applied_change.approval,
+      undo: config.delivery.applied_change.undo,
+      receiptRetentionMs: config.delivery.applied_change.receipt_retention,
+      callTimeoutMs: pluginRuntimeFromConfig(config.plugins).callTimeoutMs,
+    }),
+    permissions: () => pluginPermissionsFromConfig(config.plugins.permissions),
+    newId: () => randomUUID().slice(0, 8),
+  });
   const recoveryStartedAt = clock.now();
   // Before anything is resumed: the orphans, the sessions, the worktrees and the effects (5.21).
   const recovery = await reconcileBeforeResume({
@@ -1106,6 +1128,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       supervision: input.supervision,
       askDirector: input.askDirector,
       handoff,
+      appliedChange: () => appliedChanges,
       home: homedir(),
     });
     // P12: `run_play` opens plays through the runner that exists only now (late-bound port).
@@ -1775,6 +1798,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     }),
     attempts: execution?.runner,
     plugins: pluginPanel,
+    appliedChanges,
     updates: updatesChecker,
     config,
     quota,
@@ -1841,6 +1865,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     setup,
     direct,
     plugins: pluginPanel,
+    appliedChanges,
     updates: updatesChecker,
     updateApply,
   });

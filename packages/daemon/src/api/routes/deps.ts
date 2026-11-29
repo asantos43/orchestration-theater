@@ -12,6 +12,7 @@ import type { Logger } from '../../logger.js';
 import type { ProducerChannel } from '../../orchestration/channel.js';
 import type { PlayRunner } from '../../pipeline/runner.js';
 import type { PluginPanelService } from '../../plugins/panel.js';
+import type { AppliedChangeService } from '../../workspace/applied-change.js';
 import type { ApplyCoordinator } from '../../updates/apply/coordinator.js';
 import type { UpdateChecker } from '../../updates/checker.js';
 import type { ProfileLoginService } from '../../profiles/login.js';
@@ -92,6 +93,8 @@ export interface ReadRouteDeps {
   readonly attempts?: AttemptRunner | undefined;
   /** The plugins (P10 of Phase 9); absent: their routes answer 503 `unavailable`. */
   readonly plugins?: PluginPanelService | undefined;
+  /** The delivery through a plugin (P9 of Phase 11c); absent: its routes answer 503 `unavailable`. */
+  readonly appliedChanges?: AppliedChangeService | undefined;
   /** The search for updates (P7 of Phase 10); absent: its routes answer 503 `unavailable`. */
   readonly updates?: UpdateChecker | undefined;
   /** The workflow engine (P10b of Phase 11b); absent: its routes answer 503 `unavailable`. */
@@ -146,6 +149,8 @@ export interface CommandRouteDeps {
   readonly direct?: DirectSessionService | undefined;
   /** The plugins (P10 of Phase 9); absent: their routes answer 503 `unavailable`. */
   readonly plugins?: PluginPanelService | undefined;
+  /** The delivery through a plugin (P9 of Phase 11c); absent: its routes answer 503 `unavailable`. */
+  readonly appliedChanges?: AppliedChangeService | undefined;
   /** The search for updates (P7 of Phase 10); absent: its routes answer 503 `unavailable`. */
   readonly updates?: UpdateChecker | undefined;
   /** The apply of the version that is ready (P8 of Phase 10); absent: its route answers 503. */

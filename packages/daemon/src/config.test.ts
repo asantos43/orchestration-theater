@@ -850,15 +850,16 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('disk:\n  limit: 1\n')).toThrow(/limit/);
   });
 
-  it('defaults delivery to a PR without direct merge (N5) and takes the three modes', () => {
+  it('defaults delivery to a PR without direct merge (N5) and takes the four modes', () => {
     expect(parseConfig('').delivery).toEqual({
       mode: 'pr',
       allow_direct_merge: false,
       base_drift: 'update',
       changelog: 'always',
       ask: { timeout: 600_000, on_leave: 'pr' },
+      applied_change: { approval: 'always', undo: 'offer', receipt_retention: 7_776_000_000 },
     });
-    for (const mode of ['pr', 'direct_merge', 'ask']) {
+    for (const mode of ['pr', 'direct_merge', 'ask', 'applied_change']) {
       expect(parseConfig(`delivery:\n  mode: ${mode}\n`).delivery.mode).toBe(mode);
     }
     expect(parseConfig('delivery:\n  allow_direct_merge: true\n').delivery).toEqual({
@@ -867,6 +868,7 @@ describe('parseConfig, execution keys', () => {
       base_drift: 'update',
       changelog: 'always',
       ask: { timeout: 600_000, on_leave: 'pr' },
+      applied_change: { approval: 'always', undo: 'offer', receipt_retention: 7_776_000_000 },
     });
     expect(() => parseConfig('delivery:\n  mode: merge\n')).toThrow(/mode/);
     expect(() => parseConfig('delivery:\n  allow_direct_merge: yes please\n')).toThrow(
@@ -889,7 +891,39 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('delivery:\n  ask:\n    extra: 1\n')).toThrow(/extra/);
   });
 
-  it('defaults delivery.base_drift to update (N83) and takes the three modes', () => {
+  it('defaults delivery.applied_change to always-ask, undo on offer and 90 days (N342, P9)', () => {
+    expect(parseConfig('').delivery.applied_change).toEqual({
+      approval: 'always',
+      undo: 'offer',
+      receipt_retention: 90 * 24 * 3_600_000,
+    });
+    for (const mode of ['always', 'first_per_target']) {
+      expect(
+        parseConfig(`delivery:\n  applied_change:\n    approval: ${mode}\n`).delivery.applied_change
+          .approval,
+      ).toBe(mode);
+    }
+    for (const mode of ['offer', 'off']) {
+      expect(
+        parseConfig(`delivery:\n  applied_change:\n    undo: ${mode}\n`).delivery.applied_change
+          .undo,
+      ).toBe(mode);
+    }
+    expect(
+      parseConfig('delivery:\n  applied_change:\n    receipt_retention: 30d\n').delivery
+        .applied_change.receipt_retention,
+    ).toBe(30 * 24 * 3_600_000);
+    expect(() => parseConfig('delivery:\n  applied_change:\n    approval: never\n')).toThrow(
+      /approval/,
+    );
+    expect(() => parseConfig('delivery:\n  applied_change:\n    undo: maybe\n')).toThrow(/undo/);
+    expect(() =>
+      parseConfig('delivery:\n  applied_change:\n    receipt_retention: forever\n'),
+    ).toThrow(/receipt_retention/);
+    expect(() => parseConfig('delivery:\n  applied_change:\n    extra: 1\n')).toThrow(/extra/);
+  });
+
+  it('defaults delivery.base_drift to update (N83) and takes the four modes', () => {
     expect(parseConfig('').delivery.base_drift).toBe('update');
     for (const mode of ['update', 'deliver_and_warn', 'ask']) {
       expect(parseConfig(`delivery:\n  base_drift: ${mode}\n`).delivery.base_drift).toBe(mode);
@@ -897,7 +931,7 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('delivery:\n  base_drift: rebase\n')).toThrow(/base_drift/);
   });
 
-  it('defaults delivery.changelog to always (N100) and takes the three modes', () => {
+  it('defaults delivery.changelog to always (N100) and takes the four modes', () => {
     expect(parseConfig('').delivery.changelog).toBe('always');
     for (const mode of ['auto', 'always', 'never']) {
       expect(parseConfig(`delivery:\n  changelog: ${mode}\n`).delivery.changelog).toBe(mode);
@@ -905,7 +939,7 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('delivery:\n  changelog: sometimes\n')).toThrow(/changelog/);
   });
 
-  it('defaults project.conventions to ask and takes the three modes (P7)', () => {
+  it('defaults project.conventions to ask and takes the four modes (P7)', () => {
     expect(parseConfig('').project).toEqual({ conventions: 'ask' });
     for (const mode of ['ask', 'detect', 'off']) {
       expect(parseConfig(`project:\n  conventions: ${mode}\n`).project.conventions).toBe(mode);
@@ -914,7 +948,7 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('project:\n  extra: 1\n')).toThrow(/extra/);
   });
 
-  it('defaults integration.rebase_conflict to redo (N82) and takes the three modes', () => {
+  it('defaults integration.rebase_conflict to redo (N82) and takes the four modes', () => {
     expect(parseConfig('').integration).toEqual({ rebase_conflict: 'redo' });
     for (const mode of ['redo', 'script_failure', 'resolve_attempt']) {
       expect(
@@ -952,7 +986,7 @@ describe('parseConfig, execution keys', () => {
     expect(() => parseConfig('projects:\n  extra: 1\n')).toThrow(/extra/);
   });
 
-  it('defaults rescript.reuse to keep_unchanged (N84) and takes the three modes', () => {
+  it('defaults rescript.reuse to keep_unchanged (N84) and takes the four modes', () => {
     expect(parseConfig('').rescript).toEqual({ reuse: 'keep_unchanged' });
     for (const mode of ['keep_unchanged', 'redo_all', 'from_previous']) {
       expect(parseConfig(`rescript:\n  reuse: ${mode}\n`).rescript.reuse).toBe(mode);
@@ -1065,7 +1099,7 @@ describe('parseConfig, execution keys', () => {
     });
   });
 
-  it('takes the three modes of pool.shared_cancel and rejects any other', () => {
+  it('takes the four modes of pool.shared_cancel and rejects any other', () => {
     for (const mode of ['escalate', 'always_kill', 'release']) {
       expect(parseConfig(`pool:\n  shared_cancel: ${mode}\n`).pool.shared_cancel).toBe(mode);
     }
@@ -1078,7 +1112,7 @@ describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
     expect(parseConfig('').pool.admission.mode).toBe('slots');
   });
 
-  it('takes the three modes of pool.admission.mode and rejects any other', () => {
+  it('takes the four modes of pool.admission.mode and rejects any other', () => {
     for (const mode of ['slots', 'ram', 'ram_and_quota']) {
       expect(parseConfig(`pool:\n  admission:\n    mode: ${mode}\n`).pool.admission.mode).toBe(
         mode,

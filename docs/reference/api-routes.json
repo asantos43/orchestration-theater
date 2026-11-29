@@ -10761,19 +10761,19 @@
                 "$ref": "#/$defs/__schema11"
               },
               "secrets": {
-                "$ref": "#/$defs/__schema16"
+                "$ref": "#/$defs/__schema17"
               },
               "events": {
-                "$ref": "#/$defs/__schema19"
+                "$ref": "#/$defs/__schema20"
               },
               "triggers": {
-                "$ref": "#/$defs/__schema22"
+                "$ref": "#/$defs/__schema23"
               },
               "panel": {
-                "$ref": "#/$defs/__schema25"
+                "$ref": "#/$defs/__schema26"
               },
               "i18n": {
-                "$ref": "#/$defs/__schema30"
+                "$ref": "#/$defs/__schema31"
               }
             },
             "required": [
@@ -11091,6 +11091,10 @@
                 "description": "When true, every call waits for the approval of the Producer.",
                 "$ref": "#/$defs/__schema15"
               },
+              "delivery": {
+                "description": "Marks the tool as the one that applies the work (apply) or takes it back (undo) in the delivery mode applied_change.",
+                "$ref": "#/$defs/__schema16"
+              },
               "description": {
                 "type": "string",
                 "minLength": 1,
@@ -11124,63 +11128,70 @@
             "type": "boolean"
           },
           "__schema16": {
-            "default": [],
-            "description": "Names read from the vault and handed only to the server of the plugin.",
-            "$ref": "#/$defs/__schema17"
+            "type": "string",
+            "enum": [
+              "apply",
+              "undo"
+            ]
           },
           "__schema17": {
+            "default": [],
+            "description": "Names read from the vault and handed only to the server of the plugin.",
+            "$ref": "#/$defs/__schema18"
+          },
+          "__schema18": {
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema18"
+              "$ref": "#/$defs/__schema19"
             }
           },
-          "__schema18": {
+          "__schema19": {
             "type": "string",
             "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
           },
-          "__schema19": {
+          "__schema20": {
             "default": [],
             "description": "Event names, with no prefix: the daemon publishes them as plugin.<id>.<name>.",
-            "$ref": "#/$defs/__schema20"
-          },
-          "__schema20": {
-            "maxItems": 64,
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/__schema21"
-            }
+            "$ref": "#/$defs/__schema21"
           },
           "__schema21": {
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
-          },
-          "__schema22": {
-            "description": "The events (names from \"events\") a workflow binding may ask for as a trigger. An event that is not listed here never starts a workflow, whatever the binding says.",
-            "$ref": "#/$defs/__schema23"
-          },
-          "__schema23": {
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema24"
+              "$ref": "#/$defs/__schema22"
             }
           },
-          "__schema24": {
+          "__schema22": {
             "type": "string",
             "maxLength": 64,
             "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
           },
+          "__schema23": {
+            "description": "The events (names from \"events\") a workflow binding may ask for as a trigger. An event that is not listed here never starts a workflow, whatever the binding says.",
+            "$ref": "#/$defs/__schema24"
+          },
+          "__schema24": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema25"
+            }
+          },
           "__schema25": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
+          },
+          "__schema26": {
             "default": [],
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema26"
+              "$ref": "#/$defs/__schema27"
             }
           },
-          "__schema26": {
+          "__schema27": {
             "oneOf": [
               {
                 "type": "object",
@@ -11190,17 +11201,17 @@
                     "const": "table"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   },
                   "columns": {
                     "minItems": 1,
                     "maxItems": 32,
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/__schema29"
+                      "$ref": "#/$defs/__schema30"
                     }
                   }
                 },
@@ -11219,10 +11230,10 @@
                     "const": "list"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   }
                 },
                 "required": [
@@ -11240,10 +11251,10 @@
                     "const": "metrics"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   }
                 },
                 "required": [
@@ -11261,7 +11272,7 @@
                     "const": "action"
                   },
                   "label": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "tool": {
                     "type": "string",
@@ -11277,23 +11288,23 @@
               }
             ]
           },
-          "__schema27": {
+          "__schema28": {
             "type": "string",
             "maxLength": 128,
             "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
           },
-          "__schema28": {
+          "__schema29": {
             "type": "string",
             "description": "A tool of this plugin with effects: read; its result fills the block."
           },
-          "__schema29": {
+          "__schema30": {
             "type": "object",
             "properties": {
               "key": {
                 "$ref": "#/$defs/__schema14"
               },
               "label": {
-                "$ref": "#/$defs/__schema27"
+                "$ref": "#/$defs/__schema28"
               }
             },
             "required": [
@@ -11302,32 +11313,32 @@
             ],
             "additionalProperties": false
           },
-          "__schema30": {
+          "__schema31": {
             "type": "object",
             "properties": {
               "en": {
-                "$ref": "#/$defs/__schema31"
+                "$ref": "#/$defs/__schema32"
               }
             },
             "required": [
               "en"
             ],
             "additionalProperties": {
-              "$ref": "#/$defs/__schema31"
+              "$ref": "#/$defs/__schema32"
             },
             "description": "One catalog per language; \"en\" is required, and what a language lacks shows in \"en\"."
           },
-          "__schema31": {
+          "__schema32": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/$defs/__schema27"
+              "$ref": "#/$defs/__schema28"
             },
             "additionalProperties": {
-              "$ref": "#/$defs/__schema32"
+              "$ref": "#/$defs/__schema33"
             },
             "description": "Screen texts by key, with \"{{name}}\" placeholders where the text has variables."
           },
-          "__schema32": {
+          "__schema33": {
             "type": "string",
             "minLength": 1,
             "maxLength": 500
@@ -16526,6 +16537,851 @@
         "required": [
           "scenarioId"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "listAppliedChanges",
+      "method": "GET",
+      "path": "/v1/scenarios/:scenarioId/applied-changes",
+      "kind": "json",
+      "summary": "The receipts of the changes delivered through a plugin, inside delivery.applied_change.receipt_retention, newest first",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scenarioId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "playId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plugin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "args": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                },
+                "response": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "externalId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "undoTool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "appliedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "undoneAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "undoable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "scenarioId",
+                "playId",
+                "plugin",
+                "tool",
+                "target",
+                "args",
+                "response",
+                "externalId",
+                "undoTool",
+                "appliedAt",
+                "undoneAt",
+                "undoable"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "receipts"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "applyChange",
+      "method": "POST",
+      "path": "/v1/scenarios/:scenarioId/applied-changes",
+      "kind": "json",
+      "summary": "Delivers a change through a tool of a plugin (delivery mode applied_change): it asks the Producer, calls the tool and keeps a receipt",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "failed"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_declared",
+                  "tool_unavailable",
+                  "not_external_write",
+                  "denied",
+                  "tool_error",
+                  "ambiguous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scenarioId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "playId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "response": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema1"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "externalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "undoTool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "appliedAt": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "undoneAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "scenarioId",
+                  "playId",
+                  "plugin",
+                  "tool",
+                  "target",
+                  "args",
+                  "response",
+                  "externalId",
+                  "undoTool",
+                  "appliedAt",
+                  "undoneAt",
+                  "undoable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "detail",
+          "receipt"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "applyTool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "undoTool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "args": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/__schema0"
+            }
+          }
+        },
+        "required": [
+          "plugin",
+          "applyTool",
+          "target"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "undoAppliedChange",
+      "method": "POST",
+      "path": "/v1/scenarios/:scenarioId/applied-changes/:receiptId/undo",
+      "kind": "json",
+      "summary": "Takes a delivered change back with the undo tool of the plugin; it asks the Producer first",
+      "pathParams": [
+        "scenarioId",
+        "receiptId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "undone",
+              "failed"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_offered",
+                  "no_receipt",
+                  "already_undone",
+                  "tool_unavailable",
+                  "not_external_write",
+                  "denied",
+                  "tool_error",
+                  "ambiguous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scenarioId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "playId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "response": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema1"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "externalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "undoTool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "appliedAt": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "undoneAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "scenarioId",
+                  "playId",
+                  "plugin",
+                  "tool",
+                  "target",
+                  "args",
+                  "response",
+                  "externalId",
+                  "undoTool",
+                  "appliedAt",
+                  "undoneAt",
+                  "undoable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "detail",
+          "receipt"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "receiptId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "scenarioId",
+          "receiptId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
