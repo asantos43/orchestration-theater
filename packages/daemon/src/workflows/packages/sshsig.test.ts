@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { execFileSync } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { AdapterUnavailable, InvalidInput } from '@otheater/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  describeWithSshKeygen,
   generateTestKey,
   removeTempFolders,
   signSshsig,
@@ -21,16 +21,6 @@ import {
 } from './sshsig.js';
 
 afterEach(removeTempFolders);
-
-function hasSshKeygen(): boolean {
-  try {
-    execFileSync('ssh-keygen', ['-?'], { stdio: 'ignore' });
-    return true;
-  } catch (error) {
-    // `ssh-keygen -?` exits with a code when it prints its usage; only a missing program is a no.
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
-  }
-}
 
 const MESSAGE = Buffer.from('id: review\nversion: 1.0.0\n');
 
@@ -182,7 +172,7 @@ describe('verifySshsig, without running ssh-keygen', () => {
   });
 });
 
-describe.skipIf(!hasSshKeygen())('verifySshsig with the real ssh-keygen', () => {
+describeWithSshKeygen('verifySshsig with the real ssh-keygen', () => {
   it('verifies what a trusted key signed', async () => {
     const key = generateTestKey();
     const check = await verifySshsig(
