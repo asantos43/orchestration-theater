@@ -449,6 +449,41 @@ describe('validateWorkflow: the details', () => {
     expect(codes(deliver({ mode: 'direct_merge' }))).toEqual(['approval_missing']);
   });
 
+  it('takes the delivery applied_change with its plugin and tool, as its own approval (P16b)', () => {
+    const deliver = (params: Record<string, unknown>): WorkflowDefinition => ({
+      ...base(),
+      nodes: { ship: { step: 'deliver', params } },
+      edges: ['ship -> done when output.outcome == "delivered"', 'ship -> failed'],
+    });
+    const applied = {
+      mode: 'applied_change',
+      plugin: 'docs_publish',
+      tool: 'publish_doc',
+      undo_tool: 'unpublish_doc',
+      target: 'staging',
+      args: { slug: 'a' },
+    };
+    expect(codes(deliver(applied))).toEqual([]);
+    expect(codes(deliver({ mode: 'applied_change', plugin: 'p', tool: 't' }))).toEqual([]);
+    // Without the plugin and the tool the node delivers nothing; with another mode they mean nothing.
+    expect(codes(deliver({ mode: 'applied_change' }))).toEqual(['params']);
+    expect(codes(deliver({ mode: 'applied_change', plugin: 'p' }))).toEqual(['params']);
+    expect(codes(deliver({ mode: 'pr', plugin: 'p', tool: 't' }))).toEqual(['params']);
+    expect(codes(deliver({ plugin: 'p', tool: 't' }))).toEqual(['params']);
+  });
+
+  it('describes the output of the delivery applied_change by its own shape (P16b)', () => {
+    const type = BUILTIN_STEP_TYPES.find((spec) => spec.id === 'deliver');
+    const outcome = (params: Record<string, unknown>): unknown =>
+      type?.outputFor?.(params) ?? type?.output;
+    expect(outcome({ mode: 'applied_change', plugin: 'p', tool: 't' })).toMatchObject({
+      object: { outcome: { enum: ['delivered', 'failed'] }, receipt: 'string' },
+    });
+    expect(outcome({ mode: 'pr' })).toEqual({
+      object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } },
+    });
+  });
+
   it('takes the step types and the engine version by option', () => {
     expect(codes(base(), { engineVersion: 2 })).toEqual(['engine']);
     expect(codes({ ...base(), engine: 'latest' })).toEqual(['engine']);

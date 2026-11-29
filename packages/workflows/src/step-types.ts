@@ -312,14 +312,49 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
   spec({
     id: 'deliver',
     description: 'Delivers by branch, PR, merge or a tool of a plugin, by `delivery.mode`.',
-    params: z.strictObject({
-      /** Absent: the `delivery.mode` of the rules (5.5, 5.17). */
-      mode: z.enum(DELIVERY_MODES).optional(),
-      link_issue: z.enum(['fixes', 'refs', 'none']).optional(),
-    }),
+    params: z
+      .strictObject({
+        /** Absent: the `delivery.mode` of the rules (5.5, 5.17). */
+        mode: z.enum(DELIVERY_MODES).optional(),
+        link_issue: z.enum(['fixes', 'refs', 'none']).optional(),
+        /**
+         * Only with `mode: applied_change` (Phase 11c, P16b): what the node delivers. The plugin
+         * and the tool that applies it (the public name is `<plugin>__<tool>`), the tool that takes
+         * it back, the target and the arguments of the call. [proposta]
+         */
+        plugin: z.string().min(1).optional(),
+        tool: z.string().min(1).optional(),
+        undo_tool: z.string().min(1).optional(),
+        /** Absent: the target the scenario picks for the plugin (`plugins.<id>.target`). */
+        target: z.string().min(1).optional(),
+        args: z.record(z.string(), z.unknown()).optional(),
+      })
+      .refine(
+        (params) =>
+          params.mode === 'applied_change'
+            ? params.plugin !== undefined && params.tool !== undefined
+            : [params.plugin, params.tool, params.undo_tool, params.target, params.args].every(
+                (value) => value === undefined,
+              ),
+        'plugin and tool go together with mode applied_change, and only with it',
+      ),
     // `base_moved`: the base moved and does not merge cleanly; `delivery.base_drift: update` goes
     // back to the script (N83).
     output: { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
+    // `applied_change` answers `delivered` or `failed` (the Producer did not approve, the tool
+    // answered an error, nothing was declared...), and the receipt it left when it did.
+    outputFor: (params) =>
+      params.mode === 'applied_change'
+        ? {
+            object: {
+              outcome: { enum: ['delivered', 'failed'] },
+              receipt: 'string',
+              target: 'string',
+              external_id: 'string',
+              reason: 'string',
+            },
+          }
+        : { object: { outcome: { enum: ['delivered', 'ask_producer', 'base_moved'] } } },
     role: null,
     effects: ['workspace', 'write_code_host'],
     safePoint: true,

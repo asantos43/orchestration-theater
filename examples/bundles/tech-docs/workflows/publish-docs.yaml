@@ -1,12 +1,15 @@
-# Workflow of the example bundle tech-docs (Phase 11c, P16): an agent writes the page of one module,
-# the Producer approves it, and the plugin docs_publish sends it to the documentation server (the
-# target comes from plugins.docs_publish.target, which the scenario template sets). The publish is
-# an external write that can be undone: the plugin marks it `delivery: apply`, and the undo tool
-# takes the page back.
+# Workflow of the example bundle tech-docs (Phase 11c, P16 and P16b): an agent writes the page of
+# one module and the node `deliver` (mode applied_change) publishes it through the plugin
+# docs_publish. The delivery is the one of the framework: the Producer approves the call (the
+# `deliver` node stands for the approval, so there is no `approval` node before it), the call goes
+# through the journal, the receipt is kept and `ot` or the API take the page back with the undo
+# tool. The target is not in the node: it is the one the scenario picks in
+# plugins.docs_publish.target (the template sets it), so the same workflow publishes to staging or
+# to production, each with its own secrets.
 id: publish-docs
 version: 1.0.0
 engine: '>=1 <2'
-description: 'An agent writes the page of a module; after the approval it is published to the documentation server.'
+description: 'An agent writes the page of a module; the Producer approves the delivery and it is published to the documentation server, with a receipt that can be undone.'
 inputs:
   module: { type: string, description: 'The module to document (a folder of the project).' }
 nodes:
@@ -20,23 +23,18 @@ nodes:
         title: string
         markdown: string
       timeout: 30m
-  ask:
-    step: approval
+  deliver:
+    step: deliver
     params:
-      prompt: "Publish the page '${nodes.write.title}' (${nodes.write.slug}) to the documentation server?"
-      timeout: 24h
-      on_timeout: stop
-  publish:
-    step: call_tool
-    params:
-      tool: docs_publish__publish_doc
+      mode: applied_change
+      plugin: docs_publish
+      tool: publish_doc
+      undo_tool: unpublish_doc
       args:
         slug: '${nodes.write.slug}'
         title: '${nodes.write.title}'
         markdown: '${nodes.write.markdown}'
 edges:
-  - write -> ask
-  - ask -> publish when output.approved
-  - ask -> cancelled
-  - publish -> done when output.ok
-  - publish -> failed
+  - write -> deliver
+  - deliver -> done when output.outcome == "delivered"
+  - deliver -> failed

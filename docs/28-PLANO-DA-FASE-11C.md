@@ -135,6 +135,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
 | P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | feito (#467) |
+| P16b | A entrega `applied_change` a partir do workflow (critério 4a): o passo `deliver` com `mode: applied_change` e o bundle `tech-docs` sobre `project` | P9, P16 | P16c, P17a | a fazer (CI leve) |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -787,6 +788,34 @@ O mesmo bundle é gerado pelo `bundle-author` (P15) num teste com o `fake-agent`
 - **Os documentos com `roles: [writer, diagrammer]`** e sem `requires` no manifesto.
 - **A forma da comparação do teste (b):** os arquivos são idênticos byte a byte, cada seção lista os mesmos caminhos com o mesmo `sha256`, e o instalador mostra a mesma prévia (itens por seção e permissões); o `bundle.yaml` em si não é comparado, pelo quarto limite.
 - **O teste (a) fica em `packages/daemon/src/api/`**, onde estão os outros e2e da API, com o teste de desvio do manifesto.
+
+### P16b. A entrega `applied_change` a partir do workflow (critério 4a)
+
+**Arquivos:** `packages/workflows/src/step-types.ts`, `packages/daemon/src/workflows/steps/applied-change.ts` (novo), `compose.ts`, `simulation/runners.ts`, `daemon.ts`, `plugins/targets.ts`, `examples/bundles/tech-docs/` e os testes.
+
+**Decisão do dono (2026-11-29):** fechar o 4a com código. O modelo de cenário `tech-docs/document-module` passa a `base: project` (volta a `task` com a Fase 9b); o `task` **não** vira criável.
+
+**Como ficou (P16b)** (2026-11-29, horário de São Paulo; branch `fase11c/p16b-entrega-applied-change`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados. **[N]** não foi confirmado: nenhum teste do vitest rodou localmente (ordem do dono), então os testes novos e o aceite dependem da CI; o e2e depende do `packages/sdk` compilado e do plugin subir com `node src/server.ts`.
+- **O desenho: o passo `deliver` com `mode: applied_change`.** O tipo `deliver` (que já existia no catálogo de passos) ganha os parâmetros `plugin`, `tool`, `undo_tool`, `target` e `args`. O executor genérico novo monta a declaração e chama o `AppliedChangeService.apply` direto: **um só caminho** (a mesma checagem de ferramenta e permissões, a mesma pergunta ao Produtor, o mesmo recibo no diário de efeitos, os mesmos eventos `delivery.*` e o mesmo desfazer pela rota `/v1/scenarios/:id/applied-changes/:receiptId/undo`). Não há segunda aprovação nem segundo recibo. A `playId` da declaração é o `runId`, e a chave do efeito é `applied_change:<cenário>:<runId>:<alvo>`. A saída do passo é `outcome` (`delivered` ou `failed`), `receipt`, `target`, `external_id` e `reason`; uma recusa vira saída, para uma aresta decidir. Os outros modos (`pr`, `merge` etc.) falham com `deliver_mode_unsupported`: a entrega por git continua da peça.
+- **O alvo:** `target` do nó, senão o do cenário (`plugins.<id>.target` da configuração do cenário, pelo `scenarioPluginTarget`), senão o padrão do plugin. O `daemon.ts` liga o serviço depois (porta tardia, como as outras) e expõe `workflowRuntime` no `DaemonHandle` para os testes iniciarem uma execução.
+- **O bundle:** o workflow `publish-docs` troca `approval` + `call_tool` por um `deliver` (`mode: applied_change`, `plugin: docs_publish`, `tool: publish_doc`, `undo_tool: unpublish_doc`), a aprovação passa a ser a do serviço; o cenário passa a `base: project`; o `bundle.yaml` com os `sha256` novos.
+- **Os testes (escritos, não rodados [N]):** `steps/applied-change.test.ts` (o passo e a porta tardia), `routes/applied-changes.test.ts` (as três rotas pelo servidor HTTP real, com um plugin falso), os dois testes novos de validação em `validate.test.ts`, `scenarioPluginTarget` em `targets.test.ts`, o `tech-docs-bundle.e2e.test.ts` ajustado e o aceite `packages/daemon/src/api/tech-docs-applied-change.e2e.test.ts`: instala o bundle, abre o cenário `tech-docs/document-module`, roda o workflow e (1) só publica depois do ok, vê a página no servidor, o recibo, o evento `delivery.applied` com `approval: asked`, desfaz pela rota (a pergunta do desfazer) e vê a página sumir; (2) um `Deny` termina a execução em `failed`, sem requisição nem recibo; (3) **critério 4b**: dois cenários em dois repositórios e dois alvos, cada página chega só ao seu servidor, sem nenhuma recusa de token, e desfazer a de produção não toca a de staging.
+- **Como o `docs_publish` roda no daemon de teste:** o plugin instalado é copiado para a pasta de plugins, mas o `node_modules` (links para o `@otheater/sdk` e o `zod` do monorepo) não pode ser copiado. O teste troca o `node_modules` da cópia por um link absoluto para o `node_modules` do plugin de exemplo. Os servidores falsos de docs foram reescritos no teste, porque importar o do plugin é barrado pelo `rootDir` do `tsc`. O `agent` do passo de escrita não roda no `fake-agent`, então o teste parte de uma definição derivada (sem o nó `write`, com `slug`, `title` e `markdown` como entradas).
+
+**Alternativas:**
+- (a) o workflow grava a declaração no quadro e a peça entrega por `deliverApplied` (precisa de uma máquina de peça, que o cenário `project` do workflow não tem);
+- (b) manter `approval` + `call_tool` com uma marca `applied_change` (risco de uma segunda aprovação e de um segundo recibo);
+- (c) um tipo de passo novo `apply_change` (um tipo a mais para o mesmo que o `deliver` já nomeia);
+- (d) manter o desenho do P16 e mudar o texto do critério.
+
+**Limites encontrados [N], todos [proposta] de correção:**
+- Os efeitos declarados do `deliver` continuam `workspace` e `write_code_host` (o catálogo do passo não distingue o modo `applied_change`, que é `external_write`).
+- Revisitar o mesmo nó e alvo na mesma execução repete o mesmo recibo (a chave é por `runId`).
+- Num reinício com `approval: always`, o Produtor é perguntado de novo.
+- O validador não confere se o plugin e a ferramenta do `deliver` estão instalados (só o serviço confere, na hora).
+- Com `on_missing: ask` caindo no alvo padrão, o alvo declarado pode diferir do realmente usado.
+- O papel `agent` do workflow não roda no `fake-agent`; o e2e usa uma definição derivada.
+- O limite do P16 "não há quem grave a declaração a partir de um workflow" fica resolvido por este passo; "não há como criar um cenário a partir de um modelo `task`" continua até a Fase 9b (o modelo usa `project`).
 
 ### P17. Aceite da fase
 

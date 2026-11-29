@@ -4,7 +4,7 @@ version: '1.0.0'
 description: 'Writes and publishes the technical documentation of a module: a writer, a diagrammer, a style guide, a short-piece preset and a publish workflow with a plugin that can undo.'
 workflows:
   - path: 'workflows/publish-docs.yaml'
-    sha256: 'bf5afa66a90c13adb0ea0e4c00ce44a19c6f020955d06fadaac40a7c1fd48dd7'
+    sha256: '65ad2742c2b4be4bea23bb32d5562089cc0c762ec4a2a86ff8ff3b78c9377a93'
 roles:
   - path: 'roles/writer.yaml'
     sha256: '667f1f8b8f5c553a8421ad53f47ce5f16596a23a0072aa7e0dd124ad45d37321'
@@ -39,7 +39,7 @@ plugins:
     sha256: 'd3816639372d8a83579107ff87e0730c5cc4484186012adbe42914342f1f4af1'
 scenarios:
   - path: 'scenarios/document-module.yaml'
-    sha256: 'f10fb4782d5f0c79d3683c79bb52b11cdc137ddaddfb6af296605c0e3b81375c'
+    sha256: 'bf5bd503aa6bb79fe373e4cdcbc746888a0c732b21b956872dbf15b64e16acda'
 presets:
   - path: 'presets/short-piece.yaml'
     sha256: '1f988528f32824cce872566ec3538569ee3e028a5bbb7501492cf611da51af49'

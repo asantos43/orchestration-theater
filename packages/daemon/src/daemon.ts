@@ -47,6 +47,7 @@ import { workflowRuntimeSettings } from './workflows/runtime-config.js';
 import { workflowSecuritySettings } from './workflows/security-config.js';
 import type { WorkflowBindings } from './workflows/bindings.js';
 import type { WorkflowLibrary } from './workflows/library.js';
+import type { WorkflowRuntime } from './workflows/runtime.js';
 import { createTranslator, detectSystemLocale, resolveLocale } from './i18n.js';
 import { SlashCatalog, SlashCommandService } from './slash/index.js';
 import { SetupService } from './setup/index.js';
@@ -162,7 +163,7 @@ import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
-import { PluginTargets } from './plugins/targets.js';
+import { PluginTargets, scenarioPluginTarget } from './plugins/targets.js';
 import { buildDaemonRegistries, defaultRegistryEntries, RegistryHolder } from './registries.js';
 import {
   applyRoleSettings,
@@ -394,6 +395,11 @@ export interface DaemonHandle {
   readonly workflowLibrary: WorkflowLibrary | undefined;
   /** The bindings of workflows to scenarios (Phase 11b, P10b); `undefined` as `workflowLibrary`. */
   readonly workflowBindings: WorkflowBindings | undefined;
+  /**
+   * The runtime of the workflow engine (Phase 11c, P16b): the runs of the generic workflows. A
+   * workflow starts from a trigger; the tests that run one by hand (`start`, `idle`) use this.
+   */
+  readonly workflowRuntime: WorkflowRuntime | undefined;
   /** The orders (architecture 5.17): what is in force, the drafts and the rules. */
   readonly directives: DirectiveService;
   /** The quota of the profiles (architecture 5.6): signals, readings, state and freshness. */
@@ -1182,6 +1188,14 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     }),
     permissions: () => pluginPermissionsFromConfig(config.plugins.permissions),
     newId: () => randomUUID().slice(0, 8),
+  });
+  // Phase 11c, P16b: the `deliver` step of a workflow (`mode: applied_change`) goes through this
+  // same service; with no `target` in the node, the scenario's own pick is the target.
+  workflows?.appliedChange.bind({
+    apply: async (request) => await appliedChanges.apply(request),
+    targetOf: async (scenarioId, plugin) =>
+      (await scenarioPluginTarget(store.scenarios, plugin, scenarioId)) ??
+      pluginRuntimeFromConfig(config.plugins).defaultTarget,
   });
   const recoveryStartedAt = clock.now();
   // Before anything is resumed: the orphans, the sessions, the worktrees and the effects (5.21).
@@ -2112,6 +2126,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     producer: orchestration?.channel,
     workflowLibrary: workflows?.library,
     workflowBindings: workflows?.bindings,
+    workflowRuntime: workflows?.runtime,
     analysis: analysisService,
     profiles,
     directives,
