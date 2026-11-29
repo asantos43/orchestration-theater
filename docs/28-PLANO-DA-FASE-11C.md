@@ -333,6 +333,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Os contratos ficam em `bundles/roles.json`**, fora do `registry.json` dos bundles, e a prévia das permissões mostra `role_<efeito>` (por exemplo `role_local_write`).
 - **`ApiRole`** ganhou `origin` e `extends`; a TUI mostra `[origem]` só nos papéis que não são oficiais e monta as opções do assistente a partir de `GET /v1/roles`.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P3: o teto na chamada e a escalação ao Produtor; o papel novo com o preset do Autor, o prompt gerado do contrato e as ferramentas do pai no derivado; as chaves `roles.unknown_in_config` e `max_roles`, os contratos em `bundles/roles.json` e a ordem das seções. Registro na N341.
+
 ### P4. `PromptSource` em camadas
 
 **Arquivos:** `core/src/ports/prompt-source.ts`, `core/src/prompts/validate.ts`, `core/src/prompts/prefix.ts`, `adapters/prompts-files/src/`, `daemon/src/prompts.ts` e `core/src/testing/in-memory-prompt-source.ts`.
@@ -356,6 +358,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Adaptador de arquivos.** Aceita `<dono>/<papel>.md` para os papéis de bundle; o nome do papel segue o `ROLE_NAME_PATTERN` do P2 (também no `InMemoryPromptSource` e na conformidade do SDK).
 - **[proposta]** (para o dono olhar): o papel da seção sai do nome do arquivo; o efeito `prompt_override` e a chave `official_roles` (padrão `allow`, com a prévia avisando); a ordem entre bundles (o último instalado vence); o `extend` põe o do pai antes; o prompt do usuário relativo vale contra o diretório de dados; os limites de 50 prompts e 64 KB; a marca do bundle no prefixo; os campos dos dois eventos.
 - **Não verificado [N]:** vitest (nada rodou localmente), a CI leve (leitura abaixo, se já veio), e uma rodada real com um Executor lendo o prefixo marcado. Não mexi no P3 (`executor-roles/`, `role-policy*.ts`, `mcp/server.ts`) nem na camada de padrões do P11 (só o bloco `prompts` no schema do `config.yaml`).
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P4: o papel pelo nome do arquivo e o `prompt_override` com `official_roles=allow`; a ordem entre bundles, o `extend` e o caminho relativo; os limites, a marca no prefixo e os campos dos eventos. Registro na N341.
 
 ### P5. `bundle.yaml` e o instalador (D1, D6)
 
@@ -427,6 +431,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - os arquivos embutidos perdem o bit de execução;
 - a ordem da seção `plugins` frente à `roles` do P3 fica para o P3 (o `roles` de uma ferramenta é validado pelo `RoleRegistry` do P2 na leitura do `plugin.yaml`, então o papel citado já precisa existir).
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P6: o formato e os ganchos do instalador; os modos de ativação e as fontes; o ciclo de vida (update, remove e desfazer). Registro na N340.
+
 ### P7. Segredos de vários alvos (D11)
 
 **Arquivos:** `core/src/plugins/manifest.ts` (o campo `targets`), `daemon/src/plugins/secrets.ts`, `daemon/src/plugins/` (a escolha do alvo na chamada) e o `configOverride` do cenário.
@@ -458,6 +464,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Evento `scenario.template.applied`** (`scenarioId`, `template`, `bundleId`, `base`, `workflow`, `bindingId`, `roles`, `ignoredRoles`, `delivery`, `profile`, `overrideKeys`). Os totais de eventos nos testes de registro passaram a 199 (protocolo) e 201 (daemon).
 - **Chaves de configuração.** `scenarios.templates.roles` (`strict`, padrão, ou `ignore`), `projects.init.profile` (`software`, padrão: o perfil de um projeto novo quando o pedido não diz), `bundles.sections.scenarios.max_templates` e `.max_profiles`. O `EMPTY_INIT_MODES` não mudou: o modo `software` continua o mesmo e agora usa o perfil de `projects.init.profile`.
 - **Testes escritos, não rodados [N].** Unidade: `profiles`, `catalog`, `template-rules`, `template-service`, `bundles/sections/scenarios`, o cliente e a TUI (`new-project.test.ts` e o `.browser.test.tsx`, com o Ctrl+T). Aceite pela API: `api/scenario-templates.e2e.test.ts`, com o daemon de verdade e o agente falso: instala o bundle com a prévia e o hash, lista, abre um chat e um projeto a partir dos modelos, confere o evento e a recusa do modelo sobre o tipo `epic`.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P8: o modelo e as regras; o registro e a ordem da criação; as chaves, a rota `GET /v1/scenario-templates` e o Ctrl+T na TUI. Registro na N299.
 
 ### P9. Entrega `applied_change` (D4)
 
@@ -559,6 +567,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **O `ot config get` sem caminho** mostra só o que as camadas definiram (sem os padrões); com caminho mostra tudo sob ele. `--json` dá `{path, value, layer, source}`.
 - **O evento `config.layer.remount_failed`** em vez de reaproveitar outro: não existe evento de falha do reload da configuração, e o reload em si não é o que falhou (foi a montagem disparada por um bundle), então o evento leva o `bundleId`.
 - **O `apply` com `bundles.presets.apply` diferente de `ask`** grava mesmo assim e avisa que a aprovação só importa com `ask`.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P11: a aprovação no `config.yaml` e a lista `deny`; os limites, o depósito e a ordem; os eventos e o `ot config get`. Registro na N299.
 
 ### P12. Edição em dados (D5)
 
