@@ -10,7 +10,9 @@ import {
   type ResolvedPrompt,
   type ResolvingPromptSource,
 } from '../ports/prompt-source.js';
-import { ROLE_NAME_PATTERN } from '../registries/roles.js';
+import { isOfficialRoleId, ROLE_NAME_PATTERN } from '../registries/roles.js';
+import { baseRoleOf } from '../roles/behavior.js';
+import { registryRolePromptOf } from './role-prompt.js';
 
 /** What the layered source needs to know about a role: its name and the role it extends. */
 export interface PromptRoleInfo {
@@ -183,10 +185,22 @@ export interface RolePromptText {
 
 /**
  * The prompt of a role for `assemblePrefix`: `{ rolePrompt, rolePromptParts }`, to be spread into
- * the prefix input. A source that does not resolve (a plain `PromptSource`) gives the text only.
+ * the prefix input. A source that does not resolve (a plain `PromptSource`) gives the text only,
+ * by `registryRolePromptOf` (P3). A new role (no `extends`) that no layer has a prompt for gets the
+ * text of its contract from `registryRolePromptOf` too [proposta], so its session always has a role
+ * section; a derived role follows `prompts.on_missing`.
  */
 export async function rolePromptOf(source: PromptSource, role: string): Promise<RolePromptText> {
-  if (!isResolvingPromptSource(source)) return { rolePrompt: await source.get(role) };
-  const resolved = await source.resolve(role);
-  return { rolePrompt: resolved.text, rolePromptParts: resolved.parts };
+  if (!isResolvingPromptSource(source)) {
+    return { rolePrompt: await registryRolePromptOf(source, role) };
+  }
+  try {
+    const resolved = await source.resolve(role);
+    return { rolePrompt: resolved.text, rolePromptParts: resolved.parts };
+  } catch (error) {
+    if (!(error instanceof NotFound) || isOfficialRoleId(role) || baseRoleOf(role) !== undefined) {
+      throw error;
+    }
+    return { rolePrompt: await registryRolePromptOf(source, role) };
+  }
 }

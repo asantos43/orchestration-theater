@@ -55,6 +55,7 @@ describe('bundles', () => {
       sections: {
         presets: { max_presets: 20 },
         workflows: { max_workflows: 3 },
+        roles: { max_roles: 20 },
         scenarios: { max_templates: 4, max_profiles: 2 },
         prompts: { max_prompts: 50, max_prompt_bytes: 64 * 1024 },
       },
@@ -75,7 +76,10 @@ describe('bundles', () => {
       /trusted_keys/,
     );
     expect(() => parseConfig('bundles:\n  packages:\n    nothing: 1\n')).toThrow(/nothing/);
-    expect(() => parseConfig('bundles:\n  sections:\n    roles:\n      max: 1\n')).toThrow(/roles/);
+    expect(() => parseConfig('bundles:\n  sections:\n    nothing:\n      max: 1\n')).toThrow(
+      /nothing/,
+    );
+    expect(() => parseConfig('bundles:\n  sections:\n    roles:\n      max: 1\n')).toThrow(/max/);
   });
 
   it('does not read the old workflows.packages block', () => {

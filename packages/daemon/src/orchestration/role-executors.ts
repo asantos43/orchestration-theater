@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  extraRolesOf,
   ROLE_IDS,
   resolveRoleExecutors,
   type ExecutorCapabilities,
@@ -127,5 +128,6 @@ export async function resolveScenarioRoleExecutors(
     profiles: facts.profiles,
     capabilities: facts.capabilities,
     crossClient: resolver.config.executors.cross_client,
+    extraRoles: extraRolesOf(),
   });
 }

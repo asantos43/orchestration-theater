@@ -414,7 +414,7 @@ export interface SelectionWait {
 }
 
 export interface SelectionResult {
-  readonly role: OfficialRoleId;
+  readonly role: string;
   /** The Executor chosen; null when the role waits. */
   readonly selected: ResolvedExecutor | null;
   /** Set when `selected` is null. */

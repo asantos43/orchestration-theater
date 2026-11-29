@@ -15,6 +15,7 @@ import {
 } from '@otheater/protocol';
 import { randomUUID } from 'node:crypto';
 import { apiOf } from '../tabs/settings/api.js';
+import { roleOptionsOf, type RoleOption } from './role-pick.js';
 
 /** The three flows the daemon's assistant has (P4). */
 export type SetupFlow = SetupOverview['flows'][number]['flow'];
@@ -67,6 +68,11 @@ export interface SetupApi {
    */
   readonly installAdapter?:
     ((client: SetupAdapterClient) => Promise<SetupAdapterInstallResult>) | undefined;
+  /**
+   * The roles the list of roles of an Executor shows (P3 of Phase 11c): the official ones, then the
+   * registry's others with their origin. Optional: without it the list has the seven official roles.
+   */
+  readonly roles?: (() => Promise<readonly RoleOption[]>) | undefined;
 }
 
 function key(): { readonly 'idempotency-key': string } {
@@ -95,6 +101,7 @@ export function setupApiOf(client: ApiClient): SetupApi {
     back: (runId) => client.call(API_ROUTES.backSetup, { params: { runId }, headers: key() }),
     confirm: (runId) => client.call(API_ROUTES.confirmSetup, { params: { runId }, headers: key() }),
     cancel: (runId) => client.call(API_ROUTES.cancelSetup, { params: { runId }, headers: key() }),
+    roles: async () => roleOptionsOf((await client.call(API_ROUTES.listRoles, {})).roles),
     redetect: () => client.call(API_ROUTES.redetectSetupClients, { headers: key() }),
     installAdapter: (adapterClient) =>
       client.call(API_ROUTES.installSetupAdapter, {

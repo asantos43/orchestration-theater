@@ -196,3 +196,75 @@ describe('the active role registry', () => {
     expect(roleIdSchema().safeParse('nobody').success).toBe(false);
   });
 });
+
+describe('RoleRegistry: the ceiling of a role (Phase 11c, P3)', () => {
+  it('a derived role only restricts: the lower of the parent and the declared ceiling', () => {
+    const registry = new RoleRegistry();
+    const actorCeiling = registry.get('actor')?.max_effect;
+    const lowered = registry.register(
+      contract('low', { extends: 'actor', max_effect: 'read' }),
+      BUNDLE,
+    );
+    const raised = registry.register(
+      contract('high', { extends: 'reviewer', max_effect: 'external_write' }),
+      BUNDLE,
+    );
+    expect(actorCeiling).toBe('external_write');
+    expect(lowered.ok && lowered.role.max_effect).toBe('read');
+    // The Reviewer reads only: a child cannot give itself more.
+    expect(raised.ok && raised.role.max_effect).toBe('read');
+  });
+
+  it('a role with no parent and no max_effect takes roles.bundle.default_max_effect', () => {
+    const registry = new RoleRegistry();
+    expect(registry.defaultMaxEffect).toBe('read');
+    registry.setDefaultMaxEffect('local_write');
+    const bare = registry.register(contract('bare'), BUNDLE);
+    const declared = registry.register(contract('declared', { max_effect: 'network' }), BUNDLE);
+    expect(bare.ok && bare.role.max_effect).toBe('local_write');
+    // The declared ceiling of a role with no parent is not capped by the default.
+    expect(declared.ok && declared.role.max_effect).toBe('network');
+  });
+
+  it('the default holds for the roles registered after it', () => {
+    const registry = new RoleRegistry();
+    registry.register(contract('before'), BUNDLE);
+    registry.setDefaultMaxEffect('local_write');
+    expect(registry.get('acme/before')?.max_effect).toBe('read');
+  });
+});
+
+describe('RoleRegistry.check', () => {
+  it('gives the result of register and puts nothing in the registry', () => {
+    const registry = new RoleRegistry();
+    const checked = registry.check(contract('legal'), BUNDLE);
+    expect(checked.ok && checked.role.id).toBe('acme/legal');
+    expect(registry.has('acme/legal')).toBe(false);
+    expect(registry.size).toBe(7);
+  });
+
+  it('counts a role as taken, unless the call replaces a role of the same owner', () => {
+    const registry = new RoleRegistry();
+    registry.register(contract('legal'), BUNDLE);
+    expect(registry.check(contract('legal'), BUNDLE)).toMatchObject({
+      ok: false,
+      reason: 'collision',
+    });
+    const replacing = registry.check(contract('legal'), BUNDLE, { replacing: true });
+    expect(replacing.ok && replacing.role.id).toBe('acme/legal');
+    // A role of another origin is never replaced.
+    const other = new RoleRegistry();
+    other.register(contract('legal'), { origin: 'workflow_package', owner: 'acme' });
+    expect(other.check(contract('legal'), BUNDLE, { replacing: true })).toMatchObject({
+      ok: false,
+      reason: 'collision',
+    });
+  });
+
+  it('with the mode prefix and replacing, keeps the name of its own earlier version', () => {
+    const registry = new RoleRegistry('prefix');
+    registry.register(contract('legal'), BUNDLE);
+    const again = registry.register(contract('legal'), BUNDLE, { replacing: true });
+    expect(again.ok && again.role.id).toBe('acme/legal');
+  });
+});

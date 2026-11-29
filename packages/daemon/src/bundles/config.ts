@@ -29,6 +29,8 @@ import {
  *
  * `bundles.sections.workflows.max_workflows` [proposta] is the limit of the `workflows` section
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
+ * `bundles.sections.roles.max_roles` [proposta] is the one of the `roles` section (P3): how many
+ * roles one bundle may bring (default 20).
  * `bundles.sections.scenarios.max_templates` and `max_profiles` [proposta] (P8) are the limits of
  * the `scenarios` section: how many scenario templates and how many project profiles one bundle
  * may bring (default 50 and 20).
@@ -105,6 +107,7 @@ export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
+    readonly roles: { readonly max_roles: number };
     /** `presets` (Phase 11c, P11); a settings object built before it existed may leave it out. */
     readonly presets?: { readonly max_presets: number } | undefined;
     readonly scenarios: { readonly max_templates: number; readonly max_profiles: number };
@@ -144,6 +147,7 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
   },
   sections: {
     workflows: { max_workflows: 50 },
+    roles: { max_roles: 20 },
     presets: { max_presets: DEFAULT_MAX_PRESETS },
     prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS,
     scenarios: { max_templates: 50, max_profiles: 20 },

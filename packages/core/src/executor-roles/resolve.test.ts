@@ -3,10 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { InvalidInput } from '../errors.js';
 import { ROLE_IDS, type OfficialRoleId } from '../registries/roles.js';
 import { parseExecutorId, tryParseExecutorId } from './names.js';
-import { parseContextSize, ROLE_PRESETS } from './presets.js';
 import {
+  DEFAULT_ROLE_REQUIRES,
+  NEW_ROLE_REQUIRES,
+  parseContextSize,
+  ROLE_PRESETS,
+} from './presets.js';
+import {
+  defaultRequiresOf,
   planRegistration,
   resolveRoleExecutors,
+  type ExtraRole,
   type ExecutorCapabilities,
   type ExecutorEntry,
   type ProfileFact,
@@ -598,5 +605,89 @@ describe('on_register', () => {
       preset: 'economical',
     });
     expect(plan).toEqual({ mode: 'none', apply: [], options: [] });
+  });
+});
+
+describe('the roles of the registry (Phase 11c, P3)', () => {
+  const EXTRA: ExtraRole[] = [
+    { id: 'acme/legal', base: 'reviewer', executors: [] },
+    { id: 'acme/fresh', base: null, executors: [] },
+    { id: 'acme/named', base: 'actor', executors: ['claude-sonnet-medium@claude-code/empresa'] },
+  ];
+
+  it('gives every role the 7 official ones plus the extra ones', () => {
+    const result = resolve({ extraRoles: EXTRA });
+    expect(Object.keys(result.roles)).toEqual([
+      ...ROLE_IDS,
+      'acme/legal',
+      'acme/fresh',
+      'acme/named',
+    ]);
+    expect(resolve().roles['acme/legal']).toBeUndefined();
+  });
+
+  it('a derived role takes the preset row and the minimums of its parent', () => {
+    const result = resolve({ extraRoles: EXTRA });
+    expect(result.roles['acme/legal']?.executors.map((item) => item.id)).toEqual(
+      idsOf(result, 'reviewer'),
+    );
+    expect(result.roles['acme/legal']?.requires).toEqual(result.roles.reviewer.requires);
+    expect(result.roles['acme/legal']?.whenExhausted).toBe(result.roles.reviewer.whenExhausted);
+    expect(result.roles['acme/legal']?.source).toBe('preset');
+  });
+
+  it('a new role takes the row of the Author and the generic minimums', () => {
+    const result = resolve({ extraRoles: EXTRA });
+    expect(result.roles['acme/fresh']?.executors.map((item) => item.id)).toEqual(
+      idsOf(result, 'author'),
+    );
+    expect(result.roles['acme/fresh']?.requires).toEqual(NEW_ROLE_REQUIRES);
+    expect(defaultRequiresOf('author')).toEqual(DEFAULT_ROLE_REQUIRES.author);
+  });
+
+  it('the list a contract declares stands below every layer of the configuration', () => {
+    const declared = resolve({ extraRoles: EXTRA }).roles['acme/named'];
+    expect(declared?.executors.map((item) => item.id)).toEqual([
+      'claude-sonnet-medium@claude-code/empresa',
+    ]);
+    expect(declared?.source).toBe('config');
+    expect(declared?.sourceLayer).toBeNull();
+    const layered = resolve({
+      extraRoles: EXTRA,
+      layers: [
+        { 'acme/named': { executors: ['codex-sol-high@codex/conta-1'] } } as unknown as RolesLayer,
+      ],
+    }).roles['acme/named'];
+    expect(layered?.executors.map((item) => item.id)).toEqual(['codex-sol-high@codex/conta-1']);
+    expect(layered?.sourceLayer).toBe(0);
+  });
+
+  it('a layer sets the rule and the minimums of a role of the registry, key by key', () => {
+    const result = resolve({
+      extraRoles: EXTRA,
+      layers: [
+        {
+          'acme/fresh': { when_exhausted: 'wait', requires: { context: 8_000 } },
+        } as unknown as RolesLayer,
+      ],
+    });
+    expect(result.roles['acme/fresh']?.whenExhausted).toBe('wait');
+    expect(result.roles['acme/fresh']?.requires.context).toBe(8_000);
+    expect(result.roles.author.whenExhausted).toBe('next');
+  });
+
+  it('on_register offers the Executor to the extra roles by the row they take', () => {
+    const plan = planRegistration({
+      executorId: 'gemma4-medium@opencode/local',
+      mode: 'ask',
+      preset: 'economical',
+      extraRoles: [
+        { id: 'acme/legal', base: 'actor' },
+        { id: 'acme/fresh', base: null },
+      ],
+    });
+    expect(plan.options).toHaveLength(ROLE_IDS.length + 2);
+    expect(plan.options.find((option) => option.role === 'acme/legal')?.preselected).toBe(true);
+    expect(plan.options.find((option) => option.role === 'acme/fresh')?.preselected).toBe(false);
   });
 });

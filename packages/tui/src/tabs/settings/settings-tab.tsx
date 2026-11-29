@@ -1213,6 +1213,11 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
     const roleLine = new Map<string, string>();
     if (view !== undefined && loaded.roles.roles.length > 0) {
       const ruleOf = (rule: 'next' | 'wait'): string => `→ ${t(`settings.role.${rule}`)}`;
+      // A role the registry has from a bundle, the user or a package shows where it comes from.
+      const nameOf = (role: ApiRoles['roles'][number]): string =>
+        role.origin === 'builtin'
+          ? role.role
+          : `${role.role} [${t(`settings.role.origin.${role.origin}`)}]`;
       const head = [
         t('settings.table.role'),
         t('settings.table.executors'),
@@ -1220,7 +1225,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
       ];
       const roleWidth = Math.max(
         cellWidth(head[0] ?? ''),
-        ...loaded.roles.roles.map((role) => cellWidth(role.role)),
+        ...loaded.roles.roles.map((role) => cellWidth(nameOf(role))),
       );
       const ruleWidth = Math.max(
         cellWidth(head[2] ?? ''),
@@ -1233,7 +1238,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
         [
           head,
           ...loaded.roles.roles.map((role) => [
-            role.role,
+            nameOf(role),
             cut(
               role.executors.length === 0
                 ? t('settings.role.none')
@@ -1268,7 +1273,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
           section: 'settings.roles',
           text:
             roleLine.get(item.role) ??
-            `${item.role}  ${t('settings.role.rule', { rule: t(`settings.role.${role.whenExhausted}`) })}`,
+            `${item.role}${role.origin === 'builtin' ? '' : ` [${t(`settings.role.origin.${role.origin}`)}]`}  ${t('settings.role.rule', { rule: t(`settings.role.${role.whenExhausted}`) })}`,
           color: view !== undefined && blocked ? TOKEN.warn : undefined,
           selected,
         });

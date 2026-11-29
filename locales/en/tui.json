@@ -871,7 +871,13 @@
         "quota": "quota",
         "budget": "budget"
       },
-      "none": "no Executor"
+      "none": "no Executor",
+      "origin": {
+        "builtin": "official",
+        "bundle": "bundle",
+        "user": "yours",
+        "workflow_package": "workflow package"
+      }
     },
     "prompt": {
       "limit": "New value of {{key}} ({{hint}})",
@@ -1548,7 +1554,14 @@
     },
     "roles": {
       "title": "Roles of {{executor}}: it serves in the roles checked",
-      "keys": "Up/Down move, Space checks, Enter confirms, Esc goes back"
+      "keys": "Up/Down move, Space checks, Enter confirms, Esc goes back",
+      "origin": {
+        "builtin": "official",
+        "bundle": "bundle",
+        "user": "yours",
+        "workflow_package": "workflow package",
+        "unknown": "not in the registry"
+      }
     },
     "effort": {
       "title": "Effort of {{model}}",

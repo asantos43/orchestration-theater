@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  isKnownRole,
   ROLE_IDS,
   selectExecutorFromPorts,
   type ExecutorConfig,
   type ExecutorEntry,
   type Profile,
   type ResolvedRole,
-  type OfficialRoleId,
   type RoleId,
   type RolePolicy,
   type SelectionPorts,
@@ -93,7 +93,7 @@ export interface HandoffPortDeps {
   readonly settings: SelectionSettings;
   /** The resolved list of the role now (`resolveScenarioRoleExecutors`, P13). */
   roleOf(
-    role: OfficialRoleId,
+    role: string,
     request: HandoffRequest,
   ): Promise<Pick<ResolvedRole, 'role' | 'executors' | 'whenExhausted'>>;
   /** Turns the entry the selection chose into the profile, configuration and policy of a session. */
@@ -105,9 +105,11 @@ export interface HandoffPortDeps {
   readonly home?: string | undefined;
 }
 
-/** The official role named, or none: the selector of the lists is of the 7 official roles until P3. */
-function roleIdOf(role: string | undefined): OfficialRoleId | undefined {
-  return ROLE_IDS.find((id) => id === role);
+/** The role named when the role registry knows it (an official one, a bundle's, the user's). */
+function roleIdOf(role: string | undefined): string | undefined {
+  return role !== undefined && (ROLE_IDS.some((id) => id === role) || isKnownRole(role))
+    ? role
+    : undefined;
 }
 
 /**

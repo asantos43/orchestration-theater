@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { isOfficialRoleId, OFFICIAL_ROLE_IDS, ROLE_NAME_PATTERN } from '../registries/roles.js';
-import type { RoleRegistry } from './registry.js';
+import type { RoleLookup } from './contract.js';
 
 /**
  * The role registry the schemas check against (Phase 11c, P2, D3). The schemas of the API, of the
@@ -17,19 +17,19 @@ import type { RoleRegistry } from './registry.js';
  * One registry per process: a test that registers a role takes it out with
  * {@link clearActiveRoleRegistry} (or `unregister`).
  */
-let active: RoleRegistry | null = null;
+let active: RoleLookup | null = null;
 
-export function setActiveRoleRegistry(registry: RoleRegistry): void {
+export function setActiveRoleRegistry(registry: RoleLookup): void {
   active = registry;
 }
 
 /** Takes the registry out; with `only`, only when it is still that one (a stop never clears another's). */
-export function clearActiveRoleRegistry(only?: RoleRegistry): void {
+export function clearActiveRoleRegistry(only?: RoleLookup): void {
   if (only === undefined || active === only) active = null;
 }
 
 /** The installed registry; `null` in a process that has none. */
-export function activeRoleRegistry(): RoleRegistry | null {
+export function activeRoleRegistry(): RoleLookup | null {
   return active;
 }
 

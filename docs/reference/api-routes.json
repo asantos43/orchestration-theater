@@ -15201,6 +15201,26 @@
                   "type": "string",
                   "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
                 },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "builtin",
+                    "bundle",
+                    "user",
+                    "workflow_package"
+                  ]
+                },
+                "extends": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "source": {
                   "type": "string",
                   "enum": [
@@ -15325,6 +15345,8 @@
               },
               "required": [
                 "role",
+                "origin",
+                "extends",
                 "source",
                 "whenExhausted",
                 "executors",

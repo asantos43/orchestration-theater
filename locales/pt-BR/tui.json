@@ -871,7 +871,13 @@
         "quota": "cota",
         "budget": "orçamento"
       },
-      "none": "nenhum Executor"
+      "none": "nenhum Executor",
+      "origin": {
+        "builtin": "oficial",
+        "bundle": "bundle",
+        "user": "sua",
+        "workflow_package": "pacote de workflows"
+      }
     },
     "prompt": {
       "limit": "Novo valor de {{key}} ({{hint}})",
@@ -1548,7 +1554,14 @@
     },
     "roles": {
       "title": "Papéis de {{executor}}: ele serve nos papéis marcados",
-      "keys": "↑/↓ andam, Espaço marca, Enter confirma, Esc volta"
+      "keys": "↑/↓ andam, Espaço marca, Enter confirma, Esc volta",
+      "origin": {
+        "builtin": "oficial",
+        "bundle": "bundle",
+        "user": "sua",
+        "workflow_package": "pacote de workflows",
+        "unknown": "fora do registro"
+      }
     },
     "effort": {
       "title": "Esforço de {{model}}",

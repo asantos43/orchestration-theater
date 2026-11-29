@@ -7,6 +7,7 @@ import {
 } from '../registries/problems.js';
 import type { RoleDefinition } from '../registries/roles.js';
 import type { ToolDefinition } from '../registries/tools.js';
+import { toolVisibleToRole } from '../roles/behavior.js';
 
 const INLINE_CODE = /`([^`\n]+)`/g;
 const TOOL_CALL = /^([a-z][a-z0-9_]*)\(/;
@@ -34,7 +35,7 @@ export function citedTools(text: string, knownTools: ReadonlySet<string>): reado
 
 /** The tools of `role`, in registration order: the ones its prompt may cite. */
 export function toolsOfRole(tools: readonly ToolDefinition[], role: string): ToolDefinition[] {
-  return tools.filter((tool) => tool.roles.includes(role));
+  return tools.filter((tool) => toolVisibleToRole(tool, role));
 }
 
 /**

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  clearActiveRoleRegistry,
   InvalidInput,
   OFFICIAL_TOOLS,
+  RoleRegistry,
   ROLE_IDS,
+  setActiveRoleRegistry,
   type JsonObject,
   type RolePolicy,
   type ScenarioRecord,
 } from '@otheater/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parseConfig } from '../config.js';
 import {
   defaultPolicySettings,
@@ -486,5 +489,82 @@ describe('frameworkToolsOf', () => {
     const settings = defaultPolicySettings('actor');
     expect(frameworkToolsOf('actor', settings, OFFICIAL_TOOLS)).not.toContain('next_action');
     expect(frameworkToolsOf('nobody', settings, OFFICIAL_TOOLS)).toEqual([]);
+  });
+});
+
+describe('the policy of the roles that are not official (Phase 11c, P3)', () => {
+  const BUNDLE = { origin: 'bundle', owner: 'acme' } as const;
+
+  afterEach(() => {
+    clearActiveRoleRegistry();
+  });
+
+  function install(): void {
+    const registry = new RoleRegistry();
+    registry.register(
+      { id: 'dev', name: 'Dev', summary: 'Like the Actor.', extends: 'actor' },
+      BUNDLE,
+    );
+    registry.register(
+      {
+        id: 'reader',
+        name: 'Reader',
+        summary: 'An Actor that reads.',
+        extends: 'actor',
+        max_effect: 'read',
+      },
+      BUNDLE,
+    );
+    registry.register(
+      { id: 'fresh', name: 'Fresh', summary: 'New.', tools: ['run_tests'] },
+      BUNDLE,
+    );
+    registry.register(
+      {
+        id: 'writer',
+        name: 'Writer',
+        summary: 'New and writing.',
+        tools: ['run_tests'],
+        max_effect: 'local_write',
+      },
+      BUNDLE,
+    );
+    setActiveRoleRegistry(registry);
+  }
+
+  it('a derived role has the policy of its parent, and a lower ceiling takes the writing away', async () => {
+    install();
+    const actor = await resolveRolePolicy(resolver(), 'actor');
+    const dev = await resolveRolePolicy(resolver(), 'acme/dev');
+    expect(dev.nativeTools).toEqual(actor.nativeTools);
+    expect(dev.nativeShell).toBe('shells');
+    const reader = await resolveRolePolicy(resolver(), 'acme/reader');
+    expect(reader.nativeTools).toEqual(['read', 'search']);
+    expect(reader.nativeShell).toBe('none');
+  });
+
+  it('a new role reads by default, and writes only when its ceiling allows', async () => {
+    install();
+    const fresh = await resolveRolePolicy(resolver(), 'acme/fresh');
+    expect(fresh.nativeTools).toEqual(['read', 'search']);
+    expect(fresh.nativeShell).toBe('none');
+    expect(toolsOf(fresh)).toContain('submit');
+    expect(toolsOf(fresh)).toContain('read_contract');
+    // `run_tests` needs the shells of the daemon, and the ceiling `read` does not give them.
+    expect(toolsOf(fresh)).not.toContain('run_tests');
+    const writer = await resolveRolePolicy(resolver(), 'acme/writer');
+    expect(writer.nativeTools).toEqual(['read', 'search', 'edit', 'write']);
+    expect(writer.nativeShell).toBe('shells');
+    expect(toolsOf(writer)).toContain('run_tests');
+  });
+
+  it('a derived role takes the keys of its parent, and its own keys win', async () => {
+    install();
+    const closed = 'roles:\n  actor:\n    policy:\n      native_shell: none\n';
+    expect((await resolveRolePolicy(resolver(closed), 'acme/dev')).nativeShell).toBe('none');
+    const own = `${closed}  acme/dev:\n    policy:\n      native_shell: shells\n`;
+    expect((await resolveRolePolicy(resolver(own), 'acme/dev')).nativeShell).toBe('shells');
+    // The other roles are not touched by the keys of the derived one.
+    expect((await resolveRolePolicy(resolver(own), 'actor')).nativeShell).toBe('none');
   });
 });

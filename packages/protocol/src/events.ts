@@ -245,7 +245,14 @@ import {
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
-import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
+import {
+  RoleConfigUnknownPayloadSchema,
+  RoleEffectDeniedPayloadSchema,
+  RoleEscalationAnsweredPayloadSchema,
+  RoleEscalationRequestedPayloadSchema,
+  RoleRegisteredPayloadSchema,
+  RoleRejectedPayloadSchema,
+} from './role-events.js';
 import {
   ConfigLayerRejectedPayloadSchema,
   ConfigLayerRemountFailedPayloadSchema,
@@ -1319,6 +1326,28 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'role.rejected',
     schemaVersion: 1,
     payload: RoleRejectedPayloadSchema,
+  }),
+  // The behavior of the roles: the ceiling of the effect, the escalation, the config of a role
+  // that left (plan of Phase 11c, P3).
+  defineEventType({
+    type: 'role.effect_denied',
+    schemaVersion: 1,
+    payload: RoleEffectDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'role.escalation_requested',
+    schemaVersion: 1,
+    payload: RoleEscalationRequestedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'role.escalation_answered',
+    schemaVersion: 1,
+    payload: RoleEscalationAnsweredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'role.config_unknown',
+    schemaVersion: 1,
+    payload: RoleConfigUnknownPayloadSchema,
   }),
   // The layered configuration (docs/28; plan of Phase 11c, P11).
   defineEventType({

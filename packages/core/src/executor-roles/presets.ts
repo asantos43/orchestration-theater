@@ -89,6 +89,14 @@ export const DEFAULT_ROLE_REQUIRES: Readonly<Record<OfficialRoleId, RoleRequires
 };
 
 /**
+ * The row of the preset a NEW role (a role of a bundle with no `extends`) takes, and its minimums
+ * [proposta; Phase 11c, P3]. The Author row: a role the framework knows nothing about is more
+ * likely to write than to route; the minimum is the one of the Actor, the lighter of the two.
+ */
+export const NEW_ROLE_PRESET_ROW: OfficialRoleId = 'author';
+export const NEW_ROLE_REQUIRES: RoleRequires = { context: 64_000 };
+
+/**
  * `32k`, `128k`, `1m` or a plain number of tokens, in tokens. `k` is 1000 and `m` is 1000000
  * [proposta]: a "128k" model that reports 128000 passes. `undefined` when the text is not a size.
  */

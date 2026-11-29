@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  activeRoleRegistry,
+  extraRolesOf,
   ROLE_IDS,
   formatProfileId,
   type ExecutorRecord,
@@ -30,7 +32,9 @@ export function registerExecutorRoutes(handlers: ApiHandlers, deps: ReadRouteDep
     const resolved = await resolve();
     const entries = config.executors.entries;
     const rolesHolding = (id: string): RoleId[] =>
-      ROLE_IDS.filter((role) => resolved.roles[role].executors.some((item) => item.id === id));
+      [...ROLE_IDS, ...extraRolesOf().map((extra) => extra.id)].filter((role) =>
+        resolved.roles[role]?.executors.some((item) => item.id === id),
+      );
     const rows: readonly ExecutorRecord[] = await store.executors.list();
     const out: ApiExecutor[] = [];
     const seen = new Set<string>();
@@ -93,8 +97,10 @@ export function registerExecutorRoutes(handlers: ApiHandlers, deps: ReadRouteDep
     };
 
     const roles: ApiRole[] = [];
-    for (const roleId of ROLE_IDS) {
+    for (const roleId of [...ROLE_IDS, ...extraRolesOf().map((extra) => extra.id)]) {
       const role = resolved.roles[roleId];
+      if (role === undefined) continue;
+      const entry = activeRoleRegistry()?.get(roleId);
       const executors: ApiRoleExecutor[] = [];
       for (const item of role.executors) {
         const row = rows.get(item.id);
@@ -124,6 +130,8 @@ export function registerExecutorRoutes(handlers: ApiHandlers, deps: ReadRouteDep
       }
       roles.push({
         role: roleId,
+        origin: entry?.origin ?? 'builtin',
+        extends: entry?.extends ?? null,
         source: role.source,
         whenExhausted: role.whenExhausted,
         executors,

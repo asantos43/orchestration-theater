@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   DEFAULT_ROLE_PRESET,
+  extraRolesOf,
   ROLE_IDS,
   planRegistration,
   resolveRoleExecutors,
@@ -154,13 +155,21 @@ export function buildPlan(input: PlanInput): PlanResult {
   const effectivePreset: RolePresetName =
     input.preset ?? config.roles.preset ?? DEFAULT_ROLE_PRESET;
   const base: RolesLayer = config.roles;
+  // Phase 11c, P3: the roles of the registry that are not official have a list too.
+  const extraRoles = extraRolesOf();
+  const roleIds: readonly string[] = [...ROLE_IDS, ...extraRoles.map((role) => role.id)];
+  const layerOf = (
+    from: RolesLayer,
+    role: string,
+  ): { readonly executors?: readonly string[] | undefined } | undefined =>
+    (from as Readonly<Record<string, { executors?: readonly string[] } | undefined>>)[role];
   const layer: RolesLayer = rewriteLists
     ? {
         ...base,
         preset: effectivePreset,
         ...Object.fromEntries(
-          ROLE_IDS.flatMap((role) => {
-            const own = base[role];
+          roleIds.flatMap((role) => {
+            const own = layerOf(base, role);
             return own === undefined ? [] : [[role, { ...own, executors: undefined }]];
           }),
         ),
@@ -182,6 +191,7 @@ export function buildPlan(input: PlanInput): PlanResult {
     catalog,
     profiles: input.profiles,
     crossClient: config.executors.cross_client,
+    extraRoles,
   });
   for (const note of resolved.notes) {
     notes.push({
@@ -196,18 +206,18 @@ export function buildPlan(input: PlanInput): PlanResult {
   }
 
   const lists = new Map<RoleId, string[]>();
-  for (const role of ROLE_IDS)
+  for (const role of roleIds)
     lists.set(
       role,
-      resolved.roles[role].executors.map((item) => item.id),
+      (resolved.roles[role]?.executors ?? []).map((item) => item.id),
     );
 
   // The lists the file keeps get the new Executors where `on_register` puts them.
   const insertions: { role: RoleId; position: number; id: string }[] = [];
   const explicit: Partial<Record<RoleId, string[]>> = {};
   if (!rewriteLists) {
-    for (const role of ROLE_IDS) {
-      const own = base[role]?.executors;
+    for (const role of roleIds) {
+      const own = layerOf(base, role)?.executors;
       if (own !== undefined) explicit[role] = [...own];
     }
     for (const executor of toWrite) {
@@ -218,6 +228,7 @@ export function buildPlan(input: PlanInput): PlanResult {
         mode: config.executors.on_register === 'ask' ? 'preset_only' : config.executors.on_register,
         preset: effectivePreset,
         currentLists: explicit,
+        extraRoles,
       });
       for (const placement of registration.apply) {
         const own = explicit[placement.role];
@@ -268,11 +279,11 @@ export function buildPlan(input: PlanInput): PlanResult {
   for (const placement of input.placements ?? []) {
     if (!known.has(placement.executorId)) continue;
     if (placement.mode === 'exact') {
-      for (const role of ROLE_IDS.filter((id) => !placement.roles.includes(id))) {
+      for (const role of roleIds.filter((id) => !placement.roles.includes(id))) {
         removeFrom(role, placement.executorId);
       }
     }
-    for (const role of ROLE_IDS.filter((id) => placement.roles.includes(id))) {
+    for (const role of roleIds.filter((id) => placement.roles.includes(id))) {
       addTo(role, placement.executorId);
     }
   }
@@ -304,7 +315,7 @@ export function buildPlan(input: PlanInput): PlanResult {
   // The key is left out (or not written), so the role falls back to the list of the preset; the
   // plan shows that list, and says so with a `role_emptied` warning (decided by the owner on
   // 2026-11-27).
-  const emptied = ROLE_IDS.filter(
+  const emptied = roleIds.filter(
     (role) => exactEmptied.has(role) && (lists.get(role) ?? []).length === 0,
   );
   if (emptied.length > 0) {
@@ -313,7 +324,7 @@ export function buildPlan(input: PlanInput): PlanResult {
         {
           ...layer,
           ...Object.fromEntries(
-            emptied.map((role) => [role, { ...layer[role], executors: undefined }]),
+            emptied.map((role) => [role, { ...layerOf(layer, role), executors: undefined }]),
           ),
         },
       ],
@@ -321,9 +332,10 @@ export function buildPlan(input: PlanInput): PlanResult {
       catalog,
       profiles: input.profiles,
       crossClient: config.executors.cross_client,
+      extraRoles,
     });
     for (const role of emptied) {
-      const ids = fallback.roles[role].executors.map((item) => item.id);
+      const ids = (fallback.roles[role]?.executors ?? []).map((item) => item.id);
       lists.set(role, ids);
       notes.push({
         severity: 'warning',
@@ -331,15 +343,15 @@ export function buildPlan(input: PlanInput): PlanResult {
         role,
         message:
           ids.length === 0
-            ? `roles.${role}.executors: no Executor is left in the list; the file cannot hold an empty list, so the key is left out, and the role has none until one is added (when_exhausted: ${resolved.roles[role].whenExhausted})`
+            ? `roles.${role}.executors: no Executor is left in the list; the file cannot hold an empty list, so the key is left out, and the role has none until one is added (when_exhausted: ${resolved.roles[role]?.whenExhausted ?? 'next'})`
             : `roles.${role}.executors: no Executor is left in the list; the file cannot hold an empty list, so the key is left out and the role takes the list of the preset`,
       });
     }
   }
 
   const replaced = rewriteLists
-    ? ROLE_IDS.filter((role) => {
-        const own = base[role]?.executors;
+    ? roleIds.filter((role) => {
+        const own = layerOf(base, role)?.executors;
         const next = lists.get(role) ?? [];
         return own !== undefined && own.join('\n') !== next.join('\n');
       })
@@ -422,17 +434,18 @@ export function buildPlan(input: PlanInput): PlanResult {
   // An empty list is never written (the file cannot hold one): a role that has none in the file falls
   // back to the preset, and a list the file had for a role that now has none is taken out.
   const listsToWrite = rewriteLists
-    ? ROLE_IDS.flatMap((role) => {
+    ? roleIds.flatMap((role) => {
         // A role `exact` emptied shows the list of the preset but writes none (the key goes out).
         const ids = emptied.includes(role) ? [] : (lists.get(role) ?? []);
-        return ids.length === 0 && base[role]?.executors === undefined
+        return ids.length === 0 && layerOf(base, role)?.executors === undefined
           ? []
           : [{ role, executors: ids }];
       })
-    : ROLE_IDS.flatMap((role) => {
+    : roleIds.flatMap((role) => {
         const ids = frozen.get(role);
         // A list emptied by `exact` is taken out of the file (nothing to take out when it has none).
-        return ids === undefined || (ids.length === 0 && base[role]?.executors === undefined)
+        return ids === undefined ||
+          (ids.length === 0 && layerOf(base, role)?.executors === undefined)
           ? []
           : [{ role, executors: ids }];
       });
@@ -449,10 +462,10 @@ export function buildPlan(input: PlanInput): PlanResult {
   const plan: SetupPlan = {
     flow,
     preset: input.preset,
-    roles: ROLE_IDS.map((role) => ({
+    roles: roleIds.map((role) => ({
       role,
       executors: lists.get(role) ?? [],
-      whenExhausted: resolved.roles[role].whenExhausted,
+      whenExhausted: resolved.roles[role]?.whenExhausted ?? 'next',
     })),
     executors: toWrite,
     budgets,

@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  DEFAULT_ROLE_ESCALATION_MODE,
+  DEFAULT_ROLE_MAX_EFFECT,
   isKnownRole,
   NO_RULE,
   OFFICIAL_ROLE_IDS,
   PERMISSION_RULE_ACTIONS,
   ROLE_COLLISION_MODES,
+  ROLE_DEFAULT_MAX_EFFECTS,
+  ROLE_ESCALATION_MODES,
+  ROLE_NAME_PATTERN,
+  ROLE_UNKNOWN_IN_CONFIG_MODES,
+  RoleContractSchema,
 } from '@otheater/core';
 import { z } from 'zod';
 import { roleExecutorKeys, rolesBlockKeys } from './role-executors-config.js';
@@ -263,17 +270,41 @@ export const RoleConfigSchema = z.strictObject({
  * default here: a layer that says nothing leaves the layers below it alone (`resolveRoleExecutors`
  * applies the defaults).
  */
+/** The short name of a role of `roles.custom`: lowercase snake case, with no owner prefix. */
+const CUSTOM_ROLE_KEY = /^[a-z][a-z0-9_]*$/;
+
+/** A role of `roles.custom`: the contract of a bundle role, whose name is the key of the map. */
+const CustomRoleSchema = RoleContractSchema.omit({ id: true });
+
 const rolesShape = {
   ...(Object.fromEntries(
     OFFICIAL_ROLE_IDS.map((role) => [role, RoleConfigSchema.optional()]),
   ) as Record<(typeof OFFICIAL_ROLE_IDS)[number], z.ZodOptional<typeof RoleConfigSchema>>),
   ...rolesBlockKeys,
-  /** `roles.bundle.on_collision` (Phase 11c, P2): what a role name that is already taken does. */
+  /**
+   * `roles.bundle` (Phase 11c): `on_collision` (P2) is what a role name that is already taken does;
+   * `default_max_effect` (P3) is the ceiling of a role with no `extends` and no `max_effect`;
+   * `escalation` (P3) is what a call above the ceiling does.
+   */
   bundle: z
     .strictObject({
       on_collision: z.enum(ROLE_COLLISION_MODES).default('reject'),
+      default_max_effect: z.enum(ROLE_DEFAULT_MAX_EFFECTS).default(DEFAULT_ROLE_MAX_EFFECT),
+      escalation: z.enum(ROLE_ESCALATION_MODES).default(DEFAULT_ROLE_ESCALATION_MODE),
     })
     .optional(),
+  /**
+   * `roles.unknown_in_config` (P3) [proposta]: what a `roles.<bundle>/<role>` does when no such
+   * role is in the registry (the bundle left): `warn` ignores it and records `role.config_unknown`,
+   * `reject` stops the start-up after the event. A key that is not a qualified name is a typo and
+   * is always refused.
+   */
+  unknown_in_config: z.enum(ROLE_UNKNOWN_IN_CONFIG_MODES).optional(),
+  /**
+   * `roles.custom` (P3, N337) [proposta]: the roles of the user, by their short name (`notes`
+   * becomes `user/notes`), each with the contract of a role of a bundle (without the `id`).
+   */
+  custom: z.record(z.string().regex(CUSTOM_ROLE_KEY), CustomRoleSchema).optional(),
 };
 
 export const RolesConfigSchema = z
@@ -284,6 +315,10 @@ export const RolesConfigSchema = z
   .superRefine((roles, ctx) => {
     for (const key of Object.keys(roles)) {
       if (key in rolesShape) continue;
+      // A qualified name (`acme/legal`, `user/notes`) may be of a role that registers after the
+      // configuration is read (a bundle) or that left: `roles.unknown_in_config` and the daemon
+      // decide, once the registry is complete. Anything else must be a role of the registry.
+      if (key.includes('/') && ROLE_NAME_PATTERN.test(key)) continue;
       if (!isKnownRole(key)) {
         ctx.addIssue({
           code: 'unrecognized_keys',

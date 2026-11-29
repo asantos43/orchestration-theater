@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ROLE_IDS,
+  roleOptionsOf,
+  roleOrder,
   rolePickChanged,
   rolePickKey,
   rolePickLines,
@@ -85,5 +87,51 @@ describe('the list of roles (N333, N335)', () => {
   it('shows the roles checked at the start', () => {
     const lines = rolePickLines(rolePickStart(REVIEW, 'x', ['critic']), t);
     expect(lines.find((line) => line.key === 'rp.critic')?.text).toBe('[x] critic');
+  });
+
+  describe('the roles of the registry (Phase 11c, P3)', () => {
+    const options = roleOptionsOf([
+      { role: 'author', origin: 'builtin' },
+      { role: 'acme/legal', origin: 'bundle' },
+      { role: 'acme/legal', origin: 'bundle' },
+      { role: 'mine', origin: 'user' },
+    ]);
+
+    it('puts the official roles first and the others after, each once, with its origin', () => {
+      expect(options.map((option) => option.id)).toEqual([...ROLE_IDS, 'acme/legal', 'mine']);
+      expect(options.at(-2)?.origin).toBe('bundle');
+      expect(roleOrder(['mine', 'critic', 'acme/legal', 'author', 'mine'])).toEqual([
+        'author',
+        'critic',
+        'mine',
+        'acme/legal',
+      ]);
+    });
+
+    it('walks and checks the roles of a bundle, in the order of the list', () => {
+      const start = rolePickStart(ROW, 'm', [], options);
+      const last = press(start, ...Array<string>(20).fill('Down'));
+      expect(last.cursor).toBe(options.length - 1);
+      expect(press(last, 'Space', 'Up', 'Space').checked).toEqual(['acme/legal', 'mine']);
+      expect(rolePickKey(press(last, 'Space'), 'Enter').done).toBe('confirm');
+    });
+
+    it('draws the origin of a role that is not official, and none for an official one', () => {
+      const lines = rolePickLines(rolePickStart(ROW, 'm', ['mine', 'author'], options), t);
+      expect(lines.find((line) => line.key === 'rp.acme/legal')?.text).toBe(
+        '[ ] acme/legal  (setup.roles.origin.bundle)',
+      );
+      expect(lines.find((line) => line.key === 'rp.mine')?.text).toBe(
+        '[x] mine  (setup.roles.origin.user)',
+      );
+      expect(lines.find((line) => line.key === 'rp.author')?.text).toBe('[x] author');
+    });
+
+    it('keeps a role of the Executor that the registry no longer has, to be unchecked', () => {
+      const start = rolePickStart(ROW, 'm', ['gone/role'], options);
+      expect(start.checked).toEqual(['gone/role']);
+      const lines = rolePickLines(start, t);
+      expect(lines.at(-2)?.text).toBe('[x] gone/role  (setup.roles.origin.unknown)');
+    });
   });
 });

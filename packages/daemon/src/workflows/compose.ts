@@ -7,6 +7,7 @@ import {
   type CodeHost,
   type EventLog,
   type IssueTracker,
+  type RoleRegistry,
   type Store,
 } from '@otheater/core';
 import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
@@ -28,18 +29,23 @@ import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
 import {
   BundleInstaller,
   BundleRegistry,
+  BundleRolesStore,
   BundleSectionRegistry,
   bundlePaths,
+  bundleRolesFile,
   createPluginsSection,
   createPresetsSection,
   createPromptsSection,
+  createRolesSection,
   createWorkflowsSection,
+  restoreBundleRoles,
   PresetStore,
   presetStorePath,
   type BundleSection,
   type BundlesSettings,
   type PromptsSectionDeps,
 } from '../bundles/index.js';
+import { registerRole } from '../role-registry.js';
 import { createScenariosSection } from '../bundles/sections/scenarios.js';
 import type { ScenarioCatalog } from '../scenarios/catalog.js';
 import { packageVersion } from '../version.js';
@@ -149,6 +155,11 @@ export interface ComposeWorkflowsInput {
       }
     | undefined;
   /**
+   * The role registry of the daemon (Phase 11c, P3): the `roles` section of a bundle registers its
+   * roles in it. Absent: no `roles` section, and a bundle that has one is refused.
+   */
+  readonly roleRegistry?: RoleRegistry | undefined;
+  /**
    * Where the `scenarios` section of a bundle saves its templates and profiles (P8 of Phase 11c).
    * Absent: the installer has no `scenarios` section.
    */
@@ -170,6 +181,12 @@ export interface ComposedWorkflows {
   readonly agents: LateAgentRunPort;
   /** The installer of bundles (P5 of Phase 11c); absent when `input.bundleEnv` is. */
   readonly bundles: BundleInstaller | undefined;
+  /**
+   * Registers again the roles of the enabled bundles (P3): the registry of roles is in memory, the
+   * contracts are in `<data>/bundles/roles.json`. The daemon calls it once, at the start. Resolves
+   * the names registered; with no installer it resolves empty.
+   */
+  readonly restoreBundleRoles: () => Promise<readonly string[]>;
   /**
    * What the validator of the library and of the runtime checks against, read live: the rule
    * `workflows.security.require_approval` of the configuration of now (P10b).
@@ -305,20 +322,49 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     collaborators: input.collaborators,
   });
   const paths = bundlePaths(input.dataDir);
+  const bundleRegistry = new BundleRegistry(paths.file);
+  // The roles of the bundles (P3): one registry in memory, the contracts in a file of the data dir.
+  const roleRegistry = input.roleRegistry;
+  const roleDeps =
+    roleRegistry === undefined
+      ? undefined
+      : {
+          registry: roleRegistry,
+          register: (
+            roleInput: unknown,
+            source: Parameters<typeof registerRole>[2],
+            options?: Parameters<typeof registerRole>[3],
+          ) =>
+            registerRole(
+              {
+                registry: roleRegistry,
+                situations: input.situations,
+                logger,
+              },
+              roleInput,
+              source,
+              options,
+            ),
+          store: new BundleRolesStore(bundleRolesFile(input.dataDir)),
+          logger,
+        };
   const bundles =
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `scenarios`, P8; `presets`, P11).
+          // Each section of a bundle is registered here (`workflows`, P5; `roles`, P3; `prompts`, P4;
+          // `plugins`, P6; `scenarios`, P8; `presets`, P11). `roles` comes before the sections that
+          // validate a role by the registry.
           sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
+            roleDeps === undefined ? undefined : createRolesSection(roleDeps),
             input.bundleEnv,
             input.scenarioCatalog,
             input.dataDir,
             store.events,
             logger,
           ),
-          registry: new BundleRegistry(paths.file),
+          registry: bundleRegistry,
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
           events: store.events,
@@ -338,6 +384,15 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     deliveries,
     agents,
     bundles,
+    restoreBundleRoles: async () =>
+      roleDeps === undefined || bundles === undefined
+        ? []
+        : restoreBundleRoles({
+            bundles: bundleRegistry,
+            store: roleDeps.store,
+            register: roleDeps.register,
+            logger,
+          }),
     validateOptions,
   };
 }
@@ -373,9 +428,10 @@ async function announceBudget(
   );
 }
 
-/** The section registry of the installer: `workflows`, then `prompts`, `plugins` and `scenarios` when wired, and `presets`. */
+/** The section registry of the installer: `workflows`, then `roles`, `prompts`, `plugins` and `scenarios` when wired, and `presets`. */
 function bundleSections(
   workflows: BundleSection,
+  roles: BundleSection | undefined,
   env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
   scenarioCatalog: ScenarioCatalog | undefined,
   dataDir: string,
@@ -383,6 +439,7 @@ function bundleSections(
   logger: SituationErrorLog,
 ): BundleSectionRegistry {
   const sections = new BundleSectionRegistry().register(workflows);
+  if (roles !== undefined) sections.register(roles);
   if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
   const { plugins } = env;
   if (plugins !== undefined) {

@@ -3,8 +3,9 @@ import {
   AdapterUnavailable,
   Conflict,
   DEFAULT_ROLE_PRESET,
-  DEFAULT_ROLE_REQUIRES,
+  defaultRequiresOf,
   EFFORT_LEVELS,
+  extraRolesOf,
   FIXED_PROVIDER_OF_CLIENT,
   InvalidInput,
   NotFound,
@@ -460,8 +461,8 @@ export class ExecutorService {
     };
     const before = this.#resolveLists(config, facts, [...Object.values(config.executors.entries)]);
     const explicitLists: Partial<Record<RoleId, string[]>> = {};
-    for (const role of ROLE_IDS) {
-      const list = config.roles[role]?.executors;
+    for (const role of allRoleIds()) {
+      const list = roleLayerOf(config, role)?.executors;
       if (list !== undefined) explicitLists[role] = [...list];
     }
     const preset = config.roles.preset ?? DEFAULT_ROLE_PRESET;
@@ -470,6 +471,7 @@ export class ExecutorService {
       mode: config.executors.on_register,
       preset,
       currentLists: explicitLists,
+      extraRoles: extraRolesOf(),
     });
     const capabilityCheck = config.roles.capability_check ?? 'warn';
     const wanted = new Map<RoleId, { position: number; explicit: boolean }>();
@@ -483,8 +485,8 @@ export class ExecutorService {
     const placements: PlacementReport[] = [];
     for (const [role, where] of wanted) {
       const requires: RoleRequires = {
-        ...(DEFAULT_ROLE_REQUIRES as Readonly<Record<string, RoleRequires | undefined>>)[role],
-        ...stripUndefined(config.roles[role]?.requires),
+        ...defaultRequiresOf(role),
+        ...stripUndefined(roleLayerOf(config, role)?.requires),
       };
       const short = capabilityCheck === 'off' ? null : shortfallText(requires, info);
       if (short !== null) {
@@ -677,7 +679,7 @@ export class ExecutorService {
       status: 'registered',
       executor: {
         ...view('valid', null),
-        roles: ROLE_IDS.filter((role) => (after.get(role) ?? []).includes(id)),
+        roles: allRoleIds().filter((role) => (after.get(role) ?? []).includes(id)),
       },
       issues,
       placements: finalPlacements,
@@ -832,8 +834,8 @@ export class ExecutorService {
     const rolesEmptied: RoleId[] = [];
     const next = await editConfigFile(this.#o.configPath, (editor) => {
       editor.remove(['executors', id]);
-      for (const role of ROLE_IDS) {
-        const list = config.roles[role]?.executors;
+      for (const role of allRoleIds()) {
+        const list = roleLayerOf(config, role)?.executors;
         if (!list?.includes(id)) continue;
         editor.withdraw(['roles', role, 'executors'], id);
         rolesChanged.push(role);
@@ -946,9 +948,13 @@ export class ExecutorService {
       catalog,
       profiles,
       crossClient: config.executors.cross_client,
+      extraRoles: extraRolesOf(),
     });
     return new Map(
-      ROLE_IDS.map((role) => [role, resolved.roles[role].executors.map((item) => item.id)]),
+      allRoleIds().map((role) => [
+        role,
+        (resolved.roles[role]?.executors ?? []).map((item) => item.id),
+      ]),
     );
   }
 
@@ -993,12 +999,25 @@ export class ExecutorService {
   }
 }
 
+/** The 7 official roles and the roles of the registry that came after them (P3). */
+function allRoleIds(): string[] {
+  return [...ROLE_IDS, ...extraRolesOf().map((role) => role.id)];
+}
+
+/** `roles.<role>` of the configuration for any role of the registry. */
+function roleLayerOf(
+  config: Pick<DaemonConfig, 'roles'>,
+  role: string,
+): { executors?: readonly string[] | undefined; requires?: RoleRequires | undefined } | undefined {
+  return (config.roles as unknown as Record<string, ReturnType<typeof roleLayerOf>>)[role];
+}
+
 function alias(draft: ExecutorDraftView): string {
   return draft.alias ?? '';
 }
 
 function rolesHolding(lists: ReadonlyMap<RoleId, readonly string[]>, id: string): RoleId[] {
-  return ROLE_IDS.filter((role) => (lists.get(role) ?? []).includes(id));
+  return allRoleIds().filter((role) => (lists.get(role) ?? []).includes(id));
 }
 
 function stripUndefined(requires: RoleRequires | undefined): RoleRequires {

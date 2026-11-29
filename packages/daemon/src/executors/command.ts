@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { hasErrorCode, ROLE_IDS, type ClientAdapter } from '@otheater/core';
+import { hasErrorCode, isKnownRole, knownRoleIds, type ClientAdapter } from '@otheater/core';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
 import { compose, productionClients } from '../compose.js';
 import { loadConfig } from '../config.js';
@@ -66,8 +66,8 @@ export interface ExecutorCommandDeps {
 /** `<role>` or `<role>:<position>`; a string is the reason it is wrong. */
 export function parseRoleOption(text: string): RolePlacementInput | string {
   const [role, position, ...extra] = text.split(':');
-  if (role === undefined || !(ROLE_IDS as readonly string[]).includes(role) || extra.length > 0) {
-    return `--role ${JSON.stringify(text)}: use <role> or <role>:<position>; roles: ${ROLE_IDS.join(', ')}`;
+  if (role === undefined || !isKnownRole(role) || extra.length > 0) {
+    return `--role ${JSON.stringify(text)}: use <role> or <role>:<position>; roles: ${knownRoleIds().join(', ')}`;
   }
   if (position === undefined) return { role: role };
   if (!/^\d+$/.test(position)) {
