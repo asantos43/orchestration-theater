@@ -139,7 +139,9 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P16c | O hash do manifesto de cada plugin na prévia (critério 1b; decisão do dono, 2026-11-29) | P6, P14 | nada | feito (#468) |
 | P16d | A chave `ui.bundle_plugin_hash`: quanto do hash do plugin a prévia mostra (decisão do dono, 2026-11-29, N352) | P16c | nada | feito (#470) |
 | P17a | Testes que faltam ao aceite (levantamento do dono, 2026-11-29): a instalação completa do `tech-docs`, os papéis do bundle num passo `agent`, a remoção, a edição, a origem na tela de Executores e os documentos | P16 | P16b, P16c | feito (#469) |
-| P17 | Aceite da fase | P1 a P16 | nada | a fazer |
+| P17b | Testes que faltam ao aceite, segunda leva (levantamento de 2026-11-29): a prévia do `tech-docs` com os cenários e os papéis, a negação acima do teto com um papel do `tech-docs` e o resultado do `bundle-author` sem assinatura | P16 | P17c | feito (#472) |
+| P17c | O teto dos papéis (decisão do dono, 2026-11-29): o teto e o `extends` em cada item de papel da prévia, e o teto do papel nas ferramentas de plugin (D7) | P3, P6 | P17b | a fazer |
+| P17 | Aceite da fase | P1 a P17c | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
 
@@ -909,6 +911,33 @@ Ajudantes novos: `packages/daemon/src/bundles/tech-docs.test-support.ts` (a cóp
 - **Só os arquivos que o manifesto lista são copiados** do exemplo, e os `sha256` são reescritos na cópia (o plugin do exemplo pode ter `node_modules` e `dist` na máquina de quem roda, e a CI não tem).
 - **A edição do 5 usa uma pasta absoluta como origem e o hash da cópia**, sem assinatura (o fixador de hash da edição já é a aprovação do dono da edição).
 - **O teste 3 monta as ferramentas dos documentos sobre os arquivos do diretório de dados** que a instalação gravou, porque o `DaemonHandle` não expõe o repositório dos documentos.
+
+
+### P17b. Testes que faltam ao aceite, segunda leva
+
+Passo acrescentado pelo dono em 2026-11-29, depois de um segundo levantamento só de leitura que cruzou os critérios 1 a 7 com todos os testes. Ele achou três lacunas: a prévia do `tech-docs` sem conferência dos cenários e dos tetos (1b), a negação acima do teto sem um papel do `tech-docs` (2b) e o resultado do `bundle-author` sem conferência de que não é assinado (6). É só teste (e ajudantes de teste): nenhum código de produto muda.
+
+**Como ficou (P17b)** (2026-11-29, horário de São Paulo; branch `fase11c/p17b-testes-aceite`). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados, e a CI leve (Agent CI) verde com os testes novos. **[N]** não foi confirmado: nenhum vitest rodou localmente (ordem do dono).
+
+| Critério | Teste | Marca |
+|---|---|---|
+| 1b, a prévia pela API | `packages/daemon/src/bundles/tech-docs-install.e2e.test.ts`, "the preview through the API shows the scenario template and the two roles with their ceiling (1b)": o item dos cenários (`template:document-module`), os dois papéis na ordem, os efeitos `role_*` iguais ao teto do `actor` (o `writer` herda, o `diagrammer` com `read` não soma) e nada gravado | [V] |
+| 1b, a prévia pela CLI | o mesmo arquivo, "the preview of the CLI (ot bundle install, no --approve) has the lines of the roles, the ceiling and the scenarios (1b)" | [V] |
+| 1b, a prévia pela TUI | `packages/tui/src/bundles/tech-docs.integration.test.tsx`, "shows the permissions with the ceiling of the roles, then the roles and the scenario template (1b)": rola até a seção `scenarios` e confere que nada foi instalado | [V] |
+| 2b, com o `tech-docs` | `packages/daemon/src/execution/tech-docs-roles-e2e.test.ts`, "the diagrammer, with a tool above its ceiling declared, is refused with role.effect_denied (2b)": uma cópia em que `roles/diagrammer.yaml` declara `run_tests` (`local_write`); com `roles.bundle.escalation: deny`, a chamada dá `effect_denied`, sai um `role.effect_denied` com `ceiling: read` e `reason: above_ceiling`, e nenhum `tool.called` nem `tool.finished` | [V] |
+| 6, sem assinatura | `packages/daemon/src/workflows/definitions/tech-docs-author.e2e.test.ts`: a pasta entregue tem `bundle.yaml` e nenhum arquivo `.sshsig`, em qualquer profundidade (o instalador só lê `bundle.yaml.sshsig`) | [V] |
+
+O ajudante `copyTechDocs` do daemon aceita edições de texto por caminho publicado, aplicadas antes de recalcular os `sha256`.
+
+**Achados de produto, verificados na leitura do código [V] e levados ao dono:**
+- **A prévia não tem o teto por papel.** `rolesPermissions` (`packages/daemon/src/bundles/sections/roles.ts`) só soma em `permissions.effects` os tetos acima de `read`, e o item do papel traz o nome e o resumo. O teto `read` do `diagrammer` não aparece. Vai ao P17c.
+- **O teto do papel não vale nas ferramentas de plugin.** O `#callPlugin` (`packages/daemon/src/mcp/server.ts`) só confere a lista permitida e a aprovação, e o `#pluginTools` consulta um papel derivado como o pai. Um papel `extends: actor` com o teto rebaixado para `read` recebe as ferramentas `external_write` do `actor` sem negação. A D7 diz que os plugins seguem o teto do papel. Vai ao P17c.
+- **O `diagrammer` do exemplo não tem o que negar.** Um papel novo sem `extends` só vê as ferramentas comuns (todas `read`) e as que declara (`toolVisibleToRole`, `packages/core/src/roles/behavior.ts`), e as ferramentas do plugin do exemplo têm `roles: []`. Por isso o 2b usa a cópia.
+- **O `tech-docs` não tem perfil de projeto**, só o modelo de cenário `document-module`, e o teste confere só o modelo.
+
+**Escolhas que não estavam no plano, todas [proposta]:** o teto do `writer` comparado com o `max_effect` do `actor` no registro, e não com um valor fixo; a TUI rola com PageDown até a seção `scenarios`, para não depender do tamanho da tela; `run_tests` como a ferramenta acima do teto, como no `role-behavior-e2e`; `escalation: deny` só no caso novo; casos novos em vez de estender os existentes.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): as três lacunas viram este passo; o teto e o `extends` em cada item de papel da prévia e o teto do papel nas ferramentas de plugin vão ao P17c; o 2b usa a cópia com `tools: [run_tests]`, sem mudar o exemplo. Os Chaos e os `Dist` do P17 rodam por `workflow_dispatch` na main, um por vez. Registro na N352.
 
 ### P17. Aceite da fase
 
