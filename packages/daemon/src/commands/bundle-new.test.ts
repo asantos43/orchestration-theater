@@ -108,7 +108,7 @@ describe('ot bundle new', () => {
     ]);
     const manifest = await readFile(join(dir, 'bundle.yaml'), 'utf8');
     expect(manifest).toContain('id: "notes-kit"');
-    expect(manifest).toContain(`version: ${NEW_BUNDLE_VERSION}`);
+    expect(manifest).toContain(`version: "${NEW_BUNDLE_VERSION}"`);
     // Never signed.
     expect(await exists(join(dir, 'bundle.yaml.sig'))).toBe(false);
 

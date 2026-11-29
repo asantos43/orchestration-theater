@@ -28,7 +28,9 @@ describe('sealDraft', () => {
     if (!sealed.ok) return;
     expect(sealed.manifest).toContain('id: "hello-kit"');
     expect(sealed.manifest).toContain('workflows/hello.yaml');
-    expect(sealed.manifest).toContain(sha256Of(new TextEncoder().encode(WORKFLOW.content)));
+    expect(sealed.manifest).toContain(
+      sha256Of(new TextEncoder().encode(WORKFLOW.content)).replace('sha256:', ''),
+    );
     expect(sealed.hash).toBe(sha256Of(new TextEncoder().encode(sealed.manifest)));
     expect(sealed.plugin).toBe(false);
     expect(sealed.files.map((file) => file.path)).toEqual(['workflows/hello.yaml']);
