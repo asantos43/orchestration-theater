@@ -92,9 +92,9 @@ async function install(rig: Rig, origin: string): Promise<string> {
 }
 
 describe('the actions', () => {
-  it('knows the seven actions of the plan', () => {
+  it('knows the seven actions of the plan and the two of the author (P15)', () => {
     expect([...BUNDLE_ACTIONS].sort()).toEqual(
-      'disable enable install list remove show update'.split(' '),
+      'disable enable install list new remove show update validate'.split(' '),
     );
     expect(isBundleAction('install')).toBe(true);
     expect(isBundleAction('delete')).toBe(false);

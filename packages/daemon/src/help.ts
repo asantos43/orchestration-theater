@@ -115,8 +115,18 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   {
     name: 'bundle',
     group: 'work',
-    actions: ['install', 'list', 'show', 'update', 'remove', 'enable', 'disable'],
-    options: ['approve', 'json'],
+    actions: [
+      'install',
+      'list',
+      'show',
+      'update',
+      'remove',
+      'enable',
+      'disable',
+      'new',
+      'validate',
+    ],
+    options: ['approve', 'json', 'id', 'plugin'],
     notes: true,
   },
   {

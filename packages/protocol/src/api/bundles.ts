@@ -101,6 +101,66 @@ export const installBundle = defineRoute({
   errors: ['conflict', 'unavailable'],
 });
 
+export const ValidateBundleBodySchema = z.strictObject({
+  /** The folder of the bundle (absolute, or relative to where the daemon runs); `git:` origins are not read. */
+  path: z.string().min(1).max(4096),
+});
+export type ValidateBundleBody = z.infer<typeof ValidateBundleBodySchema>;
+
+/**
+ * What the validator of the installer says about a folder (Phase 11c, P15; every field is
+ * [proposta]): a bundle that passed, with what installing it would bring and ask, or one that did
+ * not, with the same `reason` and `path` of `bundle.rejected`. Nothing is installed, signed or
+ * recorded.
+ */
+export const ValidateBundleResultSchema = z.discriminatedUnion('valid', [
+  z.strictObject({
+    valid: z.literal(true),
+    bundleId: z.string().min(1),
+    version: z.string().min(1),
+    description: z.string().nullable(),
+    requires: z.string().nullable(),
+    hash: z.string().regex(WORKFLOW_HASH_PATTERN),
+    sections: z.array(
+      z.strictObject({ name: z.string().min(1), items: z.array(ApiBundleItemSchema) }),
+    ),
+    permissions: z.strictObject({
+      tools: z.array(z.string()),
+      plugins: z.array(z.string()),
+      effects: z.array(z.string()),
+      publicWrites: z.array(z.string()),
+    }),
+  }),
+  z.strictObject({
+    valid: z.literal(false),
+    bundleId: z.string().nullable(),
+    version: z.string().nullable(),
+    reason: z.enum([
+      'manifest',
+      'unknown_section',
+      'section_invalid',
+      'requires',
+      'limits',
+      'source_not_allowed',
+      'conflict',
+    ]),
+    path: z.string(),
+    message: z.string(),
+  }),
+]);
+export type ValidateBundleResult = z.infer<typeof ValidateBundleResultSchema>;
+
+export const validateBundle = defineRoute({
+  id: 'validateBundle',
+  method: 'POST',
+  path: '/v1/bundles/validate',
+  summary:
+    'Runs the checks of the installer on a bundle folder and answers what it would bring and which permissions it would ask for, or why it is not valid; installs, signs and records nothing',
+  body: ValidateBundleBodySchema,
+  response: ValidateBundleResultSchema,
+  errors: ['unavailable'],
+});
+
 export const ApiInstalledBundleSchema = z.strictObject({
   id: z.string(),
   version: z.string(),
@@ -177,6 +237,7 @@ export const disableBundle = defineRoute({
 
 export const BUNDLE_ROUTES = defineRoutes(
   installBundle,
+  validateBundle,
   listBundles,
   getBundle,
   removeBundle,

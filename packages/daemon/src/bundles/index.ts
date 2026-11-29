@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 export * from './config.js';
 export * from './docs/index.js';
+export * from './draft.js';
 export * from './errors.js';
 export * from './git-source.js';
 export * from './install.js';
@@ -19,3 +20,4 @@ export * from './sections/scenarios.js';
 export * from './sections/workflows.js';
 export * from './source.js';
 export * from './sshsig.js';
+export * from './validate.js';

@@ -182,3 +182,79 @@ edges:
   - push -> reply
   - reply -> done
 `;
+
+export const BUNDLE_AUTHOR_YAML = `# The ready workflow 'bundle-author' (plan of Phase 11c, P15; decision D13). The Producer describes
+# what the bundle should bring, an agent drafts it, the daemon checks it with the validator of the
+# installer, and the draft is delivered to a folder or to a pull request, after the approval. Every
+# choice of this file is a [proposta].
+#
+# - 'gather' is the generic 'agent' step answered by the Director: it turns the request into the
+#   header of the bundle (id, version, description) and a plan, and says whether a plugin is needed.
+# - 'draft' is a second 'agent' step, answered by the Author: it writes the files of the sections
+#   (workflows, roles, prompts, docs, plugins, scenarios, presets), and with 'needs_plugin' also the
+#   code of a plugin. It never writes 'bundle.yaml': the daemon seals the draft (it lists the files
+#   with their SHA-256), so the model never computes a hash.
+# - 'validate' is 'validate_bundle': the validator of the installer reads the draft back and the
+#   output says what it would bring and ask. An invalid draft ends the run with the event
+#   'bundle.draft.invalid' (and the reason); nothing is delivered.
+# - The approval comes AFTER the validation and shows the permissions preview. 'deliver' follows
+#   'bundle_author.delivery': a folder inside 'bundle_author.output_dir', or a branch and a pull
+#   request. With a Deny nothing leaves the machine.
+# - The workflow never installs and never signs the bundle: that is the Producer's act, with the
+#   preview and the approval of 'ot bundle install' and the key of the author.
+id: bundle-author
+version: 1.0.0
+engine: '>=1 <2'
+description: 'A request becomes a bundle draft: written by an agent, validated, and delivered after approval.'
+inputs:
+  request: { type: string, description: 'What the bundle should bring, in the Producer words.' }
+nodes:
+  gather:
+    step: agent
+    role: director
+    params:
+      prompt: "Turn the request below into the plan of a bundle of OTheater. Answer bundle_id (lowercase letters, digits, - and _), version (semver, 0.1.0 when the request says nothing), description (one sentence), needs_plugin (true only when the request needs a tool that no existing workflow, role or prompt gives) and, in the summary, the plan: which files each section gets.\\n\\nRequest:\\n\${inputs.request}"
+      output:
+        bundle_id: string
+        version: string
+        description: string
+        needs_plugin: boolean
+      timeout: 30m
+  draft:
+    step: agent
+    role: author
+    params:
+      prompt: "Write the files of the bundle planned below. A bundle is a folder of sections: workflows/, roles/, prompts/, docs/, plugins/, scenarios/ and presets/. Answer files: a list of {path, content}, the path written with / inside the bundle (for example workflows/my-flow.yaml). Never write bundle.yaml or a signature: the daemon writes them. With needs_plugin true, put the plugin in plugins/<name>/: a plugin.yaml (manifest_version, id, version, description, server, tools with their roles and effects) and the code of its MCP server (a TypeScript file that uses @otheater/sdk); with needs_plugin false, write no file under plugins/. Write only what the plan needs.\\n\\nbundle_id: \${nodes.gather.bundle_id}\\nversion: \${nodes.gather.version}\\nneeds_plugin: \${nodes.gather.needs_plugin}\\nPlan:\\n\${nodes.gather.summary}"
+      output:
+        files: { list: { object: { path: string, content: string } } }
+      timeout: 1h
+  validate:
+    step: validate_bundle
+    params:
+      id: '\${nodes.gather.bundle_id}'
+      version: '\${nodes.gather.version}'
+      description: '\${nodes.gather.description}'
+      files: '\${nodes.draft.files}'
+  ask:
+    step: approval
+    params:
+      prompt: "Deliver this bundle draft?\\n\\n\${nodes.validate.bundle_id} \${nodes.validate.version}: \${nodes.validate.files} files, plugin code: \${nodes.validate.plugin}\\nPermissions it would ask for when installed: \${nodes.validate.permissions}"
+      timeout: 24h
+      on_timeout: stop
+  deliver:
+    step: deliver_bundle
+    params:
+      id: '\${nodes.gather.bundle_id}'
+      version: '\${nodes.gather.version}'
+      description: '\${nodes.gather.description}'
+      files: '\${nodes.draft.files}'
+      expected_hash: '\${nodes.validate.hash}'
+edges:
+  - gather -> draft
+  - draft -> validate
+  - validate -> ask when output.valid
+  - validate -> done
+  - ask -> deliver when output.approved
+  - ask -> cancelled
+  - deliver -> done
+`;

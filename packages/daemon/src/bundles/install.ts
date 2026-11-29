@@ -3,23 +3,25 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { InvalidInput, NotFound, type Clock, type EventLog } from '@otheater/core';
 import type { BundleOrigin } from '@otheater/protocol';
-import semver from 'semver';
 import type { Env } from '../paths.js';
 import { execRunner, parseOrigin, type CommandRunner } from '../plugins/sources.js';
 import { writeSituation, type SituationErrorLog } from '../situations.js';
 import type { BundlesSettings } from './config.js';
 import { BundleConflict, BundleRejection, describeRejection } from './errors.js';
 import { fetchBundleFromGit } from './git-source.js';
-import {
-  addedPermissions,
-  mergePermissions,
-  permissionKeys,
-  type BundlePermissions,
-} from './permissions.js';
+import { addedPermissions, permissionKeys, type BundlePermissions } from './permissions.js';
 import type { BundleRegistry, InstalledBundle } from './registry.js';
-import type { BundleItem, BundleSectionRegistry, PreparedSection } from './sections.js';
+import type { BundleItem, BundleSectionRegistry } from './sections.js';
 import { readBundle, type LoadedBundle } from './source.js';
 import { verifySshsig, type KeygenRunner, type SignatureCheck } from './sshsig.js';
+import {
+  checkRequires,
+  discardAll,
+  prepareBundleSections,
+  validateBundle,
+  type BundleValidation,
+  type PreparedBundleSection,
+} from './validate.js';
 
 /**
  * Installing bundles (N298, D5; docs/24 section 9; plans of Phase 11b P9 and 11c P5). The rules
@@ -175,11 +177,6 @@ export function originText(origin: BundleOrigin): string {
   return origin.kind === 'file' ? origin.path : `git:${origin.url}#${origin.ref}`;
 }
 
-interface PreparedBundleSection {
-  readonly name: string;
-  readonly prepared: PreparedSection;
-}
-
 interface Prepared {
   readonly loaded: LoadedBundle;
   readonly preview: BundlePreview;
@@ -209,6 +206,22 @@ export class BundleInstaller {
       await discardAll(prepared.sections);
       return prepared.preview;
     });
+  }
+
+  /**
+   * Validates the bundle in a local folder, with the checks of the installer and nothing else (P15
+   * of Phase 11c): no signature policy, no registry, no event, nothing installed. A bundle that is
+   * not valid is a result (`valid: false`), not an error.
+   */
+  validate(path: string): Promise<BundleValidation> {
+    return this.#exclusive(() =>
+      validateBundle(path, {
+        sections: this.#deps.sections,
+        settings: this.#deps.settings,
+        cwd: this.#deps.cwd,
+        otheaterVersion: this.#deps.otheaterVersion,
+      }),
+    );
   }
 
   /**
@@ -413,35 +426,26 @@ export class BundleInstaller {
       await rm(stage, { recursive: true, force: true });
     }
 
-    const header = loaded.header;
-    const minimum = header.requires?.otheater;
-    const running = this.#deps.otheaterVersion;
-    if (
-      minimum !== undefined &&
-      running !== undefined &&
-      semver.valid(running) !== null &&
-      semver.lt(running, minimum)
-    ) {
-      throw new BundleRejection(
-        'requires',
-        'bundle.yaml: requires',
-        `the bundle ${header.id}@${header.version} needs OTheater ${minimum} or newer; this is ${running}`,
-      );
-    }
+    checkRequires(loaded.header, this.#deps.otheaterVersion);
 
-    const sections: PreparedBundleSection[] = [];
+    const { sections, permissions } = await prepareBundleSections(
+      loaded,
+      this.#deps.sections,
+      settings,
+    );
     try {
-      return await this.#prepareSections(loaded, sections, settings, signature, origin);
+      return await this.#describe(loaded, sections, permissions, settings, signature, origin);
     } catch (error) {
       await discardAll(sections);
       throw error;
     }
   }
 
-  /** The part of the preparation that holds something (a section may have staged a folder). */
-  async #prepareSections(
+  /** The part of the preparation that looks at the registry and builds the preview. */
+  async #describe(
     loaded: LoadedBundle,
     sections: PreparedBundleSection[],
+    permissions: BundlePermissions,
     settings: BundlesSettings,
     signature: SignatureCheck,
     origin: BundleOrigin,
@@ -449,21 +453,6 @@ export class BundleInstaller {
     const { registry } = this.#deps;
     const header = loaded.header;
     const minimum = header.requires?.otheater;
-    for (const loadedSection of loaded.sections) {
-      const section = this.#deps.sections.get(loadedSection.name);
-      if (section === undefined) continue; // `readBundle` refused it before.
-      sections.push({
-        name: loadedSection.name,
-        prepared: await section.prepare(loadedSection.files, {
-          bundleId: header.id,
-          version: header.version,
-          settings,
-          value: loadedSection.value,
-        }),
-      });
-    }
-    const permissions = mergePermissions(sections.map((section) => section.prepared.permissions));
-
     const previous = await registry.get(header.id);
     if (previous?.version === header.version && previous.hash !== loaded.hash) {
       throw new BundleConflict(
@@ -616,9 +605,4 @@ export class BundleInstaller {
       detail: outcome.detail,
     });
   }
-}
-
-/** Tells each prepared section to let go of what it staged. It never throws (a section's `discard` does not). */
-async function discardAll(sections: readonly PreparedBundleSection[]): Promise<void> {
-  for (const { prepared } of sections) await prepared.discard?.();
 }

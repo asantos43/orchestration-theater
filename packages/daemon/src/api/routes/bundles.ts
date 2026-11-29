@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Conflict, NotFound } from '@otheater/core';
-import type { ApiBundlePreview, ApiInstalledBundle, InstallBundleResult } from '@otheater/protocol';
+import type {
+  ApiBundlePreview,
+  ApiInstalledBundle,
+  InstallBundleResult,
+  ValidateBundleResult,
+} from '@otheater/protocol';
 import type { BundleInstaller } from '../../bundles/index.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
 import type { CommandRegistrar } from './command.js';
@@ -74,6 +79,11 @@ export function registerBundleCommands(register: CommandRegistrar, deps: Command
       preview: plain(result.preview) as ApiBundlePreview,
       saved: result.saved.map((item) => ({ ...item })),
     } satisfies InstallBundleResult;
+  });
+
+  // [proposta] P15: a folder only (the validator reads what is on the disk); no event, no record.
+  register('validateBundle', async ({ body }) => {
+    return plain(await installerOf(deps).validate(body.path)) as ValidateBundleResult;
   });
 
   register('removeBundle', async ({ params }) => {

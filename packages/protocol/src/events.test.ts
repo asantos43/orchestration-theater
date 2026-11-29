@@ -241,6 +241,8 @@ describe('daemon event registry', () => {
       'mcp.task.finished',
       'mcp.elicitation.answered',
       'mcp.skills.digest_mismatch',
+      'bundle.draft.created',
+      'bundle.draft.invalid',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

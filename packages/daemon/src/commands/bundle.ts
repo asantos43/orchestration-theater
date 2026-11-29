@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
+import { resolve } from 'node:path';
 import { ApiRequestError, type ApiClient } from '@otheater/client';
-import type { ApiBundlePreview, ApiInstalledBundle } from '@otheater/protocol';
+import type {
+  ApiBundlePreview,
+  ApiInstalledBundle,
+  ValidateBundleResult,
+} from '@otheater/protocol';
 import { connectLocal } from '../chat-command.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
+import { runBundleNew } from './bundle-new.js';
 
 /**
  * `ot bundle <action>` (Phase 11c, P5 of docs/28): the bundles over the API of the running daemon,
@@ -13,6 +19,9 @@ import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../comman
  * - `update <id> [origin]` is an install of the same id, from the origin the bundle was installed
  *   from unless one is given (a git origin is read again at its ref, so it can bring a new commit);
  * - `show`, `remove`, `enable` and `disable` take the id.
+ * Phase 11c, P15 adds the author's side: `new <folder>` writes the skeleton of a bundle (locally, with no
+ * daemon; `--id` names it, `--plugin` adds a plugin) and `validate <folder>` runs the checks of the
+ * installer and shows the permissions preview, without installing or signing anything.
  * `ot flow install` is a shortcut of `ot bundle install` ({@link runBundleInstall}).
  */
 
@@ -24,6 +33,8 @@ export const BUNDLE_ACTIONS = [
   'remove',
   'enable',
   'disable',
+  'new',
+  'validate',
 ] as const;
 export type BundleAction = (typeof BUNDLE_ACTIONS)[number];
 
@@ -36,6 +47,10 @@ export interface BundleOptions {
   readonly json: boolean;
   /** `install`, `update`: the hash of the preview the Producer approved. */
   readonly approve?: string | undefined;
+  /** `new`: the id of the bundle; by default, the name of the folder. */
+  readonly id?: string | undefined;
+  /** `new`: add the skeleton of a plugin. */
+  readonly plugin?: boolean | undefined;
 }
 
 /** What the command needs from the outside; tests give a client. */
@@ -53,6 +68,9 @@ function expectArgs(action: BundleAction): { min: number; max: number; shape: st
       return { min: 0, max: 0, shape: '' };
     case 'update':
       return { min: 1, max: 2, shape: '<id> [origin]' };
+    case 'new':
+    case 'validate':
+      return { min: 1, max: 1, shape: '<folder>' };
     case 'show':
     case 'remove':
     case 'enable':
@@ -176,6 +194,50 @@ export async function runBundleInstall(
   return refused && result.status === 'preview' ? EXIT_FAILED : EXIT_OK;
 }
 
+/** Prints the result of `validate`: what the bundle brings and asks, or why it is not valid. */
+function printValidation(context: CommandContext, result: ValidateBundleResult): void {
+  const { t, out, err } = context;
+  if (!result.valid) {
+    err(
+      t('bundle.validate.invalid', {
+        reason: result.reason,
+        path: result.path === '' ? '-' : result.path,
+        message: result.message,
+      }),
+    );
+    return;
+  }
+  const count = result.sections.reduce((sum, section) => sum + section.items.length, 0);
+  out(
+    t('bundle.validate.valid', {
+      id: result.bundleId,
+      version: result.version,
+      count,
+      hash: result.hash,
+    }),
+  );
+  for (const section of result.sections) {
+    out(
+      t('bundle.install.section', {
+        name: section.name,
+        list: section.items.map((item) => item.ref).join(', '),
+      }),
+    );
+  }
+  const permissions = [
+    ...result.permissions.tools,
+    ...result.permissions.plugins,
+    ...result.permissions.effects,
+    ...result.permissions.publicWrites,
+  ];
+  out(
+    t('bundle.install.permissions', {
+      list: permissions.length === 0 ? t('bundle.none') : permissions.join(', '),
+    }),
+  );
+  out(t('bundle.validate.notInstalled'));
+}
+
 function printBundle(context: CommandContext, bundle: ApiInstalledBundle): void {
   const { t, out } = context;
   out(
@@ -218,6 +280,14 @@ export async function runBundleCommand(
     return EXIT_USAGE;
   }
   const [first = '', second] = args;
+  // `new` is the author's local act: it writes a folder and needs no daemon.
+  if (action === 'new') {
+    return await runBundleNew(context, args, {
+      id: options.id,
+      plugin: options.plugin === true,
+      json: options.json,
+    });
+  }
 
   const client = deps.client ?? (await connectLocal(context, deps.signal))?.client;
   if (client === undefined) return EXIT_FAILED;
@@ -237,6 +307,13 @@ export async function runBundleCommand(
           origin = originText(bundle.origin);
         }
         return await runBundleInstall(context, client, origin, options);
+      }
+
+      case 'validate': {
+        const result = await client.validateBundle({ path: resolve(first) });
+        if (options.json) show(result);
+        else printValidation(context, result);
+        return result.valid ? EXIT_OK : EXIT_FAILED;
       }
 
       case 'list': {

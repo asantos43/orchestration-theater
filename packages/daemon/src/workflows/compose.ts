@@ -43,6 +43,7 @@ import {
   PresetStore,
   presetStorePath,
   type BundleSection,
+  type BundleValidation,
   type BundlesSettings,
   type DocsSectionDeps,
   type PromptsSectionDeps,
@@ -61,6 +62,12 @@ import { WorkflowRuntime } from './runtime.js';
 import { workflowSecuritySettings } from './security-config.js';
 import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
+import {
+  createBundleAuthorSteps,
+  DEFAULT_BUNDLE_AUTHOR_SETTINGS,
+  registerBundleAuthorEffects,
+  type BundleAuthorSettings,
+} from './steps/bundle-author.js';
 import {
   createLatePlayDeliveries,
   createPushPlayStep,
@@ -130,6 +137,7 @@ export interface ComposeWorkflowsInput {
    * resolved from, and `bundles` of the configuration, read live. Absent: the daemon composes no
    * installer and the bundle routes answer 503.
    */
+  readonly bundleAuthor?: (() => BundleAuthorSettings) | undefined;
   readonly bundleEnv?:
     | {
         readonly env: Env;
@@ -271,6 +279,10 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   // comment stays `effect_ambiguous` rather than risk a second one.
   const findComment = commentFinderOf(input.issueTracker);
   registerCodeHostEffects(pluginEffects, { findComment });
+  registerBundleAuthorEffects(pluginEffects, { codeHost: input.codeHost });
+  // [proposta] P15: the steps of `bundle-author` use the validator of the installer, which is built
+  // after the runtime; it is bound below.
+  const bundleValidator: { validate?: (path: string) => Promise<BundleValidation> } = {};
   const runtime = new WorkflowRuntime({
     store,
     clock,
@@ -281,6 +293,13 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       createRunPlayStep(plays.port),
       createPushPlayStep(deliveries.deliveries),
       createAgentStep(agents.port),
+      ...createBundleAuthorSteps({
+        settings: input.bundleAuthor ?? (() => DEFAULT_BUNDLE_AUTHOR_SETTINGS),
+        dataDir: input.dataDir,
+        cwd: input.bundleEnv?.cwd ?? process.cwd(),
+        env: input.bundleEnv?.env ?? process.env,
+        validator: () => bundleValidator.validate,
+      }),
     ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
@@ -378,6 +397,9 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
           cwd: input.bundleEnv.cwd,
           otheaterVersion: packageVersion(),
         });
+  if (bundles !== undefined) {
+    bundleValidator.validate = (path) => bundles.validate(path);
+  }
   return {
     library,
     bindings,

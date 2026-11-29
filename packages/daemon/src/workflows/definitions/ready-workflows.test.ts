@@ -242,9 +242,14 @@ describe('installReadyWorkflows', () => {
     });
   }
 
-  it('puts the three in the library as builtin, active, and says which', async () => {
+  it('puts the ready workflows in the library as builtin, active, and says which', async () => {
     const library = libraryOf();
-    expect(await installReadyWorkflows(library)).toEqual(['github-issues', 'pr-review', 'ci-fix']);
+    expect(await installReadyWorkflows(library)).toEqual([
+      'github-issues',
+      'pr-review',
+      'ci-fix',
+      'bundle-author',
+    ]);
     for (const { id } of READY_WORKFLOWS) {
       const record = await library.active(id);
       expect(record).toMatchObject({ workflowId: id, version: '1.0.0', source: 'builtin' });

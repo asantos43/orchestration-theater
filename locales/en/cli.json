@@ -88,8 +88,8 @@
     "unknownFlowAction": "Unknown action \"{{action}}\" for \"ot flow\". Use validate, simulate, save, activate, deactivate, diff, list, install, bind, pause, resume or stop.",
     "flowArguments": "Wrong arguments for \"ot flow {{action}}\". Use: ot flow {{action}} {{shape}}",
     "flowBadOption": "Option --{{option}}: {{reason}}",
-    "missingBundleAction": "Missing action for \"ot bundle\". Use install, list, show, update, remove, enable or disable.",
-    "unknownBundleAction": "Unknown action \"{{action}}\" for \"ot bundle\". Use install, list, show, update, remove, enable or disable.",
+    "missingBundleAction": "Missing action for \"ot bundle\". Use install, list, show, update, remove, enable, disable, new or validate.",
+    "unknownBundleAction": "Unknown action \"{{action}}\" for \"ot bundle\". Use install, list, show, update, remove, enable, disable, new or validate.",
     "bundleArguments": "Wrong arguments for \"ot bundle {{action}}\". Use: ot bundle {{action}} {{shape}}",
     "flowReason": {
       "present": "a value is needed",
@@ -364,6 +364,19 @@
     "none": "none",
     "issue": "{{path}}: {{message}}",
     "refused": "The daemon refused ({{code}}): {{message}}",
+    "new": {
+      "done": "Bundle {{id}} created in {{path}}.",
+      "file": "  {{path}}",
+      "next": "Fill in the sections, then run: ot bundle validate {{path}}",
+      "badId": "\"{{id}}\" cannot be the id of a bundle: use lowercase letters, digits, - and _, starting with a letter (--id names it).",
+      "notEmpty": "{{path}} exists and is not an empty folder: nothing was written.",
+      "failed": "The skeleton is not valid: {{message}}"
+    },
+    "validate": {
+      "valid": "Valid. Bundle {{id}} {{version}}: {{count}} item(s), hash {{hash}}.",
+      "invalid": "Not valid ({{reason}}) at {{path}}: {{message}}",
+      "notInstalled": "Nothing was installed or signed. To install it, run: ot bundle install <folder>"
+    },
     "install": {
       "bundle": "Bundle {{id}} {{version}}: {{count}} item(s), hash {{hash}}.",
       "section": "  {{name}}: {{list}}",
@@ -1279,6 +1292,14 @@
           "disable": {
             "summary": "Take what the bundle brought out of use",
             "args": "<id>"
+          },
+          "new": {
+            "summary": "Write the skeleton of a bundle in a new folder (no daemon needed)",
+            "args": "<folder> [--id <id>] [--plugin]"
+          },
+          "validate": {
+            "summary": "Check a bundle folder as the installer does and show its permissions; installs nothing",
+            "args": "<folder>"
           }
         },
         "options": {
@@ -1288,6 +1309,13 @@
           },
           "json": {
             "summary": "Print JSON instead of text"
+          },
+          "id": {
+            "summary": "new: the id of the bundle (by default, the name of the folder)",
+            "value": "<id>"
+          },
+          "plugin": {
+            "summary": "new: add a plugin, a minimal MCP server written with @otheater/sdk"
           }
         },
         "notes": "The origin is a folder with bundle.yaml or git:<url>#<ref> (a git bundle is pinned to the commit the ref had). install shows the bundle, its permissions and its signature first; only the same hash with --approve installs it, all or nothing, and a bundle that changed asks again. A section this daemon does not know refuses the bundle. ot flow install is a shortcut of ot bundle install."

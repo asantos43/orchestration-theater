@@ -2,11 +2,16 @@
 import { InvalidInput } from '@otheater/core';
 import { parseWorkflowYaml } from '@otheater/workflows';
 import type { WorkflowLibrary } from '../library.js';
-import { CI_FIX_YAML, GITHUB_ISSUES_YAML, PR_REVIEW_YAML } from './ready-yaml.js';
+import {
+  BUNDLE_AUTHOR_YAML,
+  CI_FIX_YAML,
+  GITHUB_ISSUES_YAML,
+  PR_REVIEW_YAML,
+} from './ready-yaml.js';
 
 /**
  * The ready workflows (docs/24 section 11; plan of Phase 11b, P12; decision N293): `github-issues`,
- * `pr-review` and `ci-fix`. The text is the `.yaml` next to this file, embedded (`ready-yaml.ts`);
+ * `pr-review` and `ci-fix` (and, since P15 of Phase 11c, `bundle-author`). The text is the `.yaml` next to this file, embedded (`ready-yaml.ts`);
  * the daemon puts them in the library at start-up as `builtin`, so a binding can name them. They are
  * installed but not bound: nothing runs until the Producer binds one to a scenario. [proposta]
  */
@@ -14,6 +19,8 @@ export const READY_WORKFLOWS: readonly { readonly id: string; readonly yaml: str
   { id: 'github-issues', yaml: GITHUB_ISSUES_YAML },
   { id: 'pr-review', yaml: PR_REVIEW_YAML },
   { id: 'ci-fix', yaml: CI_FIX_YAML },
+  // Phase 11c, P15 (D13): drafts a bundle; it has no trigger, the Producer starts it with a request.
+  { id: 'bundle-author', yaml: BUNDLE_AUTHOR_YAML },
 ];
 
 /**
