@@ -1,12 +1,13 @@
-# Scenario template of the example bundle tech-docs (Phase 11c, P16): "document a module". It is
-# over the official type task, ends in an applied change (the page is published by the plugin, no
-# push and no PR) and asks which server the page goes to.
+# Scenario template of the example bundle tech-docs (Phase 11c, P16 and P16b): "document a module".
+# It is over the official type project (the module is a folder of a repository; it goes back to
+# task when the official type task can be created, Phase 9b), ends in an applied change (the page
+# is published by the plugin, no push and no PR) and asks which server the page goes to.
 kind: scenario_template
 template_version: 1
 id: document-module
 title: Document a module
 description: Writes the page of one module and publishes it to the documentation server, with the approval of the Producer.
-base: task
+base: project
 workflow: publish-docs
 roles: [tech-docs/writer, tech-docs/diagrammer]
 delivery: applied_change

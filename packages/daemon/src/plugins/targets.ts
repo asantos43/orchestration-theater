@@ -61,6 +61,27 @@ function layerTarget(override: Readonly<Record<string, unknown>>, id: string): L
   return { target: value };
 }
 
+/**
+ * The target the scenario (or its chain of origin) names for the plugin `id`, in
+ * `plugins.<id>.target`; `undefined` when it names none (then `plugins.targets.default` applies) and
+ * also when the name is not valid (the call of the plugin refuses it with its own event). The
+ * delivery `applied_change` of a workflow reads it, so the receipt carries the target the server
+ * of the plugin really ran against. [proposta]
+ */
+export async function scenarioPluginTarget(
+  scenarios: Pick<ScenarioRegistry, 'get'>,
+  id: string,
+  project: string,
+): Promise<string | undefined> {
+  let target: string | undefined;
+  for (const record of await scenarioChain(scenarios, project)) {
+    const layer = layerTarget(record.configOverride, id);
+    if ('invalid' in layer) return undefined;
+    if (layer.target !== undefined) target = layer.target;
+  }
+  return target;
+}
+
 /** What names a target in an event: never empty and never longer than the event allows. */
 function shown(name: string): string {
   return name === '' ? '(empty)' : name.slice(0, 128);

@@ -115,7 +115,8 @@ function fakeAgent(
             output: { ...objectOutput(spec, ctx.params), choice },
           });
         }
-        if (PUSHES.has(spec.id)) {
+        // `applied_change` pushes nothing: it calls a tool of a plugin (the simulation never does).
+        if (PUSHES.has(spec.id) && ctx.params.mode !== 'applied_change') {
           recorder.effect('push', `integration:${ctx.runId}`, {
             mode: typeof ctx.params.mode === 'string' ? ctx.params.mode : 'delivery.mode',
           });

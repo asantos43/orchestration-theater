@@ -43,6 +43,25 @@ describe('describeWorkflowPermissions', () => {
     expect(permissions.publicWrites).toEqual(['comment']);
   });
 
+  it('asks for the effect tool, and for no workspace and no code host, from a delivery applied_change (P16b)', () => {
+    const deliver = (params: Record<string, unknown>): ValidWorkflow =>
+      valid({
+        id: 'ship',
+        version: '1.0.0',
+        engine: '>=1 <2',
+        nodes: { ship: { step: 'deliver', params } },
+        edges: ['ship -> done when output.outcome == "delivered"', 'ship -> failed'],
+      });
+    const applied = describeWorkflowPermissions([
+      deliver({ mode: 'applied_change', plugin: 'docs_publish', tool: 'publish_doc' }),
+    ]);
+    expect(applied.effects).toEqual(['tool']);
+    expect(applied.publicWrites).toEqual([]);
+    const asked = describeWorkflowPermissions([deliver({ mode: 'ask' })]);
+    expect(asked.effects).toEqual(['workspace', 'write_code_host']);
+    expect(asked.publicWrites).toEqual(['push']);
+  });
+
   it('shows nothing for a workflow that asks for nothing', () => {
     const permissions = describeWorkflowPermissions([valid(PLAY_WORKFLOW)]);
     expect(permissions.tools).toEqual([]);

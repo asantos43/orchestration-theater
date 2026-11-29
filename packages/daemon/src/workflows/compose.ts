@@ -79,6 +79,11 @@ import {
   type LatePlayRunPort,
 } from './steps/play/run-play.js';
 import {
+  createDeliverStep,
+  createLateAppliedChange,
+  type LateAppliedChange,
+} from './steps/applied-change.js';
+import {
   createAgentStep,
   createLateAgentRunPort,
   type LateAgentRunPort,
@@ -191,6 +196,8 @@ export interface ComposedWorkflows {
   readonly deliveries: LatePlayDeliveries;
   /** The door of the `agent` step to the sessions of the roles; the daemon binds it (P10f-a). */
   readonly agents: LateAgentRunPort;
+  /** The door of `deliver` (`mode: applied_change`) to the delivery through a plugin; the daemon binds it (P16b). */
+  readonly appliedChange: LateAppliedChange;
   /** The installer of bundles (P5 of Phase 11c); absent when `input.bundleEnv` is. */
   readonly bundles: BundleInstaller | undefined;
   /**
@@ -272,6 +279,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   const plays = createLatePlayRunPort();
   const deliveries = createLatePlayDeliveries();
   const agents = createLateAgentRunPort();
+  const appliedChange = createLateAppliedChange();
   const pluginEffects = new PluginEffectRegistry();
   registerWorkflowEffects(pluginEffects, store);
   // [proposta] The finder of comments (P10b): it settles a `comment` a crash cut off by the marker
@@ -293,6 +301,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       createRunPlayStep(plays.port),
       createPushPlayStep(deliveries.deliveries),
       createAgentStep(agents.port),
+      createDeliverStep(appliedChange.port),
       ...createBundleAuthorSteps({
         settings: input.bundleAuthor ?? (() => DEFAULT_BUNDLE_AUTHOR_SETTINGS),
         dataDir: input.dataDir,
@@ -409,6 +418,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     plays,
     deliveries,
     agents,
+    appliedChange,
     bundles,
     restoreBundleRoles: async () =>
       roleDeps === undefined || bundles === undefined
