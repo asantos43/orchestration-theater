@@ -35,6 +35,7 @@ afterEach(async () => {
 
 const F8 = '\x1b[19~';
 const ENTER = '\r';
+const PAGE_DOWN = '\x1b[6~';
 
 async function typeText(app: RenderedApp, text: string): Promise<void> {
   for (const char of text) {
@@ -93,6 +94,58 @@ describeWithSshKeygen('tech-docs, signed, installed from the tab Bundles (P17a)'
       origin: 'bundle',
       max_effect: 'read',
     });
+  });
+});
+
+describeWithSshKeygen('tech-docs, the preview of the tab Bundles (P17b)', () => {
+  it('shows the permissions with the ceiling of the roles, then the roles and the scenario template (1b)', async () => {
+    const { origin, key } = await signedTechDocsInGit();
+    const clock = new FakeClock();
+    const test = await startTuiTestDaemon(
+      { clock, store: new InMemoryStore({ clock }), vault: new InMemorySecretVault() },
+      trustedKeyYaml(key),
+    );
+    daemons.push(test);
+    const actorCeiling = test.daemon.roleRegistry.get('actor')?.max_effect;
+    expect(actorCeiling).toBeDefined();
+    expect(actorCeiling).not.toBe('read');
+
+    const app = await renderApp({
+      connector: test.connector,
+      size: { columns: 260, rows: 60 },
+      systemLocale: 'en_US.UTF-8',
+    });
+    await app.waitForText('SCENARIOS');
+    app.press(F8);
+    await app.waitForText('No bundle installed.');
+    app.press('i');
+    await app.waitForText('Install a bundle. Origin');
+    await typeText(app, origin);
+    app.press(ENTER);
+    const top = await app.waitForText('Install tech-docs 1.0.0? This is what it brings:');
+
+    // What the approval is about comes first: the writer inherits the ceiling of the Actor, so the
+    // effects name it; the diagrammer reads, which is not an effect to approve. The preview adds
+    // the effects up, it has no row per role.
+    expect(top).toContain('What it may do:');
+    expect(top).toMatch(new RegExp(`Effects: .*\\brole_${String(actorCeiling)}\\b`, 'u'));
+    expect(top).toContain('Plugins: docs_publish');
+    expect(top).not.toContain('role_read');
+
+    // The lists of items come last: page down until the screen reaches the scenarios.
+    let screen = top;
+    for (let page = 0; page < 12 && !screen.includes('Section scenarios: 1 item'); page += 1) {
+      app.press(PAGE_DOWN);
+      screen = await app.settle();
+    }
+    expect(screen).toContain('Section roles: 2 item(s)');
+    expect(screen).toMatch(/tech-docs\/writer\s+Writes the documentation of a module/u);
+    expect(screen).toMatch(/tech-docs\/diagrammer\s+Draws the diagrams/u);
+    expect(screen).toContain('Section scenarios: 1 item(s)');
+    expect(screen).toMatch(/template:document-module\s+Writes the page of one module/u);
+
+    // A preview saves nothing.
+    expect(test.daemon.roleRegistry.has('tech-docs/writer')).toBe(false);
   });
 });
 
