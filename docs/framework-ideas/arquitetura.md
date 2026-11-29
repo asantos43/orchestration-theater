@@ -3823,7 +3823,7 @@ Decidida em 2026-11-23 (N291 a N298 do docs/13), por múltipla escolha. O desenh
   - a conversa na ordem mural, supervisão e `ask_director`, com o aviso na próxima resposta MCP (N317).
 
 **Critério de aceite** (N316): (1) `play`, `github-issues`, `pr-review` e `ci-fix` de ponta a ponta com aprovação antes de push, comentário e rótulo, e um pacote git assinado instalado, validado, simulado e ativado pela API, pela CLI e pela TUI sem reiniciar; (2) os invariantes I1 a I8 sobre a `play` 2.0 e sobre um workflow que não é a peça, e a N295; (3) o mural, a supervisão e o `ask_director` numa peça com dois Atores, com limites e eventos. Tudo com o `fake-agent` e os falsos do code host e do `IssueTracker`.
-**Estado do aceite** (P16, 2026-11-28): aceite automático feito (`daemon/src/phase11b-acceptance.e2e.test.ts`, item por item; o que ficou [N] está no "Como ficou" do P16 do [docs/26](../26-PLANO-DA-FASE-11B.md)). O fechamento da fase espera o teste manual do dono no Windows; a Fase 11b **não** está declarada fechada.
+**Estado do aceite** (P16, 2026-11-28): aceite automático feito (`daemon/src/phase11b-acceptance.e2e.test.ts`, item por item; o que ficou [N] está no "Como ficou" do P16 do [docs/26](../26-PLANO-DA-FASE-11B.md)). Decisão do dono (2026-11-28, N338): a fase fecha quando entrarem três extras, o `pnpm test:chaos` completo, o e2e do editor da TUI num terminal real e a chave `OT_REQUIRE_SSH_KEYGEN`, **sem esperar** o teste manual no Windows, que fica como item aberto. Até lá, a Fase 11b **não** está declarada fechada.
 **Estimativa [proposta]:** 4 a 5 semanas sem agentes; 2 a 3 com.
 
 ### Fase 11c — Bundles (depois da 11b, antes da 10b)
@@ -3873,6 +3873,7 @@ Fica fora do caminho crítico e do total. Deixou de ser opcional em 2026-11-14, 
   - tela dividida, chat lateral, bifurcar, voltar ou editar a última mensagem, enfileirar, parar a resposta, menus de modelo e esforço;
   - ditado (porta `Dictation`, motor escolhido por medição).
 - Testes e2e com Playwright sobre o `fake-agent`, incluindo cada atalho do preset `claude` na variante web.
+- A peça real ligada ao `WorkflowRuntime` (N338, decidida pelo dono em 2026-11-28), num passo próprio: hoje a `play` roda no `PlayRunner` e nos redutores do P10d, e a migração da `play` 2.1 só foi testada no motor genérico com um `PlayStageHost` falso (docs/26, P16). No passo, a peça passa a migrar de verdade entre versões.
 
 **Critério de aceite:** o mesmo da Fase 7, feito só pela interface web; o Produtor indica dois elementos numa página, e o Ator corrige os dois a partir das indicações; e o Produtor comenta uma linha no painel de Mudanças e roda um comando no Terminal sob a sandbox, só com o teclado; e, com a extensão pareada no Opera, o Ator abre uma página logada do Produtor, preenche um formulário de teste sem aprovação e para na hora pelo botão da extensão.
 **Estimativa:** 5,5–6 semanas sem agentes; 3–3,5 com (era 2,5–3 na v0.33; +2 das capacidades da N39 e +1 da extensão da N40).
