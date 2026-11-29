@@ -8,14 +8,14 @@ import {
   removeTempFolders,
   signSshsig,
   tempFolder,
-} from './packages.test-support.js';
+} from './bundles.test-support.js';
 import {
   fingerprintOf,
   parseSshsig,
   parseTrustedKey,
   SshsigFormatError,
   verifySshsig,
-  WORKFLOW_PACKAGE_SSHSIG_NAMESPACE,
+  BUNDLE_SSHSIG_NAMESPACE,
   type KeygenRunner,
   type VerifyContext,
 } from './sshsig.js';
@@ -157,7 +157,7 @@ describe('verifySshsig, without running ssh-keygen', () => {
     expect(check.state).toBe('verified');
     expect(Buffer.from(seen?.input ?? []).equals(MESSAGE)).toBe(true);
     expect(seen?.args).toEqual(
-      expect.arrayContaining(['-Y', 'verify', '-n', WORKFLOW_PACKAGE_SSHSIG_NAMESPACE]),
+      expect.arrayContaining(['-Y', 'verify', '-n', BUNDLE_SSHSIG_NAMESPACE]),
     );
     expect(seen?.file).toBe('ssh-keygen');
   });
@@ -188,7 +188,7 @@ describeWithSshKeygen('verifySshsig with the real ssh-keygen', () => {
     const key = generateTestKey();
     const check = await verifySshsig(
       MESSAGE,
-      signSshsig(MESSAGE, key, WORKFLOW_PACKAGE_SSHSIG_NAMESPACE, 'sha256'),
+      signSshsig(MESSAGE, key, BUNDLE_SSHSIG_NAMESPACE, 'sha256'),
       await context([key.publicLine]),
     );
     expect(check.state).toBe('verified');

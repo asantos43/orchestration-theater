@@ -33,6 +33,7 @@ import { registerTelemetryRoutes } from './telemetry.js';
 import { registerTrajectoryRoutes } from './trajectories.js';
 import { registerUpdateCommands, registerUpdateRoutes } from './updates.js';
 import { registerUsageRoutes } from './usage.js';
+import { registerBundleCommands, registerBundleRoutes } from './bundles.js';
 import { registerWorkflowCommands, registerWorkflowRoutes } from './workflows.js';
 
 export type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
@@ -66,6 +67,7 @@ export function registerReadRoutes(handlers: ApiHandlers, deps: ReadRouteDeps): 
   registerAppliedChangeRoutes(handlers, deps);
   registerUpdateRoutes(handlers, deps);
   registerWorkflowRoutes(handlers, deps);
+  registerBundleRoutes(handlers, deps);
 }
 
 /**
@@ -97,4 +99,5 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerAppliedChangeCommands(register, deps);
   registerUpdateCommands(register, deps);
   registerWorkflowCommands(register, deps);
+  registerBundleCommands(register, deps);
 }

@@ -4,8 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { InvalidInput } from '@otheater/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { execRunner } from '../../plugins/sources.js';
-import { fetchPackageFromGit } from './git-source.js';
+import { execRunner } from '../plugins/sources.js';
+import { fetchBundleFromGit } from './git-source.js';
 import {
   fileUrl,
   gitCommitAll,
@@ -13,7 +13,7 @@ import {
   gitTag,
   removeTempFolders,
   tempFolder,
-} from './packages.test-support.js';
+} from './bundles.test-support.js';
 
 afterEach(removeTempFolders);
 
@@ -39,10 +39,10 @@ async function repo(): Promise<{ root: string; first: string }> {
   return { root, first };
 }
 
-describe('fetchPackageFromGit', () => {
+describe('fetchBundleFromGit', () => {
   it('resolves the default branch to a commit and drops .git', async () => {
     const { root, first } = await repo();
-    const fetched = await fetchPackageFromGit(
+    const fetched = await fetchBundleFromGit(
       { url: fileUrl(root), ref: undefined },
       await context(),
     );
@@ -56,34 +56,31 @@ describe('fetchPackageFromGit', () => {
     await gitTag(root, 'v1');
     await writeFile(join(root, 'note.txt'), 'two\n');
     const second = await gitCommitAll(root, 'two');
-    const byTag = await fetchPackageFromGit({ url: fileUrl(root), ref: 'v1' }, await context());
+    const byTag = await fetchBundleFromGit({ url: fileUrl(root), ref: 'v1' }, await context());
     expect(byTag.origin).toMatchObject({ ref: 'v1', commit: first });
     expect(await readFile(join(byTag.root, 'note.txt'), 'utf8')).toBe('one\n');
-    const byBranch = await fetchPackageFromGit(
-      { url: fileUrl(root), ref: 'main' },
-      await context(),
-    );
+    const byBranch = await fetchBundleFromGit({ url: fileUrl(root), ref: 'main' }, await context());
     expect(byBranch.origin).toMatchObject({ ref: 'main', commit: second });
   });
 
   it('takes a full commit as the ref, and refuses one that is not in the repository', async () => {
     const { root, first } = await repo();
-    const exact = await fetchPackageFromGit({ url: fileUrl(root), ref: first }, await context());
+    const exact = await fetchBundleFromGit({ url: fileUrl(root), ref: first }, await context());
     expect(exact.origin.commit).toBe(first);
     await expect(
-      fetchPackageFromGit({ url: fileUrl(root), ref: 'a'.repeat(40) }, await context()),
+      fetchBundleFromGit({ url: fileUrl(root), ref: 'a'.repeat(40) }, await context()),
     ).rejects.toThrow(InvalidInput);
     await expect(
-      fetchPackageFromGit({ url: fileUrl(root), ref: 'no-such-branch' }, await context()),
+      fetchBundleFromGit({ url: fileUrl(root), ref: 'no-such-branch' }, await context()),
     ).rejects.toThrow(/no "no-such-branch"/);
   });
 
   it('refuses a URL git must not use', async () => {
     await expect(
-      fetchPackageFromGit({ url: 'ext::sh -c id', ref: undefined }, await context()),
+      fetchBundleFromGit({ url: 'ext::sh -c id', ref: undefined }, await context()),
     ).rejects.toThrow(InvalidInput);
     await expect(
-      fetchPackageFromGit({ url: 'http://example.invalid/a.git', ref: undefined }, await context()),
+      fetchBundleFromGit({ url: 'http://example.invalid/a.git', ref: undefined }, await context()),
     ).rejects.toThrow(/not accepted/);
   });
 });

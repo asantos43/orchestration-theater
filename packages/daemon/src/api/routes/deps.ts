@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Clock, Store, Vcs } from '@otheater/core';
 import type { BudgetService } from '../../budget/index.js';
+import type { BundleInstaller } from '../../bundles/index.js';
 import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
 import type { DirectSessionService } from '../../direct/service.js';
@@ -31,15 +32,14 @@ import type { ValidateOptions } from '@otheater/workflows';
 import type { WorkflowsSettings } from '../../workflows/config.js';
 import type { WorkflowBindings } from '../../workflows/bindings.js';
 import type { WorkflowLibrary } from '../../workflows/library.js';
-import type { WorkflowPackageInstaller } from '../../workflows/packages/index.js';
 import type { SimulationServices } from '../../workflows/simulate-run.js';
 
 /** What the routes of the workflows act on; the daemon builds it from the composition. */
 export interface WorkflowRouteServices {
   readonly library: WorkflowLibrary;
   readonly bindings: WorkflowBindings;
-  /** Absent when the daemon composes no installer: the package routes answer 503. */
-  readonly packages?: WorkflowPackageInstaller | undefined;
+  /** The installer of bundles (P5 of Phase 11c); absent: the bundle routes answer 503. */
+  readonly bundles?: BundleInstaller | undefined;
   /** What the validator checks against, read at every call (`workflows.security.require_approval`...). */
   readonly validateOptions: () => ValidateOptions;
   /** `workflows`, read live. */

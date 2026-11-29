@@ -33,6 +33,7 @@ export * from './applied-changes.js';
 export * from './telemetry.js';
 export * from './health.js';
 export * from './updates.js';
+export * from './bundles.js';
 export * from './workflows.js';
 export * from './registry.js';
 export * from './catalog.js';

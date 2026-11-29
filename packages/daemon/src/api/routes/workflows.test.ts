@@ -2,12 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- the answers of the API are read as loose JSON */
 import { afterEach, describe, expect, it } from 'vitest';
 import { installReadyWorkflows } from '../../workflows/definitions/ready-workflows.js';
-import {
-  removeTempFolders,
-  tempFolder,
-  workflowYaml,
-  writePackageFolder,
-} from '../../workflows/packages/packages.test-support.js';
+import { removeTempFolders } from '../../bundles/bundles.test-support.js';
 import { closeRigs, definition, makeRig } from './workflows.test-support.js';
 
 afterEach(async () => {
@@ -466,71 +461,6 @@ describe('the runs', () => {
   });
 });
 
-describe('the packages', () => {
-  async function makePackage(): Promise<string> {
-    const root = await tempFolder('otroutes-pkg-');
-    await writePackageFolder(root, {
-      id: 'review-kit',
-      version: '1.0.0',
-      description: 'Review workflows',
-      files: [{ path: 'workflows/review-1.0.0.yaml', text: workflowYaml('review', '1.0.0') }],
-    });
-    return root;
-  }
-
-  it('previews first, then installs with the hash of the preview', async () => {
-    const rig = await makeRig();
-    const origin = await makePackage();
-    const preview = await rig.call('POST', '/v1/workflow-packages/install', { origin });
-    expect(preview.status).toBe(200);
-    expect(preview.json).toMatchObject({ status: 'preview', workflows: [] });
-    expect(preview.json.preview).toMatchObject({ packageId: 'review-kit', version: '1.0.0' });
-    expect(await rig.composed.library.list()).toHaveLength(0);
-
-    const installed = await rig.call('POST', '/v1/workflow-packages/install', {
-      origin,
-      approvedHash: preview.json.preview.hash,
-    });
-    expect(installed.status).toBe(200);
-    expect(installed.json.status).toBe('installed');
-    expect(installed.json.workflows).toEqual([{ id: 'review', version: '1.0.0', active: true }]);
-    expect((await rig.composed.library.active('review'))?.source).toBe('package');
-
-    const listed = await rig.call('GET', '/v1/workflow-packages');
-    expect(listed.json.items.map((item: any) => item.id)).toEqual(['review-kit']);
-  });
-
-  it('conflicts when the hash is not the one of the package as it is now', async () => {
-    const rig = await makeRig();
-    const origin = await makePackage();
-    const answer = await rig.call('POST', '/v1/workflow-packages/install', {
-      origin,
-      approvedHash: `sha256:${'0'.repeat(64)}`,
-    });
-    expect(answer.status).toBe(409);
-    expect(answer.json.error.code).toBe('conflict');
-    expect(await rig.composed.library.list()).toHaveLength(0);
-  });
-
-  it('removes a package, and conflicts while its version is the active one', async () => {
-    const rig = await makeRig();
-    const origin = await makePackage();
-    const preview = await rig.call('POST', '/v1/workflow-packages/install', { origin });
-    await rig.call('POST', '/v1/workflow-packages/install', {
-      origin,
-      approvedHash: preview.json.preview.hash,
-    });
-    const blocked = await rig.call('DELETE', '/v1/workflow-packages/review-kit');
-    expect(blocked.status).toBe(409);
-    await rig.call('POST', '/v1/workflows/review/versions/1.0.0/deactivate');
-    const removed = await rig.call('DELETE', '/v1/workflow-packages/review-kit');
-    expect(removed.status).toBe(200);
-    expect(removed.json).toEqual({ removed: 'review-kit' });
-    expect(await rig.composed.library.list()).toHaveLength(0);
-    expect((await rig.call('DELETE', '/v1/workflow-packages/review-kit')).status).toBe(404);
-  });
-});
-
 describe('a daemon that runs no workflow engine', () => {
   it('answers 503 unavailable on every route', async () => {
     const rig = await makeRig({ bare: true });
@@ -538,7 +468,8 @@ describe('a daemon that runs no workflow engine', () => {
       ['GET', '/v1/workflows', undefined],
       ['GET', '/v1/workflow-bindings', undefined],
       ['GET', '/v1/workflow-runs', undefined],
-      ['GET', '/v1/workflow-packages', undefined],
+      ['GET', '/v1/bundles', undefined],
+      ['POST', '/v1/bundles/install', { origin: '/nowhere' }],
       ['POST', '/v1/workflows/validate', { definition: definition('1.0.0') }],
       ['POST', '/v1/workflows', { definition: definition('1.0.0') }],
       ['POST', '/v1/workflow-bindings', { scenarioId: 's1', workflowId: 'triage' }],

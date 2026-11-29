@@ -12,14 +12,15 @@ import {
 import type { TFunction } from 'i18next';
 import { connectLocal } from '../chat-command.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandContext } from '../commands.js';
+import { runBundleInstall } from './bundle.js';
 
 /**
  * `ot flow <action>` (Phase 11b, P10b): the workflows over the API of the running daemon, on the
  * methods of `@otheater/client`. Every action is [proposta] (the plan only says "the CLI `ot flow
  * validate|simulate|save|activate|deactivate|diff|list|install|bind|pause|resume|stop`"); so is
  * what each takes: a file for `validate`, `simulate` and `save`, `<id> <version>` (or `<id>@<version>`)
- * for `activate` and `deactivate`, `list [workflows|bindings|runs|packages]`, and `install` in two
- * calls (the preview, then `--approve <hash>`). The daemon must be running: the library is its own.
+ * for `activate` and `deactivate`, `list [workflows|bindings|runs]`, and `install`, a shortcut of `ot bundle
+ * install` (Phase 11c, P5: the preview, then `--approve <hash>`). The daemon must be running: the library is its own.
  */
 
 export const FLOW_ACTIONS = [
@@ -43,10 +44,10 @@ export function isFlowAction(name: string): name is FlowAction {
 }
 
 /** What `ot flow list` can list. */
-export const FLOW_LISTS = ['workflows', 'bindings', 'runs', 'packages'] as const;
+export const FLOW_LISTS = ['workflows', 'bindings', 'runs'] as const;
 type FlowList = (typeof FLOW_LISTS)[number];
 
-/** The values of `--state` each list takes (the packages have no state). */
+/** The values of `--state` each list takes. */
 const LIST_STATES = {
   workflows: ['active', 'inactive'],
   bindings: ['active', 'paused', 'stopped', 'expired'],
@@ -531,79 +532,14 @@ async function prepare(
       const what =
         choiceOption<FlowList>('list', args[0] ?? 'workflows', FLOW_LISTS) ?? 'workflows';
       // The state is checked here, before the daemon is called.
-      if (what !== 'packages') choiceOption('state', options.state, LIST_STATES[what]);
+      choiceOption('state', options.state, LIST_STATES[what]);
       return async (client) => listWhat(context, client, what, options);
     }
 
     case 'install':
-      return async (client) => {
-        const result = await client.installWorkflowPackage({
-          origin: first,
-          ...(options.approve === undefined ? {} : { approvedHash: options.approve }),
-        });
-        if (options.json) show(result);
-        else if (result.status === 'preview') {
-          const preview = result.preview;
-          out(
-            t('flow.install.package', {
-              id: preview.packageId,
-              version: preview.version,
-              count: preview.workflows.length,
-              hash: preview.hash,
-            }),
-          );
-          const permissions = [
-            ...preview.permissions.tools,
-            ...preview.permissions.plugins,
-            ...preview.permissions.effects,
-            ...preview.permissions.publicWrites,
-          ];
-          out(
-            t('flow.install.permissions', {
-              list: permissions.length === 0 ? t('flow.none') : permissions.join(', '),
-            }),
-          );
-          if (preview.newPermissions.length > 0)
-            out(t('flow.install.newPermissions', { list: preview.newPermissions.join(', ') }));
-          out(
-            t('flow.install.signature', {
-              state: preview.signature.state,
-              detail: preview.signature.detail,
-            }),
-          );
-          if (preview.outcome.kind === 'refused') {
-            err(
-              t('flow.install.refused', {
-                reason: preview.outcome.reason,
-                detail: preview.outcome.detail,
-              }),
-            );
-          } else {
-            if (preview.outcome.confirm.length > 0)
-              out(t('flow.install.confirm', { list: preview.outcome.confirm.join(', ') }));
-            out(t('flow.install.approve', { hash: preview.hash }));
-          }
-        } else {
-          out(
-            t('flow.install.done', {
-              id: result.preview.packageId,
-              version: result.preview.version,
-              status: result.status,
-            }),
-          );
-          for (const workflow of result.workflows) {
-            out(
-              t('flow.install.workflow', {
-                id: workflow.id,
-                version: workflow.version,
-                state: workflow.active ? 'active' : 'inactive',
-              }),
-            );
-          }
-        }
-        const refused = result.preview.outcome.kind === 'refused';
-        return refused && result.status === 'preview' ? EXIT_FAILED : EXIT_OK;
-      };
+      // A shortcut of `ot bundle install` (Phase 11c, P5): the same preview and the same install.
+      return (client) =>
+        runBundleInstall(context, client, first, { json: options.json, approve: options.approve });
 
     case 'bind': {
       const params = objectOption('params', options.params);
@@ -666,7 +602,7 @@ async function prepare(
   }
 }
 
-/** `ot flow list [workflows|bindings|runs|packages]`: one line per item. */
+/** `ot flow list [workflows|bindings|runs]`: one line per item. */
 async function listWhat(
   context: CommandContext,
   client: ApiClient,
@@ -761,21 +697,6 @@ async function listWhat(
             state: item.state,
             steps: item.steps,
             status: item.finishedAt === null ? 'open' : 'finished',
-          }),
-        );
-      }
-      break;
-    }
-    case 'packages': {
-      const { items } = await client.listWorkflowPackages();
-      all = items;
-      for (const item of items) {
-        lines.push(
-          t('flow.list.package', {
-            id: item.id,
-            version: item.version,
-            workflows: item.workflows.join(', '),
-            signature: item.signature,
           }),
         );
       }

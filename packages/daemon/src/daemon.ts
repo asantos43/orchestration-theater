@@ -979,7 +979,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           issueTracker: composition.issueTracker,
           pullRequests: composition.triggerPorts.pullRequests,
           collaborators: composition.triggerPorts.collaborators,
-          packageEnv: { env: process.env, cwd: process.cwd() },
+          bundleEnv: { env: process.env, cwd: process.cwd(), settings: () => config.bundles },
           situations: composition.situations,
         });
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a
@@ -1761,7 +1761,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       : {
           library: workflows.library,
           bindings: workflows.bindings,
-          packages: workflows.packages,
+          bundles: workflows.bundles,
           validateOptions: workflows.validateOptions,
           settings: () => config.workflows,
           // P10f-c: the store `simulate` (mode `fake_agent`) runs in, made for each run and thrown away.

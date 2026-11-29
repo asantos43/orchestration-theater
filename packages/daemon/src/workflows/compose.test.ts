@@ -7,7 +7,7 @@ import { parseConfig, type DaemonConfig } from '../config.js';
 import { createSilentLogger } from '../logger.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
 import { composeWorkflows, installBuiltinPlay, type ComposedWorkflows } from './compose.js';
-import { removeTempFolders, tempFolder } from './packages/packages.test-support.js';
+import { removeTempFolders, tempFolder } from '../bundles/bundles.test-support.js';
 import { FakeAsk } from './runtime.test-support.js';
 import { FakeAgentRunPort } from './steps/agent/agent.test-support.js';
 import { FakePlugins } from './triggers/triggers.test-support.js';
