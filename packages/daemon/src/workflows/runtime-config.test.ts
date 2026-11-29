@@ -21,6 +21,7 @@ describe('workflows.runtime', () => {
       ].join('\n'),
     );
     expect(workflowRuntimeSettings(config.workflows)).toEqual({
+      ...DEFAULT_WORKFLOW_RUNTIME,
       waitEventPollMs: 5_000,
       approvalTimeoutMs: 1_800_000,
       approvalOnTimeout: 'reject',
@@ -44,6 +45,44 @@ describe('workflows.runtime', () => {
     });
   });
 
+  it('the typed steps have their keys (P2 of Phase 9b): code 10m and 1MB, model 10m, delivery off', () => {
+    expect(DEFAULT_WORKFLOW_RUNTIME).toMatchObject({
+      codeTimeoutMs: 600_000,
+      codeOutputMaxBytes: 1_048_576,
+      codeOnResume: 'rerun',
+      codeUnconfined: 'allow',
+      modelTimeoutMs: 600_000,
+      modelOnInvalidOutput: 'retry_once',
+      deliveryTimeoutMs: null,
+    });
+    expect(DEFAULT_WORKFLOW_RUNTIME.codeInterpreters['.js']).toEqual(['node']);
+    const config = parseConfig(
+      [
+        'workflows:',
+        '  runtime:',
+        '    code:',
+        '      timeout: off',
+        '      output_max_bytes: 64KB',
+        '      on_resume: fail',
+        '      unconfined: refuse',
+        '      interpreters: { ".js": [bun, run] }',
+        '    model: { timeout: 2m, on_invalid_output: fail }',
+        '    delivery: { timeout: 30s }',
+        '',
+      ].join('\n'),
+    );
+    expect(workflowRuntimeSettings(config.workflows)).toMatchObject({
+      codeTimeoutMs: null,
+      codeOutputMaxBytes: 65_536,
+      codeOnResume: 'fail',
+      codeUnconfined: 'refuse',
+      codeInterpreters: { '.js': ['bun', 'run'] },
+      modelTimeoutMs: 120_000,
+      modelOnInvalidOutput: 'fail',
+      deliveryTimeoutMs: 30_000,
+    });
+  });
+
   it('rejects an unknown mode and an unknown key', () => {
     expect(() =>
       parseConfig('workflows:\n  runtime:\n    approval: { on_timeout: approve }\n'),
@@ -52,5 +91,14 @@ describe('workflows.runtime', () => {
     expect(() =>
       parseConfig('workflows:\n  runtime:\n    agent: { on_invalid_output: ignore }\n'),
     ).toThrow(/on_invalid_output/);
+    expect(() => parseConfig('workflows:\n  runtime:\n    code: { on_resume: ignore }\n')).toThrow(
+      /on_resume/,
+    );
+    expect(() =>
+      parseConfig('workflows:\n  runtime:\n    code: { interpreters: { js: [node] } }\n'),
+    ).toThrow(/extension/);
+    expect(() =>
+      parseConfig('workflows:\n  runtime:\n    code: { output_max_bytes: 0B }\n'),
+    ).toThrow(/above zero/);
   });
 });

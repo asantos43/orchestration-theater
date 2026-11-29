@@ -114,6 +114,12 @@ import {
 } from './workflow-migration-events.js';
 import { WorkflowAgentOutputInvalidPayloadSchema } from './workflow-agent-events.js';
 import {
+  WorkflowCodeRefusedPayloadSchema,
+  WorkflowCodeUnconfinedPayloadSchema,
+  WorkflowDeliveryFinishedPayloadSchema,
+  WorkflowModelSchemaInvalidPayloadSchema,
+} from './workflow-task-events.js';
+import {
   DeliveryHeldPayloadSchema,
   WorkflowPlayCancelledPayloadSchema,
   WorkflowPushCompletedPayloadSchema,
@@ -1249,6 +1255,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: WorkflowAgentOutputInvalidPayloadSchema,
   }),
   defineEventType({
+    type: 'workflow.code.refused',
+    schemaVersion: 1,
+    payload: WorkflowCodeRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.code.unconfined',
+    schemaVersion: 1,
+    payload: WorkflowCodeUnconfinedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.model.schema_invalid',
+    schemaVersion: 1,
+    payload: WorkflowModelSchemaInvalidPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.delivery.finished',
+    schemaVersion: 1,
+    payload: WorkflowDeliveryFinishedPayloadSchema,
+  }),
+  defineEventType({
     type: 'workflow.notified',
     schemaVersion: 1,
     payload: WorkflowNotifiedPayloadSchema,
@@ -1641,6 +1667,11 @@ export type WorkflowPushCompletedPayload = DaemonEventPayloads['workflow.push.co
 export type WorkflowPushRefusedPayload = DaemonEventPayloads['workflow.push.refused'];
 export type WorkflowAgentOutputInvalidPayload =
   DaemonEventPayloads['workflow.agent.output_invalid'];
+export type WorkflowCodeRefusedPayload = DaemonEventPayloads['workflow.code.refused'];
+export type WorkflowCodeUnconfinedPayload = DaemonEventPayloads['workflow.code.unconfined'];
+export type WorkflowModelSchemaInvalidPayload =
+  DaemonEventPayloads['workflow.model.schema_invalid'];
+export type WorkflowDeliveryFinishedPayload = DaemonEventPayloads['workflow.delivery.finished'];
 export type WorkflowMigrationRefusedPayload = DaemonEventPayloads['workflow.migration_refused'];
 export type WorkflowSnapshotRejectedPayload = DaemonEventPayloads['workflow.snapshot_rejected'];
 export type WorkflowBindingChangedPayload = DaemonEventPayloads['workflow.binding.changed'];
