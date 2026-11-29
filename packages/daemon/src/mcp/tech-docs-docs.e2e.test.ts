@@ -120,18 +120,19 @@ describeWithLauncher(
 
         for (const role of [WRITER, DIAGRAMMER]) {
           const listed = await tool('bundle_docs_list', role, {});
+          // The listing is ordered by path (the documents are stored in the order of the manifest).
           expect(listed.docs).toEqual([
-            {
-              bundle: 'tech-docs',
-              path: 'docs/style-guide.md',
-              title: 'Style guide',
-              tags: ['style', 'writing'],
-            },
             {
               bundle: 'tech-docs',
               path: 'docs/glossary.md',
               title: 'Glossary',
               tags: ['glossary'],
+            },
+            {
+              bundle: 'tech-docs',
+              path: 'docs/style-guide.md',
+              title: 'Style guide',
+              tags: ['style', 'writing'],
             },
           ]);
           expect(listed.total).toBe(2);

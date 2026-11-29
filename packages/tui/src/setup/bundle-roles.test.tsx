@@ -245,7 +245,7 @@ it('lists the official roles with no origin, and the roles of an installed bundl
   // Before the install: the registry has nothing of the bundle, so the list has only the official roles.
   const before = await atReview(fakeWith(await rolesOf(test)));
   const empty = await before.press('p');
-  expect(empty).toContain('Roles of claude-haiku-4-5@claude-code/main');
+  expect(empty).toContain('Roles of codex-sol-high@codex/work');
   for (const role of OFFICIAL) expect(empty).toContain(`[ ] ${role}`);
   expect(empty).not.toContain('tech-docs/writer');
   cleanup();
@@ -253,7 +253,7 @@ it('lists the official roles with no origin, and the roles of an installed bundl
   await installTechDocs(test);
   const screen = await atReview(fakeWith(await rolesOf(test)));
   const list = await screen.press('p');
-  expect(list).toContain('Roles of claude-haiku-4-5@claude-code/main');
+  expect(list).toContain('Roles of codex-sol-high@codex/work');
   // The role of the bundle is listed by its qualified name, with where it came from.
   expect(list).toContain('[ ] tech-docs/writer  (bundle)');
   expect(list).toContain('[ ] tech-docs/diagrammer  (bundle)');

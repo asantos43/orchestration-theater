@@ -86,12 +86,13 @@ describeWithLauncher('an edition that pre-installs tech-docs (P17a of Phase 11c)
         expect(shown.json.bundle).toMatchObject({ id: 'tech-docs', enabled: false });
         expect(daemon.roleRegistry.has('tech-docs/writer')).toBe(false);
         expect(daemon.roleRegistry.has('tech-docs/diagrammer')).toBe(false);
+        // The workflow is in the library, but no version of it is active.
         const before = await apiCall(harness, 'GET', '/v1/workflows?source=package&limit=200');
         expect(
-          before.json.items.filter(
-            (item: { packageId: string | null }) => item.packageId === 'tech-docs',
-          ),
-        ).toEqual([]);
+          before.json.items
+            .filter((item: { packageId: string | null }) => item.packageId === 'tech-docs')
+            .map((item: { workflowId: string; state: string }) => [item.workflowId, item.state]),
+        ).toEqual([['publish-docs', 'inactive']]);
 
         // The start-up said it, and remembered it, so a bundle the user removes does not come back.
         expect(await eventsOf(daemon, 'edition.preinstalled')).toEqual([
@@ -128,8 +129,8 @@ describeWithLauncher('an edition that pre-installs tech-docs (P17a of Phase 11c)
         expect(
           live.json.items
             .filter((item: { packageId: string | null }) => item.packageId === 'tech-docs')
-            .map((item: { workflowId: string }) => item.workflowId),
-        ).toEqual(['publish-docs']);
+            .map((item: { workflowId: string; state: string }) => [item.workflowId, item.state]),
+        ).toEqual([['publish-docs', 'active']]);
       },
     );
   }, 120_000);
