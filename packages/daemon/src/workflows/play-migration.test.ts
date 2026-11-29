@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { EventEnvelope } from '@otheater/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { PlayState } from '../pipeline/definitions.js';
-import { Model } from '../pipeline/model-fixture.js';
-import { loadPlayDefinition } from './definitions/play-definition.js';
-import { makeRuntime, makeWorld, publish, SCENARIO, type World } from './runtime.test-support.js';
+import { load, makeHost, play21Text, startHeld } from './play-migration.test-support.js';
+import { makeRuntime, makeWorld, type World } from './runtime.test-support.js';
 import type { WorkflowRuntime } from './runtime.js';
 import { GENERIC_STEP_RUNNERS } from './steps/index.js';
 import { createPlayStepRunners, type PlayStageHost } from './steps/play/index.js';
-import type { StepResult } from './steps/types.js';
 
 /**
  * N295 on the play (Phase 11b, P10c): a run born in `play` 2.0.0 stays there after 2.1.0 is
@@ -21,63 +17,6 @@ import type { StepResult } from './steps/types.js';
  * `PlayStageHost` that answers each one with the output the edges read, so this proves the
  * definition, the mapping of 2.1.0 and the runtime, not the stage code.
  */
-
-const PLAY_21 = fileURLToPath(new URL('./fixtures/play-2.1.yaml', import.meta.url));
-
-function load(text?: string) {
-  const loaded = loadPlayDefinition(text);
-  if (!loaded.ok) throw new Error(loaded.problems.join('\n'));
-  return loaded.workflow.definition as unknown as { id: string; version: string };
-}
-
-const OUTPUTS: Partial<Record<PlayState, Record<string, unknown>>> = {
-  PLANNING: { has_open_questions: false },
-  REVIEWING_PLAN: { approved: true },
-  SCRIPTING: { valid: true },
-  REVIEWING_SCRIPT: { approved: true },
-  EXECUTING: { outcome: 'completed' },
-  INTEGRATING: { ok: true },
-  CRITIQUING: { approved: true },
-  DELIVERING: { outcome: 'delivered' },
-};
-
-/** A host that holds the stage `gate` until `release()`, and answers the others at once. */
-function makeHost(gate: PlayState) {
-  const stages: PlayState[] = [];
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const host: PlayStageHost = {
-    contextOf: () => {
-      const model = new Model();
-      model.send({ type: 'START' });
-      return Promise.resolve(model.context);
-    },
-    runStage: async (call): Promise<StepResult> => {
-      stages.push(call.state);
-      if (call.state === gate) {
-        // A stage of the real host ends when the run is stopped; this one does the same.
-        const aborted = new Promise<'aborted'>((resolve) => {
-          call.signal.addEventListener('abort', () => {
-            resolve('aborted');
-          });
-        });
-        if ((await Promise.race([held.then(() => 'released' as const), aborted])) === 'aborted') {
-          return { kind: 'cancelled', reason: 'aborted' };
-        }
-      }
-      return { kind: 'done', output: OUTPUTS[call.state] ?? {} } as StepResult;
-    },
-  };
-  return {
-    host,
-    stages,
-    release: () => {
-      release();
-    },
-  };
-}
 
 const stoppers: WorkflowRuntime[] = [];
 afterEach(async () => {
@@ -116,24 +55,9 @@ async function savedOf(world: World) {
   };
 }
 
-/** Both versions are published, and a run is born in 2.0.0 and held in the review of the plan. */
-async function startHeld(world: World, runtime: WorkflowRuntime, stages: PlayState[]) {
-  publish(world, load());
-  publish(world, load(readFileSync(PLAY_21, 'utf8')));
-  const started = await runtime.start({
-    runId: 'play-1',
-    scenarioId: SCENARIO,
-    definition: load(),
-  });
-  expect(started.ok).toBe(true);
-  await vi.waitFor(() => {
-    expect(stages).toContain('REVIEWING_PLAN');
-  });
-}
-
 describe('the fixture play 2.1.0', () => {
   it('validates, is the play, and says where every node of 2.0.0 goes', () => {
-    const next = load(readFileSync(PLAY_21, 'utf8')) as unknown as {
+    const next = load(play21Text()) as unknown as {
       id: string;
       version: string;
       nodes: Record<string, unknown>;

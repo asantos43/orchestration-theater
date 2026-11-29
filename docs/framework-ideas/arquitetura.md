@@ -3823,6 +3823,7 @@ Decidida em 2026-11-23 (N291 a N298 do docs/13), por múltipla escolha. O desenh
   - a conversa na ordem mural, supervisão e `ask_director`, com o aviso na próxima resposta MCP (N317).
 
 **Critério de aceite** (N316): (1) `play`, `github-issues`, `pr-review` e `ci-fix` de ponta a ponta com aprovação antes de push, comentário e rótulo, e um pacote git assinado instalado, validado, simulado e ativado pela API, pela CLI e pela TUI sem reiniciar; (2) os invariantes I1 a I8 sobre a `play` 2.0 e sobre um workflow que não é a peça, e a N295; (3) o mural, a supervisão e o `ask_director` numa peça com dois Atores, com limites e eventos. Tudo com o `fake-agent` e os falsos do code host e do `IssueTracker`.
+**Estado do aceite** (P16, 2026-11-28): aceite automático feito (`daemon/src/phase11b-acceptance.e2e.test.ts`, item por item; o que ficou [N] está no "Como ficou" do P16 do [docs/26](../26-PLANO-DA-FASE-11B.md)). O fechamento da fase espera o teste manual do dono no Windows; a Fase 11b **não** está declarada fechada.
 **Estimativa [proposta]:** 4 a 5 semanas sem agentes; 2 a 3 com.
 
 ### Fase 11c — Bundles (depois da 11b, antes da 10b)
