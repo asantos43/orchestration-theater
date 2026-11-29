@@ -456,6 +456,7 @@ export class BundleInstaller {
         name: loadedSection.name,
         prepared: await section.prepare(loadedSection.files, {
           bundleId: header.id,
+          version: header.version,
           settings,
           value: loadedSection.value,
         }),

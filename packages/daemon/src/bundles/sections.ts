@@ -41,6 +41,11 @@ export interface SavedItem {
 export interface PrepareContext {
   /** The id of the bundle (what the section records as the owner of what it saves). */
   readonly bundleId: string;
+  /**
+   * The version of the bundle (for the section that binds what it keeps to it: the approval of a
+   * preset is for one version). Optional so that a caller that does not have one still works.
+   */
+  readonly version?: string | undefined;
   readonly settings: BundlesSettings;
   /**
    * What `bundle.yaml` says under the key of the section, as `files` received it (P6 [proposta]).

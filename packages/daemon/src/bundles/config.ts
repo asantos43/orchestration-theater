@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
+import {
+  DEFAULT_MAX_PRESETS,
+  DEFAULT_PRESET_DENY,
+  type PresetApplyMode,
+} from '../config-layers-keys.js';
 /**
  * The keys `bundles.*` (plan of Phase 11c, P5; they replace the `workflows.packages.*` of Phase
  * 11b, D1/N339). `bundles.packages` is how a bundle is fetched and trusted; the sections have
@@ -28,6 +33,8 @@
  * the `scenarios` section: how many scenario templates and how many project profiles one bundle
  * may bring (default 50 and 20).
  *
+ * `bundles.presets` and `bundles.sections.presets.max_presets` [proposta] (Phase 11c, P11) are the
+ * keys of the presets a bundle brings: see `config-layers-keys.ts` and `sections/presets.ts`.
  * `bundles.plugins` (P6, D2) is the block of the `plugins` section:
  * - `references`: `pinned` (default) lets a bundle cite a plugin (`git:<url>#<commit>` or
  *   `npm:<name>@<exact version>`), `off` allows only the plugins embedded in the bundle.
@@ -98,6 +105,8 @@ export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
+    /** `presets` (Phase 11c, P11); a settings object built before it existed may leave it out. */
+    readonly presets?: { readonly max_presets: number } | undefined;
     readonly scenarios: { readonly max_templates: number; readonly max_profiles: number };
     /** Optional so that a caller that does not use the `prompts` section need not give it. */
     readonly prompts?: BundlePromptsSettings | undefined;
@@ -106,6 +115,17 @@ export interface BundlesSettings {
     readonly references: BundlePluginReferencesMode;
     readonly enable: BundlePluginEnableMode;
   };
+  /** `bundles.presets` (Phase 11c, P11). */
+  readonly presets?: BundlePresetsSettings | undefined;
+}
+
+/** `bundles.presets`: what happens to the presets of an enabled bundle (see `config-layers-keys.ts`). */
+export interface BundlePresetsSettings {
+  readonly apply: PresetApplyMode;
+  /** `<bundle>/<preset>@<version>` of the presets the user approved. */
+  readonly approved: readonly string[];
+  /** The top-level sections a preset cannot set. */
+  readonly deny: readonly string[];
 }
 
 /** The defaults of `bundles`, for an installer built without a configuration. */
@@ -124,8 +144,10 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
   },
   sections: {
     workflows: { max_workflows: 50 },
+    presets: { max_presets: DEFAULT_MAX_PRESETS },
     prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS,
     scenarios: { max_templates: 50, max_profiles: 20 },
   },
+  presets: { apply: 'ask', approved: [], deny: [...DEFAULT_PRESET_DENY] },
   plugins: { references: 'pinned', enable: 'ask' },
 };

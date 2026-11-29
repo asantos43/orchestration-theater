@@ -31,8 +31,11 @@ import {
   BundleSectionRegistry,
   bundlePaths,
   createPluginsSection,
+  createPresetsSection,
   createPromptsSection,
   createWorkflowsSection,
+  PresetStore,
+  presetStorePath,
   type BundleSection,
   type BundlesSettings,
   type PromptsSectionDeps,
@@ -124,6 +127,11 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /**
+         * Runs after the presets that the bundles bring changed (install, enable, disable, remove):
+         * the daemon assembles the layers of the configuration again (P11 of Phase 11c).
+         */
+        readonly onPresetsChange?: (() => Promise<void> | void) | undefined;
         /**
          * What the `plugins` section of a bundle needs (P6): the registry and the installer of
          * plugins and the projects (scenarios) a plugin may be turned on in. Absent: bundles have no
@@ -301,11 +309,12 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `scenarios`, P8).
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `scenarios`, P8; `presets`, P11).
           sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
             input.bundleEnv,
             input.scenarioCatalog,
+            input.dataDir,
             store.events,
             logger,
           ),
@@ -364,11 +373,12 @@ async function announceBudget(
   );
 }
 
-/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+/** The section registry of the installer: `workflows`, then `prompts`, `plugins` and `scenarios` when wired, and `presets`. */
 function bundleSections(
   workflows: BundleSection,
   env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
   scenarioCatalog: ScenarioCatalog | undefined,
+  dataDir: string,
   events: Pick<EventLog, 'append'>,
   logger: SituationErrorLog,
 ): BundleSectionRegistry {
@@ -395,5 +405,13 @@ function bundleSections(
       }),
     );
   }
+  sections.register(
+    createPresetsSection({
+      store: new PresetStore(presetStorePath(dataDir)),
+      onChange: env.onPresetsChange,
+      events,
+      logger,
+    }),
+  );
   return sections;
 }

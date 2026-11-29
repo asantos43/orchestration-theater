@@ -69,7 +69,8 @@ import {
   type Composition,
   type ProductionClientsOptions,
 } from './compose.js';
-import { CLIENT_IDS, loadConfig, type DaemonConfig } from './config.js';
+import { CLIENT_IDS, type DaemonConfig } from './config.js';
+import { ConfigLayerAnnouncer, loadLayeredConfig, type AssembledConfig } from './config-layers.js';
 import { createConfigReloader } from './config-reload.js';
 import { Execution } from './execution/service.js';
 import type { EventHub } from './events/event-hub.js';
@@ -467,7 +468,14 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // Phase 11c, P2: the role registry is installed before the configuration is read, so that
     // `roles.<role>` and `short_output_roles` are checked against it.
     roleRegistry = installRoleRegistry(options.roleRegistry);
-    const config = options.config ?? (await loadConfig(paths.config));
+    // Phase 11c, P11: the configuration is the layers (defaults, edition, bundles, `config.yaml`)
+    // assembled; `options.config` (the tests) is used as it is.
+    const assembledConfig: AssembledConfig | undefined =
+      options.config === undefined
+        ? await loadLayeredConfig({ configPath: paths.config, dataDir: paths.dataDir })
+        : undefined;
+    const config = options.config ?? assembledConfig?.config;
+    if (config === undefined) throw new Error('the configuration was not loaded');
     applyRoleCollisionMode(roleRegistry, config);
     // Phase 11, P1: the plan of faults of the chaos tests; empty with `faults.inject: off` and in the release build.
     armFaults(
@@ -738,6 +746,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     return await run({
       options,
       config,
+      assembledConfig,
       composition,
       clientEnv,
       registries,
@@ -786,6 +795,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 interface RunInput {
   readonly options: StartDaemonOptions;
   readonly config: DaemonConfig;
+  /** The layers the configuration was assembled from (P11 of Phase 11c); absent when `options.config` was given. */
+  readonly assembledConfig: AssembledConfig | undefined;
   readonly composition: Composition;
   /** The environment the clients are searched in and started with (P18, N321). */
   readonly clientEnv: Env;
@@ -825,6 +836,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   const {
     options,
     config,
+    assembledConfig,
     composition,
     registries,
     roleRegistry,
@@ -1008,6 +1020,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
 
   // Phase 11b, P10a: the workflow engine (library, bindings, runtime and triggers). Nothing runs
   // until the recovery ends: the runtime resumes its runs and the triggers start further down.
+  // Late-bound: the reloader that assembles the layers again exists further down (P11 of Phase 11c).
+  const presetsRemount: { run?: () => Promise<void> } = {};
   // Phase 11c, P8: the registry of the scenario templates and the project profiles of the bundles.
   const scenarioCatalog = new ScenarioCatalog(scenarioCatalogFile(options.dataDir));
   const workflows =
@@ -1032,6 +1046,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
             env: process.env,
             cwd: process.cwd(),
             settings: () => config.bundles,
+            onPresetsChange: () => presetsRemount.run?.(),
             prompts: {
               store: bundlePrompts,
               allowOfficial: () => config.prompts.bundle.official_roles === 'allow',
@@ -1804,16 +1819,30 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // configuration, shared by `PUT /v1/config`, the confirmation of the assistant and the cadastro
   // of an Executor. The spending caps are copied at the start, so they are read again when a hot
   // path touches `profiles` or `executors`.
+  const layerAnnouncer = new ConfigLayerAnnouncer(store.events, logger);
   const configReloader = createConfigReloader({
     config,
     events: store.events,
     logger,
+    layers:
+      assembledConfig === undefined
+        ? undefined
+        : {
+            initial: assembledConfig,
+            assemble: () => loadLayeredConfig({ configPath: paths.config, dataDir: paths.dataDir }),
+            announce: (assembled) => layerAnnouncer.announce(assembled),
+          },
     onHot: async (hot) => {
       if (hot.some((path) => path.startsWith('profiles.') || path.startsWith('executors.'))) {
         await budget.applySettings(budgetSettingsOf(config));
       }
     },
   });
+  // The presets of the bundles reach the running daemon through the reloader (P11 of Phase 11c).
+  presetsRemount.run = async () => {
+    await configReloader.remount();
+  };
+  if (assembledConfig !== undefined) await layerAnnouncer.announce(assembledConfig);
   const setup = new SetupService({
     store,
     clock,

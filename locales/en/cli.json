@@ -99,7 +99,10 @@
       "positive": "a positive number is needed",
       "integer": "a positive whole number is needed",
       "choice": "use one of: {{detail}}"
-    }
+    },
+    "missingConfigAction": "Missing action for \"ot config\". Use get, presets, apply or revoke.",
+    "unknownConfigAction": "Unknown action \"{{action}}\" for \"ot config\". Use get, presets, apply or revoke.",
+    "configArguments": "Wrong arguments for \"ot config {{action}}\". Use: ot config {{action}} {{shape}}"
   },
   "daemon": {
     "running": "OTheater daemon running (pid {{pid}}), data in {{dataDir}}. Press Ctrl+C to stop.",
@@ -388,6 +391,39 @@
     "removed": "Removed bundle {{id}}.",
     "enabled": "Bundle {{id}} is enabled: what it brought is in use again.",
     "disabled": "Bundle {{id}} is disabled: what it brought is not in use."
+  },
+  "config": {
+    "none": "nothing",
+    "loadFailed": "Cannot assemble the configuration: {{reason}}",
+    "refused": "The daemon refused ({{code}}): {{message}}",
+    "writeFailed": "Could not write the configuration: {{reason}}",
+    "get": {
+      "line": "{{path}} = {{value}}  [{{origin}}]",
+      "unknown": "No value under \"{{path}}\" in the configuration."
+    },
+    "status": {
+      "applied": "in use",
+      "pending": "waits for approval",
+      "rejected": "not used",
+      "off": "off",
+      "disabled": "bundle off"
+    },
+    "presets": {
+      "mode": "bundles.presets.apply: {{mode}}",
+      "none": "No installed bundle brings presets.",
+      "line": "{{key}} [{{status}}] sets {{sets}}{{why}}",
+      "pendingHint": "To approve one: ot config apply <bundle>[/<preset>]"
+    },
+    "approval": {
+      "unknown": "No preset matches \"{{selector}}\". See: ot config presets",
+      "applied": "Approved: {{list}}.",
+      "alreadyApplied": "Already approved: {{list}}.",
+      "revoked": "Approval taken back: {{list}}.",
+      "notApproved": "Not approved, nothing to take back: {{list}}.",
+      "modeNote": "bundles.presets.apply is {{mode}}: the approval is kept in config.yaml, and only matters with apply: ask.",
+      "viaDaemon": "Written to config.yaml through the daemon; it applies {{applies}}.",
+      "viaFile": "Written to {{path}}; the daemon is not running, so it applies at its next start."
+    }
   },
   "profile": {
     "daemonRunning": "The daemon is running on this data directory. Stop it before changing profiles (the live control of a running daemon is not built yet).",
@@ -1051,6 +1087,34 @@
             "summary": "list: also expired and revoked orders"
           }
         }
+      },
+      "config": {
+        "summary": "Show the configuration with the layer of each value, and approve the presets of bundles",
+        "description": "The configuration of the daemon is built from layers: the defaults, the edition, the presets of the enabled bundles and your config.yaml, which wins. This shows the result and where each value came from, and approves presets (bundles.presets.apply: ask). It reads the files, so it works with the daemon stopped.",
+        "usage": "ot config <action> [arguments] [options]",
+        "actions": {
+          "get": {
+            "summary": "Show the effective values and the layer of each (all of them under the path, defaults included)",
+            "args": "[path]"
+          },
+          "presets": {
+            "summary": "List the presets of the installed bundles and what became of each"
+          },
+          "apply": {
+            "summary": "Approve the presets of a bundle (or one of them) for its current version",
+            "args": "<bundle>[/<preset>]"
+          },
+          "revoke": {
+            "summary": "Take an approval back",
+            "args": "<bundle>[/<preset>]"
+          }
+        },
+        "options": {
+          "json": {
+            "summary": "Print JSON instead of text"
+          }
+        },
+        "notes": "Layers, from the weakest: defaults, edition, bundle, user (config.layers changes the order). A value of config.yaml covers the same key of a preset or of the edition. A bundle preset is a piece of config.yaml that the bundle brings; with bundles.presets.apply: ask (the default) it only enters after ot config apply, and a new version of the bundle asks again; on_enable puts it in when the bundle is enabled; off ignores them. config.yaml is the only file you edit: disabling or removing a bundle takes its values out without touching it."
       },
       "flow": {
         "summary": "Workflows: check, simulate, save, turn on, bind to a scenario",

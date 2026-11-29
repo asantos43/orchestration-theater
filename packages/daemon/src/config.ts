@@ -150,6 +150,14 @@ import {
   SSH_PUBLIC_KEY_PATTERN,
 } from './bundles/config.js';
 import {
+  CONFIG_LAYER_NAMES,
+  DEFAULT_CONFIG_LAYERS,
+  DEFAULT_MAX_PRESETS,
+  DEFAULT_PRESET_DENY,
+  PRESET_APPLY_MODES,
+  PRESET_APPROVAL_PATTERN,
+} from './config-layers-keys.js';
+import {
   WORKFLOW_PLUGIN_EVENT_MODES,
   WORKFLOW_POLL_MAX_LIMIT,
   WORKFLOW_POLL_MIN_INTERVAL_MS,
@@ -2469,6 +2477,33 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
+     * The layers of the effective configuration (Phase 11c, P11; `config-layers.ts`). `layers` is
+     * the order, from the weakest to the strongest, of `defaults` (the defaults of the schema),
+     * `edition`, `bundle` (the presets of the enabled bundles) and `user` (this file). Default
+     * `[defaults, edition, bundle, user]`; a layer left out of the list does not count. `defaults`
+     * (when listed) comes first and `user` is always listed. Read from the edition and this file
+     * only: no preset can change it.
+     */
+    config: z
+      .strictObject({
+        layers: z
+          .array(z.enum(CONFIG_LAYER_NAMES))
+          .min(1)
+          .superRefine((layers, context) => {
+            if (new Set(layers).size !== layers.length) {
+              context.addIssue({ code: 'custom', message: 'a layer is listed only once' });
+            }
+            if (!layers.includes('user')) {
+              context.addIssue({ code: 'custom', message: 'the layer user must be listed' });
+            }
+            if (layers.includes('defaults') && layers[0] !== 'defaults') {
+              context.addIssue({ code: 'custom', message: 'defaults, when listed, comes first' });
+            }
+          })
+          .default([...DEFAULT_CONFIG_LAYERS]),
+      })
+      .prefault({}),
+    /**
      * The bundles (Phase 11c, P5; they replace the `workflows.packages` of Phase 11b, with no
      * compatibility; the keys of `packages` are described in `bundles/config.ts`). `sources`,
      * `signature`, `trusted_keys` and `unsigned` are the plan's, the rest is [proposta].
@@ -2480,6 +2515,12 @@ export const DaemonConfigSchema = z
      * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_files` (500),
      *   `packages.max_bytes` (`50MB`) and `packages.ssh_keygen` (`auto`, or the path of the program).
      * - `sections.workflows.max_workflows`: how many workflows one bundle may bring (default 50).
+     * - `presets.apply` (Phase 11c, P11): what happens to the presets of an enabled bundle: `ask`
+     *   (default, owner, 2026-11-28; waits for `ot config apply`, which adds the preset to
+     *   `presets.approved`), `on_enable` or `off`. `presets.approved` [proposta] lists
+     *   `<bundle>/<preset>@<version>`; `presets.deny` [proposta] lists the sections a preset cannot
+     *   set (default `security`, `sandbox`, `shell`, `api`...; `bundles` and `config` never can).
+     * - `sections.presets.max_presets` [proposta]: how many presets one bundle may bring (default 20).
      * - `sections.scenarios.max_templates` and `max_profiles` (P8, [proposta]): how many scenario
      *   templates and how many project profiles one bundle may bring (default 50 and 20).
      * - `sections.prompts.max_prompts` and `max_prompt_bytes` [proposta]: how many prompts one bundle
@@ -2521,6 +2562,11 @@ export const DaemonConfigSchema = z
                 max_workflows: z.int().min(1).max(500).default(50),
               })
               .prefault({}),
+            presets: z
+              .strictObject({
+                max_presets: z.int().min(1).max(200).default(DEFAULT_MAX_PRESETS),
+              })
+              .prefault({}),
             scenarios: z
               .strictObject({
                 max_templates: z.int().min(1).max(500).default(50),
@@ -2536,6 +2582,16 @@ export const DaemonConfigSchema = z
                 ).prefault('64KB'),
               })
               .prefault({}),
+          })
+          .prefault({}),
+        presets: z
+          .strictObject({
+            apply: z.enum(PRESET_APPLY_MODES).default('ask'),
+            approved: z.array(z.string().regex(PRESET_APPROVAL_PATTERN)).max(500).default([]),
+            deny: z
+              .array(z.string().min(1))
+              .max(100)
+              .default([...DEFAULT_PRESET_DENY]),
           })
           .prefault({}),
         plugins: z
