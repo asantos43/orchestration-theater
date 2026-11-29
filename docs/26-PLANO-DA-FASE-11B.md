@@ -1054,6 +1054,7 @@ Os três extras da N338 entraram na main, e **a Fase 11b está fechada** [V]:
 4. O e2e do editor usa um `it` único, num terminal de 240x60, com o suporte em `terminal.test-support.ts`.
 5. O e2e confere pelo menos 3 eventos `workflow.library.changed`, e não um número exato.
 6. Para navegar, o e2e desce com `j` até "Origin: yours" e usa PageUp e End, e não Ctrl+Home e Ctrl+End.
+- **Decisões do dono, 2026-11-28** [V]: as seis escolhas [proposta] acima foram aceitas ("Todas acima" nas duas perguntas: a chave do `ssh-keygen` e o e2e do editor), por múltipla escolha, igual à recomendação. Não há N próprio no docs/13; o fechamento está na N338.
 
 ### P17. Testes da TUI num terminal real (N320)
 
