@@ -1847,6 +1847,7 @@
       "replaces": "Replaces version {{version}}",
       "section": "Section {{name}}: {{n}} item(s)",
       "more": "  ... and {{n}} more",
+      "manifestHash": "manifest {{hash}}",
       "permissions": "What it may do:",
       "newPermissions": "New permissions, not approved before: {{list}}",
       "refused": "Refused ({{reason}}): {{detail}}"

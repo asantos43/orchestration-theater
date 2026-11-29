@@ -150,6 +150,68 @@ describe('ot bundle install', () => {
   });
 });
 
+describe('ot bundle install, the manifest hash of a plugin (P16c)', () => {
+  const HASH = 'ab12cd34ef56'.repeat(5) + 'abcd';
+  const preview = {
+    bundleId: 'tools',
+    version: '1.0.0',
+    description: null,
+    requires: null,
+    origin: { kind: 'file' as const, path: '/bundles/tools' },
+    hash: `sha256:${'0'.repeat(64)}`,
+    sections: [
+      {
+        name: 'plugins',
+        items: [
+          { ref: 'notes@1.0.0', path: 'plugins/notes', description: null, manifestHash: HASH },
+          { ref: 'other@2.0.0', path: 'git:x#y', description: null },
+        ],
+      },
+    ],
+    permissions: { tools: [], plugins: ['notes'], effects: [], publicWrites: [] },
+    newPermissions: [],
+    previousVersion: null,
+    signature: { state: 'absent' as const, signer: null, detail: 'no signature file' },
+    outcome: { kind: 'ready' as const, confirm: [] },
+  };
+
+  async function previewWith(locale: 'en' | 'pt-BR', json = false): Promise<Run> {
+    const out: string[] = [];
+    const client = {
+      installBundle: () => Promise.resolve({ status: 'preview', preview, saved: [] }),
+    } as unknown as ApiClient;
+    const code = await runBundleCommand(
+      {
+        dataDir: folder,
+        t: await createTranslator(locale),
+        out: (line) => out.push(line),
+        err: () => undefined,
+      },
+      { client },
+      'install',
+      ['/bundles/tools'],
+      { ...NO_OPTIONS, json },
+    );
+    return { code, out, err: [] };
+  }
+
+  it('shows the first 12 characters of the hash beside each plugin that has one, in both languages', async () => {
+    const en = await previewWith('en');
+    expect(en.code).toBe(EXIT_OK);
+    expect(en.out).toContain(`  plugins: notes@1.0.0 (manifest ${HASH.slice(0, 12)}), other@2.0.0`);
+    const pt = await previewWith('pt-BR');
+    expect(pt.out).toContain(
+      `  plugins: notes@1.0.0 (manifesto ${HASH.slice(0, 12)}), other@2.0.0`,
+    );
+  });
+
+  it('keeps the whole hash in the JSON of the answer', async () => {
+    const json = await previewWith('en', true);
+    const answer = JSON.parse(json.out.join('\n')) as { preview: typeof preview };
+    expect(answer.preview.sections[0]?.items[0]).toHaveProperty('manifestHash', HASH);
+  });
+});
+
 describe('ot bundle list, show, enable, disable, remove and update', () => {
   it('lists what is installed and shows one bundle', async () => {
     const rig = await makeRig();
