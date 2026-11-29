@@ -30,6 +30,9 @@
  *   `npm:<name>@<exact version>`), `off` allows only the plugins embedded in the bundle.
  * - `enable`: `ask` (default) installs the plugins and leaves each project to turn them on;
  *   `on_install` turns them on in every project the daemon knows when the bundle is approved.
+ * `bundles.sections.prompts` [proposta] is the block of the `prompts` section (Phase 11c, P4):
+ * `max_prompts` is how many prompts one bundle may bring (default 50) and `max_prompt_bytes` the
+ * size of each one (default `64KB`).
  */
 export const BUNDLE_SOURCES = ['file', 'git'] as const;
 export type BundleSource = (typeof BUNDLE_SOURCES)[number];
@@ -75,11 +78,25 @@ export interface BundlePackagesSettings {
   readonly ssh_keygen: string;
 }
 
+/** `bundles.sections.prompts` as the `prompts` section reads it (`max_prompt_bytes` in bytes). */
+export interface BundlePromptsSettings {
+  readonly max_prompts: number;
+  readonly max_prompt_bytes: number;
+}
+
+/** The defaults of `bundles.sections.prompts`. */
+export const DEFAULT_BUNDLE_PROMPTS_SETTINGS: BundlePromptsSettings = {
+  max_prompts: 50,
+  max_prompt_bytes: 64 * 1024,
+};
+
 /** `bundles` as the installer reads it. */
 export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
+    /** Optional so that a caller that does not use the `prompts` section need not give it. */
+    readonly prompts?: BundlePromptsSettings | undefined;
   };
   readonly plugins: {
     readonly references: BundlePluginReferencesMode;
@@ -101,6 +118,6 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     max_bytes: 50 * 1024 * 1024,
     ssh_keygen: BUNDLE_SSH_KEYGEN_AUTO,
   },
-  sections: { workflows: { max_workflows: 50 } },
+  sections: { workflows: { max_workflows: 50 }, prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS },
   plugins: { references: 'pinned', enable: 'ask' },
 };

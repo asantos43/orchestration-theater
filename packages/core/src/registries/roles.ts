@@ -67,6 +67,10 @@ export interface RoleDefinition {
   readonly id: string;
   /** One line in English: what the role does (architecture 5.4, "Fronteira de cada papel"). */
   readonly summary: string;
+  /** The official role it extends (Phase 11c, P2); absent for the 7 official ones and for a role with no parent. */
+  readonly extends?: string | undefined;
+  /** The extra tools its contract asks for (Phase 11c, P2); the prompt validation lets it cite them. */
+  readonly tools?: readonly string[] | undefined;
 }
 
 export const OFFICIAL_ROLES: readonly RoleDefinition[] = [

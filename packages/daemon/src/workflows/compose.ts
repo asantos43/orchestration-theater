@@ -30,8 +30,11 @@ import {
   BundleSectionRegistry,
   bundlePaths,
   createPluginsSection,
+  createPromptsSection,
   createWorkflowsSection,
+  type BundleSection,
   type BundlesSettings,
+  type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
@@ -130,6 +133,8 @@ export interface ComposeWorkflowsInput {
               readonly projects: () => Promise<readonly string[]>;
             }
           | undefined;
+        /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
+        readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
 }
@@ -288,11 +293,9 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // The sections of a bundle are registered here, one after the other (P6: `plugins`).
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6).
           sections: bundleSections(
-            new BundleSectionRegistry().register(
-              createWorkflowsSection({ library, validateOptions, logger }),
-            ),
+            createWorkflowsSection({ library, validateOptions, logger }),
             input.bundleEnv,
             store.events,
             logger,
@@ -352,23 +355,27 @@ async function announceBudget(
   );
 }
 
-/** Adds the sections that need more than the workflows library: today the `plugins` one (P6). */
+/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
 function bundleSections(
-  sections: BundleSectionRegistry,
+  workflows: BundleSection,
   env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
   events: Pick<EventLog, 'append'>,
   logger: SituationErrorLog,
 ): BundleSectionRegistry {
+  const sections = new BundleSectionRegistry().register(workflows);
+  if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
   const { plugins } = env;
-  if (plugins === undefined) return sections;
-  return sections.register(
-    createPluginsSection({
-      registry: plugins.registry,
-      installer: plugins.installer,
-      projects: plugins.projects,
-      settings: () => env.settings().plugins,
-      events,
-      logger,
-    }),
-  );
+  if (plugins !== undefined) {
+    sections.register(
+      createPluginsSection({
+        registry: plugins.registry,
+        installer: plugins.installer,
+        projects: plugins.projects,
+        settings: () => env.settings().plugins,
+        events,
+        logger,
+      }),
+    );
+  }
+  return sections;
 }

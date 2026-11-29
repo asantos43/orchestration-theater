@@ -48,7 +48,10 @@ describe('bundles', () => {
         max_bytes: 2 * 1024 * 1024,
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
-      sections: { workflows: { max_workflows: 3 } },
+      sections: {
+        workflows: { max_workflows: 3 },
+        prompts: { max_prompts: 50, max_prompt_bytes: 64 * 1024 },
+      },
       plugins: { references: 'off', enable: 'on_install' },
     });
   });

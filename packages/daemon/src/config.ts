@@ -13,6 +13,9 @@ import {
   isKnownTimezone,
   parseAllowEntry,
   ProjectCommandSchema,
+  PROMPT_DERIVED_MODES,
+  PROMPT_LAYER_KINDS,
+  PROMPT_ON_MISSING_MODES,
   PROMPT_ORDER_MODES,
   roleIdSchema,
   ROTATE_ON_EXHAUSTION_MODES,
@@ -2090,8 +2093,36 @@ export const DaemonConfigSchema = z
     /**
      * Config of the chosen prompt source (files: `directory`, a folder with one `<role>.md` per role;
      * without it the versioned `prompts/` folder of the repository is used). [proposta]
+     *
+     * The layers of the prompts (Phase 11c, P4; the keys of docs/28). `directory` is the USER layer
+     * now: a `<role>.md` in it replaces the prompt of that role only, not the whole folder.
+     * - `layers`: the layers that count, from the one that yields to the one that wins (the last);
+     *   one that is left out is not read (default `[builtin, bundle, user]`);
+     * - `derived.mode`: what the prompt of a derived role (`extends`) does with its parent's:
+     *   `extend` (default) appends to it, `replace` swaps it;
+     * - `on_missing`: a role that has no prompt of its own takes its parent's (`fallback_to_parent`,
+     *   default) or stops the start (`fail`);
+     * - `bundle.official_roles` [proposta]: `allow` (default) lets a bundle bring a prompt for one of
+     *   the 7 official roles (the install asks for the `prompt_override` effect); `deny` refuses it.
      */
-    prompts: AdapterSection.prefault({}),
+    prompts: z
+      .looseObject({
+        layers: z
+          .array(z.enum(PROMPT_LAYER_KINDS))
+          .min(1)
+          .refine((list) => new Set(list).size === list.length, {
+            message: 'a layer may be listed once',
+          })
+          .default(['builtin', 'bundle', 'user']),
+        derived: z
+          .strictObject({ mode: z.enum(PROMPT_DERIVED_MODES).default('extend') })
+          .prefault({}),
+        on_missing: z.enum(PROMPT_ON_MISSING_MODES).default('fallback_to_parent'),
+        bundle: z
+          .strictObject({ official_roles: z.enum(['allow', 'deny']).default('allow') })
+          .prefault({}),
+      })
+      .prefault({}),
     /**
      * Config of the GitHub code host (`GithubCodeHostConfigSchema`: `ghBinary`, `gitBinary`,
      * `timeoutMs`, `inheritEnv`, `env`) and `token_secret`, the vault key of the token handed to
@@ -2440,6 +2471,8 @@ export const DaemonConfigSchema = z
      * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_files` (500),
      *   `packages.max_bytes` (`50MB`) and `packages.ssh_keygen` (`auto`, or the path of the program).
      * - `sections.workflows.max_workflows`: how many workflows one bundle may bring (default 50).
+     * - `sections.prompts.max_prompts` and `max_prompt_bytes` [proposta]: how many prompts one bundle
+     *   may bring (default 50) and the size of each (`64KB`).
      * - `plugins.references` (P6): `pinned` (default) lets a bundle cite a plugin by a commit or an
      *   exact version, `off` allows only the plugins embedded in the bundle.
      * - `plugins.enable` (P6): `ask` (default) leaves each project to turn an installed plugin on,
@@ -2475,6 +2508,15 @@ export const DaemonConfigSchema = z
             workflows: z
               .strictObject({
                 max_workflows: z.int().min(1).max(500).default(50),
+              })
+              .prefault({}),
+            prompts: z
+              .strictObject({
+                max_prompts: z.int().min(1).max(500).default(50),
+                max_prompt_bytes: SizeSchema.refine(
+                  (bytes) => bytes > 0,
+                  'expected a size above zero',
+                ).prefault('64KB'),
               })
               .prefault({}),
           })

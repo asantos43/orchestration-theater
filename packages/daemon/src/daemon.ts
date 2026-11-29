@@ -146,7 +146,8 @@ import { profileSecretEnv } from './profiles/secret-env.js';
 import { ExecutorService } from './executors/service.js';
 import { ProfileLoginService } from './profiles/login.js';
 import { ProfileService, profileSettingsOf } from './profiles/service.js';
-import { defaultPromptSource } from './prompts.js';
+import { BundlePromptStore, bundlePromptsFile } from './bundles/index.js';
+import { defaultPromptSource, PromptEventNotifier } from './prompts.js';
 import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
@@ -481,14 +482,30 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // registries (bound in `run`), so the `plugin.<id>.<name>` of the active plugins are known to it.
     const liveEvents = new LiveEventRegistry(registries.events);
     // P11: a prompt that cites a tool its role cannot call stops the start-up here too.
-    const prompts = options.prompts ?? defaultPromptSource(config, paths.dataDir);
-    await assertValidPrompts(prompts, registries);
+    // Phase 11c, P4: the prompts come in layers (official, bundles, user) and a role of the dynamic
+    // registry that extends another one is checked here too.
+    const dynamicRoles = roleRegistry;
+    const bundlePrompts = new BundlePromptStore(bundlePromptsFile(paths.dataDir));
+    const promptNotifier = new PromptEventNotifier();
+    const prompts =
+      options.prompts ??
+      defaultPromptSource(config, paths.dataDir, {
+        roles: () => dynamicRoles.definitions(),
+        bundles: bundlePrompts,
+        notifier: promptNotifier,
+      });
+    await assertValidPrompts(prompts, {
+      roles: { list: () => dynamicRoles.definitions() },
+      tools: registries.tools,
+    });
     composition = await compose(config, {
       dataDir: paths.dataDir,
       events: { registry: liveEvents, unknownType: config.events.unknown_type },
       ...(options.overrides === undefined ? {} : { overrides: options.overrides }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });
+    // What the layered prompts decided while they were validated is told once the log can take it.
+    promptNotifier.attach(composition.situations);
     // P18 (N321): the `PATH` the clients are searched in and started with (on Windows, completed
     // from the registry with `clients.detection.path: merge`).
     const clientEnv = await readClientEnv(config, options, composition);
@@ -738,6 +755,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       lock,
       version,
       prompts,
+      bundlePrompts,
       orchestrationHandlers,
       scenarioHandlers,
       supervision,
@@ -791,6 +809,8 @@ interface RunInput {
   readonly lock: InstanceLock;
   readonly version: string;
   readonly prompts: PromptSource;
+  /** The prompts the bundles brought (the `prompts` section of a bundle writes to it). */
+  readonly bundlePrompts: BundlePromptStore;
   readonly orchestrationHandlers: OrchestrationHandlers;
   readonly scenarioHandlers: ScenarioHandlers;
   readonly supervision: SupervisionService;
@@ -821,6 +841,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     lock,
     version,
     prompts,
+    bundlePrompts,
     gate,
     apiRef,
   } = input;
@@ -1007,6 +1028,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
             env: process.env,
             cwd: process.cwd(),
             settings: () => config.bundles,
+            prompts: {
+              store: bundlePrompts,
+              allowOfficial: () => config.prompts.bundle.official_roles === 'allow',
+            },
             // Phase 11c, P6: the plugins a bundle brings go in through the installer of Phase 9,
             // into the registry the daemon watches (`bundles.plugins.enable` says where they are on).
             plugins: {
