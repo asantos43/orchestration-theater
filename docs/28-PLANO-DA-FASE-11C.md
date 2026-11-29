@@ -125,15 +125,15 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | feito (#454) |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
 | P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | feito (#455) |
-| P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
+| P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | feito (#464) |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | feito (#456) |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | feito (#460) |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (#457) |
-| P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
+| P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | feito (#463) |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | feito (#461) |
-| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | a fazer |
-| P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (PR a abrir) |
+| P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | feito (#462) |
+| P15 | Workflow `bundle-author` (D13, N351): `ot bundle new` e `ot bundle validate`, o tipo de passo `validate_bundle` e o workflow pronto que gera bundle e plugin | P5, P6, P10 | P12, P13, P14 | feito (#466) |
 | P16 | Bundle de exemplo `tech-docs` (D8), escrito à mão e gerado pelo `bundle-author` com o `fake-agent` | P3 a P15 | nada | a fazer |
 | P17 | Aceite da fase | P1 a P16 | nada | a fazer |
 
@@ -215,7 +215,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `bundles.presets.approved` | lista vazia de `<bundle>/<predefinição>@<versão>` | P11 | [proposta] |
 | `bundles.presets.deny` | `security`, `sandbox`, `shell`, `api`, `vault`, `plugins`, `mcp`, `adapters`, `store`, `service`, `updates`, `telemetry`, `backup`, `faults` | P11 | [proposta] |
 | `bundles.sections.presets.max_presets` | `20` | P11 | [proposta] |
-| `edition.file` | `auto` (ao lado do executável ou na pasta de dados) ou o caminho | P12 | D5 |
+| `edition.file` | `auto` (a variável `OT_EDITION_FILE`, a pasta de dados e ao lado do executável, nessa ordem), `off` ou o caminho | P12 | D5; a ordem e o `off` são [proposta] |
 | `edition.preinstalled.enable` | `ask`, `off` | P12 | D5, dono, 2026-11-28 |
 | `mcp.long_calls` | `block`, `task`, `auto` | P13 | N336 (padrão depois do P1) |
 | `mcp.skills` | `off`, `role_prompts` | P13 | N336 (padrão depois do P1) |
@@ -234,12 +234,12 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P4: `prompt.layer_applied` (papel e camada que valeu) e `prompt.fallback` (faltou o prompt e valeu o do pai).
 - P5: `bundle.installed`, `bundle.updated`, `bundle.removed`, `bundle.rejected` (motivo e caminho) e `bundle.signature_failed`. Eles substituem os `workflow.package.*` da 11b (D1).
 - P6: `bundle.plugin.installed` e `bundle.plugin.hash_changed` (o plugin desliga, como na Fase 9).
-- P7: `plugin.target.missing` (plugin, alvo e cenário).
+- P7: `plugin.target_missing` (plugin, alvo, projeto, motivo e desfecho; o `plugin.target.missing` do rascunho não é um nome válido do registro).
 - P8: `scenario.template.applied` (modelo, bundle e cenário criado).
 - P9: `delivery.applied` (alvo, ferramenta, recibo), `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`.
 - P10: `bundle.docs.read`, `bundle.docs.denied` (papel ou cenário sem acesso) e `bundle.docs.limit_reached`.
 - P11: `config.preset.applied` (a predefinição entrou na camada `bundle`), `config.layer.shadowed` (um valor do usuário encobre o do bundle ou da edição), `config.layer.rejected` ([proposta]: a predefinição não entrou; motivo `denied_key`, `invalid` ou `not_approved`) e `config.layer.remount_failed` ([proposta]: as predefinições de um bundle mudaram, mas o daemon não conseguiu montar as camadas de novo).
-- P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão).
+- P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão) e, [proposta], `edition.preinstalled` (o bundle entrou, desligado) e `edition.preinstall_failed` (hash diferente do fixado, instalador recusou ou sem instalador).
 - P13: `mcp.task.started`, `mcp.task.finished` e `mcp.task.input_required`, se entrarem; senão, nenhum.
 - P15: `bundle.draft.created` (pasta ou PR) e `bundle.draft.invalid` (o que o `validate_bundle` recusou).
 
@@ -441,6 +441,31 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Aceite:** dois alvos do mesmo plugin chegam a dois servidores falsos diferentes; a falta de segredo gera `plugin.target.missing`.
 
+**Como ficou (P7)** (2026-11-29, horário de São Paulo; branch `fase11c/p7-segredos-alvos`; o que o plano não fixa é [proposta]). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e a regeração do `docs/reference/plugin-manifest.schema.json`. **[N]** não foi confirmado: nenhum teste rodou localmente (ordem do dono: o agente de código não roda vitest), então os testes novos e os antigos dependem da CI leve.
+- **Manifesto.** `targets` é uma lista (até 32) de `{name, description?}`, com `name` no formato do id do plugin; um nome repetido é recusado com o caminho `targets[i].name`. O alvo `default` existe sempre, declarado ou não. O JSON Schema de `docs/reference` foi regerado [V].
+- **Chave do cofre.** Para um plugin que declara `targets`: `plugin/<id>/<alvo>/<NOME>`; o alvo `default` (ou o que `plugins.targets.default` nomear) também cai na chave geral `plugin/<id>/<NOME>`. A chave por projeto antiga (`plugin/<id>/<projeto>/<NOME>`) tem o mesmo formato, então num plugin **com** `targets` o segmento do meio é sempre um alvo, nunca um projeto.
+- **Escolha do alvo.** `daemon/src/plugins/targets.ts` (`PluginTargets`) lê `plugins.<id>.target` do `configOverride` do cenário, em chave plana (`plugins.<id>.target`) ou aninhada (`plugins: {<id>: {target}}`), na cadeia de origem (a tarefa herda do projeto; a camada mais nova vale). Sem escolha, vale `plugins.targets.default`. O `PluginAggregator` resolve o alvo antes de cada chamada e de cada reconciliação; o alvo faz parte da identidade do processo no `PluginProcessPool` (um alvo novo troca o processo, como uma mudança de hash, com `process_stopped` e razão `replaced`), e o `pluginExtraEnv` põe no ambiente só os segredos daquele alvo.
+- **Alvo sem segredo (`plugins.targets.on_missing`).** `fail` (padrão) recusa a chamada (`plugin_unavailable`) com a mensagem `ot plugin secret set <id> <NOME> --target <alvo>`. `ask` pergunta ao Produtor se o alvo `default` pode valer no lugar; só pergunta quando o `default` tem os segredos e não é o próprio alvo escolhido. A decisão (aprovada ou negada) fica guardada por projeto, plugin e alvo até o segredo aparecer; "sem ninguém para perguntar" e "pergunta cancelada" não ficam guardadas. Um alvo que o manifesto não declara (`unknown_target`) ou um nome inválido (`invalid_target`) também recusa a chamada.
+- **Evento novo: `plugin.target_missing`** (`plugin`, `project`, `target`, `reason` `no_secret`|`unknown_target`|`invalid_target`, `outcome` `refused`|`fallback`, `secrets?` só os nomes, `fallback?`), com o aviso `target_missing` do `PluginNotice` e a linha no log; sai uma vez por situação de um plugin num projeto. O nome do plano, `plugin.target.missing`, é inválido no registro (o evento do daemon `plugin.<nome>` tem um segmento só), então ficou `plugin.target_missing`. Contagem do registro de eventos: 211 para 212 no protocolo e 211 para 212 no daemon. Nenhum valor de segredo vai ao evento, ao aviso ou ao log.
+- **Chaves novas.** `plugins.targets.default` (padrão `default`) e `plugins.targets.on_missing` (`fail`, `ask`).
+- **CLI.** `ot plugin secret set <id> <NOME> --target <alvo>` (não combina com `--project`; recusa um alvo que o manifesto não declara, salvo `default`). Chaves de tradução novas em `en` e `pt-BR`: `usage.pluginSecretTarget`, `usage.pluginSecretTargetProject`, `plugin.secretStoredTarget`, `plugin.secretTargetUnknown` e a opção `target` da ajuda.
+- **Plugin sem `targets`.** Segue como hoje: mesma chave geral e por projeto, mesmo processo. `plugins.<id>.target` num plugin assim é ignorado se faltar ou for `default`, e recusado com `unknown_target` se nomear outro. `plugins.targets.default` só vale para plugins que declaram `targets`.
+- **Testes escritos** (não rodados) [N]: `plugins/targets.test.ts` (escolha plana e aninhada, cadeia da tarefa, `fail`, `ask` com aprovação, negação e sem ninguém para perguntar, `unknown_target`, `invalid_target`, cofre trancado), `plugins/targets-daemon.test.ts` (o aceite: dois cenários com alvos diferentes chegam a dois processos, pid e sha256 do segredo diferentes, e o alvo sem segredo gera o evento no log, uma vez), `secrets.test.ts`, `process-pool.test.ts` (alvo novo troca o processo), `manifest.test.ts`, `config.test.ts`, `events.test.ts` dos dois pacotes e a contagem do registro. Cofre em memória; nada toca o chaveiro real.
+- **Não verificado.** Vitest não rodou (ordem do dono) [N]; a TUI não mostra o alvo (fica para o P14) [N]; a escolha do alvo por modelo de cenário (P8) só funciona pelo `configOverride`, que o modelo já preenche [N].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- o nome do evento `plugin.target_missing` e os campos dele (`reason`, `outcome`, `fallback`);
+- o `ask` pergunta se o alvo `default` pode valer no lugar (não pergunta o valor de um segredo), e a decisão fica guardada até o segredo aparecer;
+- o alvo `default` também lê a chave geral `plugin/<id>/<NOME>`, para um plugin que passa a declarar `targets` não perder os segredos que já tinha;
+- um plugin sem `targets` fica como hoje; `plugins.<id>.target` fora de `default` nele é recusado (`unknown_target`);
+- `plugins.targets.default` só vale para plugins que declaram `targets`;
+- o alvo é parte da identidade do processo: trocar o alvo troca o processo (`replaced`);
+- `ot plugin secret set --target <alvo>` e a exclusão mútua com `--project`;
+- a chave por projeto e a chave por alvo têm o mesmo formato; num plugin com `targets` vale o alvo;
+- o `secret_missing` do `pluginExtraEnv` continua saindo se o segredo some entre a escolha do alvo e a partida do servidor.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P7: os nomes e a compatibilidade (o evento `plugin.target_missing`, o alvo `default` que também lê a chave antiga `plugin/<id>/<NOME>`, os erros `invalid_target` e `unknown_target`); a falta de segredo com `on_missing: ask` (a pergunta ao Produtor, a decisão em cache por projeto, plugin e alvo até o segredo aparecer, a recusa sem resposta e o `default` sem segredo sempre recusado); o alvo na identidade do processo no pool, o `secret set --target` sem `--project` e o cofre bloqueado que só avisa na partida. Registro na N349.
+
 ### P8. Cenários e perfis de projeto em registro
 
 **Arquivos:** `core/src/registries/scenario-types.ts`, `core/src/ports/scenarios.ts`, `daemon/src/project/template.ts`, `daemon/src/project/init.ts`, `daemon/src/scenarios/service.ts` e `daemon/src/bundles/sections/scenarios.ts` (novo).
@@ -532,6 +557,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **A busca só olha o texto cru**: sem lematização, sem tradução e sem índice semântico (que continua para depois, como na N327).
 - **O evento `bundle.docs.read` existe mesmo sem falha**, porque o plano pede o rastro de quem leu o quê, sem o texto.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P10: o acesso e o sigilo (o documento negado responde `not_found`, como o inexistente, e o motivo vai só ao evento; o papel casa pelo nome inteiro, sem herança; o documento com `scenarios` exige jogada); os limites e a instalação (o corte gera `bundle.docs.limit_reached` e `truncated: true`, sem erro; o documento vazio ou fora de UTF-8 é recusado; o texto fica no `bundle-docs.json`); a busca lexical no texto cru e o evento `bundle.docs.read` sem o texto. Registro na N327.
+
 ### P11. Camada de padrões e predefinições
 
 **Arquivos:** `daemon/src/config.ts` (a montagem em camadas), `daemon/src/config-layers.ts` (novo), `daemon/src/config-reload.ts`, `daemon/src/commands/config.ts` e `daemon/src/bundles/sections/presets.ts` (novo).
@@ -581,6 +608,30 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Aceite:** um `edition.yaml` de teste troca o nome na CLI e na TUI e aplica os padrões; o bundle pré-instalado aparece desligado; uma edição inválida é ignorada com `edition.invalid`.
 
+**Como ficou (P12)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **O arquivo.** `daemon/src/edition.ts` (novo) lê o `edition.yaml` e nunca lança: devolve `none`, `off`, `loaded` ou `invalid` (com o motivo). Campos: `id` (minúsculas, dígitos, `-` e `_`), `name` (um texto, ou um texto por idioma: `{ en: ..., pt-BR: ... }`), `short_name` (até 12 caracteres: a marca no cabeçalho da TUI), `colors.primary` e `colors.accent` (`#rrggbb`), `bundles` (até 20, cada um com `origin` e `hash: sha256:<64 hex>`) e `config` (o pedaço da camada `edition` do P11, validado pelo `DaemonConfigSchema`; não pode definir `edition.*`). O schema é estrito: campo desconhecido invalida. [V: `tsc -b`]
+- **Onde o arquivo é lido [proposta].** `edition.file: auto` (padrão) procura `OT_EDITION_FILE`, depois `<dados>/edition.yaml`, depois `edition.yaml` ao lado do executável (só no executável único); `off` não procura; qualquer outro valor é o caminho (relativo à pasta de dados). Um arquivo nomeado (variável ou caminho) que não existe é `invalid`; um lugar sem arquivo, que ninguém nomeou, é só "sem edição". `edition.file` é lido do `config.yaml` do usuário e de mais nenhuma camada: a edição não se move sozinha.
+- **O nome na CLI e na TUI.** `ot --version` imprime `<nome> (OTheater <versão>)` e `ot --help` abre com `<nome>: uma edição do OTheater.` (chaves `version.withEdition` e `help.edition` em `locales/{en,pt-BR}/cli.json`). O nome vem no idioma da CLI, senão em inglês, senão o primeiro escrito. A CLI passa a marca ao `launchTui`, que a leva ao processo da TUI em `OT_TUI_EDITION` (JSON; a TUI nunca importa o daemon, e a variável nunca é herdada). Na TUI, o título é `<nome> (OTheater)` (chave `app.title_edition` em `locales/*/tui.json`; `layout/edition-context.tsx` e `tui/src/edition.ts`) e o cabeçalho mostra `◆ <short_name>` na cor `colors.primary`, no lugar de `◆ ot`. Sem edição, nada muda.
+- **Os padrões.** O `config` do arquivo é a camada `edition` do P11: o `loadLayeredConfig` lê o arquivo e o anunciador diz o fato uma vez só (`edition.loaded` com o estado do pedaço: `applied`, `empty`, `rejected` ou `skipped`; `edition.invalid` com a origem, o motivo e o detalhe, e uma linha de aviso no log). O `loadLayeredConfig` aceita `env` e `execDir` para os testes; a função `edition` que já existia continua valendo e dispensa o arquivo.
+- **Os bundles pré-instalados.** `daemon/src/edition-preinstall.ts` (novo): na partida, cada bundle da edição é instalado pelo instalador do P5 com `activate: never`, então fica instalado e **desligado** até o usuário ligar (`ot bundle enable <id>`). `edition.preinstalled.enable`: `ask` (padrão: instala desligado, e ligar é a aprovação) ou `off` (nada). O `hash` fixado no arquivo faz o papel da confirmação de um bundle sem assinatura: um bundle com outro hash não entra (`edition.preinstall_failed`, motivo `hash_mismatch`). `<dados>/edition-state.json` (modo 0600) lembra o que já entrou, por edição, origem e hash: um bundle que o usuário removeu não volta, e uma origem ou hash novos no arquivo são uma entrada nova. Uma falha não é gravada e é tentada de novo na partida seguinte. Um bundle que já está instalado, em outra versão, não é mexido. O `BundleInstaller.install` ganhou a opção `activate`, que troca `bundles.packages.activate` só naquela instalação.
+- **Eventos** (depois do P10 e do P13, o catálogo do protocolo passa de 219 para 223 tipos; o registro do daemon fica em 225 com os dois de jogada): `edition.loaded` (`id`, `name`, `shortName`, `source`, `bundles`, `config`), `edition.invalid` (`source`, `reason`: `unreadable`, `not_yaml`, `schema`, `bundle` ou `fragment`; `detail`), `edition.preinstalled` ([proposta]: `editionId`, `bundleId`, `version`, `origin`, `hash`, `enabled: false`) e `edition.preinstall_failed` ([proposta]: `editionId`, `origin`, `reason`: `hash_mismatch`, `install_failed` ou `no_installer`; `detail`). O caminho do arquivo não vai nos eventos.
+- **Chaves novas:** `edition.file` e `edition.preinstalled.enable`. A variável `OT_EDITION_FILE` não é chave.
+- **Binários, pastas de dados e instalador:** não mudaram (D5).
+- **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm verify:docs` [V se o comando acima passou]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `edition.test.ts` (o carregador: os lugares, a ordem, `off`, os motivos de `invalid`, a origem relativa, o nome por idioma), `edition-config.test.ts` (as chaves, a camada, `OT_EDITION_FILE`, `edition.loaded` e `edition.invalid` uma vez só), `edition-preinstall.test.ts` (com um `BundleInstaller` de verdade: o bundle entra desligado, o evento, o estado, sem reinstalar, `hash_mismatch`, origem ilegível, `no_installer`, `off`), `cli-edition.test.ts` (`--version`, `--help`, a marca ao `launchTui`), `tui/src/edition.test.tsx` (a leitura da marca, a variável, o título e o cabeçalho) e `protocol/src/edition-events.test.ts`. Não houve rodada com o daemon real, nem bundle de um repositório git de verdade, nem a TUI num terminal de verdade [N].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **Onde a edição mora:** `edition.file` com `auto`, `off` ou um caminho, e a variável `OT_EDITION_FILE`, na ordem variável, pasta de dados, ao lado do executável.
+- **`edition.preinstalled.enable` só com `ask` e `off`:** o bundle entra desligado, e ligá-lo é a aprovação; não há modo que ligue sozinho.
+- **O hash fixado faz o papel da confirmação** do bundle sem assinatura; a origem é uma pasta (relativa ao arquivo) ou `git:<url>#<ref>` com o ref escrito, nunca `npm:`.
+- **O `edition-state.json`**, para um bundle removido não voltar; um bundle que falhou é tentado de novo na partida seguinte; um bundle já instalado não é mexido.
+- **O nome** como texto ou como texto por idioma dentro do `edition.yaml`, e não como chave de `locales`: a edição é só dados, e o arquivo não mexe nos catálogos do produto. O que `locales/` traz é o molde (`app.title_edition`, `version.withEdition`, `help.edition`).
+- **`short_name` e `colors.primary` no cabeçalho** da TUI; `colors.accent` é lido e levado à TUI, mas ainda sem uso na tela.
+- **`OT_TUI_EDITION`** (JSON) leva a marca da CLI à TUI, que nunca importa o daemon.
+- **Os quatro eventos**, os nomes dos campos e os motivos; `edition.invalid` carrega o motivo e o detalhe, nunca o caminho do arquivo.
+- **O `config` do arquivo não define `edition.*`:** a edição não se move nem se desliga sozinha.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P12: o arquivo e as chaves (`edition.file` com `auto`, `off` ou um caminho, mais o `OT_EDITION_FILE`; a busca na variável, na pasta de dados e ao lado do executável; `edition.preinstalled.enable` com `ask` ou `off`; o config da edição sem `edition.*`); a pré-instalação (o bundle entra instalado e desligado e ligar é a aprovação; o hash fixado no arquivo faz o papel da confirmação; a origem pasta ou `git:<url>#<ref>`, nunca npm; o `edition-state.json` impede a volta de um bundle removido); o nome por idioma no `edition.yaml`, o `short_name` e o `colors.primary` no cabeçalho da TUI, o `OT_TUI_EDITION` e os eventos `edition.*` sem caminhos. Registro na N343.
+
 ### P13. O MCP conforme o P1
 
 **Arquivos:** `daemon/src/mcp/` e `daemon/src/collab/` (o `ask_director`), conforme o resultado do P1.
@@ -615,6 +666,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **Os eventos `mcp.elicitation.answered` e `mcp.skills.digest_mismatch`** além dos três do plano, porque são situações que só iriam ao log.
 - **Limites conhecidos:** o cartão de uma task cancelada não é retirado da fila do Produtor; o digest do `role_prompts` é conferido na leitura do texto guardado, e não relendo o arquivo do bundle.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P13: a leitura do escopo (as skills como a conferência do digest do prompt de papel do bundle, o `taskId` do livro de tasks, só o `ask_director` e as ferramentas de plugin como task); a semântica das tasks (o resultado com `isError` termina `completed` e só a exceção dá `failed`; o `tasks/update` em `input_required` dá `-32602`; as tasks em memória, presas à concessão); as chaves `mcp.elicitation` (`off` ou `producer`), `mcp.task.ttl` e `mcp.task.poll_interval`, os eventos `mcp.elicitation.answered` e `mcp.skills.digest_mismatch` e o texto do cartão ainda em inglês. Registro na N336.
+
 ### P14. TUI dos bundles
 
 **Arquivos:** `tui/src/bundles/` (novo), a aba ou a tela de extensões da TUI, `packages/client` (as chamadas da API do P5) e os `locales`.
@@ -622,6 +675,31 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 **Forma [proposta]:** a lista dos bundles com versão, origem, assinatura e estado; instalar com a prévia completa e a aprovação; ligar e desligar por projeto; atualizar com a prévia do que mudou; remover. Os testes num terminal real reaproveitam o `@microsoft/tui-test` (N320).
 
 **Aceite:** instalar, ligar, atualizar e remover pela TUI com o `fake-agent`, num teste de terminal real.
+
+**Como ficou (P14)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **A aba.** `packages/tui/src/bundles/` (novo): `api.ts` (as chamadas, sobre o `ApiClient`), `model.ts` (as linhas puras: a prévia, o que mudou, o estado por projeto), `bundles-tab.tsx` (a aba) e `index.ts`. A aba `bundles` (F8, ordem 90) está no registro de interface do `packages/client` (`keys.ts`, `default-registry.ts`) e em `layout/tab-content.ts`. Ela segue as abas Plugins e Workflows: a lista com versão, origem (`pasta` ou `git`), assinatura e estado, e abaixo os detalhes do que está sob o cursor. [V: `tsc -b`]
+- **Instalar** (`I`): a origem é digitada numa linha que toma o teclado; o Enter chama `POST /v1/bundles/install` sem `approvedHash`, só para a prévia, e a tela mostra a prévia inteira (assinatura, o que ele pode fazer, as permissões novas, as seções e os itens). Aprovar reenvia o mesmo pedido com o `hash` da prévia; se o conteúdo mudou entre a prévia e a aprovação o daemon responde 409 e a tela diz isso. Nada é salvo antes da aprovação. A API do `packages/client` já tinha as chamadas do P5 (`listBundles`, `installBundle`, `removeBundle`, `enableBundle`, `disableBundle`); não faltou nenhuma. [V: lido]
+- **Atualizar** (`U`): lê de novo a origem gravada (o caminho ou `git:<url>#<ref>`) e mostra o que mudou, seção por seção (o que entra, o que sai, o que fica) e as permissões novas; mesma versão e mesmo conteúdo diz que nada muda.
+- **Ligar e desligar.** Por projeto (`E`, `D`): liga ou desliga, no projeto escolhido na barra lateral, os plugins que o bundle trouxe, pelas rotas de plugins (a aprovação mostra o que cada um pede e usa o `currentManifestHash`). O bundle inteiro (`O`, `F`) liga e desliga pelas rotas de bundle e vale para todos os projetos. [V: lido nas rotas]
+- **Remover** (`X`): confirma com `y/n`; o daemon recusa (409) enquanto o bundle está ligado, e a tela mostra a falha.
+- **Aprovação.** Enter, quando a prévia está pronta e sem aviso; a letra de sim digitada (`y` em inglês, `s` em português) quando o daemon pede confirmação (`unsigned` ou `new_permissions`); nenhuma tecla quando o bundle foi recusado (só Esc). O que é vindo do bundle passa por `safeText` (nenhum escape ou controle chega ao terminal).
+- **A origem dos papéis** na tela de Executores já estava no P3 (`[origem]` ao lado do papel); o P14 não mexeu nela.
+- **Atualização por evento:** a aba lê de novo em `bundle.*` e `plugin.installed|removed|enabled|disabled` (não há evento de ligar e desligar o bundle; a aba que o fez já lê de novo ao terminar).
+- **Eventos novos:** nenhum. **Chaves de configuração novas:** nenhuma. Chaves de tradução: `tabs.bundles`, `groups.bundles`, `actions.bundles.*` e `bundles.*`, em `en` e `pt-BR`.
+- **Testes escritos, vitest não rodado pelo agente (ordem do dono) [N]:** `model.test.ts` (as linhas puras, o texto hostil), `bundles-tab.test.tsx` (a aba sobre uma API falsa: lista, instalar com `y` e com Enter, recusado, rolagem, 409, atualizar, ligar e desligar por projeto e inteiro, remover, evento, texto hostil), `bundles-tab.integration.test.tsx` (um daemon real no processo, em `en` e `pt-BR`: instalar um bundle local sem assinatura, desligar, ligar, atualizar e remover), `no-bundle-code.test.ts` (a aba não carrega nem executa código) e `bundles.terminal.e2e.test.ts` (terminal real com o `fake-agent`: o mesmo caminho, e confere pelo cliente e pelos eventos `bundle.*`). O e2e foi incluído na lista do job `tui-terminal` da CI. [V: tsc, eslint, prettier]
+- **Não verificado [N]:** nenhuma rodada manual da TUI (o visual, as cores, a rolagem da prévia num terminal real), nenhum teste com um bundle assinado nem com um bundle `git:`, e nenhum teste da ligação por projeto contra um bundle com plugins num daemon real (só sobre a API falsa).
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **O diretório** `packages/tui/src/bundles/` (o plano diz `tui/src/bundles/`) e a aba própria `bundles` em F8, em vez de uma tela dentro de Plugins.
+- **As teclas**, letras soltas como nas abas Plugins e Workflows: `K`/`J` andam, `I` instala, `U` atualiza, `E`/`D` plugins no projeto, `O`/`F` o bundle inteiro, `X` remove, `R` lê de novo. Nenhuma está na paleta.
+- **Ligar por projeto é dos plugins do bundle**, e o bundle inteiro liga e desliga para todos os projetos: a API não liga um bundle por projeto, só os plugins. A aba mostra os dois, com teclas diferentes.
+- **A regra da aprovação** (Enter, a letra digitada ou nenhuma), para que um aviso de segurança nunca seja aprovado por um Enter distraído.
+- **As permissões vêm antes das listas de itens** na prévia, e a prévia rola; cada seção mostra até 8 itens e diz quantos faltam.
+- **A atualização lê a origem gravada** em vez de pedir de novo (um bundle de pasta lê a pasta, um `git:` lê a mesma `ref`).
+- **A chave de idempotência** de cada comando é nova por chamada (`randomUUID`), como nas outras abas.
+- **Sem evento e sem chave de configuração novos:** o que a aba faz já gera os eventos `bundle.*` e `plugin.*` do daemon.
+
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P14: a pasta `tui/src/bundles/`, a aba própria F8 e as teclas soltas (K/J, I, U, E/D, O/F, X e R); o ligar por projeto nos plugins do bundle e o bundle inteiro para todos, com a aprovação por Enter na prévia limpa, y/s quando o daemon pede e nenhuma tecla na recusa; as permissões antes das listas, a prévia que rola com até 8 itens por seção, a atualização pela origem gravada, a idempotência por comando e a releitura em `bundle.*` e `plugin.*`. Registro na N299.
 
 ### P15. Workflow `bundle-author` (D13, N351)
 
@@ -642,7 +720,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - **`validate_bundle` e `deliver_bundle`** (`workflows/src/step-types.ts`, `daemon/src/workflows/steps/bundle-author.ts`). O `validate_bundle` sela o rascunho numa pasta temporária (`bundles/draft.ts`: o agente entrega arquivos `{path, content}` e o daemon escreve o `bundle.yaml` com os hashes), valida e devolve `valid` e o hash aprovado; um rascunho inválido não falha o passo, devolve `valid: false` e gera `bundle.draft.invalid`. O `deliver_bundle` confere de novo o rascunho e o hash, e conta como escrita pública `push`, então o validador do motor exige uma `approval` antes dele.
 - **O workflow `bundle-author`** (`definitions/bundle-author.yaml`, embutido em `ready-yaml.ts`, instalado na subida como os outros prontos, sem gatilho): `gather` (`agent`, Diretor) → `draft` (`agent`, autor) → `validate` (`validate_bundle`) → `ask` (`approval`) → `deliver` (`deliver_bundle`). A definição passa pelo `validateWorkflowYaml` sem erro e sem aviso [V].
 - **Entrega.** `folder` grava em `<output_dir>/<id>-<versão>/` (recusa uma pasta que já existe). `pr` faz a branch `bundle-author/<id>-<versão>` e o commit num `git worktree` temporário (o checkout do usuário não é tocado; o worktree sai no fim), com os arquivos em `bundles/<id>-<versão>/`; depois o `pushRef` e o `openPullRequest` (rascunho) pelo diário de efeitos, com a verificação da entrega. Nunca instala e nunca assina.
-- **Eventos** (o catálogo do protocolo passa de 219 para 221 tipos; o registro do daemon, de 221 para 223): `bundle.draft.created` (`bundleId`, `version`, `delivery: folder|pr`, `location`, `files`, `plugin`, `hash`) e `bundle.draft.invalid` (`bundleId` e `version` ou nulos, `reason`, `path`, `detail`). Nenhum leva o conteúdo dos arquivos. Cada um vai também ao log.
+- **Eventos** (depois do P7, do P12 e do P13, o catálogo do protocolo passa de 224 para 226 tipos; o registro do daemon, de 226 para 228): `bundle.draft.created` (`bundleId`, `version`, `delivery: folder|pr`, `location`, `files`, `plugin`, `hash`) e `bundle.draft.invalid` (`bundleId` e `version` ou nulos, `reason`, `path`, `detail`). Nenhum leva o conteúdo dos arquivos. Cada um vai também ao log.
 - **Chaves novas:** `bundle_author.delivery` (`folder`, `pr`; padrão `folder`), `bundle_author.generate_plugin_code` (`on`, `off`; padrão `on`; [proposta]) e `bundle_author.output_dir` (`auto` = `<data>/bundle-drafts`, ou uma pasta; no modo `pr`, `auto` é `bundles/` dentro do repositório; [proposta]).
 - **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm api:catalog` e `pnpm verify:docs` [V]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `bundles/draft.test.ts`, `bundles/validate.test.ts`, `commands/bundle-new.test.ts`, `workflows/definitions/bundle-author.e2e.test.ts` (folder e pr, `Deny`, rascunhos inválidos, a simulação com o `fake-agent`, nada instalado), `api/routes/bundles.test.ts`, `config.test.ts`, `commands/bundle.test.ts` e as contagens de `events.test.ts`, `event-registry.test.ts` e `registries.test.ts`. Não houve rodada com um cliente real [N]; o git dos testes é um repositório local numa pasta temporária e o host de código é o `FakeCodeHost`.
 

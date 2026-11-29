@@ -9,7 +9,8 @@
     "settings": "Settings",
     "setup": "Setup assistant",
     "plugins": "Plugins",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "bundles": "Bundles"
   },
   "tabs": {
     "overview": "Overview",
@@ -19,7 +20,8 @@
     "directives": "Directives",
     "settings": "Settings",
     "plugins": "Plugins",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "bundles": "Bundles"
   },
   "actions": {
     "layout": {
@@ -200,6 +202,18 @@
       "save": "Save the text as a version of the library",
       "saveActivate": "Save the text and make it the active version",
       "close": "Leave the editor"
+    },
+    "bundles": {
+      "itemPrev": "Previous bundle",
+      "itemNext": "Next bundle",
+      "install": "Install a bundle (asks for the origin, then shows the full preview)",
+      "update": "Update the bundle under the cursor (shows what changed first)",
+      "enable": "Turn the plugins of the bundle on in the project (shows what they ask for first)",
+      "disable": "Turn the plugins of the bundle off in the project",
+      "turnOn": "Turn the whole bundle on (all projects)",
+      "turnOff": "Turn the whole bundle off (all projects)",
+      "remove": "Remove the bundle and everything it brought",
+      "reload": "Read the bundles again"
     }
   },
   "bar": {
@@ -322,6 +336,7 @@
   },
   "app": {
     "title": "OTheater",
+    "title_edition": "{{name}} (OTheater)",
     "quit_hint": "Ctrl+Q quits",
     "crash": "The TUI stopped on an error: {{message}}",
     "patch": {
@@ -1759,6 +1774,149 @@
       "approvalNote": "Checked here with the rules of the validator; the daemon checks what is installed when it saves.",
       "elsewhere": "Changed elsewhere while you edit: {{id}} {{version}} {{change}}. Your text was not touched; saving checks it against the library as it is now.",
       "originRemoved": "{{id}} {{version}}, the version you opened, was removed elsewhere. Your text was not touched; saving writes it again."
+    }
+  },
+  "bundles": {
+    "scope": {
+      "none": "Project: none selected (pick one in the side bar to turn the plugins of a bundle on or off)",
+      "project": "Project: {{name}}"
+    },
+    "loading": "Reading the bundles...",
+    "loadFailed": "Could not read the bundles: {{message}}",
+    "empty": "No bundle installed. Press {{key}} to install one.",
+    "sections": {
+      "installed": "Installed",
+      "detail": "Details"
+    },
+    "origin": {
+      "file": "folder",
+      "git": "git"
+    },
+    "signature": {
+      "verified": "signed",
+      "invalid": "signature invalid",
+      "unverified": "signature not verified",
+      "absent": "unsigned",
+      "skipped": "signature not checked"
+    },
+    "state": {
+      "on": "on",
+      "off": "off"
+    },
+    "projectState": {
+      "none": "It brought no plugin, so there is nothing to turn on per project.",
+      "on": "In {{project}}: on.",
+      "partial": "In {{project}}: some of its plugins are on.",
+      "needs_approval": "In {{project}}: a plugin changed and needs a new approval.",
+      "broken": "In {{project}}: a plugin of the bundle cannot be used.",
+      "off": "In {{project}}: off."
+    },
+    "detail": {
+      "origin": "Origin: {{origin}}",
+      "hash": "Hash: {{hash}}",
+      "permissions": "Permissions: {{list}}",
+      "section": "Brought ({{name}}): {{list}}",
+      "none": "none",
+      "confirmedUnsigned": "You approved it without a verified signature.",
+      "noProject": "Pick a project in the side bar to see and turn on its plugins.",
+      "keys": "{{install}} install, {{update}} update, {{enable}}/{{disable}} plugins in the project, {{turnOn}}/{{turnOff}} whole bundle, {{remove}} remove"
+    },
+    "install": {
+      "question": "Install a bundle. Origin (a folder, or git:<url>#<ref>):",
+      "hint": "Enter reads it and shows the preview, Esc cancels"
+    },
+    "approve": {
+      "install": "Install {{id}} {{version}}? This is what it brings:",
+      "update": "Update {{id}} from {{from}} to {{to}}? This is what changes:",
+      "hint": {
+        "enter": "Enter approves and installs it, Up/Down scroll, Esc cancels",
+        "yes": "Read the warnings below. {{yes}} approves and installs it, Up/Down scroll, Esc cancels",
+        "refused": "There is nothing to approve: the bundle was refused. Esc closes"
+      }
+    },
+    "prompt": {
+      "yes": "y",
+      "hint": "y confirms, any other key cancels"
+    },
+    "preview": {
+      "title": "Bundle {{id}} {{version}}",
+      "origin": "Origin: {{origin}}",
+      "requires": "Needs OTheater {{version}} or newer",
+      "signature": "Signature: {{state}}",
+      "signatureBy": "Signature: {{state}} (key {{signer}})",
+      "replaces": "Replaces version {{version}}",
+      "section": "Section {{name}}: {{n}} item(s)",
+      "more": "  ... and {{n}} more",
+      "permissions": "What it may do:",
+      "newPermissions": "New permissions, not approved before: {{list}}",
+      "refused": "Refused ({{reason}}): {{detail}}"
+    },
+    "permission": {
+      "tools": "Tools: {{list}}",
+      "plugins": "Plugins: {{list}}",
+      "effects": "Effects: {{list}}",
+      "publicWrites": "Writes in public places: {{list}}",
+      "none": "It asks for no permission."
+    },
+    "refused": {
+      "invalid": "invalid bundle",
+      "not_signed": "not signed",
+      "not_verified": "signature not verified"
+    },
+    "confirm": {
+      "unsigned": "It has no verified signature: approving it means you trust its source.",
+      "new_permissions": "It asks for permissions you had not approved before."
+    },
+    "update": {
+      "title": "Update {{id}}: {{from}} -> {{to}}",
+      "same": "Same version and same content as the one installed: nothing changes.",
+      "unchanged": "Section {{name}}: unchanged ({{n}} item(s))",
+      "section": "Section {{name}}:",
+      "kept": "  {{n}} unchanged",
+      "noNewPermissions": "No new permission."
+    },
+    "enable": {
+      "question": "Turn on the plugins of {{id}} in {{project}}? This is what they ask for:",
+      "hint": "Enter approves and turns them on, Esc cancels",
+      "plugin": "Plugin {{plugin}} {{version}}"
+    },
+    "disable": {
+      "question": "Turn the plugins of {{id}} off in {{project}}? y/n"
+    },
+    "turnOff": {
+      "question": "Turn {{id}} off in every project? It stays installed. y/n"
+    },
+    "remove": {
+      "question": "Remove {{id}} and everything it brought? It cannot be undone. y/n"
+    },
+    "working": {
+      "preview": "Reading the bundle...",
+      "install": "Installing...",
+      "read": "Reading what the plugins ask for...",
+      "turnOn": "Turning the bundle on...",
+      "turnOff": "Turning the bundle off...",
+      "enable": "Turning the plugins on...",
+      "disable": "Turning the plugins off...",
+      "remove": "Removing the bundle..."
+    },
+    "result": {
+      "installed": "{{id}} {{version}} installed.",
+      "updated": "{{id}} updated from {{previous}} to {{version}}.",
+      "unchanged": "{{id}} {{version}} was already installed with this content.",
+      "previewOnly": "Nothing was saved.",
+      "failed": "Failed: {{message}}",
+      "noPlugins": "{{id}} brought no plugin to turn on per project ({{key}} turns the whole bundle).",
+      "noProject": "Pick a project in the side bar first.",
+      "broken": "A plugin of {{id}} cannot be used: see the plugins tab.",
+      "alreadyOn": "The plugins of {{id}} are already on in this project.",
+      "notOn": "The plugins of {{id}} are not on in this project.",
+      "wholeAlreadyOn": "{{id}} is already on.",
+      "wholeNotOn": "{{id}} is already off.",
+      "turnedOn": "{{id}} is on.",
+      "turnedOff": "{{id}} is off.",
+      "enabled": "The plugins of {{id}} are on in {{project}}.",
+      "disabled": "The plugins of {{id}} are off in {{project}}.",
+      "removed": "{{id}} removed."
     }
   },
   "accountForm": {

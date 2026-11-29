@@ -72,9 +72,11 @@
     "pluginNeedsOrigin": "\"ot plugin install\" precisa da origem: uma pasta, npm:<pacote>@<versão> ou git:<url>#<ref>.",
     "pluginNeedsId": "Esta ação de \"ot plugin\" precisa do id do plugin.",
     "pluginNeedsProject": "\"ot plugin enable\" e \"ot plugin disable\" precisam de --project <projeto>.",
-    "pluginSecretUsage": "Uso: ot plugin secret set <id> <NOME> [--project <projeto>] (o valor é lido da entrada padrão).",
+    "pluginSecretUsage": "Uso: ot plugin secret set <id> <NOME> [--project <projeto> | --target <alvo>] (o valor é lido da entrada padrão).",
     "pluginSecretName": "O nome de um segredo tem letras maiúsculas, dígitos e \"_\", e começa por uma letra.",
     "pluginSecretProject": "--project precisa do nome de um projeto.",
+    "pluginSecretTarget": "--target precisa do nome de um alvo: letras minúsculas, dígitos, \"_\" ou \"-\", começando por uma letra.",
+    "pluginSecretTargetProject": "--target e --project não vão juntos: o alvo é a parte do meio da chave, como o projeto.",
     "pluginSecretNoInput": "\"ot plugin secret set\" lê o valor da entrada padrão: use um pipe ou um terminal.",
     "missingAdaptersAction": "Falta a ação de \"ot adapters\". Use status ou install.",
     "unknownAdaptersAction": "Ação desconhecida \"{{action}}\" para \"ot adapters\". Use status ou install.",
@@ -552,6 +554,8 @@
     "secretVaultLocked": "O cofre está trancado: nada foi guardado.",
     "secretStored": "Segredo {{name}} do plugin {{id}} guardado, para todos os projetos. Um servidor em execução o lê na próxima vez que subir.",
     "secretStoredProject": "Segredo {{name}} do plugin {{id}} guardado, para o projeto {{project}}. Um servidor em execução o lê na próxima vez que subir.",
+    "secretStoredTarget": "Segredo {{name}} do plugin {{id}} guardado, para o alvo {{target}}. Um servidor em execução o lê na próxima vez que subir.",
+    "secretTargetUnknown": "O plugin {{id}} não declara o alvo {{target}} (declarados: {{declared}}).",
     "activation": {
       "title": "O plugin {{id}} {{version}} pede:",
       "serverStdio": "  Servidor (roda nesta máquina): {{command}} (pasta: {{cwd}})",
@@ -732,7 +736,11 @@
     "changed": "O cofre dos segredos agora é {{mode}} (era {{before}}), em {{path}}. Os segredos gravados antes ficam no cofre em que foram gravados.",
     "restartHint": "Um daemon em execução usa o novo cofre quando reiniciar."
   },
+  "version": {
+    "withEdition": "{{name}} (OTheater {{version}})"
+  },
   "help": {
+    "edition": "{{name}}: uma edição do OTheater.",
     "about": "OTheater: orquestração multiagente e multiconta que usa os clientes oficiais (Claude Code, Codex, OpenCode) como Executores.",
     "mainUsage": "ot <comando> [ação] [opções]",
     "section": {
@@ -1357,6 +1365,10 @@
           "project": {
             "summary": "enable, disable: o projeto; list: só os plugins desse projeto; secret set: o valor vale só para esse projeto",
             "value": "<p>"
+          },
+          "target": {
+            "summary": "secret set: o valor vale só para esse alvo do plugin (o manifesto os declara em targets; default sempre existe)",
+            "value": "<t>"
           },
           "yes": {
             "summary": "enable: não pergunta (o que o plugin pede é impresso do mesmo jeito)"

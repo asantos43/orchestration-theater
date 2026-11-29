@@ -8,6 +8,7 @@ import type { ChatPanelConfig } from './chat/use-chat-panel.js';
 import type { TabContentMap } from './layout/tab-content.js';
 import type { KeyEnvironment } from './keys/use-keymap.js';
 import type { ConnectResult, DaemonConnector } from './daemon-connection.js';
+import type { TuiEdition } from './edition.js';
 import type { InkPatchOutcome } from './ink-patch.js';
 import type { MouseLayerProps } from './mouse/index.js';
 import {
@@ -89,6 +90,8 @@ export interface RenderedApp {
 export interface RenderAppOptions {
   readonly connector: DaemonConnector;
   readonly settings?: UiSettings | undefined;
+  /** The edition in use (P12); none: the stock OTheater. */
+  readonly edition?: TuiEdition | undefined;
   readonly patch?: InkPatchOutcome | undefined;
   /** Ends up as `LANG` of the environment the locale is detected from. Default: English. */
   readonly systemLocale?: string | undefined;
@@ -151,6 +154,7 @@ export async function renderApp(options: RenderAppOptions): Promise<RenderedApp>
       i18n={i18n}
       locale={locale}
       settings={settings}
+      edition={options.edition}
       patch={options.patch}
       chatSocket={options.chatSocket}
       history={options.history}

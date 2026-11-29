@@ -3,6 +3,7 @@ import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SEA_INTERNAL_PREFIX, isSeaProcess } from '@otheater/client/node';
+import { EDITION_ENV } from './edition.js';
 import { SIGNAL_EXIT_CODES, EXIT_SIGNALS } from './terminal.js';
 import { parseUiSettings, type UiRuntimeSettings } from './settings.js';
 
@@ -33,6 +34,8 @@ export interface TuiLaunchOptions {
   readonly dataDir: string;
   /** The `ui` object of the configuration. Read tolerantly (see `parseUiSettings`). */
   readonly ui?: unknown;
+  /** The brand of the edition in use (P12): carried to the TUI process in `OT_TUI_EDITION`. */
+  readonly edition?: unknown;
   readonly env?: NodeJS.ProcessEnv | undefined;
   /** The Node binary. Default: the one that runs this code. */
   readonly execPath?: string | undefined;
@@ -72,6 +75,8 @@ export function buildTuiCommand(options: TuiLaunchOptions): TuiCommand {
   const settings = parseUiSettings(options.ui);
   const env: NodeJS.ProcessEnv = { ...(options.env ?? process.env) };
   env[UI_ENV] = JSON.stringify(options.ui ?? {});
+  // Never inherited: a variable left by another process must not paint the stock TUI.
+  env[EDITION_ENV] = options.edition === undefined ? undefined : JSON.stringify(options.edition);
   const flags = runtimeFlags(settings.runtime);
   if (options.sea ?? isSeaProcess()) {
     env.NODE_OPTIONS = withNodeOptions(env, flags);

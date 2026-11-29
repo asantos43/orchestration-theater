@@ -94,6 +94,11 @@ export interface InstallOptions {
    * shown; `preview.outcome.confirm` lists the cases where the approval cannot be a formality.
    */
   readonly approve: (preview: BundlePreview) => boolean | Promise<boolean>;
+  /**
+   * The activation of this install, in place of `bundles.packages.activate`. The pre-installation of
+   * an edition (P12) gives `never`, so the bundle waits, disabled, for the user. [proposta]
+   */
+  readonly activate?: BundlesSettings['packages']['activate'] | undefined;
 }
 
 export interface BundleInstallResult {
@@ -246,7 +251,7 @@ export class BundleInstaller {
             `the installation of ${preview.bundleId}@${preview.version} was not approved`,
           );
         }
-        return await this.#commit(prepared, preview.outcome.confirm);
+        return await this.#commit(prepared, preview.outcome.confirm, options.activate);
       } finally {
         await discardAll(prepared.sections);
       }
@@ -522,10 +527,11 @@ export class BundleInstaller {
   async #commit(
     prepared: Prepared,
     confirm: readonly BundleConfirmation[],
+    activate?: BundlesSettings['packages']['activate'],
   ): Promise<BundleInstallResult> {
     const { registry, clock } = this.#deps;
     const { loaded, preview, previous } = prepared;
-    const mode = this.#deps.settings().packages.activate;
+    const mode = activate ?? this.#deps.settings().packages.activate;
     const committed: { name: string; undo: () => Promise<void>; finish?: () => Promise<void> }[] =
       [];
     const saved: { section: string; ref: string; active: boolean }[] = [];

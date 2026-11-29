@@ -70,6 +70,7 @@ import {
   type ProductionClientsOptions,
 } from './compose.js';
 import { CLIENT_IDS, type DaemonConfig } from './config.js';
+import { preinstallEdition } from './edition-preinstall.js';
 import { ConfigLayerAnnouncer, loadLayeredConfig, type AssembledConfig } from './config-layers.js';
 import { createConfigReloader } from './config-reload.js';
 import { Execution } from './execution/service.js';
@@ -161,6 +162,7 @@ import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
+import { PluginTargets } from './plugins/targets.js';
 import { buildDaemonRegistries, defaultRegistryEntries, RegistryHolder } from './registries.js';
 import {
   applyRoleSettings,
@@ -691,6 +693,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           vault: composition.vault,
           logger: composition.logger,
           onNotice: pluginNotices,
+          // Phase 11c, P7: the default target also reads the general key of the plugin.
+          defaultTarget: () => pluginRuntimeFromConfig(config.plugins).defaultTarget,
           // N243 (item 60): the redaction of the telemetry knows the values before the server runs.
           refreshRedaction: async () => telemetry?.refreshVaultValues(),
         }),
@@ -711,6 +715,15 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       logger: composition.logger,
       reservedNames: () => registries.tools.list().map((tool) => tool.name),
       onNotice: pluginNotices,
+      // Phase 11c, P7 (D11): the target of each plugin that declares `targets`, chosen by the scenario.
+      targets: new PluginTargets({
+        vault: composition.vault,
+        scenarios: pluginScenarios,
+        runtime: () => pluginRuntimeFromConfig(config.plugins),
+        logger: composition.logger,
+        onNotice: pluginNotices,
+        ask: (scenarioId, input) => orchestrationHandlers.openApproval(scenarioId, input),
+      }),
     });
     mcp = await FrameworkMcpServer.start({
       registries,
@@ -1132,6 +1145,18 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   registerCustomRoles(roleDeps, config.roles);
   await workflows?.restoreBundleRoles();
   checkRolesInConfig(roleDeps, config.roles);
+  // Phase 11c, P12 (D5): the bundles of the edition are installed, disabled, at the first start with
+  // that edition (`edition.preinstalled.enable`); the user turns them on.
+  if (assembledConfig !== undefined) {
+    await preinstallEdition({
+      load: assembledConfig.editionLoad,
+      mode: config.edition.preinstalled.enable,
+      dataDir: paths.dataDir,
+      installer: workflows?.bundles,
+      events: store.events,
+      logger,
+    });
+  }
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a
   // binding names them, and nothing runs before the Producer binds one. P10b: the built-in `play`
   // goes in too when it is absent (it only becomes active when the workflow has no active version).

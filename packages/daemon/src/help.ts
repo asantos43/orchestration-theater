@@ -180,7 +180,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     name: 'plugin',
     group: 'work',
     actions: ['install', 'list', 'update', 'remove', 'enable', 'disable', 'secret set'],
-    options: ['project', 'yes', 'json'],
+    options: ['project', 'target', 'yes', 'json'],
     notes: true,
   },
   { name: 'trajectory', group: 'work', actions: ['export'], options: ['unit', 'content', 'out'] },
@@ -337,8 +337,14 @@ export function renderMainHelp(
   t: TFunction,
   options: Readonly<Record<string, HelpOptionSpec>>,
   width: number,
+  /** The name of the edition in use (P12), shown before what OTheater is. */
+  edition?: string,
 ): string {
-  const lines: string[] = [...wrap(t('help.about'), width), ''];
+  const lines: string[] = [
+    ...(edition === undefined ? [] : [...wrap(t('help.edition', { name: edition }), width), '']),
+    ...wrap(t('help.about'), width),
+    '',
+  ];
   lines.push(t('help.section.usage'), ...table([[t('help.mainUsage'), '']], width), '');
   const names = Math.max(...HELP_COMMANDS.map((command) => command.name.length));
   for (const group of HELP_GROUPS) {

@@ -24,6 +24,8 @@ export interface FixturePluginOptions {
   readonly events?: readonly string[];
   /** The secrets the manifest declares (P7). */
   readonly secrets?: readonly string[];
+  /** The names of the targets the manifest declares (P7 of the Phase 11c). */
+  readonly targets?: readonly string[];
 }
 
 /**
@@ -61,6 +63,9 @@ export function fixtureManifest(options: FixturePluginOptions = {}): PluginManif
     ],
     ...(options.events === undefined ? {} : { events: [...options.events] }),
     ...(options.secrets === undefined ? {} : { secrets: [...options.secrets] }),
+    ...(options.targets === undefined
+      ? {}
+      : { targets: options.targets.map((name) => ({ name })) }),
   });
   if (!result.ok) {
     throw new Error(`the manifest of the fixture is invalid: ${JSON.stringify(result.problems)}`);
