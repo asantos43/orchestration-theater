@@ -128,7 +128,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | feito (#456) |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
-| P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | feito (PR a abrir) |
+| P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | feito (#460) |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (#457) |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | a fazer |
