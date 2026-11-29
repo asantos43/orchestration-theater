@@ -6,7 +6,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Backend, TuiTest as TuiTestClass } from '@microsoft/tui-test';
-import { FAKE_AGENT_CLI, NO_LAUNCHER } from './chat/fake-agent.test-support.js';
+import {
+  FakeClientAdapter,
+  FakeClock,
+  FakeCodeHost,
+  FakeLoginFlow,
+  InMemorySecretVault,
+} from '@otheater/core/testing';
+import {
+  FAKE_AGENT_CLI,
+  NO_LAUNCHER,
+  startChatDaemon,
+  type ChatDaemon,
+} from './chat/fake-agent.test-support.js';
 
 /**
  * The compiled TUI in a real pseudo-terminal whose screen is emulated (N320, P17 of Phase 11b): the
@@ -112,6 +124,48 @@ export const SAFE_UI = {
 /** The same, as the lines of a `config.yaml` (for the daemon of `ot-tui`, after `persistConfig`). */
 export const SAFE_UI_YAML =
   'ui:\n  setup:\n    open: never\n  login:\n    browser: "off"\n  security:\n    banner: "off"\n';
+
+/** The address the fake sign-in shows; `.invalid`, and the browser is off ({@link SAFE_UI_YAML}). */
+export const LOGIN_URL = 'https://login.example.invalid/device?code=ABCD-1234';
+
+/**
+ * The daemon the TUI of a real terminal connects to: the fake agent in every role, a fake clock,
+ * code host and vault, one scenario, and a profile `fake/plan` for the sign-in. `ot tui` reads its
+ * `ui` from the `config.yaml` it writes ({@link SAFE_UI_YAML}: no assistant and no browser). The
+ * caller owns `dispose()`.
+ */
+export function startTerminalDaemon(): Promise<ChatDaemon> {
+  return startChatDaemon(
+    {
+      codeHost: new FakeCodeHost(),
+      clock: new FakeClock(),
+      vault: new InMemorySecretVault(),
+      client: (launcher, command, env) =>
+        new FakeClientAdapter({
+          launcher,
+          baseEnv: {},
+          env,
+          adapterVersion: '1.0.0',
+          command,
+          login: () => new FakeLoginFlow({ mode: 'browser', url: LOGIN_URL }),
+        }),
+    },
+    {
+      extra: SAFE_UI_YAML,
+      persistConfig: true,
+      prepare: async (daemon) => {
+        await daemon.store.profiles.create({
+          client: 'fake',
+          name: 'plan',
+          kind: 'token_plan',
+          provider: 'fake',
+          dir: '/profiles/fake/plan',
+          secretRef: null,
+        });
+      },
+    },
+  );
+}
 
 export interface TuiTerminal {
   readonly term: TuiTestClass;

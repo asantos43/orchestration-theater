@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // ot-ci: no-cross (the job `tui-terminal` runs it on the three systems)
-import {
-  FakeClientAdapter,
-  FakeClock,
-  FakeCodeHost,
-  FakeLoginFlow,
-  InMemorySecretVault,
-} from '@otheater/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { startChatDaemon, waitUntil, type ChatDaemon } from './chat/fake-agent.test-support.js';
+import { waitUntil, type ChatDaemon } from './chat/fake-agent.test-support.js';
 import {
+  LOGIN_URL,
   REQUIRE_PTY,
-  SAFE_UI_YAML,
+  startTerminalDaemon,
   terminalBackendsOf,
   terminalUnavailable,
   withTui,
@@ -31,8 +25,6 @@ import { SIGNAL_EXIT_CODES } from './terminal.js';
  */
 
 const TEST_TIMEOUT = 120_000;
-/** The address the fake sign-in shows; `.invalid`, and the browser is off ({@link SAFE_UI_YAML}). */
-const LOGIN_URL = 'https://login.example.invalid/device?code=ABCD-1234';
 
 /** The colours of the `otheater` theme (the mockup), as the terminal draws them. */
 const OTHEATER = {
@@ -96,37 +88,7 @@ describe.each(backends)('the TUI in a real terminal (%s)', (backend) => {
   let chat: ChatDaemon | undefined;
 
   beforeEach(async () => {
-    chat = await startChatDaemon(
-      {
-        codeHost: new FakeCodeHost(),
-        clock: new FakeClock(),
-        vault: new InMemorySecretVault(),
-        client: (launcher, command, env) =>
-          new FakeClientAdapter({
-            launcher,
-            baseEnv: {},
-            env,
-            adapterVersion: '1.0.0',
-            command,
-            login: () => new FakeLoginFlow({ mode: 'browser', url: LOGIN_URL }),
-          }),
-      },
-      {
-        // `ot tui` reads its `ui` from this file: no assistant and no browser there either.
-        extra: SAFE_UI_YAML,
-        persistConfig: true,
-        prepare: async (daemon) => {
-          await daemon.store.profiles.create({
-            client: 'fake',
-            name: 'plan',
-            kind: 'token_plan',
-            provider: 'fake',
-            dir: '/profiles/fake/plan',
-            secretRef: null,
-          });
-        },
-      },
-    );
+    chat = await startTerminalDaemon();
   }, TEST_TIMEOUT);
 
   afterEach(async () => {
