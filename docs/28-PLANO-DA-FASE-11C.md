@@ -120,7 +120,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
 | P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | a fazer |
-| P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | a fazer |
+| P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | feito (PR a abrir) |
 | P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | a fazer |
@@ -269,6 +269,26 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - este passo só troca o contrato e os tipos. O comportamento novo (herança, política, ferramentas) é do P3.
 
 **Aceite:** a suíte inteira passa sem mudança de comportamento com só os 7 papéis; um papel registrado em teste aparece na API, na config e no `allowed` do passo `agent`; um nome repetido ou protegido é recusado.
+
+**Como ficou (P2)** (2026-11-28):
+- **Verificado localmente [V]:** `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados e os quatro arquivos de `docs/reference` regenerados passam. **Não verificado localmente [N]:** os testes novos (`core/src/roles/registry.test.ts`, `daemon/src/role-registry.test.ts`) e a suíte inteira; o agente não roda vitest (ordem do dono). O critério de merge, a suíte inteira verde sem mudança de comportamento, fica para a CI completa do PR [N].
+- **O contrato e o registro** estão em `core/src/roles/`: `contract.ts` (o schema zod do papel, a origem, o `max_effect`, os motivos de recusa e os modos de colisão), `builtin.ts` (os 7 oficiais como entradas `builtin` protegidas), `registry.ts` (a classe `RoleRegistry`) e `active.ts` (o registro ativo do processo). O `OfficialRoleId` continua literal; `RoleId` virou texto, e `ROLE_IDS` ficou como apelido dos 7 oficiais.
+- **A validação pelo registro:** os schemas são montados na carga do módulo, então eles consultam o registro ativo a cada `parse` (`roleIdSchema()` e `executorRoleIdSchema()`, que exclui o `director`). Assim passaram a validar pelo registro: os schemas da API (`api/executors.ts`, `api/setup.ts`), a config (`roles.<papel>` e `short_output_roles`), o `roles` das ferramentas do manifesto de plugin e o `allowed` do passo `agent` (o `validate.ts` e o `compose.ts` passam os papéis do registro). Sem registro ativo (cliente, TUI), vale o que for bem formado: os 7 ids ou `<dono>/<papel>`.
+- **A chave `roles.bundle.on_collision`** (`reject`, padrão, ou `prefix`) está em `daemon/src/role-policy-config.ts`. No modo `prefix`, o nome repetido ganha `_2` a `_99`.
+- **Os eventos** `role.registered` (id, nome pedido, origem, `extends`) e `role.rejected` (id, origem, motivo, mensagem) estão em `protocol/src/role-events.ts` e no catálogo (190 para 192 tipos). O `registerRole` do daemon (`daemon/src/role-registry.ts`) registra o papel, escreve o log e grava o evento pelo `SituationSink`.
+- **A ordem das checagens** do registro: `invalid`, dono, `protected`, prefixo, `unknown_extends`, `collision`.
+- **Sem mudança de comportamento:** a herança, a política por `max_effect` e as ferramentas por papel não foram feitas (P3). As tabelas de presets e de Executores continuam indexadas pelos 7 oficiais.
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **Registro ativo por processo** (`setActiveRoleRegistry`), porque os schemas zod nascem na carga do módulo. `clearActiveRoleRegistry(registro)` só limpa se o registro dado ainda for o ativo, então um segundo daemon no mesmo processo (testes) o substitui sem que o `stop` do primeiro o desfaça.
+- **O dono do papel** (`owner`): `acme` para o bundle `acme`, `user` para os papéis do usuário. O papel nomeado sem barra ganha o prefixo do dono; o nome com barra precisa trazer o prefixo do próprio dono, e `user` não vale para bundle.
+- **`max_effect` sem declaração:** o do contrato, senão o do pai (`extends`), senão `read`.
+- **O `extends` só aceita um dos 7 oficiais** (um papel não estende outro papel de bundle), e o nome do papel segue `^(?:[a-z0-9][a-z0-9_-]*/)?[a-z][a-z0-9_]*$`.
+- **O contrato é `strictObject`:** um campo desconhecido é `invalid`.
+- **O registro é instalado antes do `loadConfig`**, para o `roles.<papel>` de papel não registrado ser recusado como erro de digitação. Efeito: um `roles.<papel de bundle>` no YAML só vale quando o bundle se registra antes da config; essa ordem é do P5.
+- **O modo de colisão vale só na partida**, sem recarga a quente.
+- **`SetupRolePlacementSchema`:** o limite de papéis por posicionamento passou de 7 fixo para o número de papéis do registro; e `SETUP_OFFICIAL_ROLE_IDS` (protocolo) dá à TUI a lista dos 7 sem importar o core.
+- **Até o P3:** os papéis não oficiais em posicionamentos de `setup/plan.ts` são ignorados pelos filtros dos 7; o `handoff` devolve `no_role` para um papel não oficial; e a escolha de papéis da TUI lista só os 7.
 
 ### P3. O comportamento dos papéis novos
 

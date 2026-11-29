@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-import { NotFound, type Clock, type CodeHost, type IssueTracker, type Store } from '@otheater/core';
+import {
+  knownRoleIds,
+  NotFound,
+  type Clock,
+  type CodeHost,
+  type IssueTracker,
+  type Store,
+} from '@otheater/core';
 import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
@@ -135,7 +142,10 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   const { store, clock, logger } = input;
   // `workflows.security.require_approval`, read at every validation: a reload of the configuration
   // changes the rule without a restart. The library, the installer and the runtime share it.
+  // `roles`: the roles of the role registry at that moment, so a role a bundle brings is valid in
+  // the `agent` step (Phase 11c, P2).
   const validateOptions = (): ValidateOptions => ({
+    roles: knownRoleIds(),
     requireApproval: workflowSecuritySettings(input.config()).requireApproval,
   });
   // The runtime does not exist yet when the library is built (the runtime resolves its definitions

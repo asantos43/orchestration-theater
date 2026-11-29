@@ -234,6 +234,7 @@ import {
   PluginServerStoppedPayloadSchema,
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
+import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
 import {
@@ -1246,6 +1247,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'workflow.poll.failed',
     schemaVersion: 1,
     payload: WorkflowPollFailedPayloadSchema,
+  }),
+  // The role registry at run time (docs/28 D3; plan of Phase 11c, P2).
+  defineEventType({
+    type: 'role.registered',
+    schemaVersion: 1,
+    payload: RoleRegisteredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'role.rejected',
+    schemaVersion: 1,
+    payload: RoleRejectedPayloadSchema,
   }),
 ] as const;
 

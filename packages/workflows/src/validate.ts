@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ROLE_IDS } from '@otheater/core';
+import { isKnownRole } from '@otheater/core';
 import type { z } from 'zod';
 import {
   checkCondition,
@@ -239,7 +239,10 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
   };
 
   const registry = stepTypeRegistry(options.stepTypes ?? BUILTIN_STEP_TYPES);
-  const roles = new Set(options.roles ?? ROLE_IDS);
+  // The roles that exist: the ones the caller gives, or the role registry of the process (P2).
+  const givenRoles = options.roles === undefined ? null : new Set(options.roles);
+  const roleExists = (role: string): boolean =>
+    givenRoles === null ? isKnownRole(role) : givenRoles.has(role);
   const conditionLimits = options.conditionLimits ?? DEFAULT_CONDITION_LIMITS;
   const requireApproval = new Set(options.requireApproval ?? PUBLIC_WRITES);
 
@@ -298,9 +301,9 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
       } else {
         resolvedRoles.set(id, spec.role.default);
       }
-    } else if (!roles.has(node.role)) {
+    } else if (!roleExists(node.role)) {
       fail(['nodes', id, 'role'], 'unknown_role', `no role ${node.role}`);
-    } else if (!(spec.role.allowed as readonly string[]).includes(node.role)) {
+    } else if (spec.role.allowed !== 'registered' && !spec.role.allowed.includes(node.role)) {
       fail(
         ['nodes', id, 'role'],
         'role_not_allowed',

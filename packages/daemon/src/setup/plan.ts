@@ -287,7 +287,13 @@ export function buildPlan(input: PlanInput): PlanResult {
   // again) is not written.
   for (const role of [...writtenWhole]) {
     const own = explicit[role];
-    if (own?.join('\n') === (base[role]?.executors ?? []).join('\n')) {
+    if (
+      own?.join('\n') ===
+      (
+        (base as Readonly<Record<string, { executors?: readonly string[] } | undefined>>)[role]
+          ?.executors ?? []
+      ).join('\n')
+    ) {
       writtenWhole.delete(role);
     }
   }

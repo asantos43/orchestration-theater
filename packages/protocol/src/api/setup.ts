@@ -2,7 +2,9 @@
 import {
   PROFILE_KINDS,
   PROFILE_STATES,
-  ROLE_IDS,
+  knownRoleIds,
+  OFFICIAL_ROLE_IDS,
+  roleIdSchema,
   ROLE_PRESET_NAMES,
   SETUP_FLOWS,
   SETUP_RUN_ID_PATTERN,
@@ -146,7 +148,7 @@ export type SetupBudget = z.infer<typeof SetupBudgetSchema>;
 export const SetupNoteSchema = z.strictObject({
   severity: z.enum(['info', 'warning']),
   code: z.string().min(1),
-  role: z.enum(ROLE_IDS).nullable(),
+  role: roleIdSchema().nullable(),
   /**
    * The `<model>-<effort>` of the preset a `no_account` (N324) or `effort_not_accepted` note is
    * about: the screens fold the notes of one family of models into one line. Absent on the other
@@ -165,7 +167,7 @@ export const SetupNoteSchema = z.strictObject({
 export type SetupNote = z.infer<typeof SetupNoteSchema>;
 
 export const SetupRoleListSchema = z.strictObject({
-  role: z.enum(ROLE_IDS),
+  role: roleIdSchema(),
   executors: z.array(z.string().min(1)),
   whenExhausted: z.enum(WHEN_EXHAUSTED_MODES),
 });
@@ -248,6 +250,12 @@ export const SetupExecutorRequestSchema = z.strictObject({
 export type SetupExecutorRequest = z.infer<typeof SetupExecutorRequestSchema>;
 
 /**
+ * The 7 official roles, in the order of the registry: what the pick of roles of the TUI offers
+ * [proposta: the roles of bundles are picked in the configuration until a screen lists them].
+ */
+export const SETUP_OFFICIAL_ROLE_IDS: readonly string[] = OFFICIAL_ROLE_IDS;
+
+/**
  * N333 [proposta]: the roles the Producer gives to one Executor of the run, in the review.
  *
  * - `mode: add` (default, what N333 did): the Executor enters at the END of the list of each role
@@ -267,7 +275,7 @@ export const SetupRolePlacementSchema = z
     executorId: z.string().min(1).max(512).optional(),
     request: z.number().int().min(0).max(31).optional(),
     mode: z.enum(['add', 'exact']).default('add'),
-    roles: z.array(z.enum(ROLE_IDS)).max(ROLE_IDS.length),
+    roles: z.array(roleIdSchema()),
   })
   .superRefine((placement, ctx) => {
     if ((placement.executorId === undefined) === (placement.request === undefined)) {
@@ -275,6 +283,13 @@ export const SetupRolePlacementSchema = z
         code: 'custom',
         path: ['executorId'],
         message: 'name the Executor by exactly one of executorId and request',
+      });
+    }
+    if (placement.roles.length > knownRoleIds().length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['roles'],
+        message: `at most ${String(knownRoleIds().length)} roles (the ones of the role registry)`,
       });
     }
     if (placement.mode === 'add' && placement.roles.length === 0) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { SetupRolePlacementSchema, type SetupRolePlacement } from '@otheater/protocol';
+import { SETUP_OFFICIAL_ROLE_IDS, type SetupRolePlacement } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 
 /**
@@ -14,7 +14,7 @@ import type { TFunction } from 'i18next';
 export type PickRole = SetupRolePlacement['roles'][number];
 
 /** The seven roles, in the order of the registry. */
-export const ROLE_IDS: readonly PickRole[] = SetupRolePlacementSchema.shape.roles.element.options;
+export const ROLE_IDS: readonly PickRole[] = SETUP_OFFICIAL_ROLE_IDS;
 
 /** What the roles are for: an Executor of the plan at the review, or a row of the table. */
 export type RolePickTarget =

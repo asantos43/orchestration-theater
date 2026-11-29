@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-import { NO_RULE, PERMISSION_RULE_ACTIONS, ROLE_IDS } from '@otheater/core';
+import {
+  isKnownRole,
+  NO_RULE,
+  OFFICIAL_ROLE_IDS,
+  PERMISSION_RULE_ACTIONS,
+  ROLE_COLLISION_MODES,
+} from '@otheater/core';
 import { z } from 'zod';
 import { roleExecutorKeys, rolesBlockKeys } from './role-executors-config.js';
 
@@ -257,11 +263,34 @@ export const RoleConfigSchema = z.strictObject({
  * default here: a layer that says nothing leaves the layers below it alone (`resolveRoleExecutors`
  * applies the defaults).
  */
-export const RolesConfigSchema = z.strictObject({
-  ...(Object.fromEntries(ROLE_IDS.map((role) => [role, RoleConfigSchema.optional()])) as Record<
-    (typeof ROLE_IDS)[number],
-    z.ZodOptional<typeof RoleConfigSchema>
-  >),
+const rolesShape = {
+  ...(Object.fromEntries(
+    OFFICIAL_ROLE_IDS.map((role) => [role, RoleConfigSchema.optional()]),
+  ) as Record<(typeof OFFICIAL_ROLE_IDS)[number], z.ZodOptional<typeof RoleConfigSchema>>),
   ...rolesBlockKeys,
-});
+  /** `roles.bundle.on_collision` (Phase 11c, P2): what a role name that is already taken does. */
+  bundle: z
+    .strictObject({
+      on_collision: z.enum(ROLE_COLLISION_MODES).default('reject'),
+    })
+    .optional(),
+};
+
+export const RolesConfigSchema = z
+  .object(rolesShape)
+  // The roles that bundles and the user bring (`acme/legal`, `user/notes`) are keys too, and the
+  // loaded role registry says which ones exist: a name it does not have is refused like a typo.
+  .catchall(RoleConfigSchema)
+  .superRefine((roles, ctx) => {
+    for (const key of Object.keys(roles)) {
+      if (key in rolesShape) continue;
+      if (!isKnownRole(key)) {
+        ctx.addIssue({
+          code: 'unrecognized_keys',
+          keys: [key],
+          message: `Unrecognized key: "${key}" (not a role of the role registry)`,
+        });
+      }
+    }
+  });
 export type RolesConfig = z.output<typeof RolesConfigSchema>;

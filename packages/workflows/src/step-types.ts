@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { DELIVERY_MODES, ROLE_IDS, type RoleId } from '@otheater/core';
+import { DELIVERY_MODES, type RoleId } from '@otheater/core';
 import { z } from 'zod';
 import { DURATION_PATTERN } from './definition.js';
 import { FieldTypeSchema, FIELD_NAME_PATTERN, NO_OUTPUT, type FieldType } from './field-types.js';
@@ -31,8 +31,11 @@ export type StepEffect = (typeof STEP_EFFECTS)[number];
 export interface StepRoleSpec {
   /** The role when the node names none; absent when `required`. */
   readonly default?: RoleId;
-  /** The roles a node may name. */
-  readonly allowed: readonly RoleId[];
+  /**
+   * The roles a node may name: a list, or `'registered'` for every role of the role registry (the
+   * `agent` step; Phase 11c, P2), which the validation checks against the roles it was given.
+   */
+  readonly allowed: readonly RoleId[] | 'registered';
   /** The node must name its role (the `agent` step has no default). */
   readonly required?: boolean;
 }
@@ -472,7 +475,7 @@ export const AGENT_STEP_TYPES: readonly StepTypeSpec[] = [
         ...((params.output ?? {}) as Readonly<Record<string, FieldType>>),
       },
     }),
-    role: { required: true, allowed: ROLE_IDS },
+    role: { required: true, allowed: 'registered' },
     effects: ['agent'],
     // A run in the middle of an agent session is not a safe point (the session is not resumed).
     safePoint: false,

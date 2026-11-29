@@ -483,7 +483,7 @@ export class ExecutorService {
     const placements: PlacementReport[] = [];
     for (const [role, where] of wanted) {
       const requires: RoleRequires = {
-        ...DEFAULT_ROLE_REQUIRES[role],
+        ...(DEFAULT_ROLE_REQUIRES as Readonly<Record<string, RoleRequires | undefined>>)[role],
         ...stripUndefined(config.roles[role]?.requires),
       };
       const short = capabilityCheck === 'off' ? null : shortfallText(requires, info);

@@ -6,6 +6,7 @@ import {
   type ExecutorEntry,
   type Profile,
   type ResolvedRole,
+  type OfficialRoleId,
   type RoleId,
   type RolePolicy,
   type SelectionPorts,
@@ -92,7 +93,7 @@ export interface HandoffPortDeps {
   readonly settings: SelectionSettings;
   /** The resolved list of the role now (`resolveScenarioRoleExecutors`, P13). */
   roleOf(
-    role: RoleId,
+    role: OfficialRoleId,
     request: HandoffRequest,
   ): Promise<Pick<ResolvedRole, 'role' | 'executors' | 'whenExhausted'>>;
   /** Turns the entry the selection chose into the profile, configuration and policy of a session. */
@@ -104,7 +105,8 @@ export interface HandoffPortDeps {
   readonly home?: string | undefined;
 }
 
-function roleIdOf(role: string | undefined): RoleId | undefined {
+/** The official role named, or none: the selector of the lists is of the 7 official roles until P3. */
+function roleIdOf(role: string | undefined): OfficialRoleId | undefined {
   return ROLE_IDS.find((id) => id === role);
 }
 

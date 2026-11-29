@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { InvalidInput } from '../errors.js';
-import type { RoleId } from '../registries/roles.js';
+import type { OfficialRoleId } from '../registries/roles.js';
 import type { WhenExhausted } from './presets.js';
 import type { ProfileFact, ResolvedExecutor, ResolvedRole } from './resolve.js';
 import { effortStrength, strongerModel, type ModelTier } from './strength.js';
@@ -51,7 +51,10 @@ export const CROSS_CHECK_MODES = [
 export type CrossCheckMode = (typeof CROSS_CHECK_MODES)[number];
 
 /** The roles the cross-review applies to: the Reviewer and the Critic judge somebody's work (5.7). */
-export const CROSS_CHECK_ROLES = ['reviewer', 'critic'] as const satisfies readonly RoleId[];
+export const CROSS_CHECK_ROLES = [
+  'reviewer',
+  'critic',
+] as const satisfies readonly OfficialRoleId[];
 
 /**
  * `selection.same_provider_fallback` (N150, decided by the owner on 2026-11-18): when the Reviewer
@@ -411,7 +414,7 @@ export interface SelectionWait {
 }
 
 export interface SelectionResult {
-  readonly role: RoleId;
+  readonly role: OfficialRoleId;
   /** The Executor chosen; null when the role waits. */
   readonly selected: ResolvedExecutor | null;
   /** Set when `selected` is null. */

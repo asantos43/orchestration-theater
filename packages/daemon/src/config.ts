@@ -14,7 +14,7 @@ import {
   parseAllowEntry,
   ProjectCommandSchema,
   PROMPT_ORDER_MODES,
-  ROLE_IDS,
+  roleIdSchema,
   ROTATE_ON_EXHAUSTION_MODES,
   SecretKeySchema,
   SHARED_CANCEL_MODES,
@@ -2825,7 +2825,7 @@ export const DaemonConfigSchema = z
             diff_max_chars: z.int().min(0).default(12_000),
             /** [proposta] Roles of short output; see {@link PACKAGE_SHORT_OUTPUT_MODES}. */
             short_output_roles: z
-              .array(z.enum(ROLE_IDS))
+              .array(roleIdSchema())
               .default(['reviewer', 'scriptwriter', 'critic']),
             /** [proposta] What the handoff does in those roles. */
             short_output: z.enum(PACKAGE_SHORT_OUTPUT_MODES).default('redo'),
