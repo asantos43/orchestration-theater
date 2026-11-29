@@ -126,13 +126,25 @@ async function pluginHashSettingOf(context: CommandContext): Promise<BundlePlugi
 /**
  * One item of a preview: its ref, and for a plugin the start of the hash of its manifest (P16c
  * [proposta]; `ot plugin show` has the whole one), so the Producer sees what the approval records.
+ * A role shows its ceiling (`max_effect`, `read` too) and the role it extends (P17c [proposta]).
  * `mode` is `ui.bundle_plugin_hash` (P16d): `off` leaves the hash out.
  */
 function itemLabel(
   { t }: CommandContext,
-  item: { readonly ref: string; readonly manifestHash?: string | undefined },
+  item: {
+    readonly ref: string;
+    readonly manifestHash?: string | undefined;
+    readonly maxEffect?: string | undefined;
+    readonly extends?: string | null | undefined;
+  },
   mode: BundlePluginHashSetting,
 ): string {
+  if (item.maxEffect !== undefined) {
+    const parent = item.extends ?? undefined;
+    return parent === undefined
+      ? t('bundle.install.itemRoleNew', { ref: item.ref, effect: item.maxEffect })
+      : t('bundle.install.itemRole', { ref: item.ref, effect: item.maxEffect, parent });
+  }
   const hash =
     item.manifestHash === undefined ? undefined : shortManifestHash(item.manifestHash, mode);
   return hash === undefined ? item.ref : t('bundle.install.itemHash', { ref: item.ref, hash });

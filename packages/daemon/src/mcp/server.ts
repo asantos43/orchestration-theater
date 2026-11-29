@@ -684,8 +684,8 @@ export class FrameworkMcpServer implements McpAccess {
   }
 
   /**
-   * One call of a plugin tool: revoked? in the grant of the session? recovery gate? approval of the
-   * Producer? then the process of the plugin. A refusal never reaches the plugin (P6).
+   * One call of a plugin tool: revoked? in the grant of the session? recovery gate? ceiling of the
+   * role? approval of the Producer? then the process of the plugin. A refusal never reaches the plugin (P6).
    */
   async #callPlugin(
     record: GrantRecord,
@@ -711,6 +711,17 @@ export class FrameworkMcpServer implements McpAccess {
       typeof args === 'object' && args !== null && !Array.isArray(args)
         ? (args as Record<string, unknown>)
         : undefined;
+    // The ceiling of the role comes before the approval of the tool (P17c [proposta]): a call above
+    // it never reaches the plugin and never asks the Producer to approve the tool itself. An
+    // official role keeps what it had: its ceiling is the one of its framework tools, and the
+    // manifest decides which plugin tools it sees.
+    if (roleBehaviorOf(input.role)?.origin !== 'builtin') {
+      const above = await this.#aboveCeiling(record, {
+        name: binding.name,
+        effect: binding.tool.effects,
+      });
+      if (above !== undefined) return asResult(above);
+    }
     const approval = approvalOf(binding.tool, this.#permissions());
     if (approval !== 'none') {
       // A task shows `input_required` while the card waits for the Producer.
@@ -861,16 +872,21 @@ export class FrameworkMcpServer implements McpAccess {
    * against their own tools, which always fit). Above it the call is refused with
    * `role.effect_denied`; in the mode `ask_producer` of `roles.bundle.escalation` the Producer is
    * asked first (`role.escalation_requested`, then `role.escalation_answered`) and a yes lets
-   * this one call run.
+   * this one call run. The tool of a plugin goes through here too (P17c), with the name
+   * `<plugin>__<tool>` and the `effects` of its manifest.
    */
-  async #aboveCeiling(record: GrantRecord, tool: ToolDefinition): Promise<ToolReply | undefined> {
+  async #aboveCeiling(
+    record: GrantRecord,
+    tool: Pick<ToolDefinition, 'name' | 'effect'>,
+  ): Promise<ToolReply | undefined> {
     const { input } = record;
     const behavior = roleBehaviorOf(input.role);
     if (behavior === undefined || effectFits(tool.effect, behavior.ceiling)) return undefined;
     const mode = this.#options.roleEscalation?.() ?? DEFAULT_ROLE_ESCALATION_MODE;
     const base = {
       role: input.role,
-      tool: tool.name,
+      // `<plugin>__<tool>` for a plugin tool; the event keeps the first 128 characters.
+      tool: tool.name.slice(0, 128),
       effect: tool.effect,
       ceiling: behavior.ceiling,
       ...(input.correlation.playId === undefined ? {} : { playId: input.correlation.playId }),

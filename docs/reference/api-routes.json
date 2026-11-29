@@ -2392,6 +2392,26 @@
                           "manifestHash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "maxEffect": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "local_write",
+                              "network",
+                              "external_write"
+                            ]
+                          },
+                          "extends": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -2701,6 +2721,26 @@
                           "manifestHash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "maxEffect": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "local_write",
+                              "network",
+                              "external_write"
+                            ]
+                          },
+                          "extends": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [

@@ -114,8 +114,20 @@ describe('the roles section of a bundle (Phase 11c, P3)', () => {
       {
         name: 'roles',
         items: [
-          { ref: 'acme/legal', path: 'roles/legal.yaml', description: 'The role legal.' },
-          { ref: 'acme/scribe', path: 'roles/scribe.yaml', description: 'The role scribe.' },
+          {
+            ref: 'acme/legal',
+            path: 'roles/legal.yaml',
+            description: 'The role legal.',
+            maxEffect: 'read',
+            extends: 'reviewer',
+          },
+          {
+            ref: 'acme/scribe',
+            path: 'roles/scribe.yaml',
+            description: 'The role scribe.',
+            maxEffect: 'local_write',
+            extends: null,
+          },
         ],
       },
     ]);
@@ -138,6 +150,28 @@ describe('the roles section of a bundle (Phase 11c, P3)', () => {
     expect(await w.registry.get('acme')).toMatchObject({
       sections: { roles: ['acme/legal', 'acme/scribe'] },
     });
+  });
+
+  it('puts the ceiling and the extends in every item of the preview, a new role at read too (P17c)', async () => {
+    const w = await world();
+    const folder = await makeBundle([
+      { path: 'roles/doer.yaml', text: roleYaml('doer', ['extends: actor', 'max_effect: read']) },
+      { path: 'roles/plain.yaml', text: roleYaml('plain') },
+    ]);
+    const seen: BundlePreview[] = [];
+    await w.installer.install(folder, {
+      approve: (preview) => {
+        seen.push(preview);
+        return false;
+      },
+    });
+    const items = seen[0]?.sections.find((section) => section.name === 'roles')?.items;
+    expect(items).toMatchObject([
+      { ref: 'acme/doer', maxEffect: 'read', extends: 'actor' },
+      { ref: 'acme/plain', maxEffect: 'read', extends: null },
+    ]);
+    // a ceiling of `read` brings no permission, as before: `permissions.effects` is unchanged
+    expect(seen[0]?.permissions.effects).toEqual([]);
   });
 
   it('refuses a name that is official, with the whole bundle, and registers nothing', async () => {

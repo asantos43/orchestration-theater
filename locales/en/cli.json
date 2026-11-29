@@ -383,6 +383,8 @@
       "bundle": "Bundle {{id}} {{version}}: {{count}} item(s), hash {{hash}}.",
       "section": "  {{name}}: {{list}}",
       "itemHash": "{{ref}} (manifest {{hash}})",
+      "itemRole": "{{ref}} (ceiling {{effect}}, extends {{parent}})",
+      "itemRoleNew": "{{ref}} (ceiling {{effect}}, new role)",
       "permissions": "Permissions: {{list}}",
       "newPermissions": "New permissions: {{list}}",
       "signature": "Signature: {{state}} ({{detail}})",

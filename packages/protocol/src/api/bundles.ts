@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { WORKFLOW_HASH_PATTERN } from '@otheater/core';
+import { TOOL_EFFECT_CLASSES, WORKFLOW_HASH_PATTERN } from '@otheater/core';
 import { z } from 'zod';
 import { BundleOriginSchema, ManifestHashSchema } from '../bundle-events.js';
 import { IdempotencyHeadersSchema } from './page.js';
@@ -58,12 +58,17 @@ export function shortManifestHash(hash: string, mode: BundlePluginHashSetting): 
  * `manifestHash` (Phase 11c, P16c [proposta]) is only in the items of the `plugins` section: the hash
  * of the `plugin.yaml` of the plugin, embedded or cited, that the approval of the bundle records in
  * `plugins.json` (the same one `bundle.plugin.installed` carries after the install).
+ * `maxEffect` and `extends` (P17c [proposta]) are only in the items of the `roles` section: the
+ * ceiling of the role (`max_effect`, `read` too) and the official role it extends (`null` for a new
+ * role), so the Producer sees the ceiling of every new role and not only the ones above `read`.
  */
 const ApiBundleItemSchema = z.strictObject({
   ref: z.string().min(1),
   path: z.string(),
   description: z.string().nullable(),
   manifestHash: ManifestHashSchema.optional(),
+  maxEffect: z.enum(TOOL_EFFECT_CLASSES).optional(),
+  extends: z.string().min(1).nullable().optional(),
 });
 
 /** What the Producer sees before a bundle is installed. */
