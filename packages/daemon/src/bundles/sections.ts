@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { InvalidInput } from '@otheater/core';
+import { InvalidInput, type ToolEffectClass } from '@otheater/core';
 import type { BundleActivateMode, BundlesSettings } from './config.js';
 import type { BundleFileEntry } from './manifest.js';
 import type { BundlePermissions } from './permissions.js';
@@ -35,6 +35,13 @@ export interface BundleItem {
    * approval of the bundle records, the same as `manifestHash` of `bundle.plugin.installed`.
    */
   readonly manifestHash?: string | undefined;
+  /**
+   * The ceiling of a role (the `roles` section only; P17c [proposta]), `read` included: the
+   * `max_effect` the role will have once registered.
+   */
+  readonly maxEffect?: ToolEffectClass | undefined;
+  /** The official role a role extends (the `roles` section only; P17c): `null` for a new role. */
+  readonly extends?: string | null | undefined;
 }
 
 /** What a section saved. `active` is whether the thing is in use (a workflow: its version is the active one). */

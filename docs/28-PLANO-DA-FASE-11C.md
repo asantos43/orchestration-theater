@@ -21,7 +21,7 @@ Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. E
 | D4 | N342 | **A entrega por mudança aplicada é um modo oficial novo**, `applied_change`, em `DELIVERY_MODES`. A entrega chama uma ferramenta de plugin com efeito `external_write` e aprovação do Produtor. Ela grava um recibo (o que mudou e onde) e, se o plugin declarar, a ferramenta que desfaz a mudança. |
 | D5 | N343 | **A edição de distribuição fica só em dados.** Um `edition.yaml` com nome, marca, bundles pré-instalados e padrões de configuração, lido pela CLI, pela TUI e pelo daemon. Os binários, as pastas e o instalador próprios da edição ficam para depois do R1. |
 | D6 | N344 | **A assinatura reaproveita o SSHSIG da 11b** (N314), com o namespace `otheater-bundle`. As chaves `bundles.packages.*` (`signature`, `trusted_keys`, `unsigned`) substituem as `workflows.packages.*`. |
-| D7 | N345 | **As ferramentas de rede seguem o modelo da Fase 9.** Os plugins rodam em processo próprio, com efeitos declarados, aprovação e o teto do papel (`max_effect`). A sandbox do sistema operacional fica **[proposta]** para a Fase 12. |
+| D7 | N345 | **As ferramentas de rede seguem o modelo da Fase 9.** Os plugins rodam em processo próprio, com efeitos declarados, aprovação e o teto do papel (`max_effect`); a chave `roles.plugin_ceiling` diz de quais papéis (P17c, dono, 2026-11-29). A sandbox do sistema operacional fica **[proposta]** para a Fase 12. |
 | D8 | N346 | **O aceite usa um bundle de exemplo que exercita tudo:** um bundle de documentação técnica, `tech-docs`. Ele traz um papel derivado, um papel novo sem `extends`, prompts, documentos, um modelo de cenário, uma predefinição, um workflow e um plugin MCP falso de publicação, com a entrega por mudança aplicada num servidor local. Roda com o `fake-agent`. |
 | D9 | N347 | **O spike do MCP (N336) é o P1, e o resto depende dele.** Ele mede os três clientes pela sessão ACP numa rodada real barata. Se as skills passarem, os prompts de papel do bundle podem ir como skill (P13). Se não passarem, os prompts ficam como texto e vale `mcp.long_calls: block`. A fase não para por causa do resultado. |
 | D10 | N348 | **Os documentos do bundle (N327) entram em Markdown e texto** (`.md` e `.txt`), com a busca `lexical` ou `off`, os limites como chaves e o texto marcado como vindo do bundle. PDF e imagem ficam **[proposta]** para depois. |
@@ -140,7 +140,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P16d | A chave `ui.bundle_plugin_hash`: quanto do hash do plugin a prévia mostra (decisão do dono, 2026-11-29, N352) | P16c | nada | feito (#470) |
 | P17a | Testes que faltam ao aceite (levantamento do dono, 2026-11-29): a instalação completa do `tech-docs`, os papéis do bundle num passo `agent`, a remoção, a edição, a origem na tela de Executores e os documentos | P16 | P16b, P16c | feito (#469) |
 | P17b | Testes que faltam ao aceite, segunda leva (levantamento de 2026-11-29): a prévia do `tech-docs` com os cenários e os papéis, a negação acima do teto com um papel do `tech-docs` e o resultado do `bundle-author` sem assinatura | P16 | P17c | feito (#472) |
-| P17c | O teto dos papéis (decisão do dono, 2026-11-29): o teto e o `extends` em cada item de papel da prévia, e o teto do papel nas ferramentas de plugin (D7) | P3, P6 | P17b | a fazer |
+| P17c | O teto dos papéis (decisão do dono, 2026-11-29): o teto e o `extends` em cada item de papel da prévia, e o teto do papel nas ferramentas de plugin (D7), com a chave `roles.plugin_ceiling` | P3, P6 | P17b | feito (#473) |
 | P17 | Aceite da fase | P1 a P17c | nada | a fazer |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
@@ -938,6 +938,35 @@ O ajudante `copyTechDocs` do daemon aceita edições de texto por caminho public
 **Escolhas que não estavam no plano, todas [proposta]:** o teto do `writer` comparado com o `max_effect` do `actor` no registro, e não com um valor fixo; a TUI rola com PageDown até a seção `scenarios`, para não depender do tamanho da tela; `run_tests` como a ferramenta acima do teto, como no `role-behavior-e2e`; `escalation: deny` só no caso novo; casos novos em vez de estender os existentes.
 
 **Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): as três lacunas viram este passo; o teto e o `extends` em cada item de papel da prévia e o teto do papel nas ferramentas de plugin vão ao P17c; o 2b usa a cópia com `tools: [run_tests]`, sem mudar o exemplo. Os Chaos e os `Dist` do P17 rodam por `workflow_dispatch` na main, um por vez. Registro na N352.
+
+
+### P17c. O teto dos papéis
+
+Passo acrescentado pelo dono em 2026-11-29, a partir de dois achados do P17b: a prévia não mostrava o teto de cada papel (só somava em `permissions.effects` os que passam de `read`), e o teto do papel não valia nas ferramentas de plugin, embora a D7 diga que os plugins seguem o teto (`max_effect`).
+
+**Como ficou (P17c)** (2026-11-29, horário de São Paulo; branch `fase11c/p17c-teto-dos-papeis`). **[V]** é conferido aqui: `tsc -b` do repositório inteiro, eslint e prettier nos arquivos tocados, `pnpm verify:docs` e a CI leve (Agent CI) verde com os testes novos. **[N]** não foi confirmado: nenhum vitest rodou localmente (ordem do dono).
+
+- **A prévia.** Cada item da seção `roles` traz `maxEffect` (o teto resolvido, `read` também) e `extends` (o papel oficial que ele estende, ou `null` num papel novo). Os dois campos são opcionais e só aparecem nessa seção, como o `manifestHash` dos plugins (`packages/protocol/src/api/bundles.ts`; `docs/reference/api-routes.json` regenerado). A CLI mostra `tech-docs/writer (ceiling external_write, extends actor)` ou `tech-docs/diagrammer (ceiling read, new role)`; em pt-BR, `teto ..., estende ...` ou `papel novo`. A TUI põe a mesma marca depois da descrição. `permissions.effects` não mudou.
+- **As ferramentas de plugin.** O `#callPlugin` (`packages/daemon/src/mcp/server.ts`) passa pelo mesmo `#aboveCeiling` das ferramentas do framework, com o nome `<plugin>__<tool>` e os `effects` do manifesto. O teto é conferido depois da lista permitida e do gate, e antes da aprovação do Produtor: uma chamada acima do teto não chega ao plugin e não pede a aprovação da ferramenta. A recusa (`effect_denied` e `role.effect_denied`) e a escalada (`roles.bundle.escalation`) são as de sempre. No evento, o `tool` é cortado em 128 caracteres, o máximo do schema.
+- **A chave `roles.plugin_ceiling`** (dono, 2026-11-29) diz quem esse teto segura:
+  - `bundle` (padrão): só os papéis que não são oficiais (os de bundle e os do usuário). Os oficiais ficam como antes; o teto deles vem das ferramentas do framework, e o manifesto decide quais ferramentas de plugin eles veem (por exemplo, o `author`, com teto `read`, usa uma ferramenta `external_write` que o manifesto lhe dá);
+  - `all`: os oficiais também;
+  - `off`: ninguém, como antes do P17c. A aprovação da própria ferramenta continua valendo.
+
+  A chave é lida a cada chamada e recarrega a quente, como o resto de `roles.*`. Ela não tem padrão no schema; o daemon usa `DEFAULT_ROLE_PLUGIN_CEILING_MODE` quando nenhuma camada diz nada.
+
+| Teste | O que confere | Marca |
+|---|---|---|
+| `packages/daemon/src/bundles/sections/roles.test.ts` | `maxEffect` e `extends` em cada item, com um papel novo `read` e um que estende `actor`; `permissions.effects` igual | [V] |
+| `packages/daemon/src/commands/bundle.test.ts` | a linha do papel na CLI, em en e pt-BR | [V] |
+| `packages/tui/src/bundles/model.test.ts` | a linha do papel na TUI, com `extends`, sem ele e sem `maxEffect` | [V] |
+| `packages/daemon/src/bundles/tech-docs-install.e2e.test.ts` (do P17b) | a prévia do `tech-docs` pela API e pela CLI com o teto e o `extends` dos dois papéis | [V] |
+| `packages/daemon/src/mcp/role-ceiling-plugin-server.test.ts` (novo) | `deny` (só `role.effect_denied`, o Produtor não é perguntado, o plugin não é chamado), `ask_producer` com sim (a pergunta do teto e depois a da ferramenta) e com não, ferramenta `read` sem evento, o `actor` oficial; e os três modos da chave (`all` nega o `author`, `off` deixa passar sem evento) | [V] |
+| `packages/daemon/src/role-registry.test.ts` | os valores aceitos de `roles.plugin_ceiling` | [V] |
+
+**Escolhas que não estavam no plano:** `maxEffect` e `extends` só nos itens de papel, no padrão do `manifestHash`; os textos da CLI e da TUI nos dois idiomas; o teto antes da aprovação da ferramenta; uma ferramenta de plugin acima do teto continua listada para o papel e é recusada na chamada, como as do framework. **Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): a chave `roles.plugin_ceiling` com os modos `bundle` (padrão), `all` e `off`, e a prévia como está. Registro na N352.
+
+**Fora do passo [N]:** o `packages/tui/src/setup/setup-screen.test.tsx` falhou uma vez na CI leve e passou na rodada seguinte sem mudança. Parece instável; a causa não foi investigada.
 
 ### P17. Aceite da fase
 

@@ -175,10 +175,14 @@ describe('ot bundle install, the manifest hash of a plugin (P16c)', () => {
     outcome: { kind: 'ready' as const, confirm: [] },
   };
 
-  async function previewWith(locale: 'en' | 'pt-BR', json = false): Promise<Run> {
+  async function previewWith(
+    locale: 'en' | 'pt-BR',
+    json = false,
+    shown: typeof preview = preview,
+  ): Promise<Run> {
     const out: string[] = [];
     const client = {
-      installBundle: () => Promise.resolve({ status: 'preview', preview, saved: [] }),
+      installBundle: () => Promise.resolve({ status: 'preview', preview: shown, saved: [] }),
     } as unknown as ApiClient;
     const code = await runBundleCommand(
       {
@@ -229,6 +233,41 @@ describe('ot bundle install, the manifest hash of a plugin (P16c)', () => {
     const broken = await previewWith('en');
     expect(broken.out).toContain(
       `  plugins: notes@1.0.0 (manifest ${HASH.slice(0, 12)}), other@2.0.0`,
+    );
+  });
+
+  it('shows the ceiling and the extends of each role of the preview, in both languages (P17c)', async () => {
+    const withRoles = {
+      ...preview,
+      sections: [
+        {
+          name: 'roles',
+          items: [
+            {
+              ref: 'tools/doer',
+              path: 'roles/doer.yaml',
+              description: null,
+              maxEffect: 'read',
+              extends: 'actor',
+            },
+            {
+              ref: 'tools/plain',
+              path: 'roles/plain.yaml',
+              description: null,
+              maxEffect: 'read',
+              extends: null,
+            },
+          ],
+        },
+      ],
+    } as unknown as typeof preview;
+    const en = await previewWith('en', false, withRoles);
+    expect(en.out).toContain(
+      '  roles: tools/doer (ceiling read, extends actor), tools/plain (ceiling read, new role)',
+    );
+    const pt = await previewWith('pt-BR', false, withRoles);
+    expect(pt.out).toContain(
+      '  roles: tools/doer (teto read, estende actor), tools/plain (teto read, papel novo)',
     );
   });
 

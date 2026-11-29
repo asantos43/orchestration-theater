@@ -286,6 +286,8 @@ export function createRolesSection(deps: RolesSectionDeps): BundleSection {
         ref: roleRef(context.bundleId, local),
         path,
         description: role.summary,
+        maxEffect: role.max_effect,
+        extends: role.extends,
       }));
 
       const commit: PreparedSection['commit'] = async (commitContext) => {

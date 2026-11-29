@@ -245,7 +245,18 @@ export function previewRows(
           : shortManifestHash(item.manifestHash, hashMode);
       const hash =
         shown === undefined ? '' : `  ${tr('bundles.preview.manifestHash', { hash: shown })}`;
-      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${description}` });
+      const role =
+        item.maxEffect === undefined
+          ? ''
+          : `  ${
+              item.extends === null || item.extends === undefined
+                ? tr('bundles.preview.roleNew', { effect: item.maxEffect })
+                : tr('bundles.preview.role', {
+                    effect: item.maxEffect,
+                    parent: safeText(item.extends),
+                  })
+            }`;
+      rows.push({ tone: 'dim', text: `  ${safeText(item.ref)}${hash}${description}${role}` });
     }
     if (section.items.length > ITEMS_SHOWN) {
       rows.push({

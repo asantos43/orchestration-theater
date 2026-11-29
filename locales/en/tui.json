@@ -1848,6 +1848,8 @@
       "section": "Section {{name}}: {{n}} item(s)",
       "more": "  ... and {{n}} more",
       "manifestHash": "manifest {{hash}}",
+      "role": "ceiling {{effect}}, extends {{parent}}",
+      "roleNew": "ceiling {{effect}}, new role",
       "permissions": "What it may do:",
       "newPermissions": "New permissions, not approved before: {{list}}",
       "refused": "Refused ({{reason}}): {{detail}}"

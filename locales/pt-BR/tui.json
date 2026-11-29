@@ -1848,6 +1848,8 @@
       "section": "Seção {{name}}: {{n}} item(ns)",
       "more": "  ... e mais {{n}}",
       "manifestHash": "manifesto {{hash}}",
+      "role": "teto {{effect}}, estende {{parent}}",
+      "roleNew": "teto {{effect}}, papel novo",
       "permissions": "O que ele pode fazer:",
       "newPermissions": "Permissões novas, não aprovadas antes: {{list}}",
       "refused": "Recusado ({{reason}}): {{detail}}"

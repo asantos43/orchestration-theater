@@ -259,7 +259,13 @@ describeWithLauncher('the tech-docs bundle installed whole (P17a of Phase 11c)',
         expect(preview.json.status).toBe('preview');
         const sections = preview.json.preview.sections as {
           name: string;
-          items: { ref: string; path: string; description: string | null }[];
+          items: {
+            ref: string;
+            path: string;
+            description: string | null;
+            maxEffect?: string;
+            extends?: string | null;
+          }[];
         }[];
         const itemsOf = (name: string) => sections.find((section) => section.name === name)?.items;
 
@@ -271,17 +277,26 @@ describeWithLauncher('the tech-docs bundle installed whole (P17a of Phase 11c)',
             description: expect.stringContaining('publishes it to the documentation server'),
           },
         ]);
-        // The roles: both, qualified, in the order of the manifest, each with its summary.
+        // The roles: both, qualified, in the order of the manifest, each with its summary, its
+        // ceiling and the official role it extends (P17c): the writer inherits the one of the Actor,
+        // the diagrammer is a new role that reads.
+        const actorCeiling = harness.daemon.roleRegistry.get('actor')?.max_effect;
+        expect(actorCeiling).toBeDefined();
+        expect(actorCeiling).not.toBe('read');
         expect(itemsOf('roles')).toEqual([
           {
             ref: 'tech-docs/writer',
             path: 'roles/writer.yaml',
             description: expect.stringContaining('documentation of a module'),
+            maxEffect: actorCeiling,
+            extends: 'actor',
           },
           {
             ref: 'tech-docs/diagrammer',
             path: 'roles/diagrammer.yaml',
             description: expect.stringContaining('diagrams'),
+            maxEffect: 'read',
+            extends: null,
           },
         ]);
 
@@ -289,9 +304,6 @@ describeWithLauncher('the tech-docs bundle installed whole (P17a of Phase 11c)',
         // one of the Actor, so the preview lists that effect; the diagrammer reads, which is not
         // listed (only what goes above `read` is). The preview adds up the effects of the roles; it
         // has no row for each role.
-        const actorCeiling = harness.daemon.roleRegistry.get('actor')?.max_effect;
-        expect(actorCeiling).toBeDefined();
-        expect(actorCeiling).not.toBe('read');
         const roleEffects = (preview.json.preview.permissions.effects as string[]).filter(
           (effect) => effect.startsWith('role_'),
         );
@@ -325,10 +337,13 @@ describeWithLauncher('the tech-docs bundle installed whole (P17a of Phase 11c)',
         expect(code, err.join('\n')).toBe(EXIT_OK);
         const lines = out;
 
-        expect(lines).toContain('  roles: tech-docs/writer, tech-docs/diagrammer');
-        expect(lines).toContain('  scenarios: template:document-module');
-        // The ceiling of the writer (the one of the Actor) is in the permissions line.
+        // The ceiling of the writer (the one of the Actor) is in its line (P17c) and in the
+        // permissions line.
         const actorCeiling = String(harness.daemon.roleRegistry.get('actor')?.max_effect);
+        expect(lines).toContain(
+          `  roles: tech-docs/writer (ceiling ${actorCeiling}, extends actor), tech-docs/diagrammer (ceiling read, new role)`,
+        );
+        expect(lines).toContain('  scenarios: template:document-module');
         const permissions = lines.find((line) => line.startsWith('Permissions: ')) ?? '';
         expect(permissions.slice('Permissions: '.length).split(', ')).toContain(
           `role_${actorCeiling}`,

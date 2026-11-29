@@ -239,6 +239,39 @@ describe('previewRows', () => {
     expect(texts).toContain('  plain@1.0.0');
   });
 
+  it('shows the ceiling and the extends of a role, a new one at read too (P17c)', () => {
+    const texts = previewRows(
+      preview({
+        sections: [
+          {
+            name: 'roles',
+            items: [
+              {
+                ref: 'acme/doer',
+                path: 'roles/doer.yaml',
+                description: 'Doer',
+                maxEffect: 'read',
+                extends: 'actor',
+              },
+              {
+                ref: 'acme/plain',
+                path: 'roles/plain.yaml',
+                description: null,
+                maxEffect: 'read',
+                extends: null,
+              },
+              { ref: 'acme/old', path: 'roles/old.yaml', description: null },
+            ],
+          },
+        ],
+      }),
+      t,
+    ).map((row) => row.text);
+    expect(texts).toContain('  acme/doer  Doer  bundles.preview.role effect=read parent=actor');
+    expect(texts).toContain('  acme/plain  bundles.preview.roleNew effect=read');
+    expect(texts).toContain('  acme/old');
+  });
+
   it('shows the whole hash with full, a number of characters with a number, and no hash with off (P16d)', () => {
     const hash = 'ab12cd34ef56'.repeat(5) + 'abcd';
     const withHash = preview({
