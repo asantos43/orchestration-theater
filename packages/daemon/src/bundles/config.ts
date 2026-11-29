@@ -45,6 +45,17 @@ import {
  * `bundles.sections.prompts` [proposta] is the block of the `prompts` section (Phase 11c, P4):
  * `max_prompts` is how many prompts one bundle may bring (default 50) and `max_prompt_bytes` the
  * size of each one (default `64KB`).
+ * `bundles.docs` is the block of the documents of a bundle (Phase 11c, P10, N327 and D10):
+ * - `access`: `declared_roles` (default) lets a role read a document that names it in `roles`,
+ *   `all_roles` lets every role that has the tools read every document, `off` takes the tools away.
+ * - `search`: `lexical` (default) answers `bundle_docs_search` from an in-memory index, `off` does
+ *   not offer the tool.
+ * - `max_read_chars` (default 20000): the characters one `bundle_docs_read` returns.
+ * - `max_results` (default 10): the documents one list or search returns.
+ * - `max_file_bytes` (default `1MB`): the size of one document; a bundle with a larger one is refused.
+ * - `untrusted_text`: `mark_and_truncate` (default) marks the text as coming from the bundle and
+ *   cuts it at `max_read_chars`; `mark` only marks it (the document comes whole).
+ * `bundles.sections.docs.max_docs` [proposta] is how many documents one bundle may bring (default 200).
  */
 export const BUNDLE_SOURCES = ['file', 'git'] as const;
 export type BundleSource = (typeof BUNDLE_SOURCES)[number];
@@ -63,6 +74,18 @@ export type BundlePluginReferencesMode = (typeof BUNDLE_PLUGIN_REFERENCES_MODES)
 
 export const BUNDLE_PLUGIN_ENABLE_MODES = ['ask', 'on_install'] as const;
 export type BundlePluginEnableMode = (typeof BUNDLE_PLUGIN_ENABLE_MODES)[number];
+
+/** `bundles.docs.access` (P10): who may read the documents of a bundle. */
+export const BUNDLE_DOCS_ACCESS_MODES = ['declared_roles', 'all_roles', 'off'] as const;
+export type BundleDocsAccessMode = (typeof BUNDLE_DOCS_ACCESS_MODES)[number];
+
+/** `bundles.docs.search` (P10). */
+export const BUNDLE_DOCS_SEARCH_MODES = ['lexical', 'off'] as const;
+export type BundleDocsSearchMode = (typeof BUNDLE_DOCS_SEARCH_MODES)[number];
+
+/** `bundles.docs.untrusted_text` (P10): how the text of a document reaches the Executor. */
+export const BUNDLE_DOCS_UNTRUSTED_MODES = ['mark', 'mark_and_truncate'] as const;
+export type BundleDocsUntrustedMode = (typeof BUNDLE_DOCS_UNTRUSTED_MODES)[number];
 
 /** The value of `bundles.packages.ssh_keygen` that looks for `ssh-keygen` in `PATH`. */
 export const BUNDLE_SSH_KEYGEN_AUTO = 'auto';
@@ -102,6 +125,34 @@ export const DEFAULT_BUNDLE_PROMPTS_SETTINGS: BundlePromptsSettings = {
   max_prompt_bytes: 64 * 1024,
 };
 
+/** `bundles.docs` as the documents read it (`max_file_bytes` in bytes). */
+export interface BundleDocsSettings {
+  readonly access: BundleDocsAccessMode;
+  readonly search: BundleDocsSearchMode;
+  readonly max_read_chars: number;
+  readonly max_results: number;
+  readonly max_file_bytes: number;
+  readonly untrusted_text: BundleDocsUntrustedMode;
+}
+
+/** The defaults of `bundles.docs`. */
+export const DEFAULT_BUNDLE_DOCS_SETTINGS: BundleDocsSettings = {
+  access: 'declared_roles',
+  search: 'lexical',
+  max_read_chars: 20_000,
+  max_results: 10,
+  max_file_bytes: 1024 * 1024,
+  untrusted_text: 'mark_and_truncate',
+};
+
+/** `bundles.sections.docs`: how many documents one bundle may bring. */
+export interface BundleDocsSectionSettings {
+  readonly max_docs: number;
+}
+
+/** The default of `bundles.sections.docs`. */
+export const DEFAULT_BUNDLE_DOCS_SECTION_SETTINGS: BundleDocsSectionSettings = { max_docs: 200 };
+
 /** `bundles` as the installer reads it. */
 export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
@@ -113,6 +164,8 @@ export interface BundlesSettings {
     readonly scenarios: { readonly max_templates: number; readonly max_profiles: number };
     /** Optional so that a caller that does not use the `prompts` section need not give it. */
     readonly prompts?: BundlePromptsSettings | undefined;
+    /** Optional so that a caller that does not use the `docs` section need not give it. */
+    readonly docs?: BundleDocsSectionSettings | undefined;
   };
   readonly plugins: {
     readonly references: BundlePluginReferencesMode;
@@ -120,6 +173,8 @@ export interface BundlesSettings {
   };
   /** `bundles.presets` (Phase 11c, P11). */
   readonly presets?: BundlePresetsSettings | undefined;
+  /** `bundles.docs` (Phase 11c, P10). */
+  readonly docs?: BundleDocsSettings | undefined;
 }
 
 /** `bundles.presets`: what happens to the presets of an enabled bundle (see `config-layers-keys.ts`). */
@@ -151,7 +206,9 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     presets: { max_presets: DEFAULT_MAX_PRESETS },
     prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS,
     scenarios: { max_templates: 50, max_profiles: 20 },
+    docs: DEFAULT_BUNDLE_DOCS_SECTION_SETTINGS,
   },
+  docs: DEFAULT_BUNDLE_DOCS_SETTINGS,
   presets: { apply: 'ask', approved: [], deny: [...DEFAULT_PRESET_DENY] },
   plugins: { references: 'pinned', enable: 'ask' },
 };
