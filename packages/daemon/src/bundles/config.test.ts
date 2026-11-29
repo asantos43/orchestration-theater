@@ -29,6 +29,9 @@ describe('bundles', () => {
         '  sections:',
         '    workflows:',
         '      max_workflows: 3',
+        '  plugins:',
+        '    references: off',
+        '    enable: on_install',
         '',
       ].join('\n'),
     );
@@ -46,7 +49,12 @@ describe('bundles', () => {
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
       presets: DEFAULT_BUNDLES_SETTINGS.presets,
-      sections: { presets: { max_presets: 20 }, workflows: { max_workflows: 3 } },
+      sections: {
+        presets: { max_presets: 20 },
+        workflows: { max_workflows: 3 },
+        prompts: { max_prompts: 50, max_prompt_bytes: 64 * 1024 },
+      },
+      plugins: { references: 'off', enable: 'on_install' },
     });
   });
 

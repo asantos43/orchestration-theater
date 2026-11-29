@@ -74,6 +74,7 @@ async function world(
           max_workflows: maxWorkflows ?? DEFAULT_BUNDLES_SETTINGS.sections.workflows.max_workflows,
         },
       },
+      plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
     }),
     stagingDir: paths.staging,
     events: store.events,

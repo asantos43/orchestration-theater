@@ -3,6 +3,7 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   assemblePrefix,
+  rolePromptOf,
   type AttachmentRecord,
   type ClientAdapter,
   confinePath,
@@ -319,7 +320,7 @@ export class ConsultService {
     const baseSha = repos[0] === undefined ? await vcs.headOf(folder) : undefined;
     const prefix = assemblePrefix({
       role: CONSULTANT_ROLE,
-      rolePrompt: await prompts.get(CONSULTANT_ROLE),
+      ...(await rolePromptOf(prompts, CONSULTANT_ROLE)),
       tools: registries.tools.list(),
     });
     const attachmentLine = records.map((record) => record.id).join(',');

@@ -150,10 +150,14 @@ export function parseBundleManifest(text: string): ParsedBundleManifest {
   return { header: result.data, sections };
 }
 
-/** One section of a manifest to write: the name and the files it lists. */
+/**
+ * One section of a manifest to write: the name, the files it lists and, for a section that can cite
+ * what it does not carry (the `plugins` one), the refs it cites.
+ */
 export interface BundleSectionToWrite {
   readonly name: string;
   readonly files: readonly { readonly path: string; readonly bytes: Uint8Array }[];
+  readonly refs?: readonly string[] | undefined;
 }
 
 /**
@@ -185,6 +189,7 @@ export function buildBundleManifest(input: {
         `    sha256: ${JSON.stringify(sha256Hex(file.bytes))}`,
       );
     }
+    for (const ref of section.refs ?? []) lines.push(`  - ref: ${JSON.stringify(ref)}`);
   }
   return `${lines.join('\n')}\n`;
 }

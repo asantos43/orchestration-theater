@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   assemblePrefix,
+  rolePromptOf,
   type EventEnvelope,
   type JsonObject,
   type JsonValue,
@@ -174,7 +175,7 @@ export function createAgentRunPort(deps: AgentPortDeps): AgentRunPort {
     const repos = await store.scenarioRepos.list(request.scenarioId);
     const prefix = assemblePrefix({
       role: request.role,
-      rolePrompt: await prompts.get(request.role),
+      ...(await rolePromptOf(prompts, request.role)),
       tools: registries.tools.list(),
     });
     const demandId = `wf-${randomUUID().slice(0, 6)}`;

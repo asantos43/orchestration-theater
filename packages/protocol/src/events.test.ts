@@ -215,6 +215,8 @@ describe('daemon event registry', () => {
       'bundle.removed',
       'bundle.rejected',
       'bundle.signature_failed',
+      'bundle.plugin.installed',
+      'bundle.plugin.hash_changed',
       'workflow.trigger.fired',
       'workflow.trigger.skipped',
       'workflow.poll.failed',
@@ -224,6 +226,8 @@ describe('daemon event registry', () => {
       'config.layer.shadowed',
       'config.layer.rejected',
       'config.layer.remount_failed',
+      'prompt.layer_applied',
+      'prompt.fallback',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

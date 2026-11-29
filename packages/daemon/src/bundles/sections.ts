@@ -11,9 +11,9 @@ import type { BundlePermissions } from './permissions.js';
  * the name of a section, how to read what the manifest says about it, what installing it would do
  * and what it asks for (the preview), how to install it, and how to remove, enable and disable it.
  *
- * Only `workflows` (`sections/workflows.ts`) exists in this step. The next steps add theirs by
- * registering it in `BundleSectionRegistry` where the daemon is composed (`workflows/compose.ts`):
- * `plugins` (P6), `scenarios` (P8), `docs` (P10), `presets` (P11), `roles` (P2 and P3) and
+ * `workflows` (`sections/workflows.ts`) and `plugins` (`sections/plugins.ts`, P6) exist so far. The
+ * next steps add theirs by registering it in `BundleSectionRegistry` where the daemon is composed
+ * (`workflows/compose.ts`): `scenarios` (P8), `docs` (P10), `presets` (P11), `roles` (P2 and P3) and
  * `prompts` (P4). A section the registry does not have refuses the bundle, with the path of the
  * key (`bundle.yaml: roles`): no bundle half-installs a section it does not understand.
  */
@@ -47,6 +47,12 @@ export interface PrepareContext {
    */
   readonly version?: string | undefined;
   readonly settings: BundlesSettings;
+  /**
+   * What `bundle.yaml` says under the key of the section, as `files` received it (P6 [proposta]).
+   * A section whose manifest has more than a list of files (the plugins it cites, not embeds) reads
+   * the rest from here; the files are in `files`.
+   */
+  readonly value: unknown;
 }
 
 export interface CommitContext {
@@ -60,6 +66,12 @@ export interface CommittedSection {
    * fails, so the install is all or nothing. It does its best and does not throw.
    */
   undo(): Promise<void>;
+  /**
+   * Called once the whole install is recorded (the registry of bundles has the entry): what a
+   * section does only when nothing can fail any more, such as its events (P6 [proposta]). It does
+   * not throw: a failure is logged.
+   */
+  finish?(): Promise<void>;
 }
 
 /** A section read and checked, ready to be shown and then installed. Nothing was saved yet. */
@@ -68,6 +80,12 @@ export interface PreparedSection {
   readonly permissions: BundlePermissions;
   /** Saves it. It is atomic by itself: when it throws, it already undid what it saved. */
   commit(context: CommitContext): Promise<CommittedSection>;
+  /**
+   * Lets go of what `prepare` held without committing (a folder fetched to staging, P6 [proposta]).
+   * Called when the install ends before the commit (a preview, a refusal, no approval, a failure)
+   * and after a commit. It may be called more than once and does not throw.
+   */
+  discard?(): Promise<void>;
   /** What is saved now for these items (used when the same bundle is installed again and nothing changes). */
   states(): Promise<readonly SavedItem[]>;
 }

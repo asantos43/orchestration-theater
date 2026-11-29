@@ -4,6 +4,7 @@ import {
   NotFound,
   type Clock,
   type CodeHost,
+  type EventLog,
   type IssueTracker,
   type Store,
 } from '@otheater/core';
@@ -13,10 +14,13 @@ import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
+import type { PluginInstaller } from '../plugins/install.js';
+import type { PluginRegistry } from '../plugins/registry.js';
 import {
   situationSubject,
   situationText,
   writeSituation,
+  type SituationErrorLog,
   type SituationSink,
 } from '../situations.js';
 import { PluginEffectRegistry } from '../workspace/plugin-effects.js';
@@ -25,11 +29,15 @@ import {
   BundleRegistry,
   BundleSectionRegistry,
   bundlePaths,
+  createPluginsSection,
   createPresetsSection,
+  createPromptsSection,
   createWorkflowsSection,
   PresetStore,
   presetStorePath,
+  type BundleSection,
   type BundlesSettings,
+  type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
@@ -121,6 +129,20 @@ export interface ComposeWorkflowsInput {
          * the daemon assembles the layers of the configuration again (P11 of Phase 11c).
          */
         readonly onPresetsChange?: (() => Promise<void> | void) | undefined;
+        /**
+         * What the `plugins` section of a bundle needs (P6): the registry and the installer of
+         * plugins and the projects (scenarios) a plugin may be turned on in. Absent: bundles have no
+         * `plugins` section.
+         */
+        readonly plugins?:
+          | {
+              readonly registry: Pick<PluginRegistry, 'get' | 'enable' | 'disable'>;
+              readonly installer: Pick<PluginInstaller, 'stageCited' | 'stageEmbedded' | 'remove'>;
+              readonly projects: () => Promise<readonly string[]>;
+            }
+          | undefined;
+        /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
+        readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
 }
@@ -279,17 +301,14 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section is registered here: `workflows` (P5) and `presets` (P11).
-          sections: new BundleSectionRegistry()
-            .register(createWorkflowsSection({ library, validateOptions, logger }))
-            .register(
-              createPresetsSection({
-                store: new PresetStore(presetStorePath(input.dataDir)),
-                onChange: input.bundleEnv.onPresetsChange,
-                events: store.events,
-                logger,
-              }),
-            ),
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `presets`, P11).
+          sections: bundleSections(
+            createWorkflowsSection({ library, validateOptions, logger }),
+            input.bundleEnv,
+            input.dataDir,
+            store.events,
+            logger,
+          ),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,
@@ -343,4 +362,38 @@ async function announceBudget(
     },
     { scenarioId: binding.scenarioId },
   );
+}
+
+/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+function bundleSections(
+  workflows: BundleSection,
+  env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  dataDir: string,
+  events: Pick<EventLog, 'append'>,
+  logger: SituationErrorLog,
+): BundleSectionRegistry {
+  const sections = new BundleSectionRegistry().register(workflows);
+  if (env.prompts !== undefined) sections.register(createPromptsSection(env.prompts));
+  const { plugins } = env;
+  if (plugins !== undefined) {
+    sections.register(
+      createPluginsSection({
+        registry: plugins.registry,
+        installer: plugins.installer,
+        projects: plugins.projects,
+        settings: () => env.settings().plugins,
+        events,
+        logger,
+      }),
+    );
+  }
+  sections.register(
+    createPresetsSection({
+      store: new PresetStore(presetStorePath(dataDir)),
+      onChange: env.onPresetsChange,
+      events,
+      logger,
+    }),
+  );
+  return sections;
 }

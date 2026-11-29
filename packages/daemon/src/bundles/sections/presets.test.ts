@@ -61,7 +61,7 @@ describe('the presets section of a bundle (P11)', () => {
   const prepare = async (
     files: readonly LoadedBundleFile[],
     settings: BundlesSettings = DEFAULT_BUNDLES_SETTINGS,
-  ) => section().prepare(files, { bundleId: 'acme', version: '1.0.0', settings });
+  ) => section().prepare(files, { bundleId: 'acme', version: '1.0.0', value: undefined, settings });
 
   it('is the section named presets, and a name and a ref are what the plan says', () => {
     expect(section().name).toBe(PRESETS_SECTION);

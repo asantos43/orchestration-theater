@@ -204,7 +204,11 @@ export class BundleInstaller {
 
   /** Reads and checks a bundle and says what installing it would do. Saves nothing. */
   preview(origin: string): Promise<BundlePreview> {
-    return this.#exclusive(async () => (await this.#prepare(origin)).preview);
+    return this.#exclusive(async () => {
+      const prepared = await this.#prepare(origin);
+      await discardAll(prepared.sections);
+      return prepared.preview;
+    });
   }
 
   /**
@@ -217,21 +221,25 @@ export class BundleInstaller {
     return this.#exclusive(async () => {
       const prepared = await this.#prepare(origin);
       const { preview } = prepared;
-      if (preview.outcome.kind === 'refused') {
-        await this.#signatureFailed(preview, preview.outcome);
-        throw new InvalidInput(
-          `the bundle ${preview.bundleId} was refused: ${preview.outcome.detail}`,
-        );
+      try {
+        if (preview.outcome.kind === 'refused') {
+          await this.#signatureFailed(preview, preview.outcome);
+          throw new InvalidInput(
+            `the bundle ${preview.bundleId} was refused: ${preview.outcome.detail}`,
+          );
+        }
+        if (prepared.unchanged) {
+          return { status: 'unchanged', preview, saved: await this.#states(prepared) };
+        }
+        if (!(await options.approve(preview))) {
+          throw new InvalidInput(
+            `the installation of ${preview.bundleId}@${preview.version} was not approved`,
+          );
+        }
+        return await this.#commit(prepared, preview.outcome.confirm);
+      } finally {
+        await discardAll(prepared.sections);
       }
-      if (prepared.unchanged) {
-        return { status: 'unchanged', preview, saved: await this.#states(prepared) };
-      }
-      if (!(await options.approve(preview))) {
-        throw new InvalidInput(
-          `the installation of ${preview.bundleId}@${preview.version} was not approved`,
-        );
-      }
-      return this.#commit(prepared, preview.outcome.confirm);
     });
   }
 
@@ -357,7 +365,7 @@ export class BundleInstaller {
   }
 
   async #prepareChecked(originText: string, known: Known): Promise<Prepared> {
-    const { settings: read, registry } = this.#deps;
+    const { settings: read } = this.#deps;
     const settings = read();
     const spec = parseOrigin(originText, this.#deps.cwd);
     if (spec.source === 'npm') {
@@ -422,6 +430,25 @@ export class BundleInstaller {
     }
 
     const sections: PreparedBundleSection[] = [];
+    try {
+      return await this.#prepareSections(loaded, sections, settings, signature, origin);
+    } catch (error) {
+      await discardAll(sections);
+      throw error;
+    }
+  }
+
+  /** The part of the preparation that holds something (a section may have staged a folder). */
+  async #prepareSections(
+    loaded: LoadedBundle,
+    sections: PreparedBundleSection[],
+    settings: BundlesSettings,
+    signature: SignatureCheck,
+    origin: BundleOrigin,
+  ): Promise<Prepared> {
+    const { registry } = this.#deps;
+    const header = loaded.header;
+    const minimum = header.requires?.otheater;
     for (const loadedSection of loaded.sections) {
       const section = this.#deps.sections.get(loadedSection.name);
       if (section === undefined) continue; // `readBundle` refused it before.
@@ -431,6 +458,7 @@ export class BundleInstaller {
           bundleId: header.id,
           version: header.version,
           settings,
+          value: loadedSection.value,
         }),
       });
     }
@@ -512,13 +540,20 @@ export class BundleInstaller {
     const { registry, clock } = this.#deps;
     const { loaded, preview, previous } = prepared;
     const mode = this.#deps.settings().packages.activate;
-    const committed: { name: string; undo: () => Promise<void> }[] = [];
+    const committed: { name: string; undo: () => Promise<void>; finish?: () => Promise<void> }[] =
+      [];
     const saved: { section: string; ref: string; active: boolean }[] = [];
     const refs: Record<string, string[]> = {};
     try {
       for (const section of prepared.sections) {
         const result = await section.prepared.commit({ activate: mode });
-        committed.push({ name: section.name, undo: () => result.undo() });
+        committed.push({
+          name: section.name,
+          undo: () => result.undo(),
+          ...(result.finish === undefined
+            ? {}
+            : { finish: () => result.finish?.() ?? Promise.resolve() }),
+        });
         refs[section.name] = result.saved.map((item) => item.ref);
         for (const item of result.saved) {
           saved.push({ section: section.name, ref: item.ref, active: item.active });
@@ -543,6 +578,7 @@ export class BundleInstaller {
       for (const { undo } of [...committed].reverse()) await undo();
       throw error;
     }
+    for (const { finish } of committed) await finish?.();
     const payload = {
       bundleId: loaded.header.id,
       version: loaded.header.version,
@@ -580,4 +616,9 @@ export class BundleInstaller {
       detail: outcome.detail,
     });
   }
+}
+
+/** Tells each prepared section to let go of what it staged. It never throws (a section's `discard` does not). */
+async function discardAll(sections: readonly PreparedBundleSection[]): Promise<void> {
+  for (const { prepared } of sections) await prepared.discard?.();
 }
