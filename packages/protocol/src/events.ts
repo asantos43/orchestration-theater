@@ -121,6 +121,12 @@ import {
 } from './workflow-play-events.js';
 import { WorkflowSnapshotRejectedPayloadSchema } from './workflow-snapshot-events.js';
 import {
+  DeliveryAppliedPayloadSchema,
+  DeliveryApplyFailedPayloadSchema,
+  DeliveryUndoFailedPayloadSchema,
+  DeliveryUndonePayloadSchema,
+} from './applied-change-events.js';
+import {
   WorkflowBindingChangedPayloadSchema,
   WorkflowBudgetExhaustedPayloadSchema,
 } from './workflow-binding-events.js';
@@ -517,6 +523,27 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'delivery.held',
     schemaVersion: 1,
     payload: DeliveryHeldPayloadSchema,
+  }),
+  // The delivery by a tool of a plugin (Phase 11c, P9, D4).
+  defineEventType({
+    type: 'delivery.applied',
+    schemaVersion: 1,
+    payload: DeliveryAppliedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'delivery.apply_failed',
+    schemaVersion: 1,
+    payload: DeliveryApplyFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'delivery.undone',
+    schemaVersion: 1,
+    payload: DeliveryUndonePayloadSchema,
+  }),
+  defineEventType({
+    type: 'delivery.undo_failed',
+    schemaVersion: 1,
+    payload: DeliveryUndoFailedPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1309,6 +1336,10 @@ export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
 export type WorkspaceIntegratedPayload = DaemonEventPayloads['workspace.integrated'];
 export type WorkspaceIntegrationFailedPayload = DaemonEventPayloads['workspace.integration_failed'];
 export type DeliveryCompletedPayload = DaemonEventPayloads['delivery.completed'];
+export type DeliveryAppliedPayload = DaemonEventPayloads['delivery.applied'];
+export type DeliveryApplyFailedPayload = DaemonEventPayloads['delivery.apply_failed'];
+export type DeliveryUndonePayload = DaemonEventPayloads['delivery.undone'];
+export type DeliveryUndoFailedPayload = DaemonEventPayloads['delivery.undo_failed'];
 export type DirectiveCreatedPayload = DaemonEventPayloads['directive.created'];
 export type DirectiveActivatedPayload = DaemonEventPayloads['directive.activated'];
 export type DirectiveValidityChangedPayload = DaemonEventPayloads['directive.validity_changed'];

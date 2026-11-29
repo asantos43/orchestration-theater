@@ -127,7 +127,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | a fazer |
 | P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | a fazer |
-| P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | a fazer |
+| P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (PR a abrir) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | a fazer |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
@@ -357,6 +357,25 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - o desfazer é oferecido na TUI e na API quando o plugin declara a ferramenta (`delivery.applied_change.undo`).
 
 **Aceite:** uma tarefa entrega num servidor falso só depois da aprovação, grava o recibo e desfaz; uma ferramenta sem `external_write` é recusada para esse modo.
+
+**Como ficou (P9, 2026-11-28):** o código está na branch `fase11c/p9-applied-change`. Tudo abaixo é **[proposta]**, salvo o que diz o contrário. **[V]** é conferido aqui: o `tsc -b` do repositório inteiro, o eslint e o prettier nos arquivos tocados. **[N]** não foi confirmado: nenhum teste foi rodado neste passo (a ordem do dono é que o agente de código não rode vitest), então os testes novos ainda dependem da CI.
+- Modo `applied_change` em `DELIVERY_MODES` e em `resolveDeliveryMode`: vale seja qual for `allow_direct_merge`, quem pediu ou a presença; o `deliver` aceita `mode: applied_change` **[V]** (tipos).
+- Marca `delivery: apply | undo` na ferramenta do manifesto, com duas regras cruzadas: a marca exige `effects: external_write`, e uma ferramenta `undo` exige uma `apply` no mesmo manifesto. O `plugin-manifest.schema.json` foi acrescentado à mão e o `api-routes.json` foi regenerado pelo `renderApiCatalog()` do `dist` **[V]**; o teste que gera o schema do manifesto não foi rodado **[N]**.
+- `daemon/src/workspace/applied-change.ts` (`AppliedChangeService`), a ordem de `apply`:
+  - sem declaração: `not_declared`;
+  - ferramenta ausente ou de outro plugin: `tool_unavailable`;
+  - sem `external_write`, ou marcada `undo`: `not_external_write`, sem perguntar nem chamar;
+  - `plugins.permissions.external_write: deny`: `denied` (o bloqueio do dono vale para a entrega como vale para um agente);
+  - aprovação do Produtor (`always`, ou `first_per_target`, que só pergunta quando nenhum recibo do cenário tem o mesmo plugin, ferramenta e alvo);
+  - a chamada passa pelo diário de efeitos colaterais (`runEffect`, 5.21): depois de um reinício no meio da chamada, o verificador do plugin decide; sem verificador fica `ambiguous` e nunca se repete às cegas.
+- **O recibo é o registro do diário**, sem tabela nova, sem migração e sem mudar a `STORE_PORT_VERSION`: `params.kind = applied_change`, tipo `<plugin>.<ferramenta>`, argumentos já passados por `redactTree` (a chave do teste não aparece no recibo nem no diário), resposta e identificador externo (`external_id`, `externalId`, `id` ou `url` da resposta) no `result`. A retenção (`receipt_retention`, 90d) é aplicada na leitura: o registro continua no diário, mas o recibo some da listagem e deixa de poder ser desfeito.
+- Desfazer: exige `undo: offer`, a ferramenta declarada, recibo dentro da retenção e ainda não desfeito; pergunta ao Produtor sempre; os argumentos são `{target, external_id}`; é outro efeito do diário (chave `<recibo>:undo`), então o "desfeito" sobrevive a um reinício.
+- API (três rotas): `GET /v1/scenarios/:scenarioId/applied-changes`, `POST` no mesmo caminho (aplica uma declaração, o que dá acesso de ponta a ponta sem o quadro) e `POST .../:receiptId/undo`. Uma recusa é resposta, não erro da API: status 200 com `outcome: failed` e o motivo; o cenário que não existe é 404 e o daemon sem o serviço é 503. A TUI fica para o P14.
+- Chaves: `delivery.applied_change.approval` (`always`, padrão, ou `first_per_target`), `.undo` (`offer`, padrão, ou `off`) e `.receipt_retention` (`90d`), as três do dono.
+- Eventos nos dois catálogos (o do protocolo passa a ter 194 tipos do daemon, e o registro do daemon 196 com os dois de jogada): `delivery.applied`, `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`. Os nomes dos campos são **[proposta]**; nenhum evento leva argumentos.
+- Ligação: a declaração é lida do quadro, na chave `applied_change` (`AppliedChangeDeclaration {plugin, applyTool, undoTool?, target, args}`), pelo `#deliver` do `play-effects` quando `delivery.mode` é `applied_change`; com `applied` a jogada segue para `DELIVERED`, e com qualquer recusa ela fica em `DELIVERING` com um aviso no log. `ToolRef` ganhou o campo `delivery`, preenchido pelo adaptador `createPluginToolCaller`.
+- Testes escritos e **não rodados [N]**: `workspace/applied-change.test.ts` (só depois da aprovação, recibo sem segredo, `first_per_target`, desfazer, `undo: off`, retenção, ferramenta sem `external_write`, `external_write: deny`, erro da ferramenta), mais os do manifesto, da declaração do quadro, dos eventos e das rotas. O servidor falso é um `ToolCaller` em memória (um blog de mentira), não o servidor MCP local do `test-server-fixture`; o e2e com um plugin MCP real **[N]**.
+- Não feito **[N]**: quem escreve a chave `applied_change` no quadro a partir do passo `deliver` ou de um workflow (hoje a declaração entra pela API ou pelo quadro); o desfazer na TUI (P14).
 
 ### P10. Documentos do bundle (N327, D10)
 

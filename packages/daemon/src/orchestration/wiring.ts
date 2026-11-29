@@ -29,6 +29,7 @@ import { DirectorSessions } from './director.js';
 import { createDaemonHandoff, type LateHandoff } from './handoff-wiring.js';
 import type { OrchestrationHandlers } from './handlers.js';
 import type { PlayOpening } from './open-play.js';
+import type { AppliedChangeService } from '../workspace/applied-change.js';
 import { OrchestrationEffects, type PlayDeliveries } from './play-effects.js';
 import { ChatPresence } from './presence.js';
 import { RoleSelection } from './role-selection.js';
@@ -60,6 +61,12 @@ export interface OrchestrationInput {
   readonly supervision?: SupervisionService;
   /** The questions of the Actors to the Director (P15 of Phase 11b), bound with the same runtime. */
   readonly askDirector?: AskDirectorService;
+  /**
+   * The delivery through a plugin (P9 of Phase 11c), read when a play delivers with
+   * `delivery.mode: applied_change`: the service exists after the plugins and the workflows, so it
+   * is late-bound. `undefined`: that delivery cannot run.
+   */
+  readonly appliedChange?: (() => AppliedChangeService | undefined) | undefined;
 }
 
 /** The plays of the daemon, running: what `startDaemon` builds once the execution exists (P8). */
@@ -205,6 +212,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     paths,
     logger,
     attended: ({ scenarioId }) => presence.attended(scenarioId),
+    appliedChange: input.appliedChange,
     clock: composition.clock,
     redirectReason: (attemptId) => input.supervision?.redirectReason(attemptId),
     redirectFeedback: (playId, demandId) => input.supervision?.redirectFeedback(playId, demandId),

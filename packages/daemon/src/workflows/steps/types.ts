@@ -116,6 +116,8 @@ export interface ToolRef {
   /** The name of the tool in its own plugin. */
   readonly tool: string;
   readonly effects: ToolEffectClass;
+  /** The `delivery` mark of the manifest (P9): `apply` or `undo`, absent for an ordinary tool. */
+  readonly delivery?: 'apply' | 'undo' | undefined;
 }
 
 /** What a call answers: `ok` is false for an error of the tool or of the way to it. */

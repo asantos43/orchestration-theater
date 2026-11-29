@@ -59,6 +59,7 @@ export function createPluginToolCaller(aggregator: PluginAggregator): ToolCaller
         plugin: found.plugin.id,
         tool: found.tool.name,
         effects: found.tool.effects,
+        ...(found.tool.delivery === undefined ? {} : { delivery: found.tool.delivery }),
       };
       owners.set(ref, found.plugin);
       return ref;
