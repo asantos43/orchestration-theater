@@ -129,7 +129,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | a fazer |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
-| P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | a fazer |
+| P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | feito (PR a abrir) |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
 | P13 | O MCP conforme o P1: os prompts de papel como skills e as tasks do `ask_director` e do `call_tool`, se o P1 mostrar suporte; senão, só a chave `mcp.long_calls: block` registrada | P1, P4 | P7, P10, P12, P14 | a fazer |
 | P14 | TUI dos bundles: a lista, instalar com a prévia, ligar e desligar, atualizar e remover, e a origem dos papéis na tela de Executores | P3, P5, P6 | P7, P10, P12, P13 | a fazer |
@@ -212,6 +212,9 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `plugins.targets.on_missing` | `fail`, `ask` | P7 | D11 ([proposta] os modos) |
 | `config.layers` | `[defaults, edition, bundle, user]` | P11 | dono, 2026-11-28 |
 | `bundles.presets.apply` | `ask`, `on_enable`, `off` | P11 | dono, 2026-11-28 |
+| `bundles.presets.approved` | lista vazia de `<bundle>/<predefinição>@<versão>` | P11 | [proposta] |
+| `bundles.presets.deny` | `security`, `sandbox`, `shell`, `api`, `vault`, `plugins`, `mcp`, `adapters`, `store`, `service`, `updates`, `telemetry`, `backup`, `faults` | P11 | [proposta] |
+| `bundles.sections.presets.max_presets` | `20` | P11 | [proposta] |
 | `edition.file` | `auto` (ao lado do executável ou na pasta de dados) ou o caminho | P12 | D5 |
 | `edition.preinstalled.enable` | `ask`, `off` | P12 | D5, dono, 2026-11-28 |
 | `mcp.long_calls` | `block`, `task`, `auto` | P13 | N336 (padrão depois do P1) |
@@ -235,7 +238,7 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - P8: `scenario.template.applied` (modelo, bundle e cenário criado).
 - P9: `delivery.applied` (alvo, ferramenta, recibo), `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`.
 - P10: `bundle.docs.read`, `bundle.docs.denied` (papel ou cenário sem acesso) e `bundle.docs.limit_reached`.
-- P11: `config.preset.applied` e `config.layer.shadowed` (um valor do usuário encobre o do bundle ou da edição).
+- P11: `config.preset.applied` (a predefinição entrou na camada `bundle`), `config.layer.shadowed` (um valor do usuário encobre o do bundle ou da edição) e `config.layer.rejected` ([proposta]: a predefinição não entrou; motivo `denied_key`, `invalid` ou `not_approved`).
 - P12: `edition.loaded` e `edition.invalid` (a edição é ignorada e vale a padrão).
 - P13: `mcp.task.started`, `mcp.task.finished` e `mcp.task.input_required`, se entrarem; senão, nenhum.
 - P15: `bundle.draft.created` (pasta ou PR) e `bundle.draft.invalid` (o que o `validate_bundle` recusou).
@@ -440,6 +443,29 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - o `config.yaml` continua sendo o único arquivo que o usuário edita.
 
 **Aceite:** a ordem das camadas é testada; remover o bundle tira os padrões dele sem mexer no `config.yaml`; o reload a quente continua funcionando.
+
+**Como ficou (P11)** (2026-11-29, horário de São Paulo; o que o plano não fixa é [proposta]):
+- **A montagem.** `daemon/src/config-layers.ts` (novo): a função `assembleConfig` junta, na ordem de `config.layers` (padrão `[defaults, edition, bundle, user]`), o pedaço da edição, as predefinições dos bundles ligados e o `config.yaml`. Um valor de uma camada posterior cobre o da anterior; objetos se fundem chave a chave e uma lista é trocada inteira. A fusão é feita nos documentos crus e o schema lê o resultado uma vez só, porque o `DaemonConfigSchema` tem transformações (`10m` vira milissegundos) que não podem rodar duas vezes. `loadLayeredConfig` lê os arquivos; antes ele roda o `parseConfig` do `config.yaml` sozinho, para a mensagem de erro de sempre. O `DaemonConfigSchema` só ganhou chaves (bloco `config`, e `bundles.presets` e `bundles.sections.presets`); nada foi reorganizado. [V: `tsc -b`]
+- **A camada `edition`** existe e fica vazia (o `edition.yaml` é do P12): a função de carga recebe um `edition?: () => PlainObject`. Um pedaço da edição que deixa a configuração inválida é deixado de fora e dito (`config.layer.rejected`, camada `edition`).
+- **A seção `presets`** (`bundles/sections/presets.ts`, registrada em `workflows/compose.ts` logo depois da `workflows`): no `bundle.yaml`, `presets: [{path, sha256}]` com arquivos `.yaml` ou `.yml`; o id da predefinição é o nome do arquivo sem a extensão. Cada pedaço é validado pelo mesmo `DaemonConfigSchema`. O que a seção guarda fica em `<data>/bundle-presets.json` (`bundles/preset-store.ts`, modo 0600, escrita atômica e em série), com o `enabled` do bundle, porque o instalador chama os ganchos das seções antes de gravar o registro. `disable` e `enable` viram a marca, `remove` esquece o bundle, e o `config.yaml` nunca é tocado. Depois de cada mudança a seção chama `onChange`, que refaz a montagem; uma falha dele só vai ao log.
+- **`bundles.presets.apply`.** `ask` (padrão): a predefinição só entra depois da aprovação do usuário para aquela versão (`bundles.presets.approved: ["<bundle>/<predefinição>@<versão>"]`); uma versão nova do bundle pergunta de novo. `on_enable`: entra quando o bundle está ligado. `off`: nenhuma entra. Uma predefinição que deixaria a configuração inválida (com as camadas que vêm depois dela) é recusada, e as outras seguem.
+- **A origem de cada valor.** `AssembledConfig.origins` tem, para cada chave que as camadas definem, a camada e a fonte (`defaults`, `edition`, `user` ou `<bundle>/<predefinição>@<versão>`); o que não está lá é padrão. O `ot config get [caminho] [--json]` mostra o valor e a camada; sem caminho só aparecem os valores que as camadas definiram, com um caminho vêm todos os de baixo dele, os padrões também. Os valores passam pelo mesmo `redactConfig` do `GET /v1/config`. Lê os arquivos, então funciona com o daemon parado.
+- **`ot config presets|apply|revoke`.** `presets` lista cada predefinição e o que houve com ela (em uso, espera aprovação, não usada, desligada, bundle desligado). `apply <bundle>[/<predefinição>]` e `revoke` escrevem `bundles.presets.approved` no `config.yaml`: pelo `PUT /v1/config` quando o daemon responde (vale na hora) e pelo `editConfigFile` quando não (mantém os comentários).
+- **O reload a quente.** `config-reload.ts` ganhou a opção `layers` (`assemble`, `announce`, `initial`) e o `remount()`: depois de uma escrita o reloader monta as camadas de novo a partir dos arquivos e copia as partes quentes dessa configuração; os caminhos que ele devolve são os da escrita mais toda chave cujo valor mudou na montagem (`changedPaths`). A seção `presets` chama `remount` ao ligar, desligar, instalar ou remover um bundle. `config.*` e `bundles.presets.*` são quentes (`config-hot.ts`); um valor que a predefinição traz vale como o próprio caminho dele: `limits.preset` muda na hora, `pool.max_sessions` espera a partida.
+- **Eventos** (o catálogo do protocolo passa de 198 para 201 tipos; o registro do daemon, de 200 para 203 com os dois de jogada): `config.preset.applied` (`bundleId`, `presetId`, `version`, `mode: on_enable|approved`, `paths`), `config.layer.shadowed` (`path`, `layer`, `source`, `coveredLayer`, `coveredSource`) e `config.layer.rejected` (`layer`, `source`, `reason`, `detail`). O `ConfigLayerAnnouncer` diz cada fato uma vez só; a primeira montagem do daemon diz os valores encobertos e as recusas, mas não as predefinições que já estavam em uso (reiniciar não é aplicar). Cada um vai também ao log, como manda a ordem dos eventos para situações.
+- **Chaves novas:** `config.layers`, `bundles.presets.apply`, `bundles.presets.approved`, `bundles.presets.deny` e `bundles.sections.presets.max_presets`.
+- **Verificado.** `tsc -b` do repositório inteiro [V]; eslint e prettier nos arquivos tocados [V]; `pnpm verify:docs` [V]. Testes escritos, mas **vitest não foi rodado pelo agente (ordem do dono) [N]**: `config-layers.test.ts` (a ordem, `config.layers`, os três modos, a lista negada, o inválido, o encoberto, as origens, a edição, o `config.yaml` intacto ao desligar e remover, os eventos), `bundles/sections/presets.test.ts` (a seção e o depósito), `config-reload.test.ts` e `config-hot.test.ts` (o reload com camadas e os caminhos quentes) e `commands/config.test.ts`. Não foi feita rodada com o daemon real nem o `ot config` contra um bundle instalado de ponta a ponta [N].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- **A aprovação do `ask` mora no `config.yaml`** (`bundles.presets.approved`), presa à versão do bundle, em vez de um arquivo de estado à parte: o usuário vê, edita e versiona o que aprovou, e o `config.yaml` continua sendo o único arquivo que ele edita.
+- **Uma predefinição não define `config` nem `bundles`** (as camadas e a confiança nos bundles) **nem uma seção de `bundles.presets.deny`**, cujo padrão são `security`, `sandbox`, `shell`, `api`, `vault`, `plugins`, `mcp`, `adapters`, `store`, `service`, `updates`, `telemetry`, `backup` e `faults`. As chaves de controle (`config.layers` e `bundles.presets.*`) são lidas só da edição e do `config.yaml`.
+- **Uma predefinição tem de definir ao menos uma chave**, e um bundle traz no máximo `bundles.sections.presets.max_presets` (20).
+- **O depósito das predefinições é o `<data>/bundle-presets.json`**, e não o `bundles.json` (que só guarda as referências do que cada seção salvou).
+- **Ordem entre predefinições:** por id do bundle e depois por id da predefinição; a última vence.
+- **`config.layers`** aceita cada camada uma vez, exige `user`, e o `defaults` (se listado) vai primeiro; uma camada fora da lista não conta.
+- **O evento `config.layer.rejected`** (três motivos: `denied_key`, `invalid`, `not_approved`) e o fato de a predefinição que espera aprovação também gerar o evento (`not_approved`), para um hook ou plugin poder avisar o dono.
+- **O `ot config get` sem caminho** mostra só o que as camadas definiram (sem os padrões); com caminho mostra tudo sob ele. `--json` dá `{path, value, layer, source}`.
+- **O `apply` com `bundles.presets.apply` diferente de `ask`** grava mesmo assim e avisa que a aprovação só importa com `ask`.
 
 ### P12. Edição em dados (D5)
 

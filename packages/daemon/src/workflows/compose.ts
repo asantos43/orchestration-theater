@@ -25,7 +25,10 @@ import {
   BundleRegistry,
   BundleSectionRegistry,
   bundlePaths,
+  createPresetsSection,
   createWorkflowsSection,
+  PresetStore,
+  presetStorePath,
   type BundlesSettings,
 } from '../bundles/index.js';
 import { packageVersion } from '../version.js';
@@ -113,6 +116,11 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /**
+         * Runs after the presets that the bundles bring changed (install, enable, disable, remove):
+         * the daemon assembles the layers of the configuration again (P11 of Phase 11c).
+         */
+        readonly onPresetsChange?: (() => Promise<void> | void) | undefined;
       }
     | undefined;
 }
@@ -271,10 +279,16 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Only the `workflows` section exists in this step; each later section is registered here.
-          sections: new BundleSectionRegistry().register(
-            createWorkflowsSection({ library, validateOptions, logger }),
-          ),
+          // Each section is registered here: `workflows` (P5) and `presets` (P11).
+          sections: new BundleSectionRegistry()
+            .register(createWorkflowsSection({ library, validateOptions, logger }))
+            .register(
+              createPresetsSection({
+                store: new PresetStore(presetStorePath(input.dataDir)),
+                onChange: input.bundleEnv.onPresetsChange,
+                logger,
+              }),
+            ),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
           stagingDir: paths.staging,

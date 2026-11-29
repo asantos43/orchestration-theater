@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
+import {
+  DEFAULT_MAX_PRESETS,
+  DEFAULT_PRESET_DENY,
+  type PresetApplyMode,
+} from '../config-layers-keys.js';
 /**
  * The keys `bundles.*` (plan of Phase 11c, P5; they replace the `workflows.packages.*` of Phase
  * 11b, D1/N339). `bundles.packages` is how a bundle is fetched and trusted; the sections have
@@ -24,6 +29,9 @@
  *
  * `bundles.sections.workflows.max_workflows` [proposta] is the limit of the `workflows` section
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
+ *
+ * `bundles.presets` and `bundles.sections.presets.max_presets` [proposta] (Phase 11c, P11) are the
+ * keys of the presets a bundle brings: see `config-layers-keys.ts` and `sections/presets.ts`.
  */
 export const BUNDLE_SOURCES = ['file', 'git'] as const;
 export type BundleSource = (typeof BUNDLE_SOURCES)[number];
@@ -68,7 +76,20 @@ export interface BundlesSettings {
   readonly packages: BundlePackagesSettings;
   readonly sections: {
     readonly workflows: { readonly max_workflows: number };
+    /** `presets` (Phase 11c, P11); a settings object built before it existed may leave it out. */
+    readonly presets?: { readonly max_presets: number } | undefined;
   };
+  /** `bundles.presets` (Phase 11c, P11). */
+  readonly presets?: BundlePresetsSettings | undefined;
+}
+
+/** `bundles.presets`: what happens to the presets of an enabled bundle (see `config-layers-keys.ts`). */
+export interface BundlePresetsSettings {
+  readonly apply: PresetApplyMode;
+  /** `<bundle>/<preset>@<version>` of the presets the user approved. */
+  readonly approved: readonly string[];
+  /** The top-level sections a preset cannot set. */
+  readonly deny: readonly string[];
 }
 
 /** The defaults of `bundles`, for an installer built without a configuration. */
@@ -85,5 +106,6 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     max_bytes: 50 * 1024 * 1024,
     ssh_keygen: BUNDLE_SSH_KEYGEN_AUTO,
   },
-  sections: { workflows: { max_workflows: 50 } },
+  sections: { workflows: { max_workflows: 50 }, presets: { max_presets: DEFAULT_MAX_PRESETS } },
+  presets: { apply: 'ask', approved: [], deny: [...DEFAULT_PRESET_DENY] },
 };

@@ -220,6 +220,9 @@ describe('daemon event registry', () => {
       'workflow.poll.failed',
       'role.registered',
       'role.rejected',
+      'config.preset.applied',
+      'config.layer.shadowed',
+      'config.layer.rejected',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

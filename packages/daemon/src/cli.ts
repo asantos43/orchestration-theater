@@ -61,6 +61,7 @@ import {
 } from './commands/service.js';
 import { spawnDetachedDaemon, type DaemonSpawn } from './service/ensure-daemon.js';
 import { isBundleAction, runBundleCommand } from './commands/bundle.js';
+import { isConfigAction, runConfigCommand } from './commands/config.js';
 import { isAdaptersAction, runAdaptersCommand, type AdaptersSeam } from './commands/adapters.js';
 import { isManagedClient } from './adapters/manager.js';
 import { runInitCommand } from './commands/init.js';
@@ -172,6 +173,7 @@ export const COMMANDS = [
   'vault',
   'flow',
   'bundle',
+  'config',
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -535,6 +537,14 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         return await runBundleCommand(context, { signal: deps.signal }, action, args, {
           json: values.json === true,
           approve: values.approve,
+        });
+      }
+      case 'config': {
+        const [action, ...args] = rest;
+        if (action === undefined) return usageError(t('usage.missingConfigAction'));
+        if (!isConfigAction(action)) return usageError(t('usage.unknownConfigAction', { action }));
+        return await runConfigCommand(context, { signal: deps.signal }, action, args, {
+          json: values.json === true,
         });
       }
       case 'tui': {

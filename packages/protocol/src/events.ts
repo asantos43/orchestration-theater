@@ -243,6 +243,11 @@ import {
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
 import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
+import {
+  ConfigLayerRejectedPayloadSchema,
+  ConfigLayerShadowedPayloadSchema,
+  ConfigPresetAppliedPayloadSchema,
+} from './config-layer-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
 import {
@@ -1299,6 +1304,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: RoleRejectedPayloadSchema,
   }),
+  // The layered configuration (docs/28; plan of Phase 11c, P11).
+  defineEventType({
+    type: 'config.preset.applied',
+    schemaVersion: 1,
+    payload: ConfigPresetAppliedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'config.layer.shadowed',
+    schemaVersion: 1,
+    payload: ConfigLayerShadowedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'config.layer.rejected',
+    schemaVersion: 1,
+    payload: ConfigLayerRejectedPayloadSchema,
+  }),
 ] as const;
 
 type DaemonEventDefinition = (typeof DAEMON_EVENT_DEFINITIONS)[number];
@@ -1494,6 +1515,9 @@ export type ApiStreamLaggedPayload = DaemonEventPayloads['api.stream_lagged'];
 export type ScenarioDecisionAnsweredPayload = DaemonEventPayloads['scenario.decision_answered'];
 export type ConfigEditedPayload = DaemonEventPayloads['config.edited'];
 export type ConfigChangedPayload = DaemonEventPayloads['config.changed'];
+export type ConfigPresetAppliedPayload = DaemonEventPayloads['config.preset.applied'];
+export type ConfigLayerShadowedPayload = DaemonEventPayloads['config.layer.shadowed'];
+export type ConfigLayerRejectedPayload = DaemonEventPayloads['config.layer.rejected'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];
