@@ -79,6 +79,12 @@ interface Mounted {
   press(keys: string): Promise<string>;
   type(text: string): Promise<void>;
   seen(text: string | RegExp): Promise<string>;
+  /**
+   * Presses Esc to close what shows `closes`: waits for `closes` on screen, writes Esc and waits for
+   * `closes` to go. Esc is a lone escape byte that Ink holds 20 ms (it may start a sequence), so the
+   * fixed wait of `press` can read the frame before the app has drawn the answer.
+   */
+  escape(closes: string): Promise<string>;
 }
 
 function mount(
@@ -136,6 +142,16 @@ function mount(
       );
       await settle();
       return found;
+    },
+    escape: async (closes) => {
+      await mounted.seen(closes);
+      view.stdin.write(ESC);
+      const closed = await waitFor(() => {
+        const current = frame();
+        return current.includes(closes) ? undefined : current;
+      }, `${closes} to go after Esc (last frame: ${frame()})`);
+      await settle();
+      return closed;
     },
   };
   return mounted;
@@ -421,9 +437,7 @@ describe('the setup screen: executors and caps', () => {
     expect(screen.frame()).toContain('Write <account> <model> [effort].');
     await screen.press('a');
     await screen.type('x y');
-    await screen.press(ESC);
-    // Esc is a lone escape byte, so Ink may only settle it after a short wait.
-    const closed = await screen.seen(/^(?![\s\S]*Executor as:)/);
+    const closed = await screen.escape('Executor as:');
     expect(closed).toContain('None. Enter continues without one.');
   });
 
@@ -728,8 +742,7 @@ describe('the setup screen: the step that adds an account (N274)', () => {
     const screen = await atStep(api);
     await screen.press('a');
     await screen.type('work');
-    const back = await screen.press(ESC);
-    expect(back).not.toContain('Name: ');
+    const back = await screen.escape('Name: ');
     expect(back).toContain('Add an account of a client');
     expect(screen.outcomes).toEqual([]);
     expect(accounts.added).toEqual([]);
@@ -1094,9 +1107,8 @@ describe('the setup screen: the list of models after a login (N324, item 2)', ()
     const list = await screen.seen('Models of claude-code/work');
     expect(list).toContain('[ ] claude-opus-4-1');
     expect(list).toContain('[ ] claude-sonnet-4-5');
-    const left = await screen.press(ESC);
+    const left = await screen.escape('Models of');
     expect(left).toContain('the list was left; the preset decides its Executors');
-    expect(left).not.toContain('Models of');
     await screen.press(ENTER);
     await screen.press(ENTER);
     await screen.press(ENTER);
@@ -1587,8 +1599,7 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     const screen = await atReview(api);
     const calls = api.calls.length;
     await screen.press('p');
-    const left = await screen.press(ESC);
-    expect(left).not.toContain('Roles of');
+    await screen.escape('Roles of');
     await screen.press('p');
     await screen.press(ENTER);
     expect(screen.frame()).not.toContain('Roles of');
@@ -1724,14 +1735,13 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     await screen.press(RIGHT);
     await screen.press(' ');
     await screen.press(DOWN);
-    const closed = await screen.press(ESC);
-    expect(closed).not.toContain('Effort of');
+    const closed = await screen.escape('Effort of');
     expect(closed).toMatch(/\[x\] +gpt-sol +high/);
     await screen.press(RIGHT);
     await screen.press(' ');
     await screen.press(DOWN);
     await screen.press(' ');
-    expect(await screen.press(ESC)).not.toContain('Roles of');
+    await screen.escape('Roles of');
     // Enter with the same set as the one it opened with is no change either.
     await screen.press(' ');
     expect(await screen.press(ENTER)).not.toContain('Roles of');

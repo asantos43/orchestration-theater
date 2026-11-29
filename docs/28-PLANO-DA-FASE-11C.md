@@ -142,6 +142,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P17b | Testes que faltam ao aceite, segunda leva (levantamento de 2026-11-29): a prévia do `tech-docs` com os cenários e os papéis, a negação acima do teto com um papel do `tech-docs` e o resultado do `bundle-author` sem assinatura | P16 | P17c | feito (#472) |
 | P17c | O teto dos papéis (decisão do dono, 2026-11-29): o teto e o `extends` em cada item de papel da prévia, e o teto do papel nas ferramentas de plugin (D7), com a chave `roles.plugin_ceiling` | P3, P6 | P17b | feito (#473) |
 | P17 | Aceite da fase | P1 a P17c | nada | feito (#474) |
+| P18 | Os dois testes instáveis, depois do fechamento (N353, item 2): `tui/src/setup/setup-screen.test.tsx` e `daemon/src/compose-clients.test.ts` no Windows | P17 | nada | feito (este PR) |
 
 Ondas (aceitas pelo dono em 2026-11-28, N350):
 
@@ -966,7 +967,7 @@ Passo acrescentado pelo dono em 2026-11-29, a partir de dois achados do P17b: a 
 
 **Escolhas que não estavam no plano:** `maxEffect` e `extends` só nos itens de papel, no padrão do `manifestHash`; os textos da CLI e da TUI nos dois idiomas; o teto antes da aprovação da ferramenta; uma ferramenta de plugin acima do teto continua listada para o papel e é recusada na chamada, como as do framework. **Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): a chave `roles.plugin_ceiling` com os modos `bundle` (padrão), `all` e `off`, e a prévia como está. Registro na N352.
 
-**Fora do passo [N]:** o `packages/tui/src/setup/setup-screen.test.tsx` falhou uma vez na CI leve e passou na rodada seguinte sem mudança. Parece instável; a causa não foi investigada.
+**Fora do passo [N]:** o `packages/tui/src/setup/setup-screen.test.tsx` falhou uma vez na CI leve e passou na rodada seguinte sem mudança. Parece instável; a causa não foi investigada. A causa e a correção estão no P18.
 
 ### P17. Aceite da fase
 
@@ -1011,7 +1012,7 @@ Roda os critérios 1 a 7, o Chaos completo e os `Dist` (SEA, MSI, `install.sh` e
 - [N] **Nenhuma rodada real com Claude Code, Codex ou OpenCode.** Tudo roda com o `fake-agent`. O comportamento dos papéis de bundle com um modelo real (se o `writer` segue o prompt do bundle, se o `diagrammer` tenta ferramentas acima do teto) não foi medido.
 - [N] **O olhar visual da TUI dos bundles.** O `bundles.terminal.e2e.test.ts` roda a aba num terminal real (`alacritty`, o padrão) e confere o texto e as teclas, mas ninguém olhou cores, cortes e alinhamento.
 - [N] **A assinatura do `tech-docs` com a chave do dono.** Os testes assinam com uma chave gerada no próprio teste; nenhum bundle assinado de verdade foi instalado.
-- [N] **Dois testes instáveis**, fora dos arquivos dos PRs em que falharam: `tui/src/setup/setup-screen.test.tsx` (uma vez no Agent CI do P17c) e `daemon/src/compose-clients.test.ts`, "installs the missing adapter in the background..." (uma vez no `cross (windows-latest, 1/4)` do #473, verde ao rodar de novo). A causa não foi investigada.
+- [N] **Dois testes instáveis**, fora dos arquivos dos PRs em que falharam: `tui/src/setup/setup-screen.test.tsx` (uma vez no Agent CI do P17c) e `daemon/src/compose-clients.test.ts`, "installs the missing adapter in the background..." (uma vez no `cross (windows-latest, 1/4)` do #473, verde ao rodar de novo). A causa não foi investigada aqui; ela e a correção estão no P18.
 - [N] **A sonda do MSI travou de novo** (a da N322, com `VAULT=encrypted-file`), uma vez em dois MSIs construídos do mesmo commit, e passou ao rodar de novo. A causa continua desconhecida; as sondas ficam até ela aparecer.
 
 **Roteiro manual do dono** (curto; o resto está coberto acima):
@@ -1033,9 +1034,24 @@ Os seis dispatches passaram na main, no commit 3013a4a0, e **a Fase 11c está fe
 
 **Itens abertos depois do fechamento:**
 - o roteiro manual do dono, acima (a prévia, a TUI dos bundles e a rodada real opcional);
-- o passo próprio dos dois testes instáveis (`tui/src/setup/setup-screen.test.tsx` e `daemon/src/compose-clients.test.ts` no Windows);
+- o passo próprio dos dois testes instáveis (`tui/src/setup/setup-screen.test.tsx` e `daemon/src/compose-clients.test.ts` no Windows), feito no P18;
 - o que ficou [N] acima e no "Como ficou" de cada passo: nenhuma rodada real com Claude Code, Codex ou OpenCode, e nenhum bundle assinado com a chave do dono;
 - o que o plano já mandou para depois: a sandbox do sistema operacional para as ferramentas de rede, na Fase 12 (N345); PDF e imagem nos documentos (N348); binários, pastas e instalador próprios da edição, depois do R1 (N343); e o que sair do spike (N336).
+
+### P18. Os dois testes instáveis (depois do fechamento)
+
+O passo próprio da N353, item 2: achar a causa das duas falhas e corrigi-las sem afrouxar o que os testes conferem, sem retry e sem prazo maior.
+
+**Como ficou (P18)** (2026-11-29, horário de São Paulo; branch `claude/amazing-wiles-cd5dcf`). Os dois defeitos eram dos testes, não do produto: cada teste supunha uma ordem entre dois trabalhos assíncronos que nada garantia.
+
+- **`daemon/src/compose-clients.test.ts`, "installs the missing adapter in the background...".** O teste confere que o `launchSpec` recusa com "being installed" enquanto o adaptador se instala em segundo plano. Só que o `launchSpec` espera o `prepareProfile` antes de pedir o comando ao `AdapterManager.commandFor`, e a instalação vem de um registro falso local, sem demora nenhuma. Na primeira tentativa do run 46287827066 (`cross (windows-latest, 1/4)` do #473), a instalação acabou primeiro, e o `launchSpec` devolveu o comando do adaptador já instalado: "promise resolved ... instead of rejecting" [V, log da CI e código]. Que o preparo do perfil seja mais lento no runner do Windows é hipótese [N], porque não foi medido. O produto está certo nas duas ordens: recusa durante a instalação e usa o adaptador depois dela. **Correção:** o registro falso segura as respostas (`registry.hold()`, que já existia e o `manager.test.ts` usa) até a recusa ser conferida, e só então as solta. O resto do teste não mudou.
+- **`tui/src/setup/setup-screen.test.tsx`.** Ele falhou duas vezes no Agent CI do P17c, cada vez num caso diferente, e os dois casos são de Esc: "Esc closes the list of efforts..." (run 46282076987) e "Esc drops the form and stays at the step" (run 46284274522) [V, logs da CI]. O Ink 8.0.0 segura por 20 ms um Esc que chega sozinho (`pendingInputFlushDelayMilliseconds`, em `build/components/App.js`), porque ele pode ser o começo de uma sequência. O `press` do teste escreve a tecla, espera 25 ms fixos e lê o quadro. Basta o laço de eventos atrasar 5 ms para os dois timers vencerem no mesmo ciclo, e aí o quadro é lido antes de o React desenhar a resposta [V, código do Ink]. O atraso do laço no runner não foi medido [N]. As outras teclas não passam por esse timer. **Correção:** um helper `escape(closes)`, que espera estar na tela o texto que o Esc fecha, escreve o Esc e espera o texto sumir, dentro do prazo do `waitFor`. Ele entrou nos seis lugares em que o teste lia o quadro logo depois do Esc: os dois que falharam e quatro com o mesmo risco, um deles já contornado com `seen`. O teste ficou mais estrito: agora confere também que o texto estava na tela antes do Esc.
+
+**Verificado localmente [V]:**
+- as duas corridas reproduzidas, em cópias temporárias dos testes (já apagadas). Com o laço de eventos travado 30 ms depois de cada tecla, a versão antiga do teste da TUI falha em quatro casos de Esc, entre eles os dois da CI, e a nova passa em todos. Com 1,5 s de espera antes do `launchSpec`, a versão antiga do teste do daemon falha com a mesma mensagem da CI, e a nova passa;
+- o vitest dos dois arquivos (125 testes, `--maxWorkers=2`), o `tsc -b` do repositório inteiro, e o eslint e o prettier nos dois arquivos.
+
+**Não verificado [N]:** os outros testes da TUI que apertam Esc usam helpers próprios (`app.settle()`, `waitForText`) e não foram revistos neste passo.
 
 ## Riscos
 
