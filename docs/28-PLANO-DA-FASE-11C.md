@@ -119,7 +119,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | Passo | Título | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
-| P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | a fazer |
+| P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | feito (PR a abrir) |
 | P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | a fazer |
 | P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
@@ -255,6 +255,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 **Como:** um servidor MCP mínimo do spike, com uma skill, uma ferramenta longa por task e uma elicitation. Rodadas reais baratas, com `timeout`, depois de conferir memória e disco. O spike não lê credenciais e não faz login pelo dono; o cliente sem login pronto fica [N] no relatório.
 
 **Aceite:** a tabela cliente × recurso, cada célula com [V] ou [N], e a proposta do que entra no P13.
+
+**Como ficou (P1):** feito em 2026-11-28, em `spikes/mcp-skills-tasks/` (servidor MCP mínimo escrito à mão, sem dependências, e o script das rodadas). O relatório, com a tabela cliente × recurso e os trechos dos logs, está em [spikes/mcp-skills-tasks/README.md](../spikes/mcp-skills-tasks/README.md). Resumo [V, rodadas reais baratas, com as ferramentas de arquivo e shell travadas]: o Claude Code 2.1.323 fala `2026-07-28` sem estado (`server/discover`), o Codex 0.172.0 manda `initialize` com `2025-06-18` e o OpenCode 1.19.6 com `2025-11-25`; nenhum chama `skills/list` ou `skills/get`, nem usa a skill sozinho; com a URI no prompt, o Claude e o Codex leem a skill por `resources/read`; nenhum aceita a chamada longa como task (o Claude só declara a extensão no `discover`); o Claude não responde à elicitation em 20 s e o Codex cancela na hora; o `settingSources: []` não corta as skills do MCP. O OpenCode ficou [N] nas rodadas com modelo, porque a chave do provedor `opencode/` expirou; só o handshake foi medido. O que o P13 herda [proposta]: `mcp.skills: off | role_prompts` com o texto da skill posto pelo OTheater no prompt do papel (o cliente não carrega sozinho), `mcp.long_calls` com padrão `block`, e a elicitation dos plugins pela fila do Produtor, não pelo cliente. A repetição das rodadas do OpenCode fica para quando houver chave válida.
 
 ### P2. Registro de papéis em tempo de execução (D3)
 

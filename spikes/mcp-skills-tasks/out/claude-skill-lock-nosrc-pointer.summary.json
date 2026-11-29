@@ -1,0 +1,161 @@
+{
+  "name": "claude-skill-lock-nosrc-pointer",
+  "client": "claude",
+  "scenario": "skill",
+  "tag": "lock-nosrc-pointer",
+  "date": "2026-11-29T02:49:53.884Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/claude-agent-acp",
+    "title": "Claude Agent",
+    "version": "0.107.0"
+  },
+  "agentCapabilities": {
+    "_meta": {
+      "claudeCode": {
+        "promptQueueing": true
+      },
+      "authStatus": {}
+    },
+    "promptCapabilities": {
+      "image": true,
+      "embeddedContext": true
+    },
+    "mcpCapabilities": {
+      "http": true,
+      "sse": true
+    },
+    "auth": {
+      "logout": {},
+      "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+      "additionalDirectories": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "list": {},
+      "options": {},
+      "resume": {},
+      "status": {},
+      "systemPrompt": {
+        "mode": {
+          "override": {}
+        }
+      },
+      "title": {}
+    }
+  },
+  "sessionNewMs": 432,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "auto",
+      "values": [
+        "default",
+        "acceptEdits",
+        "plan",
+        "auto",
+        "bypassPermissions"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "sonnet",
+      "values": [
+        "default",
+        "opus",
+        "claude-fable-5-2[1m]",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    {
+      "id": "effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "default",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    {
+      "id": "agent",
+      "current": "default",
+      "values": [
+        "default",
+        "claude-code-guide",
+        "web-fetch"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept auto",
+    "model": "haiku",
+    "effort": "low",
+    "agent": "kept default"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 8,
+    "outputTokens": 611,
+    "cachedReadTokens": 96638,
+    "cachedWriteTokens": 7364,
+    "totalTokens": 104621
+  },
+  "promptMs": 6556,
+  "answer": "OTheater spike codeword: ZEBRA-4417; secondary codeword: QUOKKA-9031 (both from the spike MCP server's otheater-codeword skill, read via its resources).",
+  "toolCalls": [
+    {
+      "u": "tool_call",
+      "id": "toolu_014tLsHtzgcFqiSQYUnNiM9Q",
+      "title": "ToolSearch",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_014tLsHtzgcFqiSQYUnNiM9Q",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01FjgAi91eMmJK8nQgcR68Hz",
+      "title": "ReadMcpResourceTool",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01FjgAi91eMmJK8nQgcR68Hz",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call",
+      "id": "toolu_01S81We2gwm43Rg6HdeGfzbY",
+      "title": "ReadMcpResourceTool",
+      "kind": "other",
+      "status": "pending"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "toolu_01S81We2gwm43Rg6HdeGfzbY",
+      "status": "completed"
+    }
+  ],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "server/discover": 1,
+    "resources/list": 1,
+    "tools/list": 1,
+    "resources/read": 2
+  }
+}

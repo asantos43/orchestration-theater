@@ -1,0 +1,113 @@
+{
+  "name": "codex-probe",
+  "client": "codex",
+  "scenario": "probe",
+  "tag": "",
+  "date": "2026-11-29T02:47:40.188Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/codex-acp",
+    "title": "Codex",
+    "version": "2.6.0"
+  },
+  "agentCapabilities": {
+    "auth": {
+      "logout": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+      "embeddedContext": true,
+      "image": true
+    },
+    "sessionCapabilities": {
+      "resume": {},
+      "list": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "title": {},
+      "additionalDirectories": {},
+      "subagents": {},
+      "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+      "acp": false,
+      "http": true,
+      "sse": false
+    },
+    "_meta": {
+      "authStatus": {}
+    }
+  },
+  "sessionNewMs": 877,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "agent",
+      "values": [
+        "read-only",
+        "workspace-write",
+        "agent",
+        "agent-full-access"
+      ]
+    },
+    {
+      "id": "collaboration_mode",
+      "category": "collaboration_mode",
+      "current": "default",
+      "values": [
+        "default",
+        "plan"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "gpt-6.1-sol",
+      "values": [
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna"
+      ]
+    },
+    {
+      "id": "reasoning_effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ]
+    },
+    {
+      "id": "fast-mode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "off",
+        "on"
+      ]
+    }
+  ],
+  "answer": "",
+  "toolCalls": [],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "tools/list": 1
+  }
+}
