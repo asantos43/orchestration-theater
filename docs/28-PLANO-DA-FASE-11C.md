@@ -124,7 +124,7 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
 | P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
-| P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | a fazer |
+| P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | feito (PR a abrir) |
 | P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | a fazer |
 | P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
@@ -364,6 +364,33 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - o `roles` de uma ferramenta de plugin pode citar papéis do bundle.
 
 **Aceite:** um bundle com um plugin embutido e um citado instala com uma aprovação; a ferramenta só aparece para os papéis declarados; a mudança de hash desliga.
+
+**Como ficou (P6)** (2026-11-29, horário de São Paulo; tudo o que o plano não fixa é [proposta]):
+- **Seção `plugins`.** `daemon/src/bundles/sections/plugins.ts`, registrada como a `workflows` (`compose.ts` e `daemon.ts`). O valor da seção é uma lista: um plugin embutido são os arquivos `plugins/<pasta>/<arquivo>` (cada um com `sha256` no manifesto, então coberto pelo hash do bundle; a pasta precisa do `plugin.yaml`), e um citado é `{ref: "git:<url>#<commit de 40 ou 64 hex>"}` ou `{ref: "npm:<nome>@<versão exata>"}`. Uma ref que não é commit nem versão exata, uma ref repetida e um `id` de plugin repetido são recusados com o caminho do erro. [V: testes escritos; só o `tsc` rodou aqui]
+- **Uma aprovação só.** A prévia traz os plugins e as permissões deles (`describePluginPermissions`: `plugins`, `tools` como `<id>__<ferramenta>` e os efeitos `plugin_server_<tipo>`, `plugin_secrets` e `plugin_<efeito>` para o que não é leitura). Instalar o bundle coloca cada plugin em `<data>/plugins/<id>/<versão>/` e grava no `plugins.json` a origem `bundle` e o dono `{id, approvedManifestHash}`. Desligados por padrão. [V: testes escritos]
+- **Hash.** Se o manifesto do plugin muda em disco (o `refresh` do registro), o plugin desliga em todos os projetos e sai `bundle.plugin.hash_changed` (aviso `bundle_hash_changed` do registro, mapeado em `plugins/events.ts`). A instalação emite `bundle.plugin.installed`. [V: testes escritos]
+- **Ativação.** `bundles.plugins.enable`: `ask` (padrão, o plugin fica desligado até alguém ligá-lo com `ot plugin enable`) ou `on_install` (liga, com o hash aprovado, em cada projeto = id de cenário que existe na hora; uma atualização do bundle reaprova). `bundles.plugins.references`: `pinned` (padrão) ou `off` (só embutidos). O `enable` e o `disable` do bundle religam e desligam só sob `on_install`, e desligam sempre.
+- **Papéis.** O `roles` do `plugin.yaml` já aceita `<bundle>/<papel>` pela validação do P2, sem mudança no `core`; o filtro por papel do `PluginAggregator` o aplica (testado com o papel registrado direto no `RoleRegistry` do P2). O filtro do `daemon/src/mcp/server.ts` e os papéis de bundle são do P3: só conferidos.
+- **Eventos novos.** `bundle.plugin.installed` (`bundleId`, `plugin`, `version`, `source` embedded|git|npm, `reference`, `manifestHash`, `enabledProjects`, `update`) e `bundle.plugin.hash_changed` (`bundleId`, `plugin`, `approvedHash`, `currentHash`, `projects`). Contagem do registro de eventos: 198 para 200 no protocolo e 200 para 202 no daemon.
+- **Chaves novas.** `bundles.plugins.references` e `bundles.plugins.enable`.
+- **Ganchos do instalador de bundles** (`bundles/sections.ts`, `install.ts`): `PrepareContext.value` (o valor da seção no manifesto), `PreparedSection.discard` (solta o que a seção preparou, chamado sempre, inclusive na prévia) e `CommittedSection.finish` (depois de gravar o registro do bundle). Mexeram só nesse ponto comum; a seção `workflows` não os usa.
+- **`PluginInstaller`.** Ganhou `stageCited` e `stageEmbedded` (buscam e conferem o manifesto, sem instalar) e o `place()` com desfazer. O `ot plugin update` e o `ot plugin remove` recusam um plugin que é de um bundle (use `ot bundle update` e `ot bundle remove`); um plugin cujo `id` já veio de outra fonte ou de outro bundle dá conflito. O `plugins.install.sources` continua valendo para as citações. O `daemon.ts` constrói o `PluginInstaller` para os bundles.
+- **Não verificado.** Vitest não foi rodado pelo agente (ordem do dono) [N]; o `ot plugin list --json` não mostra o campo `bundle` (fica para o P14) [N]; a ativação por cenário de um modelo de cenário depende do P8 [N]; `docs/reference` não precisou de regeração: nenhuma rota e nenhum schema de manifesto mudou [V].
+
+**Escolhas que não estavam no plano, todas [proposta]:**
+- o formato da seção: arquivos `plugins/<pasta>/...` para o embutido e `{ref}` para o citado;
+- os três ganchos novos do instalador (`value`, `discard`, `finish`);
+- a origem `bundle` e o dono `{id, approvedManifestHash}` no `plugins.json`, e o aviso `bundle_hash_changed`;
+- os campos em camelCase dos dois eventos;
+- `ask` e `on_install` como os dois modos, com projeto = id de cenário e a reaprovação na atualização;
+- um `id` de plugin vindo de outra fonte ou de outro bundle é conflito;
+- `git:` só com commit completo e `npm:` só com versão exata; `plugins.install.sources` ainda se aplica;
+- `ot plugin update` e `remove` recusam o plugin de bundle;
+- os nomes dos efeitos na prévia (`plugin_server_<tipo>`, `plugin_secrets`, `plugin_<efeito>`);
+- o `remove` do bundle exige o plugin desligado em todos os projetos;
+- o desfazer de uma atualização é de melhor esforço;
+- os arquivos embutidos perdem o bit de execução;
+- a ordem da seção `plugins` frente à `roles` do P3 fica para o P3 (o `roles` de uma ferramenta é validado pelo `RoleRegistry` do P2 na leitura do `plugin.yaml`, então o papel citado já precisa existir).
 
 ### P7. Segredos de vários alvos (D11)
 

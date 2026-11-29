@@ -36,6 +36,7 @@ function settings(
   return {
     packages: { ...DEFAULT_BUNDLES_SETTINGS.packages, ...packages },
     sections: { workflows: { max_workflows: maxWorkflows } },
+    plugins: DEFAULT_BUNDLES_SETTINGS.plugins,
   };
 }
 

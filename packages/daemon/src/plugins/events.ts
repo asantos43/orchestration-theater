@@ -167,6 +167,8 @@ export function recordPluginNotice(situations: SituationSink, notice: PluginNoti
  * Records the event of a notice of the registry (`ot plugin ...`). `broken` (a folder that cannot be
  * read) stays a log line: it is not a change the plugins or the hooks react to, and the
  * `needs_approval` that follows an update is the event of what changed for a project. [proposta]
+ * `bundle_hash_changed` (P6) is the event `bundle.plugin.hash_changed`: the plugin of a bundle whose
+ * manifest is no longer the one the bundle approved.
  */
 export function recordRegistryNotice(situations: SituationSink, notice: RegistryNotice): void {
   switch (notice.kind) {
@@ -203,6 +205,15 @@ export function recordRegistryNotice(situations: SituationSink, notice: Registry
           { scenarioId: project },
         );
       }
+      return;
+    case 'bundle_hash_changed':
+      situations.record('bundle.plugin.hash_changed', {
+        bundleId: notice.bundleId,
+        plugin: notice.id,
+        approvedHash: notice.approvedHash,
+        currentHash: notice.currentHash,
+        projects: [...notice.projects],
+      });
       return;
     case 'broken':
       return;

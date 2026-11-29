@@ -114,3 +114,39 @@ export const BundleSignatureFailedPayloadSchema = z.strictObject({
   reason: z.enum(['invalid', 'not_signed', 'not_verified']),
   detail: z.string().min(1),
 });
+
+const ManifestHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * `bundle.plugin.installed` (Phase 11c, P6, [proposta] the fields): the `plugins` section of a bundle
+ * installed one plugin. `source` is where its folder came from: `embedded` (a folder of the bundle),
+ * `git` or `npm` (cited; `reference` is what the bundle wrote, `git:<url>#<commit>` or
+ * `npm:<name>@<version>`, and `null` for an embedded one). `manifestHash` is the hash of its
+ * `plugin.yaml` that the approval of the bundle recorded in `plugins.json`. `enabledProjects` are the
+ * projects (scenarios) that have it on after the install (`bundles.plugins.enable: on_install`;
+ * empty with `ask`). `update` is true when the plugin of this bundle was already installed.
+ */
+export const BundlePluginInstalledPayloadSchema = z.strictObject({
+  bundleId: BundleIdSchema,
+  plugin: z.string().min(1),
+  version: z.string().min(1),
+  source: z.enum(['embedded', 'git', 'npm']),
+  reference: z.string().min(1).nullable(),
+  manifestHash: ManifestHashSchema,
+  enabledProjects: z.array(z.string().min(1)),
+  update: z.boolean(),
+});
+
+/**
+ * `bundle.plugin.hash_changed` (P6, [proposta] the fields): the `plugin.yaml` of a plugin that a bundle
+ * installed is not the one the approval of the bundle recorded (a folder edited, or an update by
+ * another way). The plugin is off in every project until it is approved again (`ot plugin enable`);
+ * `projects` are the ones that had it on and are off now (empty when none had).
+ */
+export const BundlePluginHashChangedPayloadSchema = z.strictObject({
+  bundleId: BundleIdSchema,
+  plugin: z.string().min(1),
+  approvedHash: ManifestHashSchema,
+  currentHash: ManifestHashSchema,
+  projects: z.array(z.string().min(1)),
+});

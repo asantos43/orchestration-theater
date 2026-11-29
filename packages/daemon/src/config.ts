@@ -139,6 +139,8 @@ import {
 } from './workflows/runtime-config.js';
 import {
   BUNDLE_ACTIVATE_MODES,
+  BUNDLE_PLUGIN_ENABLE_MODES,
+  BUNDLE_PLUGIN_REFERENCES_MODES,
   BUNDLE_SIGNATURE_MODES,
   BUNDLE_SOURCES,
   BUNDLE_UNSIGNED_MODES,
@@ -2438,6 +2440,10 @@ export const DaemonConfigSchema = z
      * - `packages.fetch_timeout`, `packages.verify_timeout`, `packages.max_files` (500),
      *   `packages.max_bytes` (`50MB`) and `packages.ssh_keygen` (`auto`, or the path of the program).
      * - `sections.workflows.max_workflows`: how many workflows one bundle may bring (default 50).
+     * - `plugins.references` (P6): `pinned` (default) lets a bundle cite a plugin by a commit or an
+     *   exact version, `off` allows only the plugins embedded in the bundle.
+     * - `plugins.enable` (P6): `ask` (default) leaves each project to turn an installed plugin on,
+     *   `on_install` turns it on in every known project when the bundle is approved.
      */
     bundles: z
       .strictObject({
@@ -2471,6 +2477,12 @@ export const DaemonConfigSchema = z
                 max_workflows: z.int().min(1).max(500).default(50),
               })
               .prefault({}),
+          })
+          .prefault({}),
+        plugins: z
+          .strictObject({
+            references: z.enum(BUNDLE_PLUGIN_REFERENCES_MODES).default('pinned'),
+            enable: z.enum(BUNDLE_PLUGIN_ENABLE_MODES).default('ask'),
           })
           .prefault({}),
       })

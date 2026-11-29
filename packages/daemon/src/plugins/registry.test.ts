@@ -214,6 +214,72 @@ describe('PluginRegistry', () => {
     expect(registry.get('demo-db')?.problem).toContain('version');
   });
 
+  describe('a plugin that belongs to a bundle (P6)', () => {
+    const owned = async (): Promise<string> => {
+      const hash = await hashOf();
+      await registry.register({
+        id: 'demo-db',
+        version: '1.0.0',
+        origin: { kind: 'bundle', bundleId: 'kit', path: 'plugins/demo-db' },
+        dir: folder,
+        manifestHash: hash,
+        bundle: { id: 'kit', approvedManifestHash: hash },
+      });
+      return hash;
+    };
+
+    it('keeps the owner and the origin in plugins.json and in the view', async () => {
+      const hash = await owned();
+      expect(registry.get('demo-db')?.bundle).toEqual({ id: 'kit', approvedManifestHash: hash });
+      expect(registry.get('demo-db')?.origin).toEqual({
+        kind: 'bundle',
+        bundleId: 'kit',
+        path: 'plugins/demo-db',
+      });
+      registry.close();
+      registry = await PluginRegistry.open({
+        dataDir: data.dir,
+        clock,
+        logger: createSilentLogger(),
+      });
+      expect(registry.get('demo-db')?.bundle).toEqual({ id: 'kit', approvedManifestHash: hash });
+    });
+
+    it('a hash that is not the approved one turns it off and says so once', async () => {
+      const approved = await owned();
+      await registry.enable('demo-db', 'p1', approved);
+      const notices: PluginNotice[] = [];
+      registry.onNotice((notice) => notices.push(notice));
+
+      await writeFile(join(folder, 'plugin.yaml'), manifestText({ variant: 'changed' }));
+      await registry.refresh();
+      await registry.refresh();
+
+      expect(registry.activeFor('p1')).toEqual([]);
+      const current = await hashOf();
+      expect(notices.filter((notice) => notice.kind === 'bundle_hash_changed')).toEqual([
+        {
+          kind: 'bundle_hash_changed',
+          id: 'demo-db',
+          bundleId: 'kit',
+          approvedHash: approved,
+          currentHash: current,
+          projects: ['p1'],
+        },
+      ]);
+    });
+
+    it('a plugin with no owner never says it', async () => {
+      await registerFolder();
+      await registry.enable('demo-db', 'p1');
+      const notices: PluginNotice[] = [];
+      registry.onNotice((notice) => notices.push(notice));
+      await writeFile(join(folder, 'plugin.yaml'), manifestText({ variant: 'changed' }));
+      await registry.refresh();
+      expect(notices.map((notice) => notice.kind)).toEqual(['needs_approval']);
+    });
+  });
+
   it('remove forgets the plugin and its activations', async () => {
     await registerFolder();
     await registry.enable('demo-db', 'p1');

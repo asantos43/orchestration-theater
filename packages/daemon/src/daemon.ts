@@ -147,6 +147,7 @@ import { ExecutorService } from './executors/service.js';
 import { ProfileLoginService } from './profiles/login.js';
 import { ProfileService, profileSettingsOf } from './profiles/service.js';
 import { defaultPromptSource } from './prompts.js';
+import { PluginInstaller } from './plugins/install.js';
 import { PluginRegistry } from './plugins/registry.js';
 import { sweepDaemonFileTemporaries } from './temporaries.js';
 import { pluginExtraEnv } from './plugins/secrets.js';
@@ -1002,7 +1003,28 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           issueTracker: composition.issueTracker,
           pullRequests: composition.triggerPorts.pullRequests,
           collaborators: composition.triggerPorts.collaborators,
-          bundleEnv: { env: process.env, cwd: process.cwd(), settings: () => config.bundles },
+          bundleEnv: {
+            env: process.env,
+            cwd: process.cwd(),
+            settings: () => config.bundles,
+            // Phase 11c, P6: the plugins a bundle brings go in through the installer of Phase 9,
+            // into the registry the daemon watches (`bundles.plugins.enable` says where they are on).
+            plugins: {
+              registry: plugins,
+              installer: new PluginInstaller({
+                registry: plugins,
+                dataDir: paths.dataDir,
+                sources: config.plugins.install.sources,
+                timeoutMs: config.plugins.install.timeout,
+                npm: config.plugins.install.npm,
+                env: process.env,
+                cwd: process.cwd(),
+                logger,
+                frameworkToolNames: registries.tools.list().map((tool) => tool.name),
+              }),
+              projects: async () => (await store.scenarios.list()).map((scenario) => scenario.id),
+            },
+          },
           situations: composition.situations,
         });
   // Phase 11b, P12: `github-issues`, `pr-review` and `ci-fix` go into the library (idempotent); a

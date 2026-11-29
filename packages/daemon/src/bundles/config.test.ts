@@ -29,6 +29,9 @@ describe('bundles', () => {
         '  sections:',
         '    workflows:',
         '      max_workflows: 3',
+        '  plugins:',
+        '    references: off',
+        '    enable: on_install',
         '',
       ].join('\n'),
     );
@@ -46,6 +49,7 @@ describe('bundles', () => {
         ssh_keygen: '/usr/bin/ssh-keygen',
       },
       sections: { workflows: { max_workflows: 3 } },
+      plugins: { references: 'off', enable: 'on_install' },
     });
   });
 

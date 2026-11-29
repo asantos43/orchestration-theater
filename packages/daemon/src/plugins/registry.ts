@@ -91,6 +91,15 @@ const originSchema = z.discriminatedUnion('kind', [
     /** The commit the `ref` had at install time: the folder is that commit and nothing else. */
     commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   }),
+  z.strictObject({
+    /**
+     * A plugin embedded in a bundle (Phase 11c, P6): the folder came out of the bundle `bundleId`,
+     * from `path` inside it. The folder is a copy kept in `<data>/plugins/<id>/<version>/`.
+     */
+    kind: z.literal('bundle'),
+    bundleId: z.string().min(1),
+    path: z.string().min(1),
+  }),
 ]);
 
 /** Where a plugin came from (N236). */
@@ -103,6 +112,19 @@ const activationSchema = z.strictObject({
   approvedAt: z.int().nonnegative(),
 });
 
+/**
+ * The bundle that installed a plugin (P6, D2, [proposta]) and the hash of its manifest that the
+ * approval of the bundle recorded. A plugin of a bundle (embedded or cited) is changed and removed
+ * through the bundle; the hash is what `bundle.plugin.hash_changed` compares the manifest on disk with.
+ */
+const bundleOwnerSchema = z.strictObject({
+  id: z.string().min(1),
+  approvedManifestHash: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+/** The bundle that owns a plugin, as `plugins.json` keeps it. */
+export type PluginBundleOwner = z.infer<typeof bundleOwnerSchema>;
+
 const recordSchema = z.strictObject({
   id: idSchema,
   version: z.string().min(1),
@@ -113,6 +135,8 @@ const recordSchema = z.strictObject({
   manifestHash: z.string().regex(/^[0-9a-f]{64}$/),
   installedAt: z.int().nonnegative(),
   projects: z.array(activationSchema),
+  /** Only a plugin that a bundle installed has it. */
+  bundle: bundleOwnerSchema.optional(),
 });
 
 const fileSchema = z.strictObject({
@@ -155,6 +179,8 @@ export interface PluginView {
   readonly origin: PluginOrigin;
   readonly dir: string;
   readonly installedAt: number;
+  /** The bundle that installed it (P6), when one did. */
+  readonly bundle: PluginBundleOwner | undefined;
   /** The hash registered at install or update time. */
   readonly manifestHash: string;
   /** The hash of the manifest on disk now; `undefined` when it cannot be read (see `problem`). */
@@ -180,7 +206,19 @@ export type PluginNotice =
       readonly id: string;
       readonly projects: readonly string[];
     }
-  | { readonly kind: 'broken'; readonly id: string; readonly problem: string };
+  | { readonly kind: 'broken'; readonly id: string; readonly problem: string }
+  | {
+      /**
+       * The manifest of a plugin that a bundle installed is not the one the approval of the bundle
+       * recorded (P6). `projects` are the ones that had it on and are off now.
+       */
+      readonly kind: 'bundle_hash_changed';
+      readonly id: string;
+      readonly bundleId: string;
+      readonly approvedHash: string;
+      readonly currentHash: string;
+      readonly projects: readonly string[];
+    };
 
 /** The change of the active plugins: which projects have another list now. */
 export interface PluginsChange {
@@ -346,6 +384,8 @@ export class PluginRegistry {
     readonly origin: PluginOrigin;
     readonly dir: string;
     readonly manifestHash: string;
+    /** The bundle that installs it (P6); with none, the plugin is not owned by a bundle. */
+    readonly bundle?: PluginBundleOwner | undefined;
   }): Promise<RegisterOutcome> {
     return await this.#mutate((file) => {
       const record: RegisteredPlugin = recordSchema.parse({
@@ -356,6 +396,7 @@ export class PluginRegistry {
         manifestHash: input.manifestHash,
         installedAt: this.#clock.now(),
         projects: [],
+        ...(input.bundle === undefined ? {} : { bundle: input.bundle }),
       });
       const index = file.plugins.findIndex((plugin) => plugin.id === input.id);
       const previous = file.plugins[index];
@@ -681,7 +722,11 @@ export class PluginRegistry {
   #announce(notice: PluginNotice): void {
     const log = this.#logger;
     if (log !== undefined) {
-      if (notice.kind === 'needs_approval' || notice.kind === 'broken')
+      if (
+        notice.kind === 'needs_approval' ||
+        notice.kind === 'broken' ||
+        notice.kind === 'bundle_hash_changed'
+      )
         log.warn(notice, `plugin ${notice.kind}`);
       else log.info(notice, `plugin ${notice.kind}`);
     }
@@ -724,6 +769,7 @@ function viewOf(loaded: Loaded): PluginView {
     origin: record.origin,
     dir: record.dir,
     installedAt: record.installedAt,
+    bundle: record.bundle,
     manifestHash: record.manifestHash,
     currentManifestHash: loaded.currentHash,
     manifest: loaded.manifest,
@@ -807,11 +853,44 @@ function diffNotices(
     if (now.problem !== undefined && now.problem !== was?.problem) {
       notices.push({ kind: 'broken', id, problem: now.problem });
     }
+    // A plugin of a bundle whose manifest is no longer the one the bundle approved (P6).
+    const drift = bundleDrift(now);
+    if (
+      drift !== undefined &&
+      (was === undefined || bundleDrift(was)?.currentHash !== drift.currentHash)
+    ) {
+      notices.push({ kind: 'bundle_hash_changed', id, ...drift });
+    }
   }
   for (const [id, was] of before) {
     if (!after.has(id)) notices.push({ kind: 'removed', id, version: was.record.version });
   }
   return notices;
+}
+
+/** The bundle and the two hashes, when the manifest on disk is not the one the bundle approved. */
+function bundleDrift(loaded: Loaded):
+  | {
+      readonly bundleId: string;
+      readonly approvedHash: string;
+      readonly currentHash: string;
+      readonly projects: readonly string[];
+    }
+  | undefined {
+  const { bundle } = loaded.record;
+  const current = loaded.currentHash;
+  if (bundle === undefined || current === undefined || current === bundle.approvedManifestHash) {
+    return undefined;
+  }
+  return {
+    bundleId: bundle.id,
+    approvedHash: bundle.approvedManifestHash,
+    currentHash: current,
+    projects: loaded.record.projects
+      .filter((activation) => activation.approvedManifestHash !== current)
+      .map((activation) => activation.project)
+      .sort(),
+  };
 }
 
 function fingerprint(plugin: ActivePlugin): string {

@@ -215,6 +215,8 @@ describe('daemon event registry', () => {
       'bundle.removed',
       'bundle.rejected',
       'bundle.signature_failed',
+      'bundle.plugin.installed',
+      'bundle.plugin.hash_changed',
       'workflow.trigger.fired',
       'workflow.trigger.skipped',
       'workflow.poll.failed',
