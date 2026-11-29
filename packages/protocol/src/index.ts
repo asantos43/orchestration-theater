@@ -37,6 +37,7 @@ export * from './workflow-play-events.js';
 export * from './workflow-snapshot-events.js';
 export * from './applied-change-events.js';
 export * from './workflow-binding-events.js';
+export * from './unattended-events.js';
 export * from './workflow-codehost-events.js';
 export * from './workflow-library-events.js';
 export * from './bundle-events.js';

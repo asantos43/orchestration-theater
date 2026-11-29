@@ -39,6 +39,7 @@ import {
 } from 'xstate';
 import { z } from 'zod';
 import type { AskApproval } from '../browser/approval.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import { situationText } from '../situations.js';
 import type { PluginEffectRegistry } from '../workspace/plugin-effects.js';
 import type { WorkflowRunningOnChange } from './config.js';
@@ -110,6 +111,8 @@ export interface WorkflowRuntimeOptions {
   readonly tools?: ToolCaller | undefined;
   /** Opens a question to the Producer (`approval`). */
   readonly ask?: AskApproval | undefined;
+  /** What an `approval` with `on_timeout: recommended` does when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   /** The verifiers of the effects of the plugins (`call_tool` uses the one of its tool). */
   readonly pluginEffects?: PluginEffectRegistry | undefined;
   /** The ports and the security settings of the code host steps (P8); without it they fail with `code_host_unavailable`. */
@@ -317,6 +320,7 @@ export class WorkflowRuntime {
       settings: options.settings ?? DEFAULT_WORKFLOW_RUNTIME,
       tools: options.tools,
       ask: options.ask,
+      unattended: options.unattended,
       pluginEffects: options.pluginEffects,
       codeHost: options.codeHost,
     };

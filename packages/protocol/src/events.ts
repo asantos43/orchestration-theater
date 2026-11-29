@@ -142,6 +142,7 @@ import {
   WorkflowTriggerSkippedPayloadSchema,
 } from './workflow-trigger-events.js';
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
+import { DecisionUnattendedPayloadSchema } from './unattended-events.js';
 import {
   BundleDraftCreatedPayloadSchema,
   BundleDraftInvalidPayloadSchema,
@@ -1488,6 +1489,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: BundleDraftInvalidPayloadSchema,
   }),
+  // A decision nobody answered (plan of Phase 9b, P7, N362).
+  defineEventType({
+    type: 'decision.unattended',
+    schemaVersion: 1,
+    payload: DecisionUnattendedPayloadSchema,
+  }),
 ] as const;
 
 type DaemonEventDefinition = (typeof DAEMON_EVENT_DEFINITIONS)[number];
@@ -1722,6 +1729,7 @@ export type SetupConfirmedPayload = DaemonEventPayloads['setup.confirmed'];
 export type SetupCancelledPayload = DaemonEventPayloads['setup.cancelled'];
 export type DecisionCreatedPayload = DaemonEventPayloads['decision.created'];
 export type DecisionAnsweredPayload = DaemonEventPayloads['decision.answered'];
+export type DecisionUnattendedPayload = DaemonEventPayloads['decision.unattended'];
 export type ScenarioArchivedPayload = DaemonEventPayloads['scenario.archived'];
 export type DemandTransitionedPayload = DaemonEventPayloads['demand.transitioned'];
 

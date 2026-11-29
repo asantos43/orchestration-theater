@@ -34,6 +34,7 @@ import { createDaemonHandoff, type LateHandoff } from './handoff-wiring.js';
 import type { OrchestrationHandlers } from './handlers.js';
 import type { PlayOpening } from './open-play.js';
 import type { AppliedChangeService } from '../workspace/applied-change.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import { OrchestrationEffects, type PlayDeliveries } from './play-effects.js';
 import { ChatPresence } from './presence.js';
 import { RoleSelection } from './role-selection.js';
@@ -63,6 +64,8 @@ export interface OrchestrationInput {
   readonly home?: string;
   /** The Director's supervision (P14 of Phase 11b), bound here with the Director sessions. */
   readonly supervision?: SupervisionService;
+  /** What to do with a question nobody answers (P7 of Phase 9b), bound with the same runtime. */
+  readonly unattended?: UnattendedPort;
   /** The questions of the Actors to the Director (P15 of Phase 11b), bound with the same runtime. */
   readonly askDirector?: AskDirectorService;
   /**
@@ -271,6 +274,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     chatFlow,
     selection,
     disk: composition.disk,
+    unattended: input.unattended,
   });
   // P14 of Phase 11b: the supervision follows the log and speaks to the Director through its queue.
   // The bind is not awaited: the follower starts at once, and a failure only costs the supervision.

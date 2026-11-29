@@ -25,6 +25,8 @@ import {
   type PlayRunner,
 } from '../pipeline/index.js';
 import type { ChatFlow } from '../scenarios/chat-flow.js';
+import type { UnattendedPort } from '../unattended/service.js';
+import { questionsOfInput, watchQuestion } from '../unattended/watch.js';
 import type { Workspace } from '../workspace/index.js';
 import type { DirectorSessions } from './director.js';
 import { openPlayFromNeed } from './open-play.js';
@@ -96,6 +98,11 @@ export interface OrchestrationRuntime {
   readonly selection?: Pick<RoleSelection, 'waiting'> | undefined;
   /** The gate of the full disk: `open_play` is refused while it is closed (Phase 11, P5). */
   readonly disk?: { paused(): boolean } | undefined;
+  /**
+   * What to do with a question nobody answers (Phase 9b, P7, N362): `chat.unanswered` for a chat
+   * and `schedule.unattended_decision` for a task. Without it, a question waits for the Producer.
+   */
+  readonly unattended?: UnattendedPort | undefined;
 }
 
 /** "the actor waiting for quota of claude-code/a (demand d1)", for the Director. */
@@ -438,7 +445,7 @@ export class OrchestrationHandlers {
    */
   async openApproval(
     scenarioId: string,
-    input: z.infer<typeof askProducerInput> & {
+    input: z.input<typeof askProducerInput> & {
       source?: typeof SHELL_ASK_SOURCE;
       shell?: ShellAskMark;
     },
@@ -498,14 +505,17 @@ export class OrchestrationHandlers {
     });
     const waiting = this.board.wait(id);
     await rt.chatFlow?.sync(scenarioId, 'ask_producer', { decisionId: id });
+    const watch = this.#watchUnanswered(rt, scenarioId, id, input);
     try {
       const answer = await waiting;
+      watch?.stop();
       await rt.chatFlow?.sync(scenarioId, 'producer_answered', { decisionId: id });
       // The channel sends `{answers: [...]}`; anything else is passed on whole.
       return {
         answers: isRecord(answer) && 'answers' in answer ? (answer.answers ?? null) : answer,
       };
     } catch (error) {
+      watch?.stop();
       await rt.store.decisions.cancel(id).catch(() => undefined);
       await rt.chatFlow
         ?.sync(scenarioId, 'ask_cancelled', { decisionId: id })
@@ -515,5 +525,47 @@ export class OrchestrationHandlers {
         error instanceof Error ? error.message : 'The question was not answered.',
       );
     }
+  }
+
+  /**
+   * Puts the question under the rule of its scenario when nobody answers (Phase 9b, P7): after
+   * `wait_for` the daemon answers with the recommended option, or with the safe option of an
+   * irreversible question, and writes `decision.unattended`; a mode or a question that cannot be
+   * answered alone pauses and writes the event. Nothing without `rt.unattended`.
+   */
+  #watchUnanswered(
+    rt: OrchestrationRuntime,
+    scenarioId: string,
+    decisionId: string,
+    input: z.infer<typeof askProducerInput>,
+  ): { stop(): void } | undefined {
+    const port = rt.unattended;
+    if (port === undefined) return undefined;
+    return watchQuestion(
+      port,
+      {
+        scenarioId,
+        decisionId,
+        origin: 'ask_producer',
+        questions: questionsOfInput(input),
+        answer: async (answers) => {
+          if (!this.board.has(decisionId)) return false;
+          const answer: JsonObject = { answers: [...answers] };
+          try {
+            await rt.store.decisions.decide(decisionId, { answer, decidedBy: 'daemon' });
+          } catch {
+            // Answered or withdrawn at the same time: the Producer's answer stands.
+            return false;
+          }
+          return this.board.resolve(decisionId, answer);
+        },
+      },
+      (error) => {
+        rt.logger.warn(
+          { err: error, decisionId },
+          'unattended: the watch of a question failed; it keeps waiting for the Producer',
+        );
+      },
+    );
   }
 }

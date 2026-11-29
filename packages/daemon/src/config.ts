@@ -98,6 +98,7 @@ import {
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
+import { ChatUnansweredConfigSchema, ScheduleConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
 import {
   COLLAB_ASK_DIRECTOR_MODES,
@@ -3016,6 +3017,11 @@ export const DaemonConfigSchema = z
     chat: z
       .strictObject({
         history: z.int().min(1).default(200),
+        /**
+         * The rule of a question nobody answers (architecture 5.3, N30; Phase 9b, P7, N362): see
+         * `unattended/config.ts`. A directive can change it per scenario (`chat.unanswered`).
+         */
+        unanswered: ChatUnansweredConfigSchema,
         /** [proposta] Who counts as watching a play: see {@link CHAT_PRESENCE_MODES}. */
         presence: z.enum(CHAT_PRESENCE_MODES).default('connected'),
         /** [proposta] How long after its last poll an `ot chat` still counts as present (`presence: connected`). */
@@ -3067,6 +3073,12 @@ export const DaemonConfigSchema = z
     atif: AtifConfigSchema,
     /** [proposta] The analysis of the system (architecture 5.11, N55 and N217): see `analysis/analysis-config.ts`. */
     analysis: AnalysisConfigSchema,
+    /**
+     * [proposta] The keys of the scheduler that the decision without anyone watching reads (Phase 9b,
+     * P7, architecture 5.15, N13 and N30): see `unattended/config.ts`. The other `schedule.*` keys
+     * come with the scheduler.
+     */
+    schedule: ScheduleConfigSchema,
     /** What the start-up does after a crash or a restart (architecture 5.21). */
     recovery: z
       .strictObject({

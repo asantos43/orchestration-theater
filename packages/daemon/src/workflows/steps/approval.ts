@@ -3,6 +3,12 @@ import type { JsonValue } from '@otheater/core';
 import { buildDaemonEvent } from '@otheater/protocol';
 import { durationMs } from '@otheater/workflows';
 import { APPROVE_LABEL, DENY_LABEL, isApproval } from '../../browser/approval.js';
+import {
+  decideCall,
+  type UnattendedPolicy,
+  type UnattendedQuestion,
+} from '../../unattended/policy.js';
+import { unattendedPayload } from '../../unattended/watch.js';
 import { runEffect } from '../../workspace/effects.js';
 import { WORKFLOW_EFFECT_TYPES, verifyApproval } from '../effects.js';
 import type { WorkflowApprovalOnTimeout } from '../runtime-config.js';
@@ -52,6 +58,15 @@ function savedText(ctx: StepContext, name: string): string | undefined {
  *   `workflows.runtime.approval.on_timeout`) decides: `stop` ends the run as cancelled, `reject`
  *   gives `approved: false` and the edges decide. With no timeout (the node and
  *   `workflows.runtime.approval.timeout` say none) it waits for ever.
+ * - `on_timeout: recommended` (Phase 9b, P7, N362) puts the approval under the rule for a question
+ *   nobody answers (`UnattendedPort.policyFor`: `chat.unanswered`, or `schedule.unattended_decision`
+ *   in a task). The deadline is the `timeout` of the node, else the `wait_for` of the rule; at it the
+ *   run goes on with the recommended option of the node (`recommended`, default `deny`), or with
+ *   its `safe_option` when the node is `irreversible`. An irreversible node with no safe option, a
+ *   rule that never decides (`wait`, `pause_notify`), pauses: the question stays open, with no
+ *   deadline, and `decision.unattended` (`paused`) is written. [proposta] Where the rule says to
+ *   wait, it wins over the `timeout` of the node. Without the port, the rule is "decide at the
+ *   `timeout` of the node, and wait for ever when there is none".
  */
 export const approvalStep: StepRunner = {
   type: 'approval',
@@ -63,20 +78,36 @@ export const approvalStep: StepRunner = {
     const timeoutMs =
       typeof timeoutText === 'string' ? durationMs(timeoutText) : settings.approvalTimeoutMs;
     const onTimeout: WorkflowApprovalOnTimeout =
-      ctx.params.on_timeout === 'stop' || ctx.params.on_timeout === 'reject'
+      ctx.params.on_timeout === 'stop' ||
+      ctx.params.on_timeout === 'reject' ||
+      ctx.params.on_timeout === 'recommended'
         ? ctx.params.on_timeout
         : settings.approvalOnTimeout;
-
-    let deadline: number | null = savedNumber(ctx, 'deadline') ?? null;
-    if (deadline === null && timeoutMs !== null) {
-      deadline = clock.now() + timeoutMs;
-      await ctx.memo.set('deadline', deadline);
-    }
 
     const question =
       typeof ctx.params.prompt === 'string'
         ? ctx.params.prompt
         : `The workflow ${ctx.workflow.id} (${ctx.workflow.version}) asks to go on at "${ctx.node}".`;
+
+    // The rule for a question nobody answers, only for `on_timeout: recommended`.
+    const facts = questionOf(ctx, question);
+    const policy =
+      onTimeout === 'recommended'
+        ? await (ctx.deps.unattended?.policyFor(ctx.scenarioId) ??
+            Promise.resolve(withoutPort(timeoutMs)))
+        : undefined;
+    const waitMs =
+      policy === undefined
+        ? timeoutMs
+        : policy.mode === 'wait' || policy.mode === 'pause_notify'
+          ? null
+          : (timeoutMs ?? policy.waitMs);
+
+    let deadline: number | null = savedNumber(ctx, 'deadline') ?? null;
+    if (deadline === null && waitMs !== null) {
+      deadline = clock.now() + waitMs;
+      await ctx.memo.set('deadline', deadline);
+    }
 
     // A question of an earlier run of the daemon can no longer be answered: it is withdrawn.
     const stale = savedText(ctx, 'decision');
@@ -102,7 +133,7 @@ export const approvalStep: StepRunner = {
                 ],
                 multi_select: false,
                 open: false,
-                recommended: DENY_LABEL,
+                recommended: facts.recommended ?? DENY_LABEL,
               },
             ],
           });
@@ -133,7 +164,40 @@ export const approvalStep: StepRunner = {
         ordinal: ctx.ordinal,
         prompt: question.slice(0, 500),
       });
-      const waited = await waitFor(ctx, opened.answer, deadline);
+      const askedAt = clock.now();
+      if (policy?.mode === 'pause_notify') {
+        // Nobody is looking and the rule says not to decide: the question stays open, and it is said.
+        await recordUnattended(ctx, policy, facts, opened.decisionId, 0);
+      }
+      let waited = await waitFor(ctx, opened.answer, deadline);
+      if (waited.kind === 'timeout' && policy !== undefined) {
+        const waitedMs = Math.max(0, clock.now() - askedAt);
+        const verdict = decideCall(policy, [facts]);
+        const first = verdict.verdicts[0];
+        if (verdict.outcome === 'chosen' && first?.kind === 'chosen') {
+          // The daemon answers for the Producer: the decision is decided by it, not withdrawn.
+          await store.decisions
+            .decide(opened.decisionId, {
+              answer: { answers: [first.chosen] },
+              decidedBy: 'daemon',
+            })
+            .catch(() => undefined);
+          await ctx.memo.set('decision', null);
+          await recordUnattended(ctx, policy, facts, opened.decisionId, waitedMs);
+          const approved = first.chosen === APPROVE_LABEL;
+          await emitApproval(ctx, 'workflow.approval.resolved', {
+            node: ctx.node,
+            ordinal: ctx.ordinal,
+            approved,
+            by: 'timeout',
+          });
+          return { kind: 'done', output: { approved }, effect: outcome.origin };
+        }
+        // It cannot decide alone (irreversible with no safe option, nothing recommended): it says
+        // so and keeps the question open, with no deadline, for the Producer.
+        await recordUnattended(ctx, policy, facts, opened.decisionId, waitedMs);
+        waited = await waitFor(ctx, opened.answer, null);
+      }
       await ctx.memo.set('decision', null);
       if (waited.kind === 'answered') {
         const approved = isApproval(waited.answer);
@@ -219,4 +283,58 @@ async function waitFor(
   } finally {
     release.abort();
   }
+}
+
+/** The facts of the question of an `approval` that the rule for a question nobody answers reads. */
+function questionOf(ctx: StepContext, prompt: string): UnattendedQuestion {
+  const labelOf = (value: unknown): string | undefined =>
+    value === 'allow' ? APPROVE_LABEL : value === 'deny' ? DENY_LABEL : undefined;
+  return {
+    question: prompt,
+    options: [APPROVE_LABEL, DENY_LABEL],
+    recommended: labelOf(ctx.params.recommended) ?? DENY_LABEL,
+    irreversible: ctx.params.irreversible === true,
+    safeOption: labelOf(ctx.params.safe_option),
+  };
+}
+
+/** The rule when the daemon has no port: decide at the `timeout` of the node, or wait for ever. */
+function withoutPort(timeoutMs: number | null): UnattendedPolicy {
+  return {
+    source: 'chat',
+    mode: timeoutMs === null ? 'wait' : 'wait_then_recommended',
+    waitMs: timeoutMs ?? 0,
+    irreversible: 'safe_option',
+  };
+}
+
+/**
+ * Writes `decision.unattended` of the question of the node. [proposta] Nothing notifies yet: the
+ * `Notifier` of P6 is wired where a `paused` outcome is recorded (`UnattendedPort.record`).
+ */
+async function recordUnattended(
+  ctx: StepContext,
+  policy: UnattendedPolicy,
+  facts: UnattendedQuestion,
+  decisionId: string,
+  waitedMs: number,
+): Promise<void> {
+  const payload = unattendedPayload({
+    decisionId,
+    origin: 'approval',
+    policy,
+    questions: [facts],
+    verdict: decideCall(policy, [facts]),
+    waitedMs,
+    node: ctx.node,
+  });
+  if (ctx.deps.unattended !== undefined) {
+    await ctx.deps.unattended.record(ctx.scenarioId, payload, ctx.runId);
+    return;
+  }
+  await ctx.deps.store.events.append({
+    ...buildDaemonEvent('decision.unattended', payload),
+    scenarioId: ctx.scenarioId,
+    playId: ctx.runId,
+  });
 }
