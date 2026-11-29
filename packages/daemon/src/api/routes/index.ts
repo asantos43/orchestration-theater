@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ApiHandlers } from '../handlers.js';
 import { registerAnalysisRoutes } from './analysis.js';
+import { registerAppliedChangeCommands, registerAppliedChangeRoutes } from './applied-changes.js';
 import { registerAtifRoutes } from './atif.js';
 import { registerAttachmentRoutes } from './attachments.js';
 import { registerAttemptCommands } from './attempt-commands.js';
@@ -32,6 +33,7 @@ import { registerTelemetryRoutes } from './telemetry.js';
 import { registerTrajectoryRoutes } from './trajectories.js';
 import { registerUpdateCommands, registerUpdateRoutes } from './updates.js';
 import { registerUsageRoutes } from './usage.js';
+import { registerBundleCommands, registerBundleRoutes } from './bundles.js';
 import { registerWorkflowCommands, registerWorkflowRoutes } from './workflows.js';
 
 export type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
@@ -62,8 +64,10 @@ export function registerReadRoutes(handlers: ApiHandlers, deps: ReadRouteDeps): 
   registerAnalysisRoutes(handlers, deps);
   registerTelemetryRoutes(handlers, deps);
   registerPluginRoutes(handlers, deps);
+  registerAppliedChangeRoutes(handlers, deps);
   registerUpdateRoutes(handlers, deps);
   registerWorkflowRoutes(handlers, deps);
+  registerBundleRoutes(handlers, deps);
 }
 
 /**
@@ -92,6 +96,8 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerSetupCommands(register, deps);
   registerDirectCommands(register, deps);
   registerPluginCommands(register, deps);
+  registerAppliedChangeCommands(register, deps);
   registerUpdateCommands(register, deps);
   registerWorkflowCommands(register, deps);
+  registerBundleCommands(register, deps);
 }

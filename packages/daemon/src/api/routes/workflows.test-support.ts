@@ -10,7 +10,7 @@ import type { PluginAggregator } from '../../plugins/aggregate.js';
 import { RecoveryGate } from '../../recovery/gate.js';
 import { makeTempDataDir, RecordingSituations } from '../../test-helpers.js';
 import { composeWorkflows, type ComposedWorkflows } from '../../workflows/compose.js';
-import { tempFolder } from '../../workflows/packages/packages.test-support.js';
+import { tempFolder } from '../../bundles/bundles.test-support.js';
 import { workflowRuntimeSettings } from '../../workflows/runtime-config.js';
 import { FakeAsk } from '../../workflows/runtime.test-support.js';
 import { workflowSecuritySettings } from '../../workflows/security-config.js';
@@ -19,6 +19,7 @@ import { ApiServer } from '../server.js';
 import { commandRegistrar } from './command.js';
 import type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
 import { IdempotencyCache } from './idempotency.js';
+import { registerBundleCommands, registerBundleRoutes } from './bundles.js';
 import { registerWorkflowCommands, registerWorkflowRoutes } from './workflows.js';
 
 /**
@@ -49,6 +50,8 @@ export interface Rig {
 export interface RigOptions {
   /** The body of `workflows:` of the configuration. */
   readonly yaml?: string;
+  /** The body of `bundles:` of the configuration (Phase 11c, P5). */
+  readonly bundlesYaml?: string;
   /** Registers the routes with no services (a daemon that composes no engine). */
   readonly bare?: boolean;
   /** Leaves out the simulation services (`mode: fake_agent` then answers 503). */
@@ -60,7 +63,9 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
   const clock = new FakeClock();
   const store = new InMemoryStore({ clock });
   const config = parseConfig(
-    options.yaml === undefined ? 'workflows: {}\n' : `workflows:\n${options.yaml}`,
+    `${options.yaml === undefined ? 'workflows: {}\n' : `workflows:\n${options.yaml}`}${
+      options.bundlesYaml === undefined ? '' : `bundles:\n${options.bundlesYaml}`
+    }`,
   );
   const situations = new RecordingSituations();
   const composed = composeWorkflows({
@@ -75,7 +80,11 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
     ask: new FakeAsk().ask,
     codeHost: new FakeCodeHost({ clock }),
     issueTracker: new FakeIssueTracker({ clock }),
-    packageEnv: { env: { PATH: process.env.PATH }, cwd: await tempFolder('otroutes-cwd-') },
+    bundleEnv: {
+      env: { PATH: process.env.PATH },
+      cwd: await tempFolder('otroutes-cwd-'),
+      settings: () => config.bundles,
+    },
   });
   const gate = new RecoveryGate();
   gate.open();
@@ -106,7 +115,7 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
       : {
           library: composed.library,
           bindings: composed.bindings,
-          packages: composed.packages,
+          bundles: composed.bundles,
           validateOptions: composed.validateOptions,
           settings: () => config.workflows,
           ...(options.noSimulation === true
@@ -135,14 +144,15 @@ export async function makeRig(options: RigOptions = {}): Promise<Rig> {
     baseBranch: 'main',
   });
   registerWorkflowRoutes(server.handlers, { store, workflows } as unknown as ReadRouteDeps);
-  registerWorkflowCommands(
-    commandRegistrar(
-      server.handlers,
-      new IdempotencyCache({ clock, ttlMs: () => 60_000 }),
-      createSilentLogger(),
-    ),
-    { store, workflows } as unknown as CommandRouteDeps,
+  registerBundleRoutes(server.handlers, { store, workflows } as unknown as ReadRouteDeps);
+  const register = commandRegistrar(
+    server.handlers,
+    new IdempotencyCache({ clock, ttlMs: () => 60_000 }),
+    createSilentLogger(),
   );
+  const commandDeps = { store, workflows } as unknown as CommandRouteDeps;
+  registerWorkflowCommands(register, commandDeps);
+  registerBundleCommands(register, commandDeps);
   return {
     server,
     store,

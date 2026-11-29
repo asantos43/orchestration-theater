@@ -1,0 +1,156 @@
+{
+  "name": "codex-ask-lock",
+  "client": "codex",
+  "scenario": "ask",
+  "tag": "lock",
+  "date": "2026-11-29T02:51:26.224Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/codex-acp",
+    "title": "Codex",
+    "version": "2.6.0"
+  },
+  "agentCapabilities": {
+    "auth": {
+      "logout": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+      "embeddedContext": true,
+      "image": true
+    },
+    "sessionCapabilities": {
+      "resume": {},
+      "list": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "title": {},
+      "additionalDirectories": {},
+      "subagents": {},
+      "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+      "acp": false,
+      "http": true,
+      "sse": false
+    },
+    "_meta": {
+      "authStatus": {}
+    }
+  },
+  "sessionNewMs": 1252,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "agent",
+      "values": [
+        "read-only",
+        "workspace-write",
+        "agent",
+        "agent-full-access"
+      ]
+    },
+    {
+      "id": "collaboration_mode",
+      "category": "collaboration_mode",
+      "current": "default",
+      "values": [
+        "default",
+        "plan"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "gpt-6.1-sol",
+      "values": [
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna"
+      ]
+    },
+    {
+      "id": "reasoning_effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ]
+    },
+    {
+      "id": "fast-mode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "off",
+        "on"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept agent",
+    "collaboration_mode": "kept default",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "fast-mode": "kept off"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "totalTokens": 46321,
+    "inputTokens": 4250,
+    "cachedReadTokens": 41984,
+    "cachedWriteTokens": 0,
+    "outputTokens": 87,
+    "thoughtTokens": 0
+  },
+  "promptMs": 8542,
+  "answer": "The `ask_user` tool returned `{\"action\":\"cancel\"}`.",
+  "toolCalls": [
+    {
+      "u": "tool_call",
+      "id": "exec-2a143efb-2f86-41c8-b8b4-22d117e06634",
+      "title": "mcp.spike.ask_user",
+      "kind": "execute",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call",
+      "id": "guardian_assessment:a459b4a6-2a00-47fa-9fe0-30afaaa50dc1",
+      "title": "Guardian Review",
+      "kind": "think",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "guardian_assessment:a459b4a6-2a00-47fa-9fe0-30afaaa50dc1",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "exec-2a143efb-2f86-41c8-b8b4-22d117e06634",
+      "status": "completed"
+    }
+  ],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "tools/list": 1,
+    "tools/call": 1
+  }
+}

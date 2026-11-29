@@ -8,7 +8,7 @@ import { parseConfig } from '../../config.js';
 import { createSilentLogger } from '../../logger.js';
 import type { PluginAggregator } from '../../plugins/aggregate.js';
 import { composeWorkflows, type ComposedWorkflows } from '../compose.js';
-import { tempFolder } from '../packages/packages.test-support.js';
+import { tempFolder } from '../../bundles/bundles.test-support.js';
 import { FakeAsk } from '../runtime.test-support.js';
 import { FakeAgentRunPort } from '../steps/agent/agent.test-support.js';
 import {

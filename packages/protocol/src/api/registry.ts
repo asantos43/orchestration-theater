@@ -6,6 +6,7 @@ import { assertUniqueRoutes, type AnyApiRoute } from './route.js';
 import { EVENT_ROUTES } from './sse.js';
 import { STATUS_ROUTES } from './status.js';
 import { ANALYSIS_ROUTES } from './analysis.js';
+import { APPLIED_CHANGE_ROUTES } from './applied-changes.js';
 import { ATIF_ROUTES } from './atif.js';
 import { ATTACHMENT_ROUTES } from './attachments.js';
 import { ATTEMPT_ROUTES } from './attempts.js';
@@ -28,6 +29,7 @@ import { TRAJECTORY_ROUTES } from './trajectories.js';
 import { USAGE_ROUTES } from './usage.js';
 import { HEALTH_ROUTES } from './health.js';
 import { UPDATE_ROUTES } from './updates.js';
+import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 
 /**
@@ -62,8 +64,10 @@ export const API_ROUTES = {
   ...TRAJECTORY_ROUTES,
   ...ATIF_ROUTES,
   ...ANALYSIS_ROUTES,
+  ...APPLIED_CHANGE_ROUTES,
   ...TELEMETRY_ROUTES,
   ...UPDATE_ROUTES,
+  ...BUNDLE_ROUTES,
   ...WORKFLOW_ROUTES,
   ...HEALTH_ROUTES,
 } as const;

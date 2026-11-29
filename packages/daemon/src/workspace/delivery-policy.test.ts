@@ -79,6 +79,33 @@ describe('resolveDeliveryMode (architecture 5.5, N5)', () => {
     });
   });
 
+  it('keeps applied_change whatever allow_direct_merge, the requester or the presence say (P9)', () => {
+    for (const allowDirectMerge of [true, false]) {
+      for (const attended of [true, false]) {
+        for (const by of ['config', 'project', 'play', 'task', 'producer'] as const) {
+          expect(
+            resolveDeliveryMode({
+              ...base,
+              allowDirectMerge,
+              attended,
+              requested: { mode: 'applied_change', by },
+            }),
+          ).toEqual({
+            mode: 'applied_change',
+            requestedMode: 'applied_change',
+            requestedBy: by,
+            downgraded: false,
+          });
+        }
+      }
+    }
+    expect(resolveDeliveryMode({ ...base, configMode: 'applied_change' })).toMatchObject({
+      mode: 'applied_change',
+      requestedBy: 'config',
+      downgraded: false,
+    });
+  });
+
   it('a request overrides the global mode', () => {
     expect(
       resolveDeliveryMode({
@@ -89,7 +116,7 @@ describe('resolveDeliveryMode (architecture 5.5, N5)', () => {
     ).toMatchObject({ mode: 'pr', requestedBy: 'task', downgraded: false });
   });
 
-  it('never returns a mode outside the three of the config key', () => {
+  it('never returns a mode outside the ones of the config key', () => {
     for (const configMode of DELIVERY_MODES) {
       for (const allowDirectMerge of [true, false]) {
         for (const attended of [true, false]) {

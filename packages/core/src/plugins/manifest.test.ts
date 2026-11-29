@@ -384,6 +384,48 @@ describe('the manifest of a plugin', () => {
     });
   });
 
+  describe('the delivery marks (P9, D4)', () => {
+    it('accepts an apply tool and an undo tool that are external_write', () => {
+      const manifest = postgres();
+      manifest.tools[1].delivery = 'apply';
+      manifest.tools.push({
+        name: 'rollback',
+        roles: [],
+        effects: 'external_write',
+        delivery: 'undo',
+      });
+      const result = parsePluginManifest(manifest);
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.manifest.tools.map((tool) => tool.delivery)).toEqual([
+          undefined,
+          'apply',
+          undefined,
+          'undo',
+        ]);
+      }
+    });
+
+    it('refuses a mark on a tool that is not external_write', () => {
+      const problem = only(refused((m) => (m.tools[0].delivery = 'apply')));
+      expect(problem.path).toBe('tools[0].delivery');
+      expect(problem.message).toContain('external_write');
+    });
+
+    it('refuses an undo tool with no apply tool, and an unknown mark', () => {
+      const lone = only(
+        refused((m) => {
+          m.tools[1].delivery = 'undo';
+        }),
+      );
+      expect(lone.path).toBe('tools[1].delivery');
+      expect(lone.message).toContain('"apply"');
+      expect(only(refused((m) => (m.tools[1].delivery = 'publish'))).path).toBe(
+        'tools[1].delivery',
+      );
+    });
+  });
+
   describe('the text of the manifest', () => {
     it('is read by the reader the caller passes, then validated', () => {
       const result = parsePluginManifestText(JSON.stringify(postgres()), JSON.parse);

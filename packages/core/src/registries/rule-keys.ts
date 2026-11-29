@@ -36,7 +36,11 @@ const roleId = z.string().regex(ROLE_ID_PATTERN);
 export const PRODUCER_QUESTION_MODES = ['choices', 'choices_strict', 'free'] as const;
 export const UNANSWERED_MODES = ['wait_then_recommended', 'wait', 'recommended_now'] as const;
 export const EXHAUSTED_MODES = ['next', 'wait'] as const;
-export const DELIVERY_MODES = ['pr', 'direct_merge', 'ask'] as const;
+/**
+ * How the work is delivered. `applied_change` (Phase 11c, P9, D4) delivers it through a tool of a
+ * plugin instead of git: no push, no PR; the Producer approves the call and a receipt is kept.
+ */
+export const DELIVERY_MODES = ['pr', 'direct_merge', 'ask', 'applied_change'] as const;
 
 /**
  * [proposta] The six keys of version 1 (architecture 5.17). The architecture names the keys by

@@ -1,0 +1,156 @@
+{
+  "name": "codex-task-lock",
+  "client": "codex",
+  "scenario": "task",
+  "tag": "lock",
+  "date": "2026-11-29T02:51:03.895Z",
+  "agentInfo": {
+    "name": "@agentclientprotocol/codex-acp",
+    "title": "Codex",
+    "version": "2.6.0"
+  },
+  "agentCapabilities": {
+    "auth": {
+      "logout": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+      "embeddedContext": true,
+      "image": true
+    },
+    "sessionCapabilities": {
+      "resume": {},
+      "list": {},
+      "close": {},
+      "delete": {},
+      "fork": {},
+      "title": {},
+      "additionalDirectories": {},
+      "subagents": {},
+      "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+      "acp": false,
+      "http": true,
+      "sse": false
+    },
+    "_meta": {
+      "authStatus": {}
+    }
+  },
+  "sessionNewMs": 1327,
+  "config": [
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "agent",
+      "values": [
+        "read-only",
+        "workspace-write",
+        "agent",
+        "agent-full-access"
+      ]
+    },
+    {
+      "id": "collaboration_mode",
+      "category": "collaboration_mode",
+      "current": "default",
+      "values": [
+        "default",
+        "plan"
+      ]
+    },
+    {
+      "id": "model",
+      "category": "model",
+      "current": "gpt-6.1-sol",
+      "values": [
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-5.6-luna"
+      ]
+    },
+    {
+      "id": "reasoning_effort",
+      "category": "thought_level",
+      "current": "high",
+      "values": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ]
+    },
+    {
+      "id": "fast-mode",
+      "category": "model_config",
+      "current": "off",
+      "values": [
+        "off",
+        "on"
+      ]
+    }
+  ],
+  "applied": {
+    "mode": "kept agent",
+    "collaboration_mode": "kept default",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "fast-mode": "kept off"
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "totalTokens": 46010,
+    "inputTokens": 4060,
+    "cachedReadTokens": 41856,
+    "cachedWriteTokens": 0,
+    "outputTokens": 94,
+    "thoughtTokens": 0
+  },
+  "promptMs": 18709,
+  "answer": "It returned: “long_job finished after 8s (blocking call)”.",
+  "toolCalls": [
+    {
+      "u": "tool_call",
+      "id": "exec-53d7c8c3-ed44-4ac9-babb-86b01523c3e5",
+      "title": "mcp.spike.long_job",
+      "kind": "execute",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call",
+      "id": "guardian_assessment:fd4f2275-0ecc-424e-958c-52dcd46a6f23",
+      "title": "Guardian Review",
+      "kind": "think",
+      "status": "in_progress"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "guardian_assessment:fd4f2275-0ecc-424e-958c-52dcd46a6f23",
+      "status": "completed"
+    },
+    {
+      "u": "tool_call_update",
+      "id": "exec-53d7c8c3-ed44-4ac9-babb-86b01523c3e5",
+      "status": "completed"
+    }
+  ],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "tools/list": 1,
+    "tools/call": 1
+  }
+}

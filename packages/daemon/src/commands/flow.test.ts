@@ -12,8 +12,8 @@ import {
   removeTempFolders,
   tempFolder,
   workflowYaml,
-  writePackageFolder,
-} from '../workflows/packages/packages.test-support.js';
+  writeBundleFolder,
+} from '../bundles/bundles.test-support.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE } from '../commands.js';
 import {
   FLOW_ACTIONS,
@@ -449,10 +449,10 @@ describe('ot flow bind, pause, resume, stop and the lists of bindings and runs',
   });
 });
 
-describe('ot flow install', () => {
-  async function makePackage(): Promise<string> {
+describe('ot flow install (a shortcut of ot bundle install)', () => {
+  async function makeBundle(): Promise<string> {
     const root = await tempFolder('otflow-pkg-');
-    await writePackageFolder(root, {
+    await writeBundleFolder(root, {
       id: 'review-kit',
       version: '1.0.0',
       description: 'Review workflows',
@@ -463,10 +463,10 @@ describe('ot flow install', () => {
 
   it('previews without --approve (nothing installed), then installs with the hash it showed', async () => {
     const rig = await makeRig();
-    const origin = await makePackage();
+    const origin = await makeBundle();
     const preview = await flow(rig, 'install', [origin]);
     expect(preview.code, preview.err.join('\n')).toBe(EXIT_OK);
-    expect(preview.out[0]).toMatch(/^Package review-kit 1\.0\.0: 1 workflow\(s\), hash sha256:/u);
+    expect(preview.out[0]).toMatch(/^Bundle review-kit 1\.0\.0: 1 item\(s\), hash sha256:/u);
     expect(preview.out.join('\n')).toMatch(/Permissions: /u);
     expect(preview.out.join('\n')).toMatch(/Signature: /u);
     const hint = preview.out.find((line) => line.includes('--approve'));
@@ -476,15 +476,17 @@ describe('ot flow install', () => {
     const hash = /--approve (sha256:[0-9a-f]+)/u.exec(hint ?? '')?.[1] ?? '';
     const installed = await flow(rig, 'install', [origin], { approve: hash });
     expect(installed.code).toBe(EXIT_OK);
-    expect(installed.out[0]).toBe('Package review-kit 1.0.0: installed.');
-    expect(installed.out[1]).toBe('  review 1.0.0 (active)');
+    expect(installed.out[0]).toBe('Bundle review-kit 1.0.0: installed.');
+    expect(installed.out[1]).toBe('  workflows: review@1.0.0 (active)');
+    expect((await rig.composed.library.active('review'))?.source).toBe('package');
+    // The packages are not a list of `ot flow` any more: `ot bundle list` is.
     const packages = await flow(rig, 'list', ['packages']);
-    expect(packages.out[0]).toMatch(/^review-kit 1\.0\.0: review/u);
+    expect(packages.code).toBe(EXIT_USAGE);
   });
 
-  it('exits 1 on a hash that is not the one of the package as it is now', async () => {
+  it('exits 1 on a hash that is not the one of the bundle as it is now', async () => {
     const rig = await makeRig();
-    const origin = await makePackage();
+    const origin = await makeBundle();
     const run = await flow(rig, 'install', [origin], { approve: `sha256:${'0'.repeat(64)}` });
     expect(run.code).toBe(EXIT_FAILED);
     expect(run.err[0]).toMatch(/^The daemon refused \(conflict\)/u);

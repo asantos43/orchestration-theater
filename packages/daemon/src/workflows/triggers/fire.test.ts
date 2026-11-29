@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, describe, expect, it } from 'vitest';
-import { removeTempFolders } from '../packages/packages.test-support.js';
+import { removeTempFolders } from '../../bundles/bundles.test-support.js';
 import { TriggerFirer, type TriggerItem } from './fire.js';
 import { SeenLedger, workflowTriggersFile } from './seen.js';
 import { type TriggerRig, triggerRig } from './triggers.test-support.js';

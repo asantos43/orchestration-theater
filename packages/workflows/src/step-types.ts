@@ -311,7 +311,7 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
   }),
   spec({
     id: 'deliver',
-    description: 'Delivers by branch, PR or merge, by `delivery.mode`.',
+    description: 'Delivers by branch, PR, merge or a tool of a plugin, by `delivery.mode`.',
     params: z.strictObject({
       /** Absent: the `delivery.mode` of the rules (5.5, 5.17). */
       mode: z.enum(DELIVERY_MODES).optional(),
@@ -323,11 +323,15 @@ export const PLAY_STEP_TYPES: readonly StepTypeSpec[] = [
     role: null,
     effects: ['workspace', 'write_code_host'],
     safePoint: true,
-    publicWrites: () => ['push'],
+    // `applied_change` (Phase 11c, P9) pushes nothing: it calls a tool of a plugin, which the
+    // Producer approves in the delivery itself.
+    publicWrites: (params) => (params.mode === 'applied_change' ? [] : ['push']),
     // [proposta] With no mode, the delivery follows the `delivery.mode` of the Producer's rules
-    // (where `ask` asks before the push); `ask` itself asks. A mode fixed as `pr` or
-    // `direct_merge` in the definition goes around those rules, so it needs an `approval` first.
-    approves: (params) => params.mode === undefined || params.mode === 'ask',
+    // (where `ask` asks before the push); `ask` itself asks, and so does `applied_change` (the
+    // approval of the call of the tool). A mode fixed as `pr` or `direct_merge` in the definition
+    // goes around those rules, so it needs an `approval` first.
+    approves: (params) =>
+      params.mode === undefined || params.mode === 'ask' || params.mode === 'applied_change',
   }),
   spec({
     id: 'await_producer',

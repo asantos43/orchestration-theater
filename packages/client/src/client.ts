@@ -420,30 +420,60 @@ export class ApiClient {
   }
 
   /**
-   * `POST /v1/workflow-packages/install`: without `approvedHash` it only previews; with the hash of
-   * the preview it installs.
+   * `POST /v1/bundles/install` (Phase 11c, P5): without `approvedHash` it only previews; with the
+   * hash of the preview it installs.
    */
-  installWorkflowPackage(
-    body: RouteBody<typeof API_ROUTES.installWorkflowPackage>,
+  installBundle(
+    body: RouteBody<typeof API_ROUTES.installBundle>,
     options: CallControl = {},
-  ): Promise<RouteResponse<typeof API_ROUTES.installWorkflowPackage>> {
-    return this.call(API_ROUTES.installWorkflowPackage, { body, ...options });
+  ): Promise<RouteResponse<typeof API_ROUTES.installBundle>> {
+    return this.call(API_ROUTES.installBundle, { body, ...options });
   }
 
-  /** `GET /v1/workflow-packages`. */
-  listWorkflowPackages(
-    options: CallControl = {},
-  ): Promise<RouteResponse<typeof API_ROUTES.listWorkflowPackages>> {
-    return this.call(API_ROUTES.listWorkflowPackages, options);
+  /** `GET /v1/bundles`. */
+  listBundles(options: CallControl = {}): Promise<RouteResponse<typeof API_ROUTES.listBundles>> {
+    return this.call(API_ROUTES.listBundles, options);
   }
 
-  /** `DELETE /v1/workflow-packages/:packageId`. */
-  removeWorkflowPackage(
-    packageId: string,
+  /** `GET /v1/bundles/:bundleId`. */
+  getBundle(
+    bundleId: string,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.getBundle>> {
+    return this.call(API_ROUTES.getBundle, { params: { bundleId }, ...options });
+  }
+
+  /** `DELETE /v1/bundles/:bundleId`. */
+  removeBundle(
+    bundleId: string,
     options: CommandControl = {},
-  ): Promise<RouteResponse<typeof API_ROUTES.removeWorkflowPackage>> {
-    return this.call(API_ROUTES.removeWorkflowPackage, {
-      params: { packageId },
+  ): Promise<RouteResponse<typeof API_ROUTES.removeBundle>> {
+    return this.call(API_ROUTES.removeBundle, {
+      params: { bundleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `POST /v1/bundles/:bundleId/enable`. */
+  enableBundle(
+    bundleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.enableBundle>> {
+    return this.call(API_ROUTES.enableBundle, {
+      params: { bundleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `POST /v1/bundles/:bundleId/disable`. */
+  disableBundle(
+    bundleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.disableBundle>> {
+    return this.call(API_ROUTES.disableBundle, {
+      params: { bundleId },
       ...commandHeaders(options),
       ...callControlOf(options),
     });

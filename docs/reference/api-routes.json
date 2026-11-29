@@ -1456,6 +1456,1178 @@
       }
     },
     {
+      "id": "listBundles",
+      "method": "GET",
+      "path": "/v1/bundles",
+      "kind": "json",
+      "summary": "The installed bundles, by id",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "origin": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "file"
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "git"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ref": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{40,64}$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "url",
+                        "ref",
+                        "commit"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "sections": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "signature": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "invalid",
+                    "unverified",
+                    "absent",
+                    "skipped"
+                  ]
+                },
+                "signer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confirmedUnsigned": {
+                  "type": "boolean"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "installedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "updatedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "hash",
+                "origin",
+                "sections",
+                "enabled",
+                "signature",
+                "signer",
+                "confirmedUnsigned",
+                "permissions",
+                "installedAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      }
+    },
+    {
+      "id": "removeBundle",
+      "method": "DELETE",
+      "path": "/v1/bundles/:bundleId",
+      "kind": "json",
+      "summary": "Removes a bundle and everything its sections saved; 409 `conflict` while something of it is in use (disable it first) or a live run is in it",
+      "pathParams": [
+        "bundleId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "bundleId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      }
+    },
+    {
+      "id": "getBundle",
+      "method": "GET",
+      "path": "/v1/bundles/:bundleId",
+      "kind": "json",
+      "summary": "One installed bundle: its origin, hash, signature, permissions and what each section saved",
+      "pathParams": [
+        "bundleId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "origin": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "git"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "url",
+                      "ref",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "sections": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "signature": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "invalid",
+                  "unverified",
+                  "absent",
+                  "skipped"
+                ]
+              },
+              "signer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "confirmedUnsigned": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "installedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "updatedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "hash",
+              "origin",
+              "sections",
+              "enabled",
+              "signature",
+              "signer",
+              "confirmedUnsigned",
+              "permissions",
+              "installedAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "bundleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "disableBundle",
+      "method": "POST",
+      "path": "/v1/bundles/:bundleId/disable",
+      "kind": "json",
+      "summary": "Turns a bundle off: what it brought leaves use (for workflows, its active versions are deactivated; the open runs keep their version) and stays installed",
+      "pathParams": [
+        "bundleId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "origin": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "git"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "url",
+                      "ref",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "sections": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "signature": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "invalid",
+                  "unverified",
+                  "absent",
+                  "skipped"
+                ]
+              },
+              "signer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "confirmedUnsigned": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "installedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "updatedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "hash",
+              "origin",
+              "sections",
+              "enabled",
+              "signature",
+              "signer",
+              "confirmedUnsigned",
+              "permissions",
+              "installedAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "bundleId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      }
+    },
+    {
+      "id": "enableBundle",
+      "method": "POST",
+      "path": "/v1/bundles/:bundleId/enable",
+      "kind": "json",
+      "summary": "Turns a bundle on: what it brought is put in use (for workflows, the newest version of each is made the active one); nothing is installed again",
+      "pathParams": [
+        "bundleId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "origin": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "git"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "url",
+                      "ref",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "sections": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "signature": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "invalid",
+                  "unverified",
+                  "absent",
+                  "skipped"
+                ]
+              },
+              "signer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "confirmedUnsigned": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "installedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "updatedAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "hash",
+              "origin",
+              "sections",
+              "enabled",
+              "signature",
+              "signer",
+              "confirmedUnsigned",
+              "permissions",
+              "installedAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "bundleId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      }
+    },
+    {
+      "id": "installBundle",
+      "method": "POST",
+      "path": "/v1/bundles/install",
+      "kind": "json",
+      "summary": "Reads and checks a bundle (a folder with bundle.yaml, or git:<url>#<ref>) and answers its preview; with `approvedHash` equal to the preview it installs it, all or nothing. The permissions of every section are always in the preview; a section this daemon does not know refuses the bundle with the path of the error",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "installed",
+              "updated",
+              "unchanged"
+            ]
+          },
+          "preview": {
+            "type": "object",
+            "properties": {
+              "bundleId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requires": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "origin": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "file"
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "git"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{40,64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "url",
+                      "ref",
+                      "commit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "path",
+                          "description"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "permissions": {
+                "type": "object",
+                "properties": {
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "plugins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "effects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "publicWrites": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "tools",
+                  "plugins",
+                  "effects",
+                  "publicWrites"
+                ],
+                "additionalProperties": false
+              },
+              "newPermissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "previousVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "signature": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "invalid",
+                      "unverified",
+                      "absent",
+                      "skipped"
+                    ]
+                  },
+                  "signer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "signer",
+                  "detail"
+                ],
+                "additionalProperties": false
+              },
+              "outcome": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "refused"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "invalid",
+                          "not_signed",
+                          "not_verified"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reason",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "ready"
+                      },
+                      "confirm": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "unsigned",
+                            "new_permissions"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "confirm"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "bundleId",
+              "version",
+              "description",
+              "requires",
+              "origin",
+              "hash",
+              "sections",
+              "permissions",
+              "newPermissions",
+              "previousVersion",
+              "signature",
+              "outcome"
+            ],
+            "additionalProperties": false
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "section": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "section",
+                "ref",
+                "active"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "preview",
+          "saved"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "approvedHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "origin"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "createChatTicket",
       "method": "POST",
       "path": "/v1/chat-tickets",
@@ -10753,19 +11925,19 @@
                 "$ref": "#/$defs/__schema11"
               },
               "secrets": {
-                "$ref": "#/$defs/__schema16"
+                "$ref": "#/$defs/__schema17"
               },
               "events": {
-                "$ref": "#/$defs/__schema19"
+                "$ref": "#/$defs/__schema20"
               },
               "triggers": {
-                "$ref": "#/$defs/__schema22"
+                "$ref": "#/$defs/__schema23"
               },
               "panel": {
-                "$ref": "#/$defs/__schema25"
+                "$ref": "#/$defs/__schema26"
               },
               "i18n": {
-                "$ref": "#/$defs/__schema30"
+                "$ref": "#/$defs/__schema31"
               }
             },
             "required": [
@@ -11083,6 +12255,10 @@
                 "description": "When true, every call waits for the approval of the Producer.",
                 "$ref": "#/$defs/__schema15"
               },
+              "delivery": {
+                "description": "Marks the tool as the one that applies the work (apply) or takes it back (undo) in the delivery mode applied_change.",
+                "$ref": "#/$defs/__schema16"
+              },
               "description": {
                 "type": "string",
                 "minLength": 1,
@@ -11109,63 +12285,70 @@
             "type": "boolean"
           },
           "__schema16": {
-            "default": [],
-            "description": "Names read from the vault and handed only to the server of the plugin.",
-            "$ref": "#/$defs/__schema17"
+            "type": "string",
+            "enum": [
+              "apply",
+              "undo"
+            ]
           },
           "__schema17": {
+            "default": [],
+            "description": "Names read from the vault and handed only to the server of the plugin.",
+            "$ref": "#/$defs/__schema18"
+          },
+          "__schema18": {
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema18"
+              "$ref": "#/$defs/__schema19"
             }
           },
-          "__schema18": {
+          "__schema19": {
             "type": "string",
             "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
           },
-          "__schema19": {
+          "__schema20": {
             "default": [],
             "description": "Event names, with no prefix: the daemon publishes them as plugin.<id>.<name>.",
-            "$ref": "#/$defs/__schema20"
-          },
-          "__schema20": {
-            "maxItems": 64,
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/__schema21"
-            }
+            "$ref": "#/$defs/__schema21"
           },
           "__schema21": {
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
-          },
-          "__schema22": {
-            "description": "The events (names from \"events\") a workflow binding may ask for as a trigger. An event that is not listed here never starts a workflow, whatever the binding says.",
-            "$ref": "#/$defs/__schema23"
-          },
-          "__schema23": {
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema24"
+              "$ref": "#/$defs/__schema22"
             }
           },
-          "__schema24": {
+          "__schema22": {
             "type": "string",
             "maxLength": 64,
             "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
           },
+          "__schema23": {
+            "description": "The events (names from \"events\") a workflow binding may ask for as a trigger. An event that is not listed here never starts a workflow, whatever the binding says.",
+            "$ref": "#/$defs/__schema24"
+          },
+          "__schema24": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema25"
+            }
+          },
           "__schema25": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)*$"
+          },
+          "__schema26": {
             "default": [],
             "maxItems": 64,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema26"
+              "$ref": "#/$defs/__schema27"
             }
           },
-          "__schema26": {
+          "__schema27": {
             "oneOf": [
               {
                 "type": "object",
@@ -11175,17 +12358,17 @@
                     "const": "table"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   },
                   "columns": {
                     "minItems": 1,
                     "maxItems": 32,
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/__schema29"
+                      "$ref": "#/$defs/__schema30"
                     }
                   }
                 },
@@ -11204,10 +12387,10 @@
                     "const": "list"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   }
                 },
                 "required": [
@@ -11225,10 +12408,10 @@
                     "const": "metrics"
                   },
                   "title": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "source": {
-                    "$ref": "#/$defs/__schema28"
+                    "$ref": "#/$defs/__schema29"
                   }
                 },
                 "required": [
@@ -11246,7 +12429,7 @@
                     "const": "action"
                   },
                   "label": {
-                    "$ref": "#/$defs/__schema27"
+                    "$ref": "#/$defs/__schema28"
                   },
                   "tool": {
                     "type": "string",
@@ -11262,23 +12445,23 @@
               }
             ]
           },
-          "__schema27": {
+          "__schema28": {
             "type": "string",
             "maxLength": 128,
             "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
           },
-          "__schema28": {
+          "__schema29": {
             "type": "string",
             "description": "A tool of this plugin with effects: read; its result fills the block."
           },
-          "__schema29": {
+          "__schema30": {
             "type": "object",
             "properties": {
               "key": {
                 "$ref": "#/$defs/__schema14"
               },
               "label": {
-                "$ref": "#/$defs/__schema27"
+                "$ref": "#/$defs/__schema28"
               }
             },
             "required": [
@@ -11287,32 +12470,32 @@
             ],
             "additionalProperties": false
           },
-          "__schema30": {
+          "__schema31": {
             "type": "object",
             "properties": {
               "en": {
-                "$ref": "#/$defs/__schema31"
+                "$ref": "#/$defs/__schema32"
               }
             },
             "required": [
               "en"
             ],
             "additionalProperties": {
-              "$ref": "#/$defs/__schema31"
+              "$ref": "#/$defs/__schema32"
             },
             "description": "One catalog per language; \"en\" is required, and what a language lacks shows in \"en\"."
           },
-          "__schema31": {
+          "__schema32": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/$defs/__schema27"
+              "$ref": "#/$defs/__schema28"
             },
             "additionalProperties": {
-              "$ref": "#/$defs/__schema32"
+              "$ref": "#/$defs/__schema33"
             },
             "description": "Screen texts by key, with \"{{name}}\" placeholders where the text has variables."
           },
-          "__schema32": {
+          "__schema33": {
             "type": "string",
             "minLength": 1,
             "maxLength": 500
@@ -16495,6 +17678,851 @@
         "required": [
           "scenarioId"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "listAppliedChanges",
+      "method": "GET",
+      "path": "/v1/scenarios/:scenarioId/applied-changes",
+      "kind": "json",
+      "summary": "The receipts of the changes delivered through a plugin, inside delivery.applied_change.receipt_retention, newest first",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scenarioId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "playId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plugin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "args": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                },
+                "response": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "externalId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "undoTool": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "appliedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "undoneAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "undoable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "scenarioId",
+                "playId",
+                "plugin",
+                "tool",
+                "target",
+                "args",
+                "response",
+                "externalId",
+                "undoTool",
+                "appliedAt",
+                "undoneAt",
+                "undoable"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "receipts"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "applyChange",
+      "method": "POST",
+      "path": "/v1/scenarios/:scenarioId/applied-changes",
+      "kind": "json",
+      "summary": "Delivers a change through a tool of a plugin (delivery mode applied_change): it asks the Producer, calls the tool and keeps a receipt",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "failed"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_declared",
+                  "tool_unavailable",
+                  "not_external_write",
+                  "denied",
+                  "tool_error",
+                  "ambiguous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scenarioId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "playId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "response": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema1"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "externalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "undoTool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "appliedAt": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "undoneAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "scenarioId",
+                  "playId",
+                  "plugin",
+                  "tool",
+                  "target",
+                  "args",
+                  "response",
+                  "externalId",
+                  "undoTool",
+                  "appliedAt",
+                  "undoneAt",
+                  "undoable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "detail",
+          "receipt"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "applyTool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "undoTool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "args": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/__schema0"
+            }
+          }
+        },
+        "required": [
+          "plugin",
+          "applyTool",
+          "target"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "undoAppliedChange",
+      "method": "POST",
+      "path": "/v1/scenarios/:scenarioId/applied-changes/:receiptId/undo",
+      "kind": "json",
+      "summary": "Takes a delivered change back with the undo tool of the plugin; it asks the Producer first",
+      "pathParams": [
+        "scenarioId",
+        "receiptId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "undone",
+              "failed"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "not_offered",
+                  "no_receipt",
+                  "already_undone",
+                  "tool_unavailable",
+                  "not_external_write",
+                  "denied",
+                  "tool_error",
+                  "ambiguous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scenarioId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "playId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "response": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/__schema1"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "externalId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "undoTool": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "appliedAt": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "undoneAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "undoable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "scenarioId",
+                  "playId",
+                  "plugin",
+                  "tool",
+                  "target",
+                  "args",
+                  "response",
+                  "externalId",
+                  "undoTool",
+                  "appliedAt",
+                  "undoneAt",
+                  "undoable"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "reason",
+          "detail",
+          "receipt"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            ]
+          },
+          "__schema1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "receiptId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "scenarioId",
+          "receiptId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -29394,569 +31422,6 @@
           }
         },
         "additionalProperties": {}
-      }
-    },
-    {
-      "id": "listWorkflowPackages",
-      "method": "GET",
-      "path": "/v1/workflow-packages",
-      "kind": "json",
-      "summary": "The installed workflow packages, by id",
-      "pathParams": [],
-      "response": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "string"
-                },
-                "hash": {
-                  "type": "string",
-                  "pattern": "^sha256:[0-9a-f]{64}$"
-                },
-                "origin": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "const": "file"
-                        },
-                        "path": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "path"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "const": "git"
-                        },
-                        "url": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "ref": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "commit": {
-                          "type": "string",
-                          "pattern": "^[0-9a-f]{40,64}$"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "url",
-                        "ref",
-                        "commit"
-                      ],
-                      "additionalProperties": false
-                    }
-                  ]
-                },
-                "workflows": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "signature": {
-                  "type": "string",
-                  "enum": [
-                    "verified",
-                    "invalid",
-                    "unverified",
-                    "absent",
-                    "skipped"
-                  ]
-                },
-                "signer": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "confirmedUnsigned": {
-                  "type": "boolean"
-                },
-                "permissions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "installedAt": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "updatedAt": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": [
-                "id",
-                "version",
-                "hash",
-                "origin",
-                "workflows",
-                "signature",
-                "signer",
-                "confirmedUnsigned",
-                "permissions",
-                "installedAt",
-                "updatedAt"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "errors": {
-        "401": [
-          "unauthorized"
-        ],
-        "403": [
-          "forbidden"
-        ],
-        "500": [
-          "internal"
-        ],
-        "503": [
-          "unavailable"
-        ]
-      }
-    },
-    {
-      "id": "removeWorkflowPackage",
-      "method": "DELETE",
-      "path": "/v1/workflow-packages/:packageId",
-      "kind": "json",
-      "summary": "Removes a package and the versions it brought; 409 `conflict` while one of them is the active version (deactivate or replace it first) or a live run is in it",
-      "pathParams": [
-        "packageId"
-      ],
-      "response": {
-        "type": "object",
-        "properties": {
-          "removed": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "removed"
-        ],
-        "additionalProperties": false
-      },
-      "errors": {
-        "400": [
-          "invalid_input"
-        ],
-        "401": [
-          "unauthorized"
-        ],
-        "403": [
-          "forbidden"
-        ],
-        "404": [
-          "not_found"
-        ],
-        "409": [
-          "conflict"
-        ],
-        "500": [
-          "internal"
-        ],
-        "503": [
-          "unavailable"
-        ]
-      },
-      "params": {
-        "type": "object",
-        "properties": {
-          "packageId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": [
-          "packageId"
-        ],
-        "additionalProperties": false
-      },
-      "headers": {
-        "type": "object",
-        "properties": {
-          "idempotency-key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[\\x21-\\x7e]+$"
-          }
-        },
-        "additionalProperties": {}
-      }
-    },
-    {
-      "id": "installWorkflowPackage",
-      "method": "POST",
-      "path": "/v1/workflow-packages/install",
-      "kind": "json",
-      "summary": "Reads and checks a package (folder, file or git:<url>#<ref>) and answers its preview; with `approvedHash` equal to the preview it installs it. The permissions are always in the preview",
-      "pathParams": [],
-      "response": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "preview",
-              "installed",
-              "updated",
-              "unchanged"
-            ]
-          },
-          "preview": {
-            "type": "object",
-            "properties": {
-              "packageId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "version": {
-                "type": "string",
-                "minLength": 1
-              },
-              "description": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "origin": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "file"
-                      },
-                      "path": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "path"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "git"
-                      },
-                      "url": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "ref": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "commit": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{40,64}$"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "url",
-                      "ref",
-                      "commit"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "hash": {
-                "type": "string",
-                "pattern": "^sha256:[0-9a-f]{64}$"
-              },
-              "workflows": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "string"
-                    },
-                    "path": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "version",
-                    "path",
-                    "description"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "permissions": {
-                "type": "object",
-                "properties": {
-                  "tools": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "plugins": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "effects": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "publicWrites": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "required": [
-                  "tools",
-                  "plugins",
-                  "effects",
-                  "publicWrites"
-                ],
-                "additionalProperties": false
-              },
-              "newPermissions": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "previousVersion": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "signature": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "type": "string",
-                    "enum": [
-                      "verified",
-                      "invalid",
-                      "unverified",
-                      "absent",
-                      "skipped"
-                    ]
-                  },
-                  "signer": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "detail": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "state",
-                  "signer",
-                  "detail"
-                ],
-                "additionalProperties": false
-              },
-              "outcome": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "refused"
-                      },
-                      "reason": {
-                        "type": "string",
-                        "enum": [
-                          "invalid",
-                          "not_signed",
-                          "not_verified"
-                        ]
-                      },
-                      "detail": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "reason",
-                      "detail"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "ready"
-                      },
-                      "confirm": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "unsigned",
-                            "new_permissions"
-                          ]
-                        }
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "confirm"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              }
-            },
-            "required": [
-              "packageId",
-              "version",
-              "description",
-              "origin",
-              "hash",
-              "workflows",
-              "permissions",
-              "newPermissions",
-              "previousVersion",
-              "signature",
-              "outcome"
-            ],
-            "additionalProperties": false
-          },
-          "workflows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "string"
-                },
-                "active": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "version",
-                "active"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "status",
-          "preview",
-          "workflows"
-        ],
-        "additionalProperties": false
-      },
-      "errors": {
-        "400": [
-          "invalid_input"
-        ],
-        "401": [
-          "unauthorized"
-        ],
-        "403": [
-          "forbidden"
-        ],
-        "409": [
-          "conflict"
-        ],
-        "500": [
-          "internal"
-        ],
-        "503": [
-          "unavailable"
-        ]
-      },
-      "body": {
-        "type": "object",
-        "properties": {
-          "origin": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          },
-          "approvedHash": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
-          }
-        },
-        "required": [
-          "origin"
-        ],
-        "additionalProperties": false
       }
     },
     {

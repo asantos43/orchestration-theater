@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Clock, Store, Vcs } from '@otheater/core';
 import type { BudgetService } from '../../budget/index.js';
+import type { BundleInstaller } from '../../bundles/index.js';
 import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
 import type { DirectSessionService } from '../../direct/service.js';
@@ -12,6 +13,7 @@ import type { Logger } from '../../logger.js';
 import type { ProducerChannel } from '../../orchestration/channel.js';
 import type { PlayRunner } from '../../pipeline/runner.js';
 import type { PluginPanelService } from '../../plugins/panel.js';
+import type { AppliedChangeService } from '../../workspace/applied-change.js';
 import type { ApplyCoordinator } from '../../updates/apply/coordinator.js';
 import type { UpdateChecker } from '../../updates/checker.js';
 import type { ProfileLoginService } from '../../profiles/login.js';
@@ -30,15 +32,14 @@ import type { ValidateOptions } from '@otheater/workflows';
 import type { WorkflowsSettings } from '../../workflows/config.js';
 import type { WorkflowBindings } from '../../workflows/bindings.js';
 import type { WorkflowLibrary } from '../../workflows/library.js';
-import type { WorkflowPackageInstaller } from '../../workflows/packages/index.js';
 import type { SimulationServices } from '../../workflows/simulate-run.js';
 
 /** What the routes of the workflows act on; the daemon builds it from the composition. */
 export interface WorkflowRouteServices {
   readonly library: WorkflowLibrary;
   readonly bindings: WorkflowBindings;
-  /** Absent when the daemon composes no installer: the package routes answer 503. */
-  readonly packages?: WorkflowPackageInstaller | undefined;
+  /** The installer of bundles (P5 of Phase 11c); absent: the bundle routes answer 503. */
+  readonly bundles?: BundleInstaller | undefined;
   /** What the validator checks against, read at every call (`workflows.security.require_approval`...). */
   readonly validateOptions: () => ValidateOptions;
   /** `workflows`, read live. */
@@ -92,6 +93,8 @@ export interface ReadRouteDeps {
   readonly attempts?: AttemptRunner | undefined;
   /** The plugins (P10 of Phase 9); absent: their routes answer 503 `unavailable`. */
   readonly plugins?: PluginPanelService | undefined;
+  /** The delivery through a plugin (P9 of Phase 11c); absent: its routes answer 503 `unavailable`. */
+  readonly appliedChanges?: AppliedChangeService | undefined;
   /** The search for updates (P7 of Phase 10); absent: its routes answer 503 `unavailable`. */
   readonly updates?: UpdateChecker | undefined;
   /** The workflow engine (P10b of Phase 11b); absent: its routes answer 503 `unavailable`. */
@@ -146,6 +149,8 @@ export interface CommandRouteDeps {
   readonly direct?: DirectSessionService | undefined;
   /** The plugins (P10 of Phase 9); absent: their routes answer 503 `unavailable`. */
   readonly plugins?: PluginPanelService | undefined;
+  /** The delivery through a plugin (P9 of Phase 11c); absent: its routes answer 503 `unavailable`. */
+  readonly appliedChanges?: AppliedChangeService | undefined;
   /** The search for updates (P7 of Phase 10); absent: its routes answer 503 `unavailable`. */
   readonly updates?: UpdateChecker | undefined;
   /** The apply of the version that is ready (P8 of Phase 10); absent: its route answers 503. */

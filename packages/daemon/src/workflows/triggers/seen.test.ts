@@ -3,7 +3,7 @@ import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { InvalidInput } from '@otheater/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { removeTempFolders, tempFolder } from '../packages/packages.test-support.js';
+import { removeTempFolders, tempFolder } from '../../bundles/bundles.test-support.js';
 import { PENDING_LIMIT, SeenLedger, workflowTriggersFile } from './seen.js';
 
 afterEach(removeTempFolders);

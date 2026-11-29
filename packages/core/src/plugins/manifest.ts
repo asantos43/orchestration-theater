@@ -64,6 +64,14 @@ export const PLUGIN_LANGUAGE_PATTERN = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
+/**
+ * [proposta] The mark of a tool for the delivery `applied_change` (Phase 11c, P9): `apply` is the
+ * tool that makes the change in the outside world, `undo` the one that takes it back. Both need
+ * `effects: external_write`; an `undo` needs an `apply` in the same manifest.
+ */
+export const PLUGIN_DELIVERY_ROLES = ['apply', 'undo'] as const;
+export type PluginDeliveryRole = (typeof PLUGIN_DELIVERY_ROLES)[number];
+
 const idToken = z
   .string()
   .regex(/^[a-z][a-z0-9_-]{0,63}$/, 'must be lowercase letters, digits, "_" or "-"');
@@ -156,6 +164,12 @@ const toolDefinition = z.strictObject({
     .boolean()
     .default(false)
     .describe('When true, every call waits for the approval of the Producer.'),
+  delivery: z
+    .enum(PLUGIN_DELIVERY_ROLES)
+    .optional()
+    .describe(
+      'Marks the tool as the one that applies the work (apply) or takes it back (undo) in the delivery mode applied_change.',
+    ),
   description: z.string().min(1).max(1000).optional(),
 });
 
@@ -308,6 +322,25 @@ function crossRules(manifest: z.output<typeof manifestObject>): RuleIssue[] {
       add(['tools', index, 'specialties'], 'a specialty is listed twice');
     }
   });
+
+  // Phase 11c, P9: the marks of the delivery `applied_change`.
+  manifest.tools.forEach((tool, index) => {
+    if (tool.delivery !== undefined && tool.effects !== 'external_write') {
+      add(
+        ['tools', index, 'delivery'],
+        `tool "${tool.name}" is marked "${tool.delivery}" and so needs effects: external_write (it changes the outside world)`,
+      );
+    }
+  });
+  const marked = (role: PluginDeliveryRole): number =>
+    manifest.tools.filter((tool) => tool.delivery === role).length;
+  if (marked('undo') > 0 && marked('apply') === 0) {
+    const index = manifest.tools.findIndex((tool) => tool.delivery === 'undo');
+    add(
+      ['tools', index, 'delivery'],
+      'a tool marked "undo" needs a tool marked "apply" in the same manifest',
+    );
+  }
 
   // Phase 9, P8: `plugin.installed`, `plugin.server_started`... are the events of the daemon, so a
   // plugin cannot take one of those names as its id.

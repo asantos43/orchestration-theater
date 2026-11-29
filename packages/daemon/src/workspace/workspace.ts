@@ -228,6 +228,11 @@ export type DeliveryResult =
       readonly options: readonly ['pr', 'direct_merge'];
       readonly recommended: 'pr';
     }
+  /**
+   * The mode is `applied_change` (Phase 11c, P9): nothing goes by git. The caller applies the work
+   * with the `AppliedChangeService`; the Workspace pushes nothing and opens nothing.
+   */
+  | { readonly kind: 'applied_change'; readonly decision: DeliveryDecision }
   /** The verifier of an earlier, unfinished step could not tell whether it happened. */
   | {
       readonly kind: 'ambiguous';
@@ -516,6 +521,8 @@ export class Workspace {
    * then open the PR (`pr`, the default) or merge on the remote (`direct_merge`). `ask` returns
    * `ask_producer` and does nothing. Each remote step is a side effect with its own key, so
    * calling `deliver` again never pushes the same head twice nor requests a second PR.
+   * `applied_change` returns `applied_change` and does nothing here: the work is delivered by a tool
+   * of a plugin, which the daemon calls after the approval of the Producer.
    */
   async deliver(input: DeliverInput): Promise<DeliveryResult> {
     if (input.hold !== undefined) return await this.#hold(input, input.hold);
@@ -528,6 +535,7 @@ export class Workspace {
     if (decision.mode === 'ask') {
       return { kind: 'ask_producer', decision, options: ['pr', 'direct_merge'], recommended: 'pr' };
     }
+    if (decision.mode === 'applied_change') return { kind: 'applied_change', decision };
 
     const { repo, playId, base } = input;
     const remote = input.remote ?? DEFAULT_REMOTE;

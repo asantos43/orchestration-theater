@@ -1,0 +1,121 @@
+{
+  "name": "opencode-skill-lock",
+  "client": "opencode",
+  "scenario": "skill",
+  "tag": "lock",
+  "date": "2026-11-29T02:52:21.245Z",
+  "agentInfo": {
+    "name": "OpenCode",
+    "version": "1.19.6"
+  },
+  "agentCapabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+      "http": true,
+      "sse": true
+    },
+    "promptCapabilities": {
+      "embeddedContext": true,
+      "image": true
+    },
+    "sessionCapabilities": {
+      "close": {},
+      "fork": {},
+      "list": {},
+      "resume": {}
+    }
+  },
+  "sessionNewMs": 5508,
+  "config": [
+    {
+      "id": "model",
+      "category": "model",
+      "current": "minimax/MiniMax-M3",
+      "values": [
+        "(529 valores)",
+        "opencode/claude-haiku-4-5",
+        "opencode/claude-haiku-5-5",
+        "opencode/gemini-3.5-flash",
+        "opencode/gemini-3.5-flash-lite",
+        "opencode/gemini-3.6-flash",
+        "opencode/gemini-3.7-flash",
+        "opencode/gemini-3.8-flash",
+        "opencode/gemini-4-argon",
+        "opencode/gemini-4-carbon",
+        "opencode/gemini-4-hydrogen",
+        "opencode/gemini-4-neon",
+        "opencode/gpt-5-nano",
+        "opencode/gpt-5.1-codex-mini",
+        "opencode/gpt-5.4-mini",
+        "opencode/gpt-5.4-nano",
+        "opencode/gpt-5.6-luna",
+        "opencode/gpt-6-luna",
+        "opencode/minimax-m2.5",
+        "opencode/minimax-m2.7",
+        "opencode/minimax-m3",
+        "google/gemini-2.5-flash-lite",
+        "google/gemini-3-flash-preview",
+        "google/gemini-3.1-flash-live-preview",
+        "google/gemini-3.1-pro-preview",
+        "google/gemini-3.1-pro-preview-customtools",
+        "google/gemini-3.5-flash-lite",
+        "google/gemini-3.5-live-translate-preview",
+        "google/gemini-3.6-flash",
+        "google/gemini-3.8-flash",
+        "google/gemini-4-argon",
+        "google/gemini-4-carbon",
+        "google/gemini-4-hydrogen",
+        "google/gemini-4-neon",
+        "google/gemini-embedding-2",
+        "google/gemini-flash-latest",
+        "google/gemini-flash-lite-latest",
+        "google/gemini-pro-latest",
+        "google/gemini-3.1-flash-lite-image",
+        "google/gemini-3-pro-image",
+        "openrouter/aion-labs/aion-3.5-mini"
+      ]
+    },
+    {
+      "id": "effort",
+      "category": "thought_level",
+      "current": "none",
+      "values": [
+        "none",
+        "thinking",
+        "default"
+      ]
+    },
+    {
+      "id": "mode",
+      "category": "mode",
+      "current": "build",
+      "values": [
+        "build",
+        "plan"
+      ]
+    }
+  ],
+  "applied": {
+    "model": "opencode/gpt-6-luna",
+    "effort": "kept none",
+    "mode": "kept build"
+  },
+  "promptError": {
+    "code": -32603,
+    "message": "Internal error: This API key has expired. Create a new API key in OpenCode Console and replace it in your client or secret store. Signing in again will not renew this key. Manage your API keys at https://opencode.ai/console/account#api-keys.",
+    "data": {
+      "service": "session",
+      "errorName": "APIError"
+    }
+  },
+  "promptMs": 771,
+  "answer": "",
+  "toolCalls": [],
+  "permissions": [],
+  "clientRequestsFromAgent": [],
+  "mcpMethodsReceived": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "tools/list": 1
+  }
+}

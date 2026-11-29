@@ -119,15 +119,15 @@ Conferido no código em 2026-11-28, no commit `d817121d` (a main depois do PR #4
 | Passo | Título | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | nada | todos os que dependem só dele | feito (este PR) |
-| P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | a fazer |
+| P1 | Spike do MCP (N336, D9): skills, tasks e elicitation nos três clientes pela sessão ACP, e o `settingSources: []` | P0 | P2, P5, P9 | feito (#449) |
 | P2 | Registro de papéis em tempo de execução (D3): o contrato do papel, a origem, os 7 protegidos e o `RoleId` validado pelo registro nos schemas da API, da config, do manifesto de plugin e do passo `agent` | P0 | P1, P5, P9 | feito (PR a abrir) |
 | P3 | O comportamento dos papéis novos: presets e Executores herdados, a política por `max_effect`, as ferramentas por papel, os papéis do usuário na config e a origem na TUI | P2 | P4, P6, P8, P11 | a fazer |
 | P4 | `PromptSource` em camadas (oficial, bundle, usuário), o prompt do papel derivado (`extend` ou `replace`) e a validação dos prompts com o registro dinâmico | P2 | P3, P6, P8, P11 | a fazer |
-| P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | a fazer |
+| P5 | `bundle.yaml` e o instalador (D1, D6): as seções, a migração do `package.yaml`, as chaves `bundles.packages.*`, a API `/v1/bundles` e a CLI `ot bundle` | P0 | P1, P2, P9 | feito (#451) |
 | P6 | Plugins no bundle (D2): embutidos ou citados, uma aprovação só, a ativação por projeto e por cenário e os papéis de bundle no `plugin.yaml` | P2, P5 | P3, P4, P8, P11 | a fazer |
 | P7 | Segredos de vários alvos (D11): `targets` no manifesto, `plugin/<id>/<alvo>/<NOME>` e o alvo escolhido pelo cenário ou pela tarefa | P6 | P10, P12, P13, P14 | a fazer |
 | P8 | Cenários e perfis de projeto em registro: modelos de cenário como dados sobre os tipos oficiais, o perfil com template em dados e a seção `scenarios` | P2, P5 | P3, P4, P6, P11 | a fazer |
-| P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | a fazer |
+| P9 | Entrega `applied_change` (D4): o modo oficial, a ferramenta de aplicar e a de desfazer, a aprovação, o recibo e os eventos | P0 | P1, P2, P5 | feito (#450) |
 | P10 | Documentos do bundle (N327, D10): a seção `docs`, as ferramentas oficiais de listar, ler e buscar, os limites, a marcação e a permissão por papel e por cenário | P4, P5 | P7, P12, P13, P14 | a fazer |
 | P11 | Camada de padrões e predefinições: os padrões do bundle e da edição entre os do zod e o `config.yaml`, a seção `presets` e a origem de cada valor no `ot config` | P5 | P3, P4, P6, P8 | a fazer |
 | P12 | Edição em dados (D5): o `edition.yaml`, o nome e a marca na CLI e na TUI e os bundles pré-instalados | P11 | P7, P10, P13, P14 | a fazer |
@@ -256,6 +256,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Aceite:** a tabela cliente × recurso, cada célula com [V] ou [N], e a proposta do que entra no P13.
 
+**Como ficou (P1):** feito em 2026-11-28, em `spikes/mcp-skills-tasks/` (servidor MCP mínimo escrito à mão, sem dependências, e o script das rodadas). O relatório, com a tabela cliente × recurso e os trechos dos logs, está em [spikes/mcp-skills-tasks/README.md](../spikes/mcp-skills-tasks/README.md). Resumo [V, rodadas reais baratas, com as ferramentas de arquivo e shell travadas]: o Claude Code 2.1.323 fala `2026-07-28` sem estado (`server/discover`), o Codex 0.172.0 manda `initialize` com `2025-06-18` e o OpenCode 1.19.6 com `2025-11-25`; nenhum chama `skills/list` ou `skills/get`, nem usa a skill sozinho; com a URI no prompt, o Claude e o Codex leem a skill por `resources/read`; nenhum aceita a chamada longa como task (o Claude só declara a extensão no `discover`); o Claude não responde à elicitation em 20 s e o Codex cancela na hora; o `settingSources: []` não corta as skills do MCP. O OpenCode ficou [N] nas rodadas com modelo, porque a chave do provedor `opencode/` expirou; só o handshake foi medido. O que o P13 herda [proposta]: `mcp.skills: off | role_prompts` com o texto da skill posto pelo OTheater no prompt do papel (o cliente não carrega sozinho), `mcp.long_calls` com padrão `block`, e a elicitation dos plugins pela fila do Produtor, não pelo cliente. A repetição das rodadas do OpenCode fica para quando houver chave válida.
+
 ### P2. Registro de papéis em tempo de execução (D3)
 
 **Arquivos:** `core/src/registries/roles.ts`, `core/src/registries/registries.ts`, `core/src/roles/` (novo: o schema do papel), `protocol/src/api/executors.ts`, `protocol/src/api/setup.ts`, `core/src/plugins/manifest.ts` (só o campo `roles`), `workflows/src/step-types.ts` e `workflows/src/validate.ts` (só o `allowed` do `agent`), e os tipos nos consumidores do daemon.
@@ -332,6 +334,18 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 
 **Aceite:** os critérios da 11b para pacotes passam sobre o `bundle.yaml`; um bundle com uma seção desconhecida é recusado com o caminho do erro.
 
+**Como ficou (P5)** (2026-11-29, horário de São Paulo; tudo o que o plano não fixa é [proposta]):
+- **Formato.** Um bundle é uma pasta (ou um commit do git) com o `bundle.yaml`; o pacote de arquivo único some. O cabeçalho tem `manifest_version: 1`, `id`, `version`, `description` e `requires: {otheater: "<semver>"}`; qualquer outra chave do primeiro nível é uma seção, e cada arquivo dela leva o `sha256`. A assinatura é uma só, `bundle.yaml.sshsig`, no namespace `otheater-bundle`. O `package.yaml` da 11b não é lido (sem compatibilidade, como a D1 manda). [V: testes escritos; só o `tsc` rodou aqui]
+- **Seções.** O `daemon/src/bundles/sections.ts` tem o `BundleSectionRegistry`: cada seção traz o schema, a prévia das permissões, o instalar (em duas etapas, `prepare` e `commit` com desfazer), o remover e o ligar e desligar. Só a `workflows` vem neste passo (`bundles/sections/workflows.ts`). As seções `roles`, `prompts`, `scenarios`, `docs`, `presets` e `plugins` ainda são recusadas, com o motivo `unknown_section` e o caminho `bundle.yaml: <seção>`; cada passo seguinte (P2/P3, P4, P6, P8, P10, P11) registra a sua no mesmo ponto.
+- **Instalador.** `bundles/install.ts`: a política `decidePolicy` da 11b (assinatura `invalid` sempre recusada; `require` ou `unsigned: reject` recusam a não conferida; o resto pede a confirmação `unsigned`), mais a confirmação `new_permissions` quando a atualização soma permissão. A instalação é tudo ou nada: se uma seção falha, as já salvas são desfeitas. O registro é o `<data>/bundles.json` (modo 0600, escrita atômica); o `workflow-packages.json` da 11b não é lido.
+- **Ligar e desligar.** `enable` ativa as versões do bundle, `disable` desativa as ativas. O `remove` dá conflito enquanto algo do bundle está ativo ou preso a uma execução viva (desligue antes).
+- **API.** `POST /v1/bundles/install` (sem `approvedHash` é só a prévia; hash diferente do atual dá 409), `GET /v1/bundles`, `GET` e `DELETE /v1/bundles/:bundleId`, `POST /v1/bundles/:bundleId/enable` e `/disable`. As três rotas `workflow-packages` saíram do `protocol/src/api/workflows.ts`; o `packages/client` ganhou `installBundle`, `listBundles`, `getBundle`, `removeBundle`, `enableBundle` e `disableBundle`. O catálogo `docs/reference/api-routes.json` foi regerado (saem 3 rotas, entram 6).
+- **CLI.** `ot bundle install|list|show|update|remove|enable|disable` (`daemon/src/commands/bundle.ts`). `install` mostra a prévia e só instala com `--approve <hash>`; `update <id> [origem]` reinstala da origem gravada (ou de outra) pelo mesmo caminho. O `ot flow install` virou atalho do `ot bundle install`; o `ot flow list packages` saiu (use `ot bundle list`).
+- **Configuração.** `bundles.packages.{sources,signature,trusted_keys,unsigned,activate,fetch_timeout,verify_timeout,max_files,max_bytes,ssh_keygen}` com os mesmos padrões da 11b (`max_files` 500 e `max_bytes` 50MB são [proposta]). O `max_workflows` passou a ser da seção: `bundles.sections.workflows.max_workflows` (padrão 50). Quem ainda tiver `workflows.packages` recebe, no erro de configuração, a dica da chave nova.
+- **Eventos.** `bundle.installed`, `bundle.updated`, `bundle.removed`, `bundle.rejected` (com o motivo e o caminho) e `bundle.signature_failed` substituem os `workflow.package.*`. O `bundle.rejected` também sai na prévia recusada.
+- **Migração no mesmo PR.** Os testes de pacote da 11b (instalador, fontes, assinatura, permissões, registro, rotas, CLI e o aceite `phase11b-acceptance.e2e.test.ts`), as notas do `OT_REQUIRE_SSH_KEYGEN` no `ci.yml` e as traduções `en` e `pt-BR` passaram para o formato novo. Ficaram sem mudança, por serem históricos, o docs/26 e as menções à 11b neste plano.
+- **Verificado.** `tsc -b` (todo o repositório) passa [V]; eslint e prettier nos arquivos tocados passam [V]; `pnpm verify:docs` passa [V]; vitest não foi rodado pelo agente (ordem do dono) [N]; a Agent CI do branch passou (run 46219857063) [V].
+
 ### P6. Plugins no bundle (D2)
 
 **Arquivos:** `daemon/src/bundles/sections/plugins.ts` (novo), `daemon/src/plugins/install.ts`, `daemon/src/plugins/registry.ts`, `daemon/src/plugins/command.ts` e `core/src/plugins/manifest.ts` (a referência a papéis de bundle).
@@ -375,6 +389,25 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - o desfazer é oferecido na TUI e na API quando o plugin declara a ferramenta (`delivery.applied_change.undo`).
 
 **Aceite:** uma tarefa entrega num servidor falso só depois da aprovação, grava o recibo e desfaz; uma ferramenta sem `external_write` é recusada para esse modo.
+
+**Como ficou (P9, 2026-11-28):** o código está na branch `fase11c/p9-applied-change`. Tudo abaixo é **[proposta]**, salvo o que diz o contrário. **[V]** é conferido aqui: o `tsc -b` do repositório inteiro, o eslint e o prettier nos arquivos tocados. **[N]** não foi confirmado: nenhum teste foi rodado neste passo (a ordem do dono é que o agente de código não rode vitest), então os testes novos ainda dependem da CI.
+- Modo `applied_change` em `DELIVERY_MODES` e em `resolveDeliveryMode`: vale seja qual for `allow_direct_merge`, quem pediu ou a presença; o `deliver` aceita `mode: applied_change` **[V]** (tipos).
+- Marca `delivery: apply | undo` na ferramenta do manifesto, com duas regras cruzadas: a marca exige `effects: external_write`, e uma ferramenta `undo` exige uma `apply` no mesmo manifesto. O `plugin-manifest.schema.json` foi acrescentado à mão e o `api-routes.json` foi regenerado pelo `renderApiCatalog()` do `dist` **[V]**; o teste que gera o schema do manifesto não foi rodado **[N]**.
+- `daemon/src/workspace/applied-change.ts` (`AppliedChangeService`), a ordem de `apply`:
+  - sem declaração: `not_declared`;
+  - ferramenta ausente ou de outro plugin: `tool_unavailable`;
+  - sem `external_write`, ou marcada `undo`: `not_external_write`, sem perguntar nem chamar;
+  - `plugins.permissions.external_write: deny`: `denied` (o bloqueio do dono vale para a entrega como vale para um agente);
+  - aprovação do Produtor (`always`, ou `first_per_target`, que só pergunta quando nenhum recibo do cenário tem o mesmo plugin, ferramenta e alvo);
+  - a chamada passa pelo diário de efeitos colaterais (`runEffect`, 5.21): depois de um reinício no meio da chamada, o verificador do plugin decide; sem verificador fica `ambiguous` e nunca se repete às cegas.
+- **O recibo é o registro do diário**, sem tabela nova, sem migração e sem mudar a `STORE_PORT_VERSION`: `params.kind = applied_change`, tipo `<plugin>.<ferramenta>`, argumentos já passados por `redactTree` (a chave do teste não aparece no recibo nem no diário), resposta e identificador externo (`external_id`, `externalId`, `id` ou `url` da resposta) no `result`. A retenção (`receipt_retention`, 90d) é aplicada na leitura: o registro continua no diário, mas o recibo some da listagem e deixa de poder ser desfeito.
+- Desfazer: exige `undo: offer`, a ferramenta declarada, recibo dentro da retenção e ainda não desfeito; pergunta ao Produtor sempre; os argumentos são `{target, external_id}`; é outro efeito do diário (chave `<recibo>:undo`), então o "desfeito" sobrevive a um reinício.
+- API (três rotas): `GET /v1/scenarios/:scenarioId/applied-changes`, `POST` no mesmo caminho (aplica uma declaração, o que dá acesso de ponta a ponta sem o quadro) e `POST .../:receiptId/undo`. Uma recusa é resposta, não erro da API: status 200 com `outcome: failed` e o motivo; o cenário que não existe é 404 e o daemon sem o serviço é 503. A TUI fica para o P14.
+- Chaves: `delivery.applied_change.approval` (`always`, padrão, ou `first_per_target`), `.undo` (`offer`, padrão, ou `off`) e `.receipt_retention` (`90d`), as três do dono.
+- Eventos nos dois catálogos (o do protocolo passa a ter 194 tipos do daemon, e o registro do daemon 196 com os dois de jogada): `delivery.applied`, `delivery.apply_failed`, `delivery.undone` e `delivery.undo_failed`. Os nomes dos campos são **[proposta]**; nenhum evento leva argumentos.
+- Ligação: a declaração é lida do quadro, na chave `applied_change` (`AppliedChangeDeclaration {plugin, applyTool, undoTool?, target, args}`), pelo `#deliver` do `play-effects` quando `delivery.mode` é `applied_change`; com `applied` a jogada segue para `DELIVERED`, e com qualquer recusa ela fica em `DELIVERING` com um aviso no log. `ToolRef` ganhou o campo `delivery`, preenchido pelo adaptador `createPluginToolCaller`.
+- Testes escritos e **não rodados [N]**: `workspace/applied-change.test.ts` (só depois da aprovação, recibo sem segredo, `first_per_target`, desfazer, `undo: off`, retenção, ferramenta sem `external_write`, `external_write: deny`, erro da ferramenta), mais os do manifesto, da declaração do quadro, dos eventos e das rotas. O servidor falso é um `ToolCaller` em memória (um blog de mentira), não o servidor MCP local do `test-server-fixture`; o e2e com um plugin MCP real **[N]**.
+- Não feito **[N]**: quem escreve a chave `applied_change` no quadro a partir do passo `deliver` ou de um workflow (hoje a declaração entra pela API ou pelo quadro); o desfazer na TUI (P14).
 
 ### P10. Documentos do bundle (N327, D10)
 
