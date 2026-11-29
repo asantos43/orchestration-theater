@@ -166,6 +166,7 @@ import { armFaults, disarmFaults } from './chaos/crash-points.js';
 import { faultPlanPath, resolveFaultPlan } from './chaos/faults.js';
 import type { DiskGuard } from './disk/index.js';
 import { reconcileBeforeResume, type RecoveryReport } from './recovery/reconcile.js';
+import { ScenarioCatalog, scenarioCatalogFile } from './scenarios/catalog.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
 import { AppliedChangeService } from './workspace/applied-change.js';
@@ -1021,10 +1022,13 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // until the recovery ends: the runtime resumes its runs and the triggers start further down.
   // Late-bound: the reloader that assembles the layers again exists further down (P11 of Phase 11c).
   const presetsRemount: { run?: () => Promise<void> } = {};
+  // Phase 11c, P8: the registry of the scenario templates and the project profiles of the bundles.
+  const scenarioCatalog = new ScenarioCatalog(scenarioCatalogFile(options.dataDir));
   const workflows =
     composition.codeHost === undefined || composition.issueTracker === undefined
       ? undefined
       : composeWorkflows({
+          scenarioCatalog,
           config: () => config.workflows,
           store,
           clock,
@@ -1214,6 +1218,12 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       askDirector: input.askDirector,
       handoff,
       appliedChange: () => appliedChanges,
+      scenarioCatalog: {
+        catalog: scenarioCatalog,
+        ...(workflows === undefined
+          ? {}
+          : { workflows: { library: workflows.library, bindings: workflows.bindings } }),
+      },
       home: homedir(),
     });
     // P12: `run_play` opens plays through the runner that exists only now (late-bound port).
@@ -1881,6 +1891,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     workflows: workflowRouteServices,
     store,
     vcs: composition.vcs,
+    scenarioTemplates: orchestration?.templates,
     slash,
     direct,
     trajectory,

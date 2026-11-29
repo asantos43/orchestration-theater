@@ -189,6 +189,30 @@ export class ApiClient {
     return this.call(API_ROUTES.inspectFolder, { body: { path }, ...options });
   }
 
+  /** `GET /v1/scenario-templates` (Phase 11c, P8): the templates the enabled bundles brought. */
+  listScenarioTemplates(
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listScenarioTemplates>> {
+    return this.call(API_ROUTES.listScenarioTemplates, options);
+  }
+
+  /**
+   * `POST /v1/scenarios` with a `template` (Phase 11c, P8): opens a scenario from a template of a
+   * bundle (`<bundle>/<id>`). `fields` are the values of what the template asks for; the rest of
+   * the body is what `openScenario` takes. Pass an `idempotencyKey` to make a retry safe.
+   */
+  openScenarioFromTemplate(
+    template: string,
+    body: Omit<RouteBody<typeof API_ROUTES.openScenario>, 'template'> = {},
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.openScenario>> {
+    return this.call(API_ROUTES.openScenario, {
+      body: { ...body, template },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
   // ---- pause, resume and cancel (Phase 7, P2, N176) ----
 
   /** `POST /v1/plays/:playId/pause`: the play opens nothing new; `mode` overrides `pause.mode`. */

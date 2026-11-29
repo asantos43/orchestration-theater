@@ -226,6 +226,7 @@ describe('daemon event registry', () => {
       'config.layer.shadowed',
       'config.layer.rejected',
       'config.layer.remount_failed',
+      'scenario.template.applied',
       'prompt.layer_applied',
       'prompt.fallback',
     ]);

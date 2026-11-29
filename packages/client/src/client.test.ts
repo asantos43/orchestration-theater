@@ -348,6 +348,52 @@ describe('folders and init (N332)', () => {
     expect(JSON.parse(request?.body ?? '')).toEqual({ path: '/work/app' });
   });
 
+  it('lists the scenario templates of the bundles (P8)', async () => {
+    const items = [
+      {
+        name: 'docs/site',
+        bundleId: 'docs',
+        title: 'Docs site',
+        description: null,
+        base: 'project',
+        workflow: null,
+        roles: [],
+        delivery: 'pr',
+        profile: null,
+        fields: [{ id: 'name', label: 'Name', required: true, default: null, into: 'name' }],
+        creatable: true,
+      },
+    ];
+    const started = await daemon({
+      handler: (request) =>
+        request.target === '/v1/scenario-templates' ? { json: { items } } : undefined,
+    });
+    expect(await clientOf(started).listScenarioTemplates()).toEqual({ items });
+    expect(started.requests[0]?.method).toBe('GET');
+  });
+
+  it('opens a scenario from a template with its fields and the idempotency key (P8)', async () => {
+    const started = await daemon({
+      handler: () => ({ status: 400, json: apiError('invalid_input', 'No such template') }),
+    });
+    await clientOf(started)
+      .openScenarioFromTemplate(
+        'docs/site',
+        { repo: '/work/app', fields: { title: 'Hi' } },
+        { idempotencyKey: 'k1' },
+      )
+      .catch((caught: unknown) => caught);
+    const [request] = started.requests;
+    expect(request?.method).toBe('POST');
+    expect(request?.target).toBe('/v1/scenarios');
+    expect(JSON.parse(request?.body ?? '')).toEqual({
+      repo: '/work/app',
+      fields: { title: 'Hi' },
+      template: 'docs/site',
+    });
+    expect(request?.headers['idempotency-key']).toBe('k1');
+  });
+
   it('sends init in the open and reads the needs_init details of a refusal', async () => {
     const started = await daemon({
       handler: () => ({

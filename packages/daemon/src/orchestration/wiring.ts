@@ -18,8 +18,12 @@ import {
   ChatFlow,
   ConsultService,
   ScenarioService,
+  ScenarioTemplateService,
+  type ScenarioCatalog,
   type ScenarioHandlers,
 } from '../scenarios/index.js';
+import type { WorkflowBindings } from '../workflows/bindings.js';
+import type { WorkflowLibrary } from '../workflows/library.js';
 import { IdeaQueueService } from '../ideas/index.js';
 import { Workspace } from '../workspace/index.js';
 import type { AgentRunPort } from '../workflows/steps/agent/agent.js';
@@ -67,6 +71,20 @@ export interface OrchestrationInput {
    * is late-bound. `undefined`: that delivery cannot run.
    */
   readonly appliedChange?: (() => AppliedChangeService | undefined) | undefined;
+  /**
+   * The registry of the scenario templates and of the project profiles of the bundles (P8 of
+   * Phase 11c) and, when the daemon has the workflow engine, what binds the workflow of a template.
+   * Absent: only the official `software` profile exists and no template can be used.
+   */
+  readonly scenarioCatalog?:
+    | {
+        readonly catalog: ScenarioCatalog;
+        readonly workflows?: {
+          readonly library: WorkflowLibrary;
+          readonly bindings: WorkflowBindings;
+        };
+      }
+    | undefined;
 }
 
 /** The plays of the daemon, running: what `startDaemon` builds once the execution exists (P8). */
@@ -74,6 +92,8 @@ export interface Orchestration {
   readonly runner: PlayRunner;
   readonly channel: ProducerChannel;
   readonly scenarios: ScenarioService;
+  /** Creates a scenario from a template of a bundle (P8 of Phase 11c); absent without a registry. */
+  readonly templates: ScenarioTemplateService | undefined;
   readonly attachments: AttachmentService;
   readonly chatFlow: ChatFlow;
   /** The idea queue of the scenarios (5.20). */
@@ -270,6 +290,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     .catch((error: unknown) => {
       logger.warn({ err: error }, 'the questions of the Actors to the Director did not start');
     });
+  const profileCatalog = input.scenarioCatalog?.catalog;
   const scenarios = new ScenarioService({
     store,
     vcs: composition.vcs,
@@ -280,8 +301,23 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
       mode: config.projects.init.mode,
       emptyMode: config.projects.init.empty_mode,
       message: config.projects.init.message,
+      profile: config.projects.init.profile,
     }),
+    ...(profileCatalog === undefined
+      ? {}
+      : { profiles: (name: string) => profileCatalog.profile(name) }),
   });
+  const templates =
+    input.scenarioCatalog === undefined
+      ? undefined
+      : new ScenarioTemplateService({
+          catalog: input.scenarioCatalog.catalog,
+          scenarios,
+          registries,
+          store,
+          roles: () => config.scenarios.templates.roles,
+          workflows: input.scenarioCatalog.workflows,
+        });
   const confirmer = new ConventionConfirmer({ store, board: handlers.board, logger });
   const attachments = new AttachmentService({
     store,
@@ -368,6 +404,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     confirmer,
     selection,
     conventionsMode: () => config.project.conventions,
+    ...(templates === undefined ? {} : { templates }),
   });
   if (input.handoff !== undefined && input.home !== undefined) {
     input.handoff.bind(
@@ -391,6 +428,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     directors,
     channel,
     scenarios,
+    templates,
     attachments,
     chatFlow,
     ideas,

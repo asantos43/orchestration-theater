@@ -2,6 +2,7 @@
 import {
   knownRoleIds,
   NotFound,
+  OFFICIAL_SCENARIO_TYPES,
   type Clock,
   type CodeHost,
   type EventLog,
@@ -39,6 +40,8 @@ import {
   type BundlesSettings,
   type PromptsSectionDeps,
 } from '../bundles/index.js';
+import { createScenariosSection } from '../bundles/sections/scenarios.js';
+import type { ScenarioCatalog } from '../scenarios/catalog.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
 import { commentFinderOf } from './comment-finder.js';
@@ -145,6 +148,11 @@ export interface ComposeWorkflowsInput {
         readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
+  /**
+   * Where the `scenarios` section of a bundle saves its templates and profiles (P8 of Phase 11c).
+   * Absent: the installer has no `scenarios` section.
+   */
+  readonly scenarioCatalog?: ScenarioCatalog | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -301,10 +309,11 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `presets`, P11).
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4; `plugins`, P6; `scenarios`, P8; `presets`, P11).
           sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
             input.bundleEnv,
+            input.scenarioCatalog,
             input.dataDir,
             store.events,
             logger,
@@ -364,10 +373,11 @@ async function announceBudget(
   );
 }
 
-/** The section registry of the installer: `workflows`, then `prompts` and `plugins` when wired. */
+/** The section registry of the installer: `workflows`, then `prompts`, `plugins` and `scenarios` when wired, and `presets`. */
 function bundleSections(
   workflows: BundleSection,
   env: NonNullable<ComposeWorkflowsInput['bundleEnv']>,
+  scenarioCatalog: ScenarioCatalog | undefined,
   dataDir: string,
   events: Pick<EventLog, 'append'>,
   logger: SituationErrorLog,
@@ -384,6 +394,14 @@ function bundleSections(
         settings: () => env.settings().plugins,
         events,
         logger,
+      }),
+    );
+  }
+  if (scenarioCatalog !== undefined) {
+    sections.register(
+      createScenariosSection({
+        catalog: scenarioCatalog,
+        baseTypes: () => OFFICIAL_SCENARIO_TYPES.map((type) => type.id),
       }),
     );
   }

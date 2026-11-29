@@ -14,7 +14,11 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { plain } from '../ink.test-support.js';
 import { createTuiI18n, loadTuiCatalogs } from '../locale.js';
 import type { FolderFs, GitMark } from './folder-picker.js';
-import { NewProjectPrompt, type NewScenarioRequest } from './new-project.js';
+import {
+  NewProjectPrompt,
+  type NewScenarioRequest,
+  type ScenarioTemplateChoice,
+} from './new-project.js';
 import { ThemeProvider } from './theme-context.js';
 
 /**
@@ -78,6 +82,7 @@ const KEY = {
   ctrlO: '\x0f',
   ctrlF: '\x06',
   ctrlR: '\x12',
+  ctrlT: '\x14',
   tab: '\t',
 } as const;
 
@@ -113,6 +118,8 @@ interface Options {
   readonly inspect?: (path: string) => Promise<InspectFolderResult>;
   readonly pt?: boolean;
   readonly disk?: Disk;
+  /** The templates of the bundles (P8 of Phase 11c); without them the prompt has no template row. */
+  readonly templates?: readonly ScenarioTemplateChoice[];
 }
 
 async function mount(options: Options = {}): Promise<Mounted> {
@@ -157,6 +164,9 @@ async function mount(options: Options = {}): Promise<Mounted> {
             onFavorites={(next) => saved.push(next)}
             startInField={options.startInField ?? false}
             fs={fakeFs(options.disk ?? DISK)}
+            {...(options.templates === undefined
+              ? {}
+              : { templates: () => Promise.resolve(options.templates ?? []) })}
           />
         </Box>
       </ThemeProvider>
@@ -705,5 +715,66 @@ describe.skipIf(!posix)('the question of a folder that is not a repository (N332
       'está vazia ou não existe',
     );
     expect(refused.frame()).toContain('está vazia ou não existe');
+  });
+});
+
+const TEMPLATES: readonly ScenarioTemplateChoice[] = [
+  { name: 'docs-kit/docs-site', title: 'Documentation site', base: 'project', creatable: true },
+  { name: 'docs-kit/api-site', title: 'API site', base: 'project', creatable: true },
+  { name: 'docs-kit/brainstorm', title: 'Brainstorm', base: 'chat', creatable: true },
+  { name: 'docs-kit/epic', title: 'Epic', base: 'task', creatable: false },
+];
+
+describe.skipIf(!posix)('the template of a bundle in the prompt (P8 of Phase 11c)', () => {
+  it('has no template row when the daemon brings no template for the type', async () => {
+    const app = await mount({ picker: 'path' });
+    expect(app.frame()).not.toContain(app.T('layout.newProject.template.label'));
+    const other = await mount({
+      picker: 'path',
+      templates: TEMPLATES.filter((item) => item.base === 'chat'),
+    });
+    expect(other.frame()).not.toContain(other.T('layout.newProject.template.label'));
+  });
+
+  it('goes through the templates of the type with Ctrl+T, and back to none', async () => {
+    const app = await mount({ picker: 'path', templates: TEMPLATES });
+    expect(app.frame()).toContain(app.T('layout.newProject.template.label'));
+    expect(app.frame()).toContain(app.T('layout.newProject.template.none'));
+    await app.press(KEY.ctrlT);
+    expect(app.frame()).toContain('Documentation site');
+    await app.press(KEY.ctrlT);
+    expect(app.frame()).toContain('API site');
+    await app.press(KEY.ctrlT);
+    expect(app.frame()).toContain(app.T('layout.newProject.template.none'));
+    expect(app.frame()).not.toContain('API site');
+  });
+
+  it('opens the scenario with the template that was chosen', async () => {
+    const app = await mount({ picker: 'path', templates: TEMPLATES });
+    await app.press(KEY.ctrlT);
+    await app.press(KEY.enter);
+    expect(app.opened).toEqual([
+      { type: 'project', repo: '/home/ana/work', template: 'docs-kit/docs-site' },
+    ]);
+  });
+
+  it('opens with no template when none was chosen, and a type change drops the choice', async () => {
+    const app = await mount({ picker: 'path', templates: TEMPLATES });
+    await app.press(KEY.ctrlT);
+    await app.press(KEY.tab);
+    expect(app.frame()).toContain(app.T('layout.newProject.template.none'));
+    expect(app.frame()).not.toContain('Documentation site');
+    await app.press(KEY.ctrlT);
+    expect(app.frame()).toContain('Brainstorm');
+    await app.press(KEY.tab);
+    await app.press(KEY.enter);
+    expect(app.opened).toEqual([{ type: 'project', repo: '/home/ana/work' }]);
+  });
+
+  it('speaks Brazilian Portuguese', async () => {
+    const app = await mount({ picker: 'path', templates: TEMPLATES, pt: true });
+    expect(app.frame()).toContain('Modelo:');
+    expect(app.frame()).toContain('nenhum');
+    expect(app.frame()).toContain('Ctrl+T troca');
   });
 });

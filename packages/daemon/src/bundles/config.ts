@@ -29,6 +29,9 @@ import {
  *
  * `bundles.sections.workflows.max_workflows` [proposta] is the limit of the `workflows` section
  * (the old `max_workflows` of Phase 11b): how many workflows one bundle may bring (default 50).
+ * `bundles.sections.scenarios.max_templates` and `max_profiles` [proposta] (P8) are the limits of
+ * the `scenarios` section: how many scenario templates and how many project profiles one bundle
+ * may bring (default 50 and 20).
  *
  * `bundles.presets` and `bundles.sections.presets.max_presets` [proposta] (Phase 11c, P11) are the
  * keys of the presets a bundle brings: see `config-layers-keys.ts` and `sections/presets.ts`.
@@ -104,6 +107,7 @@ export interface BundlesSettings {
     readonly workflows: { readonly max_workflows: number };
     /** `presets` (Phase 11c, P11); a settings object built before it existed may leave it out. */
     readonly presets?: { readonly max_presets: number } | undefined;
+    readonly scenarios: { readonly max_templates: number; readonly max_profiles: number };
     /** Optional so that a caller that does not use the `prompts` section need not give it. */
     readonly prompts?: BundlePromptsSettings | undefined;
   };
@@ -142,6 +146,7 @@ export const DEFAULT_BUNDLES_SETTINGS: BundlesSettings = {
     workflows: { max_workflows: 50 },
     presets: { max_presets: DEFAULT_MAX_PRESETS },
     prompts: DEFAULT_BUNDLE_PROMPTS_SETTINGS,
+    scenarios: { max_templates: 50, max_profiles: 20 },
   },
   presets: { apply: 'ask', approved: [], deny: [...DEFAULT_PRESET_DENY] },
   plugins: { references: 'pinned', enable: 'ask' },

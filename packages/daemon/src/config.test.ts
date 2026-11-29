@@ -963,7 +963,12 @@ describe('parseConfig, execution keys', () => {
 
   it('defaults projects.init to ask with the initial-commit message and takes the modes and empty_modes (N332)', () => {
     expect(parseConfig('').projects).toEqual({
-      init: { mode: 'ask', empty_mode: 'ask', message: 'chore: initial commit' },
+      init: {
+        mode: 'ask',
+        empty_mode: 'ask',
+        message: 'chore: initial commit',
+        profile: 'software',
+      },
     });
     for (const mode of ['ask', 'commit_all', 'empty_commit', 'refuse']) {
       expect(parseConfig(`projects:\n  init:\n    mode: ${mode}\n`).projects.init.mode).toBe(mode);
@@ -977,6 +982,7 @@ describe('parseConfig, execution keys', () => {
         mode: 'ask',
         empty_mode: mode,
         message: 'chore: initial commit',
+        profile: 'software',
       });
     }
     expect(() => parseConfig('projects:\n  init:\n    empty_mode: commit_all\n')).toThrow(

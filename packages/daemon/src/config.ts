@@ -996,11 +996,20 @@ export type InitMode = (typeof INIT_MODES)[number];
  * (an explicit `init` or `newProject` always wins). `ask` (default): it refuses with `invalid_input`
  * (`details.reason: 'needs_init'`, `details.state: 'empty' | 'missing'`) and the client asks the
  * Producer to choose; `software`: it acts as if `newProject: true` came (the structure of the
- * software profile); `empty_repo`: it acts as if `init: 'empty_repo'` came (`git init` and an empty
+ * project profile `projects.init.profile`, the official `software` by default; P8); `empty_repo`: it acts as if `init: 'empty_repo'` came (`git init` and an empty
  * first commit); `refuse`: it refuses, as it did before N332.
  */
 export const EMPTY_INIT_MODES = ['ask', 'software', 'empty_repo', 'refuse'] as const;
 export type EmptyInitMode = (typeof EMPTY_INIT_MODES)[number];
+
+/**
+ * `scenarios.templates.roles` [proposta] (Phase 11c, P8): what creating a scenario from a template
+ * does when a role the template cites is not in the role registry. `strict` (default): it refuses
+ * (`invalid_input`), nothing is created; `ignore`: the scenario is created and the unknown role is
+ * left in the `roles` of the event `scenario.template.applied`.
+ */
+export const SCENARIO_TEMPLATE_ROLE_MODES = ['strict', 'ignore'] as const;
+export type ScenarioTemplateRoleMode = (typeof SCENARIO_TEMPLATE_ROLE_MODES)[number];
 
 /**
  * Does a delivery keep a changelog? (N100, architecture 5.20.) `always` (default): every delivery
@@ -2512,6 +2521,8 @@ export const DaemonConfigSchema = z
      *   `<bundle>/<preset>@<version>`; `presets.deny` [proposta] lists the sections a preset cannot
      *   set (default `security`, `sandbox`, `shell`, `api`...; `bundles` and `config` never can).
      * - `sections.presets.max_presets` [proposta]: how many presets one bundle may bring (default 20).
+     * - `sections.scenarios.max_templates` and `max_profiles` (P8, [proposta]): how many scenario
+     *   templates and how many project profiles one bundle may bring (default 50 and 20).
      * - `sections.prompts.max_prompts` and `max_prompt_bytes` [proposta]: how many prompts one bundle
      *   may bring (default 50) and the size of each (`64KB`).
      * - `plugins.references` (P6): `pinned` (default) lets a bundle cite a plugin by a commit or an
@@ -2554,6 +2565,12 @@ export const DaemonConfigSchema = z
             presets: z
               .strictObject({
                 max_presets: z.int().min(1).max(200).default(DEFAULT_MAX_PRESETS),
+              })
+              .prefault({}),
+            scenarios: z
+              .strictObject({
+                max_templates: z.int().min(1).max(500).default(50),
+                max_profiles: z.int().min(1).max(100).default(20),
               })
               .prefault({}),
             prompts: z
@@ -3358,6 +3375,10 @@ export const DaemonConfigSchema = z
      * only; `off` keeps the old behaviour (the queue stops until the next prompt tries again).
      * [proposta] `director_switch.in_turn` (P14, N242) is what a manual switch of the Director
      * (`/director`, the TUI footer) does when the Director is in a turn: `wait` (default) or `interrupt`.
+     * [proposta] `templates.roles` (Phase 11c, P8) is what creating a scenario from a template does
+     * when a role it cites is not in the role registry (the bundle may have been installed before
+     * the role was, or the role was removed): `strict` (default) refuses the creation, `ignore`
+     * creates the scenario anyway (see {@link SCENARIO_TEMPLATE_ROLE_MODES}).
      */
     scenarios: z
       .strictObject({
@@ -3370,6 +3391,11 @@ export const DaemonConfigSchema = z
         director_switch: z
           .strictObject({
             in_turn: z.enum(DIRECTOR_SWITCH_IN_TURN_MODES).prefault('wait'),
+          })
+          .prefault({}),
+        templates: z
+          .strictObject({
+            roles: z.enum(SCENARIO_TEMPLATE_ROLE_MODES).default('strict'),
           })
           .prefault({}),
       })
@@ -3431,7 +3457,9 @@ export const DaemonConfigSchema = z
      * Where the Producer opens projects (N332) [proposta]. `init` is what happens to a folder with
      * no git repository: `mode` for a folder with files ({@link INIT_MODES}), `empty_mode` for an
      * empty or missing one ({@link EMPTY_INIT_MODES}); `message` is the subject of the first commit
-     * it makes.
+     * it makes. [proposta] (P8) `profile` is the project profile of the registry that a new project
+     * is made with when the request names none: `empty_mode: software` and `newProject` use it
+     * (default `software`, the official one; a bundle's is `<bundle>/<id>`).
      */
     projects: z
       .strictObject({
@@ -3439,6 +3467,10 @@ export const DaemonConfigSchema = z
           .strictObject({
             mode: z.enum(INIT_MODES).default('ask'),
             empty_mode: z.enum(EMPTY_INIT_MODES).default('ask'),
+            profile: z
+              .string()
+              .regex(/^(?:[a-z][a-z0-9_-]{0,63}\/)?[a-z][a-z0-9_-]{0,63}$/)
+              .default('software'),
             message: z.string().min(1).default('chore: initial commit'),
           })
           .prefault({}),

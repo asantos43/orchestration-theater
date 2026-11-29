@@ -22,6 +22,7 @@ import type { QuotaService } from '../../quota/index.js';
 import type { AnalysisService } from '../../analysis/analysis-service.js';
 import type { AtifExporter } from '../../atif/atif-exporter.js';
 import type { AttachmentService } from '../../scenarios/attachments.js';
+import type { ScenarioTemplateService } from '../../scenarios/template-service.js';
 import type { SlashCommandService } from '../../slash/index.js';
 import type { SetupService } from '../../setup/index.js';
 import type { PlaySpansService } from '../../telemetry/play-spans.js';
@@ -68,6 +69,8 @@ export interface ReadRouteDeps {
   readonly attachments: AttachmentService;
   /** The version control the inspection of a folder asks (N332). */
   readonly vcs: Vcs;
+  /** The scenario templates of the bundles (P8 of Phase 11c); absent: the list is empty. */
+  readonly scenarioTemplates?: ScenarioTemplateService | undefined;
   /** The layout preferences of the interfaces (P12). */
   readonly layout: LayoutPreferencesStore;
   /** The registry of the `/` commands (P3 of Phase 7); absent: the routes answer 503. */

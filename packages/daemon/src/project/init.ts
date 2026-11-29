@@ -19,6 +19,8 @@ export interface InitSettings {
   readonly emptyMode: EmptyInitMode;
   /** The subject of the first commit. */
   readonly message: string;
+  /** `projects.init.profile` (P8): the project profile of a new project; absent: `software`. */
+  readonly profile?: string;
 }
 
 /**
@@ -67,7 +69,8 @@ export interface InitOutcome {
 
 /**
  * `projects.init.empty_mode: software` on an empty or missing folder, with no `init`: nothing was
- * done here, the caller makes the project from the software profile, as if `newProject` had come.
+ * done here, the caller makes the project from the project profile (`projects.init.profile`, the
+ * official `software` by default), as if `newProject` had come.
  */
 export interface SoftwareOutcome {
   readonly choice: 'software';
