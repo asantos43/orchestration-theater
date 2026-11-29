@@ -242,6 +242,7 @@ import {
   PluginServerStoppedPayloadSchema,
   PluginToolRejectedPayloadSchema,
 } from './plugin-events.js';
+import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
 import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1298,6 +1299,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'role.rejected',
     schemaVersion: 1,
     payload: RoleRejectedPayloadSchema,
+  }),
+  // The layered prompts (plan of Phase 11c, P4).
+  defineEventType({
+    type: 'prompt.layer_applied',
+    schemaVersion: 1,
+    payload: PromptLayerAppliedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'prompt.fallback',
+    schemaVersion: 1,
+    payload: PromptFallbackPayloadSchema,
   }),
 ] as const;
 

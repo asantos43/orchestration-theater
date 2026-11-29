@@ -25,8 +25,11 @@ import {
   BundleRegistry,
   BundleSectionRegistry,
   bundlePaths,
+  createPromptsSection,
   createWorkflowsSection,
+  type BundleSection,
   type BundlesSettings,
+  type PromptsSectionDeps,
 } from '../bundles/index.js';
 import { packageVersion } from '../version.js';
 import { WorkflowBindings, type BudgetWarning } from './bindings.js';
@@ -113,6 +116,8 @@ export interface ComposeWorkflowsInput {
         readonly env: Env;
         readonly cwd: string;
         readonly settings: () => BundlesSettings;
+        /** The `prompts` section of a bundle (Phase 11c, P4); absent: bundles cannot bring prompts. */
+        readonly prompts?: PromptsSectionDeps | undefined;
       }
     | undefined;
 }
@@ -271,9 +276,10 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     input.bundleEnv === undefined
       ? undefined
       : new BundleInstaller({
-          // Only the `workflows` section exists in this step; each later section is registered here.
-          sections: new BundleSectionRegistry().register(
+          // Each section of a bundle is registered here (`workflows`, P5; `prompts`, P4).
+          sections: bundleSections(
             createWorkflowsSection({ library, validateOptions, logger }),
+            input.bundleEnv.prompts,
           ),
           registry: new BundleRegistry(paths.file),
           settings: input.bundleEnv.settings,
@@ -328,4 +334,14 @@ async function announceBudget(
     },
     { scenarioId: binding.scenarioId },
   );
+}
+
+/** The section registry of the installer: `workflows` and, when it has a store, `prompts`. */
+function bundleSections(
+  workflows: BundleSection,
+  prompts: PromptsSectionDeps | undefined,
+): BundleSectionRegistry {
+  const sections = new BundleSectionRegistry().register(workflows);
+  if (prompts !== undefined) sections.register(createPromptsSection(prompts));
+  return sections;
 }

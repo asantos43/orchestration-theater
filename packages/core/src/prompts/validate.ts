@@ -41,7 +41,8 @@ export function toolsOfRole(tools: readonly ToolDefinition[], role: string): Too
  * Checks the prompts of the roles against the role and tool registries and returns ALL the
  * problems (an empty list means valid). One entry per role (`prompts/<role>`):
  * - a role of the registry without a prompt (`missing_prompt`), or with an empty one
- *   (`empty_prompt`);
+ *   (`empty_prompt`). With a layered source (`prompts.on_missing`) a derived role with no prompt of
+ *   its own is already in the map with its parent's, or is missing when the mode is `fail`;
  * - a prompt for a role that is not in the registry (`unknown_role`);
  * - a cited tool that is not in the tool registry (`unknown_tool`) or that the role does not see
  *   (`tool_not_for_role`): a prompt that sends the model to a tool it cannot call.
@@ -53,6 +54,7 @@ export function validatePrompts(
 ): readonly RegistryProblem[] {
   const collector = new ProblemCollector('prompts');
   const roleIds = new Set(roles.map((role) => role.id));
+  const byId = new Map(roles.map((role) => [role.id, role] as const));
   const toolNames = new Set(tools.map((tool) => tool.name));
 
   for (const role of roleIds) {
@@ -69,7 +71,15 @@ export function validatePrompts(
       collector.report(role, 'empty_prompt', `The prompt of role "${role}" is empty`);
       continue;
     }
-    const allowed = new Set(toolsOfRole(tools, role).map((tool) => tool.name));
+    // A derived role sees the tools of its ancestors too (its prompt extends the parent's) and the
+    // ones its contract asks for.
+    const allowed = new Set<string>();
+    let current: RoleDefinition | undefined = byId.get(role);
+    for (let hops = 0; current !== undefined && hops < 8; hops += 1) {
+      for (const tool of toolsOfRole(tools, current.id)) allowed.add(tool.name);
+      for (const name of current.tools ?? []) allowed.add(name);
+      current = current.extends === undefined ? undefined : byId.get(current.extends);
+    }
     for (const name of citedTools(text, toolNames)) {
       if (!toolNames.has(name)) {
         collector.report(
