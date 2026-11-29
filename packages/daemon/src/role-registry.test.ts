@@ -198,6 +198,14 @@ describe('the keys of the roles of Phase 11c, P3', () => {
     expect(() => parseConfig('roles:\n  bundle:\n    escalation: maybe\n')).toThrow();
   });
 
+  it('roles.plugin_ceiling has no default in the layer and takes bundle, all or off', () => {
+    expect(parseConfig('').roles.plugin_ceiling).toBeUndefined();
+    for (const mode of ['bundle', 'all', 'off']) {
+      expect(parseConfig(`roles:\n  plugin_ceiling: ${mode}\n`).roles.plugin_ceiling).toBe(mode);
+    }
+    expect(() => parseConfig('roles:\n  plugin_ceiling: some\n')).toThrow();
+  });
+
   it('applyRoleSettings sets the collision mode and the default ceiling of the registry', () => {
     applyRoleSettings(
       registry,

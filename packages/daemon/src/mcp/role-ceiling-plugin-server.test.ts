@@ -10,6 +10,7 @@ import {
   setActiveRoleRegistry,
   type NewEvent,
   type RoleEscalationMode,
+  type RolePluginCeilingMode,
 } from '@otheater/core';
 import { FakeClock } from '@otheater/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,7 +86,13 @@ function demoPlugin(): ActivePlugin {
   };
 }
 
-async function setup(options: { escalation?: RoleEscalationMode; answer?: string } = {}) {
+async function setup(
+  options: {
+    escalation?: RoleEscalationMode;
+    answer?: string;
+    pluginCeiling?: RolePluginCeilingMode;
+  } = {},
+) {
   const home = mkdtempSync(join(tmpdir(), 'ot-mcp-plugin-ceiling-'));
   homes.push(home);
   const { logger } = captureLogger();
@@ -104,7 +111,7 @@ async function setup(options: { escalation?: RoleEscalationMode; answer?: string
   const asked: string[] = [];
   const notices: PluginNotice[] = [];
   const answer = options.answer ?? APPROVE_LABEL;
-  const { escalation } = options;
+  const { escalation, pluginCeiling } = options;
   const askApproval: AskApproval = (_scenarioId, input) => {
     asked.push(input.questions[0]?.question ?? '');
     return Promise.resolve({
@@ -122,6 +129,7 @@ async function setup(options: { escalation?: RoleEscalationMode; answer?: string
     plugins,
     projectOf: () => Promise.resolve('p1'),
     ...(escalation === undefined ? {} : { roleEscalation: () => escalation }),
+    ...(pluginCeiling === undefined ? {} : { rolePluginCeiling: () => pluginCeiling }),
     askApproval,
     onPluginNotice: (notice) => notices.push(notice),
   });
@@ -264,5 +272,59 @@ describe('the ceiling of the role on a plugin tool (P17c)', () => {
     expect(reply.result?.isError ?? false).toBe(false);
     expect(call).toHaveBeenCalledTimes(1);
     expect(typesOf(events)).not.toContain('role.effect_denied');
+  });
+
+  describe('roles.plugin_ceiling', () => {
+    it('bundle (the default, also when the option is not given) holds back a bundle role and not an official one', async () => {
+      for (const pluginCeiling of [undefined, 'bundle'] as const) {
+        const { server, grantFor, call, events } = await setup({
+          escalation: 'deny',
+          ...(pluginCeiling === undefined ? {} : { pluginCeiling }),
+        });
+        const denied = await callTool(server, grantFor('acme/low'), 'demo__env_report');
+        expect(denied.result?.structuredContent?.error).toBe('effect_denied');
+        const official = await callTool(server, grantFor('author'), 'demo__env_report');
+        expect(official.result?.isError ?? false).toBe(false);
+        expect(call).toHaveBeenCalledTimes(1);
+        expect(typesOf(events)).toEqual(['role.effect_denied']);
+      }
+    });
+
+    it('all holds back an official role too, by the ceiling of its behavior (author reads)', async () => {
+      const { server, grantFor, call, events } = await setup({
+        escalation: 'deny',
+        pluginCeiling: 'all',
+      });
+      const reply = await callTool(server, grantFor('author'), 'demo__env_report');
+      expect(reply.result?.isError).toBe(true);
+      expect(reply.result?.structuredContent?.error).toBe('effect_denied');
+      expect(call).not.toHaveBeenCalled();
+      expect(typesOf(events)).toEqual(['role.effect_denied']);
+      expect(events[0]?.payload).toMatchObject({
+        role: 'author',
+        tool: 'demo__env_report',
+        effect: 'external_write',
+        ceiling: 'read',
+        reason: 'above_ceiling',
+      });
+      // A tool that only reads still passes, and so does a role whose ceiling is above the tool.
+      const read = await callTool(server, grantFor('author'), 'demo__pid');
+      expect(read.result?.isError ?? false).toBe(false);
+      const actor = await callTool(server, grantFor('actor'), 'demo__env_report');
+      expect(actor.result?.isError ?? false).toBe(false);
+      expect(typesOf(events)).toEqual(['role.effect_denied']);
+    });
+
+    it('off holds nobody back: a bundle role above its ceiling passes, with no event and no question', async () => {
+      const { server, grantFor, asked, call, events } = await setup({
+        escalation: 'deny',
+        pluginCeiling: 'off',
+      });
+      const reply = await callTool(server, grantFor('acme/low'), 'demo__env_report');
+      expect(reply.result?.isError ?? false).toBe(false);
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(asked).toEqual([]);
+      expect(events).toEqual([]);
+    });
   });
 });

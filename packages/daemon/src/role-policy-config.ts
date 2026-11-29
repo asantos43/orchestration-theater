@@ -9,6 +9,7 @@ import {
   ROLE_COLLISION_MODES,
   ROLE_DEFAULT_MAX_EFFECTS,
   ROLE_ESCALATION_MODES,
+  ROLE_PLUGIN_CEILING_MODES,
   ROLE_NAME_PATTERN,
   ROLE_UNKNOWN_IN_CONFIG_MODES,
   RoleContractSchema,
@@ -293,6 +294,14 @@ const rolesShape = {
       escalation: z.enum(ROLE_ESCALATION_MODES).default(DEFAULT_ROLE_ESCALATION_MODE),
     })
     .optional(),
+  /**
+   * `roles.plugin_ceiling` (P17c) [proposta]: whose ceiling holds back the tools of a plugin:
+   * `bundle` (default) the roles of bundles and of the user, `all` the official roles too, `off`
+   * nobody.
+   * No default here, like the other keys of the block: a layer that says nothing leaves the layers
+   * below it alone, and the daemon reads `DEFAULT_ROLE_PLUGIN_CEILING_MODE` when no layer says.
+   */
+  plugin_ceiling: z.enum(ROLE_PLUGIN_CEILING_MODES).optional(),
   /**
    * `roles.unknown_in_config` (P3) [proposta]: what a `roles.<bundle>/<role>` does when no such
    * role is in the registry (the bundle left): `warn` ignores it and records `role.config_unknown`,

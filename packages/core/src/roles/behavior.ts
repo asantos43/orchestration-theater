@@ -36,6 +36,16 @@ export const ROLE_ESCALATION_MODES = ['ask_producer', 'deny'] as const;
 export type RoleEscalationMode = (typeof ROLE_ESCALATION_MODES)[number];
 export const DEFAULT_ROLE_ESCALATION_MODE: RoleEscalationMode = 'ask_producer';
 
+/**
+ * `roles.plugin_ceiling` (P17c) [proposta, modes; owner 2026-11-29]: who the ceiling (`max_effect`)
+ * of the role also holds back in the tools of a plugin. `bundle` (default): only the roles that do
+ * not come with the framework; `all`: the official roles too, by `roleBehaviorOf(...).ceiling`;
+ * `off`: nobody (as before P17c).
+ */
+export const ROLE_PLUGIN_CEILING_MODES = ['bundle', 'all', 'off'] as const;
+export type RolePluginCeilingMode = (typeof ROLE_PLUGIN_CEILING_MODES)[number];
+export const DEFAULT_ROLE_PLUGIN_CEILING_MODE: RolePluginCeilingMode = 'bundle';
+
 /** `roles.unknown_in_config`: what a `roles.<role>` of a role that no longer exists does. */
 export const ROLE_UNKNOWN_IN_CONFIG_MODES = ['warn', 'reject'] as const;
 export type RoleUnknownInConfigMode = (typeof ROLE_UNKNOWN_IN_CONFIG_MODES)[number];

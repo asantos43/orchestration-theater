@@ -9,6 +9,7 @@ import {
   isLockableSecretVault,
   PermissionDenied,
   assertValidPrompts,
+  DEFAULT_ROLE_PLUGIN_CEILING_MODE,
   type ClientAdapter,
   type Clock,
   type LockableSecretVault,
@@ -789,6 +790,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       // P14: the same for the tools of the supervision the mode or the switches turn off.
       // Phase 11c, P3: what a call above the ceiling of a role does.
       roleEscalation: () => config.roles.bundle?.escalation ?? 'ask_producer',
+      // Phase 11c, P17c: whose ceiling also holds back the tools of a plugin.
+      rolePluginCeiling: () => config.roles.plugin_ceiling ?? DEFAULT_ROLE_PLUGIN_CEILING_MODE,
       hiddenTools: () =>
         new Set<string>([
           ...(config.collab.notes.mode === 'off' ? NOTE_TOOL_NAMES : []),

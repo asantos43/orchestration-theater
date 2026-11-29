@@ -8,11 +8,13 @@ import {
   askProducerInput,
   baseRoleOf,
   DEFAULT_ROLE_ESCALATION_MODE,
+  DEFAULT_ROLE_PLUGIN_CEILING_MODE,
   effectFits,
   roleBehaviorOf,
   toolVisibleToRole,
   type Registries,
   type RoleEscalationMode,
+  type RolePluginCeilingMode,
   type ToolDefinition,
 } from '@otheater/core';
 import { buildDaemonEvent } from '@otheater/protocol';
@@ -125,6 +127,12 @@ export interface FrameworkMcpOptions {
    * `ask_producer`.
    */
   readonly roleEscalation?: () => RoleEscalationMode;
+  /**
+   * `roles.plugin_ceiling` (P17c): whose ceiling holds back the tools of a plugin: `bundle` the
+   * roles that do not come with the framework, `all` the official roles too, `off` nobody. Read
+   * on every call, so a change of the configuration takes effect at once. Default `bundle`.
+   */
+  readonly rolePluginCeiling?: () => RolePluginCeilingMode;
   /**
    * The messages of the Director's supervision (P14 of Phase 11b) waiting for an Actor attempt:
    * called after each tool call of an Actor (not a `submit*`), it returns the text blocks to add
@@ -712,10 +720,15 @@ export class FrameworkMcpServer implements McpAccess {
         ? (args as Record<string, unknown>)
         : undefined;
     // The ceiling of the role comes before the approval of the tool (P17c [proposta]): a call above
-    // it never reaches the plugin and never asks the Producer to approve the tool itself. An
-    // official role keeps what it had: its ceiling is the one of its framework tools, and the
-    // manifest decides which plugin tools it sees.
-    if (roleBehaviorOf(input.role)?.origin !== 'builtin') {
+    // it never reaches the plugin and never asks the Producer to approve the tool itself.
+    // `roles.plugin_ceiling` says whose ceiling counts: by default an official role keeps what it
+    // had (its ceiling is the one of its framework tools, and the manifest decides which plugin
+    // tools it sees); `all` holds it back too, `off` holds nobody.
+    const ceilingMode = this.#options.rolePluginCeiling?.() ?? DEFAULT_ROLE_PLUGIN_CEILING_MODE;
+    if (
+      ceilingMode === 'all' ||
+      (ceilingMode === 'bundle' && roleBehaviorOf(input.role)?.origin !== 'builtin')
+    ) {
       const above = await this.#aboveCeiling(record, {
         name: binding.name,
         effect: binding.tool.effects,
