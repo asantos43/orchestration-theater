@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -203,5 +204,95 @@ describe('PromptEventNotifier', () => {
       layer: 'builtin',
       source: 'builtin',
     });
+  });
+
+  it('tells a digest mismatch once per bundle, role and digest, holding it before the sink', () => {
+    const notifier = new PromptEventNotifier();
+    const { sink, told } = makeSink();
+    const mismatch = {
+      bundle: 'acme',
+      role: 'acme/legal',
+      expected: 'a'.repeat(64),
+      actual: 'b'.repeat(64),
+    };
+    notifier.digestMismatch(mismatch);
+    expect(told).toEqual([]);
+    notifier.attach(sink);
+    notifier.digestMismatch(mismatch);
+    expect(told.map((one) => one.type)).toEqual(['mcp.skills.digest_mismatch']);
+    expect(told[0]?.payload).toEqual(mismatch);
+    notifier.digestMismatch({ ...mismatch, actual: 'c'.repeat(64) });
+    expect(told).toHaveLength(2);
+  });
+});
+
+describe('mcp.skills: role_prompts (Phase 11c, P13, N336)', () => {
+  const text = 'Read the contract.';
+  const digest = createHash('sha256').update(text, 'utf8').digest('hex');
+
+  async function install(sha256: string): Promise<void> {
+    await store.put({
+      bundle: 'acme',
+      enabled: true,
+      prompts: [{ role: 'acme/legal', path: 'acme/legal.md', sha256, text }],
+    });
+  }
+
+  function sourceOf(yaml: string, notifier: PromptEventNotifier) {
+    return defaultPromptSource(parseConfig(yaml), tmp.dir, {
+      roles: () => ROLES,
+      bundles: store,
+      notifier,
+    });
+  }
+
+  it('off (the default) does not check the digest: a prompt whose text drifted still goes in', async () => {
+    await install('f'.repeat(64));
+    const notifier = new PromptEventNotifier();
+    const { sink, told } = makeSink();
+    notifier.attach(sink);
+    const source = sourceOf('', notifier);
+    expect((await source.resolve('acme/legal')).text).toContain(text);
+    expect(told.filter((one) => one.type === 'mcp.skills.digest_mismatch')).toEqual([]);
+  });
+
+  it('role_prompts puts in the role prompt the text that still has the approved digest', async () => {
+    await install(digest);
+    const notifier = new PromptEventNotifier();
+    const { sink, told } = makeSink();
+    notifier.attach(sink);
+    const source = sourceOf('mcp:\n  skills: role_prompts\n', notifier);
+    expect((await source.resolve('acme/legal')).text).toContain(text);
+    expect(told.filter((one) => one.type === 'mcp.skills.digest_mismatch')).toEqual([]);
+  });
+
+  it('role_prompts leaves out a text that no longer matches its digest, and tells the situation', async () => {
+    await install('f'.repeat(64));
+    const notifier = new PromptEventNotifier();
+    const { sink, told } = makeSink();
+    notifier.attach(sink);
+    const source = sourceOf('mcp:\n  skills: role_prompts\n', notifier);
+    const resolved = await source.resolve('acme/legal');
+    expect(resolved.text).not.toContain(text);
+    const mismatches = told.filter((one) => one.type === 'mcp.skills.digest_mismatch');
+    expect(mismatches).toHaveLength(1);
+    expect(mismatches[0]?.payload).toEqual({
+      bundle: 'acme',
+      role: 'acme/legal',
+      expected: 'f'.repeat(64),
+      actual: digest,
+    });
+    // The prompt text is never in the event.
+    expect(JSON.stringify(mismatches[0]?.payload)).not.toContain('contract');
+  });
+
+  it('a file that started with a byte order mark still matches the digest of its bytes', async () => {
+    const bom = createHash('sha256').update(`\ufeff${text}`, 'utf8').digest('hex');
+    await install(bom);
+    const notifier = new PromptEventNotifier();
+    const { sink } = makeSink();
+    notifier.attach(sink);
+    const source = sourceOf('mcp:\n  skills: role_prompts\n', notifier);
+    expect((await source.resolve('acme/legal')).text).toContain(text);
   });
 });

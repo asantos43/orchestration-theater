@@ -33,6 +33,38 @@ export interface McpToolOutcome {
   readonly images: readonly { readonly mimeType: string; readonly bytes: number }[];
 }
 
+/**
+ * The state of an MCP task (extension `io.modelcontextprotocol/tasks`, Phase 11c, P13): what
+ * `tasks/get` answers. `outcome` is the result of the tool once the task is `completed`.
+ */
+export interface McpTaskState {
+  readonly taskId: string;
+  /** `working`, `input_required`, `completed`, `failed` or `cancelled`. */
+  readonly status: string;
+  readonly statusMessage: string | undefined;
+  readonly pollIntervalMs: number | undefined;
+  readonly ttlMs: number | undefined;
+  readonly outcome: McpToolOutcome | undefined;
+  /** The message of a `failed` task. */
+  readonly error: string | undefined;
+}
+
+/** What a client may be asked to be: it declares the tasks extension and consumes the tasks. */
+export interface McpClientOptions {
+  /**
+   * Declares `io.modelcontextprotocol/tasks` in the `_meta` of each `tools/call` (the stateless
+   * protocol's way), so a server with `mcp.long_calls: auto` answers a long call with a task;
+   * `callTool` then waits for the task and returns the result as if the call had blocked.
+   */
+  readonly tasks?: boolean;
+}
+
+/** The extension and the `_meta` key the stateless protocol declares it under. */
+export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
+const CLIENT_CAPABILITIES_META = 'io.modelcontextprotocol/clientCapabilities';
+
+const FINAL_TASK_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled']);
+
 /** A failure that is not a tool result: the HTTP status, or a JSON-RPC error. */
 export class McpClientError extends Error {
   override name = 'McpClientError';
@@ -192,10 +224,12 @@ class StdioTransport implements McpTransport {
  */
 export class McpClient {
   readonly #transport: McpTransport;
+  readonly #tasks: boolean;
   #id = 0;
   #protocol = LATEST_PROTOCOL;
 
-  constructor(server: SessionMcpServer) {
+  constructor(server: SessionMcpServer, options: McpClientOptions = {}) {
+    this.#tasks = options.tasks === true;
     this.#transport = 'url' in server ? new HttpTransport(server) : new StdioTransport(server);
   }
 
@@ -244,29 +278,122 @@ export class McpClient {
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<McpToolOutcome> {
-    const result = await this.#request('tools/call', { name, arguments: args });
-    const record = isRecord(result) ? result : {};
-    const content = Array.isArray(record.content) ? record.content : [];
-    const text = content
-      .map((block) =>
-        isRecord(block) && block.type === 'text' && typeof block.text === 'string'
-          ? block.text
-          : '',
-      )
-      .join('');
-    const images = content.flatMap((block) =>
-      isRecord(block) &&
-      block.type === 'image' &&
-      typeof block.mimeType === 'string' &&
-      typeof block.data === 'string'
-        ? [{ mimeType: block.mimeType, bytes: Buffer.from(block.data, 'base64').length }]
-        : [],
-    );
-    return {
-      isError: record.isError === true,
-      text,
-      structured: record.structuredContent,
-      images,
-    };
+    const result = await this.#request('tools/call', {
+      name,
+      arguments: args,
+      ...(this.#tasks
+        ? { _meta: { [CLIENT_CAPABILITIES_META]: { extensions: { [TASKS_EXTENSION]: {} } } } }
+        : {}),
+    });
+    // A server that answered with a task: this client consumes it.
+    if (isRecord(result) && result.resultType === 'task') {
+      const final = await this.awaitTask(taskIdOf(result));
+      if (final.status === 'completed' && final.outcome !== undefined) return final.outcome;
+      return {
+        isError: true,
+        text: final.error ?? `the task ${final.status}`,
+        structured: undefined,
+        images: [],
+      };
+    }
+    return outcomeOf(result);
   }
+
+  /**
+   * `tools/call` with the tasks extension declared, answering the task the server created instead
+   * of waiting for it (`callTool` waits). Throws when the server answered with a result.
+   */
+  async startTask(name: string, args: Record<string, unknown>): Promise<McpTaskState> {
+    const result = await this.#request('tools/call', {
+      name,
+      arguments: args,
+      _meta: { [CLIENT_CAPABILITIES_META]: { extensions: { [TASKS_EXTENSION]: {} } } },
+    });
+    if (!isRecord(result) || result.resultType !== 'task') {
+      throw new McpClientError(`tools/call ${name}: the server did not create a task`, undefined);
+    }
+    return taskStateOf(result);
+  }
+
+  /** `tasks/get`. */
+  async getTask(taskId: string): Promise<McpTaskState> {
+    return taskStateOf(await this.#request('tasks/get', { taskId }), taskId);
+  }
+
+  /** `tasks/update`, with the answers the client would give to the inputs the task asked for. */
+  async updateTask(taskId: string, inputResponses: Record<string, unknown> = {}): Promise<void> {
+    await this.#request('tasks/update', { taskId, inputResponses });
+  }
+
+  /** `tasks/cancel`. */
+  async cancelTask(taskId: string): Promise<void> {
+    await this.#request('tasks/cancel', { taskId });
+  }
+
+  /**
+   * Polls `tasks/get` until the task ends, as often as the server asks (`pollIntervalMs`) unless
+   * `pollMs` says otherwise. Throws when `timeoutMs` (default 30 s) passes first.
+   */
+  async awaitTask(
+    taskId: string,
+    options: { readonly pollMs?: number; readonly timeoutMs?: number } = {},
+  ): Promise<McpTaskState> {
+    const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+    for (;;) {
+      const state = await this.getTask(taskId);
+      if (FINAL_TASK_STATUSES.has(state.status)) return state;
+      if (Date.now() >= deadline) {
+        throw new McpClientError(`the task ${taskId} is still ${state.status}`, undefined);
+      }
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, options.pollMs ?? state.pollIntervalMs ?? 200),
+      );
+    }
+  }
+}
+
+function taskIdOf(record: Record<string, unknown>): string {
+  if (typeof record.taskId !== 'string') {
+    throw new McpClientError('the task came without a taskId', undefined);
+  }
+  return record.taskId;
+}
+
+/** A `CallToolResult` as what the fake agent reports of it. */
+function outcomeOf(result: unknown): McpToolOutcome {
+  const record = isRecord(result) ? result : {};
+  const content = Array.isArray(record.content) ? record.content : [];
+  const text = content
+    .map((block) =>
+      isRecord(block) && block.type === 'text' && typeof block.text === 'string' ? block.text : '',
+    )
+    .join('');
+  const images = content.flatMap((block) =>
+    isRecord(block) &&
+    block.type === 'image' &&
+    typeof block.mimeType === 'string' &&
+    typeof block.data === 'string'
+      ? [{ mimeType: block.mimeType, bytes: Buffer.from(block.data, 'base64').length }]
+      : [],
+  );
+  return {
+    isError: record.isError === true,
+    text,
+    structured: record.structuredContent,
+    images,
+  };
+}
+
+function taskStateOf(result: unknown, fallbackId?: string): McpTaskState {
+  const record = isRecord(result) ? result : {};
+  const error = isRecord(record.error) ? record.error : undefined;
+  return {
+    taskId: typeof record.taskId === 'string' ? record.taskId : (fallbackId ?? ''),
+    status: typeof record.status === 'string' ? record.status : 'unknown',
+    statusMessage: typeof record.statusMessage === 'string' ? record.statusMessage : undefined,
+    pollIntervalMs: typeof record.pollIntervalMs === 'number' ? record.pollIntervalMs : undefined,
+    ttlMs: typeof record.ttlMs === 'number' ? record.ttlMs : undefined,
+    outcome: record.result === undefined ? undefined : outcomeOf(record.result),
+    error: typeof error?.message === 'string' ? error.message : undefined,
+  };
 }

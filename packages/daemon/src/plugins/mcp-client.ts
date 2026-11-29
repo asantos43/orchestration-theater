@@ -60,6 +60,8 @@ export interface PluginElicitationRequest {
 }
 
 /** What the daemon answers a server: the action, and the content of an accepted form. */
+// A type alias on purpose: an interface has no index signature, and the SDK wants one here.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PluginElicitationResult = {
   action: 'accept' | 'decline' | 'cancel';
   content?: Record<string, string | number | boolean | string[]>;
@@ -245,7 +247,9 @@ export const connectPluginServer: PluginConnector = async (spec) => {
   const onElicitation = spec.onElicitation;
   const client = new Client(
     { name: 'otheater', version: '0.0.0' },
-    onElicitation === undefined ? undefined : { capabilities: { elicitation: { form: {}, url: {} } } },
+    onElicitation === undefined
+      ? undefined
+      : { capabilities: { elicitation: { form: {}, url: {} } } },
   );
   if (onElicitation !== undefined) {
     client.setRequestHandler('elicitation/create', async (request) => {

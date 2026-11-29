@@ -115,6 +115,7 @@ import {
   recordPluginNotice,
   recordRegistryNotice,
 } from './plugins/events.js';
+import { PluginElicitations } from './plugins/elicitation.js';
 import { PluginProcessPool } from './plugins/process-pool.js';
 import { pluginRuntimeFromConfig, type PluginNoticeSink } from './plugins/runtime-config.js';
 import { exportsPrometheus } from './telemetry/export-config.js';
@@ -653,11 +654,23 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       recordEventsDropped(pluginSituations, pluginLogger, summary);
     });
     pluginEventLimiter = eventLimiter;
+    // Phase 11c, P13 (N336): what a plugin server asks in the middle of a call (`elicitation/create`)
+    // goes to the Producer's approval queue, not to the client. Both ends are read when a question
+    // comes in: the queue is bound by the handlers above, the situations by the composition.
+    const pluginElicitations = new PluginElicitations({
+      ask: () => (scenarioId, input) => orchestrationHandlers.openApproval(scenarioId, input),
+      situations: () => pluginSituations,
+    });
     const pluginAggregator = new PluginAggregator({
       source: pluginSource,
       pool: new PluginProcessPool({
         clock: composition.clock,
         logger: composition.logger,
+        // `mcp.elicitation`, read when a connection to a server is made.
+        elicitation: (plugin, project) =>
+          config.mcp.elicitation === 'producer'
+            ? pluginElicitations.handlerFor(plugin, project)
+            : undefined,
         // A getter, so the pool reads the section as it is when it needs it (`plugins` is a section of
         // the restart, as the others outside the hot ones).
         runtime: () => pluginRuntimeFromConfig(config.plugins),
@@ -710,6 +723,13 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       get submitRetries() {
         return config.limits.submit_retries;
       },
+      // Phase 11c, P13 (N336): `mcp.long_calls` and the time of the tasks, read at each call.
+      longCalls: () => config.mcp.long_calls,
+      taskSettings: {
+        ttl: () => config.mcp.task.ttl,
+        pollInterval: () => config.mcp.task.poll_interval,
+      },
+      elicitations: pluginElicitations,
       // The read tools (P7) are built in; a handler the caller already registered wins.
       // So are the tools of the Director that move a play (P8); their runtime is bound later.
       handlers: scenarioHandlers.register(

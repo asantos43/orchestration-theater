@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writePrivateFileAtomic } from '@otheater/client/node';
@@ -154,6 +155,29 @@ export interface BundlePromptFilter {
   isRegistered(role: string): boolean;
   /** `prompts.bundle.official_roles` is `allow`. */
   allowOfficial(): boolean;
+  /**
+   * `mcp.skills: role_prompts` (Phase 11c, P13, N336): the text of a stored prompt has to still
+   * match the sha256 it was approved with, the digest the install recorded. Default: no check.
+   */
+  verifyDigest?(): boolean;
+  /** A stored prompt whose text no longer matches its digest was left out. */
+  onDigestMismatch?(info: DigestMismatch): void;
+}
+
+/** What `onDigestMismatch` tells: the bundle, the role, and the two digests (sha256, hex). */
+export interface DigestMismatch {
+  readonly bundle: string;
+  readonly role: string;
+  readonly expected: string;
+  readonly actual: string;
+}
+
+/** The sha256 of a prompt text as the install hashed its file (`text` is the file decoded as UTF-8). */
+function digestOfText(text: string): string[] {
+  // A file that started with a byte order mark lost it in the decoding: it counts for the digest.
+  return [text, `\uFEFF${text}`].map((one) =>
+    createHash('sha256').update(one, 'utf8').digest('hex'),
+  );
 }
 
 /** The prompts of one bundle as a `PromptSource`. */
@@ -162,9 +186,22 @@ class BundlePromptSource implements PromptSource {
 
   constructor(entry: StoredBundlePrompts, filter: BundlePromptFilter) {
     const texts = new Map<string, string>();
+    const verify = filter.verifyDigest?.() === true;
     for (const prompt of entry.prompts) {
       if (!filter.isRegistered(prompt.role)) continue;
       if (isOfficialRoleId(prompt.role) && !filter.allowOfficial()) continue;
+      if (verify) {
+        const digests = digestOfText(prompt.text);
+        if (!digests.includes(prompt.sha256)) {
+          filter.onDigestMismatch?.({
+            bundle: entry.bundle,
+            role: prompt.role,
+            expected: prompt.sha256,
+            actual: digests[0] ?? '',
+          });
+          continue;
+        }
+      }
       texts.set(prompt.role, prompt.text);
     }
     this.#texts = texts;
