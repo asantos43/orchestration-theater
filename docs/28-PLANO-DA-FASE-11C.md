@@ -464,6 +464,8 @@ Todos **[proposta]** quanto ao nome. Cada um entra no catálogo do protocolo e n
 - a chave por projeto e a chave por alvo têm o mesmo formato; num plugin com `targets` vale o alvo;
 - o `secret_missing` do `pluginExtraEnv` continua saindo se o segredo some entre a escolha do alvo e a partida do servidor.
 
+**Respostas do dono** (2026-11-29, por múltipla escolha, iguais às recomendações): aceitas todas as escolhas [proposta] do P7: os nomes e a compatibilidade (o evento `plugin.target_missing`, o alvo `default` que também lê a chave antiga `plugin/<id>/<NOME>`, os erros `invalid_target` e `unknown_target`); a falta de segredo com `on_missing: ask` (a pergunta ao Produtor, a decisão em cache por projeto, plugin e alvo até o segredo aparecer, a recusa sem resposta e o `default` sem segredo sempre recusado); o alvo na identidade do processo no pool, o `secret set --target` sem `--project` e o cofre bloqueado que só avisa na partida. Registro na N349.
+
 ### P8. Cenários e perfis de projeto em registro
 
 **Arquivos:** `core/src/registries/scenario-types.ts`, `core/src/ports/scenarios.ts`, `daemon/src/project/template.ts`, `daemon/src/project/init.ts`, `daemon/src/scenarios/service.ts` e `daemon/src/bundles/sections/scenarios.ts` (novo).
