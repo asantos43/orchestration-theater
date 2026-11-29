@@ -31,12 +31,14 @@ describe('the presets section of a bundle (P11)', () => {
   let dataDir: string;
   let store: PresetStore;
   let errors: string[];
+  let events: { type: string; payload: unknown }[];
   let onChange: ReturnType<typeof vi.fn<() => Promise<void> | void>>;
 
   beforeEach(async () => {
     dataDir = await mkdtemp(join(tmpdir(), 'otpresets-'));
     store = new PresetStore(presetStorePath(dataDir));
     errors = [];
+    events = [];
     onChange = vi.fn<() => Promise<void> | void>();
   });
   afterEach(async () => {
@@ -47,6 +49,12 @@ describe('the presets section of a bundle (P11)', () => {
     createPresetsSection({
       store,
       onChange,
+      events: {
+        append: (event) => {
+          events.push({ type: event.type, payload: event.payload });
+          return Promise.resolve(undefined as never);
+        },
+      },
       logger: { error: (_fields, message) => void errors.push(message) },
     });
 
@@ -200,6 +208,9 @@ describe('the presets section of a bundle (P11)', () => {
       expect(committed.saved).toHaveLength(1);
       expect(errors).toEqual([
         'the presets of a bundle changed but the layers of the configuration were not assembled again',
+      ]);
+      expect(events).toEqual([
+        { type: 'config.layer.remount_failed', payload: { bundleId: 'acme', detail: 'boom' } },
       ]);
       expect(await store.get('acme')).toBeDefined();
     });

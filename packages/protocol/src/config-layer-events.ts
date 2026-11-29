@@ -52,3 +52,14 @@ export const ConfigLayerRejectedPayloadSchema = z.strictObject({
   reason: z.enum(['denied_key', 'invalid', 'not_approved']),
   detail: z.string().min(1).max(512),
 });
+
+/**
+ * `config.layer.remount_failed`: the presets of a bundle changed (installed, enabled, disabled,
+ * removed or an install undone) but the daemon could not assemble the layers of the configuration
+ * again, so the running configuration may not show the change until the next reload or start.
+ * [proposta] `bundleId` is the bundle whose presets changed; `detail` is the reason, cut at 512.
+ */
+export const ConfigLayerRemountFailedPayloadSchema = z.strictObject({
+  bundleId: z.string().min(1),
+  detail: z.string().min(1).max(512),
+});

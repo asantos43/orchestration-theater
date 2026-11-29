@@ -245,6 +245,7 @@ import {
 import { RoleRegisteredPayloadSchema, RoleRejectedPayloadSchema } from './role-events.js';
 import {
   ConfigLayerRejectedPayloadSchema,
+  ConfigLayerRemountFailedPayloadSchema,
   ConfigLayerShadowedPayloadSchema,
   ConfigPresetAppliedPayloadSchema,
 } from './config-layer-events.js';
@@ -1320,6 +1321,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ConfigLayerRejectedPayloadSchema,
   }),
+  defineEventType({
+    type: 'config.layer.remount_failed',
+    schemaVersion: 1,
+    payload: ConfigLayerRemountFailedPayloadSchema,
+  }),
 ] as const;
 
 type DaemonEventDefinition = (typeof DAEMON_EVENT_DEFINITIONS)[number];
@@ -1518,6 +1524,7 @@ export type ConfigChangedPayload = DaemonEventPayloads['config.changed'];
 export type ConfigPresetAppliedPayload = DaemonEventPayloads['config.preset.applied'];
 export type ConfigLayerShadowedPayload = DaemonEventPayloads['config.layer.shadowed'];
 export type ConfigLayerRejectedPayload = DaemonEventPayloads['config.layer.rejected'];
+export type ConfigLayerRemountFailedPayload = DaemonEventPayloads['config.layer.remount_failed'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

@@ -286,6 +286,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
               createPresetsSection({
                 store: new PresetStore(presetStorePath(input.dataDir)),
                 onChange: input.bundleEnv.onPresetsChange,
+                events: store.events,
                 logger,
               }),
             ),

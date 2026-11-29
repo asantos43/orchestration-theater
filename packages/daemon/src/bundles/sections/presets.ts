@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
+import type { EventLog } from '@otheater/core';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { DaemonConfigSchema, describeZodError } from '../../config.js';
@@ -10,7 +11,7 @@ import {
   PRESET_FORBIDDEN_ROOTS,
   PRESET_ID_PATTERN,
 } from '../../config-layers-keys.js';
-import type { SituationErrorLog } from '../../situations.js';
+import { writeSituation, type SituationErrorLog } from '../../situations.js';
 import { BundleRejection } from '../errors.js';
 import { BUNDLE_MANIFEST_FILE, BundleFileEntrySchema, describeIssue } from '../manifest.js';
 import { NO_PERMISSIONS } from '../permissions.js';
@@ -70,6 +71,8 @@ export interface PresetsSectionDeps {
   readonly store: PresetStore;
   /** Runs after what is in use changed (the daemon assembles the layers again). */
   readonly onChange?: (() => Promise<void> | void) | undefined;
+  /** Where the failure of `onChange` is also written as `config.layer.remount_failed`. */
+  readonly events?: Pick<EventLog, 'append'> | undefined;
   readonly logger: SituationErrorLog;
 }
 
@@ -137,14 +140,22 @@ interface PreparedPreset {
 export function createPresetsSection(deps: PresetsSectionDeps): BundleSection {
   const { store, logger } = deps;
 
-  const changed = async (): Promise<void> => {
+  const changed = async (bundleId: string): Promise<void> => {
     try {
       await deps.onChange?.();
     } catch (error) {
+      const detail = (error instanceof Error ? error.message : String(error)).slice(0, 512);
       logger.error(
-        { err: error instanceof Error ? error.message : String(error) },
+        { err: detail },
         'the presets of a bundle changed but the layers of the configuration were not assembled again',
       );
+      // The owner's order: what goes to the log also becomes an event, for hooks and plugins.
+      if (deps.events !== undefined) {
+        await writeSituation(deps.events, logger, 'config.layer.remount_failed', {
+          bundleId,
+          detail: detail === '' ? 'unknown' : detail,
+        });
+      }
     }
   };
 
@@ -170,14 +181,14 @@ export function createPresetsSection(deps: PresetsSectionDeps): BundleSection {
       ),
     };
     await store.put(bundleId, entry);
-    await changed();
+    await changed(bundleId);
     return {
       saved: savedOf(entry, version),
       undo: async () => {
         try {
           if (before === undefined) await store.remove(bundleId);
           else await store.put(bundleId, before);
-          await changed();
+          await changed(bundleId);
         } catch (error) {
           logger.error(
             { err: error instanceof Error ? error.message : String(error) },
@@ -281,17 +292,17 @@ export function createPresetsSection(deps: PresetsSectionDeps): BundleSection {
     async remove(context: InstalledSectionContext, removed: (ref: string) => void) {
       await store.remove(context.bundleId);
       for (const ref of context.refs) removed(ref);
-      await changed();
+      await changed(context.bundleId);
     },
 
     async enable(context: InstalledSectionContext) {
       await store.setEnabled(context.bundleId, true);
-      await changed();
+      await changed(context.bundleId);
     },
 
     async disable(context: InstalledSectionContext) {
       await store.setEnabled(context.bundleId, false);
-      await changed();
+      await changed(context.bundleId);
     },
   };
 }
