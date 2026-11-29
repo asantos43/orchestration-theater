@@ -160,6 +160,7 @@ import {
   PRESET_APPLY_MODES,
   PRESET_APPROVAL_PATTERN,
 } from './config-layers-keys.js';
+import { EDITION_FILE_AUTO, EDITION_PREINSTALLED_MODES } from './edition-keys.js';
 import {
   WORKFLOW_PLUGIN_EVENT_MODES,
   WORKFLOW_POLL_MAX_LIMIT,
@@ -2559,6 +2560,28 @@ export const DaemonConfigSchema = z
             }
           })
           .default([...DEFAULT_CONFIG_LAYERS]),
+      })
+      .prefault({}),
+    /**
+     * The edition (Phase 11c, P12, D5/N343; `edition.ts`): a distribution of OTheater in data only,
+     * an `edition.yaml` with a name, the colours of the brand, bundles to pre-install and a
+     * fragment of configuration (the `edition` layer of `config.layers`). Read from the user's
+     * `config.yaml` only: the edition cannot set these keys.
+     * - `file` [proposta]: `auto` (default) reads the file named by `OT_EDITION_FILE`, else
+     *   `<data>/edition.yaml`, else the `edition.yaml` next to the executable; `off` reads no
+     *   edition; anything else is the path of the file (a relative one starts at the data folder).
+     * - `preinstalled.enable`: `ask` (default, owner, 2026-11-28) installs the bundles the edition
+     *   lists at the first start and leaves them disabled until the user turns them on; `off`
+     *   installs none.
+     */
+    edition: z
+      .strictObject({
+        file: z.string().min(1).max(1024).default(EDITION_FILE_AUTO),
+        preinstalled: z
+          .strictObject({
+            enable: z.enum(EDITION_PREINSTALLED_MODES).default('ask'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**

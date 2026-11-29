@@ -129,14 +129,14 @@ describe('the tab Bundles, with a daemon', () => {
       // The warning is approved with the typed letter; the bundle is installed and on.
       app.press(language.yes);
       await app.waitForText(language.installed);
-      expect(app.frame()).toMatch(language.row);
+      await app.waitForText(language.row);
       expect(await daemonBundles(daemon)).toEqual([{ id: 'ib', version: '1.0.0', enabled: true }]);
 
       // Turn the whole bundle off and on again.
       await key(app, 'f');
       app.press(language.yes);
       await app.waitForText(language.off);
-      expect(app.frame()).toMatch(language.offRow);
+      await app.waitForText(language.offRow);
       expect(await daemonBundles(daemon)).toEqual([{ id: 'ib', version: '1.0.0', enabled: false }]);
       await key(app, 'o');
       await app.waitForText(language.on);
@@ -154,7 +154,7 @@ describe('the tab Bundles, with a daemon', () => {
       expect(app.frame()).toContain('ib-flow@1.0.1');
       app.press(language.yes);
       await app.waitForText(language.updated);
-      expect(app.frame()).toMatch(language.updatedRow);
+      await app.waitForText(language.updatedRow);
       expect(await daemonBundles(daemon)).toEqual([{ id: 'ib', version: '1.0.1', enabled: true }]);
 
       // Remove: the daemon refuses while the bundle is on, then it works after turning it off.

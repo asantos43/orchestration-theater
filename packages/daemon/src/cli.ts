@@ -71,6 +71,8 @@ import { execRunner } from './service/command-runner.js';
 import { createServiceManager } from './service/index.js';
 import { resolveServiceCommand } from './service/self-command.js';
 import { recoverAtStart } from './updates/apply/recover.js';
+import { EDITION_FILE_AUTO } from './edition-keys.js';
+import { editionBrandOf, editionName, loadEdition, type EditionBrand } from './edition.js';
 import { packageVersion } from './version.js';
 import { helpCommandOf, helpWidth, renderCommandHelp, renderMainHelp } from './help.js';
 
@@ -133,6 +135,8 @@ export interface TuiRun {
   readonly dataDir: string;
   readonly ui: unknown;
   readonly env: Env;
+  /** The brand of the edition in use (P12): its name, its mark and its colours; none for the stock OTheater. */
+  readonly edition?: EditionBrand | undefined;
 }
 
 export type TuiRunner = (run: TuiRun) => Promise<number>;
@@ -143,7 +147,12 @@ export type TuiRunner = (run: TuiRun) => Promise<number>;
  */
 const launchBuiltTui: TuiRunner = async (run) => {
   const { launchTui } = await import('@otheater/tui/launcher');
-  return await launchTui({ dataDir: run.dataDir, ui: run.ui, env: run.env });
+  return await launchTui({
+    dataDir: run.dataDir,
+    ui: run.ui,
+    env: run.env,
+    edition: run.edition,
+  });
 };
 
 /** The daemon child of `ot init` when the entry point gave no service host: none is started. */
@@ -228,7 +237,8 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
     platform: deps.platform,
     homedir: deps.homedir,
   });
-  const t = await createTranslator(await localeFor(dataDir, deps));
+  const locale = await localeFor(dataDir, deps);
+  const t = await createTranslator(locale);
   const version = deps.version ?? packageVersion();
 
   const usageError = (message: string): number => {
@@ -236,6 +246,17 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
     deps.err(t('usage.hint'));
     return EXIT_USAGE;
   };
+
+  // Phase 11c, P12: the edition in use, for the name in `--version` and in the help and for the TUI.
+  // A file that cannot be used is ignored here as the daemon ignores it (and says so with `edition.invalid`).
+  const editionBrand = async (): Promise<EditionBrand | undefined> =>
+    editionBrandOf(
+      await loadEdition({
+        setting: (await readConfig(dataDir))?.edition.file ?? EDITION_FILE_AUTO,
+        dataDir,
+        env: deps.env,
+      }),
+    );
 
   const serviceDeps = (): ServiceCommandDeps => ({
     platform: deps.platform,
@@ -261,7 +282,12 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
       );
     }
     try {
-      return await (deps.launchTui ?? launchBuiltTui)({ dataDir, ui, env: deps.env });
+      return await (deps.launchTui ?? launchBuiltTui)({
+        dataDir,
+        ui,
+        env: deps.env,
+        edition: await editionBrand(),
+      });
     } catch (error) {
       const file = (error as { readonly file?: unknown }).file;
       if (error instanceof Error && error.name === 'TuiNotBuiltError' && typeof file === 'string') {
@@ -281,7 +307,15 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
       deps.env,
     );
     if (topic === undefined) {
-      deps.out(renderMainHelp(t, CLI_OPTIONS, width));
+      const brand = await editionBrand();
+      deps.out(
+        renderMainHelp(
+          t,
+          CLI_OPTIONS,
+          width,
+          brand === undefined ? undefined : editionName(brand.name, locale),
+        ),
+      );
       return EXIT_OK;
     }
     const entry = helpCommandOf(topic);
@@ -295,7 +329,12 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
   }
   if (values.help === true) return await showHelp(positionals[0]);
   if (values.version === true) {
-    deps.out(version);
+    const brand = await editionBrand();
+    deps.out(
+      brand === undefined
+        ? version
+        : t('version.withEdition', { name: editionName(brand.name, locale), version }),
+    );
     return EXIT_OK;
   }
   const [command, ...rest] = positionals;

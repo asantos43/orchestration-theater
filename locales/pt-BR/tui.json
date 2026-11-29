@@ -336,6 +336,7 @@
   },
   "app": {
     "title": "OTheater",
+    "title_edition": "{{name}} (OTheater)",
     "quit_hint": "Ctrl+Q sai",
     "crash": "A TUI parou por causa de um erro: {{message}}",
     "patch": {

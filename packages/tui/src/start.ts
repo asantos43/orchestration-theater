@@ -9,6 +9,7 @@ import {
   resolveDataDir,
 } from '@otheater/client/node';
 import type { Resource } from 'i18next';
+import type { TuiEdition } from './edition.js';
 import { directoryConnector, type DaemonConnector } from './daemon-connection.js';
 import {
   FileHistoryStore,
@@ -27,6 +28,8 @@ export interface StartTuiOptions {
   readonly dataDir?: string | undefined;
   /** The `ui` object of the configuration, as the launcher read it. Read tolerantly. */
   readonly ui?: unknown;
+  /** The edition in use (P12); none: the stock OTheater. */
+  readonly edition?: TuiEdition | undefined;
   readonly stdin: NodeJS.ReadStream;
   readonly stdout: NodeJS.WriteStream;
   readonly stderr: NodeJS.WriteStream;
@@ -73,6 +76,7 @@ export async function startTui(options: StartTuiOptions): Promise<StartedTui> {
     stderr: options.stderr,
     connector,
     settings,
+    edition: options.edition,
     patch,
     history: options.history ?? defaultHistory(settings, options.dataDir),
     process: options.process,
