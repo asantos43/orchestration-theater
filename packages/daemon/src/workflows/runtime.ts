@@ -5,6 +5,7 @@ import {
   type Clock,
   type JsonObject,
   type JsonValue,
+  type Notifier,
   type PlayRecord,
   type Store,
   type StoreTransaction,
@@ -42,6 +43,13 @@ import type { AskApproval } from '../browser/approval.js';
 import { situationText } from '../situations.js';
 import type { PluginEffectRegistry } from '../workspace/plugin-effects.js';
 import type { WorkflowRunningOnChange } from './config.js';
+import {
+  definitionLimits,
+  limitReached,
+  RunLimitsSchema,
+  type LimitHit,
+  type RunLimits,
+} from './limits.js';
 import { buildWorkflowMachine, type RunContext, type RunEvent } from './machine.js';
 import {
   carryCounts,
@@ -126,6 +134,11 @@ export interface WorkflowRuntimeOptions {
    * allowed in both.
    */
   readonly runningOnChange?: (() => WorkflowRunningOnChange) | undefined;
+  /**
+   * The `Notifier` port (Phase 9b, P3). A run stopped by a limit of its definition
+   * (`limits.exceeded`) is told to the Producer through it. Without one, only the event is written.
+   */
+  readonly notifier?: Notifier | undefined;
 }
 
 export interface StartWorkflowInput {
@@ -138,6 +151,13 @@ export interface StartWorkflowInput {
   readonly inputs?: Readonly<Record<string, unknown>> | undefined;
   /** The `need` of the record; default `workflow:<id>`. */
   readonly need?: string | undefined;
+  /**
+   * The limits of this run (Phase 9b, P5), when they are not the ones of the definition: the
+   * scheduler combines the `limits` of the definition with `schedule.budget.*`
+   * (`combineLimits`) and gives the result here. Absent, the run is held to the `limits` of its
+   * definition. The limits are saved with the run, so a restart holds it to the same ones.
+   */
+  readonly limits?: RunLimits | undefined;
 }
 
 export type StartWorkflowResult =
@@ -147,6 +167,30 @@ export type StartWorkflowResult =
       readonly refusal: WorkflowRunRefusal;
       readonly detail: string;
     };
+
+/** What the end of a visit adds to the write of `#settle`. */
+interface SettleOptions {
+  /** The limit that stopped the run: `limits.exceeded` is written with the transition. */
+  readonly exceeded?: LimitHit | undefined;
+  /** False when the node was not run (a limit stopped the run before it): no visit, no `step.finished`. */
+  readonly ran?: boolean | undefined;
+}
+
+/** The text of a limit that was reached, with the unit of the limit. */
+function limitText(hit: LimitHit): string {
+  const unit =
+    hit.limit === 'budget_usd'
+      ? `US$ ${String(hit.value)} of US$ ${String(hit.ceiling)}`
+      : hit.limit === 'max_duration'
+        ? `${String(Math.round(hit.value / 1000))} s of ${String(Math.round(hit.ceiling / 1000))} s`
+        : `${String(hit.value)} of ${String(hit.ceiling)} steps`;
+  return `${hit.limit} (${unit}, from the ${hit.source})`;
+}
+
+/** How a run that reached a limit ends: `failed`, with the reason `limit_exceeded:<limit>`. */
+function limitFailure(hit: LimitHit): StepResult {
+  return { kind: 'failed', reason: `limit_exceeded:${hit.limit}`, detail: limitText(hit) };
+}
 
 /** What the driver keeps of a run beyond the machine. */
 const RuntimeStateSchema = z.strictObject({
@@ -167,6 +211,15 @@ const RuntimeStateSchema = z.strictObject({
    * those nodes are kept, so a long output nobody reads does not grow the snapshot. [proposta]
    */
   outputs: z.record(z.string(), z.json()).default({}),
+  /**
+   * When the run started, in epoch ms of the clock of the runtime (P5, [proposta]); `null` in a
+   * snapshot saved before it, where the creation of the record stands for it.
+   */
+  startedAt: z.number().nullable().default(null),
+  /** What the steps reported they cost, in USD, added up (P5). */
+  costUsd: z.number().min(0).default(0),
+  /** The limits the start gave the run (P5); `null` is the `limits` of its definition. */
+  limits: RunLimitsSchema.nullable().default(null),
 });
 type RuntimeState = z.infer<typeof RuntimeStateSchema>;
 
@@ -263,7 +316,24 @@ interface ActiveRun {
   done: Promise<void>;
   /** The writes of the run go one after the other (see `#serial`). */
   chain: Promise<void>;
+  /** Aborted when `limits.max_duration` ends while a node is running (P5); the node's signal follows it. */
+  limitSignal?: AbortSignal | undefined;
 }
+
+/** What the running of one node gave: the result, and the limit that cut it short, if one did. */
+interface NodeOutcome {
+  readonly result: StepResult;
+  readonly hit?: LimitHit | undefined;
+}
+
+/** The clock of `limits.max_duration` over one node (see `#watchDuration`). */
+interface DurationWatch {
+  readonly signal: AbortSignal | undefined;
+  hit(): LimitHit | undefined;
+  stop(): void;
+}
+
+const NO_WATCH: DurationWatch = { signal: undefined, hit: () => undefined, stop: () => undefined };
 
 /** What a migration asked gives back (P4, N295). */
 export type MigrationOutcome =
@@ -306,6 +376,7 @@ export class WorkflowRuntime {
   readonly #validate: Omit<ValidateOptions, 'stepTypes'>;
   readonly #logger: WorkflowRuntimeLogger;
   readonly #runningOnChange: () => WorkflowRunningOnChange;
+  readonly #notifier: Notifier | undefined;
   readonly #active = new Map<string, ActiveRun>();
   #stopped = false;
 
@@ -327,6 +398,7 @@ export class WorkflowRuntime {
     this.#validate = options.validate ?? {};
     this.#logger = options.logger ?? NO_LOGGER;
     this.#runningOnChange = options.runningOnChange ?? (() => 'pin');
+    this.#notifier = options.notifier;
   }
 
   /**
@@ -359,6 +431,9 @@ export class WorkflowRuntime {
       approvals: 0,
       migration: null,
       outputs: {},
+      startedAt: this.#deps.clock.now(),
+      costUsd: 0,
+      limits: input.limits === undefined ? null : { ...input.limits },
     };
     const record = await this.#store.transaction(async (tx) => {
       const created = await tx.plays.create({
@@ -737,9 +812,112 @@ export class WorkflowRuntime {
         });
         continue;
       }
-      const result = await this.#runNode(run, node, ordinal);
-      if (result === undefined) return; // stopped in the middle: nothing more is written
-      await this.#settle(run, node.id, node.step, ordinal, result);
+      // The limits of the definition (P5): a run that reached one does not start another node.
+      const reached = this.#limitHit(run);
+      if (reached !== undefined) {
+        await this.#settle(run, node.id, node.step, ordinal, limitFailure(reached), {
+          exceeded: reached,
+          ran: false,
+        });
+        await this.#notifyLimit(run, node.id, reached);
+        continue;
+      }
+      const outcome = await this.#runNode(run, node, ordinal);
+      if (outcome === undefined) return; // stopped in the middle: nothing more is written
+      await this.#settle(
+        run,
+        node.id,
+        node.step,
+        ordinal,
+        outcome.result,
+        outcome.hit === undefined ? {} : { exceeded: outcome.hit },
+      );
+      if (outcome.hit !== undefined) await this.#notifyLimit(run, node.id, outcome.hit);
+    }
+  }
+
+  /** The limits the run is held to: the ones its start gave it, or the ones of its definition. */
+  #limitsOf(loaded: LoadedRun): RunLimits {
+    return loaded.runtime.limits ?? definitionLimits(loaded.workflow.limits);
+  }
+
+  /** The time since the run started, by the clock of the runtime (a snapshot with no start stamp counts from its record). */
+  #elapsedMs(loaded: LoadedRun): number {
+    const startedAt = loaded.runtime.startedAt ?? loaded.record.createdAt;
+    return Math.max(0, this.#deps.clock.now() - startedAt);
+  }
+
+  /** The limit the run has reached right now, if any. */
+  #limitHit(run: ActiveRun): LimitHit | undefined {
+    const { loaded } = run;
+    const limits = this.#limitsOf(loaded);
+    if (Object.keys(limits).length === 0) return undefined;
+    return limitReached(limits, {
+      costUsd: loaded.runtime.costUsd,
+      elapsedMs: this.#elapsedMs(loaded),
+      steps: loaded.runtime.steps,
+    });
+  }
+
+  /**
+   * The clock of `limits.max_duration` over one node: a timer of the injected clock for what is
+   * left of the time. When it runs out it records the hit and aborts the signal of the step (a wait
+   * or an approval would otherwise outlive the limit). `stop` clears the timer.
+   */
+  #watchDuration(loaded: LoadedRun): DurationWatch {
+    const limit = this.#limitsOf(loaded).max_duration;
+    if (limit === undefined) return NO_WATCH;
+    const left = limit.ceiling - this.#elapsedMs(loaded);
+    if (left <= 0) return NO_WATCH; // the check before the node stops a run that is already over
+    const expired = new AbortController();
+    const timer = new AbortController();
+    let hit: LimitHit | undefined;
+    this.#deps.clock.sleep(left, timer.signal).then(
+      () => {
+        hit = {
+          limit: 'max_duration',
+          value: Math.max(this.#elapsedMs(loaded), limit.ceiling),
+          ceiling: limit.ceiling,
+          source: limit.source,
+        };
+        expired.abort();
+      },
+      () => undefined, // cleared by `stop`
+    );
+    return {
+      signal: expired.signal,
+      hit: () => hit,
+      stop: () => {
+        timer.abort();
+      },
+    };
+  }
+
+  /**
+   * Tells the Producer that a limit stopped the run, through the `Notifier` port. Without a
+   * notifier only the event (`limits.exceeded`) exists. It never throws: a notification that does
+   * not go must not stop the loop.
+   */
+  async #notifyLimit(run: ActiveRun, node: string, hit: LimitHit): Promise<void> {
+    // A run that was cancelled meanwhile ended as cancelled, not by the limit (see `#settleNow`).
+    if (this.#notifier === undefined || run.stop.signal.aborted || run.cancel.signal.aborted)
+      return;
+    const { loaded } = run;
+    try {
+      await this.#notifier.notify(
+        {
+          kind: 'failed',
+          severity: 'error',
+          title: `Workflow ${loaded.ref.id} stopped: ${hit.limit} reached`,
+          body: `The run ${run.runId} reached ${limitText(hit)} at the node ${node}.`,
+          scenarioId: loaded.record.scenarioId,
+          playId: run.runId,
+          project: loaded.record.scenarioId,
+        },
+        run.stop.signal,
+      );
+    } catch (error) {
+      this.#logger.warn({ runId: run.runId, err: error }, 'the limit notification was not sent');
     }
   }
 
@@ -748,7 +926,7 @@ export class WorkflowRuntime {
     run: ActiveRun,
     node: ValidWorkflow['nodes'][string],
     ordinal: number,
-  ): Promise<StepResult | undefined> {
+  ): Promise<NodeOutcome | undefined> {
     const { loaded } = run;
     const key = `${run.runId}:${node.id}:${String(ordinal)}`;
     const resumed =
@@ -768,7 +946,9 @@ export class WorkflowRuntime {
     });
     const runner = this.#steps.get(node.step);
     if (runner === undefined) {
-      return { kind: 'failed', reason: 'unknown_step_type', detail: `No code for ${node.step}` };
+      return {
+        result: { kind: 'failed', reason: 'unknown_step_type', detail: `No code for ${node.step}` },
+      };
     }
     const interpolated = resolveInterpolations(node.params, {
       inputs: (loaded.snapshot.context as RunContext).inputs,
@@ -780,8 +960,16 @@ export class WorkflowRuntime {
         { runId: run.runId, node: node.id, detail: interpolated.detail },
         'workflow params not resolved',
       );
-      return { kind: 'failed', reason: 'interpolation_unresolved', detail: interpolated.detail };
+      return {
+        result: {
+          kind: 'failed',
+          reason: 'interpolation_unresolved',
+          detail: interpolated.detail,
+        },
+      };
     }
+    const watch = this.#watchDuration(loaded);
+    run.limitSignal = watch.signal;
     const context = this.#contextOf(run, node, ordinal, resumed, interpolated.value);
     let result: StepResult;
     try {
@@ -790,10 +978,23 @@ export class WorkflowRuntime {
       if (run.stop.signal.aborted) return undefined;
       this.#logger.warn({ runId: run.runId, node: node.id, err: error }, 'workflow step threw');
       result = { kind: 'failed', reason: 'step_error', detail: situationText(error, 400) ?? '' };
+    } finally {
+      watch.stop();
+      run.limitSignal = undefined;
     }
     if (run.stop.signal.aborted) return undefined;
-    if (run.cancel.signal.aborted) await this.#cleanUpCancelled(run, node, ordinal);
-    return result;
+    if (run.cancel.signal.aborted) {
+      await this.#cleanUpCancelled(run, node, ordinal);
+      return { result };
+    }
+    // The time ran out while the step ran. A step that still ended `done` keeps its result (the
+    // check before the next node stops the run); any other end is the limit's.
+    const hit = watch.hit();
+    if (hit !== undefined && result.kind !== 'done') {
+      await this.#cleanUpCancelled(run, node, ordinal);
+      return { result: limitFailure(hit), hit };
+    }
+    return { result };
   }
 
   /** The context of a visit of a node: what a step gets (`params` are the ones it runs with). */
@@ -816,7 +1017,11 @@ export class WorkflowRuntime {
       key: `${run.runId}:${node.id}:${String(ordinal)}`,
       params,
       inputs: (loaded.snapshot.context as RunContext).inputs,
-      signal: AbortSignal.any([run.stop.signal, run.cancel.signal]),
+      signal: AbortSignal.any([
+        run.stop.signal,
+        run.cancel.signal,
+        ...(run.limitSignal === undefined ? [] : [run.limitSignal]),
+      ]),
       resumed,
       memo: {
         get: (name) => loaded.runtime.memo[name],
@@ -860,8 +1065,9 @@ export class WorkflowRuntime {
     step: string,
     ordinal: number,
     result: StepResult,
+    options: SettleOptions = {},
   ): Promise<void> {
-    return this.#serial(run, () => this.#settleNow(run, nodeId, step, ordinal, result));
+    return this.#serial(run, () => this.#settleNow(run, nodeId, step, ordinal, result, options));
   }
 
   async #settleNow(
@@ -870,8 +1076,12 @@ export class WorkflowRuntime {
     step: string,
     ordinal: number,
     result: StepResult,
+    options: SettleOptions,
   ): Promise<void> {
     const { loaded } = run;
+    // `ran: false`: the node was never started (a limit stopped the run before it), so it is not a visit.
+    const ran = options.ran !== false;
+    const exceeded = options.exceeded;
     const readers = nodesRead(loaded.workflow);
     const cancelled = run.cancel.signal.aborted;
     const event: RunEvent = cancelled
@@ -889,9 +1099,9 @@ export class WorkflowRuntime {
     const to = String(next.value);
     const final = next.status === 'done';
     const context = next.context as RunContext;
-    const steps = loaded.runtime.steps + 1;
+    const steps = loaded.runtime.steps + (ran ? 1 : 0);
     const runtime: RuntimeState = {
-      visits: { ...loaded.runtime.visits, [nodeId]: ordinal },
+      visits: ran ? { ...loaded.runtime.visits, [nodeId]: ordinal } : loaded.runtime.visits,
       memo: {},
       steps,
       inFlight: null,
@@ -909,6 +1119,11 @@ export class WorkflowRuntime {
         !cancelled && result.kind === 'done' && readers.has(nodeId)
           ? { ...loaded.runtime.outputs, [nodeId]: result.output }
           : loaded.runtime.outputs,
+      startedAt: loaded.runtime.startedAt,
+      costUsd:
+        loaded.runtime.costUsd +
+        (!cancelled && result.kind === 'done' ? Math.max(0, result.costUsd ?? 0) : 0),
+      limits: loaded.runtime.limits,
     };
     const outcome = cancelled || result.kind === 'cancelled' ? 'cancelled' : result.kind;
     const reason =
@@ -933,16 +1148,29 @@ export class WorkflowRuntime {
         counters: { ...context.counts },
         ...(final ? { finishedAt: tx.now() } : {}),
       });
-      await this.#emit(tx, record.scenarioId, run.runId, 'workflow.step.finished', {
-        node: nodeId,
-        step,
-        ordinal,
-        outcome,
-        next: final ? null : to,
-        to,
-        ...(reason === undefined || reason === '' ? {} : { reason }),
-        ...(effect === undefined ? {} : { effect }),
-      });
+      if (exceeded !== undefined && !cancelled) {
+        await this.#emit(tx, record.scenarioId, run.runId, 'limits.exceeded', {
+          runId: run.runId,
+          workflow: { id: loaded.ref.id, version: loaded.ref.version },
+          limit: exceeded.limit,
+          value: exceeded.value,
+          ceiling: exceeded.ceiling,
+          node: nodeId,
+          source: exceeded.source,
+        });
+      }
+      if (ran) {
+        await this.#emit(tx, record.scenarioId, run.runId, 'workflow.step.finished', {
+          node: nodeId,
+          step,
+          ordinal,
+          outcome,
+          next: final ? null : to,
+          to,
+          ...(reason === undefined || reason === '' ? {} : { reason }),
+          ...(effect === undefined ? {} : { effect }),
+        });
+      }
       if (final) {
         const finished = to === 'done' || to === 'cancelled' || to === 'failed' ? to : 'failed';
         await this.#emit(tx, record.scenarioId, run.runId, 'workflow.run.finished', {
@@ -1191,6 +1419,7 @@ function isRecordWithIdAndVersion(value: unknown): value is { id: string; versio
 
 /** The event types the driver writes in its transactions. */
 type WorkflowEventType =
+  | 'limits.exceeded'
   | 'workflow.migrated'
   | 'workflow.migration_refused'
   | 'workflow.run.started'

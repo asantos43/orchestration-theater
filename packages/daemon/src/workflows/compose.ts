@@ -8,6 +8,7 @@ import {
   type CodeHost,
   type EventLog,
   type IssueTracker,
+  type Notifier,
   type RoleRegistry,
   type Store,
 } from '@otheater/core';
@@ -142,6 +143,11 @@ export interface ComposeWorkflowsInput {
    * (`scenario.system_message`, kind `workflow_budget`); this is for whoever wants more.
    */
   readonly onBudgetExhausted?: ((warning: BudgetWarning) => void) | undefined;
+  /**
+   * The `Notifier` port (Phase 9b, P3): the runtime tells the Producer through it that a limit of a
+   * definition stopped a run (P5, event `limits.exceeded`). Absent: only the event is written.
+   */
+  readonly notifier?: Notifier | undefined;
   /** Where the library records `workflow.library.changed` (P10e); absent: it records nothing. */
   readonly situations?: SituationSink | undefined;
   /**
@@ -361,6 +367,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       },
     },
     runningOnChange: () => input.config().running_on_change,
+    notifier: input.notifier,
     logger,
   });
   runtimeRef.current = runtime;

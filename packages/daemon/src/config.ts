@@ -196,6 +196,7 @@ import {
   SelectionConfigSchema,
 } from './role-executors-config.js';
 import { FlowsConfigSchema, ScenarioConfigSchema, scenarioFlowProblem } from './flows-config.js';
+import { SCHEDULE_LIMIT_COMBINE_MODES } from './workflows/limits.js';
 import { RolesConfigSchema } from './role-policy-config.js';
 import {
   APP_TERMINAL_MODES,
@@ -3149,6 +3150,26 @@ export const DaemonConfigSchema = z
           .transform((list) => [...new Set(list)]),
         os: z.enum(NOTIFICATION_OS_MODES).default('when_graphical'),
         timeout: DurationSchema.prefault('10s'),
+      })
+      .prefault({}),
+    /**
+     * The limits of the runs of the workflow engine (Phase 9b, P5; architecture 5.15 and 5.20),
+     * [proposta] all of it. `budget.max_duration` and `budget.usd`: the ceiling of a SCHEDULED run
+     * whose definition has no `limits` of that kind; absent, the preset (`balanced`) gives 1 h and
+     * US$ 5 (`resolveScheduleCeiling`, `workflows/limits.ts`). `budget.combine`: how the `limits` of
+     * the definition and this ceiling become the limits of the run, see
+     * {@link SCHEDULE_LIMIT_COMBINE_MODES}. The scheduler (P6) reads them; the engine only holds a
+     * run to the limits it is given.
+     */
+    schedule: z
+      .strictObject({
+        budget: z
+          .strictObject({
+            max_duration: DurationSchema.optional(),
+            usd: z.number().positive().optional(),
+            combine: z.enum(SCHEDULE_LIMIT_COMBINE_MODES).default('min'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Retries and checkpoints (architecture 5.16). Resolved: the preset is already applied. */
