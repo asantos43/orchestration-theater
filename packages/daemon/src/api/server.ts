@@ -40,6 +40,29 @@ import { jsonDepthExceeds } from './json-depth.js';
 /** Where the API listens: the loopback only, like the MCP server and the Producer channel. */
 export const API_HOST = '127.0.0.1';
 
+/** The path `ot run` calls (`RUN_FIRE_ROUTE` of `commands/run.ts`). */
+const SCHEDULE_FIRE_PATH = '/v1/schedules/fire';
+
+/**
+ * What answers `POST /v1/schedules/fire`: fires what is due (`task` undefined) or the one schedule,
+ * and says how many it fired; `undefined` means the schedule does not exist.
+ */
+export type ScheduleFireHandler = (task: string | undefined) => Promise<number | undefined>;
+
+/** The `task` of the body of the fire route: absent for `{}` or no body, else a schedule id. */
+function scheduleFireTaskOf(body: unknown): string | undefined {
+  if (body === undefined || body === null) return undefined;
+  if (typeof body !== 'object' || Array.isArray(body)) {
+    throw new ApiFailure('invalid_input', 'The body of the request must be an object');
+  }
+  const task = (body as Record<string, unknown>).task;
+  if (task === undefined) return undefined;
+  if (typeof task !== 'string' || task.length === 0 || task.length > 256) {
+    throw new ApiFailure('invalid_input', '`task` must be the id of a schedule');
+  }
+  return task;
+}
+
 /** The headers a page of an allowed origin may send. [proposta] Fixed: the contract names them. */
 const CORS_ALLOWED_HEADERS =
   'authorization, content-type, last-event-id, idempotency-key, x-ot-client-id';
@@ -137,6 +160,7 @@ export class ApiServer {
   readonly #requestEpochs = new WeakMap<Request, number>();
   #rotating: Promise<void> = Promise.resolve();
   #metrics: (() => Promise<string>) | undefined;
+  #scheduleFire: ScheduleFireHandler | undefined;
   #stopped: Promise<void> | undefined;
 
   private constructor(
@@ -269,6 +293,18 @@ export class ApiServer {
    */
   setMetrics(render: (() => Promise<string>) | undefined): void {
     this.#metrics = render;
+  }
+
+  /**
+   * Turns `POST /v1/schedules/fire` on (Phase 9b, P6; the route `ot run` and the wake-up trigger of
+   * the operating system call). [proposta] Like `/metrics`, it is not part of the contract
+   * (`API_ROUTE_LIST`) until P10 moves it there: it goes through the same guard (loopback, Host,
+   * Origin, token) and waits for the reconciliation of the start-up like any command. The body is
+   * `{}` or `{ "task": "<schedule id>" }`; the answer is `{ "fired": <n> }`. With no handler, and
+   * for a task the handler does not know (it returns `undefined`), the answer is a 404.
+   */
+  setScheduleFire(handler: ScheduleFireHandler | undefined): void {
+    this.#scheduleFire = handler;
   }
 
   /**
@@ -529,6 +565,17 @@ export class ApiServer {
       return new Response(await render(), {
         headers: { 'content-type': PROMETHEUS_CONTENT_TYPE, 'cache-control': 'no-store' },
       });
+    });
+    app.post(SCHEDULE_FIRE_PATH, async (c) => {
+      const self = server();
+      const handler = self.#scheduleFire;
+      if (handler === undefined) return failure(new ApiFailure('not_found', 'No such route'));
+      const body = await readJson(c.req.raw, options.maxBodyBytes, self.maxJsonDepth);
+      const task = scheduleFireTaskOf(body);
+      await options.gate?.wait();
+      const fired = await handler(task);
+      if (fired === undefined) return failure(new ApiFailure('not_found', 'No such schedule'));
+      return Response.json({ fired }, { headers: { 'cache-control': 'no-store' } });
     });
     app.notFound(() => failure(new ApiFailure('not_found', 'No such route')));
     app.onError((error) => {

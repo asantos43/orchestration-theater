@@ -14,7 +14,10 @@ import {
   SANDBOX_MCP_BRIDGE_MODES,
   resolveMcpBridge,
   SANDBOX_MODES,
+  SCHEDULE_MISSED_MODES,
   SCHEDULE_OS_TRIGGER_MODES,
+  SCHEDULE_OVERLAP_MODES,
+  SCHEDULE_PRESET_NAMES,
   CLIENT_IDS,
   LIMIT_PRESETS,
   loadConfig,
@@ -2411,6 +2414,11 @@ describe('updates.apply, the repetition of a refused file call (N305) [proposta]
 describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
   it('holds the machine while a workflow runs, checks 500ms and gives 5s by default', () => {
     expect(parseConfig('').schedule).toEqual({
+      preset: 'balanced',
+      missed: { mode: 'run_once', grace: 60_000, max_moments: 100 },
+      overlap: 'skip',
+      quota: {},
+      check_every: 10_000,
       keep_awake: 'while_running',
       keep_awake_startup_check: 500,
       keep_awake_release_grace: 5000,
@@ -2667,5 +2675,70 @@ describe('schedule.os_trigger (Phase 9b, P9)', () => {
   it('rejects another mode and a key that does not exist, naming the key', () => {
     expect(() => parseConfig('schedule:\n  os_trigger: always\n')).toThrow(/schedule\.os_trigger/);
     expect(() => parseConfig('schedule:\n  os_trigger_mode: off\n')).toThrow(/schedule/);
+  });
+});
+
+describe('schedule.preset, missed, overlap, quota and check_every (Phase 9b, P6) [proposta]', () => {
+  it('have the defaults of the balanced preset, with no window and no max_delay written', () => {
+    const { schedule } = parseConfig('');
+    expect(schedule.preset).toBe('balanced');
+    expect(schedule.missed).toEqual({ mode: 'run_once', grace: 60_000, max_moments: 100 });
+    expect(schedule.missed.window).toBeUndefined();
+    expect(schedule.overlap).toBe('skip');
+    expect(schedule.quota.max_delay).toBeUndefined();
+    expect(schedule.check_every).toBe(10_000);
+    expect(SCHEDULE_PRESET_NAMES).toEqual(['balanced', 'conservative', 'relaxed']);
+    expect(SCHEDULE_MISSED_MODES).toEqual(['run_once', 'skip', 'run_all']);
+    expect(SCHEDULE_OVERLAP_MODES).toEqual(['skip', 'queue', 'replace']);
+  });
+
+  it('take every mode and every preset', () => {
+    for (const preset of SCHEDULE_PRESET_NAMES) {
+      expect(parseConfig(`schedule:\n  preset: ${preset}\n`).schedule.preset).toBe(preset);
+    }
+    for (const mode of SCHEDULE_MISSED_MODES) {
+      expect(parseConfig(`schedule:\n  missed:\n    mode: ${mode}\n`).schedule.missed.mode).toBe(
+        mode,
+      );
+    }
+    for (const mode of SCHEDULE_OVERLAP_MODES) {
+      expect(parseConfig(`schedule:\n  overlap: ${mode}\n`).schedule.overlap).toBe(mode);
+    }
+  });
+
+  it('take the window, the grace, the max moments, the max delay and the check', () => {
+    const config = parseConfig(
+      'schedule:\n  missed:\n    window: 3h\n    grace: 30s\n    max_moments: 5\n  quota:\n    max_delay: 90m\n  check_every: 2s\n',
+    );
+    expect(config.schedule.missed).toEqual({
+      window: 3 * 3_600_000,
+      mode: 'run_once',
+      grace: 30_000,
+      max_moments: 5,
+    });
+    expect(config.schedule.quota.max_delay).toBe(90 * 60_000);
+    expect(config.schedule.check_every).toBe(2000);
+  });
+
+  it('reads `unlimited` of quota.max_delay as no cap (null)', () => {
+    expect(parseConfig('schedule:\n  quota:\n    max_delay: unlimited\n').schedule.quota).toEqual({
+      max_delay: null,
+    });
+  });
+
+  it('reject a bad value and a key that does not exist', () => {
+    for (const bad of [
+      'schedule:\n  preset: fast\n',
+      'schedule:\n  missed:\n    mode: all\n',
+      'schedule:\n  missed:\n    max_moments: 0\n',
+      'schedule:\n  missed:\n    max_moments: 5000\n',
+      'schedule:\n  missed:\n    other: 1\n',
+      'schedule:\n  overlap: parallel\n',
+      'schedule:\n  quota:\n    max_delay: forever\n',
+      'schedule:\n  check_every: 500ms\n',
+      'schedule:\n  check_every: 2h\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
   });
 });
