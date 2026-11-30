@@ -1,0 +1,91 @@
+{
+  "objective": "Download a daily archive of CSV files, consolidate them into one spreadsheet, pack it and e-mail the package to a fixed recipient. No step uses a model.",
+  "artifact": {
+    "path": "consolidated.zip",
+    "description": "A zip with the consolidated spreadsheet (CSV) and a short summary note."
+  },
+  "workflow": {
+    "id": "task-daily-consolidation",
+    "version": "1.0.0",
+    "engine": ">=1 <2",
+    "inputs": {
+      "url": {
+        "type": "string",
+        "default": "https://files.example.invalid/daily.zip",
+        "description": "The http(s) address of the daily zip archive."
+      }
+    },
+    "nodes": {
+      "download": {
+        "step": "code",
+        "description": "Fetches the archive. It must be a zip, within the size limit.",
+        "params": {
+          "script": "scripts/download.mjs",
+          "args": ["${inputs.url}"],
+          "output": { "path": "string", "bytes": "number" },
+          "timeout": "2m"
+        }
+      },
+      "unzip": {
+        "step": "code",
+        "description": "Unpacks it under the run folder. Unsafe names, encrypted entries and oversized archives are refused.",
+        "params": {
+          "script": "scripts/unzip.mjs",
+          "output": { "files": "number", "bytes": "number" },
+          "timeout": "1m"
+        }
+      },
+      "extract": {
+        "step": "code",
+        "description": "Reads the rows of every CSV (header date,item,amount). Anything that does not fit is counted as unrecognized.",
+        "params": {
+          "script": "scripts/extract.mjs",
+          "output": { "files": "number", "rows": "number", "unrecognized": "number" },
+          "timeout": "1m"
+        }
+      },
+      "build_spreadsheet": {
+        "step": "code",
+        "description": "One sorted CSV with a TOTAL row, summed in cents.",
+        "params": {
+          "script": "scripts/build_spreadsheet.mjs",
+          "output": { "path": "string", "rows": "number", "total": "number" },
+          "timeout": "1m"
+        }
+      },
+      "package": {
+        "step": "code",
+        "description": "The artifact: a zip with the spreadsheet and a summary note.",
+        "params": {
+          "script": "scripts/package.mjs",
+          "args": ["${nodes.build_spreadsheet.rows}", "${nodes.build_spreadsheet.total}"],
+          "output": { "path": "string", "bytes": "number", "entries": "number" },
+          "timeout": "1m"
+        }
+      },
+      "send": {
+        "step": "delivery",
+        "description": "The package by e-mail. The recipient is fixed here and the credential stays in the plugin.",
+        "params": {
+          "via": "plugin_tool",
+          "tool": "mail__send",
+          "recipient": "owner@example.invalid",
+          "recipient_arg": "to",
+          "artifact": "${nodes.package.path}",
+          "artifact_arg": "attachment",
+          "args": { "subject": "Daily consolidation" },
+          "timeout": "2m"
+        }
+      }
+    },
+    "edges": [
+      "download -> unzip",
+      "unzip -> extract",
+      "extract -> build_spreadsheet when output.unrecognized == 0",
+      "extract -> failed",
+      "build_spreadsheet -> package",
+      "package -> send",
+      "send -> done"
+    ]
+  }
+}

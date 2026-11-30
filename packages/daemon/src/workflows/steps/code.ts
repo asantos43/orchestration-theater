@@ -42,6 +42,8 @@ import type { StepContext, StepResult, StepRunner } from './types.js';
  *   script is never run again by a replay of the visit.
  * - The deadline is the `timeout` of the node, else `workflows.runtime.code.timeout`. A timeout
  *   ends the process tree: `code_timeout`. An exit other than 0 is `code_exit_nonzero`.
+ * - The `args` are text; the value of a whole reference to an object or a list (`${nodes.x.result}`)
+ *   goes as its JSON, a number or a boolean as its text.
  * - The fields of `output` come from ONE JSON object the script prints on stdout (the whole text,
  *   or its last line). A text that is not that, or a truncated one, is `code_invalid_output`.
  */
@@ -167,7 +169,7 @@ export function createCodeStep(deps: CodeStepDeps): StepRunner {
       const { settings, store, clock } = ctx.deps;
       const script = String(ctx.params.script);
       const from = ctx.params.from === 'workflow' ? 'workflow' : 'task';
-      const extraArgs = Array.isArray(ctx.params.args) ? ctx.params.args.map(String) : [];
+      const extraArgs = Array.isArray(ctx.params.args) ? ctx.params.args.map(argText) : [];
       const fields = (ctx.params.output ?? {}) as Readonly<Record<string, FieldType>>;
 
       const refuse = async (reason: WorkflowCodeRefusal, detail: string): Promise<StepResult> => {
@@ -357,6 +359,17 @@ export function createCodeStep(deps: CodeStepDeps): StepRunner {
       return { kind: 'done', output: base, effect: outcome.origin };
     },
   };
+}
+
+/**
+ * An argument as text. An interpolation that is a whole reference keeps the type of what it points
+ * at (`${nodes.summarize.result}` is an object), and `String` would make `[object Object]` of it:
+ * an object or a list goes as its JSON, so the script can read what an earlier node produced.
+ */
+function argText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value !== null && typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }
 
 function exitDetail(result: JsonObject): string {

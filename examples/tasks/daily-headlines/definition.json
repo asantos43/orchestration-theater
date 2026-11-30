@@ -1,0 +1,153 @@
+{
+  "objective": "Read a few news sources every morning, group the headlines in a short report, open a pull request with the report and e-mail it as HTML to a fixed reader.",
+  "artifact": {
+    "path": "report.html",
+    "description": "The daily headlines as one self-contained HTML page."
+  },
+  "workflow": {
+    "id": "task-daily-headlines",
+    "version": "1.0.0",
+    "engine": ">=1 <2",
+    "inputs": {
+      "sources": {
+        "type": { "list": "string" },
+        "default": ["https://news.example.invalid/rss.xml"],
+        "description": "The http(s) addresses of the feeds or pages to read."
+      },
+      "max_items": {
+        "type": "number",
+        "default": 10,
+        "description": "The most headlines kept after the sources are merged."
+      },
+      "language": {
+        "type": "string",
+        "default": "en",
+        "description": "The language of the summary."
+      },
+      "edition": {
+        "type": "string",
+        "default": "latest",
+        "description": "The name of this edition: the branch and the file of the pull request."
+      }
+    },
+    "nodes": {
+      "fetch": {
+        "step": "code",
+        "description": "Reads every source at the same time. No model, no quota.",
+        "params": {
+          "script": "scripts/fetch.mjs",
+          "args": ["${inputs.sources}"],
+          "output": { "fetched": "number", "failed": "number" },
+          "timeout": "2m"
+        }
+      },
+      "normalize": {
+        "step": "code",
+        "description": "Title, link, time and portal of every item; duplicates out, newest first.",
+        "params": {
+          "script": "scripts/normalize.mjs",
+          "args": ["${inputs.max_items}"],
+          "output": { "count": "number", "items": "unknown" },
+          "timeout": "1m"
+        }
+      },
+      "summarize": {
+        "step": "model",
+        "role": "consultant",
+        "description": "The only place a model is used: group the headlines and say what each group is about.",
+        "params": {
+          "prompt": "Group the headlines by subject and write a short summary of each group in the language given. Give the report a title. In `links`, copy the `link` of the headlines of the group exactly as given; never invent an address.",
+          "input": { "headlines": "${nodes.normalize.items}", "language": "${inputs.language}" },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "sections": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "heading": { "type": "string", "minLength": 1, "maxLength": 120 },
+                    "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+                    "links": {
+                      "type": "array",
+                      "maxItems": 10,
+                      "items": { "type": "string", "maxLength": 2000 }
+                    }
+                  },
+                  "required": ["heading", "summary", "links"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["title", "sections"],
+            "additionalProperties": false
+          },
+          "timeout": "5m"
+        }
+      },
+      "build_html": {
+        "step": "code",
+        "description": "The HTML page. What the model wrote is escaped, and a link stays only if normalize found it.",
+        "params": {
+          "script": "scripts/build_html.mjs",
+          "args": ["${nodes.summarize.result}"],
+          "output": { "path": "string", "bytes": "number", "dropped_links": "number" },
+          "timeout": "1m"
+        }
+      },
+      "validate": {
+        "step": "code",
+        "description": "Refuses a page with a script, an event attribute, a link that is not http(s) or that loads from outside.",
+        "params": {
+          "script": "scripts/validate.mjs",
+          "output": { "valid": "boolean", "problems": "number", "reason": "string" },
+          "timeout": "1m"
+        }
+      },
+      "open_pr": {
+        "step": "call_tool",
+        "description": "Commits the page on a branch and opens the pull request, through the tool of the code host plugin.",
+        "params": {
+          "tool": "codehost__open_pr",
+          "args": {
+            "repo": "example/daily-reports",
+            "base": "main",
+            "branch": "headlines/${inputs.edition}",
+            "title": "Headlines of ${inputs.edition}",
+            "path": "reports/${inputs.edition}.html",
+            "file": "${nodes.build_html.path}"
+          },
+          "timeout": "2m"
+        }
+      },
+      "send_email": {
+        "step": "delivery",
+        "description": "The page by e-mail. The recipient is fixed here and the credential stays in the plugin.",
+        "params": {
+          "via": "plugin_tool",
+          "tool": "mail__send",
+          "recipient": "reader@example.invalid",
+          "recipient_arg": "to",
+          "artifact": "${nodes.build_html.path}",
+          "artifact_arg": "html_file",
+          "args": { "subject": "Daily headlines" },
+          "timeout": "2m"
+        }
+      }
+    },
+    "edges": [
+      "fetch -> normalize",
+      "normalize -> summarize",
+      "summarize -> build_html",
+      "build_html -> validate",
+      "validate -> open_pr when output.problems == 0",
+      "validate -> failed",
+      "open_pr -> send_email when output.ok",
+      "open_pr -> failed",
+      "send_email -> done"
+    ]
+  }
+}
