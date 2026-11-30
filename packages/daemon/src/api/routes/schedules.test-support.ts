@@ -8,6 +8,8 @@ import { createSilentLogger } from '../../logger.js';
 import { RecoveryGate } from '../../recovery/gate.js';
 import { ScheduleManager } from '../../scheduler/manage.js';
 import { ScheduleRepository } from '../../scheduler/schedule-repository.js';
+import type { SchedulerService } from '../../scheduler/service.js';
+import type { WorkflowLibrary } from '../../workflows/library.js';
 import { makeTempDataDir, RecordingSituations } from '../../test-helpers.js';
 import { ApiServer } from '../server.js';
 import { commandRegistrar } from './command.js';
@@ -40,11 +42,24 @@ export interface Rig {
   call(method: string, path: string, body?: unknown): Promise<{ status: number; json: any }>;
 }
 
-/** `bare`: a daemon that composes no scheduler (the routes answer 503). */
-export async function makeRig(options: { bare?: boolean } = {}): Promise<Rig> {
+export interface RigOptions {
+  /** A daemon that composes no scheduler (the routes answer 503). */
+  readonly bare?: boolean;
+  /**
+   * Parts the rig takes from the caller (the acceptance tests of Phase 9b put the real scheduler
+   * and the clock of the engine behind the routes). Without them: a clock of its own, a store in
+   * memory, a scheduler that only counts the calls and a library that knows `nightly`.
+   */
+  readonly clock?: FakeClock;
+  readonly store?: InMemoryStore;
+  readonly scheduler?: Pick<SchedulerService, 'wake' | 'fire'>;
+  readonly library?: Pick<WorkflowLibrary, 'resolve'>;
+}
+
+export async function makeRig(options: RigOptions = {}): Promise<Rig> {
   const tmp = await makeTempDataDir();
-  const clock = new FakeClock(START);
-  const store = new InMemoryStore({ clock });
+  const clock = options.clock ?? new FakeClock(START);
+  const store = options.store ?? new InMemoryStore({ clock });
   const wake = vi.fn();
   const fire = vi.fn((id?: string) => Promise.resolve(id === 'SCH404' ? undefined : 1));
   const schedules =
@@ -53,8 +68,8 @@ export async function makeRig(options: { bare?: boolean } = {}): Promise<Rig> {
       : new ScheduleManager({
           clock,
           repository: new ScheduleRepository({ store, clock }),
-          scheduler: { wake, fire },
-          library: {
+          scheduler: options.scheduler ?? { wake, fire },
+          library: options.library ?? {
             resolve: (id: string) =>
               Promise.resolve(id === 'nightly' ? ({ id } as never) : undefined),
           },
