@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, type ParseArgsOptionDescriptor } from 'node:util';
-import { Secret } from '@otheater/core';
+import { Secret, type OsTrigger } from '@otheater/core';
 import { FOLDER_INIT_CHOICES, type FolderInitChoice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
@@ -68,6 +68,7 @@ import { isManagedClient } from './adapters/manager.js';
 import { runInitCommand } from './commands/init.js';
 import { isFlowAction, runFlowCommand, type FlowOptions } from './commands/flow.js';
 import { isVaultAction, isVaultMode, runVaultCommand } from './commands/vault.js';
+import { createOsTrigger } from './scheduler/os-trigger/index.js';
 import { execRunner } from './service/command-runner.js';
 import { createServiceManager } from './service/index.js';
 import { resolveServiceCommand } from './service/self-command.js';
@@ -127,6 +128,11 @@ export interface CliDeps {
    * start a detached daemon. Without it `ot service` has no manager and `ot tui` starts no daemon.
    */
   readonly serviceHost?: ServiceHost | undefined;
+  /**
+   * The wake-up trigger of the operating system (Phase 9b, P9) that `ot daemon` hands the daemon;
+   * the real one is built in `entry()`. Without it the daemon touches no timer of the system.
+   */
+  readonly osTrigger?: OsTrigger | undefined;
   /** The seams of the managed ACP adapters (P13): the download, the platform, how the program runs itself. Tests only. */
   readonly adapters?: AdaptersSeam | undefined;
 }
@@ -882,6 +888,8 @@ async function runDaemon(context: CommandContext, deps: CliDeps): Promise<number
     signal: deps.signal,
     version: context.version,
     passwordPrompt: deps.passwordPrompt?.(context.t),
+    osTrigger: deps.osTrigger,
+    otLauncher: deps.otLauncher,
   });
   // Before the first message: a signal that arrives right now must still be announced.
   deps.signal?.addEventListener(
@@ -982,6 +990,18 @@ function realServiceHost(): ServiceHost {
   };
 }
 
+/** The real wake-up trigger of this platform (Phase 9b, P9), or `undefined` where there is none. */
+function realOsTrigger(): OsTrigger | undefined {
+  return createOsTrigger({
+    platform: process.platform,
+    env: process.env,
+    homedir: homedir(),
+    uid: process.getuid?.(),
+    run: execRunner,
+    tmpDir: tmpdir(),
+  });
+}
+
 /** A yes or no on stderr; only `y` or `yes` (or `s`, `sim`) count as yes. */
 async function terminalConfirm(question: string): Promise<boolean> {
   const lines = createInterface({ input: process.stdin, output: process.stderr });
@@ -1076,6 +1096,7 @@ export async function entry(): Promise<void> {
     interactive: process.stdin.isTTY && process.stdout.isTTY,
     columns: process.stdout.isTTY ? process.stdout.columns : undefined,
     serviceHost: realServiceHost(),
+    osTrigger: realOsTrigger(),
   });
   process.exitCode = code;
   process.off('SIGINT', onSignal);

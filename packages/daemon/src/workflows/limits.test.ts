@@ -33,6 +33,12 @@ describe('definitionLimits', () => {
 describe('the ceiling of a scheduled run (schedule.budget.*)', () => {
   it('is 1 h and US$ 5 in the balanced preset', () => {
     expect(SCHEDULE_BUDGET_PRESETS.balanced).toEqual({ maxDurationMs: 3_600_000, usd: 5 });
+    expect(SCHEDULE_BUDGET_PRESETS.conservative.usd).toBeLessThan(
+      SCHEDULE_BUDGET_PRESETS.balanced.usd,
+    );
+    expect(SCHEDULE_BUDGET_PRESETS.relaxed.usd).toBeGreaterThan(
+      SCHEDULE_BUDGET_PRESETS.balanced.usd,
+    );
     expect(resolveScheduleCeiling({})).toEqual({ maxDurationMs: 3_600_000, usd: 5 });
   });
 
