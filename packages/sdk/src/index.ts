@@ -54,6 +54,11 @@ export {
   sampleSetupRun,
 } from './conformance/setup-aggregates.js';
 export {
+  describeScheduleAggregatesConformance,
+  sampleSchedule,
+  sampleScheduleRun,
+} from './conformance/schedule-aggregates.js';
+export {
   describeWorkflowAggregatesConformance,
   sampleWorkflowBinding,
   sampleWorkflowDefinition,

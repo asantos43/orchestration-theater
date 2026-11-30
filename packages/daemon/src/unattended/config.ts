@@ -62,12 +62,5 @@ export const UnattendedDecisionConfigSchema = z
   })
   .prefault({});
 
-/** `schedule`: the group of the keys of the scheduler that this phase declares so far. */
-export const ScheduleConfigSchema = z
-  .strictObject({
-    unattended_decision: UnattendedDecisionConfigSchema,
-  })
-  .prefault({});
-
 export type ChatUnansweredSettings = z.infer<typeof ChatUnansweredConfigSchema>;
 export type UnattendedDecisionSettings = z.infer<typeof UnattendedDecisionConfigSchema>;

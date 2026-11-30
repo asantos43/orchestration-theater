@@ -599,7 +599,9 @@ export function validateWorkflow(input: unknown, options: ValidateOptions = {}):
         fail(['requires', 'tools', i], 'missing_tool', `${tool} is not installed`);
     });
     for (const id of nodeIds) {
-      const tool = specs.get(id)?.id === 'call_tool' ? resolvedParams.get(id)?.tool : undefined;
+      const stepId = specs.get(id)?.id;
+      const tool =
+        stepId === 'call_tool' || stepId === 'delivery' ? resolvedParams.get(id)?.tool : undefined;
       if (typeof tool === 'string' && !tools.has(tool)) {
         fail(['nodes', id, 'params', 'tool'], 'missing_tool', `${tool} is not installed`);
       }

@@ -163,6 +163,14 @@ class MaintainedStore implements Store, StoreMaintenance {
     return this.inner.workflowBindings;
   }
 
+  get schedules(): Store['schedules'] {
+    return this.inner.schedules;
+  }
+
+  get scheduleRuns(): Store['scheduleRuns'] {
+    return this.inner.scheduleRuns;
+  }
+
   transaction<T>(fn: (tx: StoreTransaction) => Promise<T>): Promise<T> {
     return this.inner.transaction(fn);
   }

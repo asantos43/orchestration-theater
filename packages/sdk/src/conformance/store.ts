@@ -9,6 +9,7 @@ import { describeIdeaAggregatesConformance } from './idea-aggregates.js';
 import { describePlayAggregatesConformance } from './play-aggregates.js';
 import { describeProfileAggregatesConformance } from './profile-aggregates.js';
 import { describeScenarioAggregatesConformance } from './scenario-aggregates.js';
+import { describeScheduleAggregatesConformance } from './schedule-aggregates.js';
 import { describeSetupAggregatesConformance } from './setup-aggregates.js';
 import { describeWorkflowAggregatesConformance } from './workflow-aggregates.js';
 import { describeEventLogConformance, sampleEvent } from './event-log.js';
@@ -45,6 +46,7 @@ export function describeStoreConformance(
   describeProfileAggregatesConformance(name, factory);
   describeSetupAggregatesConformance(name, factory);
   describeWorkflowAggregatesConformance(name, factory);
+  describeScheduleAggregatesConformance(name, factory);
   describeAggregateTransactionsConformance(name, factory);
 
   describe(`Store conformance: ${name} (port ${STORE_PORT_VERSION})`, () => {

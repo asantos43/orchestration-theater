@@ -466,7 +466,7 @@ describe.each(DRIVERS)(
               name: string;
             }[]
           ).map((row) => row.name);
-          expect(applied.at(-1)).toBe('0011_workflows');
+          expect(applied.at(-1)).toBe('0012_schedules');
           expect(applied).toEqual(Object.keys(MIGRATIONS));
         } finally {
           check.close();
@@ -671,6 +671,75 @@ describe.each(DRIVERS)('Phase 11b migration 0011_workflows on %s', (driver: Sqli
         binding.run(['WB4', 4, 'S2', 'play', 'active']);
       } finally {
         raw.close();
+      }
+    } finally {
+      await dispose();
+    }
+  });
+});
+
+describe.each(DRIVERS)('Phase 9b migration 0012_schedules on %s', (driver: SqliteDriverName) => {
+  it('climbs from a 0011 database and the next moment survives a reopen', async () => {
+    const { dir, dispose } = await makeTempDir();
+    try {
+      const path = join(dir, 'phase9b.db');
+      const raw = await openRawDatabase(driver, path, { readonly: false, busyTimeoutMs: 1000 });
+      raw.exec('PRAGMA journal_mode = WAL');
+      const old = new Kysely<StoreDatabase>({
+        dialect: new ImmediateSqliteDialect({ database: raw }),
+      });
+      const before = Object.fromEntries(
+        Object.entries(MIGRATIONS).filter(([name]) => name < '0012'),
+      );
+      const migrator = new Migrator({
+        db: old,
+        provider: { getMigrations: () => Promise.resolve(before) },
+      });
+      expect((await migrator.migrateToLatest()).error).toBeUndefined();
+      expect(Object.keys(before).at(-1)).toBe('0011_workflows');
+      await old.destroy();
+
+      const nextFireAt = Date.UTC(2026, 4, 11, 12, 0);
+      const store = await SqliteStore.open({ path, driver }, clock);
+      try {
+        await store.schedules.create({
+          target: 'nightly-review',
+          spec: { kind: 'cron', expression: '0 9 * * *' },
+          timezone: 'America/Sao_Paulo',
+          rules: { overlap: 'skip' },
+          nextFireAt,
+        });
+        await store.scheduleRuns.create({
+          scheduleId: 'SCH1',
+          scheduledFor: nextFireAt,
+          state: 'missed',
+          reason: 'daemon down',
+        });
+      } finally {
+        await store.close();
+      }
+      const again = await SqliteStore.open({ path, driver }, clock);
+      try {
+        expect(await again.schedules.get('SCH1')).toMatchObject({
+          target: 'nightly-review',
+          kind: 'cron',
+          params: { expression: '0 9 * * *' },
+          timezone: 'America/Sao_Paulo',
+          state: 'active',
+          rules: { overlap: 'skip' },
+          nextFireAt,
+        });
+        expect((await again.schedules.list({ dueBy: nextFireAt })).map((s) => s.id)).toEqual([
+          'SCH1',
+        ]);
+        expect(await again.schedules.list({ dueBy: nextFireAt - 1 })).toEqual([]);
+        expect(await again.scheduleRuns.list({ scheduleId: 'SCH1' })).toMatchObject([
+          { id: 'SCR1', state: 'missed', reason: 'daemon down', firedAt: null },
+        ]);
+        await again.schedules.update('SCH1', { nextFireAt: null });
+        expect((await again.schedules.get('SCH1'))?.nextFireAt).toBeNull();
+      } finally {
+        await again.close();
       }
     } finally {
       await dispose();

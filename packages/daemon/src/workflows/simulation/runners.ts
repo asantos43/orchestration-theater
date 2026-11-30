@@ -30,10 +30,10 @@ import type { SimulationRecorder } from './recorder.js';
 /**
  * The step types of a simulated run (P10f-c; [proposta]). The real code runs wherever it can run
  * with no outside world: `branch`, `notify`, `approval` (over a policy in place of the Producer),
- * `call_tool` (over a tool caller that only writes the call down), the five code host steps (over
+ * `call_tool` and `delivery` (over a tool caller that only writes the call down), the five code host steps (over
  * the simulated code host) and `run_play` and `push_play` (over a play that ends at once, and holds the push when it is asked to). What would need an
  * Executor, the stages of the play and any step type that has no code here, is made by the fake
- * agent: the output of its typed spec, or, for the step types of the play, the output of a play
+ * agent: the output of its typed spec (`model` and `code` included: no model is called and no script runs), or, for the step types of the play, the output of a play
  * where everything goes well. `wait_event` is answered as if the event had come.
  *
  * Every step type of `BUILTIN_STEP_TYPES` gets a runner, so a step type added to the table later is
@@ -119,6 +119,12 @@ function fakeAgent(
         if (PUSHES.has(spec.id) && ctx.params.mode !== 'applied_change') {
           recorder.effect('push', `integration:${ctx.runId}`, {
             mode: typeof ctx.params.mode === 'string' ? ctx.params.mode : 'delivery.mode',
+          });
+        }
+        // `code` runs no script in a simulation: the script is written down, and the output is the sample.
+        if (spec.id === 'code') {
+          recorder.effect('code', String(ctx.params.script), {
+            from: typeof ctx.params.from === 'string' ? ctx.params.from : 'task',
           });
         }
         if (spec.id === AGENT_STEP) {
