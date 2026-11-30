@@ -554,7 +554,7 @@ describe('the default catalog readers', () => {
       try {
         const situations = new RecordingSituations();
         const claude = byId(
-          productionClients(parseConfig(`notices:\n  client_login_expiring: ${mode}\n`), {
+          productionClients(parseConfig(`${OPEN}notices:\n  client_login_expiring: ${mode}\n`), {
             env: ENV,
             findExecutable: ALL_FOUND,
             adapters: OFFLINE,
