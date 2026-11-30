@@ -569,7 +569,7 @@ export function defaultVcs(): Vcs {
   return new GitVcs();
 }
 
-/** The memory probe of this platform: `/proc/meminfo` on Linux, `os.freemem()` elsewhere [N]. */
+/** The memory probe of this platform: `/proc/meminfo` on Linux, `vm_stat` on macOS, `os.freemem()` elsewhere [N]. */
 export function defaultMemoryProbe(): MemoryProbe {
   checkAdapterRange(POSIX_MEMORY_PROBE_ADAPTER, 'MemoryProbe', MEMORY_PROBE_PORT_VERSION);
   return new PosixMemoryProbe();
