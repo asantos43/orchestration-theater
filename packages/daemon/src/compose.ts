@@ -1977,6 +1977,7 @@ export function productionClients(
       config.security.catalog_probe_log,
       parts.logger,
       parts.situations,
+      { loginExpiring: config.notices.client_login_expiring },
     );
     const managed = new AdapterManager({
       adaptersDir: parts.paths.adapters,
