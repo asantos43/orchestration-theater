@@ -13,6 +13,7 @@ import {
   type ClientAdapter,
   type Clock,
   type LockableSecretVault,
+  type OsTrigger,
   type ProfileRef,
   type PromptSource,
   type Registries,
@@ -182,6 +183,20 @@ import type { DiskGuard } from './disk/index.js';
 import { reconcileBeforeResume, type RecoveryReport } from './recovery/reconcile.js';
 import { ScenarioCatalog, scenarioCatalogFile } from './scenarios/catalog.js';
 import { createUnattended } from './unattended/service.js';
+import { createKeepAwakeManager } from './keep-awake/index.js';
+import {
+  createChatNotificationChannel,
+  createNotifier,
+  createOsNotificationChannel,
+  createPluginNotificationChannel,
+} from './notification/index.js';
+import { OsTriggerService } from './scheduler/os-trigger/reconcile.js';
+import { runCommandOf } from './scheduler/os-trigger/run-command.js';
+import { ScheduleRepository } from './scheduler/schedule-repository.js';
+import { createQuotaGate } from './scheduler/quota-gate.js';
+import { SchedulerService } from './scheduler/service.js';
+import type { OtLauncher } from './profiles/shims.js';
+import { resolveServiceCommand } from './service/self-command.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
 import { AppliedChangeService } from './workspace/applied-change.js';
@@ -284,6 +299,13 @@ export interface StartDaemonOptions {
    * platform. Tests hand them in so nothing touches the network or the real key. [proposta]
    */
   readonly updates?: UpdatesOptions | undefined;
+  /**
+   * The wake-up trigger of the operating system (Phase 9b, P9) and the `ot` it runs (P6 wires it).
+   * Without both, the daemon never touches the timers of the system: tests and embedders get no
+   * trigger, and only `ot daemon` of the CLI hands in the real ones. [proposta]
+   */
+  readonly osTrigger?: OsTrigger | undefined;
+  readonly otLauncher?: OtLauncher | undefined;
 }
 
 export interface UpdatesOptions {
@@ -1581,6 +1603,82 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     logger,
     probes: (clientId) => quota.probeOf(clientId),
   });
+  // Phase 9b, P6: the scheduler. The Notifier tells the Producer, the keep-awake holds the machine
+  // for a run, and the trigger of the system (P9) is rewritten when a next moment changes. Each
+  // piece is built here so the scheduler gets them whole; the service exists only with the workflow
+  // engine, which is what a schedule fires.
+  const notifier = createNotifier({
+    settings: () => ({
+      channels: config.notification.channels,
+      os: config.notification.os,
+      timeoutMs: config.notification.timeout,
+    }),
+    channels: [
+      createChatNotificationChannel({ events: store.events, logger }),
+      createOsNotificationChannel({
+        mode: () => config.notification.os,
+        timeoutMs: config.notification.timeout,
+      }),
+      createPluginNotificationChannel({
+        source: options.plugins ?? plugins,
+        aggregator: pluginAggregator,
+      }),
+    ],
+    events: store.events,
+    logger,
+    clock,
+  });
+  const keepAwake = createKeepAwakeManager({
+    platform: process.platform,
+    daemonPid: process.pid,
+    mode: () => config.schedule.keep_awake,
+    startupCheckMs: config.schedule.keep_awake_startup_check,
+    releaseGraceMs: config.schedule.keep_awake_release_grace,
+    clock,
+    launcher: composition.launcher,
+    situations: composition.situations,
+  });
+  const scheduleRepository = new ScheduleRepository({ store, clock });
+  const selfCommand = resolveServiceCommand(options.otLauncher);
+  const osTriggerService =
+    options.osTrigger === undefined || selfCommand === undefined
+      ? undefined
+      : new OsTriggerService({
+          trigger: options.osTrigger,
+          schedules: scheduleRepository,
+          clock,
+          mode: () => config.schedule.os_trigger,
+          commandFor: (task) => runCommandOf(selfCommand, options.dataDir, task),
+          path: process.env.PATH,
+          situations: composition.situations,
+        });
+  const scheduleService =
+    workflows === undefined
+      ? undefined
+      : new SchedulerService({
+          clock,
+          repository: scheduleRepository,
+          settings: () => config.schedule,
+          runtime: workflows.runtime,
+          library: workflows.library,
+          plays: store.plays,
+          events: store.events,
+          logger,
+          notifier,
+          keepAwake,
+          quota: createQuotaGate({
+            profiles: () => subscriptionsToTrack(store, config.quota.track),
+            quota,
+            clock,
+          }),
+          onNextFireChanged: async () => {
+            await osTriggerService?.reconcile();
+          },
+        });
+  // The scheduled tasks a quota postponed look again when a profile comes back.
+  wakeups.setHook('scheduled_tasks', () => {
+    scheduleService?.wake();
+  });
   // P16: the demands that wait for an Executor look again when a profile comes back
   // (`quota.restored`), once the wakeup has settled it.
   wakeups.setHook('queued_demands', () => {
@@ -1692,6 +1790,9 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       // A login left open is cancelled: its process must not outlive the daemon.
       await attempt('logins', () => logins.stop());
       await attempt('scheduler', () => scheduler.stop());
+      // The loop of the schedules stops and gives the machine back before the engine stops.
+      await attempt('schedule service', async () => scheduleService?.stop());
+      await attempt('keep awake', () => keepAwake.releaseAll());
       // The triggers stop looking and the runs of the workflows stop where they are (a restart
       // resumes them) before the orchestration quiesces.
       await attempt('workflow triggers', async () => workflows?.triggers.stop());
@@ -2202,6 +2303,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // `workflows.triggers.poll.mode: off` makes the loop of the code host look at nothing (the one of
   // the events follows `event_poll`).
   workflows?.triggers.start();
+  // Phase 9b, P6: the scheduler looks at what the previous daemon left (a moment lost while it was
+  // down is decided here) and starts its loop; then the trigger of the system is made to match.
+  api.setScheduleFire((task) => scheduleService?.fire(task) ?? Promise.resolve(undefined));
+  await scheduleService?.start();
+  await osTriggerService?.reconcile();
   if (options.signal !== undefined) {
     if (options.signal.aborted) void handle.stop('signal');
     else options.signal.addEventListener('abort', onAbort, { once: true });
