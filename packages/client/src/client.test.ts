@@ -573,6 +573,49 @@ describe('bundles (Phase 11c, P5)', () => {
   });
 });
 
+describe('schedules (Phase 9b, P10)', () => {
+  it('sends each call to its route with the params, the body and the key', async () => {
+    const started = await daemon({
+      handler: () => ({ status: 404, json: apiError('not_found', 'nothing here') }),
+    });
+    const client = clientOf(started);
+    const run = async (call: Promise<unknown>): Promise<void> => {
+      const error = await call.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ApiRequestError);
+    };
+    const trigger = { kind: 'cron', expression: '0 9 * * 1' } as const;
+    await run(
+      client.createSchedule(
+        { target: 'review', trigger, timezone: 'America/Sao_Paulo', confirm: true },
+        { idempotencyKey: 'k-3' },
+      ),
+    );
+    await run(client.listSchedules({ state: 'active' }));
+    await run(client.getSchedule('SCH1'));
+    await run(client.updateSchedule('SCH1', { timezone: 'UTC' }));
+    await run(client.pauseSchedule('SCH1'));
+    await run(client.resumeSchedule('SCH1'));
+    await run(client.runSchedule('SCH1'));
+    await run(client.deleteSchedule('SCH1'));
+    const sent = started.requests.map((request) => `${request.method} ${request.target}`);
+    expect(sent).toEqual([
+      'POST /v1/schedules',
+      'GET /v1/schedules?state=active',
+      'GET /v1/schedules/SCH1',
+      'PATCH /v1/schedules/SCH1',
+      'POST /v1/schedules/SCH1/pause',
+      'POST /v1/schedules/SCH1/resume',
+      'POST /v1/schedules/SCH1/run',
+      'DELETE /v1/schedules/SCH1',
+    ]);
+    expect(JSON.parse(started.requests[0]?.body ?? '{}')).toMatchObject({
+      target: 'review',
+      confirm: true,
+    });
+    expect(started.requests[0]?.headers['idempotency-key']).toBe('k-3');
+  });
+});
+
 describe('errors', () => {
   it('an error answer of the API is an ApiRequestError with code, status and details', async () => {
     const started = await daemon({

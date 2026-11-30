@@ -1982,7 +1982,7 @@ Biblioteca: **croner** (TypeScript, cron com fuso horário e sem dependências; 
   - ações pausar, retomar, editar, duplicar, excluir e "rodar agora".
 - **Pelo chat:** "toda segunda às 8h, revise as dependências do loja-api". O Orquestrador chama a ferramenta MCP `schedule(...)`, que **não salva direto**: devolve um rascunho que aparece no chat como decisão do Produtor (confirmar / editar / cancelar). Ferramentas `list_schedules` e `pause_schedule` completam o conjunto do Diretor.
 - **Pelo terminal:**
-  - `ot schedule list|add|pause|resume|rm`;
+  - `ot schedule list|add|pause|resume|rm`, mais `show` e `run` [proposta, Fase 9b P10; `run` dispara a agenda agora, `ot run <task>` continua sendo o gatilho do sistema operacional]. As rotas são `/v1/schedules` (POST sem `confirm: true` só devolve o rascunho);
   - `ot run <task>`, que também é o comando chamado pelo gatilho do sistema operacional.
 
 **Repetição até uma condição** ("rodar até os testes passarem") **não** é agendamento: já é o ciclo de correção do próprio pipeline (Crítico → correção, com os limites `Nc` e de tentativas).

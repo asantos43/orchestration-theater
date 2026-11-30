@@ -287,13 +287,18 @@ import {
   ScheduleOsTriggerSetPayloadSchema,
 } from './os-trigger-events.js';
 import {
+  ScheduleCreatedPayloadSchema,
   ScheduleDeferredPayloadSchema,
+  ScheduleDeletedPayloadSchema,
   ScheduleFiredPayloadSchema,
   ScheduleMissedPayloadSchema,
+  SchedulePausedPayloadSchema,
+  ScheduleResumedPayloadSchema,
   ScheduleRunFailedPayloadSchema,
   ScheduleRunFinishedPayloadSchema,
   ScheduleRunStartedPayloadSchema,
   ScheduleSkippedPayloadSchema,
+  ScheduleUpdatedPayloadSchema,
 } from './schedule-events.js';
 import {
   BundleDocsDeniedPayloadSchema,
@@ -1705,6 +1710,31 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'schedule.run_failed',
     schemaVersion: 1,
     payload: ScheduleRunFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.created',
+    schemaVersion: 1,
+    payload: ScheduleCreatedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.updated',
+    schemaVersion: 1,
+    payload: ScheduleUpdatedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.paused',
+    schemaVersion: 1,
+    payload: SchedulePausedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.resumed',
+    schemaVersion: 1,
+    payload: ScheduleResumedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.deleted',
+    schemaVersion: 1,
+    payload: ScheduleDeletedPayloadSchema,
   }),
 ] as const;
 

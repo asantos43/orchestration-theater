@@ -23,6 +23,7 @@ export * from './plays.js';
 export * from './plugins.js';
 export * from './profiles.js';
 export * from './scenarios.js';
+export * from './schedules.js';
 export * from './setup.js';
 export * from './usage.js';
 export * from './commands.js';

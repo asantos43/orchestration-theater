@@ -67,6 +67,7 @@ import { isAdaptersAction, runAdaptersCommand, type AdaptersSeam } from './comma
 import { isManagedClient } from './adapters/manager.js';
 import { runInitCommand } from './commands/init.js';
 import { isFlowAction, runFlowCommand, type FlowOptions } from './commands/flow.js';
+import { isScheduleAction, runScheduleCommand, type ScheduleOptions } from './commands/schedule.js';
 import { isVaultAction, isVaultMode, runVaultCommand } from './commands/vault.js';
 import { createOsTrigger } from './scheduler/os-trigger/index.js';
 import { execRunner } from './service/command-runner.js';
@@ -191,6 +192,7 @@ export const COMMANDS = [
   'flow',
   'bundle',
   'config',
+  'schedule',
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -593,6 +595,20 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           plugin: values.plugin === true,
         });
       }
+      case 'schedule': {
+        const [action, ...args] = rest;
+        if (action === undefined) return usageError(t('usage.missingScheduleAction'));
+        if (!isScheduleAction(action)) {
+          return usageError(t('usage.unknownScheduleAction', { action }));
+        }
+        return await runScheduleCommand(
+          context,
+          { signal: deps.signal, confirm: deps.confirm },
+          action,
+          args,
+          scheduleOptions(values),
+        );
+      }
       case 'config': {
         const [action, ...args] = rest;
         if (action === undefined) return usageError(t('usage.missingConfigAction'));
@@ -770,6 +786,20 @@ export const CLI_OPTIONS = {
   period: { type: 'string' },
   concurrency: { type: 'string' },
   'on-busy': { type: 'string' },
+  // The options of `ot schedule` (`scenario`, `input`, `range`, `state`, `target`, `json`, `yes` are shared).
+  cron: { type: 'string' },
+  at: { type: 'string' },
+  every: { type: 'string' },
+  'after-reset': { type: 'string' },
+  wait: { type: 'string' },
+  window: { type: 'string' },
+  tz: { type: 'string' },
+  paused: { type: 'boolean' },
+  overlap: { type: 'string' },
+  'missed-mode': { type: 'string' },
+  'missed-window': { type: 'string' },
+  'max-delay': { type: 'string' },
+  'os-trigger': { type: 'string' },
 } as const satisfies Record<string, ParseArgsOptionDescriptor>;
 
 function parseCliArgs(argv: readonly string[]) {
@@ -797,6 +827,31 @@ function flowOptions(values: ParsedValues): FlowOptions {
     period: values.period,
     concurrency: values.concurrency,
     onBusy: values['on-busy'],
+  };
+}
+
+function scheduleOptions(values: ParsedValues): ScheduleOptions {
+  return {
+    json: values.json === true,
+    yes: values.yes === true,
+    paused: values.paused === true,
+    cron: values.cron,
+    at: values.at,
+    every: values.every,
+    afterReset: values['after-reset'],
+    wait: values.wait,
+    window: values.window,
+    tz: values.tz,
+    scenario: values.scenario,
+    input: values.input,
+    range: values.range,
+    overlap: values.overlap,
+    missedMode: values['missed-mode'],
+    missedWindow: values['missed-window'],
+    maxDelay: values['max-delay'],
+    osTrigger: values['os-trigger'],
+    state: values.state,
+    target: values.target,
   };
 }
 

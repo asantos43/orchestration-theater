@@ -104,7 +104,21 @@
     },
     "missingConfigAction": "Falta a ação de \"ot config\". Use get, presets, apply ou revoke.",
     "unknownConfigAction": "Ação desconhecida \"{{action}}\" para \"ot config\". Use get, presets, apply ou revoke.",
-    "configArguments": "Argumentos errados para \"ot config {{action}}\". Use: ot config {{action}} {{shape}}"
+    "configArguments": "Argumentos errados para \"ot config {{action}}\". Use: ot config {{action}} {{shape}}",
+    "missingScheduleAction": "Falta a ação de \"ot schedule\". Use add, list, show, pause, resume, rm ou run.",
+    "unknownScheduleAction": "Ação desconhecida \"{{action}}\" em \"ot schedule\". Use add, list, show, pause, resume, rm ou run.",
+    "scheduleArguments": "Argumentos errados em \"ot schedule {{action}}\". Use: ot schedule {{action}} {{shape}}",
+    "scheduleBadOption": "Opção --{{option}}: {{reason}}",
+    "scheduleReason": {
+      "present": "falta um valor",
+      "json": "não é JSON válido ({{detail}})",
+      "object": "é preciso um objeto JSON",
+      "choice": "use um destes: {{detail}}",
+      "duration": "use uma duração como 30m, 2h ou 1d",
+      "time": "use AAAA-MM-DD HH:MM (no --tz) ou um instante com deslocamento, como 2026-12-01T09:00:00-03:00",
+      "zone": "não é um fuso que o sistema conhece (use um nome IANA, como America/Sao_Paulo)",
+      "one": "dê exatamente um gatilho: --cron, --at, --every ou --after-reset"
+    }
   },
   "daemon": {
     "running": "Daemon do OTheater em execução (pid {{pid}}), dados em {{dataDir}}. Pressione Ctrl+C para parar.",
@@ -1534,7 +1548,178 @@
             "summary": "Troca o token da API"
           }
         }
+      },
+      "schedule": {
+        "summary": "Agendas: disparar um workflow numa hora, num cron ou depois de um reset de cota",
+        "description": "As agendas do daemon em execução: salvar, listar, pausar, retomar, apagar e disparar agora. Ao salvar, mostra o rascunho com o primeiro momento e pergunta antes de gravar qualquer coisa (--yes confirma). Para disparar o que venceu, use ot run.",
+        "usage": "ot schedule <action> [arguments] [options]",
+        "notes": "Uma agenda precisa de exatamente um gatilho: --cron (cinco campos), --at (um momento), --every (uma espera contada do fim de cada execução) ou --after-reset (depois do reset da cota de uma conta).\n\nO fuso horário sempre é salvo com a agenda: --tz, ou o desta máquina, que o rascunho informa. As regras (--overlap, --missed-mode, --missed-window, --max-delay, --os-trigger) usam os padrões das chaves schedule.* da configuração quando ficam de fora.",
+        "actions": {
+          "add": {
+            "summary": "Salvar uma agenda: um workflow, um gatilho e as regras",
+            "args": "<workflow>"
+          },
+          "list": {
+            "summary": "Listar as agendas"
+          },
+          "show": {
+            "summary": "Mostrar uma agenda",
+            "args": "<id>"
+          },
+          "pause": {
+            "summary": "Parar uma agenda de disparar, mantendo-a",
+            "args": "<id>"
+          },
+          "resume": {
+            "summary": "Fazer uma agenda pausada disparar de novo",
+            "args": "<id>"
+          },
+          "rm": {
+            "summary": "Apagar uma agenda e o histórico dos seus momentos",
+            "args": "<id>"
+          },
+          "run": {
+            "summary": "Disparar uma agenda agora, seja qual for o próximo momento",
+            "args": "<id>"
+          }
+        },
+        "options": {
+          "cron": {
+            "summary": "add: disparar por uma expressão cron (cinco campos ou um apelido @)",
+            "value": "<expressão>"
+          },
+          "at": {
+            "summary": "add: disparar uma vez, em AAAA-MM-DD HH:MM no --tz (ou um instante com deslocamento)",
+            "value": "<momento>"
+          },
+          "every": {
+            "summary": "add: disparar este tempo depois do fim de cada execução (30m, 2h, 1d)",
+            "value": "<duração>"
+          },
+          "after-reset": {
+            "summary": "add: disparar depois do reset da cota desta conta",
+            "value": "<conta>"
+          },
+          "wait": {
+            "summary": "add --after-reset: a espera extra depois do reset (padrão: nenhuma)",
+            "value": "<duração>"
+          },
+          "window": {
+            "summary": "add --after-reset: a janela de cota a seguir (padrão: qualquer)",
+            "value": "<janela>"
+          },
+          "tz": {
+            "summary": "add: o fuso horário (padrão: o desta máquina)",
+            "value": "<fuso>"
+          },
+          "scenario": {
+            "summary": "add: o cenário a que as execuções pertencem (obrigatório)",
+            "value": "<id>"
+          },
+          "input": {
+            "summary": "add: as entradas do workflow, um objeto JSON",
+            "value": "<json>"
+          },
+          "range": {
+            "summary": "add: as versões que ela roda (padrão: a ativa)",
+            "value": "<faixa>"
+          },
+          "overlap": {
+            "summary": "add: quando a última execução ainda roda: skip, queue ou replace",
+            "value": "<modo>"
+          },
+          "missed-mode": {
+            "summary": "add: momentos perdidos com o daemon desligado: run_once, skip ou run_all",
+            "value": "<modo>"
+          },
+          "missed-window": {
+            "summary": "add: até quando para trás um momento perdido ainda vale (30m, 2h)",
+            "value": "<duração>"
+          },
+          "max-delay": {
+            "summary": "add: a espera mais longa por cota antes de desistir (2h, ou unlimited)",
+            "value": "<duração>"
+          },
+          "os-trigger": {
+            "summary": "add: o despertar do sistema: next_due, per_task ou off",
+            "value": "<modo>"
+          },
+          "paused": {
+            "summary": "add: salvar pausada, para retomar depois"
+          },
+          "state": {
+            "summary": "list: só este estado (active, paused, completed)",
+            "value": "<estado>"
+          },
+          "target": {
+            "summary": "list: só as agendas deste workflow",
+            "value": "<id>"
+          },
+          "yes": {
+            "summary": "add, rm: não perguntar"
+          },
+          "json": {
+            "summary": "mostrar JSON; com add e sem --yes, só o rascunho"
+          }
+        }
       }
+    }
+  },
+  "schedule": {
+    "refused": "O daemon recusou ({{code}}): {{message}}",
+    "trigger": {
+      "cron": "cron {{expression}}",
+      "once": "uma vez, em {{at}}",
+      "interval": "a cada {{every}} depois do fim de cada execução",
+      "afterReset": "{{wait}} depois do reset da cota de {{profile}}"
+    },
+    "next": "{{at}} ({{timezone}})",
+    "nextNone": "ainda nenhum",
+    "state": {
+      "active": "ativa",
+      "paused": "pausada",
+      "completed": "concluída"
+    },
+    "fields": {
+      "target": "Workflow:   {{value}}",
+      "trigger": "Gatilho:    {{value}}",
+      "timezone": "Fuso:       {{value}}",
+      "state": "Estado:     {{value}}",
+      "scenario": "Cenário:    {{value}}",
+      "rules": "Regras:     {{value}}",
+      "next": "Próximo:    {{value}}"
+    },
+    "draft": {
+      "head": "Rascunho da agenda (nada foi salvo ainda):",
+      "machineZone": "O fuso é o desta máquina ({{timezone}}); use --tz para escolher outro."
+    },
+    "add": {
+      "confirm": "Salvar esta agenda?",
+      "needsYes": "Ninguém pode confirmar aqui. Rode de novo com --yes para salvar a agenda, ou só com --json para ver o rascunho.",
+      "notSaved": "Não salvou.",
+      "saved": "Salvou {{id}}. Próximo: {{next}}."
+    },
+    "list": {
+      "empty": "Nenhuma agenda.",
+      "row": "{{id}} {{state}} {{target}}  {{trigger}}  próximo: {{next}}"
+    },
+    "show": {
+      "head": "Agenda {{id}}:"
+    },
+    "pause": {
+      "done": "Pausou {{id}}."
+    },
+    "resume": {
+      "done": "Retomou {{id}}. Próximo: {{next}}."
+    },
+    "rm": {
+      "confirm": "Apagar {{id}} e o histórico dos seus momentos?",
+      "kept": "Manteve {{id}}.",
+      "done": "Apagou {{id}}."
+    },
+    "run": {
+      "started": "{{id}}: {{count}} execução iniciada.",
+      "none": "{{id}}: nenhuma execução iniciada (o momento foi pulado, adiado ou falhou ao começar; veja os eventos)."
     }
   }
 }

@@ -74,13 +74,26 @@ export class ScheduleRepository {
     this.#clock = deps.clock;
   }
 
-  /** Creates a schedule with its next moment already calculated. */
-  async create(input: CreateScheduleInput): Promise<ScheduleRecord> {
+  /**
+   * What {@link create} would save, without writing anything (the draft the Producer confirms,
+   * P10): the same validation (`InvalidInput`) and the same next moment, `null` when there is none.
+   */
+  preview(input: CreateScheduleInput): {
+    readonly spec: ScheduleSpec;
+    readonly timezone: string;
+    readonly nextFireAt: number | null;
+  } {
     const spec = parseOrThrow(ScheduleSpecSchema, input.spec, 'schedule spec');
     const timezone = parseOrThrow(TimezoneSchema, input.timezone, 'time zone');
     const now = this.#clock.now();
     this.#validate(spec, timezone, now);
     const next = computeNextFire({ spec, timezone, after: now, resetsAt: input.resetsAt });
+    return { spec, timezone, nextFireAt: next ?? null };
+  }
+
+  /** Creates a schedule with its next moment already calculated. */
+  async create(input: CreateScheduleInput): Promise<ScheduleRecord> {
+    const { spec, timezone, nextFireAt } = this.preview(input);
     return this.#store.transaction((tx) =>
       tx.schedules.create({
         target: input.target,
@@ -88,7 +101,7 @@ export class ScheduleRepository {
         timezone,
         ...(input.rules === undefined ? {} : { rules: input.rules }),
         state: input.paused === true ? 'paused' : 'active',
-        nextFireAt: next ?? null,
+        nextFireAt,
       }),
     );
   }
