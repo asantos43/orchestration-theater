@@ -103,7 +103,7 @@ function heldReport(): WorkflowSource {
     id: HELD_REPORT,
     version: '1.0.0',
     engine: '>=1 <2',
-    inputs: {},
+    inputs: REPORT_INPUTS,
     nodes: { ask: { step: 'approval', params: { prompt: 'Go on with the report?' } } },
     edges: ['ask -> done when output.approved', 'ask -> cancelled'],
   };
