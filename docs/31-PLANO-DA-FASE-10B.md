@@ -1,18 +1,18 @@
 # 31. Plano da Fase 10b
 
-Versão 1, de 2026-11-29, **parcial**. Este documento divide em passos a Fase 10b da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 10b — Daemon sem login", e §5.21, "Máquina religada sem login"). O formato segue o do [docs/28](28-PLANO-DA-FASE-11C.md).
+Versão 2, de 2026-11-30 (a versão 1, parcial, é de 2026-11-29). Este documento divide em passos a Fase 10b da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 10b — Daemon sem login", e §5.21, "Máquina religada sem login"). O formato segue o do [docs/28](28-PLANO-DA-FASE-11C.md).
 
-A Fase 11c terminou: os passos P0 a P18 do docs/28 estão na main, e o fechamento é a N353 [V: `git log`, PRs #447 a #475]. Ao abrir a 10b, o dono decidiu que a **Fase 9b vem antes**, como fase própria ([docs/30](30-PLANO-DA-FASE-9B.md)), porque o aceite da 10b roda uma tarefa agendada e o gatilho do sistema operacional, e o agendador da 9b não existe no código [V: leitura do código em 2026-11-29; N285 e N312]. Só a **medição (P1)** roda já, porque não depende da 9b. O resto deste plano é reescrito, com o resultado da medição, quando a 9b fechar.
+A Fase 11c terminou: os passos P0 a P18 do docs/28 estão na main, e o fechamento é a N353 [V: `git log`, PRs #447 a #475]. Ao abrir a 10b, o dono decidiu que a **Fase 9b vem antes**, como fase própria ([docs/30](30-PLANO-DA-FASE-9B.md)), porque o aceite da 10b roda uma tarefa agendada e o gatilho do sistema operacional, e o agendador da 9b não existe no código [V: leitura do código em 2026-11-29; N285 e N312]. Só a **medição (P1)** rodou antes, porque não dependia da 9b. A 9b fechou em 2026-11-30 (PRs #477 a #495, N364 a N371), e esta versão 2 reescreve os passos P2 a P6 com o resultado do P1 e as decisões N368 a N370 e N372 a N375.
 
 Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde e por squash, sem o ok do dono em cada PR. O PR deste plano também.
 
 **Regra central da fase:** desligar e religar a máquina sem ninguém fazer login não muda o que o OTheater faz. O daemon sobe, destranca os segredos sem ninguém digitar nada, reconcilia, roda o que estava na janela e notifica.
 - Nunca se guarda segredo em texto claro (critério da §5.21, decidido em 2026-11-14, N21).
-- Rodar sem login muda o instalador e o adaptador do cofre, não o núcleo do daemon (§5.21, **[hipótese]** a conferir no P1).
+- Rodar sem login muda o instalador, o serviço e o adaptador do cofre, não o núcleo do daemon (§5.21). O P1 confirmou isso em parte: na CI, o daemon e o `fake-agent` subiram sem login nos três sistemas, com o cofre trancado [V]. Falta a fonte da senha do cofre (P3).
 
-## Decisões do plano (2026-11-29)
+## Decisões do plano (2026-11-29 e 2026-11-30)
 
-Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354 e N355) e na §12 da arquitetura (item 40).
+Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354, N355, N368 a N370 e N372 a N375) e na §12 da arquitetura (itens 17 e 40).
 
 | D | N | Decisão |
 |---|---|---|
@@ -23,7 +23,13 @@ Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](1
 | D5 | N355 | **O que exige administrador, o `ot service install` roda pedindo a senha** (polkit, `sudo`, UAC): `loginctl enable-linger` no Linux e o LaunchDaemon em `/Library/LaunchDaemons` no macOS. É a chave `service.elevate` (`run`, padrão escolhido pelo dono; ou `print`, que só imprime o comando). Nos testes, nada roda com administrador fora da CI. |
 | D6 | N355 | **"A máquina religada" é provada por uma subida simulada na CI.** Depois de matar tudo, o serviço sobe sem sessão nos três sistemas (Linux: `linger` e o gerenciador de usuário sem login; Windows: a tarefa sem sessão interativa; macOS: o LaunchDaemon). O reinício real fica num roteiro opcional (no Linux do dono ou numa VM), sem download agora (N304). |
 | D7 | N355 | **A notificação entra pela porta oficial `Notifier` e por eventos `notification.*`** entregues aos plugins que declaram a capacidade. Ela é feita na 9b (docs/30), que já tem as notificações no escopo, e a 10b só a usa. |
-| — | N21 | **Em aberto:** o adaptador de `SecretVault` que destranca sem senha (§12, item 17). É decidido pelo dono depois do P1, com o critério já decidido: o mecanismo nativo de cada sistema que não pede senha digitada, e nunca texto claro. |
+| D8 | N368 | **O cofre sem senha (§12, item 17):** `vault.unlock: service_credential` (padrão) ou `prompt`. A senha do `encrypted-file` chega por uma credencial do serviço: `systemd-creds` no Linux, DPAPI do usuário na tarefa S4U no Windows e Keychain do sistema no macOS. |
+| D9 | N369 | **`service.windows_logon: s4u`** (padrão) ou `password`. |
+| D10 | N370 | **`service.linux_scope: user_linger`** (padrão) ou `system`; **`service.macos_scope: launch_daemon`** (padrão, com `UserName`) ou `launch_agent`. |
+| D11 | N372 | **Gatilho do SO no macOS sem login:** o LaunchDaemon sobe no boot (`RunAtLoad`, `KeepAlive`) e o croner do próprio daemon dispara as agendas. Com `macos_scope: launch_daemon`, o `schedule.os_trigger` vira `off` e grava um `daemon.notice`. Acordar a máquina (`pmset`) continua fora do produto. |
+| D12 | N373 | **Perfis de assinatura sem login:** sem restrição. A chave `service.unattended_subscriptions` tem padrão `allow`, escolhido pelo dono; a recomendação era `require_ack`. Os modos `require_ack` e `api_only` ficam disponíveis. A §4 do [spike](../spikes/no-session/README.md) traz as fontes e as datas. |
+| D13 | N374 | **A credencial do serviço nasce na instalação:** o `ot service install` em modo `boot` pede uma vez a senha do `encrypted-file` (no terminal ou na página do MSI) e a sela. A senha continua sendo a do dono. A manutenção é feita pelo `ot vault seal`. |
+| D14 | N375 | **Divisão:** um núcleo e um passo por sistema. O serviço (P2, depois P2a a P2c) e o cofre (P3, depois P3a a P3c) andam em paralelo por sistema. |
 
 ## Ponto de partida
 
@@ -44,15 +50,25 @@ Lido no código em 2026-11-29 [V]:
 
 | Passo | Título | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|
-| P0 | Plano e decisões (este documento, versão 1) | nada | P1 | feito (este PR) |
-| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | P0 | a 9b inteira | feito (o roteiro do Windows espera o dono) |
-| P2 | Serviço sem login: `service.autostart: boot`, `service.elevate` (D5), o `linger`, a tarefa do Windows sem sessão e o LaunchDaemon com `UserName` | P1, 9b | P3 | depois da 9b |
-| P3 | O cofre que destranca sem senha (§12, item 17, decidido depois do P1) | P1 | P2 | depois da 9b |
-| P4 | Os gatilhos do SO da 9b rodando sem o usuário conectado | P2, 9b | P5 | depois da 9b |
-| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | P2, P3 | P4 | depois da 9b |
-| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | P1 a P5 | nada | depois da 9b |
+| Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
+|---|---|---|---|---|---|
+| P0 | Plano e decisões (versão 1; esta versão 2 é o P0b) | — | nada | P1 | feito (#476) |
+| P0b | Plano versão 2 (este documento) | — | 9b, P1 | nada | feito (este PR) |
+| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | — | P0 | a 9b inteira | feito (o roteiro do Windows espera o dono) |
+| P2 | Núcleo do serviço sem login: chaves, tipos, a porta de elevação, os eventos e a detecção de "sem sessão" | A | P0b | P2d | a fazer |
+| P2a | Linux: `user_linger` e `system` | B | P2 | P2b, P2c, P2d, P3 | a fazer |
+| P2b | Windows: a tarefa de boot com `s4u` ou `password` | B | P2 | P2a, P2c, P2d, P3 | a fazer |
+| P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | a fazer |
+| P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | a fazer |
+| P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
+| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | a fazer |
+| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | a fazer |
+| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | a fazer |
+| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | a fazer |
+| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | a fazer |
+| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
 
-Os passos P2 a P6 são reescritos na versão 2 deste plano, quando a 9b fechar, com o resultado do P1.
+**Ondas.** A: P2 e P2d. B: P2a, P2b, P2c e P3, que partem da main depois do P2. C: P3a, P3b, P3c e P4. D: P5. E: P6. Cada passo parte da main, com arquivos próprios. Os passos de um sistema só não mexem nos arquivos dos outros: o serviço fica em `systemd.ts`, `windows-task.ts` e `launchd.ts`, e a credencial em um arquivo por sistema.
 
 ## Critério de aceite
 
@@ -66,17 +82,22 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 |---|---|---|---|
 | `service.autostart` | `logon`, `boot`, `manual` (acrescenta `boot`) | P2 | [proposta] |
 | `service.elevate` | `run`, `print` | P2 | D5 (padrão do dono) |
-| `service.windows_logon` | `s4u`, `password` | P2 | N369 (dono, 2026-11-30) |
-| `service.linux_scope` | `user_linger`, `system` | P2 | N370 (dono, 2026-11-30) |
-| `service.macos_scope` | `launch_daemon` (com `UserName`) | P2 | N370 (dono, 2026-11-30) |
-| `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3 | N368, §12 item 17 (dono, 2026-11-30) |
+| `service.windows_logon` | `s4u`, `password` | P2, P2b | N369 (dono, 2026-11-30) |
+| `service.linux_scope` | `user_linger`, `system` | P2, P2a | N370 (dono, 2026-11-30) |
+| `service.macos_scope` | `launch_daemon` (com `UserName`), `launch_agent` | P2, P2c | N370 (dono, 2026-11-30) |
+| `service.unattended_subscriptions` | `allow`, `require_ack`, `api_only` | P2 | N373 (padrão do dono, 2026-11-30) |
+| `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3, P3a a P3c | N368, §12 item 17 (dono, 2026-11-30) |
+| `notices.client_login_expiring` | `event`, `off` | P2d | [proposta] (o padrão `event` segue a ordem de que o que só vai ao log vira evento) |
 
 ## Eventos
 
 **[proposta]**, no catálogo do protocolo:
 - `service.elevation_requested` e `service.elevation_failed`, quando o `ot service install` pede administrador e quando isso falha ou é negado;
-- `daemon.notice` com `reason: no_session`, quando o daemon sobe sem sessão de usuário (para hooks e plugins);
-- `vault.unlocked`, com o mecanismo usado (sem nenhum dado secreto).
+- `daemon.notice` com o `kind` novo `no_session`, quando o daemon sobe sem sessão de usuário (para hooks e plugins). O payload do `daemon.notice` é `{kind, subject, detail}` e não tem `reason` [V: `packages/protocol/src/notice-events.ts`];
+- `daemon.notice` com o `kind` `os_trigger_off`, quando o D11 ou o P4 desligam o gatilho do SO;
+- `daemon.notice` com o `kind` `client_login_expiring` (P2d), com a data, sem nenhum dado da conta;
+- `vault.unlocked`, com o mecanismo usado (`service_credential` com o nome do mecanismo, ou `prompt`), sem nenhum dado secreto;
+- `daemon.notice` com o `kind` `vault_credential_missing` ou `vault_credential_failed`, quando a credencial do serviço não existe ou não abre, antes de o daemon cair no `vault_locked` que já existe.
 
 ## Detalhe dos passos
 
@@ -102,10 +123,175 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 
 **Aceite:** a tabela cliente × sistema × ambiente e a tabela cofre × sistema, cada célula com [V] ou [N]; a proposta do adaptador do cofre e do `service.windows_logon`, levadas ao dono por múltipla escolha.
 
+### P0b. Plano versão 2
+
+Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado do P1 e as decisões D8 a D14.
+
+**Ponto de partida, além do que a versão 1 já listava** [V, leitura do código em 2026-11-30]:
+- `service.autostart` só aceita `logon` e `manual` (`config.ts`, `SERVICE_AUTOSTART_MODES`), e o bloco `service` é um `strictObject`. `ServiceSpec` (`service/types.ts`) não tem escopo nem elevação, e `ServiceStatus.note` já tem `no_session`.
+- O `CommandRunner` do serviço só roda como o usuário atual. Não há `sudo`, `pkexec` nem UAC no código.
+- O gatilho do SO da 9b (`scheduler/os-trigger/`) roda sempre no contexto do usuário: um timer `--user` com `WakeSystem` no Linux, uma tarefa com `InteractiveToken` e `WakeToRun` no Windows e um LaunchAgent em `gui/<uid>` no macOS. O comando é `<self> run --data-dir <dir> --non-interactive`.
+- O `EncryptedFileVault.unlock(password)` aceita qualquer `Secret` (`packages/adapters/vault-file/src/vault.ts`). O que falta é a fonte: hoje a única é o `PasswordPrompt` do terminal (`daemon.ts`, `unlockVault`), e sem ele o daemon grava `daemon.notice` `vault_locked`.
+- O spike deixou moldes para a CI (`spikes/no-session/ci/`): o `linger` com as sessões encerradas no Linux, a tarefa S4U com `schtasks /run` no Windows, o LaunchDaemon com `UserName` no macOS e o `service-probe.mjs`, que sobe o daemon real com `--non-interactive`.
+
+### P2. Núcleo do serviço sem login
+
+**Arquivos:** `packages/daemon/src/service/types.ts`, `service/elevate.ts` (novo), `service/command-runner.ts`, `commands/service.ts`, o bloco `service` de `config.ts`, `packages/protocol/src/events.ts` e `notice-events.ts`, os catálogos `locales/en` e `locales/pt-BR`, e o `daemon.ts`, só para a detecção de "sem sessão".
+
+**O que faz:**
+- **Chaves.** `service.autostart` ganha `boot`. As chaves novas são `service.elevate`, `service.windows_logon`, `service.linux_scope`, `service.macos_scope` e `service.unattended_subscriptions`, com os modos da tabela acima.
+- **Tipos.** O `ServiceSpec` ganha o escopo e o logon. O `ServiceInstallNote` ganha o pedido de administrador.
+- **Porta de elevação** `ServiceElevator`:
+  - com `run`, roda o comando como administrador: `pkexec`, ou `sudo` com terminal, no Linux; `Start-Process -Verb RunAs` (UAC) no Windows; `sudo` com terminal, ou o pedido gráfico do `osascript`, no macOS. As formas exatas são **[proposta]**.
+  - com `print`, imprime o comando e sai com o código do pedido.
+  - grava `service.elevation_requested` antes e `service.elevation_failed` quando o pedido é negado ou falha.
+  - um teste com um runner falso cobre os três sistemas. Nada roda com administrador fora da CI.
+- **Sem sessão.** Na subida, o daemon descobre se há sessão de usuário (no Linux, `XDG_RUNTIME_DIR` e o bus; no Windows, o tipo de logon; no macOS, o domínio do launchd) e grava `daemon.notice` `no_session` **[proposta: os sinais]**.
+- **`service.unattended_subscriptions`:**
+  - com `allow` (padrão, D12), nada muda;
+  - com `require_ack`, o install em modo `boot` pede o reconhecimento e o grava;
+  - com `api_only`, o daemon sem sessão só escolhe perfis `api` e grava um `daemon.notice` quando pula um perfil de assinatura.
+
+**Aceite:** os testes de unidade das chaves, da porta de elevação (`run` e `print`, aceito e negado) e da detecção de sessão; o `dist-service.yml` continua verde no modo `logon`.
+
+### P2a. Linux
+
+**Arquivos:** `service/systemd.ts` e o teste dele, `service/reference/` e o `dist-service.yml` (o job do Ubuntu).
+
+**O que faz:**
+- **`user_linger`.** O `ot service install` com `autostart: boot` roda `loginctl enable-linger <usuário>` e mantém a unit `--user` com `WantedBy=default.target`, que passa a subir no boot. O polkit costuma deixar o próprio usuário ligar o `linger` **[N, a medir no P2a]**; se negar, o comando passa pela porta de elevação.
+- **`system`.** Uma unit em `/etc/systemd/system` com `User=` e `Group=`, instalada pela porta de elevação.
+- **Desinstalar.** O `uninstall` desfaz o que o install fez: tira o `linger` só se foi ele que ligou, o que fica registrado no install.
+- **Status.** O `status` reconhece os dois escopos.
+
+**Aceite:** um teste real no Ubuntu da CI, com id de teste. O job encerra as sessões e mostra que o daemon sobe pelo `user@<uid>.service` sem login, usando o molde de `spikes/no-session/ci/linux.sh`.
+
+### P2b. Windows
+
+**Arquivos:** `service/windows-task.ts` e o teste dele, e o job do Windows no `dist-service.yml`.
+
+**O que faz:**
+- **Tarefa de boot.** Com `autostart: boot`, a tarefa usa `BootTrigger` no lugar do `LogonTrigger`.
+- **`s4u`.** `LogonType=S4U`, sem senha guardada.
+- **`password`.** `LogonType=Password`. A senha do Windows é pedida uma vez e entregue ao Agendador de Tarefas, nunca gravada pelo OTheater.
+- **Administrador.** A tarefa de boot exige administrador **[S]**, então passa pela porta de elevação (UAC).
+- **Leitura.** `taskStartsAtLogon` passa a ler também o `BootTrigger`.
+
+**Aceite:** um teste real na CI: a tarefa S4U com id de teste, disparada por `schtasks /run` sem sessão interativa. O daemon sobe, e o DPAPI do usuário abre (molde: `spikes/no-session/ci/windows.ps1`).
+
+### P2c. macOS
+
+**Arquivos:** `service/launchd.ts` e o teste dele, `service/reference/` e o job do macOS no `dist-service.yml`.
+
+**O que faz:**
+- **`launch_daemon`.** Um plist em `/Library/LaunchDaemons/<id>.plist` com `UserName`, `RunAtLoad` e `KeepAlive`, carregado com `launchctl bootstrap system` pela porta de elevação.
+- **`launch_agent`.** É o LaunchAgent de hoje, que sobe com o login.
+- **Status.** O `status` lê o domínio `system`.
+
+**Aceite:** um teste real no runner macOS, com id de teste: o daemon sobe como LaunchDaemon (molde: `spikes/no-session/ci/macos.sh`).
+
+### P2d. Aviso de login expirando
+
+**Arquivos:** o adaptador do Claude Code (o leitor do stderr do cliente), `notice-events.ts` e os catálogos.
+
+**O que faz:** reconhece o aviso de login expirando que o Claude Code escreve no stderr (visto no P1 [V]) e grava `daemon.notice` `client_login_expiring` com a data. Sem nenhum dado da conta. A chave é `notices.client_login_expiring` (`event` ou `off`) **[proposta]**.
+
+**Aceite:** um teste de unidade com o texto do aviso numa fixture sem dado real. O formato do texto pode mudar a cada versão do cliente, então o reconhecimento é tolerante e, quando não reconhece o texto, não grava nada **[proposta]**.
+
+### P3. Núcleo do cofre sem senha
+
+**Arquivos:** `daemon.ts` (o `unlockVault`), `commands/vault.ts`, `packages/core/src/ports/` (porta nova `ServiceCredentialSource`), a chave `vault.unlock` em `config.ts` e os eventos.
+
+**O que faz:**
+- **Ordem de destrancar.** Com `vault.unlock: service_credential`, o daemon pede a senha do `encrypted-file` à `ServiceCredentialSource` do sistema antes do prompt do terminal:
+  - se ela abre, grava `vault.unlocked` com o mecanismo;
+  - se não existe ou falha, grava `vault_credential_missing` ou `vault_credential_failed` e segue para o prompt, que sem terminal leva ao `vault_locked` de hoje.
+- **Com `prompt`,** nada muda.
+- **`ot vault seal`** (D13):
+  - pede a senha no terminal;
+  - confere a senha abrindo o cofre;
+  - entrega a senha à fonte do sistema para selar.
+  - O `ot vault seal --remove` apaga a credencial.
+- **Adaptadores.** Os três de cada sistema ficam para P3a a P3c. Este passo traz a porta e um adaptador falso para os testes.
+
+**Aceite:** os testes da ordem (credencial que abre, que falta, que falha, e o `prompt`) e do `seal` com o adaptador falso. Nenhuma senha aparece em log, evento ou erro.
+
+### P3a. Credencial no Linux
+
+**Arquivos:** `packages/adapters/service-credential/src/linux.ts` (pacote novo **[proposta]**) e o teste dele.
+
+**O que faz:**
+- **Selar.** `systemd-creds encrypt` grava o blob na pasta de dados com permissão `0600`. Com `user_linger`, a cifra é `--user` **[N: a versão do systemd que aceita `--user`, a medir]**. Com `system`, é a chave do host, com a unit lendo `LoadCredentialEncrypted=`.
+- **Abrir.** O daemon chama `systemd-creds decrypt`, ou lê `$CREDENTIALS_DIRECTORY`.
+
+**Aceite:** um teste real no Ubuntu da CI, que sela, encerra as sessões, sobe o serviço e abre o cofre de teste sem senha.
+
+### P3b. Credencial no Windows
+
+**Arquivos:** `packages/adapters/service-credential/src/windows.ts` e o teste dele.
+
+**O que faz:** o `seal` cifra a senha com o DPAPI do usuário (`ProtectedData`, `CurrentUser`) num blob na pasta de dados. O daemon, na tarefa S4U, decifra o blob. Com `password`, o mecanismo é o mesmo.
+
+**Aceite:** um teste real na CI. O blob é gravado na sessão do runner e aberto na tarefa S4U, o que o P1 mediu [V].
+
+### P3c. Credencial no macOS
+
+**Arquivos:** `packages/adapters/service-credential/src/macos.ts` e o teste dele.
+
+**O que faz:** o `seal` grava a senha no Keychain do sistema (`security add-generic-password` em `/Library/Keychains/System.keychain`, pela porta de elevação), com acesso liberado só ao executável do `ot`. O daemon, no LaunchDaemon com `UserName`, a lê.
+
+**Aceite:** um teste real no runner macOS. **Risco R6:** um usuário sem root pode não conseguir ler o Keychain do sistema **[N]**. Se o P3c provar isso, o passo para e leva ao dono a alternativa **[proposta]**: um blob cifrado com uma chave do Keychain do sistema que só o `root` lê, entregue ao daemon por um auxiliar.
+
+### P4. Gatilhos do SO sem o usuário conectado
+
+**Arquivos:** `scheduler/os-trigger/` (`systemd-timer.ts`, `windows-task-trigger.ts`, `launchd-trigger.ts`, `index.ts`) e os testes.
+
+**O que faz:**
+- **Linux, `user_linger`.** O timer `--user` com `WakeSystem` já roda sem login, porque o gerenciador do usuário sobe no boot **[N, a medir na CI]**.
+- **Linux, `system`.** Um timer de sistema por agenda pediria administrador a cada agenda. Pelo mesmo motivo do D11, o gatilho vira `off`, grava `daemon.notice` `os_trigger_off` e o croner do daemon dispara **[proposta, estende o D11 ao Linux]**.
+- **Windows.** As tarefas `otheater-run-*` usam o mesmo logon do serviço (`s4u` ou `password`), com `WakeToRun`. Se criar uma tarefa S4U pedir administrador **[N]**, vale o mesmo `off` com aviso **[proposta]**.
+- **macOS, `launch_daemon`.** O `off` do D11, com o aviso.
+
+**Aceite:** os testes com runner falso para cada combinação. Na CI do Linux, um timer de teste dispara com as sessões encerradas.
+
+### P5. Instalador
+
+**Arquivos:** `installer/install.sh`, `installer/wix/Product.wxs` e os scripts de teste do MSI, `installer/README.md`, [docs/22](22-INSTALACAO.md) e os workflows `dist-install-sh.yml` e `dist-msi.yml`.
+
+**O que faz:**
+- **`install.sh`.** Ganha a opção `--service logon|boot|off` e a variável `OT_INSTALL_SERVICE=auto|boot|off`, que mantém o `auto` de hoje. Em `boot`, ele:
+  - roda `ot service install` com `autostart: boot`;
+  - pede o administrador pela porta de elevação;
+  - roda `ot vault seal` (D13).
+- **MSI.** A propriedade `SERVICE_MODE=logon|boot` mantém o `LOGON_SERVICE`. A página do serviço ganha a escolha e o campo da senha do cofre, para selar. Em `/qn`, o modo `boot` sem senha instala, avisa e sai com o código do serviço **[proposta]**.
+- **[docs/22](22-INSTALACAO.md).** Ganha a seção do modo sem login.
+
+**Aceite:** os workflows do instalador verdes nos dois modos, com id de teste.
+
+### P6. Aceite da fase
+
+**Arquivos:** um workflow novo `dist-no-session.yml`, a partir do `spike-no-session.yml`, só por `workflow_dispatch` e no fechamento; um caso novo em `packages/daemon/src/chaos/`; um roteiro opcional em `spikes/no-session/`; e a tabela de aceite em `docs/reference/phase10b-acceptance.md`.
+
+**O que faz:**
+- **Subida simulada (D6), nos três runners:**
+  - instala em modo `boot` com o `fake-agent` e um plugin de notificação falso;
+  - sela a credencial;
+  - cria uma agenda na janela;
+  - mata tudo e encerra as sessões;
+  - sobe o serviço pelo caminho de boot (`user@<uid>.service`, `schtasks /run` da tarefa de boot, `launchctl kickstart system/<id>`).
+  - O job falha de verdade se: o cofre não abrir pela credencial (`vault.unlocked`), a tarefa não disparar, a reconciliação não retomar a peça ou a notificação não chegar.
+- **Caso do caos.** O `power-loss` com o ambiente mínimo do P1 (`env -i` e `setsid`), em que a subida acha a credencial e reconcilia.
+- **Roteiro opcional do reinício real**, no Linux do dono ou numa VM, sem download agora (N304), e o roteiro do Windows atualizado com o modo `boot`.
+
+**Aceite:** a tabela critério × teste × run, como a da 9b.
+
 ## Riscos
 
 - **R1. O cliente guarda o login no cofre da sessão** e falha sem login **[hipótese, §5.21]**. Mitigação: o P1 mede antes de qualquer código; se falhar, a 10b propõe ao dono uma saída por cliente (chave de API no cofre do OTheater, ou só os clientes que funcionam).
 - **R2. O `S4U` do Windows não abre a DPAPI do usuário** **[N]**. Mitigação: o P1 mede; a alternativa é o logon com senha guardada pelo Windows, que é escolha do dono.
-- **R3. O Keychain do macOS não abre sem sessão gráfica** **[N]**. Mitigação: o P1 mede na CI; o macOS não tem roteiro manual (D4), então o que a CI não provar fica [N].
+- **R3. O Keychain do macOS não abre sem sessão gráfica.** O P1 mediu: o Keychain do usuário não abre num LaunchDaemon [V]. Mitigação: o Keychain do sistema (D8, P3c) e o R6.
 - **R4. O pedido de administrador sem terminal** (polkit ou `sudo` sem TTY) trava ou falha **[N]**. Mitigação: `service.elevate: print` como saída, e o evento `service.elevation_failed`.
-- **R5. Os termos de uso dos provedores** podem não permitir o uso sem ninguém olhando **[N]**. Mitigação: o P1 cita a fonte e a data de cada um; sem fonte, a questão vai ao dono.
+- **R5. Os termos de uso dos provedores** podem não permitir o uso sem ninguém olhando **[N]**. O P1 (§4 do spike, fontes de 2026-11-29) não achou texto que permita ou proíba [S]. O dono decidiu sem restrição (D12, `service.unattended_subscriptions: allow`). Os modos `require_ack` e `api_only` ficam para quem quiser.
+- **R6. Um usuário sem root pode não ler o Keychain do sistema** no LaunchDaemon com `UserName` **[N]**. Mitigação: o P3c mede, e a alternativa vai ao dono.
+- **R7. O `systemd-creds --user` exige um systemd recente** **[N]**. Mitigação: o P3a mede a versão no runner e, se faltar, usa a chave do host por um auxiliar com a porta de elevação, como [proposta] ao dono.
+- **R8. Criar a tarefa S4U de boot pede administrador** **[S]**, e o MSI silencioso não mostra UAC. Mitigação: o `service.elevate: print` e o código de saída do serviço (P5).
