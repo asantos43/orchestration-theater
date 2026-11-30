@@ -10,7 +10,7 @@ Legenda: **[V]** verificado localmente; **[S]** fonte secundária (documentaçã
 
 ## Resultado em uma linha
 
-Local, Linux: os três clientes responderam sem sessão nos três ambientes **[V]**, e o `encrypted-file` abriu e fechou sem sessão **[V]**; o Secret Service **não** responde sem sessão **[V]**. O que exige um boot real sem login (linger, S4U, LaunchDaemon, DPAPI, Keychain) só a CI mede: **a rodar** (seção 3).
+Local, Linux: os três clientes responderam sem sessão nos três ambientes **[V]**, e o `encrypted-file` abriu e fechou sem sessão **[V]**; o Secret Service **não** responde sem sessão **[V]**. Na CI (seção 3), o daemon e o fake-agent sobem sem login nos três sistemas, com o cofre trancado **[V]**; os candidatos sem senha que funcionaram sem login são o `systemd-creds` (Linux) e o DPAPI na tarefa S4U (Windows) **[V]**; no macOS, o Keychain do usuário não abre num LaunchDaemon **[V]**. Os clientes reais no Windows sem sessão dependem do roteiro do dono **[N]**.
 
 ## Limite da medição local (leia antes das tabelas)
 
@@ -113,6 +113,7 @@ Acesso a todas as fontes em 2026-11-29. Não é parecer jurídico. Termos mudam:
 - O boot real sem login (Linux, Windows, macOS): só a CI mede; localmente `setsid` e `env -i` não o reproduzem.
 - O daemon do repositório com o cofre sem sessão, localmente: o `dist` está antigo e não coube reconstruir (a CI cobriu no runner).
 - O runner da CI é descartável: os resultados da seção 3 valem para ele, não para a máquina do dono.
+- Os clientes reais (Claude Code, Codex, OpenCode) numa tarefa S4U do Windows: o roteiro do dono.
 - Se a assinatura é permitida em serviço sem atendimento, para os três clientes: nenhuma fonte diz.
 - Onde o OpenCode guarda o login: a documentação oficial consultada não diz.
 
@@ -125,6 +126,15 @@ bash spikes/no-session/run-clients.sh          # grava out/clients.jsonl (ignora
 OT_NS_REPO=<checkout construído> bash spikes/no-session/probe-vaults.sh   # grava out/vaults.jsonl
 # CI: gh workflow run spike-no-session.yml (só o orquestrador dispara)
 ```
+
+No Windows do dono (item 4 do P1; só o dono roda, nenhum agente): [`windows-roteiro.ps1`](windows-roteiro.ps1) cria uma tarefa de teste S4U ("executar estando o usuário conectado ou não", sem senha guardada), chama cada cliente com um prompt curto e modelo barato, grava `out\windows-roteiro.txt` (ignorado pelo git) e apaga a tarefa. Não lê credenciais nem faz login.
+
+```powershell
+cd spikes\no-session
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows-roteiro.ps1
+```
+
+Resultado: **[N]** até o dono rodar.
 
 ## Fontes (acesso em 2026-11-29)
 
