@@ -45,7 +45,7 @@ Lido no código em 2026-11-29 [V]:
 | Passo | Título | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento, versão 1) | nada | P1 | feito (este PR) |
-| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | P0 | a 9b inteira | a fazer |
+| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | P0 | a 9b inteira | feito (o roteiro do Windows espera o dono) |
 | P2 | Serviço sem login: `service.autostart: boot`, `service.elevate` (D5), o `linger`, a tarefa do Windows sem sessão e o LaunchDaemon com `UserName` | P1, 9b | P3 | depois da 9b |
 | P3 | O cofre que destranca sem senha (§12, item 17, decidido depois do P1) | P1 | P2 | depois da 9b |
 | P4 | Os gatilhos do SO da 9b rodando sem o usuário conectado | P2, 9b | P5 | depois da 9b |
