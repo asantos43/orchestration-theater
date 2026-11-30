@@ -217,6 +217,20 @@ function describe(tool: ToolDefinition): string {
       'adds "Other" with free text by itself.'
     );
   }
+  if (tool.name === 'schedule') {
+    return (
+      'Propose a schedule that starts a workflow of the library: once, by cron, at an interval or ' +
+      'after a quota reset, in an explicit time zone. The call shows the Producer what would be ' +
+      'saved and the next run, and waits; it saves only if the Producer answers Save. The reply ' +
+      'says whether it was saved.'
+    );
+  }
+  if (tool.name === 'list_schedules') {
+    return 'List the schedules of the agenda, the oldest first, optionally by state or target.';
+  }
+  if (tool.name === 'pause_schedule') {
+    return 'Pause a schedule so it stops firing. The Producer resumes it when they want.';
+  }
   return `OTheater framework tool ${tool.name}.`;
 }
 

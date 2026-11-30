@@ -127,6 +127,78 @@ const bundleDocsSearchOutput = z.strictObject({
 /** The version of a blackboard key to read; omitted means the latest (P7). */
 const blackboardVersion = z.int().min(1).optional();
 
+/**
+ * What the Director says to `schedule` (Phase 9b, P11). [proposta] The shape is flat, one field per
+ * thing a trigger needs, so a model fills it without nesting; the daemon turns it into the spec of
+ * the schedule and checks that the fields of the `kind` are there. The time zone is always explicit.
+ */
+const scheduleInput = z.strictObject({
+  target: z
+    .string()
+    .min(1)
+    .max(256)
+    .describe('The id of the workflow of the library the schedule starts.'),
+  scenario: id.describe(
+    'The scenario the workflow runs in (the scheduler cannot start without it).',
+  ),
+  kind: z
+    .enum(['once', 'cron', 'interval', 'after_reset'])
+    .describe(
+      'When it fires: once at a time, by a cron expression, every interval, or after a quota reset.',
+    ),
+  at: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('kind once: "YYYY-MM-DD HH:mm" in the time zone, or an instant with its own offset.'),
+  cron: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('kind cron: five fields (minute hour day month weekday) or an @nickname.'),
+  every: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('kind interval: the wait between the end of one run and the next ("30m", "1h30m").'),
+  profile: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('kind after_reset: the account (profile) followed.'),
+  window: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('kind after_reset: the window of the account ("5h", "weekly").'),
+  wait: z.string().min(1).optional().describe('kind after_reset: extra wait after the reset.'),
+  timezone: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe('An IANA time zone, for example "America/Sao_Paulo".'),
+  inputs: json.optional().describe('The inputs of the workflow at each run.'),
+  rules: json
+    .optional()
+    .describe(
+      'Other rules: version_range, overlap, missed_mode, missed_window, quota_max_delay, os_trigger.',
+    ),
+  paused: z.boolean().optional().describe('Save it paused: it is kept but does not fire.'),
+});
+/** `saved` is `false` when the Producer declined; `draft` is what was asked and `nextFireAt` its first moment. */
+const scheduleOutput = z.strictObject({
+  saved: z.boolean(),
+  scheduleId: z.string().optional(),
+  draft: json,
+  nextFireAt: z.number().nullable(),
+  nextFireText: z.string().nullable(),
+});
+const listSchedulesInput = z.strictObject({
+  state: z.enum(['active', 'paused', 'completed']).optional(),
+  target: z.string().min(1).max(256).optional(),
+});
+
 /** One option of a question to the Producer (architecture 5.3, `ask_producer`). [proposta] field names. */
 const askOption = z.strictObject({
   label: z.string().min(1).max(80),
@@ -541,9 +613,14 @@ export const OFFICIAL_TOOLS: readonly ToolDefinition[] = [
     z.strictObject({ url: z.string() }),
     { effect: 'external_write', idempotencyKey: 'attempt_step' },
   ),
-  tool('schedule', DIRECTOR, json, z.strictObject({ draftId: id })),
-  tool('list_schedules', DIRECTOR, noInput, z.array(json)),
-  tool('pause_schedule', DIRECTOR, z.strictObject({ scheduleId: id }), accepted),
+  // The agenda (Phase 9b, P11; architecture 5.20). [proposta] `schedule` is ONE call that asks the
+  // Producer and waits (the same way as `ask_producer`): only a "Save" saves, so there is no
+  // `confirm` in the input for a model to pass by itself.
+  // The effect stays `read` like `promote` and `run_task`: `local_write` tools are the shells and
+  // the policy of the role hides them from the Director (`frameworkToolsOf`).
+  tool('schedule', DIRECTOR, scheduleInput, scheduleOutput),
+  tool('list_schedules', DIRECTOR, listSchedulesInput, z.array(json)),
+  tool('pause_schedule', DIRECTOR, z.strictObject({ scheduleId: id }), json),
   tool('list_directives', DIRECTOR, listDirectivesInput, z.array(json)),
   tool('propose_directive', DIRECTOR, proposeDirectiveInput, directiveDraftOutput),
   tool('extend_directive', DIRECTOR, extendDirectiveInput, directiveDraftOutput),

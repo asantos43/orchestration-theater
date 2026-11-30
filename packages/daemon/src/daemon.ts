@@ -201,6 +201,7 @@ import {
 import { OsTriggerService } from './scheduler/os-trigger/reconcile.js';
 import { runCommandOf } from './scheduler/os-trigger/run-command.js';
 import { ScheduleManager } from './scheduler/manage.js';
+import { ScheduleTools } from './scheduler/tools.js';
 import { ScheduleRepository } from './scheduler/schedule-repository.js';
 import { createQuotaGate } from './scheduler/quota-gate.js';
 import { SchedulerService } from './scheduler/service.js';
@@ -631,6 +632,15 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // scenarios exist (`run`); until then a call answers `unavailable`.
     const taskTools = new TaskTools(composition.store);
     if (!handlers.has('promote') && !handlers.has('run_task')) taskTools.register(handlers);
+    // Phase 9b, P11: `schedule`, `list_schedules` and `pause_schedule`. The manager is bound once
+    // the scheduler exists (`run`); `schedule` asks the Producer through the chat prompt queue.
+    const scheduleTools = new ScheduleTools(
+      composition.store,
+      () => (scenarioId, question) => orchestrationHandlers.openApproval(scenarioId, question),
+    );
+    if (!handlers.has('schedule') && !handlers.has('list_schedules')) {
+      scheduleTools.register(handlers);
+    }
     const workDeps: ToolsDeps = {
       store: composition.store,
       config: config.tools,
@@ -873,6 +883,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       supervision,
       askDirector,
       taskTools,
+      scheduleTools,
       gate,
       apiRef,
     });
@@ -934,6 +945,8 @@ interface RunInput {
   readonly askDirector: AskDirectorService;
   /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
   readonly taskTools: TaskTools;
+  /** The handlers of `schedule`, `list_schedules` and `pause_schedule` (P11 of Phase 9b); `run` binds the manager. */
+  readonly scheduleTools: ScheduleTools;
   readonly gate: RecoveryGate;
   /** Where `run` leaves the API server it started, so a failure of the start-up can stop it. */
   readonly apiRef: { server?: ApiServer };
@@ -1762,6 +1775,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           events: store.events,
           logger,
         });
+  if (scheduleManager !== undefined) input.scheduleTools.bind(scheduleManager);
   // The scheduled tasks a quota postponed look again when a profile comes back.
   wakeups.setHook('scheduled_tasks', () => {
     scheduleService?.wake();
