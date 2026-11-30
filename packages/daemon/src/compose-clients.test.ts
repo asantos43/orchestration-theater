@@ -572,7 +572,10 @@ describe('the default catalog readers', () => {
           (l) => (l.fields.warning as { kind?: string } | undefined)?.kind === 'login_expiring',
         );
         expect(logged).toHaveLength(1);
-        const notices = situations.of('daemon.notice');
+        // Other notices of the daemon (the adapters it manages) are not this test's business.
+        const notices = situations
+          .of('daemon.notice')
+          .filter((notice) => (notice as { detail?: string }).detail?.startsWith('login_expiring'));
         expect(notices).toHaveLength(events);
         if (events > 0) {
           expect(notices).toMatchObject([
