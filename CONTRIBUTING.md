@@ -6,7 +6,7 @@ Decisão do dono, de 2026-11-30 (N379). As regras abaixo são **[proposta]** qua
 
 - **Só membros do repositório enviam código** (pull requests, branches, commits). Contribuição livre, de quem não é membro, não é aceita.
 - Para virar membro, fale com o dono do repositório por uma issue (modelo "Pedir um recurso", dizendo o que você quer fazer). O dono decide, e o membro aceita o [termo de membro](docs/legal/TERMO-DE-MEMBRO.md) antes da primeira contribuição.
-- **Por que não há PR externo:** o repositório limita a criação de pull requests a colaboradores, pelo ajuste do próprio GitHub (fonte [S]: GitHub changelog de 2026-02-13, "new repository settings for configuring pull request access"). Quem liga o ajuste é o dono. Um pull request de quem não é membro não pode ser aberto, ou será fechado sem revisão.
+- **Por que não há PR externo:** o repositório limita a criação de pull requests a colaboradores, pelo ajuste do próprio GitHub (fonte [S]: GitHub changelog de 2026-02-13, "new repository settings for configuring pull request access"). O ajuste está ligado desde 2026-11-30 (`pull_request_creation_policy: collaborators_only`, verificado pela API) [V]. Um pull request de quem não é membro não pode ser aberto, ou será fechado sem revisão.
 
 ## Issues
 
@@ -82,7 +82,7 @@ Veja o [CLAUDE.md](CLAUDE.md) e as [ordens do dono](.claude/ordens-do-dono.md): 
 
 ## In English (short)
 
-- **Only repository members contribute code.** Free contributions are not accepted. The repository restricts pull request creation to collaborators with GitHub's own setting (secondary source [S]: GitHub changelog, 2026-02-13, "new repository settings for configuring pull request access"); the owner turns it on.
+- **Only repository members contribute code.** Free contributions are not accepted. The repository restricts pull request creation to collaborators with GitHub's own setting (secondary source [S]: GitHub changelog, 2026-02-13, "new repository settings for configuring pull request access"); it is on since 2026-11-30 (`pull_request_creation_policy: collaborators_only`, checked through the API).
 - **Anyone can open an issue** (bug report or feature request; blank issues are off). **Only members resolve issues.** Never paste secrets, tokens, e-mails or paths with your user name.
 - **DCO on every commit**, the owner's and Claude's included: `git commit -s`, and `git merge --signoff` for merges. The `DCO` workflow runs on every pull request; the name or the e-mail of the `Signed-off-by` line must match the commit author. The official text is above (Developer Certificate of Origin 1.1, https://developercertificate.org/).
 - **Member term** ([docs/legal/TERMO-DE-MEMBRO.md](docs/legal/TERMO-DE-MEMBRO.md), in Portuguese, draft, not legal advice): the member certifies the DCO and grants the project owner a perpetual, irrevocable, sublicensable license over their contributions, including the right to relicense them, without transferring authorship.
