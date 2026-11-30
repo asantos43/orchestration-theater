@@ -11,6 +11,7 @@ import {
   genericChatId,
   projectScenarioId,
   ScenarioService,
+  taskBaseIdOf,
 } from './service.js';
 
 let root: string;
@@ -104,6 +105,25 @@ describe('creating scenarios by type', () => {
   it('refuses a type that is not registered, and one that cannot be created yet', async () => {
     await expect(service().create({ type: 'ghost' })).rejects.toThrow(/no scenario type "ghost"/);
     await expect(service().create({ type: 'task' })).rejects.toThrow(/cannot be created yet/);
+  });
+
+  it('creates the scenario of a task: its folder, its origin, and -2 for a name that is taken (P8)', async () => {
+    const chat = await service().create({ type: 'chat', name: 'Ideas' });
+    const first = await service().createTask({
+      name: 'Weekly report',
+      originScenarioId: chat.scenario.id,
+    });
+    expect(taskBaseIdOf('Weekly report')).toBe('task-weekly-report');
+    expect(first.scenario).toMatchObject({
+      id: 'task-weekly-report',
+      kind: 'task',
+      flowId: 'task.define',
+      originScenarioId: chat.scenario.id,
+    });
+    expect(first.scenario.folder).toBe(join(root, 'scenarios', 'task-weekly-report'));
+    const second = await service().createTask({ name: 'Weekly report' });
+    expect(second.scenario.id).toBe('task-weekly-report-2');
+    await expect(service().createTask({ name: '  ' })).rejects.toBeInstanceOf(InvalidInput);
   });
 
   it('creates every type CREATABLE_SCENARIO_TYPES names, and only those (N329)', async () => {

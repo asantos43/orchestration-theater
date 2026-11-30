@@ -1592,6 +1592,20 @@ O patch fica, com a versão do Ink travada em 8.0.0: se a versão mudar, o patch
 | `workflows.builtin.on_change` | `replace` | `replace` ou `keep` (Fase 11b, P10e; dono, 2026-11-28; nome e modos também): o que o daemon faz na subida quando um workflow `builtin` (o `play` e os prontos) já existe com o mesmo `id@versão` e outro conteúdo: troca pelo novo, mantendo o estado (ativa ou inativa), ou mantém o gravado; sem troca, se uma execução viva nasceu na versão, ou com `keep`, a subida segue e avisa por log e por `daemon.notice`; `user` e `package` nunca são trocados |
 | `workflows.runtime.agent.timeout` | `30m` | duração (Fase 11b, P10f-a; N337; dono, 2026-11-28): o tempo máximo que o passo `agent` de um workflow espera pela resposta do agente, quando o nó não traz `timeout`; vencido, o passo termina com `agent_timeout` e a sessão é mandada parar |
 | `workflows.runtime.agent.on_invalid_output` | `retry_once` | `retry_once` ou `fail` (Fase 11b, P10f-a; N337; dono, 2026-11-28): o que o passo `agent` faz quando a resposta não cumpre o schema `output` do nó (campo ausente ou de outro tipo): pergunta mais uma vez, dizendo o que estava errado, ou falha na hora; nos dois casos sai o evento `workflow.agent.output_invalid`, e a segunda resposta inválida termina o passo com `agent_invalid_output` |
+| `workflows.runtime.code.timeout` | `10m` | duração ou `off` (Fase 9b, P2 [proposta]): o tempo máximo que o passo `code` espera pelo script, quando o nó não traz `timeout`; vencido, a árvore de processos é encerrada e o passo termina com `code_timeout` |
+| `workflows.runtime.code.output_max_bytes` | `1MB` | tamanho (Fase 9b, P2 [proposta]): quanto do stdout e do stderr do script o passo `code` guarda, cada um; o que passa é cortado e a saída diz `truncated` (com campos `output` declarados, um stdout cortado é `code_invalid_output`) |
+| `workflows.runtime.code.on_resume` | `rerun` | `rerun` ou `fail` (Fase 9b, P2 [proposta]): o que o passo `code` faz quando o daemon parou no meio do script e o diário não sabe se ele terminou. `rerun` roda de novo, com a mesma `OT_IDEMPOTENCY_KEY` (o script tem de ser seguro para repetir); `fail` termina o passo com `effect_ambiguous`. Um script que terminou nunca roda de novo |
+| `workflows.runtime.code.unconfined` | `allow` | `allow` ou `refuse` (Fase 9b, P2 [proposta]): o que o passo `code` faz quando o daemon não tem sandbox. `allow` roda o script como as ferramentas locais rodam seus comandos e grava `workflow.code.unconfined`; `refuse` não roda e grava `workflow.code.refused` (motivo `unconfined`). Um sandbox que não consegue envolver o processo recusa a execução nos dois modos |
+| `workflows.runtime.code.interpreters` | `.js`, `.mjs`: `node`; `.sh`: `sh`; `.py`: `python3` | mapa de extensão para programa (e argumentos iniciais) (Fase 9b, P2 [proposta]): com o que o passo `code` roda cada script; outra extensão é recusada (`workflow.code.refused`, motivo `interpreter`), e nenhum script roda pelos bits de modo do arquivo. Um valor substitui o mapa inteiro |
+| `workflows.runtime.model.timeout` | `10m` | duração ou `off` (Fase 9b, P2 [proposta]): o tempo máximo que o passo `model` espera pela resposta do papel, quando o nó não traz `timeout`; vencido, o passo termina com `model_timeout` e a sessão é mandada parar |
+| `workflows.runtime.model.on_invalid_output` | `retry_once` | `retry_once` ou `fail` (Fase 9b, P2 [proposta]): o que o passo `model` faz quando a resposta não cumpre o `output_schema` (JSON Schema): pergunta mais uma vez, dizendo o que estava errado, ou falha na hora com `model_invalid_output`; nos dois casos sai `workflow.model.schema_invalid` (que também sai, com `side: input`, quando a entrada não cumpre o `input_schema`: `model_invalid_input`, sem chamada) |
+| `workflows.runtime.delivery.timeout` | `off` | duração ou `off` (Fase 9b, P2 [proposta]): o prazo do passo `delivery` quando o nó não traz `timeout`; `off` deixa o prazo a cargo de `plugins.call_timeout` |
+| `chat.unanswered.mode` | `wait_then_recommended` | `wait_then_recommended`, `wait` ou `recommended_now` (Fase 9b, P7, N30 e N362; modos e padrão são do plano): o que o daemon faz com uma pergunta ao Produtor (`ask_producer` ou passo `approval` com `on_timeout: recommended`) que ninguém responde, num chat ou projeto; também é chave de `rule` e tem override por cenário; sempre que decide sozinho, grava `decision.unattended` |
+| `chat.unanswered.wait_for` | `30m` | duração (Fase 9b, P7, N30): quanto a pergunta espera pelo Produtor antes de seguir com a recomendada; `0` espera sem prazo, o mesmo que `wait` |
+| `schedule.unattended_decision.mode` | `recommended` | `recommended` ou `pause_notify` (Fase 9b, P7 [proposta]: os nomes dos modos; a seção 5.15 os chama `wait_then_recommended` e `pause_notify`): numa tarefa agendada, `recommended` espera `wait_for` e segue com a recomendada; `pause_notify` não decide, deixa a pergunta aberta e grava `decision.unattended` com `outcome: paused` (a notificação espera o `Notifier` do P6); override por tarefa pelas chaves pontilhadas do cenário |
+| `schedule.unattended_decision.wait_for` | `1h` | duração maior que zero (Fase 9b, P7, N13 e N30: 1 h é o da predefinição `balanced`; a chave solta, sem a predefinição, é [proposta]): quanto a tarefa espera antes de seguir com a recomendada |
+| `schedule.unattended_decision.irreversible` | `safe_option` | `safe_option` ou `pause_notify` (Fase 9b, P7, N30 e N362; o nome da chave e o segundo modo são [proposta]): uma decisão marcada `irreversible` só segue sozinha com a `safe_option` que a pergunta declarou, e pausa se não declarou nenhuma; com `pause_notify`, ela sempre pausa |
+| `workflows.runtime.approval.on_timeout` | `stop` | `stop`, `reject` ou `recommended` (Fase 11b, P2; o modo `recommended` é da Fase 9b, P7 [proposta]): com `recommended`, o passo `approval` segue a regra de `chat.unanswered` ou de `schedule.unattended_decision` (a recomendada do nó, `recommended`, padrão `deny`; ou a `safe_option` se o nó é `irreversible`) |
 | `workflows.codehost.pr_branch_max_attempts` | `3` | inteiro de 1 a 20 (Fase 11b, P10f-b; dono, 2026-11-28; nome e padrão também): quantas correções o passo `push_play` com `target: pr_branch` empurra para o mesmo PR (contadas pelos eventos `workflow.push.completed`); depois disso recusa com `attempts_exhausted` |
 | `workflows.codehost.held_summary` | `stat` | `stat` ou `none` (Fase 11b, P10f-b; dono, 2026-11-28; nome e padrão também): se o resumo de uma entrega parada antes do push (`delivery: hold`) leva o diff stat; `none` leva só o resumo da peça e a contagem de arquivos |
 | `workflows.simulate.mode` | `dry` | `dry` ou `fake_agent` (Fase 11b, P10f-c; dono, 2026-11-28): o que `ot flow simulate` faz. `dry` só segue as arestas sobre saídas fabricadas; `fake_agent` roda a definição pelo `WorkflowRuntime` de verdade num store descartável (SQLite numa pasta temporária, apagada ao fim), com o agente falso como Executor, um code host e um issue tracker falsos e um relógio virtual; o que sairia do processo (comentário, push, PR, chamada de plugin) é só anotado. O corpo da chamada e `--mode` valem mais que a chave |
@@ -2574,7 +2588,7 @@ A v1 tem **três tipos**: projeto, tarefa e chat. As variações não viram tipo
 |---|---|---|---|
 | Para quê | Desenvolver software (ou outro perfil) num repositório | Um workflow de vários passos que gera um artefato final, uma vez ou recorrente | Prototipar e perguntar |
 | Pasta | Repositório git | `scenarios/<id>/`, com a definição versionada e uma subpasta por execução | `scenarios/<id>/` |
-| Fluxo | Peça teatral (5.4) | `task.define` (peça curta que desenha e ensaia a definição) e `task.run` (motor de passos) | `chat` (Diretor + consultor) |
+| Fluxo | Peça teatral (5.4) | `task.define` (peça curta que desenha e ensaia a definição) e `task.run` (workflow do motor da Fase 11b) | `chat` (Diretor + consultor) |
 | Entrega | PR, changelog, release | Artefato final entregue por plugin (e-mail, Telegram...) ou na pasta | Resposta e artefatos no chat |
 | Recorrência | Peça agendada (5.15) | Gatilhos | — |
 
@@ -2717,9 +2731,9 @@ Pedir pelo chat uma mudança na tarefa abre uma nova peça `task.define` sobre a
 
 Segue o "ferramenta primeiro, modelo por último" (P3, P8): o que dá para fazer com código é passo `code`. O papel e o Executor entram só onde há julgamento.
 
-**Execução.** Desde 2026-11-29 (N356), o `task.run` é um workflow do motor da Fase 11b, com os tipos de passo acima e os gatilhos `schedule.*`, e não um motor próprio ([docs/30](../30-PLANO-DA-FASE-9B.md)). O fluxo `task.run` é um **motor de passos**:
-- ele roda os passos da versão ativa em ordem topológica, com paralelismo limitado pela admissão (5.9);
-- cada execução tem pasta própria (`scenarios/<id>/runs/<n>/`), com entradas, saídas intermediárias e o artefato final. Por padrão, as 30 últimas ficam inteiras; das mais antigas ficam o artefato final e o registro no store (chave `tasks.runs`, em "Padrões e configuração");
+**Execução.** Desde 2026-11-29 (N356), o `task.run` é um workflow do motor da Fase 11b, com os tipos de passo acima e os gatilhos `schedule.*`, e não um motor próprio ([docs/30](../30-PLANO-DA-FASE-9B.md)). Cada versão da definição guarda o workflow da tarefa, e `task.run` o inicia no motor, com o id de execução `run-<tarefa>-<n>` (implementado na Fase 9b, P8; o id e o arquivo `run.json` são [proposta]):
+- o motor roda os passos da versão ativa em ordem topológica, com paralelismo limitado pela admissão (5.9);
+- cada execução tem pasta própria (`scenarios/<id>/runs/<n>/`), com entradas, saídas intermediárias e o artefato final; o passo `code` a recebe em `OT_RUN_DIR`. Por padrão, as 30 últimas ficam inteiras; das mais antigas ficam o artefato final e o registro (`run.json`), conforme a chave `tasks.runs` (`keep_full`, `older`), em "Padrões e configuração". As versões da definição seguem `tasks.definition_versions` (`all` ou `last_n`), e o ensaio de `task.define` segue `tasks.rehearsal` (`advisory`, `required`, `off`);
 - cada passo de código é um efeito colateral com chave de idempotência, e a retomada (5.16) continua do último passo concluído;
 - o **Diretor não acompanha a execução.** Ele só é chamado quando um passo falha depois das tentativas ou quando surge uma decisão. Nesse caso, há um ponto de julgamento com schema:
   - corrigir a definição, o que abre `task.define`;
@@ -2807,23 +2821,26 @@ scenarios:
   director_idle_after: 15m       # duração; 0 = nunca adormece
   attachment_max_size: 50MB      # anexo copiado; caminho referenciado não conta
 tasks:
-  runs:                          # quantas execuções ficam com a pasta inteira
-    keep: last                   # last | days | last_or_days | all
-    last: 30
-    days: 90                     # usado por "days" e "last_or_days"
+  runs:                          # [proposta] Fase 9b, P8 (substitui o desenho keep/last/days)
+    keep_full: 30                # quantas execuções ficam com a pasta inteira
+    older: artifact_and_record   # artifact_and_record | record_only | delete
+    settle_poll: 2s              # de quanto em quanto o daemon olha uma execução aberta
   definition_versions:
-    keep: all                    # all | last | days
-    last: 10
-    days: 365
+    mode: all                    # all | last_n
+    keep: 10                     # usado por last_n
+  rehearsal: advisory            # advisory | required | off
 ```
 
-- **Execuções além do limite.** A pasta é podada: ficam o artefato final e o registro em `task_runs`, e saem as entradas e as saídas intermediárias. `last_or_days` mantém o que satisfizer qualquer um dos dois critérios **[proposta]**.
-- **Versões da definição.** Uma versão que ainda tem execução guardada, ou que é a ativa, nunca é apagada, qualquer que seja o valor da chave **[proposta]**.
+- **Execuções além do limite** (Fase 9b, P8; decidido em 2026-11-29 pelo código, [proposta]). A pasta é podada conforme `older`: `artifact_and_record` deixa o artefato final e o `run.json` e tira as entradas e as saídas intermediárias; `record_only` deixa só o `run.json`; `delete` apaga a pasta. Uma execução ainda aberta nunca é podada. Cada poda gera o evento `task.run.pruned`.
+- **Versões da definição.** Com `last_n`, ficam as `keep` mais novas. A versão ativa (a mais nova) e uma versão em que uma execução aberta nasceu nunca são apagadas, qualquer que seja o valor da chave **[proposta]**. Cada poda gera `task.definition.pruned`.
+- **Ensaio** (`tasks.rehearsal`, [proposta]). `advisory`: o ensaio roda antes de o rascunho ser mostrado e o resultado vai junto, mesmo falho; `required`: um ensaio que não termina `done` recusa o rascunho (`rehearsal_failed`); `off`: sem ensaio.
+- **Arquivos no lugar das tabelas** (P8, [proposta]). A definição (`definition/versions/<versão>.json`) e o registro de cada execução (`runs/<n>/run.json`) ficam na pasta da tarefa, e não nas tabelas `task_definitions` e `task_runs`; o store guarda o cenário, as decisões (rascunhos) e as peças. Mover para tabelas fica [N].
 
 #### Eventos
 
 - `scenario.*`: criação, importação (com as convenções detectadas), promoção, anexo recebido, Diretor adormecido ou acordado.
 - `task.*`: versão da definição criada, ensaio, aprovação, execução iniciada, passo concluído ou falho, artefato final, entrega.
+  - Fase 9b, P8: `task.definition.saved`, `task.definition.pruned`, `task.rehearsal.finished`, `task.draft.proposed`, `task.draft.cancelled`, `task.promotion.confirmed`, `task.run.started`, `task.run.finished`, `task.run.refused`, `task.run.artifact_missing` e `task.run.pruned`.
 
 ### 5.21 Durabilidade e recuperação
 
@@ -3725,7 +3742,7 @@ Depende das Fases 5 (sondas de cota e seleção) e 6 (API). Pode andar em parale
 - Aba Agenda na TUI.
 - Notificações: chat, sistema operacional, plugin.
 - Testes com relógio simulado sobre o `fake-agent`.
-- Tarefas (5.20): definição versionada, fluxo `task.define` com os papéis e o ensaio, motor de passos `task.run` (tipos `code`, `model`, `agent`, `approval`, `delivery`), pasta por execução, gatilhos da v1, `run_task`, promoção de chat para tarefa ou projeto. A entrega por plugin depende da Fase 9.
+- Tarefas (5.20): definição versionada, fluxo `task.define` com os papéis e o ensaio, `task.run` como workflow do motor da Fase 11b (N356; tipos `code`, `model`, `agent`, `approval`, `delivery`), pasta por execução, gatilhos da v1, `run_task`, promoção de chat para tarefa ou projeto. A entrega por plugin depende da Fase 9.
 
 **Critério de aceite:**
 - tarefa diária dispara no horário com a tela bloqueada (Windows com Modern Standby incluído) e abre o PR;

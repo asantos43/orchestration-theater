@@ -18,6 +18,7 @@ import {
   type Vcs,
 } from '@otheater/core';
 import { buildDaemonEvent, type FolderInitChoice } from '@otheater/protocol';
+import { taskIdOf } from '@otheater/workflows';
 import type { ConventionsMode } from '../config.js';
 import { createSoftwareProject, type CreatedProject } from '../project/create.js';
 import { detectConventions } from '../project/detect.js';
@@ -113,6 +114,11 @@ export function projectScenarioId(repo: string): string {
   return `chat-${slugOf(basename(path), 'repo')}-${digest}`;
 }
 
+/** The id a task named like this gets, when no other task has the name (a taken one gets `-2`...). */
+export function taskBaseIdOf(name: string): string {
+  return taskIdOf(slugOf(name.trim(), 'task'));
+}
+
 /** The id of a generic chat: stable per name, so the same name reopens the same chat. */
 export function genericChatId(name: string): string {
   return `talk-${slugOf(name, 'chat')}`;
@@ -133,7 +139,9 @@ export const CREATABLE_SCENARIO_TYPES: readonly string[] = ['project', 'chat'];
  *   git repository with one empty commit, because the consultations of the Director run in a
  *   worktree of it; flow `chat`. Its id comes from the name, so a name is one chat.
  * - `task` (and any type added to the registry): known to the registry but with no way to be
- *   created yet; the request is refused with that said.
+ *   created through `create` yet; the request is refused with that said. A task is born from
+ *   `createTask` (Phase 9b, P8): the promotion of a chat, or `task.define`. [proposta] It is not
+ *   in `CREATABLE_SCENARIO_TYPES`, so no interface offers it before the tasks have their screens.
  * Creating twice returns the scenario that exists.
  */
 export class ScenarioService {
@@ -347,6 +355,49 @@ export class ScenarioService {
         : { configOverride: { ...input.configOverride } }),
     });
     await this.#announce(scenario, type);
+    return { scenario, created: true };
+  }
+
+  /**
+   * [proposta] (Phase 9b, P8; architecture 5.20) Creates the scenario of a task: its folder is
+   * `<data>/scenarios/<id>`, a plain folder that a git repository tracks when the Vcs can make one,
+   * and its flow is the first of the type (`task.define`). The id is `task-<slug of the name>`; a
+   * name that is taken gets `-2`, `-3`... so a promotion never lands on another task. The origin
+   * (the chat it was promoted from) goes in `originScenarioId`.
+   */
+  async createTask(input: {
+    readonly name: string;
+    readonly originScenarioId?: string;
+    readonly configOverride?: JsonObject;
+  }): Promise<CreatedScenario> {
+    const { store, vcs, scenariosDir, registries } = this.#options;
+    const type = registries.scenarioTypes.get('task');
+    if (type === undefined) throw new InvalidInput('The registry has no scenario type "task"');
+    const name = input.name.trim();
+    if (name === '') throw new InvalidInput('A task needs a name');
+    const base = taskBaseIdOf(name);
+    let id = base;
+    for (let n = 2; (await store.scenarios.get(id)) !== undefined; n += 1) {
+      if (n > 99) throw new InvalidInput(`Too many tasks are named like "${name}"`);
+      id = `${base}-${String(n)}`;
+    }
+    const folder = join(scenariosDir, id);
+    await mkdir(folder, { recursive: true });
+    const branch = supportsInit(vcs) ? (await vcs.init(folder, { branch: 'main' })).branch : null;
+    const scenario = await store.scenarios.create({
+      id,
+      kind: 'task',
+      flowId: type.defaultFlow,
+      name,
+      folder,
+      profile: null,
+      baseBranch: branch,
+      ...(input.originScenarioId === undefined ? {} : { originScenarioId: input.originScenarioId }),
+      ...(input.configOverride === undefined
+        ? {}
+        : { configOverride: { ...input.configOverride } }),
+    });
+    await this.#announce(scenario, type.id);
     return { scenario, created: true };
   }
 

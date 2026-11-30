@@ -25,6 +25,11 @@ export interface CommandSpec {
   readonly timeoutMs: number;
   readonly outputMaxBytes: number;
   readonly truncate: TruncateMode;
+  /**
+   * Ends the process tree when it aborts (a cancelled run, a stopping daemon). Optional: the tools
+   * have no signal of their own; the `code` step of a workflow does (Phase 9b, P2).
+   */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface CommandResult {
@@ -104,11 +109,18 @@ export async function runCommand(
     () => undefined,
   );
 
+  const onAbort = (): void => {
+    void proc.killTree().catch(() => undefined);
+  };
+  if (spec.signal?.aborted === true) onAbort();
+  else spec.signal?.addEventListener('abort', onAbort, { once: true });
+
   let exit;
   try {
     exit = await proc.exited;
   } finally {
     timer.abort();
+    spec.signal?.removeEventListener('abort', onAbort);
   }
 
   const drain = new AbortController();

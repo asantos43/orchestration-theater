@@ -74,7 +74,9 @@ export function executorAgentPrompt(request: AgentRunRequest): string {
     `#ot-workflow-agent: ${request.node}`,
     request.prompt,
     '',
-    'Deliver the answer by calling the `submit` tool once, with `result` set to that JSON object. Do not change any file.',
+    request.mode === 'model'
+      ? 'Deliver the answer by calling the `submit` tool once, with `result` set to that JSON object. Call no other tool: read no file, run no command and change nothing.'
+      : 'Deliver the answer by calling the `submit` tool once, with `result` set to that JSON object. Do not change any file.',
   ].join('\n');
 }
 

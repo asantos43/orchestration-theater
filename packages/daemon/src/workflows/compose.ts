@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { join } from 'node:path';
 import {
   knownRoleIds,
   NotFound,
@@ -7,12 +8,14 @@ import {
   type CodeHost,
   type EventLog,
   type IssueTracker,
+  type Notifier,
   type RoleRegistry,
   type Store,
 } from '@otheater/core';
-import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
+import { isTaskId, PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
@@ -60,7 +63,13 @@ import { createPluginToolCaller } from './plugin-tool-caller.js';
 import { workflowRuntimeSettings } from './runtime-config.js';
 import { WorkflowRuntime } from './runtime.js';
 import { workflowSecuritySettings } from './security-config.js';
-import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from './steps/index.js';
+import {
+  CODE_HOST_STEP_RUNNERS,
+  GENERIC_STEP_RUNNERS,
+  createCodeStep,
+  createModelStep,
+  type CodeStepDeps,
+} from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
 import {
   createBundleAuthorSteps,
@@ -124,6 +133,8 @@ export interface ComposeWorkflowsInput {
   readonly plugins: ActivePluginReader;
   /** Opens the question of an `approval` to the Producer. */
   readonly ask: AskApproval;
+  /** What an `approval` with `on_timeout: recommended` does when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   readonly codeHost: CodeHost;
   readonly issueTracker: IssueTracker;
   /** What `pr_opened`, `ci_failed` and `authors: collaborators` read; absent when the host is not GitHub. */
@@ -135,6 +146,11 @@ export interface ComposeWorkflowsInput {
    * (`scenario.system_message`, kind `workflow_budget`); this is for whoever wants more.
    */
   readonly onBudgetExhausted?: ((warning: BudgetWarning) => void) | undefined;
+  /**
+   * The `Notifier` port (Phase 9b, P3): the runtime tells the Producer through it that a limit of a
+   * definition stopped a run (P5, event `limits.exceeded`). Absent: only the event is written.
+   */
+  readonly notifier?: Notifier | undefined;
   /** Where the library records `workflow.library.changed` (P10e); absent: it records nothing. */
   readonly situations?: SituationSink | undefined;
   /**
@@ -181,6 +197,31 @@ export interface ComposeWorkflowsInput {
    * Absent: the installer has no `scenarios` section.
    */
   readonly scenarioCatalog?: ScenarioCatalog | undefined;
+  /**
+   * What the `code` step runs a script with (Phase 9b, P2): the launcher, the sandbox of the local
+   * tools and their environment. Absent: the step refuses with `no_launcher`.
+   */
+  readonly code?:
+    | {
+        readonly launcher: CodeStepDeps['launcher'];
+        readonly confine?: CodeStepDeps['confine'];
+        readonly env: CodeStepDeps['env'];
+      }
+    | undefined;
+  /**
+   * The tasks on the engine (Phase 9b, P8): a task is a workflow whose id is the id of the task, and
+   * whose definitions are the files of its folder, not the library. Absent: no task runs.
+   */
+  readonly tasks?:
+    | {
+        /** The workflow of a saved version of a task; none when the task or the version is not there. */
+        readonly workflow: (taskId: string, version: string) => Promise<unknown>;
+        /** The folder of a task. */
+        readonly folder: (taskId: string) => string;
+        /** The folder of a run of a task (where its artifact goes); none for a run of another workflow. */
+        readonly runFolder: (scenarioId: string, runId: string) => string | undefined;
+      }
+    | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -281,7 +322,9 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   const agents = createLateAgentRunPort();
   const appliedChange = createLateAppliedChange();
   const pluginEffects = new PluginEffectRegistry();
-  registerWorkflowEffects(pluginEffects, store);
+  registerWorkflowEffects(pluginEffects, store, {
+    codeOnResume: () => workflowRuntimeSettings(input.config()).codeOnResume,
+  });
   // [proposta] The finder of comments (P10b): it settles a `comment` a crash cut off by the marker
   // of its key, when the issue tracker can list comments (the GitHub one can). Without one, the
   // comment stays `effect_ambiguous` rather than risk a second one.
@@ -301,6 +344,18 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       createRunPlayStep(plays.port),
       createPushPlayStep(deliveries.deliveries),
       createAgentStep(agents.port),
+      createModelStep(agents.port),
+      createCodeStep({
+        launcher: input.code?.launcher,
+        confine: input.code?.confine,
+        env: input.code?.env ?? (() => ({})),
+        taskFolder: repoOf,
+        workflowFolder: (workflowId) =>
+          input.tasks !== undefined && isTaskId(workflowId)
+            ? input.tasks.folder(workflowId)
+            : join(input.dataDir, 'workflows', workflowId),
+        runFolder: input.tasks?.runFolder,
+      }),
       createDeliverStep(appliedChange.port),
       ...createBundleAuthorSteps({
         settings: input.bundleAuthor ?? (() => DEFAULT_BUNDLE_AUTHOR_SETTINGS),
@@ -312,6 +367,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
+    unattended: input.unattended,
     pluginEffects,
     codeHost: {
       codeHost: input.codeHost,
@@ -324,7 +380,13 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       findComment,
     },
     source: {
-      resolve: async ({ id, version }) => (await library.resolve(id, version))?.definition,
+      // The library first; the id of a task is not one a bundle or the Producer names (`task-`), so
+      // a task finds its own saved version here and an old run resumes in the version it began in.
+      resolve: async ({ id, version }) => {
+        const found = (await library.resolve(id, version))?.definition;
+        if (found !== undefined || input.tasks === undefined || !isTaskId(id)) return found;
+        return await input.tasks.workflow(id, version);
+      },
     },
     // The same rule of approval the library applies when it saves a definition.
     validate: {
@@ -333,6 +395,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       },
     },
     runningOnChange: () => input.config().running_on_change,
+    notifier: input.notifier,
     logger,
   });
   runtimeRef.current = runtime;
