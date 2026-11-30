@@ -36,6 +36,7 @@ export * from './store-kit/index.js';
 export * from './blackboard-keys.js';
 export * from './state-summary.js';
 export * from './ports/secret-vault.js';
+export * from './ports/service-credential-source.js';
 export * from './disposable.js';
 export * from './normalized-update.js';
 export * from './terminal-output.js';

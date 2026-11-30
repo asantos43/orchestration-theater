@@ -352,6 +352,16 @@ export const STORE_ADAPTER_IDS = ['sqlite'] as const;
  * vault_fallback` say so). The default stays `keyring`.
  */
 export const VAULT_ADAPTER_IDS = ['keyring', 'encrypted-file', 'auto'] as const;
+
+/**
+ * `vault.unlock` (Phase 10b, P3; docs/31, D8; architecture 5.21, item 17 of section 12): where the
+ * daemon gets the master password of the `encrypted-file` vault. `service_credential` (default)
+ * asks first the credential the system keeps for the service (`systemd-creds`, DPAPI of the user,
+ * Keychain of the system; sealed by `ot vault seal`) and, when there is none or it does not open
+ * the vault, goes on to the prompt of the terminal; `prompt` never asks the system.
+ */
+export const VAULT_UNLOCK_MODES = ['service_credential', 'prompt'] as const;
+export type VaultUnlockMode = (typeof VAULT_UNLOCK_MODES)[number];
 export const CLOCK_ADAPTER_IDS = ['system'] as const;
 export const PROMPT_ADAPTER_IDS = ['files'] as const;
 /**
@@ -2262,8 +2272,14 @@ export const DaemonConfigSchema = z
       .prefault({}),
     /** `SqliteStoreConfigSchema` without `path` (the path is `<data>/store.sqlite`). */
     store: AdapterSection.prefault({}),
-    /** Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt). */
-    vault: AdapterSection.prefault({}),
+    /**
+     * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
+     * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
+     * {@link VAULT_UNLOCK_MODES}. The composition takes `unlock` out before the adapter reads the rest.
+     */
+    vault: z
+      .looseObject({ unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential') })
+      .prefault({}),
     /**
      * Config of the chosen prompt source (files: `directory`, a folder with one `<role>.md` per role;
      * without it the versioned `prompts/` folder of the repository is used). [proposta]

@@ -81,8 +81,8 @@
     "missingAdaptersAction": "Missing action for \"ot adapters\". Use status or install.",
     "unknownAdaptersAction": "Unknown action \"{{action}}\" for \"ot adapters\". Use status or install.",
     "unknownAdaptersClient": "Unknown client \"{{client}}\" for \"ot adapters\". Use claude-code or codex.",
-    "missingVaultAction": "Missing action for \"ot vault\". Use status or use.",
-    "unknownVaultAction": "Unknown action \"{{action}}\" for \"ot vault\". Use status or use.",
+    "missingVaultAction": "Missing action for \"ot vault\". Use status, use or seal.",
+    "unknownVaultAction": "Unknown action \"{{action}}\" for \"ot vault\". Use status, use or seal.",
     "missingVaultMode": "Missing vault for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "unknownVaultMode": "Unknown vault \"{{mode}}\" for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "profileUnknownClient": "\"ot profile add\": unknown client \"{{client}}\"; the clients are {{known}}.",
@@ -780,7 +780,16 @@
     "writeFailed": "Could not write {{path}}: {{reason}}",
     "unchanged": "The vault of the secrets is already {{mode}}; nothing changed.",
     "changed": "The vault of the secrets is now {{mode}} (it was {{before}}), in {{path}}. Secrets saved before stay in the vault they were saved in.",
-    "restartHint": "A running daemon uses the new vault when it restarts."
+    "restartHint": "A running daemon uses the new vault when it restarts.",
+    "sealNoSource": "This system has no way to keep the vault password sealed for the service, so there is nothing to seal. The daemon asks for the password on the terminal.",
+    "sealNotLockable": "The vault in use is not the encrypted file, so it has no master password to seal. Choose it first: ot vault use encrypted-file.",
+    "sealDaemonRunning": "The vault is an encrypted file that belongs to one process, and the daemon is running: stop it, then seal the password.",
+    "sealNoPassword": "No master password was given: nothing was sealed.",
+    "sealWrongPassword": "Wrong master password (attempt {{attempt}} of {{max}}); nothing was sealed.",
+    "sealFailed": "Could not change the password sealed with {{mechanism}}: {{reason}}",
+    "sealed": "The master password is sealed with {{mechanism}}: the daemon opens the vault with it, with no one to type it.",
+    "sealRemoved": "The password sealed with {{mechanism}} was removed: the daemon asks for the password on the terminal again.",
+    "sealNothingToRemove": "No password was sealed with {{mechanism}}; nothing changed."
   },
   "version": {
     "withEdition": "{{name}} (OTheater {{version}})"
@@ -1069,14 +1078,20 @@
           "use": {
             "summary": "Choose the vault",
             "args": "<keyring|encrypted-file|auto>"
+          },
+          "seal": {
+            "summary": "Seal the master password for the service (encrypted-file vault)"
           }
         },
         "options": {
           "json": {
             "summary": "status: print JSON instead of text"
+          },
+          "remove": {
+            "summary": "seal: forget the sealed password instead of sealing one"
           }
         },
-        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret."
+        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret. seal asks the master password, checks it by opening the vault (the daemon must be stopped) and hands it to the system, so the daemon opens the vault with no one to type it (config key vault.unlock). Exit code 3: this system has no way to keep the password sealed."
       },
       "directives": {
         "summary": "Orders, global or of a scenario",

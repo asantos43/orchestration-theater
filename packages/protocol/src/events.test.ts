@@ -276,6 +276,7 @@ describe('daemon event registry', () => {
       'schedule.os_trigger_failed',
       'service.elevation_requested',
       'service.elevation_failed',
+      'vault.unlocked',
       'schedule.fired',
       'schedule.skipped',
       'schedule.deferred',
