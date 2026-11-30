@@ -161,6 +161,9 @@ describe('the sources of the .msi', () => {
     // And it checks that an unknown value of PREFETCH_ADAPTERS is refused, with nothing installed.
     expect(testScript).toContain("'PREFETCH_ADAPTERS=gemini'");
     expect(testScript).toMatch(/\$code -eq 1603/);
+    // msiexec never reboots the runner by itself (a file in use ends with 3010, and the test says so).
+    expect(testScript).toContain("@('/qn', '/norestart', '/l*v'");
+    expect(testScript).toMatch(/-in 3010, 1641/);
   });
 
   it('never touches the data folder', () => {
