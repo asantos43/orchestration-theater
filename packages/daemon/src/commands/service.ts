@@ -14,8 +14,10 @@ import { dataPaths, type DataPaths } from '../paths.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
+  SERVICE_EXIT,
   ServiceError,
   type ServiceCommand,
+  type ServiceScope,
   type ServiceManager,
   type ServiceSpec,
 } from '../service/types.js';
@@ -23,6 +25,20 @@ import type { Env } from '../paths.js';
 
 export const SERVICE_ACTIONS = ['install', 'uninstall', 'status', 'start', 'stop'] as const;
 export type ServiceAction = (typeof SERVICE_ACTIONS)[number];
+
+/**
+ * Where the service lives (Phase 10b, P2): `system` only in `boot` mode, on Linux with
+ * `service.linux_scope: system` and on macOS with `service.macos_scope: launch_daemon`; everywhere
+ * else, and in every other mode, `user`. [proposta]
+ */
+function scopeOf(config: DaemonConfig, platform: NodeJS.Platform): ServiceScope {
+  if (config.service.autostart !== 'boot') return 'user';
+  if (platform === 'linux') return config.service.linux_scope === 'system' ? 'system' : 'user';
+  if (platform === 'darwin') {
+    return config.service.macos_scope === 'launch_daemon' ? 'system' : 'user';
+  }
+  return 'user';
+}
 
 export function isServiceAction(name: string): name is ServiceAction {
   return (SERVICE_ACTIONS as readonly string[]).includes(name);
@@ -131,12 +147,26 @@ export async function runServiceCommand(
           return EXIT_FAILED;
         }
         const config = await loadConfig(dataPaths(context.dataDir).config);
+        // Phase 10b, P2 (docs/31): the key and the exit code are here; the backends bring `boot`
+        // in P2a (Linux), P2b (Windows) and P2c (macOS), and each removes this refusal for its
+        // system. [proposta] Nothing is written before the refusal.
+        // TODO(docs/31, D12, N373): the read point of `service.unattended_subscriptions` is the
+        // install in `boot` mode (`require_ack` asks for and records the acknowledgement) and the
+        // choice of the profile in the daemon with no session (`api_only` skips the subscription
+        // profiles and writes `daemon.notice`). Both come with the steps above; with `allow`, the
+        // default, nothing changes.
+        if (config.service.autostart === 'boot') {
+          context.err(t('service.bootUnavailable'));
+          return SERVICE_EXIT.boot_unavailable;
+        }
         const spec: ServiceSpec = {
           id: service.id,
           command: daemonCommandOf(deps.self, context.dataDir),
           dataDir: context.dataDir,
           restart: config.service.restart,
           autostart: config.service.autostart,
+          scope: scopeOf(config, deps.platform),
+          logon: deps.platform === 'win32' ? config.service.windows_logon : undefined,
           console: config.service.console,
           userId: userIdOf(deps.platform, deps.env),
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,

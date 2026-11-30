@@ -227,8 +227,28 @@ export type PresetMatchMode = (typeof PRESET_MATCH_MODES)[number];
 
 /** [proposta] What the logon service does when the daemon exits (`service.restart`, Phase 10, P3). */
 export const SERVICE_RESTART_MODES = ['on_failure', 'always', 'never'] as const;
-/** [proposta] When the logon service starts (`service.autostart`, Phase 10, P3). */
-export const SERVICE_AUTOSTART_MODES = ['logon', 'manual'] as const;
+/**
+ * [proposta] When the service starts (`service.autostart`, Phase 10, P3; `boot` added in Phase 10b,
+ * P2: the service starts when the machine starts, with nobody logged in; architecture 5.21).
+ */
+export const SERVICE_AUTOSTART_MODES = ['logon', 'boot', 'manual'] as const;
+/**
+ * `service.elevate` (Phase 10b, P2; docs/31, D5): what `ot service install` does when a step needs
+ * the administrator. `run` asks for it (polkit, `sudo`, UAC); `print` only prints the command.
+ */
+export const SERVICE_ELEVATE_MODES = ['run', 'print'] as const;
+/** `service.windows_logon` (Phase 10b, P2; N369): how the boot task of Windows logs the user on. */
+export const SERVICE_WINDOWS_LOGON_MODES = ['s4u', 'password'] as const;
+/** `service.linux_scope` (Phase 10b, P2; N370): where the boot service lives on Linux. */
+export const SERVICE_LINUX_SCOPE_MODES = ['user_linger', 'system'] as const;
+/** `service.macos_scope` (Phase 10b, P2; N370): where the boot service lives on macOS. */
+export const SERVICE_MACOS_SCOPE_MODES = ['launch_daemon', 'launch_agent'] as const;
+/**
+ * `service.unattended_subscriptions` (Phase 10b, P2; N373): whether a daemon with nobody logged in
+ * may run subscription profiles. `allow` (the owner's default), `require_ack` (the install in
+ * `boot` mode asks for an acknowledgement), `api_only` (only `api` profiles run without a session).
+ */
+export const SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES = ['allow', 'require_ack', 'api_only'] as const;
 /** [proposta] Whether the Windows task shows a console window (`service.console`, Phase 10, P3). */
 export const SERVICE_CONSOLE_MODES = ['hidden', 'visible'] as const;
 /** [proposta] What `ot tui` does when no daemon is running (`tui.start_daemon`, Phase 10, P3). */
@@ -4258,12 +4278,40 @@ export const DaemonConfigSchema = z
      * - `console`: only on Windows. `hidden` (default) runs the daemon without a console window;
      *   `visible` runs it directly, so the window shows (and the daemon stops if it is closed).
      * It is read by `ot service install`: a change applies at the next install.
+     *
+     * The service without a login (Phase 10b, P2; docs/31; architecture 5.21). [proposta] the keys:
+     * - `autostart: boot` starts the service when the machine starts, with nobody logged in. The
+     *   backends of each system arrive in the steps P2a to P2c: until then `ot service install`
+     *   refuses `boot`.
+     * - `elevate`: `run` (default, the owner's choice, D5) asks for the administrator when the
+     *   install needs it (`pkexec` or `sudo`, UAC, `sudo` or the dialog of `osascript`); `print`
+     *   only prints the command to run and ends with its own exit code.
+     * - `elevate_timeout`: how long the request for the administrator waits for the answer of the
+     *   person (default `2m`). Past it the request fails (`service.elevation_failed`).
+     * - `windows_logon` (N369): `s4u` (default) logs the task on without a stored password;
+     *   `password` asks for the Windows password once and hands it to the Task Scheduler.
+     * - `linux_scope` (N370): `user_linger` (default) keeps the `systemd --user` unit and turns
+     *   `linger` on; `system` writes a unit in `/etc/systemd/system` with `User=`.
+     * - `macos_scope` (N370): `launch_daemon` (default) writes a LaunchDaemon with `UserName`;
+     *   `launch_agent` keeps the LaunchAgent, which comes up with the login. [proposta] The scope
+     *   changes nothing while `autostart` is not `boot`: the service is the user's own then.
+     * - `unattended_subscriptions` (N373): see {@link SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES}.
+     *   [proposta] Read at the install in `boot` mode (the acknowledgement of `require_ack`) and by
+     *   the daemon that came up with no session (the profile filter of `api_only`); with `allow`
+     *   (default) nothing changes. Only the key is here: the behavior of the two other modes is the
+     *   follow-up of docs/31 (D12).
      */
     service: z
       .strictObject({
         restart: z.enum(SERVICE_RESTART_MODES).default('on_failure'),
         autostart: z.enum(SERVICE_AUTOSTART_MODES).default('logon'),
         console: z.enum(SERVICE_CONSOLE_MODES).default('hidden'),
+        elevate: z.enum(SERVICE_ELEVATE_MODES).default('run'),
+        elevate_timeout: DurationSchema.prefault('2m'),
+        windows_logon: z.enum(SERVICE_WINDOWS_LOGON_MODES).default('s4u'),
+        linux_scope: z.enum(SERVICE_LINUX_SCOPE_MODES).default('user_linger'),
+        macos_scope: z.enum(SERVICE_MACOS_SCOPE_MODES).default('launch_daemon'),
+        unattended_subscriptions: z.enum(SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES).default('allow'),
       })
       .prefault({}),
     /**

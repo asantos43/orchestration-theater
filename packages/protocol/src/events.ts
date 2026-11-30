@@ -287,6 +287,10 @@ import {
   ScheduleOsTriggerSetPayloadSchema,
 } from './os-trigger-events.js';
 import {
+  ServiceElevationFailedPayloadSchema,
+  ServiceElevationRequestedPayloadSchema,
+} from './service-events.js';
+import {
   ScheduleCreatedPayloadSchema,
   ScheduleDeferredPayloadSchema,
   ScheduleDeletedPayloadSchema,
@@ -1674,6 +1678,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'schedule.os_trigger_failed',
     schemaVersion: 1,
     payload: ScheduleOsTriggerFailedPayloadSchema,
+  }),
+  // The request for the administrator of `ot service install` (plan of Phase 10b, P2).
+  defineEventType({
+    type: 'service.elevation_requested',
+    schemaVersion: 1,
+    payload: ServiceElevationRequestedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.elevation_failed',
+    schemaVersion: 1,
+    payload: ServiceElevationFailedPayloadSchema,
   }),
   // The scheduler: what came of each moment of a schedule (plan of Phase 9b, P6).
   defineEventType({
