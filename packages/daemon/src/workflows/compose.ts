@@ -8,12 +8,14 @@ import {
   type CodeHost,
   type EventLog,
   type IssueTracker,
+  type Notifier,
   type RoleRegistry,
   type Store,
 } from '@otheater/core';
 import { isTaskId, PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
@@ -131,6 +133,8 @@ export interface ComposeWorkflowsInput {
   readonly plugins: ActivePluginReader;
   /** Opens the question of an `approval` to the Producer. */
   readonly ask: AskApproval;
+  /** What an `approval` with `on_timeout: recommended` does when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   readonly codeHost: CodeHost;
   readonly issueTracker: IssueTracker;
   /** What `pr_opened`, `ci_failed` and `authors: collaborators` read; absent when the host is not GitHub. */
@@ -142,6 +146,11 @@ export interface ComposeWorkflowsInput {
    * (`scenario.system_message`, kind `workflow_budget`); this is for whoever wants more.
    */
   readonly onBudgetExhausted?: ((warning: BudgetWarning) => void) | undefined;
+  /**
+   * The `Notifier` port (Phase 9b, P3): the runtime tells the Producer through it that a limit of a
+   * definition stopped a run (P5, event `limits.exceeded`). Absent: only the event is written.
+   */
+  readonly notifier?: Notifier | undefined;
   /** Where the library records `workflow.library.changed` (P10e); absent: it records nothing. */
   readonly situations?: SituationSink | undefined;
   /**
@@ -358,6 +367,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
+    unattended: input.unattended,
     pluginEffects,
     codeHost: {
       codeHost: input.codeHost,
@@ -385,6 +395,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       },
     },
     runningOnChange: () => input.config().running_on_change,
+    notifier: input.notifier,
     logger,
   });
   runtimeRef.current = runtime;

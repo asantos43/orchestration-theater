@@ -189,6 +189,7 @@ import { faultPlanPath, resolveFaultPlan } from './chaos/faults.js';
 import type { DiskGuard } from './disk/index.js';
 import { reconcileBeforeResume, type RecoveryReport } from './recovery/reconcile.js';
 import { ScenarioCatalog, scenarioCatalogFile } from './scenarios/catalog.js';
+import { createUnattended } from './unattended/service.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { simulateWithFakeAgent } from './workflows/simulate-run.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
@@ -1102,6 +1103,24 @@ async function run(input: RunInput): Promise<DaemonHandle> {
 
   await directives.start();
 
+  // Phase 9b, P7: what to do with a question nobody answers, for `ask_producer` and the `approval`
+  // step. The keys are read at each question, so a reload of the configuration reaches it.
+  const unattended = createUnattended({
+    store,
+    clock,
+    logger,
+    settings: () => ({
+      chat: config.chat.unanswered,
+      schedule: config.schedule.unattended_decision,
+    }),
+    rule: async (scenarioId) =>
+      directives.rule<{ mode: string; wait_for?: string } | undefined>(
+        'chat.unanswered',
+        undefined,
+        scenarioId,
+      ),
+  });
+
   // Phase 11b, P10a: the workflow engine (library, bindings, runtime and triggers). Nothing runs
   // until the recovery ends: the runtime resumes its runs and the triggers start further down.
   // Late-bound: the reloader that assembles the layers again exists further down (P11 of Phase 11c).
@@ -1135,6 +1154,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           plugins: options.plugins ?? plugins,
           ask: (scenarioId, question) =>
             input.orchestrationHandlers.openApproval(scenarioId, question),
+          unattended,
           codeHost: composition.codeHost,
           issueTracker: composition.issueTracker,
           pullRequests: composition.triggerPorts.pullRequests,
@@ -1369,6 +1389,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       prompts,
       paths,
       handlers: input.orchestrationHandlers,
+      unattended,
       scenarioHandlers: input.scenarioHandlers,
       supervision: input.supervision,
       askDirector: input.askDirector,

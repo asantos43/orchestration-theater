@@ -677,6 +677,20 @@
     "startFailed_timeout": "The daemon did not publish its API in {{detail}}. The interface opens without it; \"ot daemon\" shows why in a terminal.",
     "serviceFallback": "The service could not start the daemon ({{detail}}); a daemon of your own was started instead."
   },
+  "run": {
+    "startFailed_no_command": "Could not start the daemon: the entry of \"ot\" is unknown ({{detail}}).",
+    "startFailed_spawn_failed": "Could not start the daemon: {{detail}}.",
+    "startFailed_timeout": "The daemon did not publish its API in {{detail}}. \"ot daemon\" shows why in a terminal.",
+    "noApi": "A daemon is running on this data folder, but its API is off or api.json is stale. Check \"ot daemon\" and try again.",
+    "noToken": "The api-token file does not exist or cannot be read, so the daemon cannot be asked to fire.",
+    "unreachable": "Could not reach the API of the daemon at {{url}}.",
+    "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
+    "failed": "The daemon could not fire (HTTP {{status}}).",
+    "noRoute": "This daemon has no route to fire schedules (the scheduler is not in this build).",
+    "noRouteOrTask": "The daemon does not know that task, or has no route to fire schedules.",
+    "nothingDue": "Nothing was due.",
+    "fired": "Schedules fired: {{n}}."
+  },
   "uninstall": {
     "refused_root": "Refusing to delete {{dir}}: it is the root of a drive.",
     "refused_home": "Refusing to delete {{dir}}: it is, or holds, your home folder.",
@@ -804,6 +818,11 @@
         "summary": "Open the terminal interface",
         "description": "Open the terminal interface. It starts the daemon when none is running (tui.start_daemon).",
         "usage": "ot tui"
+      },
+      "run": {
+        "usage": "ot run [<task>]",
+        "summary": "Fire what is due (what the wake-up trigger of the system runs)",
+        "description": "Wake the daemon (start it when it is not running) and ask it to fire the schedules that are due. With a task (a schedule id such as SCH3), fire only that one. It is what the wake-up trigger of the operating system runs (schedule.os_trigger)."
       },
       "chat": {
         "summary": "Talk to the Director of a repository",

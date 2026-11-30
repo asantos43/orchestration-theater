@@ -106,6 +106,7 @@ import {
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
+import { ChatUnansweredConfigSchema, UnattendedDecisionConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
 import {
   COLLAB_ASK_DIRECTOR_MODES,
@@ -203,6 +204,7 @@ import {
   SelectionConfigSchema,
 } from './role-executors-config.js';
 import { FlowsConfigSchema, ScenarioConfigSchema, scenarioFlowProblem } from './flows-config.js';
+import { SCHEDULE_LIMIT_COMBINE_MODES } from './workflows/limits.js';
 import { RolesConfigSchema } from './role-policy-config.js';
 import {
   APP_TERMINAL_MODES,
@@ -231,6 +233,15 @@ export const SERVICE_CONSOLE_MODES = ['hidden', 'visible'] as const;
 /** [proposta] What `ot tui` does when no daemon is running (`tui.start_daemon`, Phase 10, P3). */
 export const TUI_START_DAEMON_MODES = ['service', 'child', 'off'] as const;
 export type TuiStartDaemonMode = (typeof TUI_START_DAEMON_MODES)[number];
+
+/**
+ * How the wake-up trigger of the operating system is kept (`schedule.os_trigger`, Phase 9b, P9,
+ * N358): `next_due` one trigger, moved to the next moment of any schedule; `per_task` one trigger
+ * for each active schedule; `off` none (the daemon is the only one that fires, so a computer that
+ * sleeps or a daemon that is down misses the moment).
+ */
+export const SCHEDULE_OS_TRIGGER_MODES = ['next_due', 'per_task', 'off'] as const;
+export type ScheduleOsTriggerMode = (typeof SCHEDULE_OS_TRIGGER_MODES)[number];
 
 /** How long a number of time units lasts, for `30m`, `2h`... */
 const UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
@@ -3111,6 +3122,11 @@ export const DaemonConfigSchema = z
     chat: z
       .strictObject({
         history: z.int().min(1).default(200),
+        /**
+         * The rule of a question nobody answers (architecture 5.3, N30; Phase 9b, P7, N362): see
+         * `unattended/config.ts`. A directive can change it per scenario (`chat.unanswered`).
+         */
+        unanswered: ChatUnansweredConfigSchema,
         /** [proposta] Who counts as watching a play: see {@link CHAT_PRESENCE_MODES}. */
         presence: z.enum(CHAT_PRESENCE_MODES).default('connected'),
         /** [proposta] How long after its last poll an `ot chat` still counts as present (`presence: connected`). */
@@ -4275,17 +4291,33 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
-     * The schedule (Phase 9b, docs/30). Today only the part of P4 (D6/N361) is here; the scheduler
-     * (P6) adds its keys to this section.
+     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361), P5, P7 and P9 are here; the
+     * scheduler (P6) adds its keys to this section.
      * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
      *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
      * - `keep_awake_startup_check` ([proposta], default `500ms`; `0` does not wait): how long the
      *   daemon watches the system command after it starts, to tell a refusal from a hold.
      * - `keep_awake_release_grace` ([proposta], default `5s`): the wait between the polite signal and
      *   the forced kill when the hold is given back.
+     * - `unattended_decision` ([proposta], P7, architecture 5.15, N13 and N30): what a scheduled task
+     *   does with a question nobody answers; see `unattended/config.ts`.
+     * - `os_trigger` ([proposta], P9, N358): `next_due` (default) keeps one trigger in the operating
+     *   system (a timer of `systemd --user`, a task of the Task Scheduler, a LaunchAgent) that runs
+     *   `ot run` at the next moment of any schedule, and writes it again when that moment changes;
+     *   `per_task` keeps one for each active schedule; `off` keeps none and removes the ones left.
+     *   A schedule may say its own mode in `rules.os_trigger`.
+     * - `budget` (Phase 9b, P5, [proposta] all of it): the limits of the runs of the workflow engine.
+     *   `budget.max_duration` and `budget.usd` are the ceiling of a SCHEDULED run whose definition
+     *   has no `limits` of that kind; absent, the preset (`balanced`) gives 1 h and US$ 5
+     *   (`resolveScheduleCeiling`, `workflows/limits.ts`). `budget.combine` (default `min`): how the
+     *   `limits` of the definition and this ceiling become the limits of the run, see
+     *   {@link SCHEDULE_LIMIT_COMBINE_MODES}. The scheduler (P6) reads them; the engine only holds a
+     *   run to the limits it is given.
      */
     schedule: z
       .strictObject({
+        unattended_decision: UnattendedDecisionConfigSchema,
+        os_trigger: z.enum(SCHEDULE_OS_TRIGGER_MODES).default('next_due'),
         keep_awake: z.enum(KEEP_AWAKE_MODES).default(DEFAULT_KEEP_AWAKE_MODE),
         keep_awake_startup_check: z
           .union([z.literal(0), DurationSchema])
@@ -4299,6 +4331,13 @@ export const DaemonConfigSchema = z
             message: 'schedule.keep_awake_release_grace must be 1m or less',
           },
         ).prefault(DEFAULT_KEEP_AWAKE_RELEASE_GRACE),
+        budget: z
+          .strictObject({
+            max_duration: DurationSchema.optional(),
+            usd: z.number().positive().optional(),
+            combine: z.enum(SCHEDULE_LIMIT_COMBINE_MODES).default('min'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**

@@ -152,8 +152,22 @@ export const GENERIC_STEP_TYPES: readonly StepTypeSpec[] = [
     params: z.strictObject({
       prompt: z.string().min(1).optional(),
       timeout: Duration.optional(),
-      /** [proposta] `stop`: the run ends as cancelled; `reject`: the output is not approved. */
-      on_timeout: z.enum(['stop', 'reject']).optional(),
+      /**
+       * [proposta] `stop`: the run ends as cancelled; `reject`: the output is not approved;
+       * `recommended` (Phase 9b, P7): the run goes on with the recommended option, under the rule
+       * for a question nobody answers (`chat.unanswered`, or `schedule.unattended_decision` in a
+       * task). Without a `timeout` it waits as long as that rule says.
+       */
+      on_timeout: z.enum(['stop', 'reject', 'recommended']).optional(),
+      /** [proposta] (P7) The recommended option; `deny` when the node says none. */
+      recommended: z.enum(['allow', 'deny']).optional(),
+      /**
+       * [proposta] (P7) The approval cannot be undone. When nobody answers, the engine goes on only
+       * with `safe_option`, and pauses (the question stays open) when the node names none.
+       */
+      irreversible: z.boolean().optional(),
+      /** [proposta] (P7) The option that is safe when nobody answers an irreversible approval. */
+      safe_option: z.enum(['allow', 'deny']).optional(),
     }),
     output: { object: { approved: 'boolean' } },
     role: null,

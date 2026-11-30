@@ -14,6 +14,7 @@ import {
   SANDBOX_MCP_BRIDGE_MODES,
   resolveMcpBridge,
   SANDBOX_MODES,
+  SCHEDULE_OS_TRIGGER_MODES,
   CLIENT_IDS,
   LIMIT_PRESETS,
   loadConfig,
@@ -1531,6 +1532,7 @@ describe('chat', () => {
         review: 'Review the work done so far and tell me what is missing: ',
       },
       shell_command: { mode: 'on', timeout: 300_000, context: 'auto', max_running: 4 },
+      unanswered: { mode: 'wait_then_recommended', wait_for: 1_800_000 },
     });
   });
 
@@ -2412,6 +2414,13 @@ describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
       keep_awake: 'while_running',
       keep_awake_startup_check: 500,
       keep_awake_release_grace: 5000,
+      os_trigger: 'next_due',
+      unattended_decision: {
+        mode: 'recommended',
+        wait_for: 3_600_000,
+        irreversible: 'safe_option',
+      },
+      budget: { combine: 'min' },
     });
   });
 
@@ -2643,5 +2652,20 @@ describe('bundle_author (Phase 11c, P15)', () => {
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }
+  });
+});
+
+describe('schedule.os_trigger (Phase 9b, P9)', () => {
+  it('is next_due by default and takes the three modes', () => {
+    expect(parseConfig('').schedule.os_trigger).toBe('next_due');
+    expect(SCHEDULE_OS_TRIGGER_MODES).toEqual(['next_due', 'per_task', 'off']);
+    for (const mode of SCHEDULE_OS_TRIGGER_MODES) {
+      expect(parseConfig(`schedule:\n  os_trigger: ${mode}\n`).schedule.os_trigger).toBe(mode);
+    }
+  });
+
+  it('rejects another mode and a key that does not exist, naming the key', () => {
+    expect(() => parseConfig('schedule:\n  os_trigger: always\n')).toThrow(/schedule\.os_trigger/);
+    expect(() => parseConfig('schedule:\n  os_trigger_mode: off\n')).toThrow(/schedule/);
   });
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Clock, JsonObject, JsonValue, Store } from '@otheater/core';
 import type { AskApproval } from '../../browser/approval.js';
+import type { UnattendedPort } from '../../unattended/service.js';
 import type { PluginEffectRegistry } from '../../workspace/plugin-effects.js';
 import type { EffectOrigin } from '../../workspace/effects.js';
 import type { WorkflowRuntimeSettings } from '../runtime-config.js';
@@ -22,6 +23,8 @@ export interface StepDeps {
   readonly tools?: ToolCaller | undefined;
   /** Opens a question in the prompt queue of the Producer (`approval`; the `ask_producer` queue). */
   readonly ask?: AskApproval | undefined;
+  /** What `approval` does with `on_timeout: recommended` when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   /** The verifiers of the effects the plugins declared; `call_tool` uses the one of its tool when there is one. */
   readonly pluginEffects?: PluginEffectRegistry | undefined;
   /** The ports and the settings of the code host steps (P8); absent, they fail with `code_host_unavailable`. */
@@ -74,8 +77,18 @@ export interface StepContext {
 }
 
 export type StepResult =
-  /** The step ended; `output` is what the conditions of the edges that leave the node read. */
-  | { readonly kind: 'done'; readonly output: JsonObject; readonly effect?: EffectOrigin }
+  /**
+   * The step ended; `output` is what the conditions of the edges that leave the node read.
+   * `costUsd` (Phase 9b, P5, [proposta]) is what the visit cost in US dollars, for a step that
+   * knows it: the runtime adds it up and holds the run to `limits.budget_usd`. A step that does
+   * not report a cost counts as zero.
+   */
+  | {
+      readonly kind: 'done';
+      readonly output: JsonObject;
+      readonly effect?: EffectOrigin;
+      readonly costUsd?: number;
+    }
   /** The step could not do its work; the run goes to `failed`. */
   | { readonly kind: 'failed'; readonly reason: string; readonly detail?: string }
   /** The step stopped because the run was cancelled, or by its own `stop` mode. */
@@ -95,7 +108,8 @@ export interface StepRunner {
   /**
    * Called by the runtime, once, when the RUN is cancelled (not when the daemon only stops) while
    * a visit of this step type was in flight or about to start: the step cleans up what it started
-   * outside the run (`run_play` cancels the play it opened). It may be called after `run` ended as
+   * outside the run (`run_play` cancels the play it opened). [proposta] Phase 9b, P5: it is also
+   * called when a limit of the definition (`limits.max_duration`) cuts the visit short. It may be called after `run` ended as
    * cancelled, or instead of it (a run cancelled after a restart). It must be safe to repeat, and
    * a failure of its own is its to record (an event); what it throws is only logged. [proposta]
    * The `params` it gets are the raw ones of the node, with no interpolation.
