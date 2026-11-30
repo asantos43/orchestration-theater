@@ -132,6 +132,7 @@ import {
   DeliveryUndoFailedPayloadSchema,
   DeliveryUndonePayloadSchema,
 } from './applied-change-events.js';
+import { LimitsExceededPayloadSchema } from './limits-events.js';
 import {
   NotificationFailedPayloadSchema,
   NotificationSentPayloadSchema,
@@ -1308,6 +1309,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WorkflowDeliveryFinishedPayloadSchema,
   }),
+  // The limits of a definition (Phase 9b, P5): a run that reached one is stopped.
+  defineEventType({
+    type: 'limits.exceeded',
+    schemaVersion: 1,
+    payload: LimitsExceededPayloadSchema,
+  }),
   defineEventType({
     type: 'workflow.notified',
     schemaVersion: 1,
@@ -1781,6 +1788,7 @@ export type WorkflowCodeUnconfinedPayload = DaemonEventPayloads['workflow.code.u
 export type WorkflowModelSchemaInvalidPayload =
   DaemonEventPayloads['workflow.model.schema_invalid'];
 export type WorkflowDeliveryFinishedPayload = DaemonEventPayloads['workflow.delivery.finished'];
+export type LimitsExceededPayload = DaemonEventPayloads['limits.exceeded'];
 export type WorkflowMigrationRefusedPayload = DaemonEventPayloads['workflow.migration_refused'];
 export type WorkflowSnapshotRejectedPayload = DaemonEventPayloads['workflow.snapshot_rejected'];
 export type WorkflowBindingChangedPayload = DaemonEventPayloads['workflow.binding.changed'];

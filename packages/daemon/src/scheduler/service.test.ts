@@ -339,6 +339,32 @@ describe('SchedulerService: a missed moment', () => {
     expect(t.runtime.start).toHaveBeenCalledTimes(2);
   });
 
+  it('starts the run with the ceiling of the preset, and the definition limits when they are smaller (P5)', async () => {
+    const t = setup('schedule:\n  preset: conservative\n');
+    await t.hourly();
+    await t.clock.advance(HOUR + 30_000);
+    expect(await t.service.tick()).toBe(1);
+    expect(t.started[0]?.limits).toEqual({
+      budget_usd: { ceiling: 2, source: 'schedule' },
+      max_duration: { ceiling: 1_800_000, source: 'schedule' },
+    });
+
+    const u = setup('schedule:\n  budget:\n    usd: 8\n');
+    u.library.resolve.mockImplementation(() =>
+      Promise.resolve({
+        definition: { id: 'nightly', limits: { budget_usd: 3, max_steps: 40 } },
+      } as never),
+    );
+    await u.hourly();
+    await u.clock.advance(HOUR + 30_000);
+    expect(await u.service.tick()).toBe(1);
+    expect(u.started[0]?.limits).toEqual({
+      budget_usd: { ceiling: 3, source: 'definition' },
+      max_duration: { ceiling: 3_600_000, source: 'schedule' },
+      max_steps: { ceiling: 40, source: 'definition' },
+    });
+  });
+
   it('a moment within the grace is on time, not missed', async () => {
     const t = setup();
     await t.hourly();

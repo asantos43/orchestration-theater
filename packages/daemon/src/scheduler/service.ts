@@ -15,6 +15,7 @@ import type { KeepAwakeManager } from '../keep-awake/index.js';
 import type { Logger } from '../logger.js';
 import { situationText, writeSituation, type SituationCorrelation } from '../situations.js';
 import type { WorkflowLibrary } from '../workflows/library.js';
+import { combineLimits, definitionLimits, resolveScheduleCeiling } from '../workflows/limits.js';
 import type { WorkflowRuntime } from '../workflows/runtime.js';
 import { computeNextFire } from './next-fire.js';
 import { resolveSchedulePolicy, type SchedulePolicy } from './policy.js';
@@ -779,13 +780,23 @@ export class SchedulerService {
           });
     const lease = await this.#deps.keepAwake?.acquire(`schedule ${schedule.id}`);
     if (lease !== undefined) this.#leases.set(workflowRun, lease);
-    // [N] The limits of the schedule (P5, `workflows/limits.ts`) are not passed here: that module is
-    // not on this branch's base.
+    // The limits of the run (P5): the ones of the definition combined with `schedule.budget.*`, whose
+    // gaps the preset fills (`combineLimits` by `schedule.budget.combine`).
+    const settings = this.#deps.settings();
+    const limits = combineLimits(
+      definitionLimits(limitsOfDefinition(definition)),
+      resolveScheduleCeiling(
+        { maxDurationMs: settings.budget.max_duration, usd: settings.budget.usd },
+        settings.preset,
+      ),
+      settings.budget.combine,
+    );
     try {
       const started = await this.#deps.runtime.start({
         runId: workflowRun,
         scenarioId: rules.scenario,
         definition,
+        limits,
         ...(rules.inputs === undefined ? {} : { inputs: rules.inputs }),
       });
       if (!started.ok) {
@@ -966,4 +977,13 @@ function originOf(reason: string | null): ScheduleFireOrigin {
   if (reason?.startsWith(QUEUE_PREFIX) === true) return 'queue';
   if (reason?.startsWith(CATCH_UP_PREFIX) === true) return 'missed';
   return 'time';
+}
+
+/** The `limits` block of a definition as written (it is validated later, by the runtime). */
+function limitsOfDefinition(definition: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (typeof definition !== 'object' || definition === null) return undefined;
+  const limits = (definition as { readonly limits?: unknown }).limits;
+  return typeof limits === 'object' && limits !== null
+    ? (limits as Readonly<Record<string, unknown>>)
+    : undefined;
 }

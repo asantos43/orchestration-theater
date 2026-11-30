@@ -2391,6 +2391,7 @@ describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
         wait_for: 3_600_000,
         irreversible: 'safe_option',
       },
+      budget: { combine: 'min' },
     });
   });
 
