@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 /**
  * The modes of `workflows.runtime.approval.on_timeout` (plan of Phase 11b, P2). [proposta] The
- * same two the `approval` step takes in its own `on_timeout`: `stop` ends the run as cancelled,
- * `reject` gives `approved: false` and lets the edges decide.
+ * same ones the `approval` step takes in its own `on_timeout`: `stop` ends the run as cancelled,
+ * `reject` gives `approved: false` and lets the edges decide, and `recommended` (Phase 9b, P7,
+ * N362) goes on with the recommended option of the question once the time is up, under the rule
+ * `chat.unanswered` or `schedule.unattended_decision` (an irreversible approval goes on only with
+ * its safe option, and pauses with none).
  */
-export const WORKFLOW_APPROVAL_ON_TIMEOUT = ['stop', 'reject'] as const;
+export const WORKFLOW_APPROVAL_ON_TIMEOUT = ['stop', 'reject', 'recommended'] as const;
 export type WorkflowApprovalOnTimeout = (typeof WORKFLOW_APPROVAL_ON_TIMEOUT)[number];
 
 /**

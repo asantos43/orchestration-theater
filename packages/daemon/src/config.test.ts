@@ -1528,6 +1528,7 @@ describe('chat', () => {
         review: 'Review the work done so far and tell me what is missing: ',
       },
       shell_command: { mode: 'on', timeout: 300_000, context: 'auto', max_running: 4 },
+      unanswered: { mode: 'wait_then_recommended', wait_for: 1_800_000 },
     });
   });
 
@@ -2375,6 +2376,11 @@ describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
       keep_awake: 'while_running',
       keep_awake_startup_check: 500,
       keep_awake_release_grace: 5000,
+      unattended_decision: {
+        mode: 'recommended',
+        wait_for: 3_600_000,
+        irreversible: 'safe_option',
+      },
     });
   });
 

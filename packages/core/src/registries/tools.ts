@@ -147,6 +147,14 @@ export const askProducerQuestion = z
     recommended: z.string().min(1).max(80).optional(),
     multi_select: z.boolean().default(false),
     open: z.boolean().default(false),
+    /**
+     * [proposta] (Phase 9b, P7) The decision cannot be undone (a merge in the base branch, a higher
+     * spending cap). When nobody answers, the daemon goes on only with `safe_option`; with none
+     * declared, it pauses.
+     */
+    irreversible: z.boolean().default(false),
+    /** [proposta] (Phase 9b, P7) The label of the option that is safe when nobody answers. */
+    safe_option: z.string().min(1).max(80).optional(),
   })
   .superRefine((q, ctx) => {
     const labels = (q.options ?? []).map((o) => o.label);
@@ -158,6 +166,20 @@ export const askProducerQuestion = z
         code: 'custom',
         path: ['recommended'],
         message: 'recommended must be the label of one of the options',
+      });
+    }
+    if (q.safe_option !== undefined && !labels.includes(q.safe_option)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['safe_option'],
+        message: 'safe_option must be the label of one of the options',
+      });
+    }
+    if (q.safe_option !== undefined && !q.irreversible) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['safe_option'],
+        message: 'safe_option is only for a question marked irreversible',
       });
     }
     if (q.multi_select && q.options === undefined) {

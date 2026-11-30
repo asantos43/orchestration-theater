@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Clock, JsonObject, JsonValue, Store } from '@otheater/core';
 import type { AskApproval } from '../../browser/approval.js';
+import type { UnattendedPort } from '../../unattended/service.js';
 import type { PluginEffectRegistry } from '../../workspace/plugin-effects.js';
 import type { EffectOrigin } from '../../workspace/effects.js';
 import type { WorkflowRuntimeSettings } from '../runtime-config.js';
@@ -22,6 +23,8 @@ export interface StepDeps {
   readonly tools?: ToolCaller | undefined;
   /** Opens a question in the prompt queue of the Producer (`approval`; the `ask_producer` queue). */
   readonly ask?: AskApproval | undefined;
+  /** What `approval` does with `on_timeout: recommended` when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   /** The verifiers of the effects the plugins declared; `call_tool` uses the one of its tool when there is one. */
   readonly pluginEffects?: PluginEffectRegistry | undefined;
   /** The ports and the settings of the code host steps (P8); absent, they fail with `code_host_unavailable`. */

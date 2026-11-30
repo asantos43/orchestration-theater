@@ -106,6 +106,7 @@ import {
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
+import { ChatUnansweredConfigSchema, UnattendedDecisionConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
 import {
   COLLAB_ASK_DIRECTOR_MODES,
@@ -3084,6 +3085,11 @@ export const DaemonConfigSchema = z
     chat: z
       .strictObject({
         history: z.int().min(1).default(200),
+        /**
+         * The rule of a question nobody answers (architecture 5.3, N30; Phase 9b, P7, N362): see
+         * `unattended/config.ts`. A directive can change it per scenario (`chat.unanswered`).
+         */
+        unanswered: ChatUnansweredConfigSchema,
         /** [proposta] Who counts as watching a play: see {@link CHAT_PRESENCE_MODES}. */
         presence: z.enum(CHAT_PRESENCE_MODES).default('connected'),
         /** [proposta] How long after its last poll an `ot chat` still counts as present (`presence: connected`). */
@@ -4222,17 +4228,20 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
-     * The schedule (Phase 9b, docs/30). Today only the part of P4 (D6/N361) is here; the scheduler
-     * (P6) adds its keys to this section.
+     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361) and P7 are here; the
+     * scheduler (P6) adds its keys to this section.
      * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
      *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
      * - `keep_awake_startup_check` ([proposta], default `500ms`; `0` does not wait): how long the
      *   daemon watches the system command after it starts, to tell a refusal from a hold.
      * - `keep_awake_release_grace` ([proposta], default `5s`): the wait between the polite signal and
      *   the forced kill when the hold is given back.
+     * - `unattended_decision` ([proposta], P7, architecture 5.15, N13 and N30): what a scheduled task
+     *   does with a question nobody answers; see `unattended/config.ts`.
      */
     schedule: z
       .strictObject({
+        unattended_decision: UnattendedDecisionConfigSchema,
         keep_awake: z.enum(KEEP_AWAKE_MODES).default(DEFAULT_KEEP_AWAKE_MODE),
         keep_awake_startup_check: z
           .union([z.literal(0), DurationSchema])
