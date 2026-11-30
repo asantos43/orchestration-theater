@@ -208,6 +208,7 @@ import { createQuotaGate } from './scheduler/quota-gate.js';
 import { SchedulerService } from './scheduler/service.js';
 import type { OtLauncher } from './profiles/shims.js';
 import { resolveServiceCommand } from './service/self-command.js';
+import { noteMissingSession, type SessionProbe } from './service/session-detect.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { simulateWithFakeAgent } from './workflows/simulate-run.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
@@ -318,6 +319,13 @@ export interface StartDaemonOptions {
    */
   readonly osTrigger?: OsTrigger | undefined;
   readonly otLauncher?: OtLauncher | undefined;
+  /**
+   * Whether somebody is logged on (Phase 10b, P2; docs/31): asked once at start, and a daemon with
+   * no login session writes `daemon.notice` of kind `no_session`. Without it the daemon never
+   * asks: tests and embedders get none, and only `ot daemon` of the CLI hands in the real one.
+   * [proposta]
+   */
+  readonly sessionProbe?: SessionProbe | undefined;
 }
 
 export interface UpdatesOptions {
@@ -1048,6 +1056,9 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       },
     }),
   );
+  // Phase 10b, P2: a daemon started with nobody logged on (at boot) says so once; the notice joins
+  // the queue and is written with the others, after `daemon.started`.
+  await noteMissingSession(options.sessionProbe, logger, composition.situations);
   // P24 (N146): what compose and the vault noticed before this point is written now, after
   // `daemon.started`, and what comes later is written as it happens.
   composition.situations.open();

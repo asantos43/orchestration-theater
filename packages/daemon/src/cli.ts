@@ -71,7 +71,7 @@ import { isScheduleAction, runScheduleCommand, type ScheduleOptions } from './co
 import { isVaultAction, isVaultMode, runVaultCommand } from './commands/vault.js';
 import { createOsTrigger } from './scheduler/os-trigger/index.js';
 import { execRunner } from './service/command-runner.js';
-import { createServiceManager } from './service/index.js';
+import { createServiceManager, realSessionProbe, type SessionProbe } from './service/index.js';
 import { resolveServiceCommand } from './service/self-command.js';
 import { recoverAtStart } from './updates/apply/recover.js';
 import { EDITION_FILE_AUTO } from './edition-keys.js';
@@ -134,6 +134,11 @@ export interface CliDeps {
    * the real one is built in `entry()`. Without it the daemon touches no timer of the system.
    */
   readonly osTrigger?: OsTrigger | undefined;
+  /**
+   * Whether somebody is logged on (Phase 10b, P2) that `ot daemon` hands the daemon; the real one
+   * is built in `entry()`. Without it the daemon writes no `no_session` notice.
+   */
+  readonly sessionProbe?: SessionProbe | undefined;
   /** The seams of the managed ACP adapters (P13): the download, the platform, how the program runs itself. Tests only. */
   readonly adapters?: AdaptersSeam | undefined;
 }
@@ -945,6 +950,7 @@ async function runDaemon(context: CommandContext, deps: CliDeps): Promise<number
     passwordPrompt: deps.passwordPrompt?.(context.t),
     osTrigger: deps.osTrigger,
     otLauncher: deps.otLauncher,
+    sessionProbe: deps.sessionProbe,
   });
   // Before the first message: a signal that arrives right now must still be announced.
   deps.signal?.addEventListener(
@@ -1152,6 +1158,7 @@ export async function entry(): Promise<void> {
     columns: process.stdout.isTTY ? process.stdout.columns : undefined,
     serviceHost: realServiceHost(),
     osTrigger: realOsTrigger(),
+    sessionProbe: realSessionProbe(),
   });
   process.exitCode = code;
   process.off('SIGINT', onSignal);

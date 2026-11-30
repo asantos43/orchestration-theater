@@ -14,7 +14,7 @@ import { createSilentLogger } from '../logger.js';
 import { dataPaths } from '../paths.js';
 import type { DaemonSpawn } from '../service/ensure-daemon.js';
 import { FakeServiceManager } from '../service/service-fixture.js';
-import { ServiceError } from '../service/types.js';
+import { SERVICE_EXIT, ServiceError } from '../service/types.js';
 import { NO_CLIENTS } from '../test-helpers.js';
 import { purgeRefusalOf, type ServiceHost } from './service.js';
 
@@ -159,6 +159,33 @@ describe('ot service', () => {
     const result = await ot(['service', 'install'], running);
     expect(running.calls).toEqual(['install']);
     expect(result.out.join('\n')).toMatch(/already running/i);
+  });
+
+  it('install with autostart: boot is refused with its own exit code and installs nothing (Phase 10b, P2)', async () => {
+    const manager = new FakeServiceManager();
+    await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
+    const result = await ot(['service', 'install'], manager);
+    expect(result.code).toBe(SERVICE_EXIT.boot_unavailable);
+    expect(result.code).not.toBe(0);
+    expect(result.code).not.toBe(1);
+    expect(result.code).not.toBe(2);
+    expect(result.err.join('\n')).toMatch(/boot[\s\S]*not available yet/i);
+    expect(manager.calls).toEqual([]);
+    expect(manager.installed).toBe(false);
+  });
+
+  it('install in logon mode gives the spec the user scope and, on Windows, the logon of the key', async () => {
+    const manager = new FakeServiceManager();
+    await writeFile(join(data, 'config.yaml'), 'service:\n  linux_scope: system\n');
+    await ot(['service', 'install', '--no-start'], manager);
+    // The scope changes nothing while autostart is not boot.
+    expect(manager.spec).toMatchObject({ autostart: 'logon', scope: 'user' });
+    expect(manager.spec?.logon).toBeUndefined();
+
+    const windows = new FakeServiceManager();
+    await writeFile(join(data, 'config.yaml'), 'service:\n  windows_logon: password\n');
+    await ot(['service', 'install', '--no-start'], windows, { platform: 'win32' });
+    expect(windows.spec).toMatchObject({ scope: 'user', logon: 'password' });
   });
 
   it('a start that fails after the install is a warning, not a failure', async () => {

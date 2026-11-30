@@ -8,6 +8,23 @@ import { WindowsTaskServiceManager } from './windows-task.js';
 
 export * from './types.js';
 export { execRunner, type CommandResult, type CommandRunner } from './command-runner.js';
+export {
+  createServiceElevator,
+  type ElevateMode,
+  type ElevationRequest,
+  type ElevationResult,
+  type ServiceElevator,
+  type ServiceElevatorInput,
+} from './elevate.js';
+export {
+  detectLoginSession,
+  noteMissingSession,
+  realSessionProbe,
+  type SessionProbe,
+  type SessionProbeInput,
+  type SessionProbeResult,
+  type SessionState,
+} from './session-detect.js';
 export { daemonCommandOf, resolveServiceCommand, serviceIdOf } from './self-command.js';
 export { renderSystemdUnit, systemdUnitPath } from './systemd.js';
 export { launchAgentPath, renderLaunchdPlist } from './launchd.js';
