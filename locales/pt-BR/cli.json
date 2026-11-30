@@ -468,8 +468,11 @@
     "daemonRunning": "O daemon está rodando neste diretório de dados. Pare-o antes de mexer nos perfis (o controle ao vivo de um daemon em execução ainda não existe).",
     "keyEnvEmpty": "A variável de ambiente {{name}} está vazia ou não existe; não há chave para guardar.",
     "keyStdinEmpty": "A entrada padrão não tem uma chave na primeira linha.",
-    "needsNotice": "Já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não confere se os termos do provedor permitem mais de uma conta de assinatura: leia-os antes de seguir. Nada foi feito. Para registrar este perfil mesmo assim, rode o comando de novo com --accept-notice.",
+    "needsNotice": "Já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso: leia-os antes de seguir.{{terms}} Nada foi feito, porque profiles.same_provider_notice está em require. Para registrar este perfil, rode o comando de novo com --accept-notice.",
     "noticeAccepted": "Aviso aceito e registrado: existe outra conta de assinatura de {{provider}} ({{existing}}).",
+    "noticeShown": "Aviso: já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso: leia-os.{{terms}}",
+    "noticeTerms": " Termos do provedor: {{url}}",
+    "noticeTermsUnknown": " Leia os termos do provedor.",
     "added": "Perfil {{id}} registrado ({{kind}}, provedor {{provider}}).",
     "addedKey": "A chave está no cofre ({{backend}}); ela só é entregue aos processos deste perfil.",
     "addedLogin": "Login: {{state}}. Se não estiver logado, entre pelo próprio cliente, usando a pasta deste perfil.",
@@ -939,7 +942,7 @@
             "summary": "add --kind api: lê a chave da primeira linha da entrada padrão"
           },
           "accept-notice": {
-            "summary": "add: segue depois do aviso sobre uma segunda conta de assinatura do mesmo provedor"
+            "summary": "add: aceita o aviso sobre uma segunda conta de assinatura do mesmo provedor (só profiles.same_provider_notice: require o pede; nos outros modos o aviso só informa)"
           },
           "login": {
             "summary": "add: entra na conta de assinatura nova já (como profiles.add.login: auto; precisa de terminal)"

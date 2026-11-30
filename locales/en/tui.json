@@ -914,7 +914,7 @@
     "prompt": {
       "limit": "New value of {{key}} ({{hint}})",
       "confirmRemove": "Remove {{profile}}? Its sessions drain, then its directory and key go. y/n",
-      "confirmNotice": "{{provider}} already has {{existing}}. Add another? y/n",
+      "confirmNotice": "{{provider}} already has {{existing}}.{{terms}} Add another? y/n",
       "hintEnter": "Enter confirms, Esc cancels",
       "hintConfirm": "y confirms, any other key cancels",
       "yes": "y"
@@ -1451,7 +1451,7 @@
       "yes": "y",
       "badExecutor": "Write <account> <model> [effort].",
       "badBudget": "Write <day> <month>: numbers above zero, or - for no cap.",
-      "confirmNotice": "{{provider}} already has {{existing}}. Add another? y/n"
+      "confirmNotice": "{{provider}} already has {{existing}}.{{terms}} Add another? y/n"
     },
     "review": {
       "preset": "Preset: {{preset}}",
@@ -2041,6 +2041,9 @@
     },
     "keys": "Tab next field · Space or ←/→ change · Enter adds · Esc cancels",
     "keysLogin": "Tab next field · Space or ←/→ change · Enter adds and opens the sign-in · Esc cancels",
-    "unknownClient": "{{client}} is not a client the daemon runs; the clients are {{known}}."
+    "unknownClient": "{{client}} is not a client the daemon runs; the clients are {{known}}.",
+    "noticeTerms": " Terms of the provider: {{url}}",
+    "noticeTermsUnknown": " Read the terms of the provider.",
+    "noticeShown": "Notice: {{provider}} already has {{existing}}. OTheater does not say what the terms of the provider allow, and each person answers for their own use.{{terms}}"
   }
 }

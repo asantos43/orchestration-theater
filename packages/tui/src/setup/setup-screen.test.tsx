@@ -863,6 +863,19 @@ describe('the setup screen: the step that adds an account (N274)', () => {
     expect(accounts.added[0]).toMatchObject({ name: 'work', acceptNotice: true });
   });
 
+  it('adds a second subscription at once and shows the notice with the terms link (N377)', async () => {
+    const { api, accounts } = withAccounts();
+    accounts.noticeAfterAdd = true;
+    const screen = await atStep(api);
+    await screen.press('a');
+    await screen.type('work');
+    await screen.press(ENTER);
+    const frame = await screen.seen('https://terms.example/provider');
+    expect(frame).not.toContain('Add another?');
+    expect(accounts.added[0]).toMatchObject({ name: 'work' });
+    expect(accounts.added[0]?.acceptNotice).not.toBe(true);
+  });
+
   it('any other key answers no to that notice', async () => {
     const { api, accounts } = withAccounts();
     accounts.noticeFirst = true;

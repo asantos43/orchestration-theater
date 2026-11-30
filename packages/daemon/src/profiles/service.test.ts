@@ -38,6 +38,7 @@ import {
 } from './service.js';
 
 const KEY = 'sk-test-0123456789-NEVER-LOGGED';
+const TERMS_URL = 'https://terms.example.test/anthropic';
 const T0 = Date.UTC(2026, 10, 18, 12, 0, 0);
 const policy: RolePolicy = {
   nativeTools: ['read'],
@@ -139,6 +140,7 @@ async function setup(options: RigOptions = {}) {
   }
   const settings: ProfileSettings = {
     sameProviderNotice: options.notice ?? 'once',
+    termsUrls: { anthropic: TERMS_URL },
     drain: {
       timeoutMs: options.timeoutMs ?? 600_000,
       onTimeout: options.onTimeout ?? 'handoff',
@@ -256,7 +258,7 @@ async function filesUnder(dir: string): Promise<string[]> {
 }
 
 describe('ProfileService.add (Phase 5, P2)', () => {
-  it('[proposta] makes three profiles, two of one client and one of them API, with the notice once', async () => {
+  it('[proposta] makes three profiles, two of one client and one of them API, and warns once (N377)', async () => {
     const rig = await setup();
     const first = await addSub(rig, 'claude-code', 'main');
     expect(first.notice).toBeNull();
@@ -268,25 +270,25 @@ describe('ProfileService.add (Phase 5, P2)', () => {
     });
     expect(first.profile.noticeAcceptedAt).toBeNull();
 
-    // The second subscription of the provider: nothing is made until the notice is accepted.
-    const refused = await rig.service.add({
+    // N377: the second subscription of the provider is made with no acceptance; the answer carries
+    // the notice that was shown and the profile records that it was.
+    const second = await rig.service.add({
       client: 'claude-code',
       name: 'second',
       kind: 'token_plan',
       provider: 'anthropic',
     });
-    expect(refused).toEqual({
-      status: 'needs_notice',
-      notice: { provider: 'anthropic', existing: ['claude-code/main'], mode: 'once' },
+    if (second.status !== 'added') throw new Error('expected the profile to be added');
+    expect(second.notice).toEqual({
+      provider: 'anthropic',
+      existing: ['claude-code/main'],
+      mode: 'once',
+      termsUrl: TERMS_URL,
     });
-    expect(await rig.store.profiles.get('claude-code/second')).toBeUndefined();
-    expect(existsSync(join(rig.paths.profiles, 'claude-code', 'second'))).toBe(false);
-
-    const second = await addSub(rig, 'claude-code', 'second');
-    expect(second.notice).toMatchObject({ provider: 'anthropic', existing: ['claude-code/main'] });
     expect(second.profile.noticeAcceptedAt).toBe(T0);
+    expect(existsSync(join(rig.paths.profiles, 'claude-code', 'second'))).toBe(true);
 
-    // An API account never raises it, and the third subscription finds it already accepted.
+    // An API account never raises it, and the third subscription finds it already shown.
     const api = await addApi(rig, 'claude-code', 'api-key');
     expect(api.notice).toBeNull();
     expect(api.login).toBeNull();
@@ -298,10 +300,18 @@ describe('ProfileService.add (Phase 5, P2)', () => {
     expect(events.map((e) => e.type)).toEqual([
       'profile.added',
       'profile.added',
-      'profile.notice_accepted',
+      'profile.notice_shown',
       'profile.added',
       'profile.added',
     ]);
+    expect(events[2]?.payload).toEqual({
+      profileId: 'claude-code/second',
+      provider: 'anthropic',
+      sameProvider: ['claude-code/main'],
+      mode: 'once',
+      termsUrl: TERMS_URL,
+    });
+    expect(events[1]?.payload).toMatchObject({ sameProviderNotice: true });
     expect((await rig.store.profiles.list()).map((p) => p.id)).toEqual([
       'claude-code/api-key',
       'claude-code/main',
@@ -310,23 +320,97 @@ describe('ProfileService.add (Phase 5, P2)', () => {
     ]);
   });
 
-  it('[proposta] honours the three modes of profiles.same_provider_notice', async () => {
+  it('[proposta] honours the four modes of profiles.same_provider_notice (N377)', async () => {
+    // always: every extra subscription is warned, none is stopped.
     const always = await setup({ notice: 'always' });
     await addSub(always, 'claude-code', 'a');
-    await addSub(always, 'claude-code', 'b');
-    const again = await always.service.add({
+    const b = await addSub(always, 'claude-code', 'b');
+    expect(b.notice).toMatchObject({ mode: 'always', existing: ['claude-code/a'] });
+    const c = await addSub(always, 'claude-code', 'c');
+    expect(c.notice).toMatchObject({
+      mode: 'always',
+      existing: ['claude-code/a', 'claude-code/b'],
+    });
+    expect((await eventsOf(always, 'profile.notice_shown')).map((e) => e.payload)).toEqual([
+      expect.objectContaining({ profileId: 'claude-code/b', mode: 'always' }),
+      expect.objectContaining({ profileId: 'claude-code/c', mode: 'always' }),
+    ]);
+    expect(await eventsOf(always, 'profile.notice_accepted')).toEqual([]);
+
+    // require: nothing is made until the notice is accepted, then the acceptance is recorded.
+    const require = await setup({ notice: 'require' });
+    await addSub(require, 'claude-code', 'a', 'anthropic', false);
+    const refused = await require.service.add({
+      client: 'claude-code',
+      name: 'b',
+      kind: 'token_plan',
+      provider: 'anthropic',
+    });
+    expect(refused).toEqual({
+      status: 'needs_notice',
+      notice: {
+        provider: 'anthropic',
+        existing: ['claude-code/a'],
+        mode: 'require',
+        termsUrl: TERMS_URL,
+      },
+    });
+    expect(await require.store.profiles.get('claude-code/b')).toBeUndefined();
+    expect(existsSync(join(require.paths.profiles, 'claude-code', 'b'))).toBe(false);
+    const accepted = await addSub(require, 'claude-code', 'b');
+    expect(accepted.notice).toMatchObject({ mode: 'require' });
+    expect(accepted.profile.noticeAcceptedAt).toBe(T0);
+    expect((await eventsOf(require, 'profile.notice_accepted')).map((e) => e.payload)).toEqual([
+      {
+        profileId: 'claude-code/b',
+        provider: 'anthropic',
+        sameProvider: ['claude-code/a'],
+        mode: 'require',
+      },
+    ]);
+    expect(await eventsOf(require, 'profile.notice_shown')).toEqual([]);
+    // Accepted once, the next subscription of the provider is not asked again (like `once`).
+    const next = await require.service.add({
       client: 'claude-code',
       name: 'c',
       kind: 'token_plan',
       provider: 'anthropic',
     });
-    expect(again.status).toBe('needs_notice');
+    expect(next).toMatchObject({ status: 'added', notice: null });
 
+    // off: no notice, no event.
     const off = await setup({ notice: 'off' });
     await addSub(off, 'claude-code', 'a', 'anthropic', false);
     const second = await addSub(off, 'claude-code', 'b', 'anthropic', false);
     expect(second.notice).toBeNull();
     expect(await eventsOf(off, 'profile.notice_accepted')).toEqual([]);
+    expect(await eventsOf(off, 'profile.notice_shown')).toEqual([]);
+  });
+
+  it('[proposta] an API profile never raises the notice, in any mode (N377)', async () => {
+    for (const notice of ['once', 'always', 'require', 'off'] as const) {
+      const rig = await setup({ notice });
+      await addSub(rig, 'claude-code', 'a', 'anthropic', true);
+      const api = await addApi(rig, 'claude-code', 'key');
+      expect(api.notice).toBeNull();
+      expect(api.profile.noticeAcceptedAt).toBeNull();
+      expect(await eventsOf(rig, 'profile.notice_')).toEqual([]);
+    }
+  });
+
+  it('[proposta] a provider with no link in profiles.terms_url has a notice with termsUrl null (N377)', async () => {
+    const rig = await setup();
+    await addSub(rig, 'codex', 'a', 'openai');
+    const second = await addSub(rig, 'codex', 'b', 'openai');
+    expect(second.notice).toMatchObject({ provider: 'openai', termsUrl: null });
+  });
+
+  it('[proposta] a profile of a database from before N377 (notice accepted) keeps the notice quiet (N377)', async () => {
+    const rig = await setup();
+    await addSub(rig, 'claude-code', 'a');
+    await rig.store.profiles.update('claude-code/a', { noticeAcceptedAt: T0 });
+    const second = await addSub(rig, 'claude-code', 'b');
+    expect(second.notice).toBeNull();
   });
 
   it('[proposta] another provider, or a removed subscription, does not raise the notice', async () => {
@@ -1062,6 +1146,7 @@ describe('profileSettingsOf', () => {
       profileSettingsOf({
         profiles: {
           same_provider_notice: 'always',
+          terms_url: { anthropic: 'https://www.anthropic.com/legal/consumer-terms' },
           drain: {
             timeout: 90_000,
             on_timeout: 'force',
@@ -1080,6 +1165,7 @@ describe('profileSettingsOf', () => {
       }),
     ).toEqual({
       sameProviderNotice: 'always',
+      termsUrls: { anthropic: 'https://www.anthropic.com/legal/consumer-terms' },
       drain: { timeoutMs: 90_000, onTimeout: 'force', removedDir: 'keep_backup', director: 'wait' },
     });
   });

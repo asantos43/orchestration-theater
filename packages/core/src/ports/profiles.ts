@@ -42,7 +42,13 @@ export const ProfileRecordSchema = z.strictObject({
   dir: text,
   /** Where the vault keeps the secret of an `api` profile; null for a subscription. */
   secretRef: text.nullable(),
-  /** When the Producer accepted the notice of a second subscription of the same provider. */
+  /**
+   * When the notice of a second subscription of the same provider was recorded on this profile (N377,
+   * 2026-11-30): with `profiles.same_provider_notice` `once` or `always` it is when the notice was
+   * shown while the profile was made; with `require`, when the Producer accepted it. Before N377 it
+   * was always the acceptance, so the databases that exist keep their meaning. The column name
+   * (`notice_accepted_at`) and the field name are kept to avoid a migration.
+   */
   noticeAcceptedAt: EpochMsSchema.nullable(),
   createdAt: EpochMsSchema,
   updatedAt: EpochMsSchema,
