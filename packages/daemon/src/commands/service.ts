@@ -13,7 +13,11 @@ import { InstanceLock, readLockInfo } from '../instance-lock.js';
 import { dataPaths, type DataPaths } from '../paths.js';
 import { execRunner, type CommandRunner } from '../service/command-runner.js';
 import { createServiceElevator, type ServiceElevator } from '../service/elevate.js';
-import { ElevationError, type ElevationOutcome } from '../service/elevation-error.js';
+import {
+  acceptsElevator,
+  ElevationError,
+  type ElevationOutcome,
+} from '../service/elevation-error.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
@@ -134,7 +138,7 @@ export async function runServiceCommand(
   const service = deps.service;
   // Phase 10b, P2c: a manager that may need the administrator (the LaunchDaemon) is handed the way
   // to ask for it, built from `service.elevate`. The others never need it: no config is read for them.
-  service.useElevator?.(await elevatorOf(context, deps));
+  if (acceptsElevator(service)) service.useElevator(await elevatorOf(context, deps));
   const discoveryFile = dataPaths(context.dataDir).apiDiscovery;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const now = deps.now ?? Date.now;

@@ -2,8 +2,8 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, posix } from 'node:path';
 import type { CommandResult, CommandRunner } from './command-runner.js';
-import { shellQuote, type ServiceElevator } from './elevate.js';
-import { ElevationError, runElevated } from './elevation-error.js';
+import { shellQuote, type ServiceElevator } from './elevation-port.js';
+import { ElevationError, runElevated, type ElevatorAware } from './elevation-error.js';
 import {
   ServiceError,
   type InstallResult,
@@ -148,7 +148,7 @@ function printQuiet(target: string): string {
  * asked once. The daemon runs as the user (`UserName`) and comes up with the machine, with nobody
  * logged in; `RunAtLoad` starts it as soon as it is loaded.
  */
-export class LaunchdServiceManager implements ServiceManager {
+export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
   readonly kind = 'launchd' as const;
   readonly id: string;
   readonly #deps: LaunchdDeps;

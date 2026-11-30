@@ -28,7 +28,12 @@ export {
 export { daemonCommandOf, resolveServiceCommand, serviceIdOf } from './self-command.js';
 export { renderSystemdUnit, systemdUnitPath } from './systemd.js';
 export { launchAgentPath, launchDaemonPath, renderLaunchdPlist } from './launchd.js';
-export { ElevationError, runElevated } from './elevation-error.js';
+export {
+  acceptsElevator,
+  ElevationError,
+  runElevated,
+  type ElevatorAware,
+} from './elevation-error.js';
 export { encodeTaskXml, quoteWindowsArg, renderTaskXml } from './windows-task.js';
 
 export interface ServiceManagerInput {

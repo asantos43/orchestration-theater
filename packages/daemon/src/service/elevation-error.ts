@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ElevationRequest, ElevationResult, ServiceElevator } from './elevate.js';
-import { ServiceError } from './types.js';
+import type { ElevationRequest, ElevationResult, ServiceElevator } from './elevation-port.js';
+import { ServiceError, type ServiceManager } from './types.js';
 
 /** What a request for the administrator can end with besides "done". */
 export type ElevationOutcome = Exclude<ElevationResult, { readonly kind: 'done' }>;
@@ -40,4 +40,20 @@ export async function runElevated(
   }
   const result = await elevator.request(request);
   if (result.kind !== 'done') throw new ElevationError(result);
+}
+
+/**
+ * A manager whose steps may need the administrator (the LaunchDaemon of macOS) takes the way to ask
+ * for it from the command, which alone can read `service.elevate`. [proposta] It is a port of its
+ * own, not a member of `ServiceManager`: `types.ts` stays free of `elevate.ts` (no import cycle),
+ * and the managers whose steps never need the administrator do not carry it.
+ */
+export interface ElevatorAware {
+  useElevator(elevator: ServiceElevator): void;
+}
+
+export function acceptsElevator(
+  service: ServiceManager,
+): service is ServiceManager & ElevatorAware {
+  return 'useElevator' in service && typeof service.useElevator === 'function';
 }

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ServiceElevator } from './elevate.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -128,12 +127,6 @@ export const SERVICE_EXIT = {
 /** The port. Every method is idempotent: installing twice rewrites, uninstalling twice is a no-op. */
 export interface ServiceManager {
   readonly kind: ServiceKind;
-  /**
-   * Phase 10b: hands the manager the way to ask for the administrator (`ot service` builds it from
-   * `service.elevate`, which only the command can read). A manager whose steps never need it does
-   * not implement this; the others use it from then on. [proposta]
-   */
-  useElevator?(elevator: ServiceElevator): void;
   /** The id the service is registered with (see `serviceIdOf`). */
   readonly id: string;
   /** Writes the definition and registers it (with the logon trigger when `autostart: logon`). Does not start the daemon. */

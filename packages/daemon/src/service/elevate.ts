@@ -3,11 +3,16 @@ import type {
   ElevationFailureReason,
   ElevationMethod,
   ElevationPlatform,
-  ElevationPurpose,
 } from '@otheater/protocol';
 import type { SituationSink } from '../situations.js';
 import { situationText } from '../situations.js';
 import type { CommandRunner } from './command-runner.js';
+import {
+  shellQuote,
+  type ElevationRequest,
+  type ElevationResult,
+  type ServiceElevator,
+} from './elevation-port.js';
 import { SERVICE_EXIT } from './types.js';
 import { quoteWindowsArg } from './windows-task.js';
 
@@ -29,29 +34,7 @@ import { quoteWindowsArg } from './windows-task.js';
 /** `service.elevate`: `run` asks the system for the administrator; `print` only prints the command. */
 export type ElevateMode = 'run' | 'print';
 
-/** What must run as the administrator. */
-export interface ElevationRequest {
-  readonly command: string;
-  readonly args: readonly string[];
-  readonly purpose: ElevationPurpose;
-}
-
-export type ElevationResult =
-  /** The command ran as the administrator and ended with 0. */
-  | { readonly kind: 'done'; readonly method: ElevationMethod }
-  /** `print` mode: nothing ran; `line` is what the person runs (as the administrator). */
-  | {
-      readonly kind: 'printed';
-      readonly line: string;
-      readonly exitCode: number;
-    }
-  | {
-      readonly kind: 'failed';
-      readonly reason: ElevationFailureReason;
-      readonly method: ElevationMethod;
-      readonly detail: string | undefined;
-      readonly exitCode: number;
-    };
+export { shellQuote, type ElevationRequest, type ElevationResult, type ServiceElevator };
 
 export interface ServiceElevatorInput {
   readonly platform: NodeJS.Platform;
@@ -63,14 +46,6 @@ export interface ServiceElevatorInput {
   readonly timeoutMs: number;
   /** Where the two events go. Absent (`ot service` has no recorder): nothing is written. */
   readonly record?: SituationSink | undefined;
-}
-
-export interface ServiceElevator {
-  /** The system the elevator speaks for, or `undefined` on a system with no way to ask. */
-  readonly platform: ElevationPlatform | undefined;
-  /** How `request` would ask on this system (`print` in print mode). */
-  readonly method: ElevationMethod | undefined;
-  request(request: ElevationRequest): Promise<ElevationResult>;
 }
 
 const PLATFORM_NAMES: Partial<Record<NodeJS.Platform, ElevationPlatform>> = {
@@ -89,14 +64,6 @@ function runMethodOf(platform: ElevationPlatform, hasTerminal: boolean): Elevati
     case 'macos':
       return hasTerminal ? 'sudo' : 'osascript';
   }
-}
-
-const SAFE_SHELL_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
-
-/** One word for a POSIX shell: as is when it is safe, else in single quotes. */
-export function shellQuote(word: string): string {
-  if (SAFE_SHELL_WORD.test(word)) return word;
-  return `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
 function shellLine(request: ElevationRequest): string {
