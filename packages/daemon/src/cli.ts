@@ -71,7 +71,12 @@ import { isScheduleAction, runScheduleCommand, type ScheduleOptions } from './co
 import { isVaultAction, isVaultMode, runVaultCommand } from './commands/vault.js';
 import { createOsTrigger } from './scheduler/os-trigger/index.js';
 import { execRunner } from './service/command-runner.js';
-import { createServiceManager, realSessionProbe, type SessionProbe } from './service/index.js';
+import {
+  createServiceElevator,
+  createServiceManager,
+  realSessionProbe,
+  type SessionProbe,
+} from './service/index.js';
 import { resolveServiceCommand } from './service/self-command.js';
 import { recoverAtStart } from './updates/apply/recover.js';
 import { EDITION_FILE_AUTO } from './edition-keys.js';
@@ -286,6 +291,17 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
     alive: deps.serviceHost?.alive,
     fetch: deps.serviceHost?.fetch,
     kill: deps.serviceHost?.kill,
+    // Phase 10b: what asks for the administrator (`service.elevate`); a test gives its own.
+    elevatorFor:
+      deps.serviceHost?.elevatorFor ??
+      ((service) =>
+        createServiceElevator({
+          platform: deps.platform,
+          mode: service.elevate,
+          run: execRunner,
+          hasTerminal: deps.interactive === true,
+          timeoutMs: service.elevate_timeout,
+        })),
   });
   const runTui = async (ui: unknown): Promise<number> => {
     if (deps.serviceHost !== undefined) {

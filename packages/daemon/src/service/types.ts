@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { ElevatorPort } from './elevator-port.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -29,6 +30,15 @@ export type ServiceScope = 'user' | 'system';
 /** How the boot task of Windows logs the user on (`service.windows_logon`, N369). */
 export type ServiceWindowsLogon = 's4u' | 'password';
 
+/**
+ * What the command gives a manager besides the spec (Phase 10b, P2b). `elevator` asks the system
+ * for the administrator (`service.elevate`); a manager that never needs it ignores the context.
+ * Absent, a manager runs the step as it is (the tests, a runner that is the administrator).
+ */
+export interface ServiceInstallContext {
+  readonly elevator?: ElevatorPort | undefined;
+}
+
 /** What a manager writes into the definition it registers. */
 export interface ServiceSpec {
   /** `com.otheater.daemon` on macOS, `otheater-daemon` elsewhere (see `serviceIdOf`). */
@@ -41,8 +51,8 @@ export interface ServiceSpec {
   readonly restart: 'on_failure' | 'always' | 'never';
   /**
    * `service.autostart`: `manual` registers the service without a trigger; `boot` (Phase 10b)
-   * starts it with the machine. [proposta] The backends do not read `boot` yet: `ot service
-   * install` refuses it until the steps P2a to P2c bring it.
+   * starts it with the machine. [proposta] The Windows task reads `boot` (P2b); the other
+   * backends do not yet: `ot service install` refuses it there until P2a and P2c bring it.
    */
   readonly autostart: 'logon' | 'boot' | 'manual';
   /**
@@ -127,9 +137,9 @@ export interface ServiceManager {
   /** The id the service is registered with (see `serviceIdOf`). */
   readonly id: string;
   /** Writes the definition and registers it (with the logon trigger when `autostart: logon`). Does not start the daemon. */
-  install(spec: ServiceSpec): Promise<InstallResult>;
+  install(spec: ServiceSpec, context?: ServiceInstallContext): Promise<InstallResult>;
   /** Stops the service and removes the definition. Never touches the data of the daemon. */
-  uninstall(): Promise<void>;
+  uninstall(context?: ServiceInstallContext): Promise<void>;
   status(): Promise<ServiceStatus>;
   /** Starts the daemon now through the service. Rejects with {@link ServiceError} `not_installed` if there is none. */
   start(): Promise<void>;

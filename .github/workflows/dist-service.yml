@@ -66,3 +66,26 @@ jobs:
             src/service src/commands/service.test.ts src/config-service.test.ts
         env:
           OT_TEST_REAL_SERVICE: '1'
+
+  # Phase 10b, P2b (docs/31): the boot task of Windows with `LogonType S4U` (no password), made
+  # through the elevator, fired with `schtasks /Run` and removed. A runner does not reboot, so the
+  # trigger itself is not exercised [N]; what is proven is that the task of this definition starts
+  # the daemon of the repository with no interactive session. Test id only (`otheater-test-<hex>`).
+  windows-boot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Boot task (S4U), run, daemon up, uninstall
+        shell: bash
+        run: pnpm --filter @otheater/daemon exec vitest run src/service/service-real-windows-boot.test.ts
+        env:
+          OT_TEST_REAL_BOOT: '1'

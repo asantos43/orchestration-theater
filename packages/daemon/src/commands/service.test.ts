@@ -13,8 +13,10 @@ import { InstanceLock } from '../instance-lock.js';
 import { createSilentLogger } from '../logger.js';
 import { dataPaths } from '../paths.js';
 import type { DaemonSpawn } from '../service/ensure-daemon.js';
-import { FakeServiceManager } from '../service/service-fixture.js';
+import type { ElevationResult, ServiceElevator } from '../service/elevate.js';
+import { FakeCommandRunner, FakeServiceManager } from '../service/service-fixture.js';
 import { SERVICE_EXIT, ServiceError } from '../service/types.js';
+import { WindowsTaskServiceManager } from '../service/windows-task.js';
 import { NO_CLIENTS } from '../test-helpers.js';
 import { purgeRefusalOf, type ServiceHost } from './service.js';
 
@@ -172,6 +174,120 @@ describe('ot service', () => {
     expect(result.err.join('\n')).toMatch(/boot[\s\S]*not available yet/i);
     expect(manager.calls).toEqual([]);
     expect(manager.installed).toBe(false);
+  });
+
+  describe('the boot task of Windows (Phase 10b, P2b): the real manager, a fake runner and a fake elevator', () => {
+    const WIN_ENV = { PATH: 'C:\\Windows', USERDOMAIN: 'PC', USERNAME: 'tester' } as const;
+    const answering = (result: ElevationResult): { elevator: ServiceElevator; asked: string[] } => {
+      const asked: string[] = [];
+      return {
+        asked,
+        elevator: {
+          platform: 'windows',
+          method: 'uac',
+          request: (request) => {
+            asked.push(`${request.purpose}: ${request.command} ${request.args.join(' ')}`);
+            return Promise.resolve(result);
+          },
+        },
+      };
+    };
+    /** The real Windows manager over a fake runner (`schtasks` never runs) and a scripted elevator. */
+    const windows = (
+      result: ElevationResult,
+    ): { run: FakeCommandRunner; asked: string[]; host: Partial<ServiceHost> } => {
+      const run = new FakeCommandRunner();
+      const { elevator, asked } = answering(result);
+      return {
+        run,
+        asked,
+        host: {
+          manager: new WindowsTaskServiceManager({
+            id: 'otheater-daemon',
+            run: run.run,
+            tmpDir: home,
+          }),
+          elevatorFor: () => elevator,
+        },
+      };
+    };
+    const installBoot = async (
+      result: ElevationResult,
+      config = 'service:\n  autostart: boot\n',
+      args: readonly string[] = ['service', 'install', '--no-start'],
+    ): Promise<Run & { asked: string[]; run: FakeCommandRunner }> => {
+      const { run, asked, host } = windows(result);
+      await writeFile(join(data, 'config.yaml'), config);
+      const done = await ot(args, undefined, { platform: 'win32', env: WIN_ENV }, host);
+      return { ...done, asked, run };
+    };
+
+    it('autostart: boot is not refused on Windows: the /Create goes to the elevator, exit 0', async () => {
+      const result = await installBoot({ kind: 'done', method: 'uac' });
+      expect(result.code).toBe(0);
+      expect(result.asked).toHaveLength(1);
+      expect(result.asked[0]).toMatch(
+        /^service_install: schtasks\.exe \/Create \/TN otheater-daemon \/XML /,
+      );
+      expect(result.out.join('\n')).toMatch(/computer starts/i);
+      expect(result.err).toEqual([]);
+    });
+
+    it('windows_logon: password asks schtasks itself for the password (/RU, /RP *)', async () => {
+      const result = await installBoot(
+        { kind: 'done', method: 'uac' },
+        'service:\n  autostart: boot\n  windows_logon: password\n',
+      );
+      expect(result.code).toBe(0);
+      expect(result.asked[0]).toMatch(/\/RU PC\\tester \/RP \* \/F$/);
+    });
+
+    it('elevate: print prints the command, exits 11 and the task is not made', async () => {
+      const result = await installBoot({
+        kind: 'printed',
+        line: 'schtasks.exe /Create /TN otheater-daemon',
+        exitCode: SERVICE_EXIT.elevation_printed,
+      });
+      expect(result.code).toBe(SERVICE_EXIT.elevation_printed);
+      expect(result.out.join('\n')).toContain('schtasks.exe /Create /TN otheater-daemon');
+      // Only the read of the existing task ran as the user.
+      expect(result.run.lines).toEqual(['schtasks.exe /Query /TN otheater-daemon /XML']);
+    });
+
+    it('elevation denied exits 12 with the reason on stderr', async () => {
+      const result = await installBoot({
+        kind: 'failed',
+        reason: 'denied',
+        method: 'uac',
+        detail: undefined,
+        exitCode: SERVICE_EXIT.elevation_failed,
+      });
+      expect(result.code).toBe(SERVICE_EXIT.elevation_failed);
+      expect(result.err.join('\n')).toMatch(/uac/i);
+      expect(result.out.join('\n')).not.toMatch(/installed/i);
+    });
+
+    it('install in boot mode starts the task by itself (schtasks /Run), as the logon mode does', async () => {
+      const result = await installBoot({ kind: 'done', method: 'uac' }, undefined, [
+        'service',
+        'install',
+      ]);
+      expect(result.code).toBe(0);
+      expect(result.run.lines.some((line) => line.endsWith('/Run /TN otheater-daemon'))).toBe(true);
+    });
+
+    it('uninstall asks for the administrator only when the user cannot delete the task', async () => {
+      const { run, asked, host } = windows({ kind: 'done', method: 'uac' });
+      const result = await ot(
+        ['service', 'uninstall'],
+        undefined,
+        { platform: 'win32', env: WIN_ENV },
+        host,
+      );
+      expect(result.code).toBe(0);
+      expect(asked).toEqual([]);
+      expect(run.lines.at(-1)).toBe('schtasks.exe /Delete /TN otheater-daemon /F');
+    });
   });
 
   it('install in logon mode gives the spec the user scope and, on Windows, the logon of the key', async () => {
