@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ServiceElevator } from './elevate.js';
+import type {
+  ElevationFailureReason,
+  ElevationMethod,
+  ElevationPlatform,
+  ElevationPurpose,
+} from '@otheater/protocol';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -129,6 +134,41 @@ export const SERVICE_EXIT = {
   elevation_printed: 11,
   elevation_failed: 12,
 } as const;
+
+// --- the elevator (its implementation is in elevate.ts; the types are here so the port does not import it) ---
+
+/** What must run as the administrator. */
+export interface ElevationRequest {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly purpose: ElevationPurpose;
+}
+
+export type ElevationResult =
+  /** The command ran as the administrator and ended with 0. */
+  | { readonly kind: 'done'; readonly method: ElevationMethod }
+  /** `print` mode: nothing ran; `line` is what the person runs (as the administrator). */
+  | {
+      readonly kind: 'printed';
+      readonly line: string;
+      readonly exitCode: number;
+    }
+  | {
+      readonly kind: 'failed';
+      readonly reason: ElevationFailureReason;
+      readonly method: ElevationMethod;
+      readonly detail: string | undefined;
+      readonly exitCode: number;
+    };
+
+/** The elevator of the service, as the adapters see it (see `createServiceElevator`). */
+export interface ServiceElevator {
+  /** The system the elevator speaks for, or `undefined` on a system with no way to ask. */
+  readonly platform: ElevationPlatform | undefined;
+  /** How `request` would ask on this system (`print` in print mode). */
+  readonly method: ElevationMethod | undefined;
+  request(request: ElevationRequest): Promise<ElevationResult>;
+}
 
 /**
  * What a call of the port may be given (Phase 10b, P2a). [proposta] The elevator is built by the
