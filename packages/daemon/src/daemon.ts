@@ -21,6 +21,7 @@ import {
   type RoleRegistry,
   type Secret,
   type SecretVault,
+  type ServiceCredentialSource,
   type Store,
 } from '@otheater/core';
 import {
@@ -65,6 +66,7 @@ import type { AdapterInstallOutcome } from './setup/service.js';
 import type { SetupAdapterClient } from '@otheater/protocol';
 import {
   compose,
+  composeCredentialSource,
   composeOwnSchemas,
   productionClients,
   simulationEnvironment,
@@ -1041,7 +1043,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   }
 
   if (isLockableSecretVault(vault)) {
-    await unlockVault(vault, options.passwordPrompt, logger, composition.situations);
+    await unlockVault(
+      vault,
+      options.passwordPrompt,
+      logger,
+      composition.situations,
+      config.vault.unlock === 'service_credential'
+        ? { source: composeCredentialSource(options.overrides) }
+        : undefined,
+    );
   }
 
   await store.events.append(
@@ -2722,18 +2732,91 @@ function adapterRef(
 }
 
 /**
+ * What {@link unlockVault} takes to try the credential of the system first (`vault.unlock:
+ * service_credential`). `source` is `undefined` when this system has none (the composition decides,
+ * `composeCredentialSource`): the flow then goes straight to the prompt, with no notice.
+ */
+export interface VaultCredentialUnlock {
+  readonly source: ServiceCredentialSource | undefined;
+}
+
+/**
+ * The password of the system for the service (P3). `true` when it opened the vault. The reason of a
+ * failure is a fixed text, or the masked message of the source: never the password.
+ */
+async function unlockWithCredential(
+  vault: LockableSecretVault,
+  source: ServiceCredentialSource,
+  logger: Logger,
+  situations: SituationSink | undefined,
+): Promise<boolean> {
+  const { mechanism } = source;
+  const failed = (detail: string | null): false => {
+    logger.warn({ mechanism }, 'the credential of the system did not open the vault');
+    situations?.record('daemon.notice', {
+      kind: 'vault_credential_failed',
+      subject: mechanism,
+      detail,
+    });
+    return false;
+  };
+  let password: Secret | null;
+  try {
+    password = await source.read();
+  } catch (error) {
+    return failed(situationText(error));
+  }
+  if (password === null) {
+    logger.warn({ mechanism }, 'no credential of the system is sealed for the vault');
+    situations?.record('daemon.notice', {
+      kind: 'vault_credential_missing',
+      subject: mechanism,
+      detail: null,
+    });
+    return false;
+  }
+  try {
+    await vault.unlock(password);
+  } catch (error) {
+    return failed(
+      hasErrorCode(error, 'PERMISSION_DENIED')
+        ? 'the sealed password does not open the vault'
+        : situationText(error),
+    );
+  }
+  logger.info({ mechanism }, 'vault unlocked by the credential of the system');
+  situations?.record('vault.unlocked', { mechanism });
+  return true;
+}
+
+/**
  * [proposta] The master password flow: up to {@link MAX_PASSWORD_ATTEMPTS} tries through the
  * prompt; a wrong password (`PermissionDenied`) asks again and, after the last try, rejects so the
  * daemon does not start. With no prompt, or a prompt that answers `undefined`, the daemon starts
  * with the vault locked and a warning: what needs secrets fails later with `VaultLocked`.
+ *
+ * Phase 10b, P3 (`vault.unlock: service_credential`, docs/31, D8): when `credential` names a
+ * source, the password the system keeps for the service is tried before the prompt. It opens the
+ * vault (`vault.unlocked` with the mechanism), or it is missing (`daemon.notice
+ * vault_credential_missing`), or it fails to be read or does not open the vault (`daemon.notice
+ * vault_credential_failed`); in the last two the flow above goes on, so with no terminal the vault
+ * stays locked as before. The opening by the prompt writes `vault.unlocked` with `prompt` [proposta].
+ * The password never reaches a log, an event or an error text.
  */
 export async function unlockVault(
   vault: LockableSecretVault,
   prompt: PasswordPrompt | undefined,
   logger: Logger,
   situations?: SituationSink,
+  credential?: VaultCredentialUnlock,
 ): Promise<void> {
   if (!vault.isLocked) return;
+  if (
+    credential?.source !== undefined &&
+    (await unlockWithCredential(vault, credential.source, logger, situations))
+  ) {
+    return;
+  }
   if (prompt === undefined) {
     logger.warn('the vault is locked and no password prompt is available; it stays locked');
     situations?.record('daemon.notice', {
@@ -2757,6 +2840,7 @@ export async function unlockVault(
     try {
       await vault.unlock(password);
       logger.info('vault unlocked');
+      situations?.record('vault.unlocked', { mechanism: 'prompt' });
       return;
     } catch (error) {
       if (!hasErrorCode(error, 'PERMISSION_DENIED')) throw error;

@@ -22,6 +22,7 @@ export * from './plugin-events.js';
 export * from './mcp-events.js';
 export * from './os-trigger-events.js';
 export * from './service-events.js';
+export * from './vault-events.js';
 export * from './schedule-events.js';
 export * from './prompt-events.js';
 export * from './role-events.js';
