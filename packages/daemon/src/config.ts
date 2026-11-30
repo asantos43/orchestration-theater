@@ -72,6 +72,13 @@ import {
 } from '@otheater/client/node';
 import { PLUGIN_INSTALL_SOURCES } from './plugins/install-sources.js';
 import {
+  DEFAULT_KEEP_AWAKE_MODE,
+  DEFAULT_KEEP_AWAKE_RELEASE_GRACE,
+  DEFAULT_KEEP_AWAKE_STARTUP_CHECK,
+  KEEP_AWAKE_MODES,
+  KEEP_AWAKE_WAIT_MAX_MS,
+} from './keep-awake/settings.js';
+import {
   FS_RETRY_MODES,
   FS_RETRY_TIMEOUT_MAX_MS,
   FS_RETRY_TIMEOUT_MIN_MS,
@@ -4265,6 +4272,33 @@ export const DaemonConfigSchema = z
           .prefault(DEFAULT_DISK_MIN_FREE),
         notify: z.enum(DISK_NOTIFY_MODES).default('once'),
         check_every: DurationSchema.prefault(DEFAULT_DISK_CHECK_EVERY),
+      })
+      .prefault({}),
+    /**
+     * The schedule (Phase 9b, docs/30). Today only the part of P4 (D6/N361) is here; the scheduler
+     * (P6) adds its keys to this section.
+     * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
+     *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
+     * - `keep_awake_startup_check` ([proposta], default `500ms`; `0` does not wait): how long the
+     *   daemon watches the system command after it starts, to tell a refusal from a hold.
+     * - `keep_awake_release_grace` ([proposta], default `5s`): the wait between the polite signal and
+     *   the forced kill when the hold is given back.
+     */
+    schedule: z
+      .strictObject({
+        keep_awake: z.enum(KEEP_AWAKE_MODES).default(DEFAULT_KEEP_AWAKE_MODE),
+        keep_awake_startup_check: z
+          .union([z.literal(0), DurationSchema])
+          .refine((value) => value <= KEEP_AWAKE_WAIT_MAX_MS, {
+            message: 'schedule.keep_awake_startup_check must be 1m or less',
+          })
+          .prefault(DEFAULT_KEEP_AWAKE_STARTUP_CHECK),
+        keep_awake_release_grace: DurationSchema.refine(
+          (value) => value <= KEEP_AWAKE_WAIT_MAX_MS,
+          {
+            message: 'schedule.keep_awake_release_grace must be 1m or less',
+          },
+        ).prefault(DEFAULT_KEEP_AWAKE_RELEASE_GRACE),
       })
       .prefault({}),
     /**
