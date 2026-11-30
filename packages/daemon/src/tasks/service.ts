@@ -25,6 +25,7 @@ import {
 import { z } from 'zod';
 import type { Logger } from '../logger.js';
 import { ToolFailure } from '../mcp/handlers.js';
+import type { RunLimits } from '../workflows/limits.js';
 import { resolveRunInputs, type WorkflowRuntime } from '../workflows/runtime.js';
 import type { TaskRunRecord } from './records.js';
 import type { TaskSettings } from './settings.js';
@@ -427,6 +428,12 @@ export class TaskService {
     readonly taskId: string;
     readonly inputs?: Readonly<Record<string, unknown>> | undefined;
     readonly version?: string | undefined;
+    /**
+     * The limits of the run, from the definition that was chosen (P15b): the scheduler gives the ones
+     * of `schedule.budget.*` combined with the ones of the definition. Absent, the run is held to
+     * the `limits` of its definition.
+     */
+    readonly limits?: ((definition: unknown) => RunLimits) | undefined;
   }): Promise<TaskRunStarted> {
     const { files, runtime, clock } = this.#options;
     const refused = async (
@@ -492,6 +499,7 @@ export class TaskService {
       runId,
       scenarioId: task.id,
       definition: checked.definition.workflow,
+      ...(input.limits === undefined ? {} : { limits: input.limits(checked.definition.workflow) }),
       inputs: resolved.inputs,
       need: `${TASK_NEED_PREFIX}${task.id}`,
     });

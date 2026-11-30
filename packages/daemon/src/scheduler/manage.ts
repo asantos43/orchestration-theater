@@ -20,6 +20,7 @@ import type {
   DaemonEventType,
   ScheduleChangeSource,
 } from '@otheater/protocol';
+import { isTaskId } from '@otheater/workflows';
 import {
   parseDuration,
   SCHEDULE_MISSED_MODES,
@@ -32,6 +33,7 @@ import type { WorkflowLibrary } from '../workflows/library.js';
 import type { QuotaGate } from './quota-gate.js';
 import type { ScheduleRepository } from './schedule-repository.js';
 import type { SchedulerService } from './service.js';
+import type { ScheduledTaskPort } from './task-port.js';
 
 /**
  * The management of the schedules (Phase 9b, P10): the one door every change of the registry goes
@@ -63,6 +65,8 @@ export interface ScheduleManagerDeps {
   readonly osTrigger?: { reconcile(): Promise<unknown> } | undefined;
   /** What the target is resolved against. */
   readonly library: Pick<WorkflowLibrary, 'resolve'>;
+  /** What a target that is a task (`isTaskId`) is checked against (P15b); absent: no task is a target. */
+  readonly tasks?: Pick<ScheduledTaskPort, 'check'> | undefined;
   /** The quota: an `after_reset` draft asks it for the next reset. */
   readonly quota?: Pick<QuotaGate, 'nextReset'> | undefined;
   readonly events: Pick<EventLog, 'append'>;
@@ -135,7 +139,7 @@ function isDuration(value: unknown): boolean {
  * (the scheduler itself ignores a bad value, so a typo would silently fall back to the default).
  * `InvalidInput` names the key.
  */
-export function validateScheduleRules(rules: JsonObject): void {
+export function validateScheduleRules(rules: JsonObject, target?: string): void {
   const choice = (key: string, choices: readonly string[]): void => {
     const value = rules[key];
     if (value !== undefined && !choices.some((item) => item === value)) {
@@ -148,7 +152,12 @@ export function validateScheduleRules(rules: JsonObject): void {
     }
   }
   const { scenario, inputs, version_range: range, missed_window: window } = rules;
-  if (typeof scenario !== 'string' || scenario.length === 0) {
+  // A task is its own scenario (P15b), so only a workflow of the library needs `rules.scenario`.
+  const needsScenario = target === undefined || !isTaskId(target);
+  if (scenario !== undefined && (typeof scenario !== 'string' || scenario.length === 0)) {
+    throw new InvalidInput('rules.scenario must be a non-empty text');
+  }
+  if (scenario === undefined && needsScenario) {
     throw new InvalidInput('rules.scenario is required: the scenario the scheduled run belongs to');
   }
   if (inputs !== undefined && !isObject(inputs)) {
@@ -202,7 +211,7 @@ export class ScheduleManager {
    */
   async draft(input: ScheduleInput): Promise<ApiScheduleDraft> {
     const rules = input.rules ?? {};
-    validateScheduleRules(rules);
+    validateScheduleRules(rules, input.target);
     await this.#assertTarget(input.target, rules);
     const resetsAt = await this.#nextReset(input.trigger);
     const preview = this.#deps.repository.preview({
@@ -277,7 +286,7 @@ export class ScheduleManager {
   ): Promise<ApiSchedule> {
     const current = await this.#record(id);
     if (changes.rules !== undefined) {
-      validateScheduleRules(changes.rules);
+      validateScheduleRules(changes.rules, current.target);
       await this.#assertTarget(current.target, changes.rules);
     }
     const spec = scheduleSpecFrom(current.kind, current.params);
@@ -369,12 +378,25 @@ export class ScheduleManager {
     return mustExist(await this.#deps.repository.get(key), 'Schedule', key);
   }
 
-  /** The target must resolve to a version of the library, or the first moment would only fail. */
+  /**
+   * The target must resolve to a version of the library, or (P15b) be a task that exists and has a
+   * saved definition, or the first moment would only fail.
+   */
   async #assertTarget(target: string, rules: JsonObject): Promise<void> {
     const range =
       typeof rules.version_range === 'string' && rules.version_range.length > 0
         ? rules.version_range
         : '*';
+    if (isTaskId(target)) {
+      const problem =
+        this.#deps.tasks === undefined
+          ? 'This daemon has no tasks to schedule'
+          : await this.#deps.tasks.check(target, range).catch((error: unknown) => {
+              return `The task ${target} could not be read: ${situationText(error, 200) ?? 'error'}`;
+            });
+      if (problem !== undefined) throw new InvalidInput(problem);
+      return;
+    }
     let found: unknown;
     try {
       found = await this.#deps.library.resolve(target, range);
