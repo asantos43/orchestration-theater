@@ -166,6 +166,31 @@ describeWithLauncher('the code step: running a script', () => {
     expect(await events('workflow.code.unconfined')).toHaveLength(1);
   });
 
+  it('hands a run of a task its folder in OT_RUN_DIR, and a run of another workflow none', async () => {
+    await script(
+      'where.js',
+      "console.log(JSON.stringify({ dir: process.env.OT_RUN_DIR ?? 'none' }));",
+    );
+    const { launcher } = countingLauncher();
+    const params = { script: 'where.js', output: { dir: 'string' } };
+    const withFolder = createCodeStep(
+      depsOf(launcher, {
+        runFolder: (scenarioId, runId) => `/runs/${scenarioId}/${runId}`,
+      }),
+    );
+    expect(await withFolder.run(ctxOf(params, settingsOf()))).toMatchObject({
+      kind: 'done',
+      output: { dir: `/runs/${SCENARIO}/run-1` },
+    });
+    const withoutFolder = createCodeStep(depsOf(launcher, { runFolder: () => undefined }));
+    // another visit: the journal does not run a finished one again
+    const other = ctxOf(params, settingsOf(), { node: 'other', key: 'run-1:other:1' });
+    expect(await withoutFolder.run(other)).toMatchObject({
+      kind: 'done',
+      output: { dir: 'none' },
+    });
+  });
+
   it('takes the last line of the text when the script prints other things before', async () => {
     await script('out.js', "console.log('working...'); console.log(JSON.stringify({ ok: true }));");
     const step = createCodeStep(depsOf(countingLauncher().launcher));

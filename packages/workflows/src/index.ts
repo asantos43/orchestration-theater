@@ -13,3 +13,4 @@ export * from './hash.js';
 export * from './yaml.js';
 export * from './schema-file.js';
 export * from './definitions/play.js';
+export * from './task-definition.js';

@@ -150,6 +150,10 @@ describe('SchedulerService: a moment on time', () => {
         runId: workflowRun,
         scenarioId: 'scn-1',
         definition: { id: 'nightly' },
+        limits: {
+          budget_usd: { ceiling: 5, source: 'schedule' },
+          max_duration: { ceiling: 3_600_000, source: 'schedule' },
+        },
         inputs: { branch: 'main' },
       },
     ]);

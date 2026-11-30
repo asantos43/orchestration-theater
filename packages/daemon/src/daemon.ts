@@ -86,6 +86,13 @@ import type { Logger } from './logger.js';
 import type { McpAccess } from './mcp/access.js';
 import { DirectiveService, registerDirectiveTools } from './directives/index.js';
 import {
+  TaskService,
+  TaskStore,
+  TaskTools,
+  taskRunFolderOf,
+  taskSettingsOf,
+} from './tasks/index.js';
+import {
   QuotaService,
   quotaProbeOf,
   type QuotaProbeWiring,
@@ -98,7 +105,7 @@ import {
 } from './quota/index.js';
 import { BudgetService, budgetSettingsOf } from './budget/index.js';
 import { UsageAudit, UsageService, usageAuditSettingsOf, usageSettingsOf } from './usage/index.js';
-import { ToolHandlers } from './mcp/handlers.js';
+import { ToolFailure, ToolHandlers } from './mcp/handlers.js';
 import { registerBrowserTools, secretPathCheck, type BrowserTools } from './browser/index.js';
 import { nodePathHost, registerWorkTools, type ToolsDeps } from './tools/index.js';
 import { hiddenBundleDocsTools, registerBundleDocsTools } from './mcp/docs-tools.js';
@@ -135,6 +142,7 @@ import { startStalledPlays } from './orchestration/open-play.js';
 import { loadCrossCheckNotices } from './orchestration/cross-check-notices.js';
 import { deprecationWarnings } from './orchestration/role-executors.js';
 import { ScenarioHandlers } from './scenarios/handlers.js';
+import { taskBaseIdOf } from './scenarios/service.js';
 import { attachmentRootsPolicy } from './scenarios/attachment-roots.js';
 import { AttachmentService } from './scenarios/attachments.js';
 import { DirectSessionService } from './direct/service.js';
@@ -198,6 +206,7 @@ import { SchedulerService } from './scheduler/service.js';
 import type { OtLauncher } from './profiles/shims.js';
 import { resolveServiceCommand } from './service/self-command.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
+import { simulateWithFakeAgent } from './workflows/simulate-run.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
 import { AppliedChangeService } from './workspace/applied-change.js';
 import { installReadyWorkflows } from './workflows/definitions/ready-workflows.js';
@@ -617,6 +626,10 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     if (!handlers.has('propose_directive')) {
       registerDirectiveTools(handlers, directives, composition.store);
     }
+    // Phase 9b, P8: `promote` and `run_task`. The service is bound once the engine and the
+    // scenarios exist (`run`); until then a call answers `unavailable`.
+    const taskTools = new TaskTools(composition.store);
+    if (!handlers.has('promote') && !handlers.has('run_task')) taskTools.register(handlers);
     const workDeps: ToolsDeps = {
       store: composition.store,
       config: config.tools,
@@ -858,6 +871,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       scenarioHandlers,
       supervision,
       askDirector,
+      taskTools,
       gate,
       apiRef,
     });
@@ -917,6 +931,8 @@ interface RunInput {
   readonly scenarioHandlers: ScenarioHandlers;
   readonly supervision: SupervisionService;
   readonly askDirector: AskDirectorService;
+  /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
+  readonly taskTools: TaskTools;
   readonly gate: RecoveryGate;
   /** Where `run` leaves the API server it started, so a failure of the start-up can stop it. */
   readonly apiRef: { server?: ApiServer };
@@ -1133,11 +1149,24 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   const presetsRemount: { run?: () => Promise<void> } = {};
   // Phase 11c, P8: the registry of the scenario templates and the project profiles of the bundles.
   const scenarioCatalog = new ScenarioCatalog(scenarioCatalogFile(options.dataDir));
+  // Phase 9b, P8: the files of the tasks (definitions and runs); the engine finds them by the id of
+  // the task, and the `code` step hands the script the folder of its run.
+  const taskFiles = new TaskStore({ scenariosDir: paths.scenarios });
   const workflows =
     composition.codeHost === undefined || composition.issueTracker === undefined
       ? undefined
       : composeWorkflows({
           scenarioCatalog,
+          tasks: {
+            workflow: async (taskId, version) => {
+              const saved = await taskFiles.readVersion(taskId, version).catch(() => undefined);
+              return typeof saved === 'object' && saved !== null && 'workflow' in saved
+                ? saved.workflow
+                : undefined;
+            },
+            folder: (taskId) => taskFiles.folderOf(taskId),
+            runFolder: (scenarioId, runId) => taskRunFolderOf(taskFiles, scenarioId, runId),
+          },
           config: () => config.workflows,
           store,
           clock,
@@ -1507,6 +1536,43 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       void handle.stop('error');
     },
   });
+  // Phase 9b, P8: the tasks on the engine. The scenario of a task is made by the scenario service of
+  // the orchestration; the rehearsal of `task.define` is the engine over the fake agent.
+  const tasks = new TaskService({
+    store,
+    files: taskFiles,
+    runtime: workflows?.runtime,
+    settings: () => taskSettingsOf(config),
+    validate: () => workflows?.validateOptions() ?? {},
+    createTask: (taskInput) => {
+      if (orchestration === undefined) {
+        throw new ToolFailure('unavailable', 'This daemon has no scenarios to make a task in.');
+      }
+      return orchestration.scenarios.createTask(taskInput);
+    },
+    prospectiveId: taskBaseIdOf,
+    rehearse:
+      workflows === undefined
+        ? undefined
+        : async (workflow) => {
+            const settings = config.workflows;
+            const result = await simulateWithFakeAgent(workflow, {
+              maxSteps: settings.simulate.max_steps,
+              onLimit: settings.simulate.on_limit,
+              validate: workflows.validateOptions(),
+              environment: simulationEnvironment(config),
+              approvals: settings.simulate.approvals,
+              runtime: workflowRuntimeSettings(settings),
+              security: workflowSecuritySettings(settings),
+            });
+            return result.ok
+              ? { ok: true, status: result.status, steps: result.path.length }
+              : { ok: false, detail: result.detail };
+          },
+    clock,
+    logger,
+  });
+  input.taskTools.bind(tasks);
   const resumed = (await orchestration?.runner.resumeAll()) ?? { resumed: [], refused: [] };
   // The runs of the workflow engine (the plays of another `flowId`, which the runner above skips).
   const workflowsResumed = (await workflows?.runtime.resumeAll()) ?? { resumed: [], refused: [] };
@@ -1516,6 +1582,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       'workflow runs that could not be resumed (definition missing or changed)',
     );
   }
+  // The runs of the tasks the folders say are open: settled if their play ended while the daemon
+  // was down, watched otherwise (the engine took them up again just above).
+  await tasks.reconcile().catch((error: unknown) => {
+    logger.warn({ err: error }, 'the open task runs could not be reconciled');
+  });
   // A play the daemon died too early to start (killed between its creation and START) is in NEED
   // and has no effect to dispatch again: start it now (see `startStalledPlays`).
   if (orchestration !== undefined) {
@@ -1796,6 +1867,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       // The triggers stop looking and the runs of the workflows stop where they are (a restart
       // resumes them) before the orchestration quiesces.
       await attempt('workflow triggers', async () => workflows?.triggers.stop());
+      await attempt('tasks', () => {
+        tasks.stop();
+        return Promise.resolve();
+      });
       await attempt('workflow runtime', async () => workflows?.runtime.stop());
       await attempt('orchestration', async () => orchestration?.quiesce());
       await attempt('directives', () => directives.stop());
