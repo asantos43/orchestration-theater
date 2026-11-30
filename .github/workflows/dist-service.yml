@@ -13,12 +13,14 @@ on:
       - 'packages/daemon/src/commands/service*'
       - 'packages/daemon/src/cli.ts'
       - 'packages/daemon/src/config.ts'
+      - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
   push:
     branches: [main]
     paths:
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/commands/service*'
+      - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
   workflow_dispatch:
 
@@ -66,3 +68,30 @@ jobs:
             src/service src/commands/service.test.ts src/config-service.test.ts
         env:
           OT_TEST_REAL_SERVICE: '1'
+
+  # Phase 10b, P2a: the service at boot, with nobody logged in, on Linux (architecture 5.21). A test
+  # id, a "daemon" that only writes api.json, and the real systemd of the runner (disposable, with
+  # sudo without a password). One run per scope of `service.linux_scope`: user_linger (`systemd
+  # --user` + `loginctl enable-linger`, which the uninstall turns off again) and system (a unit in
+  # /etc/systemd/system with User=). The boot is simulated: the other sessions of the user end and
+  # the user manager restarts; the proof is that api.json appears again. It follows
+  # spikes/no-session/ci/linux.sh. [N] It runs only when this workflow runs (never on a developer machine).
+  linux-boot:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [user_linger, system]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: The service at boot (${{ matrix.mode }})
+        run: tools/acceptance/service-boot-linux.sh "${{ matrix.mode }}"

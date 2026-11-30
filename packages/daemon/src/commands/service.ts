@@ -11,6 +11,9 @@ import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { DaemonConfigSchema, loadConfig, type DaemonConfig } from '../config.js';
 import { InstanceLock, readLockInfo } from '../instance-lock.js';
 import { dataPaths, type DataPaths } from '../paths.js';
+import { execRunner, type CommandRunner } from '../service/command-runner.js';
+import { createServiceElevator, ServiceElevationError } from '../service/elevate.js';
+import type { ServiceElevator } from '../service/elevate.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
@@ -61,6 +64,10 @@ export interface ServiceCommandDeps {
   readonly fetch?: ApiFetch | undefined;
   /** How a daemon that did not stop is ended, as a last resort (default: `process.kill`). */
   readonly kill?: ((pid: number, signal: NodeJS.Signals) => void) | undefined;
+  /** Phase 10b, P2a: how the request for the administrator runs (default: the real runner). */
+  readonly run?: CommandRunner | undefined;
+  /** Phase 10b, P2a: whether there is a terminal to ask on (default: stdin and stderr are TTYs). */
+  readonly hasTerminal?: boolean | undefined;
 }
 
 export interface ServiceOptions {
@@ -84,6 +91,52 @@ function userIdOf(platform: NodeJS.Platform, env: Env): string | undefined {
   if (user === undefined || user === '') return undefined;
   const domain = env.USERDOMAIN;
   return domain === undefined || domain === '' ? user : `${domain}\\${user}`;
+}
+
+/**
+ * The elevator of the call (Phase 10b, P2a), from `service.elevate` and `service.elevate_timeout`.
+ * A config that cannot be read gives the defaults: `start` and `stop` must not depend on it.
+ */
+async function elevatorOf(
+  context: CommandContext,
+  deps: ServiceCommandDeps,
+  loaded?: DaemonConfig,
+): Promise<ServiceElevator> {
+  let service = loaded?.service;
+  if (service === undefined) {
+    try {
+      service = (await loadConfig(dataPaths(context.dataDir).config)).service;
+    } catch {
+      service = DaemonConfigSchema.parse({}).service;
+    }
+  }
+  return createServiceElevator({
+    platform: deps.platform,
+    mode: service.elevate,
+    run: deps.run ?? execRunner,
+    hasTerminal: deps.hasTerminal ?? (process.stdin.isTTY && process.stderr.isTTY),
+    timeoutMs: service.elevate_timeout,
+  });
+}
+
+/** Says what a request for the administrator that did not run was, and gives the exit code of it. */
+function reportElevation(context: CommandContext, error: ServiceElevationError): number {
+  const { t } = context;
+  const { result } = error;
+  if (result.kind === 'printed') {
+    context.out(t('service.elevationPrinted'));
+    context.out(result.line);
+    return result.exitCode;
+  }
+  const detail = result.detail ?? '';
+  const key = {
+    denied: 'service.elevationDenied',
+    no_helper: 'service.elevationNoHelper',
+    unsupported: 'service.elevationUnsupported',
+    failed: 'service.elevationFailed',
+  }[result.reason];
+  context.err(t(key, { method: result.method, detail }));
+  return result.exitCode;
 }
 
 function describeFailure(error: unknown): string {
@@ -124,6 +177,7 @@ export async function runServiceCommand(
     alive: deps.alive ?? isProcessAlive,
     fetch: deps.fetch ?? fetch,
     kill: deps.kill ?? ((pid, signal) => process.kill(pid, signal)),
+    elevator: () => elevatorOf(context, deps),
   });
   /** Says how the stop went; `false` when the daemon is still running (an error, never "stopped"). */
   const report = (outcome: StopOutcome): boolean => {
@@ -148,14 +202,14 @@ export async function runServiceCommand(
         }
         const config = await loadConfig(dataPaths(context.dataDir).config);
         // Phase 10b, P2 (docs/31): the key and the exit code are here; the backends bring `boot`
-        // in P2a (Linux), P2b (Windows) and P2c (macOS), and each removes this refusal for its
+        // in P2a (Linux, done), P2b (Windows) and P2c (macOS), and each removes this refusal for its
         // system. [proposta] Nothing is written before the refusal.
         // TODO(docs/31, D12, N373): the read point of `service.unattended_subscriptions` is the
         // install in `boot` mode (`require_ack` asks for and records the acknowledgement) and the
         // choice of the profile in the daemon with no session (`api_only` skips the subscription
         // profiles and writes `daemon.notice`). Both come with the steps above; with `allow`, the
         // default, nothing changes.
-        if (config.service.autostart === 'boot') {
+        if (config.service.autostart === 'boot' && deps.platform !== 'linux') {
           context.err(t('service.bootUnavailable'));
           return SERVICE_EXIT.boot_unavailable;
         }
@@ -171,19 +225,27 @@ export async function runServiceCommand(
           userId: userIdOf(deps.platform, deps.env),
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,
         };
-        const result = await service.install(spec);
+        const elevator = await elevatorOf(context, deps, config);
+        const result = await service.install(spec, { elevator });
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
         context.out(
-          t(spec.autostart === 'logon' ? 'service.autostartLogon' : 'service.autostartManual'),
+          t(
+            {
+              logon: 'service.autostartLogon',
+              boot: 'service.autostartBoot',
+              manual: 'service.autostartManual',
+            }[spec.autostart],
+          ),
         );
-        if (deps.platform === 'linux') context.out(t('service.lingerNote'));
-        if (spec.autostart === 'logon' && !options.noStart) {
+        if (deps.platform === 'linux' && spec.autostart !== 'boot')
+          context.out(t('service.lingerNote'));
+        if (spec.autostart !== 'manual' && !options.noStart) {
           if (await isLive()) {
             context.out(t('service.alreadyRunning'));
           } else {
             try {
-              await service.start();
+              await service.start({ elevator });
               context.out(t('service.started'));
             } catch (error) {
               // Installed is installed: a daemon that cannot start now is a warning, not a failure.
@@ -198,7 +260,7 @@ export async function runServiceCommand(
         // [proposta] A daemon started without the service (`ot daemon`, the one `ot tui` starts) is
         // stopped too: the program is going away. A stop that fails does not keep the definition.
         const outcome = await stopTheDaemon(tools(before.installed));
-        await service.uninstall();
+        await service.uninstall({ elevator: await elevatorOf(context, deps) });
         context.out(t(before.installed ? 'service.uninstalled' : 'service.wasNotInstalled'));
         return report(outcome) ? EXIT_OK : EXIT_FAILED;
       }
@@ -243,7 +305,10 @@ export async function runServiceCommand(
             ? t('service.statusDaemonRunning', { pid: reading.info.pid, url: reading.info.url })
             : t(held ? 'service.statusDaemonNoApi' : 'service.statusDaemonStopped'),
         );
-        if (deps.platform === 'linux' && status.installed) context.out(t('service.lingerNote'));
+        if (status.scope === 'system') context.out(t('service.statusScopeSystem'));
+        else if (deps.platform === 'linux' && status.installed) {
+          context.out(t(status.linger === true ? 'service.statusLingerOn' : 'service.lingerNote'));
+        }
         return EXIT_OK;
       }
       case 'start': {
@@ -251,7 +316,7 @@ export async function runServiceCommand(
           context.out(t('service.alreadyRunning'));
           return EXIT_OK;
         }
-        await service.start();
+        await service.start({ elevator: await elevatorOf(context, deps) });
         context.out(t('service.startedNow'));
         return EXIT_OK;
       }
@@ -267,6 +332,7 @@ export async function runServiceCommand(
       }
     }
   } catch (error) {
+    if (error instanceof ServiceElevationError) return reportElevation(context, error);
     if (error instanceof ServiceError && error.code === 'not_installed') {
       context.err(t('service.notInstalled'));
     } else if (error instanceof ServiceError && error.code === 'unavailable') {
@@ -297,6 +363,8 @@ interface StopTools {
   readonly alive: (pid: number) => boolean;
   readonly fetch: ApiFetch;
   readonly kill: (pid: number, signal: NodeJS.Signals) => void;
+  /** Phase 10b, P2a: the elevator of the call (a unit of the system is stopped by the administrator). */
+  readonly elevator: () => Promise<ServiceElevator>;
 }
 
 interface StopOutcome {
@@ -327,7 +395,7 @@ async function stopTheDaemon(tools: StopTools): Promise<StopOutcome> {
   let serviceError: Error | undefined;
   if (tools.installed) {
     try {
-      await tools.service.stop();
+      await tools.service.stop({ elevator: await tools.elevator() });
     } catch (error) {
       serviceError = error instanceof Error ? error : new Error(String(error));
     }

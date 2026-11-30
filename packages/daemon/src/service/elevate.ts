@@ -53,6 +53,21 @@ export type ElevationResult =
       readonly exitCode: number;
     };
 
+/**
+ * What a backend throws when a step that needs the administrator did not get it (Phase 10b, P2a):
+ * `printed` (`service.elevate: print`, the command is in `result.line`) or `failed`. The command of
+ * `ot service` turns it into the message and the exit code of the result.
+ */
+export class ServiceElevationError extends Error {
+  override name = 'ServiceElevationError';
+  readonly result: Extract<ElevationResult, { kind: 'printed' | 'failed' }>;
+
+  constructor(result: Extract<ElevationResult, { kind: 'printed' | 'failed' }>) {
+    super(result.kind === 'printed' ? 'the command was printed, not run' : 'the elevation failed');
+    this.result = result;
+  }
+}
+
 export interface ServiceElevatorInput {
   readonly platform: NodeJS.Platform;
   readonly mode: ElevateMode;
