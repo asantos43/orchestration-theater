@@ -1320,3 +1320,65 @@ describe('ClientAdapter telemetry hooks (Phase 8, P3)', () => {
     ]);
   });
 });
+
+describe('ClientAdapter.stderrWarning (Phase 10b, P2d)', () => {
+  const login = (line: string): ClientAdapterWarning | undefined =>
+    /login .*expire/iu.test(line) ? { kind: 'login_expiring', clientId: 'fake' } : undefined;
+
+  /** Opens a session on a process of the fake launcher and reads the stderr the transport got. */
+  async function readStderr(options: Partial<FakeClientAdapterOptions>, chunks: string[]) {
+    const { adapter, launcher, warnings } = setup(options);
+    const via = new FakeSessionTransport();
+    await adapter.openSession(profile, policy, '/work', via);
+    const process = launcher.launched[0];
+    const stderr = via.opened[0]?.process.stderr;
+    if (process === undefined || stderr === undefined) throw new Error('not opened');
+    const reader = stderr.getReader();
+    const seen: string[] = [];
+    for (const chunk of chunks) {
+      process.writeStderr(chunk);
+      const read = await reader.read();
+      if (!read.done) seen.push(new TextDecoder().decode(read.value));
+    }
+    return { warnings, seen, process, reader };
+  }
+
+  it('gives the transport the stderr unchanged and warns once per process, even across chunks and repeats', async () => {
+    const { warnings, seen } = await readStderr({ stderrWarning: login }, [
+      'starting\nyour login will exp',
+      'ire on Dec 1\nlogin may expire again\n',
+    ]);
+    expect(seen).toEqual([
+      'starting\nyour login will exp',
+      'ire on Dec 1\nlogin may expire again\n',
+    ]);
+    expect(warnings).toEqual([{ kind: 'login_expiring', clientId: 'fake' }]);
+  });
+
+  it('warns of nothing when no line is recognized, and when the recognizer throws', async () => {
+    const throwing = (): never => {
+      throw new Error('boom');
+    };
+    const quiet = await readStderr({ stderrWarning: login }, ['all well\n']);
+    expect(quiet.warnings).toEqual([]);
+    const thrown = await readStderr({ stderrWarning: throwing }, ['all well\n']);
+    expect(thrown.warnings).toEqual([]);
+    expect(thrown.seen).toEqual(['all well\n']);
+  });
+
+  it('leaves the process alone when the adapter has no recognizer', async () => {
+    const { adapter, launcher } = setup();
+    const via = new FakeSessionTransport();
+    await adapter.openSession(profile, policy, '/work', via);
+    expect(via.opened[0]?.process).toBe(launcher.launched[0]);
+  });
+
+  it('reads a line that ends with the stream', async () => {
+    const { warnings, process, reader } = await readStderr({ stderrWarning: login }, ['x\n']);
+    process.writeStderr('login will expire');
+    await reader.read();
+    process.exit();
+    await reader.read();
+    expect(warnings).toEqual([{ kind: 'login_expiring', clientId: 'fake' }]);
+  });
+});
