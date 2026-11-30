@@ -1119,6 +1119,33 @@ export const NOTIFICATION_OS_MODES = ['when_graphical', 'always', 'off'] as cons
 export type NotificationOsMode = (typeof NOTIFICATION_OS_MODES)[number];
 
 /**
+ * `tasks.definition_versions.mode` [proposta] (Phase 9b, P8; architecture 5.20): how many saved
+ * versions of the definition of a task stay in its folder. `all` (default): every one, the way a
+ * task that is audited wants it; `last_n`: the newest `tasks.definition_versions.keep`. The active
+ * version and a version a run still open was born in are never thrown away.
+ */
+export const TASK_DEFINITION_VERSION_MODES = ['all', 'last_n'] as const;
+export type TaskDefinitionVersionMode = (typeof TASK_DEFINITION_VERSION_MODES)[number];
+
+/**
+ * `tasks.runs.older` [proposta] (Phase 9b, P8): what becomes of the runs past `tasks.runs.keep_full`.
+ * `artifact_and_record` (default, the architecture): the folder keeps the artifact and the record
+ * of the run and loses the rest (inputs, logs, intermediate files); `record_only`: only the record;
+ * `delete`: the whole folder.
+ */
+export const TASK_RUN_OLDER_MODES = ['artifact_and_record', 'record_only', 'delete'] as const;
+export type TaskRunOlderMode = (typeof TASK_RUN_OLDER_MODES)[number];
+
+/**
+ * `tasks.rehearsal` [proposta] (Phase 9b, P8): the rehearsal of `task.define`, the short piece of
+ * 5.20 (the definition run by the engine over the fake agent, with nothing delivered). `advisory`
+ * (default): it runs before the draft is shown and its result goes with the draft, a failed one
+ * included; `required`: a rehearsal that does not end `done` refuses the draft; `off`: no rehearsal.
+ */
+export const TASK_REHEARSAL_MODES = ['advisory', 'required', 'off'] as const;
+export type TaskRehearsalMode = (typeof TASK_REHEARSAL_MODES)[number];
+
+/**
  * `recovery.orphans` [proposta] (Phase 11, P3): what the start-up does with a client process that a
  * dead daemon left alive (architecture 5.21, step 2). `kill` (default, what the code did before it
  * was a key): end its tree, found by the pid and start instant of its `sessions` row or by the launch
@@ -3172,6 +3199,32 @@ export const DaemonConfigSchema = z
           .transform((list) => [...new Set(list)]),
         os: z.enum(NOTIFICATION_OS_MODES).default('when_graphical'),
         timeout: DurationSchema.prefault('10s'),
+      })
+      .prefault({}),
+    /**
+     * The tasks on the workflow engine (Phase 9b, P8; architecture 5.20, D1/N356), [proposta] all
+     * of it. `definition_versions`: how many saved versions of a definition stay (see
+     * {@link TASK_DEFINITION_VERSION_MODES}; `keep` counts when the mode is `last_n`). `runs`: how
+     * many runs stay whole (`keep_full`, 30) and what the older ones become (`older`, see
+     * {@link TASK_RUN_OLDER_MODES}); `settle_poll` is how often the daemon looks at an open run to
+     * write its record when it ends. `rehearsal`: see {@link TASK_REHEARSAL_MODES}.
+     */
+    tasks: z
+      .strictObject({
+        definition_versions: z
+          .strictObject({
+            mode: z.enum(TASK_DEFINITION_VERSION_MODES).default('all'),
+            keep: z.int().min(1).default(10),
+          })
+          .prefault({}),
+        runs: z
+          .strictObject({
+            keep_full: z.int().min(0).default(30),
+            older: z.enum(TASK_RUN_OLDER_MODES).default('artifact_and_record'),
+            settle_poll: DurationSchema.prefault('2s'),
+          })
+          .prefault({}),
+        rehearsal: z.enum(TASK_REHEARSAL_MODES).default('advisory'),
       })
       .prefault({}),
     /** Retries and checkpoints (architecture 5.16). Resolved: the preset is already applied. */

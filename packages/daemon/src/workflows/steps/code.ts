@@ -32,7 +32,7 @@ import type { StepContext, StepResult, StepRunner } from './types.js';
  *   by the extension; with none the script is refused (`interpreter`).
  * - The environment is the one of the local tools (`tools.env_inherit`, `tools.env_allow`) plus
  *   `OT_IDEMPOTENCY_KEY` (the effective key of the journal record of the visit), `OT_RUN_ID` and
- *   `OT_NODE`. Nothing from the definition goes in the environment.
+ *   `OT_NODE` (and `OT_RUN_DIR`, the folder of the run, for a run of a task). Nothing from the definition goes in the environment.
  * - With no sandbox, `workflows.runtime.code.unconfined` decides: `allow` runs it, the way the local
  *   tools run their commands, and writes `workflow.code.unconfined`; `refuse` does not run it and
  *   writes `workflow.code.refused` (`unconfined`). A sandbox that cannot wrap the launch refuses the
@@ -60,6 +60,11 @@ export interface CodeStepDeps {
   readonly taskFolder: (scenarioId: string) => Promise<string>;
   /** The folder of a workflow definition (`<data>/workflows/<id>`). */
   readonly workflowFolder: (workflowId: string) => string;
+  /**
+   * The folder of this run of a task (`<task>/runs/<n>/`, Phase 9b P8), where its artifact goes; the
+   * script finds it in `OT_RUN_DIR`. `undefined` for a run that is not of a task: no variable.
+   */
+  readonly runFolder?: ((scenarioId: string, runId: string) => string | undefined) | undefined;
 }
 
 /** No deadline, for a command that has to take a time: the longest the clock accepts (about 24 days). */
@@ -225,6 +230,7 @@ export function createCodeStep(deps: CodeStepDeps): StepRunner {
       const timeoutMs = limit ?? NO_DEADLINE_MS;
       const argv = [...interpreter, located.path, ...extraArgs];
       const baseEnv = deps.env();
+      const runFolder = deps.runFolder?.(ctx.scenarioId, ctx.runId);
       const launcher = deps.launcher;
       const confine = deps.confine;
 
@@ -265,6 +271,7 @@ export function createCodeStep(deps: CodeStepDeps): StepRunner {
                   OT_IDEMPOTENCY_KEY: effectiveKey,
                   OT_RUN_ID: ctx.runId,
                   OT_NODE: ctx.node,
+                  ...(runFolder === undefined ? {} : { OT_RUN_DIR: runFolder }),
                 },
                 timeoutMs,
                 outputMaxBytes: settings.codeOutputMaxBytes,

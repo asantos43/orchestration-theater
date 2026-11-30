@@ -138,6 +138,19 @@ import {
   NotificationSentPayloadSchema,
 } from './notification-events.js';
 import {
+  TaskDefinitionPrunedPayloadSchema,
+  TaskDefinitionSavedPayloadSchema,
+  TaskDraftCancelledPayloadSchema,
+  TaskDraftProposedPayloadSchema,
+  TaskPromotionConfirmedPayloadSchema,
+  TaskRehearsalFinishedPayloadSchema,
+  TaskRunArtifactMissingPayloadSchema,
+  TaskRunFinishedPayloadSchema,
+  TaskRunPrunedPayloadSchema,
+  TaskRunRefusedPayloadSchema,
+  TaskRunStartedPayloadSchema,
+} from './task-events.js';
+import {
   WorkflowBindingChangedPayloadSchema,
   WorkflowBudgetExhaustedPayloadSchema,
 } from './workflow-binding-events.js';
@@ -617,6 +630,62 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'notification.failed',
     schemaVersion: 1,
     payload: NotificationFailedPayloadSchema,
+  }),
+  // The tasks on the workflow engine (Phase 9b, P8).
+  defineEventType({
+    type: 'task.definition.saved',
+    schemaVersion: 1,
+    payload: TaskDefinitionSavedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.definition.pruned',
+    schemaVersion: 1,
+    payload: TaskDefinitionPrunedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.rehearsal.finished',
+    schemaVersion: 1,
+    payload: TaskRehearsalFinishedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.draft.proposed',
+    schemaVersion: 1,
+    payload: TaskDraftProposedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.draft.cancelled',
+    schemaVersion: 1,
+    payload: TaskDraftCancelledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.promotion.confirmed',
+    schemaVersion: 1,
+    payload: TaskPromotionConfirmedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.run.started',
+    schemaVersion: 1,
+    payload: TaskRunStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.run.finished',
+    schemaVersion: 1,
+    payload: TaskRunFinishedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.run.refused',
+    schemaVersion: 1,
+    payload: TaskRunRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.run.artifact_missing',
+    schemaVersion: 1,
+    payload: TaskRunArtifactMissingPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.run.pruned',
+    schemaVersion: 1,
+    payload: TaskRunPrunedPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1647,6 +1716,17 @@ export type DeliveryUndonePayload = DaemonEventPayloads['delivery.undone'];
 export type DeliveryUndoFailedPayload = DaemonEventPayloads['delivery.undo_failed'];
 export type NotificationSentPayload = DaemonEventPayloads['notification.sent'];
 export type NotificationFailedPayload = DaemonEventPayloads['notification.failed'];
+export type TaskDefinitionSavedPayload = DaemonEventPayloads['task.definition.saved'];
+export type TaskDefinitionPrunedPayload = DaemonEventPayloads['task.definition.pruned'];
+export type TaskRehearsalFinishedPayload = DaemonEventPayloads['task.rehearsal.finished'];
+export type TaskDraftProposedPayload = DaemonEventPayloads['task.draft.proposed'];
+export type TaskDraftCancelledPayload = DaemonEventPayloads['task.draft.cancelled'];
+export type TaskPromotionConfirmedPayload = DaemonEventPayloads['task.promotion.confirmed'];
+export type TaskRunStartedPayload = DaemonEventPayloads['task.run.started'];
+export type TaskRunFinishedPayload = DaemonEventPayloads['task.run.finished'];
+export type TaskRunRefusedPayload = DaemonEventPayloads['task.run.refused'];
+export type TaskRunArtifactMissingPayload = DaemonEventPayloads['task.run.artifact_missing'];
+export type TaskRunPrunedPayload = DaemonEventPayloads['task.run.pruned'];
 export type DirectiveCreatedPayload = DaemonEventPayloads['directive.created'];
 export type DirectiveActivatedPayload = DaemonEventPayloads['directive.activated'];
 export type DirectiveValidityChangedPayload = DaemonEventPayloads['directive.validity_changed'];
