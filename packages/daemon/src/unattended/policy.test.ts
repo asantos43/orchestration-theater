@@ -33,7 +33,7 @@ describe('the keys of the decision nobody answers', () => {
     const config = DaemonConfigSchema.parse({});
     expect(config.chat.unanswered).toEqual({ mode: 'wait_then_recommended', wait_for: 1_800_000 });
     expect(config.schedule.unattended_decision).toEqual({
-      mode: 'recommended',
+      mode: 'wait_then_recommended',
       wait_for: 3_600_000,
       irreversible: 'safe_option',
     });
@@ -81,7 +81,11 @@ describe('the policy of the keys', () => {
 
   it('turns schedule.unattended_decision into a mode, a wait and the irreversible rule', () => {
     expect(
-      schedulePolicy({ mode: 'recommended', wait_for: 5_000, irreversible: 'safe_option' }),
+      schedulePolicy({
+        mode: 'wait_then_recommended',
+        wait_for: 5_000,
+        irreversible: 'safe_option',
+      }),
     ).toEqual({
       source: 'schedule',
       mode: 'wait_then_recommended',
@@ -175,7 +179,7 @@ describe('the override of a scenario', () => {
   const base = {
     chat: { mode: 'wait_then_recommended' as const, wait_for: 1_800_000 as number | null },
     schedule: {
-      mode: 'recommended' as const,
+      mode: 'wait_then_recommended' as const,
       wait_for: 3_600_000,
       irreversible: 'safe_option' as const,
     },
