@@ -209,6 +209,7 @@ describe('daemon event registry', () => {
       'workflow.code.unconfined',
       'workflow.model.schema_invalid',
       'workflow.delivery.finished',
+      'limits.exceeded',
       'workflow.notified',
       'workflow.binding.changed',
       'workflow.budget_exhausted',

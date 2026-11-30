@@ -204,6 +204,7 @@ import {
   SelectionConfigSchema,
 } from './role-executors-config.js';
 import { FlowsConfigSchema, ScenarioConfigSchema, scenarioFlowProblem } from './flows-config.js';
+import { SCHEDULE_LIMIT_COMBINE_MODES } from './workflows/limits.js';
 import { RolesConfigSchema } from './role-policy-config.js';
 import {
   APP_TERMINAL_MODES,
@@ -4237,7 +4238,7 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
-     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361), P7 and P9 are here; the
+     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361), P5, P7 and P9 are here; the
      * scheduler (P6) adds its keys to this section.
      * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
      *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
@@ -4252,6 +4253,13 @@ export const DaemonConfigSchema = z
      *   `ot run` at the next moment of any schedule, and writes it again when that moment changes;
      *   `per_task` keeps one for each active schedule; `off` keeps none and removes the ones left.
      *   A schedule may say its own mode in `rules.os_trigger`.
+     * - `budget` (Phase 9b, P5, [proposta] all of it): the limits of the runs of the workflow engine.
+     *   `budget.max_duration` and `budget.usd` are the ceiling of a SCHEDULED run whose definition
+     *   has no `limits` of that kind; absent, the preset (`balanced`) gives 1 h and US$ 5
+     *   (`resolveScheduleCeiling`, `workflows/limits.ts`). `budget.combine` (default `min`): how the
+     *   `limits` of the definition and this ceiling become the limits of the run, see
+     *   {@link SCHEDULE_LIMIT_COMBINE_MODES}. The scheduler (P6) reads them; the engine only holds a
+     *   run to the limits it is given.
      */
     schedule: z
       .strictObject({
@@ -4270,6 +4278,13 @@ export const DaemonConfigSchema = z
             message: 'schedule.keep_awake_release_grace must be 1m or less',
           },
         ).prefault(DEFAULT_KEEP_AWAKE_RELEASE_GRACE),
+        budget: z
+          .strictObject({
+            max_duration: DurationSchema.optional(),
+            usd: z.number().positive().optional(),
+            combine: z.enum(SCHEDULE_LIMIT_COMBINE_MODES).default('min'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**
