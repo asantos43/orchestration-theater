@@ -166,6 +166,29 @@ describeWithLauncher('the code step: running a script', () => {
     expect(await events('workflow.code.unconfined')).toHaveLength(1);
   });
 
+  it('hands an argument that is an object, a list or a number as text (the JSON of the first two)', async () => {
+    await script(
+      'scripts/args.js',
+      'console.log(JSON.stringify({ args: process.argv.slice(2) }));',
+    );
+    const { launcher } = countingLauncher();
+    const step = createCodeStep(depsOf(launcher));
+    const result = await step.run(
+      ctxOf(
+        {
+          script: 'scripts/args.js',
+          args: [{ a: 1, b: ['x'] }, ['u', 'v'], 7, true, 'plain'],
+          output: { args: 'unknown' },
+        },
+        settingsOf(),
+      ),
+    );
+    expect(result).toMatchObject({
+      kind: 'done',
+      output: { args: ['{"a":1,"b":["x"]}', '["u","v"]', '7', 'true', 'plain'] },
+    });
+  });
+
   it('hands a run of a task its folder in OT_RUN_DIR, and a run of another workflow none', async () => {
     await script(
       'where.js',
