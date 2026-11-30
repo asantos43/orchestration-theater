@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { OsTriggerError, type OsTriggerSpec } from '@otheater/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CommandRunner } from '../../service/command-runner.js';
@@ -224,12 +224,12 @@ describe('WindowsTaskTrigger', () => {
 describe('LaunchdTrigger', () => {
   const make = (run: FakeCommandRunner, prefix?: string): LaunchdTrigger =>
     new LaunchdTrigger({ home: temp.dir, uid: 501, run: run.run, prefix, timeZone: 'UTC' });
-  const agents = (): string => join(temp.dir, 'Library', 'LaunchAgents');
+  const agents = (): string => posix.join(temp.dir, 'Library', 'LaunchAgents');
 
   it('writes the plist and bootstraps it in the domain of the user, after a bootout', async () => {
     const run = new FakeCommandRunner().on('print', { code: 113 });
     const result = await make(run).set(SPEC);
-    const file = join(agents(), 'com.otheater.run.next.plist');
+    const file = posix.join(agents(), 'com.otheater.run.next.plist');
     expect(result).toEqual({ changed: true, location: file });
     expect(await readFile(file, 'utf8')).toContain('<integer>12</integer>');
     // With no plist on disk there is nothing to ask launchd about: out, then in.
@@ -261,7 +261,7 @@ describe('LaunchdTrigger', () => {
     await trigger.set(SPEC);
     await trigger.set({ ...SPEC, id: 'sch3' });
     await mkdir(agents(), { recursive: true });
-    await writeFile(join(agents(), 'com.example.other.plist'), '');
+    await writeFile(posix.join(agents(), 'com.example.other.plist'), '');
     expect(await trigger.list()).toEqual([{ id: 'next' }, { id: 'sch3' }]);
 
     run.calls.length = 0;
