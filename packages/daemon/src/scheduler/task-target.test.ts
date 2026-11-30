@@ -24,6 +24,7 @@ import { SchedulerService } from './service.js';
 
 const CHAT = 'talk-1';
 const ARTIFACT = 'summary.md';
+const HALF_HOUR = 1_800_000;
 const HOUR = 3_600_000;
 
 /** The `code` step of the tests: it writes the artifact into the folder of its run. */
@@ -179,10 +180,10 @@ async function setup() {
     publish(world, workflow);
     return taskId;
   };
-  const hourly = (target: string, rules: ScheduleRecord['rules'] = {}) =>
+  const hourly = (target: string, rules: ScheduleRecord['rules'] = {}, expression = '0 * * * *') =>
     repository.create({
       target,
-      spec: { kind: 'cron', expression: '0 * * * *' },
+      spec: { kind: 'cron', expression },
       timezone: 'UTC',
       rules,
     });
@@ -275,10 +276,11 @@ describe('a schedule whose target is a task', () => {
     const t = await setup();
     const taskId = await t.makeTask();
     t.code.block = 'write';
-    const schedule = await t.hourly(taskId);
-    await t.world.clock.advance(HOUR);
+    // every 30 minutes: the second moment comes before the hour that the run is allowed to last
+    const schedule = await t.hourly(taskId, {}, '*/30 * * * *');
+    await t.world.clock.advance(HALF_HOUR);
     expect(await t.scheduler.tick()).toBe(1);
-    await t.world.clock.advance(HOUR);
+    await t.world.clock.advance(HALF_HOUR);
     expect(await t.scheduler.tick()).toBe(0);
 
     expect(t.started).toHaveLength(1);
