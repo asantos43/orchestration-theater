@@ -1934,7 +1934,7 @@ plugins:
 
 O daemon dispara peças sozinho, no horário: o agendador age como se você tivesse escrito a necessidade no chat. Não há pipeline novo. A peça agendada passa pela mesma máquina de estados, seleção de Executores, permissões e eventos de qualquer outra.
 
-**Tarefa agendada = modelo de peça**, guardado no store (tabela `schedules`, seção 7). Desde a v0.14, o mesmo agendamento também dispara a execução de um cenário do tipo tarefa (5.20). Nesse caso, ele aponta para a tarefa e a versão da definição, em vez de uma necessidade, e os campos abaixo de projeto não se aplicam. O agendamento de um projeto tem:
+**Tarefa agendada = modelo de peça**, guardado no store (tabela `schedules`, seção 7). Desde a v0.14, o mesmo agendamento também dispara a execução de um cenário do tipo tarefa (5.20). Nesse caso, ele aponta para a tarefa e a versão da definição, em vez de uma necessidade, e os campos abaixo de projeto não se aplicam. O alvo de um agendamento (`target`) é, portanto, uma tarefa (`task-...`) ou um workflow da biblioteca: com uma tarefa, o agendador a inicia pelo mesmo caminho do `run_task` (Fase 9b, P15b [proposta]), a execução tem o id `run-<tarefa>-<n>`, a pasta e os eventos `task.run.*` da tarefa, e `rules.scenario` é dispensado (a tarefa é o próprio cenário); com um workflow, a execução tem o id `sch-<agendamento>-<momento>`. O agendamento de um projeto tem:
 - cenário: projeto e branch base;
 - texto da necessidade (ex.: "atualizar dependências e corrigir o que quebrar");
 - overrides opcionais: executores por papel (chave `roles`, com a mesma forma do override por cenário, 5.7), limites, timeout;

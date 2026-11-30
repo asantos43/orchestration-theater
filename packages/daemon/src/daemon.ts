@@ -89,6 +89,7 @@ import {
   TaskService,
   TaskStore,
   TaskTools,
+  createScheduledTasks,
   taskRunFolderOf,
   taskSettingsOf,
 } from './tasks/index.js';
@@ -1740,6 +1741,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     quota,
     clock,
   });
+  const scheduledTasks = createScheduledTasks({
+    service: tasks,
+    files: taskFiles,
+    scenarios: store.scenarios,
+  });
   const scheduleService =
     workflows === undefined
       ? undefined
@@ -1749,6 +1755,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           settings: () => config.schedule,
           runtime: workflows.runtime,
           library: workflows.library,
+          // P15b: the schedules whose target is a task start it by the path of `run_task`.
+          taskRunner: scheduledTasks,
           plays: store.plays,
           events: store.events,
           logger,
@@ -1769,6 +1777,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           scheduler: scheduleService,
           osTrigger: osTriggerService,
           library: workflows.library,
+          tasks: scheduledTasks,
           quota: scheduleQuotaGate,
           events: store.events,
           logger,

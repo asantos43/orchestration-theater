@@ -16,8 +16,13 @@ import {
   type Store,
 } from '@otheater/core';
 import { FakeCodeHost, InMemoryStore } from '@otheater/core/testing';
+import pino from 'pino';
 import type { ValidateOptions } from '@otheater/workflows';
 import { defaultLauncher } from '../compose.js';
+import { parseConfig } from '../config.js';
+import { ScheduleManager } from '../scheduler/manage.js';
+import { ScheduleRepository } from '../scheduler/schedule-repository.js';
+import { SchedulerService } from '../scheduler/service.js';
 import { taskBaseIdOf } from '../scenarios/service.js';
 import { DEFAULT_WORKFLOW_RUNTIME } from '../workflows/runtime-config.js';
 import type { WorkflowRuntime } from '../workflows/runtime.js';
@@ -28,6 +33,7 @@ import { FakeAgentRunPort } from '../workflows/steps/agent/agent.test-support.js
 import { createCodeStep, createModelStep, GENERIC_STEP_RUNNERS } from '../workflows/steps/index.js';
 import type { ToolCaller, ToolCallResult, ToolRef } from '../workflows/steps/types.js';
 import type { EffectVerdict } from '../workspace/effects.js';
+import { createScheduledTasks } from './scheduled.js';
 import { TaskService, taskRunFolderOf, type TaskRehearse } from './service.js';
 import { DEFAULT_TASK_SETTINGS, type TaskSettings } from './settings.js';
 import { TaskStore } from './store.js';
@@ -572,4 +578,47 @@ export function zipOf(entries: readonly { name: string; data: string | Buffer }[
   end.writeUInt32LE(directory.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, directory, end]);
+}
+
+// ---- the scheduler over the same harness (Fase 9b, P15b) ----
+
+/**
+ * The scheduler and the manager of the schedules over a harness of the examples: the same store, the
+ * same clock (the FakeClock of the world), and the tasks started by the path of `run_task`.
+ */
+export function scheduleOver(harness: ExampleHarness): {
+  readonly repository: ScheduleRepository;
+  readonly scheduler: SchedulerService;
+  readonly manager: ScheduleManager;
+} {
+  const { world } = harness;
+  const repository = new ScheduleRepository({ store: world.store, clock: world.clock });
+  const settings = parseConfig('').schedule;
+  const scheduledTasks = createScheduledTasks({
+    service: harness.service,
+    files: harness.files,
+    scenarios: world.store.scenarios,
+  });
+  const logger = pino({ level: 'silent' });
+  const scheduler = new SchedulerService({
+    clock: world.clock,
+    repository,
+    settings: () => settings,
+    runtime: harness.runtime,
+    library: { resolve: () => Promise.resolve(undefined) },
+    taskRunner: scheduledTasks,
+    plays: world.store.plays,
+    events: world.store.events,
+    logger,
+  });
+  const manager = new ScheduleManager({
+    clock: world.clock,
+    repository,
+    scheduler,
+    library: { resolve: () => Promise.resolve(undefined) },
+    tasks: scheduledTasks,
+    events: world.store.events,
+    logger,
+  });
+  return { repository, scheduler, manager };
 }

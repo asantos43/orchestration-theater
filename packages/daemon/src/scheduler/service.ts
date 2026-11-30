@@ -10,17 +10,24 @@ import {
   type ScheduleRunRecord,
 } from '@otheater/core';
 import type { DaemonEventPayloads, DaemonEventType, ScheduleFireOrigin } from '@otheater/protocol';
+import { isTaskId } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { KeepAwakeManager } from '../keep-awake/index.js';
 import type { Logger } from '../logger.js';
 import { situationText, writeSituation, type SituationCorrelation } from '../situations.js';
 import type { WorkflowLibrary } from '../workflows/library.js';
-import { combineLimits, definitionLimits, resolveScheduleCeiling } from '../workflows/limits.js';
+import {
+  combineLimits,
+  definitionLimits,
+  resolveScheduleCeiling,
+  type RunLimits,
+} from '../workflows/limits.js';
 import type { WorkflowRuntime } from '../workflows/runtime.js';
 import { computeNextFire } from './next-fire.js';
 import { resolveSchedulePolicy, type SchedulePolicy } from './policy.js';
 import { OPEN_QUOTA_GATE, type QuotaGate } from './quota-gate.js';
 import type { ScheduleRepository } from './schedule-repository.js';
+import type { ScheduledTaskPort } from './task-port.js';
 
 /**
  * The scheduler (architecture 5.15 and 5.20, Phase 9b P6): a loop that fires the workflow of a
@@ -37,11 +44,16 @@ import type { ScheduleRepository } from './schedule-repository.js';
  * - **Quota.** While every subscription is exhausted a moment waits for the reset, up to
  *   `schedule.quota.max_delay`; past it, the moment is skipped and the Producer is told.
  * - Each moment is a row of `schedule_runs`, and each turn of it is an event.
+ * - **The target** is a workflow of the library or a task (`isTaskId`, P15b). A task is started by
+ *   `deps.taskRunner`, the path of `run_task`: its run is `run-<task>-<n>`, with its folder and its
+ *   `task.run.*` events, and that id is what `schedule_runs.workflow_run` keeps. Every rule above
+ *   (window, overlap, quota, limits, keep-awake, events) is the same for both.
  *
  * The state is the store's, never the process's: `fired` is written BEFORE the workflow starts, so a
  * crash in between leaves a `fired` row with no play, which the next look turns into `failed`. The
  * id of the workflow run is deterministic (`sch-<schedule>-<moment>`), so a second start of the
- * same moment is a `Conflict`, never a second run.
+ * same moment is a `Conflict`, never a second run. (A task has the id of the task service,
+ * `run-<task>-<n>`, known only after the start.)
  *
  * Everything runs one thing at a time (a promise chain), so a `fire` from the route and a tick of
  * the loop never interleave. An error in one schedule is logged and the loop goes on.
@@ -68,6 +80,11 @@ export interface SchedulerDeps {
   readonly settings: () => DaemonConfig['schedule'];
   readonly runtime: Pick<WorkflowRuntime, 'start' | 'cancel'>;
   readonly library: Pick<WorkflowLibrary, 'resolve'>;
+  /**
+   * Starts the runs of the schedules whose target is a task (P15b). Absent: such a moment fails to
+   * start (`schedule.run_failed`, phase `start`).
+   */
+  readonly taskRunner?: Pick<ScheduledTaskPort, 'start'> | undefined;
   readonly plays: Pick<PlayRegistry, 'get'>;
   readonly events: Pick<EventLog, 'append'>;
   readonly logger: Logger;
@@ -745,6 +762,9 @@ export class SchedulerService {
     }
 
     // 3. What to start.
+    if (isTaskId(schedule.target)) {
+      return this.#launchTask(schedule, scheduledFor, origin, policy, existing, now);
+    }
     const { rules } = policy;
     if (rules.scenario === undefined) {
       return this.#failToStart(
@@ -788,17 +808,7 @@ export class SchedulerService {
           });
     const lease = await this.#deps.keepAwake?.acquire(`schedule ${schedule.id}`);
     if (lease !== undefined) this.#leases.set(workflowRun, lease);
-    // The limits of the run (P5): the ones of the definition combined with `schedule.budget.*`, whose
-    // gaps the preset fills (`combineLimits` by `schedule.budget.combine`).
-    const settings = this.#deps.settings();
-    const limits = combineLimits(
-      definitionLimits(limitsOfDefinition(definition)),
-      resolveScheduleCeiling(
-        { maxDurationMs: settings.budget.max_duration, usd: settings.budget.usd },
-        settings.preset,
-      ),
-      settings.budget.combine,
-    );
+    const limits = this.#limitsOf(definition);
     try {
       const started = await this.#deps.runtime.start({
         runId: workflowRun,
@@ -826,6 +836,87 @@ export class SchedulerService {
       await this.#closeFailed(run, workflowRun, 'start', text, this.#deps.clock.now(), schedule);
       return 'failed';
     }
+    await this.#emit('schedule.fired', {
+      schedule: schedule.id,
+      target: schedule.target,
+      scheduledFor,
+      run: run.id,
+      origin,
+      lateMs: lateOf(now, scheduledFor),
+    });
+    await this.#emit('schedule.run_started', {
+      schedule: schedule.id,
+      run: run.id,
+      workflowRun,
+      target: schedule.target,
+      scheduledFor,
+    });
+    return 'fired';
+  }
+
+  /**
+   * The limits of a run (P5): the ones of the definition combined with `schedule.budget.*`, whose
+   * gaps the preset fills (`combineLimits` by `schedule.budget.combine`).
+   */
+  #limitsOf(definition: unknown): RunLimits {
+    const settings = this.#deps.settings();
+    return combineLimits(
+      definitionLimits(limitsOfDefinition(definition)),
+      resolveScheduleCeiling(
+        { maxDurationMs: settings.budget.max_duration, usd: settings.budget.usd },
+        settings.preset,
+      ),
+      settings.budget.combine,
+    );
+  }
+
+  /**
+   * Starts the run of a task (P15b). The id of the run, `run-<task>-<n>`, is the task service's: it
+   * is known only after the start, so the row is written `fired` with no run first (a crash in
+   * between is closed as `failed` by the next look) and gets the id after.
+   */
+  async #launchTask(
+    schedule: ScheduleRecord,
+    scheduledFor: number,
+    origin: ScheduleFireOrigin,
+    policy: SchedulePolicy,
+    existing: ScheduleRunRecord | undefined,
+    now: number,
+  ): Promise<LaunchOutcome> {
+    const runner = this.#deps.taskRunner;
+    if (runner === undefined) {
+      return this.#failToStart(
+        schedule,
+        scheduledFor,
+        existing,
+        `this daemon cannot start the task ${schedule.target}`,
+      );
+    }
+    const { rules } = policy;
+    const run =
+      existing === undefined
+        ? await this.#record(schedule, scheduledFor, 'fired', null, undefined, undefined, now)
+        : await this.#deps.repository.updateRun(existing.id, {
+            state: 'fired',
+            firedAt: now,
+            reason: null,
+          });
+    const lease = await this.#deps.keepAwake?.acquire(`schedule ${schedule.id}`);
+    let workflowRun: string;
+    try {
+      const started = await runner.start(schedule.target, rules.inputs, {
+        versionRange: policy.rules.versionRange,
+        limits: (definition) => this.#limitsOf(definition),
+      });
+      workflowRun = started.runId;
+    } catch (error) {
+      await lease?.release();
+      const text = situationText(error, 300) ?? 'the task could not start';
+      await this.#closeFailed(run, null, 'start', text, this.#deps.clock.now(), schedule);
+      return 'failed';
+    }
+    if (lease !== undefined) this.#leases.set(workflowRun, lease);
+    await this.#deps.repository.updateRun(run.id, { workflowRunId: workflowRun });
     await this.#emit('schedule.fired', {
       schedule: schedule.id,
       target: schedule.target,
@@ -977,7 +1068,9 @@ export class SchedulerService {
 
 function parseRulesScenario(schedule: ScheduleRecord): string | undefined {
   const scenario = schedule.rules.scenario;
-  return typeof scenario === 'string' && scenario.length > 0 ? scenario : undefined;
+  if (typeof scenario === 'string' && scenario.length > 0) return scenario;
+  // A task is its own scenario (P15b).
+  return isTaskId(schedule.target) ? schedule.target : undefined;
 }
 
 function originOf(reason: string | null): ScheduleFireOrigin {
