@@ -18,6 +18,7 @@ import {
   type TaskServiceOptions,
 } from './service.js';
 import { DEFAULT_TASK_SETTINGS, type TaskSettings } from './settings.js';
+import { TASK_STEP_FAILED_KIND } from './step-failed.js';
 import { TaskStore } from './store.js';
 
 const CHAT = 'talk-1';
@@ -693,6 +694,320 @@ describe('retention', () => {
     await writeFile(join(started.folder, 'notes', 'log.txt'), 'x');
     await h.service.settle(taskId, started.n);
     expect(await readdir(join(started.folder, 'notes'))).toEqual(['log.txt']);
+  });
+});
+
+// ---- Phase 9b, P14: a failed `code` step is the judgment point `task_step_failed` ----
+
+interface FakeDirector {
+  readonly woken: { readonly scenarioId: string; readonly text: string }[];
+  /** Makes the next wakes fail (a Director whose session cannot be opened). */
+  failing: boolean;
+  readonly port: NonNullable<TaskServiceOptions['director']>;
+}
+
+function fakeDirector(): FakeDirector {
+  const director: FakeDirector = {
+    woken: [],
+    failing: false,
+    port: {
+      wake: (input) => {
+        if (director.failing) return Promise.reject(new Error('no session'));
+        director.woken.push(input);
+        return Promise.resolve();
+      },
+    },
+  };
+  return director;
+}
+
+async function eventsOf(world: World, type: string) {
+  return (await world.store.events.readFrom(0, 10_000)).filter((event) => event.type === type);
+}
+
+async function judgmentsOf(world: World, states: readonly ('pending' | 'decided' | 'cancelled')[]) {
+  return await world.store.decisions.list({ kinds: [TASK_STEP_FAILED_KIND], states });
+}
+
+describe('a failed code step: the judgment point task_step_failed', () => {
+  async function failing(extra: Partial<TaskServiceOptions> = {}) {
+    const director = fakeDirector();
+    const h = await harness({ director: director.port, ...extra });
+    const taskId = await makeTask(h);
+    h.code.failAt = 'write';
+    return { h, taskId, director };
+  }
+
+  it('opens the decision, wakes the Director and writes the failure in the record', async () => {
+    const { h, taskId, director } = await failing();
+    const { record } = await runToEnd(h, taskId, {});
+    expect(record).toMatchObject({
+      status: 'failed',
+      failure: { node: 'write', reason: 'code_exit_nonzero' },
+    });
+    const [decision, ...rest] = await judgmentsOf(h.world, ['pending']);
+    expect(rest).toEqual([]);
+    expect(decision).toMatchObject({
+      id: `${record?.runId ?? ''}:judge:task_step_failed`,
+      scenarioId: taskId,
+      playId: null,
+      kind: TASK_STEP_FAILED_KIND,
+      input: {
+        taskId,
+        runId: record?.runId,
+        n: 1,
+        version: '1.0.0',
+        node: 'write',
+        reason: 'code_exit_nonzero',
+        streak: 1,
+        retriesLeft: 2,
+        maxRetries: 2,
+        nodeDefinition: { step: 'code' },
+      },
+    });
+    expect(director.woken).toHaveLength(1);
+    expect(director.woken[0]?.scenarioId).toBe(taskId);
+    expect(director.woken[0]?.text).toContain(decision?.id ?? 'no decision');
+    const [event] = await eventsOf(h.world, 'task.step.failed');
+    expect(event?.payload).toMatchObject({
+      taskId,
+      node: 'write',
+      reason: 'code_exit_nonzero',
+      streak: 1,
+      outcome: 'director_woken',
+      decisionId: decision?.id,
+    });
+    // The record is written once, so a second settle neither wakes nor opens another.
+    await h.service.settle(taskId, 1);
+    expect(director.woken).toHaveLength(1);
+    expect(await judgmentsOf(h.world, ['pending'])).toHaveLength(1);
+  });
+
+  it('a run that does not fail wakes nobody', async () => {
+    const director = fakeDirector();
+    const h = await harness({ director: director.port });
+    const taskId = await makeTask(h);
+    await runToEnd(h, taskId);
+    expect(director.woken).toEqual([]);
+    expect(await eventsOf(h.world, 'task.step.failed')).toEqual([]);
+  });
+
+  it('wake_after: below the streak only the event, at the streak the Director is woken', async () => {
+    const { h, taskId, director } = await failing();
+    h.settings = { ...h.settings, stepFailed: { ...h.settings.stepFailed, wakeAfter: 2 } };
+    await runToEnd(h, taskId);
+    expect(director.woken).toEqual([]);
+    expect(await judgmentsOf(h.world, ['pending'])).toEqual([]);
+    expect((await eventsOf(h.world, 'task.step.failed')).map((e) => e.payload)).toMatchObject([
+      { streak: 1, outcome: 'below_threshold' },
+    ]);
+    await runToEnd(h, taskId);
+    expect(director.woken).toHaveLength(1);
+    const [decision] = await judgmentsOf(h.world, ['pending']);
+    expect(decision?.input).toMatchObject({ n: 2, streak: 2 });
+  });
+
+  it('a run that did not fail at the node breaks the streak', async () => {
+    const { h, taskId, director } = await failing();
+    h.settings = { ...h.settings, stepFailed: { ...h.settings.stepFailed, wakeAfter: 2 } };
+    await runToEnd(h, taskId);
+    h.code.failAt = undefined;
+    await runToEnd(h, taskId);
+    h.code.failAt = 'write';
+    await runToEnd(h, taskId);
+    expect(director.woken).toEqual([]);
+    expect((await eventsOf(h.world, 'task.step.failed')).map((e) => e.payload)).toMatchObject([
+      { n: 1, streak: 1, outcome: 'below_threshold' },
+      { n: 3, streak: 1, outcome: 'below_threshold' },
+    ]);
+  });
+
+  it('mode record_only: the event and nothing else', async () => {
+    const { h, taskId, director } = await failing();
+    h.settings = { ...h.settings, stepFailed: { ...h.settings.stepFailed, mode: 'record_only' } };
+    await runToEnd(h, taskId);
+    expect(director.woken).toEqual([]);
+    expect(await judgmentsOf(h.world, ['pending'])).toEqual([]);
+    expect((await eventsOf(h.world, 'task.step.failed')).map((e) => e.payload)).toMatchObject([
+      { outcome: 'record_only' },
+    ]);
+  });
+
+  it('without a way to wake the Director, the failure is an event and no decision opens', async () => {
+    const h = await harness();
+    const taskId = await makeTask(h);
+    h.code.failAt = 'write';
+    await runToEnd(h, taskId);
+    expect(await judgmentsOf(h.world, ['pending'])).toEqual([]);
+    expect((await eventsOf(h.world, 'task.step.failed')).map((e) => e.payload)).toMatchObject([
+      { outcome: 'director_unavailable' },
+    ]);
+  });
+
+  it('a Director that cannot be woken leaves the decision open, and the next start tells it again', async () => {
+    const { h, taskId, director } = await failing();
+    director.failing = true;
+    await runToEnd(h, taskId);
+    expect(await judgmentsOf(h.world, ['pending'])).toHaveLength(1);
+    expect((await eventsOf(h.world, 'task.step.failed')).map((e) => e.payload)).toMatchObject([
+      { outcome: 'director_unavailable' },
+    ]);
+    director.failing = false;
+    await h.service.reconcile();
+    await waitFor(() => director.woken.length === 1);
+    expect(director.woken[0]?.text).toContain('#ot-task-step-failed');
+  });
+
+  it('a new failure cancels the decision of the older one that still waits', async () => {
+    const { h, taskId } = await failing();
+    await runToEnd(h, taskId);
+    await runToEnd(h, taskId);
+    const pending = await judgmentsOf(h.world, ['pending']);
+    expect(pending.map((d) => d.input.n)).toEqual([2]);
+    expect((await judgmentsOf(h.world, ['cancelled'])).map((d) => d.input.n)).toEqual([1]);
+  });
+
+  describe('the answers', () => {
+    async function judged() {
+      const world = await failing();
+      await runToEnd(world.h, world.taskId, {});
+      const [decision] = await judgmentsOf(world.h.world, ['pending']);
+      if (decision === undefined) throw new Error('no decision');
+      return { ...world, decision };
+    }
+
+    it('retry: a new run with the same inputs, and the decision is settled', async () => {
+      const { h, taskId, decision } = await judged();
+      const result = await h.service.answerStepFailed(decision, { action: 'retry' });
+      expect(result).toMatchObject({ ok: true, outcome: 'run_started', n: 2 });
+      const settled = await h.world.store.decisions.get(decision.id);
+      expect(settled).toMatchObject({
+        state: 'decided',
+        decidedBy: 'director',
+        answer: { action: 'retry' },
+      });
+      expect((await h.files.readRun(taskId, 2))?.status).toBe('running');
+      expect((await eventsOf(h.world, 'task.step.judged')).map((e) => e.payload)).toMatchObject([
+        { decisionId: decision.id, action: 'retry', outcome: 'run_started', runN: 2 },
+      ]);
+    });
+
+    it('retry: no more than tasks.step_failed.max_retries for one streak of failures', async () => {
+      const { h, taskId } = await failing();
+      h.settings = { ...h.settings, stepFailed: { ...h.settings.stepFailed, maxRetries: 1 } };
+      await runToEnd(h, taskId);
+      const [first] = await judgmentsOf(h.world, ['pending']);
+      if (first === undefined) throw new Error('no decision');
+      await h.service.answerStepFailed(first, { action: 'retry' });
+      await h.runtime.idle();
+      await h.service.settle(taskId, 2);
+      const [second] = await judgmentsOf(h.world, ['pending']);
+      if (second === undefined) throw new Error('no second decision');
+      expect(second.input).toMatchObject({ n: 2, streak: 2, retriesLeft: 0 });
+      const refused = await failureOf(h.service.answerStepFailed(second, { action: 'retry' }));
+      expect(refused.code).toBe('retry_limit');
+      expect((await h.world.store.decisions.get(second.id))?.state).toBe('pending');
+      expect(await h.files.readRun(taskId, 3)).toBeUndefined();
+      expect((await eventsOf(h.world, 'task.step.judged')).map((e) => e.payload)).toMatchObject([
+        { outcome: 'run_started' },
+        { outcome: 'refused', action: 'retry' },
+      ]);
+    });
+
+    it('retry: a run that went through starts the count over', async () => {
+      const { h, taskId } = await failing();
+      h.settings = { ...h.settings, stepFailed: { ...h.settings.stepFailed, maxRetries: 1 } };
+      await runToEnd(h, taskId);
+      const [first] = await judgmentsOf(h.world, ['pending']);
+      if (first === undefined) throw new Error('no decision');
+      await h.service.answerStepFailed(first, { action: 'retry' });
+      await h.runtime.idle();
+      await h.service.settle(taskId, 2);
+      h.code.failAt = undefined;
+      await runToEnd(h, taskId);
+      h.code.failAt = 'write';
+      await runToEnd(h, taskId);
+      const [latest] = await judgmentsOf(h.world, ['pending']);
+      expect(latest?.input).toMatchObject({ n: 4, streak: 1, retriesLeft: 1 });
+    });
+
+    it('fix_definition: runs define over the definition and leaves a draft for the Producer', async () => {
+      const { h, taskId, decision } = await judged();
+      const result = await h.service.answerStepFailed(decision, {
+        action: 'fix_definition',
+        definition: definitionOf(taskId, '1.0.1') as never,
+      });
+      expect(result).toMatchObject({ ok: true, outcome: 'draft_opened' });
+      const [draft] = await h.service.listDrafts();
+      expect(draft).toMatchObject({ taskId, version: '1.0.1' });
+      expect(result.draftId).toBe(draft?.draftId);
+      expect(await h.files.versions(taskId)).toEqual(['1.0.0']);
+      expect((await h.world.store.decisions.get(decision.id))?.state).toBe('decided');
+      expect((await eventsOf(h.world, 'task.step.judged')).map((e) => e.payload)).toMatchObject([
+        { action: 'fix_definition', outcome: 'draft_opened', draftId: draft?.draftId },
+      ]);
+    });
+
+    it('fix_definition: a definition that is not valid or not newer is refused, and the decision stays', async () => {
+      const { h, taskId, decision } = await judged();
+      const same = await failureOf(
+        h.service.answerStepFailed(decision, {
+          action: 'fix_definition',
+          definition: definitionOf(taskId, '1.0.0') as never,
+        }),
+      );
+      expect(same.code).toBe('version_not_newer');
+      const broken = await failureOf(
+        h.service.answerStepFailed(decision, {
+          action: 'fix_definition',
+          definition: { workflow: { id: taskId } },
+        }),
+      );
+      expect(broken.code).toBe('invalid_definition');
+      const missing = await failureOf(
+        h.service.answerStepFailed(decision, { action: 'fix_definition' }),
+      );
+      expect(missing.code).toBe('invalid_answer');
+      expect((await h.world.store.decisions.get(decision.id))?.state).toBe('pending');
+      expect(await h.service.listDrafts()).toEqual([]);
+      const outcomes = (await eventsOf(h.world, 'task.step.judged')).map(
+        (e) => (e.payload as { outcome: string }).outcome,
+      );
+      expect(outcomes).toEqual(['refused', 'refused', 'refused']);
+    });
+
+    it('stop: settles the decision and starts nothing', async () => {
+      const { h, taskId, decision } = await judged();
+      expect(await h.service.answerStepFailed(decision, { action: 'stop' })).toMatchObject({
+        ok: true,
+        outcome: 'stopped',
+      });
+      expect((await h.world.store.decisions.get(decision.id))?.state).toBe('decided');
+      expect(await h.files.readRun(taskId, 2)).toBeUndefined();
+      expect(await h.service.listDrafts()).toEqual([]);
+    });
+
+    it('skip: refused, the engine cannot jump over a step', async () => {
+      const { h, decision } = await judged();
+      const refused = await failureOf(h.service.answerStepFailed(decision, { action: 'skip' }));
+      expect(refused.code).toBe('unsupported');
+      expect((await h.world.store.decisions.get(decision.id))?.state).toBe('pending');
+      expect((await eventsOf(h.world, 'task.step.judged')).map((e) => e.payload)).toMatchObject([
+        { action: 'skip', outcome: 'refused' },
+      ]);
+    });
+
+    it('refuses a decision that is not a failed step', async () => {
+      const { h, decision } = await judged();
+      const other = await h.world.store.decisions.create({
+        id: 'other-1',
+        scenarioId: decision.scenarioId,
+        kind: 'judge.actor_timeout',
+        input: {},
+      });
+      const refused = await failureOf(h.service.answerStepFailed(other, { action: 'stop' }));
+      expect(refused.code).toBe('unsupported');
+    });
   });
 });
 

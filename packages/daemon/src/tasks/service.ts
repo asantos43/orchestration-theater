@@ -28,6 +28,18 @@ import { ToolFailure } from '../mcp/handlers.js';
 import { resolveRunInputs, type WorkflowRuntime } from '../workflows/runtime.js';
 import type { TaskRunRecord } from './records.js';
 import type { TaskSettings } from './settings.js';
+import {
+  failureStreak,
+  nodeOf,
+  StepFailedInputSchema,
+  stepFailedDecisionId,
+  stepFailedPrompt,
+  stepFailureOf,
+  stepTypeOf,
+  TASK_STEP_FAILED_KIND,
+  TASK_STEP_FAILED_STEP,
+  type StepFailedAnswer,
+} from './step-failed.js';
 import type { TaskStore } from './store.js';
 
 /** The kinds of the pending rows of `decisions` the tasks use (what the Producer has to confirm). */
@@ -125,6 +137,11 @@ export interface TaskRunStarted {
   readonly folder: string;
 }
 
+/** What the service needs to wake the Director of a task: open its session and queue a prompt. */
+export interface TaskDirectorPort {
+  wake(input: { readonly scenarioId: string; readonly text: string }): Promise<void>;
+}
+
 export interface TaskServiceOptions {
   readonly store: Pick<Store, 'events' | 'decisions' | 'plays' | 'scenarios'>;
   readonly files: TaskStore;
@@ -142,6 +159,11 @@ export interface TaskServiceOptions {
   readonly prospectiveId: (name: string) => string;
   /** The rehearsal of `task.define`; absent, `tasks.rehearsal` has nothing to run. */
   readonly rehearse?: TaskRehearse | undefined;
+  /**
+   * Wakes the Director of a task with a prompt (Phase 9b, P14): a `code` step failed and the
+   * judgment point `task_step_failed` waits for it. Absent, the failure is only recorded.
+   */
+  readonly director?: TaskDirectorPort | undefined;
   readonly clock: Clock;
   readonly logger: Pick<Logger, 'warn'>;
   /**
@@ -513,12 +535,15 @@ export class TaskService {
    * alone, and so is one already written, so it is safe to call again. `lost` says that a play that
    * is not in the store is a run that never started (the start-up uses it).
    */
-  settle(
+  async settle(
     taskId: string,
     n: number,
     options: { lost?: boolean } = {},
   ): Promise<TaskRunRecord | undefined> {
-    return this.#exclusive(async () => {
+    // The Director is woken after the run left the queue of the service: opening its session can
+    // take a while, and the other runs settle meanwhile.
+    const wakes: (() => Promise<void>)[] = [];
+    const record = await this.#exclusive(async () => {
       const { files, store, clock } = this.#options;
       const record = await files.readRun(taskId, n);
       if (record?.status !== 'running') return record;
@@ -561,14 +586,20 @@ export class TaskService {
           record.runId,
         );
       }
+      const failure = status === 'failed' ? stepFailureOf(play.snapshot) : undefined;
       const settled: TaskRunRecord = {
         ...record,
         status,
         finishedAt: play.finishedAt,
         artifact: artifact ?? null,
         ...(status === 'done' ? {} : { reason: play.state }),
+        ...(failure === undefined ? {} : { failure }),
       };
+      // Before the record: a decision that is there is found again, so a daemon that falls between
+      // the two does not open a second one.
+      const woken = failure === undefined ? undefined : await this.#stepFailed(settled, failure);
       await files.writeRun(settled);
+      if (woken !== undefined) wakes.push(woken);
       await this.#emit(
         'task.run.finished',
         {
@@ -585,6 +616,112 @@ export class TaskService {
       await this.#prune(taskId);
       return settled;
     });
+    for (const wake of wakes) await wake();
+    return record;
+  }
+
+  /**
+   * The Director answered `task_step_failed` (Phase 9b, P14): `retry` starts a new run with the
+   * inputs of the failed one (as many times as `tasks.step_failed.max_retries` says, for one streak
+   * of failures), `fix_definition` runs `define` over the definition the Director sends (a draft
+   * for the Producer, nothing saved), `stop` leaves the run as it is. `skip` is refused: the engine
+   * cannot jump over a step [N]. A refused answer leaves the decision open, so the Director can
+   * answer again; every answer, taken or refused, is the event `task.step.judged`.
+   */
+  async answerStepFailed(
+    decision: DecisionRecord,
+    answer: StepFailedAnswer,
+  ): Promise<{ readonly ok: true; readonly outcome: string } & JsonObject> {
+    const { store } = this.#options;
+    const parsed = StepFailedInputSchema.safeParse(decision.input);
+    if (decision.kind !== TASK_STEP_FAILED_KIND || !parsed.success) {
+      return refuse('unsupported', `The decision ${decision.id} is not a failed step of a task.`);
+    }
+    const input = parsed.data;
+    const base = {
+      taskId: input.taskId,
+      runId: input.runId,
+      decisionId: decision.id,
+      action: answer.action,
+    } as const;
+    const refusedWith = async (code: string, message: string): Promise<never> => {
+      await this.#emit(
+        'task.step.judged',
+        { ...base, outcome: 'refused', detail: message.slice(0, 500) },
+        input.taskId,
+        input.runId,
+      );
+      return refuse(code, message);
+    };
+    const settle = (): Promise<DecisionRecord> =>
+      store.decisions.decide(decision.id, {
+        answer: asJson(answer) as JsonObject,
+        decidedBy: 'director',
+      });
+
+    if (answer.action === 'skip') {
+      return await refusedWith(
+        'unsupported',
+        'skip is not possible: the engine cannot jump over a step. Answer retry, fix_definition (with a definition that no longer has the step) or stop.',
+      );
+    }
+    if (answer.action === 'stop') {
+      await settle();
+      await this.#emit(
+        'task.step.judged',
+        { ...base, outcome: 'stopped' },
+        input.taskId,
+        input.runId,
+      );
+      return { ok: true, outcome: 'stopped' };
+    }
+    if (answer.action === 'retry') {
+      const { maxRetries } = this.#options.settings().stepFailed;
+      const used = await this.#retriesUsed(input.taskId, input.node, input.n - input.streak + 1);
+      if (used >= maxRetries) {
+        return await refusedWith(
+          'retry_limit',
+          `This failure was already retried ${String(used)} time(s), the most tasks.step_failed.max_retries allows (${String(maxRetries)}). Answer fix_definition or stop.`,
+        );
+      }
+      let started: TaskRunStarted;
+      try {
+        started = await this.run({ taskId: input.taskId, inputs: input.inputs });
+      } catch (error) {
+        if (error instanceof ToolFailure) return await refusedWith(error.code, error.message);
+        throw error;
+      }
+      await settle();
+      await this.#emit(
+        'task.step.judged',
+        { ...base, outcome: 'run_started', runN: started.n },
+        input.taskId,
+        input.runId,
+      );
+      return { ok: true, outcome: 'run_started', runId: started.runId, n: started.n };
+    }
+    // fix_definition
+    if (answer.definition === undefined) {
+      return await refusedWith(
+        'invalid_answer',
+        'fix_definition carries the whole corrected definition, with a newer version, in "definition".',
+      );
+    }
+    let draft: TaskDraftView;
+    try {
+      draft = await this.define({ taskId: input.taskId, definition: answer.definition });
+    } catch (error) {
+      if (error instanceof ToolFailure) return await refusedWith(error.code, error.message);
+      throw error;
+    }
+    await settle();
+    await this.#emit(
+      'task.step.judged',
+      { ...base, outcome: 'draft_opened', draftId: draft.draftId },
+      input.taskId,
+      input.runId,
+    );
+    return { ok: true, outcome: 'draft_opened', draftId: draft.draftId };
   }
 
   /**
@@ -605,8 +742,176 @@ export class TaskService {
         this.#watch(task.id, record.n);
         going.push(record.runId);
       }
+      // A failed step the Director was not told about before the daemon fell (or could not be).
+      // Not awaited: opening the session of a Director can wait for an Executor.
+      for (const decision of await store.decisions.list({
+        scenarioId: task.id,
+        kinds: [TASK_STEP_FAILED_KIND],
+        states: ['pending'],
+      })) {
+        void this.#tellDirector(decision, false).catch((error: unknown) => {
+          this.#options.logger.warn({ err: error, taskId: task.id }, 'the Director was not told');
+        });
+      }
     }
     return going;
+  }
+
+  // ---- the judgment of a failed step ----
+
+  /**
+   * A `code` step failed and the run ended `failed` (Phase 9b, P14). Writes the event and, by
+   * `tasks.step_failed`, opens the decision the Director settles. Returns what wakes the Director,
+   * to run after the run left the queue of the service; `undefined` when nobody is to be woken.
+   */
+  async #stepFailed(
+    record: TaskRunRecord,
+    failure: { readonly node: string; readonly reason: string },
+  ): Promise<(() => Promise<void>) | undefined> {
+    const { files, store, director } = this.#options;
+    const { taskId } = record;
+    const definition = await files.readVersion(taskId, record.version).catch(() => undefined);
+    if (stepTypeOf(definition, failure.node) !== TASK_STEP_FAILED_STEP) return undefined;
+    const settings = this.#options.settings().stepFailed;
+    const previous = (await files.listRuns(taskId)).filter((other) => other.n < record.n);
+    const streak = failureStreak(previous, record.n, failure.node);
+    const failed = {
+      taskId,
+      runId: record.runId,
+      n: record.n,
+      version: record.version,
+      node: failure.node,
+      reason: failure.reason.slice(0, 500),
+      streak,
+    } as const;
+    const quiet: 'record_only' | 'below_threshold' | 'director_unavailable' | undefined =
+      settings.mode === 'record_only'
+        ? 'record_only'
+        : streak < settings.wakeAfter
+          ? 'below_threshold'
+          : director === undefined
+            ? 'director_unavailable'
+            : undefined;
+    if (quiet !== undefined) {
+      await this.#emit('task.step.failed', { ...failed, outcome: quiet }, taskId, record.runId);
+      return undefined;
+    }
+
+    const id = stepFailedDecisionId(record.runId);
+    const existing = await store.decisions.get(id);
+    if (existing !== undefined && existing.state !== 'pending') return undefined;
+    const decision =
+      existing ?? (await this.#openStepFailed(id, record, failed, definition, settings.maxRetries));
+    return () => this.#tellDirector(decision, true);
+  }
+
+  /** Creates the decision of a failed step; an older one that still waits is stale now. */
+  async #openStepFailed(
+    id: string,
+    record: TaskRunRecord,
+    failed: { readonly node: string; readonly reason: string; readonly streak: number },
+    definition: unknown,
+    maxRetries: number,
+  ): Promise<DecisionRecord> {
+    const { store } = this.#options;
+    const { taskId } = record;
+    for (const old of await store.decisions.list({
+      scenarioId: taskId,
+      kinds: [TASK_STEP_FAILED_KIND],
+      states: ['pending'],
+    })) {
+      if (old.id !== id) await store.decisions.cancel(old.id).catch(() => undefined);
+    }
+    const used = await this.#retriesUsed(taskId, failed.node, record.n - failed.streak + 1);
+    return await store.decisions.create({
+      id,
+      scenarioId: taskId,
+      kind: TASK_STEP_FAILED_KIND,
+      input: asJson({
+        taskId,
+        runId: record.runId,
+        n: record.n,
+        version: record.version,
+        node: failed.node,
+        step: TASK_STEP_FAILED_STEP,
+        reason: failed.reason,
+        streak: failed.streak,
+        inputs: record.inputs,
+        retriesLeft: Math.max(0, maxRetries - used),
+        maxRetries,
+        nodeDefinition: nodeOf(definition, failed.node) ?? null,
+        definition: definition ?? null,
+      }) as JsonObject,
+    });
+  }
+
+  /** The answers `retry` already taken for the streak that began at run `firstN`. */
+  async #retriesUsed(taskId: string, node: string, firstN: number): Promise<number> {
+    const decided = await this.#options.store.decisions.list({
+      scenarioId: taskId,
+      kinds: [TASK_STEP_FAILED_KIND],
+      states: ['decided'],
+    });
+    return decided.filter(
+      (other) =>
+        other.answer?.action === 'retry' &&
+        other.input.node === node &&
+        typeof other.input.n === 'number' &&
+        other.input.n >= firstN,
+    ).length;
+  }
+
+  /**
+   * Wakes the Director of the task for a pending decision of a failed step. `announce` writes the
+   * event `task.step.failed` (the first time); a wake that does not go in is always an event, and
+   * the decision stays open: the next start of the daemon tells the Director again.
+   */
+  async #tellDirector(decision: DecisionRecord, announce: boolean): Promise<void> {
+    const { director, logger } = this.#options;
+    const parsed = StepFailedInputSchema.safeParse(decision.input);
+    if (director === undefined || !parsed.success || decision.state !== 'pending') return;
+    const input = parsed.data;
+    const retriesLeft = typeof input.retriesLeft === 'number' ? input.retriesLeft : 0;
+    let outcome: 'director_woken' | 'director_unavailable' = 'director_woken';
+    try {
+      await director.wake({
+        scenarioId: input.taskId,
+        text: stepFailedPrompt({
+          decisionId: decision.id,
+          taskId: input.taskId,
+          runId: input.runId,
+          node: input.node,
+          reason: input.reason,
+          streak: input.streak,
+          retriesLeft,
+        }),
+      });
+    } catch (error) {
+      outcome = 'director_unavailable';
+      logger.warn(
+        { err: error, taskId: input.taskId, decisionId: decision.id },
+        'the Director could not be woken for a failed step of a task',
+      );
+    }
+    if (!announce && outcome === 'director_woken') return;
+    await this.#emit(
+      'task.step.failed',
+      {
+        taskId: input.taskId,
+        runId: input.runId,
+        n: input.n,
+        version: input.version,
+        node: input.node,
+        reason: input.reason.slice(0, 500),
+        streak: input.streak,
+        outcome,
+        decisionId: decision.id,
+      },
+      input.taskId,
+      input.runId,
+    ).catch((error: unknown) => {
+      logger.warn({ err: error, decisionId: decision.id }, 'task.step.failed was not written');
+    });
   }
 
   // ---- retention ----
