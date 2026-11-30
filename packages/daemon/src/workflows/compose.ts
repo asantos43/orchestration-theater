@@ -15,6 +15,7 @@ import {
 import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
@@ -132,6 +133,8 @@ export interface ComposeWorkflowsInput {
   readonly plugins: ActivePluginReader;
   /** Opens the question of an `approval` to the Producer. */
   readonly ask: AskApproval;
+  /** What an `approval` with `on_timeout: recommended` does when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   readonly codeHost: CodeHost;
   readonly issueTracker: IssueTracker;
   /** What `pr_opened`, `ci_failed` and `authors: collaborators` read; absent when the host is not GitHub. */
@@ -346,6 +349,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
+    unattended: input.unattended,
     pluginEffects,
     codeHost: {
       codeHost: input.codeHost,

@@ -153,6 +153,7 @@ import {
   WorkflowTriggerSkippedPayloadSchema,
 } from './workflow-trigger-events.js';
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
+import { DecisionUnattendedPayloadSchema } from './unattended-events.js';
 import {
   BundleDraftCreatedPayloadSchema,
   BundleDraftInvalidPayloadSchema,
@@ -266,6 +267,10 @@ import {
   McpTaskStartedPayloadSchema,
 } from './mcp-events.js';
 import { PromptFallbackPayloadSchema, PromptLayerAppliedPayloadSchema } from './prompt-events.js';
+import {
+  ScheduleOsTriggerFailedPayloadSchema,
+  ScheduleOsTriggerSetPayloadSchema,
+} from './os-trigger-events.js';
 import {
   BundleDocsDeniedPayloadSchema,
   BundleDocsLimitReachedPayloadSchema,
@@ -1557,6 +1562,23 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: BundleDraftInvalidPayloadSchema,
   }),
+  // A decision nobody answered (plan of Phase 9b, P7, N362).
+  defineEventType({
+    type: 'decision.unattended',
+    schemaVersion: 1,
+    payload: DecisionUnattendedPayloadSchema,
+  }),
+  // The wake-up trigger of the operating system (plan of Phase 9b, P9).
+  defineEventType({
+    type: 'schedule.os_trigger_set',
+    schemaVersion: 1,
+    payload: ScheduleOsTriggerSetPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.os_trigger_failed',
+    schemaVersion: 1,
+    payload: ScheduleOsTriggerFailedPayloadSchema,
+  }),
 ] as const;
 
 type DaemonEventDefinition = (typeof DAEMON_EVENT_DEFINITIONS)[number];
@@ -1806,6 +1828,7 @@ export type SetupConfirmedPayload = DaemonEventPayloads['setup.confirmed'];
 export type SetupCancelledPayload = DaemonEventPayloads['setup.cancelled'];
 export type DecisionCreatedPayload = DaemonEventPayloads['decision.created'];
 export type DecisionAnsweredPayload = DaemonEventPayloads['decision.answered'];
+export type DecisionUnattendedPayload = DaemonEventPayloads['decision.unattended'];
 export type ScenarioArchivedPayload = DaemonEventPayloads['scenario.archived'];
 export type DemandTransitionedPayload = DaemonEventPayloads['demand.transitioned'];
 
