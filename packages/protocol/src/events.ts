@@ -290,6 +290,7 @@ import {
   ServiceElevationFailedPayloadSchema,
   ServiceElevationRequestedPayloadSchema,
 } from './service-events.js';
+import { VaultUnlockedPayloadSchema } from './vault-events.js';
 import {
   ScheduleCreatedPayloadSchema,
   ScheduleDeferredPayloadSchema,
@@ -1689,6 +1690,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'service.elevation_failed',
     schemaVersion: 1,
     payload: ServiceElevationFailedPayloadSchema,
+  }),
+  // The vault opened at the start of the daemon, and how (plan of Phase 10b, P3).
+  defineEventType({
+    type: 'vault.unlocked',
+    schemaVersion: 1,
+    payload: VaultUnlockedPayloadSchema,
   }),
   // The scheduler: what came of each moment of a schedule (plan of Phase 9b, P6).
   defineEventType({
