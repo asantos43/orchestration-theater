@@ -360,7 +360,7 @@ describe('systemd with autostart: boot (Phase 10b, P2a): linger and the unit of 
     ).rejects.toBeInstanceOf(ServiceElevationError);
     await expect(
       make(run).install(boot(), { elevator: fakeLinuxElevator(() => LINUX_DENIED) }),
-    ).rejects.toMatchObject({ result: { kind: 'failed', reason: 'denied' } });
+    ).rejects.toMatchObject({ outcome: { kind: 'failed', reason: 'denied' } });
     await expect(stat(unitFile())).rejects.toThrow();
   });
 
