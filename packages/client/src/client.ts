@@ -511,6 +511,99 @@ export class ApiClient {
     });
   }
 
+  /**
+   * `POST /v1/schedules` (Phase 9b, P10): without `confirm: true` it answers the draft, with the
+   * first moment, and writes nothing; with it the schedule is saved.
+   */
+  createSchedule(
+    body: RouteBody<typeof API_ROUTES.createSchedule>,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.createSchedule>> {
+    return this.call(API_ROUTES.createSchedule, {
+      body,
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `GET /v1/schedules`. */
+  listSchedules(
+    query: RouteQuery<typeof API_ROUTES.listSchedules> = {},
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listSchedules>> {
+    return this.call(API_ROUTES.listSchedules, { query, ...options });
+  }
+
+  /** `GET /v1/schedules/:scheduleId`. */
+  getSchedule(
+    scheduleId: string,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.getSchedule>> {
+    return this.call(API_ROUTES.getSchedule, { params: { scheduleId }, ...options });
+  }
+
+  /** `PATCH /v1/schedules/:scheduleId`: the trigger, the time zone or the rules. */
+  updateSchedule(
+    scheduleId: string,
+    body: RouteBody<typeof API_ROUTES.updateSchedule>,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.updateSchedule>> {
+    return this.call(API_ROUTES.updateSchedule, {
+      params: { scheduleId },
+      body,
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `POST /v1/schedules/:scheduleId/pause`. */
+  pauseSchedule(
+    scheduleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.pauseSchedule>> {
+    return this.call(API_ROUTES.pauseSchedule, {
+      params: { scheduleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `POST /v1/schedules/:scheduleId/resume`. */
+  resumeSchedule(
+    scheduleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.resumeSchedule>> {
+    return this.call(API_ROUTES.resumeSchedule, {
+      params: { scheduleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `DELETE /v1/schedules/:scheduleId`. */
+  deleteSchedule(
+    scheduleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.deleteSchedule>> {
+    return this.call(API_ROUTES.deleteSchedule, {
+      params: { scheduleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `POST /v1/schedules/:scheduleId/run`: fires the schedule now, whatever its next moment. */
+  runSchedule(
+    scheduleId: string,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.runSchedule>> {
+    return this.call(API_ROUTES.runSchedule, {
+      params: { scheduleId },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
   /** `GET /v1/workflow-bindings`. */
   listWorkflowBindings(
     query: RouteQuery<typeof API_ROUTES.listWorkflowBindings> = {},

@@ -23,6 +23,7 @@ import { PLUGIN_ROUTES } from './plugins.js';
 import { PROFILE_ROUTES } from './profiles.js';
 import { FOLDER_ROUTES } from './folders.js';
 import { SCENARIO_ROUTES } from './scenarios.js';
+import { SCHEDULE_ROUTES } from './schedules.js';
 import { SETUP_ROUTES } from './setup.js';
 import { TELEMETRY_ROUTES } from './telemetry.js';
 import { TRAJECTORY_ROUTES } from './trajectories.js';
@@ -57,6 +58,7 @@ export const API_ROUTES = {
   ...PLUGIN_ROUTES,
   ...PROFILE_ROUTES,
   ...SCENARIO_ROUTES,
+  ...SCHEDULE_ROUTES,
   ...FOLDER_ROUTES,
   ...SETUP_ROUTES,
   ...USAGE_ROUTES,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { SCHEDULE_KINDS } from '@otheater/core';
 import { z } from 'zod';
 
 /**
@@ -6,7 +7,8 @@ import { z } from 'zod';
  * 5.15 and 5.20). Registered in `DAEMON_EVENT_DEFINITIONS` (events.ts) at `schemaVersion` 1; strict
  * objects. The names and the `reason` values of `schedule.skipped` are the plan's; the fields beyond
  * them are [proposta]. The events of the registry of schedules (`schedule.created`, `.updated`,
- * `.paused`, `.resumed`, `.deleted`) are P10's and are not here.
+ * `.paused`, `.resumed`, `.deleted`, P10) close this file: they say what a person or a tool did to
+ * the registry, never that a moment fired.
  *
  * Every payload names the schedule (`SCH<n>`) and the moment it meant to fire (`scheduledFor`, epoch
  * ms), so the history of a schedule reads from its events. `run` is the record of that moment in
@@ -136,3 +138,57 @@ export const ScheduleRunFailedPayloadSchema = z.strictObject({
   reason: z.string().min(1).max(512),
 });
 export type ScheduleRunFailedPayload = z.infer<typeof ScheduleRunFailedPayloadSchema>;
+
+/** Who changed the registry: the REST API, the CLI (through it), an MCP tool or the Agenda tab. */
+export const SCHEDULE_CHANGE_SOURCES = ['api', 'cli', 'mcp', 'tui', 'daemon'] as const;
+export type ScheduleChangeSource = (typeof SCHEDULE_CHANGE_SOURCES)[number];
+
+/**
+ * `schedule.created`: a schedule was saved, after the Producer's confirmation (a draft writes
+ * nothing and emits nothing). `nextFireAt` is its first moment (`null` when the trigger gives none,
+ * as `after_reset` before the first reset).
+ */
+export const ScheduleCreatedPayloadSchema = z.strictObject({
+  schedule: scheduleId,
+  target: z.string().min(1).max(256),
+  kind: z.enum(SCHEDULE_KINDS),
+  timezone: z.string().min(1).max(64),
+  nextFireAt: moment.nullable(),
+  source: z.enum(SCHEDULE_CHANGE_SOURCES),
+});
+export type ScheduleCreatedPayload = z.infer<typeof ScheduleCreatedPayloadSchema>;
+
+/**
+ * `schedule.updated`: the definition of a schedule changed. `changed` names the parts (`trigger`,
+ * `timezone`, `rules`); `nextFireAt` is the moment it will fire next after the change.
+ */
+export const ScheduleUpdatedPayloadSchema = z.strictObject({
+  schedule: scheduleId,
+  changed: z.array(z.enum(['trigger', 'timezone', 'rules'])).min(1),
+  nextFireAt: moment.nullable(),
+  source: z.enum(SCHEDULE_CHANGE_SOURCES),
+});
+export type ScheduleUpdatedPayload = z.infer<typeof ScheduleUpdatedPayloadSchema>;
+
+/** `schedule.paused`: a schedule stopped firing until it is resumed. */
+export const SchedulePausedPayloadSchema = z.strictObject({
+  schedule: scheduleId,
+  source: z.enum(SCHEDULE_CHANGE_SOURCES),
+});
+export type SchedulePausedPayload = z.infer<typeof SchedulePausedPayloadSchema>;
+
+/** `schedule.resumed`: a paused schedule is active again; `nextFireAt` is its next moment. */
+export const ScheduleResumedPayloadSchema = z.strictObject({
+  schedule: scheduleId,
+  nextFireAt: moment.nullable(),
+  source: z.enum(SCHEDULE_CHANGE_SOURCES),
+});
+export type ScheduleResumedPayload = z.infer<typeof ScheduleResumedPayloadSchema>;
+
+/** `schedule.deleted`: a schedule left the registry (its history of runs goes with it). */
+export const ScheduleDeletedPayloadSchema = z.strictObject({
+  schedule: scheduleId,
+  target: z.string().min(1).max(256),
+  source: z.enum(SCHEDULE_CHANGE_SOURCES),
+});
+export type ScheduleDeletedPayload = z.infer<typeof ScheduleDeletedPayloadSchema>;

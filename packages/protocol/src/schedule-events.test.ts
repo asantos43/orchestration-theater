@@ -123,6 +123,43 @@ describe('the events of the scheduler (P6)', () => {
     ).toThrow();
   });
 
+  it('validates the events of the registry of schedules (P10)', () => {
+    const created = {
+      schedule: 'SCH1',
+      target: 'nightly',
+      kind: 'cron',
+      timezone: 'America/Sao_Paulo',
+      nextFireAt: AT,
+      source: 'api',
+    };
+    expect(validateEventPayload('schedule.created', 1, created)).toEqual(created);
+    const open = { ...created, kind: 'after_reset', nextFireAt: null };
+    expect(validateEventPayload('schedule.created', 1, open)).toEqual(open);
+    expect(() =>
+      validateEventPayload('schedule.created', 1, { ...created, kind: 'daily' }),
+    ).toThrow();
+    expect(() => validateEventPayload('schedule.created', 1, { ...created, extra: 1 })).toThrow();
+    const updated = {
+      schedule: 'SCH1',
+      changed: ['trigger', 'rules'],
+      nextFireAt: AT,
+      source: 'cli',
+    };
+    expect(validateEventPayload('schedule.updated', 1, updated)).toEqual(updated);
+    expect(() =>
+      validateEventPayload('schedule.updated', 1, { ...updated, changed: [] }),
+    ).toThrow();
+    const paused = { schedule: 'SCH1', source: 'mcp' };
+    expect(validateEventPayload('schedule.paused', 1, paused)).toEqual(paused);
+    const resumed = { schedule: 'SCH1', nextFireAt: AT, source: 'tui' };
+    expect(validateEventPayload('schedule.resumed', 1, resumed)).toEqual(resumed);
+    const deleted = { schedule: 'SCH1', target: 'nightly', source: 'api' };
+    expect(validateEventPayload('schedule.deleted', 1, deleted)).toEqual(deleted);
+    expect(() =>
+      validateEventPayload('schedule.deleted', 1, { ...deleted, source: 'somewhere' }),
+    ).toThrow();
+  });
+
   it('builds the envelope of the events', () => {
     expect(buildDaemonEvent('schedule.fired', fired)).toMatchObject({
       type: 'schedule.fired',
