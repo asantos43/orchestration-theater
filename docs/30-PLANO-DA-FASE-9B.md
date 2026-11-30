@@ -76,6 +76,7 @@ Nenhuma outra. Os comandos de manter acordada (D6) e os agendadores do sistema s
 | P15 | Testes do aceite com o `FakeClock` | D | P6 a P14 | feito (#492) |
 | P15b | O agendador dispara uma tarefa pelo caminho do `run_task` | D | P6, P8 | feito (#493) |
 | P16 | Aceite da fase e fechamento, com o roteiro do Windows | D | P15 | feito (este PR) |
+| P17 | Os nomes da §5.15 em `schedule.unattended_decision.mode` (`recommended` vira `wait_then_recommended`, N365) | D | P16 | a fazer |
 
 Na onda A, os cinco passos correm juntos (arquivos próprios). Na B, o P6 e o P9 dividem o store da agenda: o P9 só lê o próximo disparo pela interface do P1. Na C, o P12 espera as rotas do P10.
 

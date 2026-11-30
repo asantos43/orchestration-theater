@@ -30,12 +30,12 @@ Os workflows que a fase deixa na main para o orquestrador disparar (o Chaos prov
 
 | Workflow | Arquivo | O que prova na 9b | run |
 |---|---|---|---|
-| Chaos | `.github/workflows/chaos.yml` | o caso da tarefa agendada com o daemon morto (critério 9) e o resto da suíte Chaos, com o relógio real | a preencher pelo orquestrador |
-| Dist service | `.github/workflows/dist-service.yml` | o serviço de logon real (`systemctl --user`, `launchctl`, `schtasks`) com um id de teste, o que o gatilho do sistema (P9) usa; nunca na máquina do dono | a preencher pelo orquestrador |
-| Dist acceptance | `.github/workflows/dist-acceptance.yml` | a distribuição como uma pessoa a encontra (Fase 10, P12): regressão do pacote com a agenda dentro | a preencher pelo orquestrador |
-| Dist SEA | `.github/workflows/dist-sea.yml` | o executável único (SEA) construído em cada plataforma e o teste de fumaça (regressão) | a preencher pelo orquestrador |
-| Dist MSI | `.github/workflows/dist-msi.yml` | o `.msi` instalado de verdade no runner e removido (regressão) | a preencher pelo orquestrador |
-| Dist install.sh | `.github/workflows/dist-install-sh.yml` | o `install.sh` e o serviço de logon real (regressão) | a preencher pelo orquestrador |
+| Chaos | `.github/workflows/chaos.yml` | o caso da tarefa agendada com o daemon morto (critério 9) e o resto da suíte Chaos, com o relógio real | [46361718815](https://github.com/asantos43/orchestration-theater/actions/runs/46361718815), success [V] |
+| Dist service | `.github/workflows/dist-service.yml` | o serviço de logon real (`systemctl --user`, `launchctl`, `schtasks`) com um id de teste, o que o gatilho do sistema (P9) usa; nunca na máquina do dono | [46362537964](https://github.com/asantos43/orchestration-theater/actions/runs/46362537964), success [V] |
+| Dist acceptance | `.github/workflows/dist-acceptance.yml` | a distribuição como uma pessoa a encontra (Fase 10, P12): regressão do pacote com a agenda dentro | [46362785258](https://github.com/asantos43/orchestration-theater/actions/runs/46362785258), success [V] |
+| Dist SEA | `.github/workflows/dist-sea.yml` | o executável único (SEA) construído em cada plataforma e o teste de fumaça (regressão) | [46363411004](https://github.com/asantos43/orchestration-theater/actions/runs/46363411004), success [V] |
+| Dist MSI | `.github/workflows/dist-msi.yml` | o `.msi` instalado de verdade no runner e removido (regressão) | [46363753635](https://github.com/asantos43/orchestration-theater/actions/runs/46363753635), success [V] |
+| Dist install.sh | `.github/workflows/dist-install-sh.yml` | o `install.sh` e o serviço de logon real (regressão) | [46364172205](https://github.com/asantos43/orchestration-theater/actions/runs/46364172205), success [V] |
 
 ## O que fica para o roteiro do Windows
 
