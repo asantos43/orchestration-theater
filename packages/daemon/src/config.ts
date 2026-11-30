@@ -352,6 +352,16 @@ export const STORE_ADAPTER_IDS = ['sqlite'] as const;
  * vault_fallback` say so). The default stays `keyring`.
  */
 export const VAULT_ADAPTER_IDS = ['keyring', 'encrypted-file', 'auto'] as const;
+
+/**
+ * `vault.unlock` (Phase 10b, P3; docs/31, D8; architecture 5.21, item 17 of section 12): where the
+ * daemon gets the master password of the `encrypted-file` vault. `service_credential` (default)
+ * asks first the credential the system keeps for the service (`systemd-creds`, DPAPI of the user,
+ * Keychain of the system; sealed by `ot vault seal`) and, when there is none or it does not open
+ * the vault, goes on to the prompt of the terminal; `prompt` never asks the system.
+ */
+export const VAULT_UNLOCK_MODES = ['service_credential', 'prompt'] as const;
+export type VaultUnlockMode = (typeof VAULT_UNLOCK_MODES)[number];
 export const CLOCK_ADAPTER_IDS = ['system'] as const;
 export const PROMPT_ADAPTER_IDS = ['files'] as const;
 /**
@@ -999,14 +1009,33 @@ export type AppliedChangeUndoMode = (typeof APPLIED_CHANGE_UNDO_MODES)[number];
 
 /**
  * `profiles.same_provider_notice` (Phase 5, P2; N127 decided the drain keys on 2026-11-18, this one stays
- * [proposta]). When registering a second
- * subscription profile of the same provider: `once` warns until the Producer accepts it (the
- * acceptance is recorded on the profile, `noticeAcceptedAt`, and a later profile of that provider is
- * not warned again); `always` warns on every such profile; `off` never warns. An API profile never
- * triggers it, in any mode.
+ * [proposta]; N377, 2026-11-30: the notice no longer asks for an acceptance by default). When
+ * registering a second subscription profile of the same provider the tool only warns and goes on
+ * ("the tool allowing it is not the person doing it"): `once` (default) warns on the first extra
+ * subscription of each provider, makes the profile with no acceptance and records on it that the
+ * notice was shown (`noticeAcceptedAt`, which since N377 means "notice recorded", the column is the
+ * same); a later profile of that provider is not warned again; `always` warns on every such profile
+ * and makes it with no acceptance; `require` is the behaviour before N377: nothing is made until the
+ * Producer accepts the notice (`needs_notice`, then `acceptNotice`), the acceptance being what is
+ * recorded on the profile, and it asks once per provider, like `once`; `off` never warns. An API
+ * profile never triggers it, in any mode. Every notice shown is also the event
+ * `profile.notice_shown` (or `profile.notice_accepted` with `require`).
  */
-export const SAME_PROVIDER_NOTICE_MODES = ['once', 'always', 'off'] as const;
+export const SAME_PROVIDER_NOTICE_MODES = ['once', 'always', 'require', 'off'] as const;
 export type SameProviderNoticeMode = (typeof SAME_PROVIDER_NOTICE_MODES)[number];
+
+/**
+ * `profiles.terms_url` (N377, 2026-11-30, [proposta]): the link to the terms of a provider that the
+ * same-provider notice carries, by provider id (lower case). A provider not listed has no link, and
+ * the notice then says to read the terms of the provider. The built-in ones are the page of the
+ * Anthropic consumer terms (consulted on 2026-11-30 for docs/07 [S]) and the OpenAI terms of use
+ * ([N]: the page was not opened); there is none for the OpenCode providers. OTheater does not say
+ * what the terms allow: the link is for the person to read them.
+ */
+export const DEFAULT_PROVIDER_TERMS_URLS: Readonly<Record<string, string>> = {
+  anthropic: 'https://www.anthropic.com/legal/consumer-terms',
+  openai: 'https://openai.com/policies/terms-of-use',
+};
 
 /**
  * `profiles.exec.env_inherit` (P28a, N159) [proposta]: the environment `ot profile exec` gives the
@@ -2262,8 +2291,14 @@ export const DaemonConfigSchema = z
       .prefault({}),
     /** `SqliteStoreConfigSchema` without `path` (the path is `<data>/store.sqlite`). */
     store: AdapterSection.prefault({}),
-    /** Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt). */
-    vault: AdapterSection.prefault({}),
+    /**
+     * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
+     * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
+     * {@link VAULT_UNLOCK_MODES}. The composition takes `unlock` out before the adapter reads the rest.
+     */
+    vault: z
+      .looseObject({ unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential') })
+      .prefault({}),
     /**
      * Config of the chosen prompt source (files: `directory`, a folder with one `<role>.md` per role;
      * without it the versioned `prompts/` folder of the repository is used). [proposta]
@@ -3887,6 +3922,24 @@ export const DaemonConfigSchema = z
     profiles: withProfileEntries(
       z.strictObject({
         same_provider_notice: z.enum(SAME_PROVIDER_NOTICE_MODES).default('once'),
+        /**
+         * N377 (2026-11-30, [proposta]): the link to the terms of each provider that the notice of a
+         * second subscription carries, by provider id. A provider listed here replaces the built-in
+         * one (see {@link DEFAULT_PROVIDER_TERMS_URLS}); `profiles.terms_url.<provider>: ''` is not
+         * valid, to drop a link choose `same_provider_notice: off`.
+         */
+        terms_url: z
+          .record(
+            z.string().min(1),
+            z.string().regex(/^https?:\/\/\S+$/, 'expected an http(s) URL'),
+          )
+          .transform((urls) => ({
+            ...DEFAULT_PROVIDER_TERMS_URLS,
+            ...Object.fromEntries(
+              Object.entries(urls).map(([provider, url]) => [provider.toLowerCase(), url]),
+            ),
+          }))
+          .prefault({}),
         drain: z
           .strictObject({
             /** How long a drain waits for the running sessions before `on_timeout` applies. */
@@ -3964,6 +4017,7 @@ export const DaemonConfigSchema = z
       }),
       [
         'same_provider_notice',
+        'terms_url',
         'drain',
         'api_key_env',
         'rotate_on_exhaustion',

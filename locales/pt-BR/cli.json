@@ -81,8 +81,8 @@
     "missingAdaptersAction": "Falta a ação de \"ot adapters\". Use status ou install.",
     "unknownAdaptersAction": "Ação desconhecida \"{{action}}\" para \"ot adapters\". Use status ou install.",
     "unknownAdaptersClient": "Cliente desconhecido \"{{client}}\" para \"ot adapters\". Use claude-code ou codex.",
-    "missingVaultAction": "Falta a ação de \"ot vault\". Use status ou use.",
-    "unknownVaultAction": "Ação desconhecida \"{{action}}\" para \"ot vault\". Use status ou use.",
+    "missingVaultAction": "Falta a ação de \"ot vault\". Use status, use ou seal.",
+    "unknownVaultAction": "Ação desconhecida \"{{action}}\" para \"ot vault\". Use status, use ou seal.",
     "missingVaultMode": "Falta o cofre de \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "unknownVaultMode": "Cofre desconhecido \"{{mode}}\" para \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "profileUnknownClient": "\"ot profile add\": cliente desconhecido \"{{client}}\"; os clientes são {{known}}.",
@@ -468,8 +468,11 @@
     "daemonRunning": "O daemon está rodando neste diretório de dados. Pare-o antes de mexer nos perfis (o controle ao vivo de um daemon em execução ainda não existe).",
     "keyEnvEmpty": "A variável de ambiente {{name}} está vazia ou não existe; não há chave para guardar.",
     "keyStdinEmpty": "A entrada padrão não tem uma chave na primeira linha.",
-    "needsNotice": "Já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não confere se os termos do provedor permitem mais de uma conta de assinatura: leia-os antes de seguir. Nada foi feito. Para registrar este perfil mesmo assim, rode o comando de novo com --accept-notice.",
+    "needsNotice": "Já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso: leia-os antes de seguir.{{terms}} Nada foi feito, porque profiles.same_provider_notice está em require. Para registrar este perfil, rode o comando de novo com --accept-notice.",
     "noticeAccepted": "Aviso aceito e registrado: existe outra conta de assinatura de {{provider}} ({{existing}}).",
+    "noticeShown": "Aviso: já existe outra conta de assinatura de {{provider}} registrada ({{existing}}). O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso: leia-os.{{terms}}",
+    "noticeTerms": " Termos do provedor: {{url}}",
+    "noticeTermsUnknown": " Leia os termos do provedor.",
     "added": "Perfil {{id}} registrado ({{kind}}, provedor {{provider}}).",
     "addedKey": "A chave está no cofre ({{backend}}); ela só é entregue aos processos deste perfil.",
     "addedLogin": "Login: {{state}}. Se não estiver logado, entre pelo próprio cliente, usando a pasta deste perfil.",
@@ -783,7 +786,16 @@
     "writeFailed": "Não foi possível gravar {{path}}: {{reason}}",
     "unchanged": "O cofre dos segredos já é {{mode}}; nada mudou.",
     "changed": "O cofre dos segredos agora é {{mode}} (era {{before}}), em {{path}}. Os segredos gravados antes ficam no cofre em que foram gravados.",
-    "restartHint": "Um daemon em execução usa o novo cofre quando reiniciar."
+    "restartHint": "Um daemon em execução usa o novo cofre quando reiniciar.",
+    "sealNoSource": "Este sistema não tem como guardar a senha do cofre selada para o serviço, então não há o que selar. O daemon pede a senha no terminal.",
+    "sealNotLockable": "O cofre em uso não é o arquivo criptografado, então não tem senha mestra para selar. Escolha-o antes: ot vault use encrypted-file.",
+    "sealDaemonRunning": "O cofre é um arquivo criptografado que pertence a um só processo, e o daemon está em execução: pare-o e depois sele a senha.",
+    "sealNoPassword": "Nenhuma senha mestra foi dada: nada foi selado.",
+    "sealWrongPassword": "Senha mestra errada (tentativa {{attempt}} de {{max}}); nada foi selado.",
+    "sealFailed": "Não foi possível mudar a senha selada com {{mechanism}}: {{reason}}",
+    "sealed": "A senha mestra está selada com {{mechanism}}: o daemon abre o cofre com ela, sem ninguém para digitar.",
+    "sealRemoved": "A senha selada com {{mechanism}} foi removida: o daemon volta a pedir a senha no terminal.",
+    "sealNothingToRemove": "Nenhuma senha estava selada com {{mechanism}}; nada mudou."
   },
   "version": {
     "withEdition": "{{name}} (OTheater {{version}})"
@@ -933,7 +945,7 @@
             "summary": "add --kind api: lê a chave da primeira linha da entrada padrão"
           },
           "accept-notice": {
-            "summary": "add: segue depois do aviso sobre uma segunda conta de assinatura do mesmo provedor"
+            "summary": "add: aceita o aviso sobre uma segunda conta de assinatura do mesmo provedor (só profiles.same_provider_notice: require o pede; nos outros modos o aviso só informa)"
           },
           "login": {
             "summary": "add: entra na conta de assinatura nova já (como profiles.add.login: auto; precisa de terminal)"
@@ -1072,14 +1084,20 @@
           "use": {
             "summary": "Escolhe o cofre",
             "args": "<keyring|encrypted-file|auto>"
+          },
+          "seal": {
+            "summary": "Sela a senha mestra para o serviço (cofre encrypted-file)"
           }
         },
         "options": {
           "json": {
             "summary": "status: imprime JSON em vez de texto"
+          },
+          "remove": {
+            "summary": "seal: esquece a senha selada em vez de selar uma"
           }
         },
-        "notes": "O use muda só o adapters.vault do config.yaml (os comentários ficam) e não move nenhum segredo."
+        "notes": "O use muda só o adapters.vault do config.yaml (os comentários ficam) e não move nenhum segredo. O seal pede a senha mestra, confere abrindo o cofre (o daemon precisa estar parado) e a entrega ao sistema, para o daemon abrir o cofre sem ninguém digitar (chave vault.unlock). Código de saída 3: este sistema não tem como guardar a senha selada."
       },
       "directives": {
         "summary": "Ordens, globais ou de um cenário",

@@ -14278,7 +14278,19 @@
                 "type": "string",
                 "enum": [
                   "once",
-                  "always"
+                  "always",
+                  "require"
+                ]
+              },
+              "termsUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             },

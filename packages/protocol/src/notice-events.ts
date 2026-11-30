@@ -137,6 +137,13 @@ const detail = z.string().min(1).max(512).nullable();
  *   `subject` is the system (`linux`, `windows` or `macos`) and `detail` the signal that told it
  *   (for example `no XDG_SESSION_ID and no session in loginctl`). The daemon goes on: it is the
  *   case the service without a login exists for; the notice is for hooks and plugins.
+ * - `vault_credential_missing` and `vault_credential_failed` (Phase 10b, P3; `vault.unlock:
+ *   service_credential`; [proposta]): the daemon asked the source of the system for the password
+ *   of the encrypted-file vault before the prompt, and it found none (`missing`) or could not use
+ *   it (`failed`: the source did not answer, or the password it gave does not open the vault).
+ *   `subject` is the mechanism (`systemd-creds`, `dpapi`, `system-keychain`) and `detail` the
+ *   reason, never the password. The daemon goes on to the prompt, which with no terminal ends in
+ *   `vault_locked`; `ot vault seal` writes the credential.
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -189,6 +196,8 @@ export const DAEMON_NOTICE_KINDS = [
   'workflow_migration_failed',
   'builtin_workflow_not_replaced',
   'no_session',
+  'vault_credential_missing',
+  'vault_credential_failed',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 

@@ -1036,7 +1036,7 @@ Os seis dispatches passaram na main, no commit 3013a4a0, e **a Fase 11c está fe
 - o roteiro manual do dono, acima (a prévia, a TUI dos bundles e a rodada real opcional);
 - o passo próprio dos dois testes instáveis (`tui/src/setup/setup-screen.test.tsx` e `daemon/src/compose-clients.test.ts` no Windows), feito no P18;
 - o que ficou [N] acima e no "Como ficou" de cada passo: nenhuma rodada real com Claude Code, Codex ou OpenCode, e nenhum bundle assinado com a chave do dono;
-- o que o plano já mandou para depois: a sandbox do sistema operacional para as ferramentas de rede, na Fase 12 (N345); PDF e imagem nos documentos (N348); binários, pastas e instalador próprios da edição, depois do R1 (N343); e o que sair do spike (N336).
+- o que o plano já mandou para depois: a sandbox do sistema operacional para as ferramentas de rede, na Fase 12 (N345); PDF e imagem nos documentos (N348); binários, pastas e instalador próprios da edição, depois do primeiro release (N343; o portão do R1 foi removido pela N377, 2026-11-30); e o que sair do spike (N336).
 
 ### P18. Os dois testes instáveis (depois do fechamento)
 

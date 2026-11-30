@@ -1,8 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
+import { hasErrorCode, isLockableSecretVault } from '@otheater/core';
+import { composeCredentialSource, composeVault } from '../compose.js';
 import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { editConfigFile } from '../config-edit.js';
 import { DaemonConfigSchema, loadConfig, VAULT_ADAPTER_IDS, type DaemonConfig } from '../config.js';
+import { MAX_PASSWORD_ATTEMPTS, type PasswordPrompt } from '../daemon.js';
+import { InstanceLock } from '../instance-lock.js';
 import { dataPaths, ensureDataDir } from '../paths.js';
+import { situationText } from '../situations.js';
+
+/**
+ * `ot vault seal [--remove]` (Phase 10b, P3; docs/31, D8; [proposta] the name): hands the master
+ * password of the `encrypted-file` vault to the system, which keeps it sealed for the service
+ * (`ServiceCredentialSource`), so the daemon opens the vault with no one to type it. `seal` asks for
+ * the password, checks it by opening the vault and seals it; `--remove` forgets the sealed one. The
+ * password is never printed, logged or put in an error.
+ */
+
+/** [proposta] `ot vault seal`: this system has no way to keep the password sealed. */
+export const EXIT_NO_CREDENTIAL_SOURCE = 3;
 
 /**
  * `ot vault status|use <keyring|encrypted-file|auto>` (Phase 11b, N322; [proposta] the name): the
@@ -12,7 +28,7 @@ import { dataPaths, ensureDataDir } from '../paths.js';
  * saved in the other vault stays there.
  */
 
-export const VAULT_ACTIONS = ['status', 'use'] as const;
+export const VAULT_ACTIONS = ['status', 'use', 'seal'] as const;
 export type VaultAction = (typeof VAULT_ACTIONS)[number];
 export type VaultMode = (typeof VAULT_ADAPTER_IDS)[number];
 
@@ -28,6 +44,10 @@ export interface VaultOptions {
   readonly json: boolean;
   /** `use`: the vault to write. */
   readonly mode?: VaultMode | undefined;
+  /** `seal`: forget the sealed password instead of sealing one. */
+  readonly remove?: boolean | undefined;
+  /** `seal`: asks the master password (the terminal; tests hand a function). */
+  readonly passwordPrompt?: PasswordPrompt | undefined;
 }
 
 async function currentConfig(dataDir: string): Promise<{ config: DaemonConfig; problem?: string }> {
@@ -47,6 +67,7 @@ export async function runVaultCommand(
   options: VaultOptions,
 ): Promise<number> {
   const { t } = context;
+  if (action === 'seal') return await runSeal(context, options);
   if (action === 'status') {
     const { config, problem } = await currentConfig(context.dataDir);
     if (problem !== undefined) {
@@ -89,4 +110,90 @@ export async function runVaultCommand(
   context.out(t('vault.changed', { before, mode, path }));
   context.out(t('vault.restartHint'));
   return EXIT_OK;
+}
+
+/** `ot vault seal [--remove]`. */
+async function runSeal(context: CommandContext, options: VaultOptions): Promise<number> {
+  const { t } = context;
+  const source = composeCredentialSource(context.overrides);
+  if (source === undefined) {
+    context.err(t('vault.sealNoSource'));
+    return EXIT_NO_CREDENTIAL_SOURCE;
+  }
+  const { mechanism } = source;
+  if (options.remove === true) {
+    try {
+      const had = await source.remove();
+      context.out(t(had ? 'vault.sealRemoved' : 'vault.sealNothingToRemove', { mechanism }));
+      return EXIT_OK;
+    } catch (error) {
+      context.err(t('vault.sealFailed', { mechanism, reason: reasonOf(error) }));
+      return EXIT_FAILED;
+    }
+  }
+
+  const { config, problem } = await currentConfig(context.dataDir);
+  if (problem !== undefined) {
+    context.err(t('vault.configProblem', { reason: problem }));
+    return EXIT_FAILED;
+  }
+  const prompt = options.passwordPrompt;
+  if (prompt === undefined) {
+    context.err(t('vault.sealNoPassword'));
+    return EXIT_FAILED;
+  }
+  const paths = dataPaths(context.dataDir);
+  await ensureDataDir(paths.dataDir);
+  const { vault } = await composeVault(config, paths.dataDir, context.overrides);
+  if (!isLockableSecretVault(vault)) {
+    context.err(t('vault.sealNotLockable'));
+    return EXIT_FAILED;
+  }
+  // The file of the vault belongs to one process: with a daemon running it is the daemon's.
+  let lock: InstanceLock | undefined;
+  if (context.overrides?.vault === undefined) {
+    try {
+      lock = await InstanceLock.acquire(paths.lock, paths.lockInfo);
+    } catch (error) {
+      if (!hasErrorCode(error, 'CONFLICT')) throw error;
+      context.err(t('vault.sealDaemonRunning'));
+      return EXIT_FAILED;
+    }
+  }
+  try {
+    // The password is checked by opening the vault with it: a wrong one is never sealed.
+    let opened = false;
+    for (let attempt = 1; attempt <= MAX_PASSWORD_ATTEMPTS && !opened; attempt += 1) {
+      const password = await prompt({ attempt, maxAttempts: MAX_PASSWORD_ATTEMPTS });
+      if (password === undefined) {
+        context.err(t('vault.sealNoPassword'));
+        return EXIT_FAILED;
+      }
+      try {
+        await vault.unlock(password);
+      } catch (error) {
+        if (!hasErrorCode(error, 'PERMISSION_DENIED')) throw error;
+        context.err(t('vault.sealWrongPassword', { attempt, max: MAX_PASSWORD_ATTEMPTS }));
+        continue;
+      }
+      opened = true;
+      try {
+        await source.seal(password);
+      } catch (error) {
+        context.err(t('vault.sealFailed', { mechanism, reason: reasonOf(error) }));
+        return EXIT_FAILED;
+      }
+    }
+    if (!opened) return EXIT_FAILED;
+  } finally {
+    await vault.lock();
+    await lock?.release();
+  }
+  context.out(t('vault.sealed', { mechanism }));
+  return EXIT_OK;
+}
+
+/** The masked, cut message of an error: the source's texts carry no password, this is a second guard. */
+function reasonOf(error: unknown): string {
+  return situationText(error instanceof Error ? error.message : String(error)) ?? '';
 }

@@ -29,6 +29,8 @@ import { apiKeyRefOf } from './secret-env.js';
 /** The `profiles.*` keys of the config (`config.ts`), as the service reads them. */
 export interface ProfileSettings {
   readonly sameProviderNotice: DaemonConfig['profiles']['same_provider_notice'];
+  /** `profiles.terms_url`: the link to the terms of each provider (N377); absent means none. */
+  readonly termsUrls?: Readonly<Record<string, string>> | undefined;
   readonly drain: {
     readonly timeoutMs: number;
     readonly onTimeout: DaemonConfig['profiles']['drain']['on_timeout'];
@@ -41,6 +43,7 @@ export function profileSettingsOf(config: Pick<DaemonConfig, 'profiles'>): Profi
   const { profiles } = config;
   return {
     sameProviderNotice: profiles.same_provider_notice,
+    termsUrls: profiles.terms_url,
     drain: {
       timeoutMs: profiles.drain.timeout,
       onTimeout: profiles.drain.on_timeout,
@@ -165,16 +168,24 @@ export interface AddProfileInput {
   readonly provider: string;
   /** Required for `api`, refused for `token_plan`. Goes to the vault and nowhere else. */
   readonly apiKey?: Secret | undefined;
-  /** The Producer saw the second-subscription notice and goes on. */
+  /**
+   * The Producer saw the second-subscription notice and goes on. Only `profiles.same_provider_notice:
+   * require` waits for it (N377, 2026-11-30); in the other modes the notice only informs.
+   */
   readonly acceptNotice?: boolean;
 }
 
-/** The notice of a second subscription of the same provider (N127). */
+/**
+ * The notice of a second subscription of the same provider (N127; N377, 2026-11-30: it only informs,
+ * unless the mode is `require`).
+ */
 export interface SameProviderNotice {
   readonly provider: string;
   /** The subscription profiles of that provider that already exist. */
   readonly existing: readonly string[];
-  readonly mode: 'once' | 'always';
+  readonly mode: 'once' | 'always' | 'require';
+  /** The link to the terms of the provider (`profiles.terms_url`), `null` when none is known. */
+  readonly termsUrl: string | null;
 }
 
 export type AddProfileResult =
@@ -185,7 +196,10 @@ export type AddProfileResult =
       readonly secretBackend: string | null;
       /** `null` for an API profile (no login). */
       readonly login: LoginState | null;
-      /** The notice that applied and was accepted, or `null`. */
+      /**
+       * The notice that applied, or `null`: shown (`once`, `always`) or accepted (`require`) while
+       * the profile was made (N377).
+       */
       readonly notice: SameProviderNotice | null;
     }
   | { readonly status: 'needs_notice'; readonly notice: SameProviderNotice };
@@ -265,8 +279,10 @@ export class ProfileService {
   /**
    * Registers a profile: the isolated directory (prepared by the adapter), the key in the vault
    * (API only) and the row, in that order; whatever was made is undone if a later step fails.
-   * A second subscription of a provider needs `acceptNotice` (per `profiles.same_provider_notice`):
-   * without it nothing is made and the result is `needs_notice`. An API profile never needs it.
+   * A second subscription of a provider raises the notice (per `profiles.same_provider_notice`;
+   * N377, 2026-11-30): in `once` and `always` the profile is made and the result carries the notice
+   * (`profile.notice_shown`); only in `require` does it need `acceptNotice`, and without it nothing
+   * is made and the result is `needs_notice`. An API profile never raises it.
    */
   async add(input: AddProfileInput): Promise<AddProfileResult> {
     const { store, vault, clock } = this.#o;
@@ -282,7 +298,9 @@ export class ProfileService {
       throw new Conflict(`Profile ${id} already exists (a name is not reused, even after removal)`);
     }
     const notice = await this.#noticeFor(given);
-    if (notice !== null && input.acceptNotice !== true) return { status: 'needs_notice', notice };
+    if (notice?.mode === 'require' && input.acceptNotice !== true) {
+      return { status: 'needs_notice', notice };
+    }
 
     const { dir, created } = await createProfileDir(this.#o.paths, {
       client: given.client,
@@ -309,6 +327,8 @@ export class ProfileService {
         secretRef,
       });
       if (notice !== null) {
+        // Since N377 `noticeAcceptedAt` means "notice recorded": shown (`once`, `always`) or
+        // accepted (`require`). The column is the same, so the databases that exist keep working.
         record = await store.profiles.update(id, { noticeAcceptedAt: clock.now() });
       }
     } catch (error) {
@@ -329,13 +349,24 @@ export class ProfileService {
         sameProviderNotice: notice !== null,
       }),
     );
-    if (notice !== null) {
+    if (notice?.mode === 'require') {
       await store.events.append(
         buildDaemonEvent('profile.notice_accepted', {
           profileId: id,
           provider: given.provider,
           sameProvider: [...notice.existing],
           mode: notice.mode,
+        }),
+      );
+    } else if (notice !== null) {
+      // N377: the notice only informs; the event is for the hooks and the plugins.
+      await store.events.append(
+        buildDaemonEvent('profile.notice_shown', {
+          profileId: id,
+          provider: given.provider,
+          sameProvider: [...notice.existing],
+          mode: notice.mode,
+          termsUrl: notice.termsUrl,
         }),
       );
     }
@@ -580,15 +611,22 @@ export class ProfileService {
     return record;
   }
 
-  /** The notice that applies to a new subscription profile, or `null`. */
+  /** The notice that applies to a new subscription profile, or `null` (`off`, an API profile, or no other subscription). */
   async #noticeFor(given: ValidAdd): Promise<SameProviderNotice | null> {
     const mode = this.#o.settings.sameProviderNotice;
     if (mode === 'off' || given.kind !== 'token_plan') return null;
     const sameProvider = await this.#o.store.profiles.list({ provider: given.provider });
     const existing = sameProvider.filter((p) => p.kind === 'token_plan' && p.state !== 'removed');
     if (existing.length === 0) return null;
-    if (mode === 'once' && sameProvider.some((p) => p.noticeAcceptedAt !== null)) return null;
-    return { provider: given.provider, existing: existing.map((p) => p.id), mode };
+    // `once` and `require` raise it for the first extra subscription of a provider only: a profile
+    // of the provider with the notice recorded (`noticeAcceptedAt`) means it was already raised.
+    if (mode !== 'always' && sameProvider.some((p) => p.noticeAcceptedAt !== null)) return null;
+    return {
+      provider: given.provider,
+      existing: existing.map((p) => p.id),
+      mode,
+      termsUrl: this.#o.settings.termsUrls?.[given.provider.toLowerCase()] ?? null,
+    };
   }
 
   /** What the client says about the login of a profile; any failure is `unknown`, never an error. */

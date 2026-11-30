@@ -7,6 +7,7 @@ export * from './fake-clock.js';
 export * from './in-memory-attempt-registry.js';
 export * from './in-memory-event-log.js';
 export * from './in-memory-secret-vault.js';
+export * from './in-memory-service-credential-source.js';
 export * from './in-memory-store.js';
 export * from './in-memory-tables.js';
 export * from './fake-process-launcher.js';
