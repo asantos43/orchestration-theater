@@ -6,6 +6,8 @@ A fase começa depois do fim da Fase 9 (PRs #282 e #283, main em `1f331f9` [V: `
 
 **Regra central da fase (N244):** tudo é construído e testado, mas **nenhum release público sai antes da confirmação da Anthropic sobre o R1** (Q4). O plano dá um portão técnico para isso no passo P9.
 
+> **Nota de 2026-11-30 (N377):** o portão do R1 foi removido. O release não depende mais da confirmação da Anthropic; depende só de o dono publicar, e a ordem de que Claude e os agentes não publicam nada continua. O texto deste plano abaixo é o histórico de 2026-11-22. O portão técnico do P9 (a variável `OT_RELEASE_GATE` do `release.yml`) continua, por decisão do dono (2026-11-30), como **trava de publicação do dono**, sem ligação com o R1: o resumo da execução passa a dizer "trava de publicação fechada: ensaio, nada publicado".
+
 ## Como usar
 
 - Cada passo tem uma branch e um PR com título "Fase 10: ...". A branch parte da main. Não há branch sobre branch: o passo que depende de outro só começa depois do merge dele (fila de PRs, 2026-11-21). O PR que conclui um passo também muda o estado dele na tabela de passos.
@@ -20,7 +22,7 @@ A fase começa depois do fim da Fase 9 (PRs #282 e #283, main em `1f331f9` [V: `
   - no máximo dois subagentes rodam a suíte completa ao mesmo tempo.
 - **Nada real roda nos testes (N57).** Os testes de instalação e de atualização usam um servidor de versões em loopback e uma chave Ed25519 gerada no próprio teste (N246). Os clientes são o `fake-agent`. As rodadas reais ficam no nível real do aceite (P12) e nas verificações à mão do dono.
 - **Nenhum download novo sem decisão do dono.** Só estão aprovados o esbuild, o postject e o WiX (N249); ver "Dependências novas".
-- **Nenhum release, tag ou arquivo de versão é publicado** enquanto o portão do R1 estiver fechado (N244). Os passos publicam só dentro do próprio PR (código e testes).
+- **Nenhum release, tag ou arquivo de versão é publicado** enquanto o portão do R1 estiver fechado (N244) (removido pela N377, 2026-11-30). Os passos publicam só dentro do próprio PR (código e testes).
 
 ## Ponto de partida
 
@@ -349,6 +351,8 @@ Definido aqui para que os passos em paralelo (P5, P7, P8 e P9) concordem **[prop
 
 ### P9. Job de release na CI e o portão do R1 (N244, N246)
 
+> Portão do R1 (removido pela N377, 2026-11-30); ver a nota no início do documento.
+
 **O que fazer:** o workflow `.github/workflows/release.yml` constrói, assina e (só se o portão abrir) publica. **Enquanto o portão do R1 está fechado, nenhum release é publicado.**
 
 - **Disparo só manual:** `on: workflow_dispatch`, com os inputs `version`, `channel` (`stable | beta`) e `publish` (booleano, padrão `false`). Não há `push` de tag nem agenda, para uma tag acidental não publicar nada.
@@ -433,7 +437,7 @@ Limites da CI **[N: o P12 mede e registra o que o runner não permite]**: não h
 - **Windows real:** instalar o `.msi` do ensaio; ver o aviso do SmartScreen; **sair da sessão e entrar** e conferir que o daemon subiu sozinho e a TUI o encontra; o Job Object com um cliente real (Claude Code ou Codex), matando o daemon e conferindo que o cliente some; desinstalar e conferir que os dados ficaram.
 - **macOS real:** o Gatekeeper com o executável sem certificado e o `launchd` depois de um logon real.
 - **Linux real:** o `systemd --user` depois de um logon real, e o comportamento sem `linger` (o serviço para quando a última sessão fecha).
-- **Origem real:** o download de um release do GitHub Releases de verdade **só depois do R1**, porque nenhum release sai antes (N244). Até lá, a origem `github` é testada por um servidor falso que imita as respostas **[N: o formato real das respostas do GitHub não é testado aqui]**, e o dono confere na primeira publicação, com o portão aberto e o release ainda como rascunho.
+- **Origem real:** o download de um release do GitHub Releases de verdade **só depois do R1**, porque nenhum release sai antes (N244) (removido pela N377, 2026-11-30): agora, só depois de o dono publicar o primeiro release. Até lá, a origem `github` é testada por um servidor falso que imita as respostas **[N: o formato real das respostas do GitHub não é testado aqui]**, e o dono confere na primeira publicação, com o portão aberto e o release ainda como rascunho.
 - **Nível real `phase10` do `real-acceptance.sh` [proposta]:** uma peça real (Claude Code, haiku) com o daemon instalado pelo `install.sh` num HOME e dados temporários, atualizada no meio por uma versão de ensaio assinada com a chave do teste. Rodado pelo orquestrador, como o `phase9`. Não usa a chave de produção.
 
 **Aceite:** os três jobs verdes na CI com a tabela acima, o roteiro à mão registrado pelo dono (ou pendente, com o motivo) e o critério da §10 cumprido para o que a CI alcança. Ficam registradas como pendências do dono as verificações da lista acima que dependem de máquina real.
@@ -456,7 +460,7 @@ Limites da CI **[N: o P12 mede e registra o que o runner não permite]**: não h
   **Correção:** (a) `apply/fs-retry.ts` [proposta]: as chamadas de arquivo do aplicador (`rm`, `copyFile`, `rename` da troca, do `previous/` e do diário, e a leitura do diário) repetem com espera crescente (25 ms, dobrando até 500 ms) em `EPERM`, `EBUSY` e `EACCES`, até 15 s; outro erro falha de imediato, como antes. Chaves previstas, ainda **não** criadas na configuração (o esquema não foi tocado): `updates.apply.fs_retry` (`auto`, padrão: só no Windows; `always`; `off`) e `updates.apply.fs_retry_timeout` (padrão 15 s); por ora são a opção `ApplyPorts.fsRetry` e a constante `FS_RETRY_TIMEOUT_MS`. (b) `apply/file-log.ts`: o log do aplicador é síncrono e serializa o `Error` (nome, mensagem, `code`, `syscall`, pilha); o `main.ts` registra a partida, o passo, os `uncaughtException` e `unhandledRejection`, o fim e o código de saída, com um `catch` no topo que sai com `APPLY_EXIT_NOT_APPLIED`; o aviso `update: a file call was refused; trying again` fica no `update-apply.log`. (c) `tools/release/src/acceptance.ts`: o caso do rollback agora **falha** se o `reason` não for `not_started` (antes só o imprimia), e o resultado acrescenta `file calls repeated: <chamada> <código> xN` quando o aplicador repetiu uma chamada. Teste de unidade: `fs-retry.test.ts` (espera `[25,50,100]`, os códigos, o limite de 500 ms e o tempo máximo, os três modos, `placeStaged` ainda falhando de imediato num erro que não é transitório, ida e volta do diário).
   **Verificação [V]:** testes afetados (`vitest run --maxWorkers=2`) e o nível `phase10` local verdes; **três rodadas verdes seguidas do `dist-acceptance.yml` com o mesmo head `f8bf628`**, as três com `linux-x64`, `darwin-arm64` e `win32-x64` verdes e o rollback com `reason not_started` nos três sistemas: **45429281784** (PR), **45431345629** e **45435563450** (`workflow_dispatch`). No Windows, o `rename journal EPERM` foi repetido e passou nos três casos da primeira rodada (4 repetições) e em dois da segunda (2 repetições), e em nenhum na terceira: a repetição realmente dispara na CI, de forma esporádica. O `swap_failed` **não** é legítimo no Windows: era uma recusa transitória que a troca não repetia.
   **Ficou [N]:** (1) a máquina Windows real (antivírus e indexador de verdade; o runner os tem leves); (2) o limite de 15 s: uma recusa mais longa ainda dá `swap_failed`, e a volta automática segue valendo; a alternativa é esperar o processo antigo soltar a imagem (pergunta ao dono); (3) as três chaves acima são [proposta] e não existem na configuração; (4) nas rodadas `workflow_dispatch`, o job `msi` (chamado do `dist-msi.yml`, P4/P9, fora dos arquivos deste passo) **falha** com `Launcher not found: 1.0.0` em `installer/wix/build.ps1`: o `dist-acceptance.yml` o chama com `version: 1.0.0`, e o `dist-msi.yml` passa `-Version` ao `build.ps1` por `@extra` de **array**, que em PowerShell vale como argumento posicional (então `1.0.0` cai no parâmetro `Launcher`; a explicação do mecanismo é [N], o sintoma é [V]). Isso deixa vermelha a execução inteira de um dispatch, sem relação com o aplicador, e **provavelmente afeta o ensaio de release** do P9 (que passa a versão) **[N]**: corrigir com um `hashtable` (`@{ Version = ... }`) no `dist-msi.yml`, num passo à parte.
-- **Pendências do dono, à mão:** as da lista acima (Windows, macOS e Linux reais, logon, SmartScreen, Gatekeeper, `linger`, Job Object com cliente real) e a origem real do GitHub Releases depois do R1.
+- **Pendências do dono, à mão:** as da lista acima (Windows, macOS e Linux reais, logon, SmartScreen, Gatekeeper, `linger`, Job Object com cliente real) e a origem real do GitHub Releases depois do R1 (removido pela N377, 2026-11-30): depois de o dono publicar o primeiro release.
 
 
 ### P13. Adaptadores ACP gerenciados (N254 revista)
@@ -487,10 +491,10 @@ Limites da CI **[N: o P12 mede e registra o que o runner não permite]**: não h
 Ficam depois da v1 (N244, N247, N248):
 - o **npm** (`npm i -g`) e o **winget**, e a parte da N73 que os trata como canais que só avisam;
 - a assinatura de código com certificado (Windows e macOS) e a notarização: o passo está pronto e desligado (P11);
-- o **modo produto** da distribuição (N2): a decisão depende da resposta da Anthropic;
+- o **modo produto** da distribuição (N2): a decisão depende da resposta da Anthropic (o portão do release saiu pela N377, 2026-11-30; o modo produto com chave de API segue aberto);
 - o app desktop (Fase 13), a interface web (Fase 12) e o endurecimento (Fase 11, com os testes de caos de atualização e de queda de energia);
 - `linux-arm64` e `darwin-x64` (fora da v1 pela N255);
-- a publicação do primeiro release, que depende do R1.
+- a publicação do primeiro release, que dependia do R1 (removido pela N377, 2026-11-30) e agora depende só de o dono publicar.
 
 ## Decisões deste plano
 

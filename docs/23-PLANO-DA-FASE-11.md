@@ -257,7 +257,7 @@ O que o sistema faz com provedor fora do ar, com Executor travado e com perfil v
 **Perguntas ao dono:**
 1. Aceitar o conserto do defeito 2 (`startStalledPlays`) como está, em `daemon.ts`/`open-play.ts` (arquivos que o P3 não tinha na lista)? Recomendação: sim; sem ele a peça aceita pelo Produtor se perde numa morte do daemon, e o I6 falha de forma intermitente.
 2. Acrescentar `orphansLeft` ao payload de `daemon.recovered`? Recomendação: sim, num passo próprio (muda o protocolo).
-3. Deixar o macOS na varredura por `ps -E` (não rodada) ou exigir uma rodada em macOS antes do R1? Recomendação: rodar antes do R1.
+3. Deixar o macOS na varredura por `ps -E` (não rodada) ou exigir uma rodada em macOS antes do R1? Recomendação: rodar antes do R1. *(O R1 deixou de ser portão pela N377, 2026-11-30; o ponto vale como "antes do primeiro release".)*
 
 
 ### P4. Caos B: Executor travado, perfil expirado, provedor fora do ar

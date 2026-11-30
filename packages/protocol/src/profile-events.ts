@@ -27,14 +27,36 @@ export const ProfileAddedPayloadSchema = z.strictObject({
   sameProviderNotice: z.boolean(),
 });
 
-/** `profile.notice_accepted`: the Producer accepted the second-subscription notice of a provider. */
+/**
+ * `profile.notice_accepted`: the Producer accepted the second-subscription notice of a provider.
+ * Since N377 (2026-11-30) only `profiles.same_provider_notice: require` asks for the acceptance
+ * (the notice then waits for it); the other modes show the notice and go on, and that is
+ * `profile.notice_shown`.
+ */
 export const ProfileNoticeAcceptedPayloadSchema = z.strictObject({
   profileId,
   provider: z.string().min(1),
   /** The profiles of the same provider that triggered the notice. */
   sameProvider: z.array(profileId),
   /** The value of `profiles.same_provider_notice` at the time. */
+  mode: z.enum(['once', 'always', 'require']),
+});
+
+/**
+ * `profile.notice_shown` (N377, 2026-11-30, [proposta]): the daemon registered a second subscription
+ * profile of a provider and the same-provider notice applied without asking for an acceptance
+ * (`profiles.same_provider_notice` `once` or `always`): the interface shows the notice and goes on.
+ * Written for the hooks and the plugins; `termsUrl` is the link to the terms of the provider the
+ * notice carries (`profiles.terms_url`), `null` when none is known.
+ */
+export const ProfileNoticeShownPayloadSchema = z.strictObject({
+  profileId,
+  provider: z.string().min(1),
+  /** The subscription profiles of the same provider that triggered the notice. */
+  sameProvider: z.array(profileId),
+  /** The value of `profiles.same_provider_notice` at the time. */
   mode: z.enum(['once', 'always']),
+  termsUrl: z.string().min(1).nullable(),
 });
 
 /** `profile.draining`: the profile left `active`; no new session is handed to it. */

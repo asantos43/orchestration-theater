@@ -92,7 +92,13 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     options: ['json'],
     notes: true,
   },
-  { name: 'vault', group: 'accounts', actions: ['status', 'use'], options: ['json'], notes: true },
+  {
+    name: 'vault',
+    group: 'accounts',
+    actions: ['status', 'use', 'seal'],
+    options: ['json', 'remove'],
+    notes: true,
+  },
   {
     name: 'directives',
     group: 'work',

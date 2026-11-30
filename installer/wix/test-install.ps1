@@ -49,9 +49,19 @@ function Check([bool] $Condition, [string] $Message) {
   else { Write-Host "FAIL $Message"; $script:failures.Add($Message) }
 }
 
+function Write-OtProcesses {
+  # The processes of the package (ot.exe and the launcher) with their command lines: what holds a file.
+  $found = @(Get-CimInstance Win32_Process -Filter "Name = 'ot.exe' OR Name = 'ot-job-launcher.exe'" -ErrorAction SilentlyContinue)
+  if ($found.Count -eq 0) { Write-Host 'no ot.exe or ot-job-launcher.exe is running'; return }
+  foreach ($p in $found) { Write-Host "running: pid $($p.ProcessId) parent $($p.ParentProcessId) $($p.CommandLine)" }
+}
+
 function Invoke-Msi([string[]] $Arguments, [string] $LogName) {
   $log = Join-Path $LogDir $LogName
-  $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList ($Arguments + @('/qn', '/l*v', "`"$log`"")) -PassThru
+  # /norestart, as in the probes of dist-msi.yml: with /qn alone, a removal that finds a file in use
+  # reboots the machine by itself, and the runner is lost with its log (the runs of 2026-11-30 after
+  # #500 hung this way until the job limit [N]). Now it ends with 3010 or 1641 and the test says so.
+  $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList ($Arguments + @('/qn', '/norestart', '/l*v', "`"$log`"")) -PassThru
   # Read the handle now, or ExitCode stays empty once the process has ended.
   $null = $process.Handle
   # A bounded wait (the run of 2026-11-25 hung here until the runner was lost, with no log): on a
@@ -63,6 +73,15 @@ function Invoke-Msi([string[]] $Arguments, [string] $LogName) {
     return -1
   }
   if ($process.ExitCode -ne 0) {
+    if ($process.ExitCode -in 3010, 1641) {
+      # A reboot was asked for: something held a file of the package (the daemon still running?).
+      Write-Host "::error::msiexec $($Arguments[0]) asked for a reboot ($($process.ExitCode)): a file was in use."
+      Write-OtProcesses
+      if (Test-Path $log) {
+        Select-String -Path $log -Pattern 'in use|RESTART MANAGER|reboot|FilesInUse' |
+          Select-Object -Last 40 | ForEach-Object { Write-Host $_.Line }
+      }
+    }
     Write-Host "msiexec exited with $($process.ExitCode); the end of the log:"
     if (Test-Path $log) { Get-Content $log -Tail 80 | ForEach-Object { Write-Host $_ } }
   }
@@ -180,7 +199,9 @@ Set-Content -Path $stranger -Value 'a file of someone else'
 Check (Test-Path $stranger) 'a file that is not the OTheater''s is in the install folder'
 
 Step 'Uninstall: msiexec /x /qn'
+Write-OtProcesses
 $code = Invoke-Msi @('/x', "`"$Msi`"") 'msi-uninstall.log'
+Write-OtProcesses
 Check ($code -eq 0) "msiexec /x exited with 0 (got $code)"
 Check (-not (Test-Path (Join-Path $InstallDir 'ot.exe'))) 'ot.exe is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'ot-job-launcher.exe'))) 'ot-job-launcher.exe is gone'

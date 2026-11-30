@@ -110,6 +110,7 @@ import {
   type Sandbox,
   type SandboxAvailability,
   type SecretVault,
+  type ServiceCredentialSource,
   type SessionTransport,
   type Store,
   type UsageSource,
@@ -201,6 +202,12 @@ export interface ComposeOverrides {
    */
   readonly telemetry?: TelemetryStore | 'none';
   readonly vault?: SecretVault;
+  /**
+   * Where the daemon and `ot vault seal` find the vault password the system keeps for the service
+   * (Phase 10b, P3). Tests hand in `InMemoryServiceCredentialSource`; the real ones come with
+   * P3a to P3c, in {@link composeCredentialSource}.
+   */
+  readonly credentialSource?: ServiceCredentialSource;
   /**
    * Replaces the system keyring under `adapters.vault: keyring` or `auto` (tests): the vault is the
    * real `KeyringVault` over this backend, and the guard of the real keyring does not apply.
@@ -1141,6 +1148,19 @@ export function assertRealKeyringAllowed(env: NodeJS.ProcessEnv = process.env): 
   );
 }
 
+/**
+ * The source of the vault password that the system keeps for the service, or `undefined` when this
+ * system has none (Phase 10b, P3; docs/31, D8). The one composition point for it: the adapters of
+ * `systemd-creds` (P3a), DPAPI (P3b) and the system Keychain (P3c) are chosen here by platform.
+ * [proposta] Until they come there is none, and the daemon goes straight to the prompt with no
+ * notice that a credential is missing.
+ */
+export function composeCredentialSource(
+  overrides: ComposeOverrides = {},
+): ServiceCredentialSource | undefined {
+  return overrides.credentialSource;
+}
+
 /** What {@link composeVault} hands back. */
 export interface ComposedVault {
   readonly vault: SecretVault;
@@ -1210,7 +1230,8 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  const raw = config.vault;
+  // `unlock` is the daemon's key (`vault.unlock`), not the adapter's: the adapters refuse unknown keys.
+  const raw = Object.fromEntries(Object.entries(config.vault).filter(([key]) => key !== 'unlock'));
   switch (config.adapters.vault) {
     case 'keyring':
       return keyringVaultOf(raw, overrides);

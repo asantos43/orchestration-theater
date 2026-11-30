@@ -361,8 +361,22 @@ describe('ot profile add: the login that goes with the account (profiles.add.log
     });
   });
 
-  it('a second subscription that needs the notice makes nothing and logs in to nothing', async () => {
+  it('a second subscription only warns (N377) and the login goes on', async () => {
     await withRig(async (rig) => {
+      await rig.run([...ADD, '--no-login']);
+      const second = await rig.run(['profile', 'add', 'claude-code', 'two', '--login']);
+      expect(second.code, second.err.join('\n')).toBe(0);
+      expect(rig.spawned).toHaveLength(1);
+    });
+  });
+
+  it('a second subscription that needs the notice (require) makes nothing and logs in to nothing', async () => {
+    await withRig(async (rig) => {
+      await writeFile(
+        dataPaths(rig.dir).config,
+        'profiles:\n  same_provider_notice: require\n',
+        'utf8',
+      );
       await rig.run([...ADD, '--no-login']);
       const second = await rig.run(['profile', 'add', 'claude-code', 'two', '--login']);
       expect(second.code).toBe(1);

@@ -587,6 +587,14 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
           return await runVaultCommand(context, action, { json: values.json === true });
         }
+        if (action === 'seal') {
+          if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          return await runVaultCommand(context, action, {
+            json: false,
+            remove: values.remove === true,
+            passwordPrompt: deps.passwordPrompt?.(t),
+          });
+        }
         const [mode, ...extra] = args;
         if (mode === undefined) return usageError(t('usage.missingVaultMode'));
         if (!isVaultMode(mode)) return usageError(t('usage.unknownVaultMode', { mode }));
@@ -782,6 +790,8 @@ export const CLI_OPTIONS = {
   unit: { type: 'string' },
   content: { type: 'string' },
   out: { type: 'string' },
+  // The option of `ot vault seal`.
+  remove: { type: 'boolean' },
   // The options of `ot service` and `ot uninstall` (`json`, `yes` are shared).
   'no-start': { type: 'boolean' },
   'purge-data': { type: 'boolean' },

@@ -1,6 +1,6 @@
 name: Release
 
-# The release job of Phase 10 (P9, N244, N246) and the gate of R1. Only a manual dispatch starts it: there
+# The release job of Phase 10 (P9, N244, N246) and the owner's publish lock (N377). Only a manual dispatch starts it: there
 # is no `push` (a tag pushed by mistake publishes nothing) and no `schedule`.
 #
 # THE REHEARSAL always runs, with the gate closed or open: the executables of the three platforms
@@ -10,8 +10,10 @@ name: Release
 #
 # THE GATE has two locks, and the job `publish` exists only when both are open:
 #   1. the input `publish` is true (the intent, run by run);
-#   2. the repository variable OT_RELEASE_GATE is `open` (only the owner creates it, after the
-#      confirmation from Anthropic; absent or any other value, the gate is closed).
+#   2. the repository variable OT_RELEASE_GATE is `open` (only the owner creates it, on deciding to
+#      publish; absent or any other value, the gate is closed). Since N377 (2026-11-30) it is no
+#      longer tied to a confirmation from Anthropic (R1): it is the owner's switch against a publish
+#      by mistake.
 # With the gate closed nothing is published and the summary of the run says why. Even with both open,
 # the release is created as a DRAFT: the owner publishes it in the GitHub interface (a second action).
 #
@@ -91,19 +93,19 @@ jobs:
         run: |
           {
             if [ "$PUBLISH" != "true" ]; then
-              echo "### portão do R1 fechado: ensaio, nada publicado"
+              echo "### trava de publicação fechada: ensaio, nada publicado"
               echo
               echo "O input \`publish\` é \`$PUBLISH\`: nenhum release é criado, só o ensaio roda."
             elif [ "$GATE" != "open" ]; then
-              echo "### portão do R1 fechado: ensaio, nada publicado"
+              echo "### trava de publicação fechada: ensaio, nada publicado"
               echo
               if [ -z "$GATE" ]; then
-                echo "A variável de repositório \`OT_RELEASE_GATE\` não existe. Só o dono a cria, com o valor \`open\`, depois da confirmação da Anthropic."
+                echo "A variável de repositório \`OT_RELEASE_GATE\` não existe. Só o dono a cria, com o valor \`open\`, quando decide publicar."
               else
-                echo "A variável de repositório \`OT_RELEASE_GATE\` vale \`$GATE\`, e só \`open\` abre o portão."
+                echo "A variável de repositório \`OT_RELEASE_GATE\` vale \`$GATE\`, e só \`open\` abre a trava."
               fi
             else
-              echo "### portão do R1 aberto: o job \`publish\` cria um release em rascunho (draft)"
+              echo "### trava de publicação aberta: o job \`publish\` cria um release em rascunho (draft)"
               echo
               echo "O rascunho só fica público quando o dono o publica pela interface do GitHub."
             fi

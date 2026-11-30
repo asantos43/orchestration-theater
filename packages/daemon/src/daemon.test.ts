@@ -14,7 +14,12 @@ import {
   type StoreMaintenance,
   type StoreTransaction,
 } from '@otheater/core';
-import { FakeClock, InMemorySecretVault, InMemoryStore } from '@otheater/core/testing';
+import {
+  FakeClock,
+  InMemorySecretVault,
+  InMemoryServiceCredentialSource,
+  InMemoryStore,
+} from '@otheater/core/testing';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from './config.js';
@@ -505,6 +510,159 @@ describe('startDaemon', () => {
       const quiet = new RecordingSituations();
       await unlockVault(vault, undefined, logger, quiet);
       expect(quiet.recorded).toEqual([]);
+    });
+
+    it('the credential of the system opens the vault before the prompt: vault.unlocked names the mechanism (P3, 10b)', async () => {
+      const logger = createSilentLogger();
+      const source = new InMemoryServiceCredentialSource({ secret: RIGHT });
+      const situations = new RecordingSituations();
+      const { prompt, asked } = scriptedPrompt([RIGHT]);
+      const vault = new FakeLockableVault();
+      await unlockVault(vault, prompt, logger, situations, { source });
+      expect(vault.isLocked).toBe(false);
+      expect(source.reads).toBe(1);
+      expect(asked()).toBe(0);
+      expect(situations.recorded.map((item) => [item.type, item.payload])).toEqual([
+        ['vault.unlocked', { mechanism: 'fake' }],
+      ]);
+      expect(JSON.stringify(situations.recorded)).not.toContain(RIGHT);
+    });
+
+    it('no sealed credential: daemon.notice vault_credential_missing, then the prompt opens it as prompt (P3, 10b)', async () => {
+      const logger = createSilentLogger();
+      const source = new InMemoryServiceCredentialSource();
+      const situations = new RecordingSituations();
+      const { prompt, asked } = scriptedPrompt([RIGHT]);
+      const vault = new FakeLockableVault();
+      await unlockVault(vault, prompt, logger, situations, { source });
+      expect(vault.isLocked).toBe(false);
+      expect(asked()).toBe(1);
+      expect(situations.recorded.map((item) => [item.type, item.payload])).toEqual([
+        ['daemon.notice', { kind: 'vault_credential_missing', subject: 'fake', detail: null }],
+        ['vault.unlocked', { mechanism: 'prompt' }],
+      ]);
+
+      // With no terminal either, the vault stays locked as before, and says why.
+      const stuck = new RecordingSituations();
+      const locked = new FakeLockableVault();
+      await unlockVault(locked, undefined, logger, stuck, { source });
+      expect(locked.isLocked).toBe(true);
+      expect(stuck.of('daemon.notice')).toEqual([
+        { kind: 'vault_credential_missing', subject: 'fake', detail: null },
+        { kind: 'vault_locked', subject: 'no_prompt', detail: null },
+      ]);
+    });
+
+    it('a sealed password that no longer opens the vault: vault_credential_failed, no password anywhere (P3, 10b)', async () => {
+      const stale = 'stale sealed password';
+      const logs: string[] = [];
+      const logger = pino({ level: 'trace' }, { write: (line: string) => logs.push(line) });
+      const source = new InMemoryServiceCredentialSource({ secret: stale });
+      const situations = new RecordingSituations();
+      const { prompt, asked } = scriptedPrompt([RIGHT]);
+      const vault = new FakeLockableVault();
+      await unlockVault(vault, prompt, logger, situations, { source });
+      expect(vault.isLocked).toBe(false);
+      expect(asked()).toBe(1);
+      expect(situations.recorded.map((item) => [item.type, item.payload])).toEqual([
+        [
+          'daemon.notice',
+          {
+            kind: 'vault_credential_failed',
+            subject: 'fake',
+            detail: 'the sealed password does not open the vault',
+          },
+        ],
+        ['vault.unlocked', { mechanism: 'prompt' }],
+      ]);
+      for (const text of [JSON.stringify(situations.recorded), logs.join('\n')]) {
+        expect(text).not.toContain(stale);
+        expect(text).not.toContain(RIGHT);
+      }
+    });
+
+    it('a source that cannot be read: vault_credential_failed with the masked reason, and the prompt goes on (P3, 10b)', async () => {
+      const logger = createSilentLogger();
+      const source = new InMemoryServiceCredentialSource({
+        secret: RIGHT,
+        failWith: new Error('systemd-creds: not found'),
+      });
+      const situations = new RecordingSituations();
+      const { prompt } = scriptedPrompt([RIGHT]);
+      const vault = new FakeLockableVault();
+      await unlockVault(vault, prompt, logger, situations, { source });
+      expect(vault.isLocked).toBe(false);
+      expect(situations.of('daemon.notice')).toEqual([
+        {
+          kind: 'vault_credential_failed',
+          subject: 'fake',
+          detail: 'systemd-creds: not found',
+        },
+      ]);
+      expect(situations.of('vault.unlocked')).toEqual([{ mechanism: 'prompt' }]);
+    });
+
+    it('no source on this system: straight to the prompt, with no notice about a credential (P3, 10b)', async () => {
+      const logger = createSilentLogger();
+      const situations = new RecordingSituations();
+      const { prompt, asked } = scriptedPrompt([RIGHT]);
+      await unlockVault(new FakeLockableVault(), prompt, logger, situations, {
+        source: undefined,
+      });
+      expect(asked()).toBe(1);
+      expect(situations.recorded.map((item) => item.type)).toEqual(['vault.unlocked']);
+    });
+
+    it('startDaemon: vault.unlock service_credential uses the source, prompt mode never reads it (P3, 10b)', async () => {
+      const tmp = await makeTempDataDir();
+      try {
+        const run = async (
+          config: ReturnType<typeof parseConfig>,
+          source: InMemoryServiceCredentialSource,
+          prompt: PasswordPrompt,
+        ) => {
+          const clock = new FakeClock(AT);
+          const vault = new FakeLockableVault();
+          const daemon = await startDaemon({
+            dataDir: tmp.dir,
+            config,
+            clientSearch: NO_CLIENTS,
+            overrides: {
+              clock,
+              store: new InMemoryStore({ clock }),
+              vault,
+              credentialSource: source,
+            },
+            logger: createSilentLogger(),
+            passwordPrompt: prompt,
+          });
+          const locked = daemon.vaultLocked;
+          await daemon.stop();
+          return locked;
+        };
+
+        const sealed = new InMemoryServiceCredentialSource({ secret: RIGHT });
+        const first = scriptedPrompt([RIGHT]);
+        expect(await run(parseConfig('backup:\n  when: manual\n'), sealed, first.prompt)).toBe(
+          false,
+        );
+        expect(sealed.reads).toBe(1);
+        expect(first.asked()).toBe(0);
+
+        const unused = new InMemoryServiceCredentialSource({ secret: RIGHT });
+        const second = scriptedPrompt([RIGHT]);
+        expect(
+          await run(
+            parseConfig('backup:\n  when: manual\nvault:\n  unlock: prompt\n'),
+            unused,
+            second.prompt,
+          ),
+        ).toBe(false);
+        expect(unused.reads).toBe(0);
+        expect(second.asked()).toBe(1);
+      } finally {
+        await tmp.dispose();
+      }
     });
 
     it('unlocks with the right password and locks again on stop', async () => {
