@@ -59,22 +59,23 @@ Nenhuma outra. Os comandos de manter acordada (D6) e os agendadores do sistema s
 | Passo | Título | Onda | Depende de | Estado |
 |---|---|---|---|---|
 | P0 | Plano e decisões (este documento, versão 1) | — | nada | feito (este PR) |
-| P1 | Agenda no store: tabelas `schedules` e `schedule_runs`, o croner e o cálculo do próximo disparo | A | P0 | a fazer |
-| P2 | Passos `code`, `model` e `delivery` no motor | A | P0 | a fazer |
-| P3 | Porta `Notifier` e eventos `notification.*`: chat, sistema operacional e plugin | A | P0 | a fazer |
-| P4 | Manter acordada (D6) | A | P0 | a fazer |
-| P5 | Os limites da definição aplicados: `budget_usd`, `max_duration` e `max_steps` | A | P0 | a fazer |
-| P6 | O agendador: gatilhos `schedule.*`, janela, execução perdida, sobreposição e cota | B | P1 | a fazer |
-| P7 | Decisão sem ninguém olhando (D7) | B | P0 | a fazer |
-| P8 | Tarefas no motor: definição versionada, pasta por execução, `task.define`, `run_task` e promoção | B | P2 | a fazer |
-| P9 | Gatilho do sistema operacional (D3) e `ot run` | B | P1 | a fazer |
-| P10 | API e CLI: as rotas da agenda e `ot schedule …` | C | P6, P8 | a fazer |
-| P11 | Ferramentas MCP do Diretor: `schedule`, `list_schedules` e `pause_schedule` | C | P6, P8 | a fazer |
-| P12 | Aba Agenda na TUI, F9 (D8) | C | P10 | a fazer |
-| P13 | Os dois exemplos em `examples/tasks/`, com o code host e o plugin de e-mail falsos | C | P2, P3, P8 | a fazer |
-| P14 | Falha de passo de código acorda o Diretor (`task_step_failed`) e o caso do caos | D | P6, P8 | a fazer |
-| P15 | Testes do aceite com o `FakeClock` | D | P6 a P14 | a fazer |
-| P16 | Aceite da fase e fechamento, com o roteiro do Windows | D | P15 | a fazer |
+| P1 | Agenda no store: tabelas `schedules` e `schedule_runs`, o croner e o cálculo do próximo disparo | A | P0 | feito (#477) |
+| P2 | Passos `code`, `model` e `delivery` no motor | A | P0 | feito (#479) |
+| P3 | Porta `Notifier` e eventos `notification.*`: chat, sistema operacional e plugin | A | P0 | feito (#478) |
+| P4 | Manter acordada (D6) | A | P0 | feito (#480) |
+| P5 | Os limites da definição aplicados: `budget_usd`, `max_duration` e `max_steps` | A | P0 | feito (#483) |
+| P6 | O agendador: gatilhos `schedule.*`, janela, execução perdida, sobreposição e cota | B | P1 | feito (#485) |
+| P7 | Decisão sem ninguém olhando (D7) | B | P0 | feito (#481) |
+| P8 | Tarefas no motor: definição versionada, pasta por execução, `task.define`, `run_task` e promoção | B | P2 | feito (#484) |
+| P9 | Gatilho do sistema operacional (D3) e `ot run` | B | P1 | feito (#482) |
+| P10 | API e CLI: as rotas da agenda e `ot schedule …` | C | P6, P8 | feito (#488) |
+| P11 | Ferramentas MCP do Diretor: `schedule`, `list_schedules` e `pause_schedule` | C | P6, P8 | feito (#491) |
+| P12 | Aba Agenda na TUI, F9 (D8) | C | P10 | feito (#490) |
+| P13 | Os dois exemplos em `examples/tasks/`, com o code host e o plugin de e-mail falsos | C | P2, P3, P8 | feito (#487) |
+| P14 | Falha de passo de código acorda o Diretor (`task_step_failed`) e o caso do caos | D | P6, P8 | feito (#489) |
+| P15 | Testes do aceite com o `FakeClock` | D | P6 a P14 | feito (#492) |
+| P15b | O agendador dispara uma tarefa pelo caminho do `run_task` | D | P6, P8 | feito (#493) |
+| P16 | Aceite da fase e fechamento, com o roteiro do Windows | D | P15 | feito (este PR) |
 
 Na onda A, os cinco passos correm juntos (arquivos próprios). Na B, o P6 e o P9 dividem o store da agenda: o P9 só lê o próximo disparo pela interface do P1. Na C, o P12 espera as rotas do P10.
 
@@ -220,6 +221,12 @@ Toda situação que hoje só iria ao log (gatilho que não grava, pedido de mant
 ### P15. Testes do aceite
 
 **Faz:** um teste por critério, com o `FakeClock`, o `fake-agent` e os exemplos do P13. Um levantamento só de leitura cruza os critérios com os testes, como o do P17b da 11c.
+
+### P15b. O agendador dispara uma tarefa
+
+**Defeito achado pelo P15** [V]: o `daemon.ts` entregava ao agendador só a biblioteca de workflows (`workflows.library`), e uma tarefa mora no `TaskStore`; além disso, o agendador nomeava a execução `sch-<id>-<momento>`, e o passo `code` só acha a pasta da execução pelo nome `run-<taskId>-<n>`. Uma agenda com alvo `task-...` não disparava a tarefa.
+
+**Correção** [proposta]: uma porta pequena, `ScheduledTaskPort` (`scheduler/task-port.ts`), que o `daemon.ts` liga ao `TaskService.run` (`tasks/scheduled.ts`). O alvo `task-...` inicia pelo caminho do `run_task`, com o id `run-<tarefa>-<n>`, que o `workflow_run` da linha de `schedule_runs` guarda. Janela, execução perdida, sobreposição, cota, limites, manter acordada e eventos `schedule.*` valem como antes; alvo que não é tarefa continua na biblioteca. O `ScheduleManager.create` confere que a tarefa existe e tem versão confirmada, e `rules.scenario` deixa de ser exigido para ela. Limite que fica [N]: se o daemon cair entre a alocação da execução e o registro na linha, a linha fica `fired` sem execução e a varredura a fecha como `failed`.
 
 ### P16. Aceite e fechamento
 
