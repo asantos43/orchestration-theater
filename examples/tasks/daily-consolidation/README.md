@@ -15,7 +15,7 @@ A task for OTheater (Fase 9b, P13): download a daily zip of CSV files, consolida
 
 ## What you must provide
 
-- An e-mail plugin with a tool `mail__send` (this repository only has a fake, in `packages/daemon/src/tasks/examples.test-support.ts`). The recipient `owner@example.invalid` is a placeholder: edit it in `definition.json`. It is fixed in the definition, and the plugin keeps the credential.
+- An e-mail plugin with a tool `mail__send` (this repository only has a fake, in `packages/daemon/src/tasks/examples.test-support.ts`). It gets the recipient in `to` and the package as `attachment`, a descriptor `{path, name, type}`. The recipient `owner@example.invalid` is a placeholder: edit it in `definition.json`. It is fixed in the definition, and the plugin keeps the credential.
 - The `url` input has a placeholder default.
 
 ## Decisions and limits

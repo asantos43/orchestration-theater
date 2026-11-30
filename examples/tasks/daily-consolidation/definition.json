@@ -71,7 +71,11 @@
           "tool": "mail__send",
           "recipient": "owner@example.invalid",
           "recipient_arg": "to",
-          "artifact": "${nodes.package.path}",
+          "artifact": {
+            "path": "${nodes.package.path}",
+            "name": "consolidated.zip",
+            "type": "application/zip"
+          },
           "artifact_arg": "attachment",
           "args": { "subject": "Daily consolidation" },
           "timeout": "2m"

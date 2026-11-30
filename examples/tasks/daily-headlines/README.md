@@ -16,7 +16,7 @@ A task for OTheater (Fase 9b, P13): read a few news sources, group the headlines
 
 ## What you must provide
 
-- A code host plugin with a tool `codehost__open_pr` and an e-mail plugin with a tool `mail__send`. This repository only has fakes of both (`packages/daemon/src/tasks/examples.test-support.ts`); the names are an example, so change the `tool` fields to the plugins you have.
+- A code host plugin with a tool `codehost__open_pr` and an e-mail plugin with a tool `mail__send`. This repository only has fakes of both (`packages/daemon/src/tasks/examples.test-support.ts`); the names are an example, so change the `tool` fields to the plugins you have. `mail__send` gets the recipient in `to` and the page as `attachment`, a descriptor `{path, name, type}` (an object, so the rehearsal, where `path` is empty, still has something to deliver).
 - The recipient (`reader@example.invalid`) and the repository (`example/daily-reports`) are placeholders: edit them in `definition.json`. The recipient is fixed in the definition, so a run input or the model cannot redirect the e-mail. The credential of the e-mail account belongs to the plugin and is never given to an agent.
 - The inputs all have defaults (the rehearsal runs with none): `sources`, `max_items`, `language` and `edition`.
 

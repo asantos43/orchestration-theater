@@ -131,8 +131,12 @@
           "tool": "mail__send",
           "recipient": "reader@example.invalid",
           "recipient_arg": "to",
-          "artifact": "${nodes.build_html.path}",
-          "artifact_arg": "html_file",
+          "artifact": {
+            "path": "${nodes.build_html.path}",
+            "name": "report.html",
+            "type": "text/html"
+          },
+          "artifact_arg": "attachment",
           "args": { "subject": "Daily headlines" },
           "timeout": "2m"
         }

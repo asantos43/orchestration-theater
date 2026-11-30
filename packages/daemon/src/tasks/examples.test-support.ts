@@ -83,6 +83,15 @@ function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+/**
+ * The attachment of `mail__send` is a descriptor `{path, name, type}`: an object, so the delivery
+ * of a rehearsal (where a code step answers an empty `path`) is not an empty artifact.
+ */
+function attachmentPath(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return textOf((value as { path?: unknown }).path);
+}
+
 /** `mail__send`: an e-mail plugin in memory. The credential stays in `#secrets`; the outbox is what it "sent". */
 export class FakeMailPlugin {
   readonly outbox: SentMail[] = [];
@@ -92,7 +101,7 @@ export class FakeMailPlugin {
 
   async send(args: Record<string, unknown>): Promise<ToolCallResult> {
     const to = textOf(args.to);
-    const path = textOf(args.html_file) ?? textOf(args.attachment);
+    const path = attachmentPath(args.attachment);
     if (to === undefined || path === undefined) {
       return { ok: false, result: { error: 'bad_arguments' }, code: 'plugin_failed' };
     }
@@ -122,7 +131,7 @@ export class FakeMailPlugin {
   /** The verifier of `mail.send`: done when the outbox has that file for that recipient. */
   verify(record: SideEffectRecord): Promise<EffectVerdict> {
     const args = (record.params?.args ?? {}) as Record<string, unknown>;
-    const path = textOf(args.html_file) ?? textOf(args.attachment);
+    const path = attachmentPath(args.attachment);
     const sent = this.outbox.find((mail) => mail.to === args.to && mail.path === path);
     return Promise.resolve(
       sent === undefined
