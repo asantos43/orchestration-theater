@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { access, rm, stat } from 'node:fs/promises';
-import { homedir as osHomedir } from 'node:os';
+import { homedir as osHomedir, userInfo } from 'node:os';
 import { isAbsolute, parse, relative, resolve } from 'node:path';
 import { hasErrorCode } from '@otheater/core';
 import { API_ROUTES } from '@otheater/protocol';
@@ -11,6 +11,9 @@ import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { DaemonConfigSchema, loadConfig, type DaemonConfig } from '../config.js';
 import { InstanceLock, readLockInfo } from '../instance-lock.js';
 import { dataPaths, type DataPaths } from '../paths.js';
+import { execRunner, type CommandRunner } from '../service/command-runner.js';
+import { createServiceElevator, type ServiceElevator } from '../service/elevate.js';
+import { ElevationError, type ElevationOutcome } from '../service/elevation-error.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
@@ -61,6 +64,12 @@ export interface ServiceCommandDeps {
   readonly fetch?: ApiFetch | undefined;
   /** How a daemon that did not stop is ended, as a last resort (default: `process.kill`). */
   readonly kill?: ((pid: number, signal: NodeJS.Signals) => void) | undefined;
+  /** Phase 10b, P2c: how the request for the administrator runs (default: the real runner). */
+  readonly run?: CommandRunner | undefined;
+  /** Phase 10b, P2c: whether `sudo` can ask on a terminal (default: stdin is a terminal). */
+  readonly hasTerminal?: boolean | undefined;
+  /** Phase 10b, P2c: the name of the user, for the `UserName` of a LaunchDaemon (default: the system's). */
+  readonly userName?: string | undefined;
 }
 
 export interface ServiceOptions {
@@ -77,8 +86,21 @@ const KILL_WAIT_MS = 5_000;
 const STOP_REQUEST_MS = 5_000;
 const POLL_MS = 100;
 
-/** Windows has no `PATH` of the service of its own; the others get the one of the shell that installs. */
-function userIdOf(platform: NodeJS.Platform, env: Env): string | undefined {
+/**
+ * `DOMAIN\user` on Windows; on macOS the name of the user, for the `UserName` of a LaunchDaemon
+ * (Phase 10b, P2c); unknown on Linux.
+ */
+function userIdOf(deps: ServiceCommandDeps): string | undefined {
+  const { platform, env } = deps;
+  if (platform === 'darwin') {
+    const name = deps.userName ?? env.USER ?? env.LOGNAME;
+    if (name !== undefined && name !== '') return name;
+    try {
+      return userInfo().username;
+    } catch {
+      return undefined;
+    }
+  }
   if (platform !== 'win32') return undefined;
   const user = env.USERNAME;
   if (user === undefined || user === '') return undefined;
@@ -110,6 +132,9 @@ export async function runServiceCommand(
     return EXIT_FAILED;
   }
   const service = deps.service;
+  // Phase 10b, P2c: a manager that may need the administrator (the LaunchDaemon) is handed the way
+  // to ask for it, built from `service.elevate`. The others never need it: no config is read for them.
+  service.useElevator?.(await elevatorOf(context, deps));
   const discoveryFile = dataPaths(context.dataDir).apiDiscovery;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const now = deps.now ?? Date.now;
@@ -155,7 +180,8 @@ export async function runServiceCommand(
         // choice of the profile in the daemon with no session (`api_only` skips the subscription
         // profiles and writes `daemon.notice`). Both come with the steps above; with `allow`, the
         // default, nothing changes.
-        if (config.service.autostart === 'boot') {
+        // P2c: macOS has it (the LaunchDaemon, or the LaunchAgent with `macos_scope: launch_agent`).
+        if (config.service.autostart === 'boot' && deps.platform !== 'darwin') {
           context.err(t('service.bootUnavailable'));
           return SERVICE_EXIT.boot_unavailable;
         }
@@ -168,17 +194,21 @@ export async function runServiceCommand(
           scope: scopeOf(config, deps.platform),
           logon: deps.platform === 'win32' ? config.service.windows_logon : undefined,
           console: config.service.console,
-          userId: userIdOf(deps.platform, deps.env),
+          userId: userIdOf(deps),
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,
         };
         const result = await service.install(spec);
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
+        // A LaunchDaemon (`boot`, scope `system`) is started by loading it: `RunAtLoad`.
+        const startedByLoading = spec.autostart === 'boot' && spec.scope === 'system';
         context.out(
-          t(spec.autostart === 'logon' ? 'service.autostartLogon' : 'service.autostartManual'),
+          startedByLoading
+            ? t('service.autostartBootDaemon', { user: spec.userId ?? '' })
+            : t(spec.autostart === 'manual' ? 'service.autostartManual' : 'service.autostartLogon'),
         );
         if (deps.platform === 'linux') context.out(t('service.lingerNote'));
-        if (spec.autostart === 'logon' && !options.noStart) {
+        if (spec.autostart !== 'manual' && !startedByLoading && !options.noStart) {
           if (await isLive()) {
             context.out(t('service.alreadyRunning'));
           } else {
@@ -267,6 +297,7 @@ export async function runServiceCommand(
       }
     }
   } catch (error) {
+    if (error instanceof ElevationError) return reportElevation(context, error.outcome);
     if (error instanceof ServiceError && error.code === 'not_installed') {
       context.err(t('service.notInstalled'));
     } else if (error instanceof ServiceError && error.code === 'unavailable') {
@@ -276,6 +307,57 @@ export async function runServiceCommand(
     }
     return EXIT_FAILED;
   }
+}
+
+/**
+ * The way to ask for the administrator, from `service.elevate` and `service.elevate_timeout`. A
+ * config that cannot be read does not stop `status` or `stop`: the defaults ask (`run`, 2 minutes).
+ */
+async function elevatorOf(
+  context: CommandContext,
+  deps: ServiceCommandDeps,
+): Promise<ServiceElevator> {
+  const service = await loadConfig(dataPaths(context.dataDir).config).then(
+    (config) => config.service,
+    () => DaemonConfigSchema.parse({}).service,
+  );
+  return createServiceElevator({
+    platform: deps.platform,
+    mode: service.elevate,
+    run: deps.run ?? execRunner,
+    hasTerminal: deps.hasTerminal ?? process.stdin.isTTY,
+    timeoutMs: service.elevate_timeout,
+  });
+}
+
+/**
+ * Says what became of a request for the administrator that did not end done, and gives the exit
+ * code the result carries (`SERVICE_EXIT`). `ot service` has no recorder, so the two events of the
+ * request are not written here: the message is the trace (see `elevate.ts`).
+ */
+function reportElevation(context: CommandContext, outcome: ElevationOutcome): number {
+  const { t } = context;
+  if (outcome.kind === 'printed') {
+    context.err(t('service.elevationPrinted'));
+    context.out(outcome.line);
+    return outcome.exitCode;
+  }
+  const detail = outcome.detail ?? '';
+  switch (outcome.reason) {
+    case 'denied':
+      context.err(t('service.elevationDenied', { method: outcome.method, detail }));
+      break;
+    case 'no_helper':
+      context.err(t('service.elevationNoHelper', { method: outcome.method }));
+      break;
+    case 'unsupported':
+      context.err(t('service.elevationUnsupported'));
+      break;
+    case 'failed':
+      context.err(t('service.elevationFailed', { method: outcome.method, detail }));
+      break;
+  }
+  return outcome.exitCode;
 }
 
 function yesNo(t: CommandContext['t'], value: boolean | undefined): string {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { ServiceElevator } from './elevate.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -55,7 +56,10 @@ export interface ServiceSpec {
   readonly logon?: ServiceWindowsLogon | undefined;
   /** `service.console`: only the Windows task reads it. */
   readonly console: 'hidden' | 'visible';
-  /** `DOMAIN\user` of the person (the Windows task is theirs); unknown outside Windows. */
+  /**
+   * `DOMAIN\user` of the person on Windows (the task is theirs); the user name on macOS, for the
+   * `UserName` of a LaunchDaemon (Phase 10b, P2c); unknown on Linux.
+   */
   readonly userId?: string | undefined;
   /**
    * The `PATH` of the shell that ran `ot service install`. A user service starts with a minimal
@@ -124,6 +128,12 @@ export const SERVICE_EXIT = {
 /** The port. Every method is idempotent: installing twice rewrites, uninstalling twice is a no-op. */
 export interface ServiceManager {
   readonly kind: ServiceKind;
+  /**
+   * Phase 10b: hands the manager the way to ask for the administrator (`ot service` builds it from
+   * `service.elevate`, which only the command can read). A manager whose steps never need it does
+   * not implement this; the others use it from then on. [proposta]
+   */
+  useElevator?(elevator: ServiceElevator): void;
   /** The id the service is registered with (see `serviceIdOf`). */
   readonly id: string;
   /** Writes the definition and registers it (with the logon trigger when `autostart: logon`). Does not start the daemon. */
