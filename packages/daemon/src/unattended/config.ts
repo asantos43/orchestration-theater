@@ -17,7 +17,9 @@ import { z } from 'zod';
  *
  * `schedule.unattended_decision` (5.15, N13 and N30): the same, for the scenarios of a scheduled
  * task, where nobody is looking by definition.
- * - `mode: recommended` (default): waits `wait_for` and then goes on with the recommended option.
+ * - `mode: wait_then_recommended` (default; the name of `chat.unanswered`, 5.15, N365): waits `wait_for`
+ *   and then goes on with the recommended option. [proposta] No alias for the old name `recommended`:
+ *   it is an invalid value, as the product has no release and no old file to migrate.
  *   `pause_notify`: does not decide; the question stays open, the daemon records
  *   `decision.unattended` (`paused`) and, once the `Notifier` of P6 is wired, notifies.
  * - `wait_for` (default 1 h, the `balanced` preset): how long to wait before following the
@@ -28,7 +30,7 @@ import { z } from 'zod';
  *   irreversible decision always pauses. [proposta] The name of the key and its second mode; the
  *   default is the plan's.
  */
-export const UNATTENDED_DECISION_MODES = ['recommended', 'pause_notify'] as const;
+export const UNATTENDED_DECISION_MODES = ['wait_then_recommended', 'pause_notify'] as const;
 export type UnattendedDecisionMode = (typeof UNATTENDED_DECISION_MODES)[number];
 
 export const UNATTENDED_IRREVERSIBLE_MODES = ['safe_option', 'pause_notify'] as const;
@@ -54,7 +56,7 @@ export const ChatUnansweredConfigSchema = z
 /** `schedule.unattended_decision`: see the head of this file. */
 export const UnattendedDecisionConfigSchema = z
   .strictObject({
-    mode: z.enum(UNATTENDED_DECISION_MODES).default('recommended'),
+    mode: z.enum(UNATTENDED_DECISION_MODES).default('wait_then_recommended'),
     wait_for: DurationTextSchema.refine((ms) => ms > 0, {
       message: 'expected a duration greater than zero',
     }).prefault('1h'),

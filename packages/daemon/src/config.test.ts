@@ -2460,12 +2460,24 @@ describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
       keep_awake_release_grace: 5000,
       os_trigger: 'next_due',
       unattended_decision: {
-        mode: 'recommended',
+        mode: 'wait_then_recommended',
         wait_for: 3_600_000,
         irreversible: 'safe_option',
       },
       budget: { combine: 'min' },
     });
+  });
+
+  it('schedule.unattended_decision.mode takes the names of 5.15; the old `recommended` is refused (no alias) [proposta]', () => {
+    for (const mode of ['wait_then_recommended', 'pause_notify']) {
+      expect(
+        parseConfig(`schedule:\n  unattended_decision:\n    mode: ${mode}\n`).schedule
+          .unattended_decision.mode,
+      ).toBe(mode);
+    }
+    expect(() => parseConfig('schedule:\n  unattended_decision:\n    mode: recommended\n')).toThrow(
+      InvalidInput,
+    );
   });
 
   it('takes each mode, 0 or a duration for the check and a duration for the grace', () => {
