@@ -179,6 +179,9 @@ export function isClientVersion(value: string): boolean {
   return CLIENT_VERSION_PATTERN.test(value);
 }
 
+/** The longest line of the stderr of a client that {@link ClientAdapter.stderrWarning} gets; the rest of a longer one is dropped. */
+export const STDERR_LINE_MAX = 4096;
+
 /** Something the base noticed and did not fail on. */
 export type ClientAdapterWarning =
   | {
@@ -225,6 +228,16 @@ export type ClientAdapterWarning =
       readonly kind: 'otel_unavailable';
       readonly clientId: string;
       readonly reason: string;
+    }
+  | {
+      /**
+       * The client said on its stderr that the login of the profile will expire (Phase 10b, P2d).
+       * `expiresAt` is the date as the client wrote it, when the line carried one. Never the text
+       * of the line: it may carry data of the account.
+       */
+      readonly kind: 'login_expiring';
+      readonly clientId: string;
+      readonly expiresAt?: string;
     };
 
 // The types of the options moved to the port (`ports/client-adapter.ts`); kept here for importers
@@ -387,6 +400,8 @@ export abstract class ClientAdapter implements ClientAdapterContract {
   readonly #onWarning: ((warning: ClientAdapterWarning) => void) | undefined;
   readonly #processReuse: ProcessReuse;
   readonly #shared: SharedProcessRegistry;
+  /** The stderr a process was given back with, keyed by the stream the launcher made (leases share it). */
+  readonly #watchedStderr = new WeakMap<ReadableStream<Uint8Array>, ReadableStream<Uint8Array>>();
   /** `every_start` and in-flight runs: one run per adapter instance. */
   #running: Promise<ConformanceReport> | undefined;
   #startReport: ConformanceReport | undefined;
@@ -728,6 +743,14 @@ export abstract class ClientAdapter implements ClientAdapterContract {
   protected abstract extensions(): AcpExtensionHandler[];
   /** Probes of this client, in addition to the common ones. */
   protected abstract probes(): ConformanceProbe[];
+  /**
+   * Recognizes a line the client wrote on its stderr (Phase 10b, P2d). Returns the warning, or
+   * `undefined` for a line that is nothing to warn about, which is almost all of them. Called with
+   * one line at a time (cut at {@link STDERR_LINE_MAX}); the base warns once per kind for each
+   * process. The warning never carries the line itself. Optional: a client that has nothing to
+   * recognize leaves it out, and its stderr is then not read by the base at all. [proposta]
+   */
+  protected stderrWarning?(line: string): ClientAdapterWarning | undefined;
   abstract login(profile: Profile): Promise<LoginFlow>;
   abstract logout(profile: Profile): Promise<void>;
   /** See {@link ClientAdapterContract.profileCli}: optional, an adapter that has it overrides it. */
@@ -819,7 +842,7 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     this.#assertSetupModes(base, via.id);
     const setup = otel === undefined ? base : this.otelSetup(base, otel, via.id);
     const params: SessionOpenParams = {
-      process,
+      process: this.#watched(process),
       cwd,
       setup,
       mcpServers,
@@ -1051,6 +1074,75 @@ export abstract class ClientAdapter implements ClientAdapterContract {
       if (this.#conformance === 'every_start') this.#startReport = report;
     }
     return report;
+  }
+
+  /**
+   * The process with its stderr passed through {@link stderrWarning} on the way to the transport,
+   * which drains it as before. Without that method the process is handed over as it is. A pipe, not
+   * a tee: the transport's speed is the speed of the watching, nothing piles up.
+   */
+  #watched(process: LaunchedProcess): LaunchedProcess {
+    const watch = this.stderrWarning?.bind(this);
+    if (watch === undefined) return process;
+    const original = process.stderr;
+    let stderr = this.#watchedStderr.get(original);
+    if (stderr === undefined) {
+      stderr = original.pipeThrough(this.#stderrWatcher(watch));
+      this.#watchedStderr.set(original, stderr);
+    }
+    const watched = stderr;
+    return {
+      get pid() {
+        return process.pid;
+      },
+      get stdin() {
+        return process.stdin;
+      },
+      get stdout() {
+        return process.stdout;
+      },
+      get exited() {
+        return process.exited;
+      },
+      stderr: watched,
+      killTree: (options) => process.killTree(options),
+    };
+  }
+
+  #stderrWatcher(
+    watch: (line: string) => ClientAdapterWarning | undefined,
+  ): TransformStream<Uint8Array, Uint8Array> {
+    const decoder = new TextDecoder();
+    const told = new Set<ClientAdapterWarning['kind']>();
+    let pending = '';
+    const look = (line: string): void => {
+      let warning: ClientAdapterWarning | undefined;
+      try {
+        warning = watch(line);
+      } catch {
+        // A recognizer must not break the stream the client writes to.
+        return;
+      }
+      if (warning === undefined || told.has(warning.kind)) return;
+      told.add(warning.kind);
+      this.#warn(warning);
+    };
+    const lines = (text: string, last: boolean): void => {
+      pending += text;
+      const parts = pending.split(/\r?\n/);
+      pending = last ? '' : (parts.pop() ?? '');
+      if (pending.length > STDERR_LINE_MAX) pending = pending.slice(0, STDERR_LINE_MAX);
+      for (const part of parts) look(part.slice(0, STDERR_LINE_MAX));
+    };
+    return new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        controller.enqueue(chunk);
+        lines(decoder.decode(chunk, { stream: true }), false);
+      },
+      flush() {
+        lines(decoder.decode(), true);
+      },
+    });
   }
 
   #warn(warning: ClientAdapterWarning): void {

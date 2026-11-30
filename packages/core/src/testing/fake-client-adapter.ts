@@ -2,6 +2,7 @@
 import {
   ClientAdapter,
   type AcpExtensionHandler,
+  type ClientAdapterWarning,
   type ClientAdapterOptions,
   type ConformanceProbe,
   type TransportId,
@@ -103,6 +104,8 @@ export interface FakeClientAdapterOptions extends ClientAdapterOptions {
   readonly processModel?: ProcessModel;
   /** What `models` is. Default: a {@link FakeModelCatalog} (`fake-model`, `fake-model-2`). */
   readonly models?: ModelCatalog;
+  /** What `stderrWarning` does with a line of the stderr of the client. Default: the adapter leaves it out. */
+  readonly stderrWarning?: (line: string) => ClientAdapterWarning | undefined;
   /** Called by `prepareProfile`, to see what the base asked for. */
   readonly onPrepareProfile?: (profile: Profile, policy: RolePolicy) => void;
   /** Modes `modeVeto` refuses, each with the reason (a bare list gives a default reason). Default none. */
@@ -253,6 +256,7 @@ export class FakeClientAdapter extends ClientAdapter {
     super(options);
     this.#options = options;
     this.id = options.id ?? 'fake';
+    if (options.stderrWarning !== undefined) this.stderrWarning = options.stderrWarning;
     this.processModel = options.processModel ?? 'process-per-session';
     this.models = options.models ?? new FakeModelCatalog();
     this.capabilities = {

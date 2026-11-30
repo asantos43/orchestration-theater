@@ -1067,6 +1067,17 @@ describe('parseConfig, execution keys', () => {
     );
   });
 
+  it('defaults notices.client_login_expiring to event and takes off (Phase 10b, P2d)', () => {
+    expect(parseConfig('').notices.client_login_expiring).toBe('event');
+    expect(
+      parseConfig('notices:\n  client_login_expiring: off\n').notices.client_login_expiring,
+    ).toBe('off');
+    expect(() => parseConfig('notices:\n  client_login_expiring: sometimes\n')).toThrow(
+      /client_login_expiring/,
+    );
+    expect(() => parseConfig('notices:\n  other: event\n')).toThrow(/other/);
+  });
+
   it('rejects a timeout above the ceiling, a bad preset and a bad process model', () => {
     expect(() => parseConfig('limits:\n  demand_timeout: 3h\n')).toThrow(/demand_timeout/);
     expect(() => parseConfig('resume:\n  preset: lazy\n')).toThrow(/resume\.preset/);

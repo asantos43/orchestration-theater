@@ -544,6 +544,52 @@ describe('the default catalog readers', () => {
     },
   );
 
+  it.each([
+    ['event', 1],
+    ['off', 0],
+  ] as const)(
+    'with notices.client_login_expiring: %s the login notice of Claude Code on its stderr gives %i events and one log line (P2d)',
+    async (mode, events) => {
+      const t = await setup();
+      try {
+        const situations = new RecordingSituations();
+        const claude = byId(
+          productionClients(parseConfig(`notices:\n  client_login_expiring: ${mode}\n`), {
+            env: ENV,
+            findExecutable: ALL_FOUND,
+            adapters: OFFLINE,
+          })({ ...t.parts, situations }),
+          'claude-code',
+        );
+        await claude.openSession(t.profile('claude-code'), TEST_POLICY, t.dir, t.transport);
+        const process = t.launcher.launched[0];
+        const stderr = t.transport.opened[0]?.process.stderr;
+        if (process === undefined || stderr === undefined) throw new Error('not opened');
+        // [N] An invented line: the text the real client writes was not recorded.
+        process.writeStderr('Warning: your login may expire on 2031-03-09.\n');
+        await stderr.getReader().read();
+        const logged = t.lines.filter(
+          (l) => (l.fields.warning as { kind?: string } | undefined)?.kind === 'login_expiring',
+        );
+        expect(logged).toHaveLength(1);
+        const notices = situations.of('daemon.notice');
+        expect(notices).toHaveLength(events);
+        if (events > 0) {
+          expect(notices).toMatchObject([
+            {
+              kind: 'client_warning',
+              subject: 'claude-code',
+              detail: 'login_expiring: 2031-03-09',
+            },
+          ]);
+        }
+        await process.killTree();
+      } finally {
+        await t.dispose();
+      }
+    },
+  );
+
   it('lists the Claude models from a session opened without a prompt, read-only, in <data>/catalog-probe', async () => {
     const t = await setup();
     try {

@@ -7,6 +7,7 @@ import {
   type AcpExtensionHandler,
   type ClientAdapterOptions,
   type ClientOtel,
+  type ClientAdapterWarning,
   type ClientCapabilities,
   type Clock,
   type ConformanceProbe,
@@ -36,6 +37,7 @@ import {
   type LoginProbeResult,
   type LoginRun,
 } from './official-login.js';
+import { recognizeLoginExpiring } from './login-expiring.js';
 import { normalizeClaudeError } from './normalize-error.js';
 import { withClaudeOtel } from './otel.js';
 import {
@@ -295,6 +297,20 @@ export class ClaudeCodeAdapter extends ClientAdapter {
 
   protected normalizeError(raw: unknown): NormalizedError {
     return normalizeClaudeError(raw);
+  }
+
+  /**
+   * The login of the profile is about to expire: the notice the client writes on its stderr
+   * (P2d, [N] exact text), which the daemon turns into a `daemon.notice`.
+   */
+  protected override stderrWarning(line: string): ClientAdapterWarning | undefined {
+    const expiring = recognizeLoginExpiring(line);
+    if (expiring === undefined) return undefined;
+    return {
+      kind: 'login_expiring',
+      clientId: this.id,
+      ...(expiring.expiresAt === undefined ? {} : { expiresAt: expiring.expiresAt }),
+    };
   }
 
   /** `model`, `effort` and `mode` are the ids of the config options. [V: Phase 0 item 2] */

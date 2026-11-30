@@ -660,6 +660,12 @@ export const CATALOG_PROBE_MODES = ['allow', 'refuse'] as const;
  * catalog read; `off`: never.
  */
 export const CATALOG_PROBE_LOG_MODES = ['once', 'every', 'off'] as const;
+/**
+ * [proposta] `notices.*`: whether a notice that a client gives the daemon is also a `daemon.notice`
+ * (Phase 10b, P2d). `event` (default): it is, as every situation that only went to the log; `off`: the
+ * event is not written and the log line stays.
+ */
+export const NOTICE_MODES = ['event', 'off'] as const;
 export const CONFORMANCE_MODES = ['on_version_change', 'every_start', 'off'] as const;
 /**
  * `sandbox.mode` (architecture 5.8, layer 3): `runtime` confines the clients and the commands of
@@ -3467,6 +3473,17 @@ export const DaemonConfigSchema = z
               .default([]),
           })
           .prefault({}),
+      })
+      .prefault({}),
+    /**
+     * `notices` (Phase 10b, P2d) [proposta]: the notices a client gives the daemon that are also a
+     * `daemon.notice`. `client_login_expiring` is the warning of Claude Code that its login will
+     * expire: `event` (default) writes the event, with the date and nothing of the account; `off`
+     * writes none and the log line stays.
+     */
+    notices: z
+      .strictObject({
+        client_login_expiring: z.enum(NOTICE_MODES).default('event'),
       })
       .prefault({}),
     /**
