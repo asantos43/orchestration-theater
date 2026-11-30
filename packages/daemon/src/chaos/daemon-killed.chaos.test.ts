@@ -413,13 +413,15 @@ describe.skipIf(process.platform !== 'linux')(
     // agenda is written straight into the store of the data folder (the P1 tables), as the
     // `wakeups` case above does; the clock is the one of the system (`OT_CHILD_REAL_CLOCK`), because
     // the instant of the schedule is a wall-clock instant that has to really pass while the daemon is
-    // dead. The target is `play`, which the daemon installs at every start; the run it starts is a
-    // row of `plays` (the run of a workflow), so "one play" is one row.
+    // dead. The target is the user workflow `scheduled-note` (one `notify` step: no agent, no network),
+    // which the first daemon installs in the library (`OT_CHILD_INSTALL_NOTE`); the builtin `play` is
+    // not a target here, its steps (plan, clarify...) are of the simulation and the engine refuses it
+    // as `unknown_step_type`. The run it starts is a row of `plays`, so "one play" is one row.
     it.runIf(slicer.has())(
       'a scheduled task that fell due while the daemon was dead runs once on the next start (Phase 9b)',
       async () => {
         const rig = await ChaosRig.create({ script: SCENARIO_A_CHILD_SCRIPT });
-        const clock = { OT_CHILD_REAL_CLOCK: '1' };
+        const clock = { OT_CHILD_REAL_CLOCK: '1', OT_CHILD_INSTALL_NOTE: '1' };
         const keepGoing = { ...clock, OT_CHILD_NO_WAIT: '1' };
         try {
           // The first daemon only opens a chat: it gives the schedule a scenario to run in.
@@ -436,7 +438,7 @@ describe.skipIf(process.platform !== 'linux')(
           const db = new DatabaseSync(rig.storePath);
           try {
             db.prepare(
-              "INSERT INTO schedules (id, seq, target, kind, params, timezone, state, rules, next_fire_at, created_at, updated_at) VALUES ('SCH1', 1, 'play', 'once', ?, 'UTC', 'active', ?, ?, ?, ?)",
+              "INSERT INTO schedules (id, seq, target, kind, params, timezone, state, rules, next_fire_at, created_at, updated_at) VALUES ('SCH1', 1, 'scheduled-note', 'once', ?, 'UTC', 'active', ?, ?, ?, ?)",
             ).run(
               JSON.stringify({ at: instant }),
               JSON.stringify({ scenario: scenarioId }),
@@ -462,7 +464,15 @@ describe.skipIf(process.platform !== 'linux')(
           // ... and one more start does not run it again.
           const again = await restartDaemon(rig, keepGoing);
           const afterSecondStart = scheduledState(rig.storePath);
-          expect(afterSecondStart.runs).toEqual(afterFirstStart.runs);
+          // (the run may have been `fired` when read the first time and `finished` the second)
+          const identity = (runs: typeof afterFirstStart.runs) =>
+            runs.map(({ id, scheduled_for, workflow_run_id }) => ({
+              id,
+              scheduled_for,
+              workflow_run_id,
+            }));
+          expect(identity(afterSecondStart.runs)).toEqual(identity(afterFirstStart.runs));
+          expect(afterSecondStart.runs[0]?.state).toBe('finished');
           expect(afterSecondStart.fired).toBe(1);
           expect(afterSecondStart.plays).toEqual(afterFirstStart.plays);
 

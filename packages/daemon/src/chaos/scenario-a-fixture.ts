@@ -35,6 +35,8 @@ import { CRASH_CHILD_SCRIPT } from '../recovery/crash-child-fixture.js';
  *   any play was written, so none will ever be);
  * - `OT_CHILD_NO_WAIT=1`: in `resume` mode it prints its report as soon as it is up, whatever the
  *   plays are doing (a scheduled run that is still going, Phase 9b, P14);
+ * - `OT_CHILD_INSTALL_NOTE=1`: after the start the daemon installs the user workflow `scheduled-note`
+ *   (one `notify` step: no agent, no network) in its library, for a schedule to target (P14);
  * - `OT_CHILD_REAL_CLOCK=1`: the daemon runs on the clock of the system and not on the fake one, for
  *   the tests that wait for a real instant to pass (Phase 9b, P14).
  */
@@ -82,7 +84,14 @@ script = replaceOnce(
 script = replaceOnce(
   script,
   "process.stdout.write('STARTED\\n');",
-  "process.stdout.write('STARTED\\n');\nprocess.stdout.write('API ' + JSON.stringify({ url: daemon.api.url }) + '\\n');",
+  `process.stdout.write('STARTED\\n');
+process.stdout.write('API ' + JSON.stringify({ url: daemon.api.url }) + '\\n');
+if (env.OT_CHILD_INSTALL_NOTE === '1') {
+  await daemon.workflowLibrary.install(
+    { id: 'scheduled-note', version: '1.0.0', engine: '>=1 <2', nodes: { note: { step: 'notify', params: { message: 'the scheduled moment came' } } }, edges: ['note -> done'] },
+    { source: 'user' },
+  );
+}`,
 );
 
 // 3. The chat mode, before the `first` mode.
