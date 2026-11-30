@@ -29,7 +29,7 @@ O `-s` acrescenta `Signed-off-by: Seu Nome <seu-email>` ao fim da mensagem, com 
 - Os commits de bots (`[bot]`) não são checados. Os commits com data anterior a 2026-11-30 18:00 (UTC-3) também não, para não quebrar as branches que já estavam em curso [proposta].
 - O modo da checagem vem da variável do repositório `OT_DCO_CHECK`: `enforce` (padrão, falha o PR), `warn` (só avisa) ou `off` [proposta]. Quem a ajusta é o dono.
 
-O texto oficial, que pode ser copiado literalmente (fonte: <https://developercertificate.org/>; o texto abaixo foi transcrito para este arquivo em 2026-11-30 e **[N] não foi comparado de novo com a página**):
+O texto oficial, que pode ser copiado literalmente (fonte: <https://developercertificate.org/>; o texto abaixo foi comparado com a página em 2026-11-30 e confere [S]):
 
 ```
 Developer Certificate of Origin
