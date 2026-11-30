@@ -181,6 +181,7 @@ import { faultPlanPath, resolveFaultPlan } from './chaos/faults.js';
 import type { DiskGuard } from './disk/index.js';
 import { reconcileBeforeResume, type RecoveryReport } from './recovery/reconcile.js';
 import { ScenarioCatalog, scenarioCatalogFile } from './scenarios/catalog.js';
+import { createUnattended } from './unattended/service.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { createPluginToolCaller } from './workflows/plugin-tool-caller.js';
 import { AppliedChangeService } from './workspace/applied-change.js';
@@ -1086,6 +1087,24 @@ async function run(input: RunInput): Promise<DaemonHandle> {
 
   await directives.start();
 
+  // Phase 9b, P7: what to do with a question nobody answers, for `ask_producer` and the `approval`
+  // step. The keys are read at each question, so a reload of the configuration reaches it.
+  const unattended = createUnattended({
+    store,
+    clock,
+    logger,
+    settings: () => ({
+      chat: config.chat.unanswered,
+      schedule: config.schedule.unattended_decision,
+    }),
+    rule: async (scenarioId) =>
+      directives.rule<{ mode: string; wait_for?: string } | undefined>(
+        'chat.unanswered',
+        undefined,
+        scenarioId,
+      ),
+  });
+
   // Phase 11b, P10a: the workflow engine (library, bindings, runtime and triggers). Nothing runs
   // until the recovery ends: the runtime resumes its runs and the triggers start further down.
   // Late-bound: the reloader that assembles the layers again exists further down (P11 of Phase 11c).
@@ -1106,6 +1125,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           plugins: options.plugins ?? plugins,
           ask: (scenarioId, question) =>
             input.orchestrationHandlers.openApproval(scenarioId, question),
+          unattended,
           codeHost: composition.codeHost,
           issueTracker: composition.issueTracker,
           pullRequests: composition.triggerPorts.pullRequests,
@@ -1146,6 +1166,30 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           },
           roleRegistry,
           situations: composition.situations,
+          // Phase 9b, P2: the `code` step runs its script as the local tools run a command: the same
+          // launcher (written down like the clients'), sandbox and environment.
+          code: {
+            launcher:
+              composition.launcher === undefined
+                ? undefined
+                : new TrackingLauncher(
+                    composition.launcher,
+                    store,
+                    clock,
+                    logger,
+                    composition.situations,
+                  ),
+            confine: composition.sandbox?.confineCommand,
+            env: () =>
+              buildClientEnv(
+                {
+                  env_inherit: config.tools.env_inherit,
+                  env_allow: config.tools.env_allow,
+                  env: {},
+                },
+                input.clientEnv,
+              ),
+          },
         });
   // Phase 11c, P3: the roles of the user (`roles.custom`) and the ones of the enabled bundles are
   // registered now, and a `roles.<bundle>/<role>` that no role answers to is told
@@ -1316,6 +1360,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       prompts,
       paths,
       handlers: input.orchestrationHandlers,
+      unattended,
       scenarioHandlers: input.scenarioHandlers,
       supervision: input.supervision,
       askDirector: input.askDirector,

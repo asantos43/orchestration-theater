@@ -447,6 +447,55 @@ describe('the manifest of a plugin', () => {
     });
   });
 
+  describe('the capability notification (Phase 9b, P3)', () => {
+    const notifier = (): Record<string, any> => {
+      const manifest = postgres();
+      manifest.tools.push({ name: 'notify', roles: [], effects: 'external_write' });
+      manifest.capabilities = ['notification'];
+      return manifest;
+    };
+
+    it('is optional, and a manifest without it has none', () => {
+      const result = parsePluginManifest(postgres());
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.manifest.capabilities).toBeUndefined();
+    });
+
+    it('accepts it with a tool notify that is external_write', () => {
+      const result = parsePluginManifest(notifier());
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.manifest.capabilities).toEqual(['notification']);
+    });
+
+    it('refuses it with no tool notify, or with a notify that is not external_write', () => {
+      const missing = only(
+        refused((m) => {
+          m.capabilities = ['notification'];
+        }),
+      );
+      expect(missing.path).toBe('capabilities');
+      expect(missing.message).toContain('"notify"');
+      const manifest = notifier();
+      manifest.tools[3].effects = 'network';
+      const result = parsePluginManifest(manifest);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(only(result.problems).path).toBe('tools[3].effects');
+      }
+    });
+
+    it('refuses an unknown capability and a capability listed twice', () => {
+      const unknown = notifier();
+      unknown.capabilities = ['teleport'];
+      expect(parsePluginManifest(unknown).ok).toBe(false);
+      const twice = notifier();
+      twice.capabilities = ['notification', 'notification'];
+      const result = parsePluginManifest(twice);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(only(result.problems).path).toBe('capabilities');
+    });
+  });
+
   describe('the text of the manifest', () => {
     it('is read by the reader the caller passes, then validated', () => {
       const result = parsePluginManifestText(JSON.stringify(postgres()), JSON.parse);

@@ -137,6 +137,7 @@ export const SIMULATED_EFFECT_KINDS = [
   'tool',
   'notify',
   'play',
+  'code',
 ] as const;
 export type SimulatedEffectKind = (typeof SIMULATED_EFFECT_KINDS)[number];
 

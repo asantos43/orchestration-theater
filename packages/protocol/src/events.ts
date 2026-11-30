@@ -114,6 +114,12 @@ import {
 } from './workflow-migration-events.js';
 import { WorkflowAgentOutputInvalidPayloadSchema } from './workflow-agent-events.js';
 import {
+  WorkflowCodeRefusedPayloadSchema,
+  WorkflowCodeUnconfinedPayloadSchema,
+  WorkflowDeliveryFinishedPayloadSchema,
+  WorkflowModelSchemaInvalidPayloadSchema,
+} from './workflow-task-events.js';
+import {
   DeliveryHeldPayloadSchema,
   WorkflowPlayCancelledPayloadSchema,
   WorkflowPushCompletedPayloadSchema,
@@ -126,6 +132,10 @@ import {
   DeliveryUndoFailedPayloadSchema,
   DeliveryUndonePayloadSchema,
 } from './applied-change-events.js';
+import {
+  NotificationFailedPayloadSchema,
+  NotificationSentPayloadSchema,
+} from './notification-events.js';
 import {
   WorkflowBindingChangedPayloadSchema,
   WorkflowBudgetExhaustedPayloadSchema,
@@ -142,6 +152,7 @@ import {
   WorkflowTriggerSkippedPayloadSchema,
 } from './workflow-trigger-events.js';
 import { WorkflowLibraryChangedPayloadSchema } from './workflow-library-events.js';
+import { DecisionUnattendedPayloadSchema } from './unattended-events.js';
 import {
   BundleDraftCreatedPayloadSchema,
   BundleDraftInvalidPayloadSchema,
@@ -284,6 +295,11 @@ import {
   EditionPreinstalledPayloadSchema,
   EditionPreinstallFailedPayloadSchema,
 } from './edition-events.js';
+import {
+  ScheduleKeepAwakeFailedPayloadSchema,
+  ScheduleKeepAwakeReleasedPayloadSchema,
+  ScheduleKeepAwakeStartedPayloadSchema,
+} from './keep-awake-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -589,6 +605,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'delivery.undo_failed',
     schemaVersion: 1,
     payload: DeliveryUndoFailedPayloadSchema,
+  }),
+  // The `Notifier` port (Phase 9b, P3): one event for each delivery tried.
+  defineEventType({
+    type: 'notification.sent',
+    schemaVersion: 1,
+    payload: NotificationSentPayloadSchema,
+  }),
+  defineEventType({
+    type: 'notification.failed',
+    schemaVersion: 1,
+    payload: NotificationFailedPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1253,6 +1280,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: WorkflowAgentOutputInvalidPayloadSchema,
   }),
   defineEventType({
+    type: 'workflow.code.refused',
+    schemaVersion: 1,
+    payload: WorkflowCodeRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.code.unconfined',
+    schemaVersion: 1,
+    payload: WorkflowCodeUnconfinedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.model.schema_invalid',
+    schemaVersion: 1,
+    payload: WorkflowModelSchemaInvalidPayloadSchema,
+  }),
+  defineEventType({
+    type: 'workflow.delivery.finished',
+    schemaVersion: 1,
+    payload: WorkflowDeliveryFinishedPayloadSchema,
+  }),
+  defineEventType({
     type: 'workflow.notified',
     schemaVersion: 1,
     payload: WorkflowNotifiedPayloadSchema,
@@ -1401,6 +1448,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ConfigLayerRemountFailedPayloadSchema,
   }),
+  // Keeping the machine awake while a scheduled workflow runs (docs/30; plan of Phase 9b, P4).
+  defineEventType({
+    type: 'schedule.keep_awake_started',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.keep_awake_released',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeReleasedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.keep_awake_failed',
+    schemaVersion: 1,
+    payload: ScheduleKeepAwakeFailedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1492,6 +1555,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: BundleDraftInvalidPayloadSchema,
   }),
+  // A decision nobody answered (plan of Phase 9b, P7, N362).
+  defineEventType({
+    type: 'decision.unattended',
+    schemaVersion: 1,
+    payload: DecisionUnattendedPayloadSchema,
+  }),
   // The wake-up trigger of the operating system (plan of Phase 9b, P9).
   defineEventType({
     type: 'schedule.os_trigger_set',
@@ -1569,6 +1638,8 @@ export type DeliveryAppliedPayload = DaemonEventPayloads['delivery.applied'];
 export type DeliveryApplyFailedPayload = DaemonEventPayloads['delivery.apply_failed'];
 export type DeliveryUndonePayload = DaemonEventPayloads['delivery.undone'];
 export type DeliveryUndoFailedPayload = DaemonEventPayloads['delivery.undo_failed'];
+export type NotificationSentPayload = DaemonEventPayloads['notification.sent'];
+export type NotificationFailedPayload = DaemonEventPayloads['notification.failed'];
 export type DirectiveCreatedPayload = DaemonEventPayloads['directive.created'];
 export type DirectiveActivatedPayload = DaemonEventPayloads['directive.activated'];
 export type DirectiveValidityChangedPayload = DaemonEventPayloads['directive.validity_changed'];
@@ -1611,6 +1682,10 @@ export type ScenarioDirectorSwitchNotice = Extract<
 export type ScenarioWorkflowBudgetNotice = Extract<
   ScenarioSystemMessagePayload,
   { kind: 'workflow_budget' }
+>;
+export type ScenarioNotificationNotice = Extract<
+  ScenarioSystemMessagePayload,
+  { kind: 'notification' }
 >;
 export type ScenarioSelectionWaitNotice = Extract<
   ScenarioSystemMessagePayload,
@@ -1656,6 +1731,11 @@ export type WorkflowPushCompletedPayload = DaemonEventPayloads['workflow.push.co
 export type WorkflowPushRefusedPayload = DaemonEventPayloads['workflow.push.refused'];
 export type WorkflowAgentOutputInvalidPayload =
   DaemonEventPayloads['workflow.agent.output_invalid'];
+export type WorkflowCodeRefusedPayload = DaemonEventPayloads['workflow.code.refused'];
+export type WorkflowCodeUnconfinedPayload = DaemonEventPayloads['workflow.code.unconfined'];
+export type WorkflowModelSchemaInvalidPayload =
+  DaemonEventPayloads['workflow.model.schema_invalid'];
+export type WorkflowDeliveryFinishedPayload = DaemonEventPayloads['workflow.delivery.finished'];
 export type WorkflowMigrationRefusedPayload = DaemonEventPayloads['workflow.migration_refused'];
 export type WorkflowSnapshotRejectedPayload = DaemonEventPayloads['workflow.snapshot_rejected'];
 export type WorkflowBindingChangedPayload = DaemonEventPayloads['workflow.binding.changed'];
@@ -1710,6 +1790,9 @@ export type EditionLoadedPayload = DaemonEventPayloads['edition.loaded'];
 export type EditionInvalidPayload = DaemonEventPayloads['edition.invalid'];
 export type EditionPreinstalledPayload = DaemonEventPayloads['edition.preinstalled'];
 export type EditionPreinstallFailedPayload = DaemonEventPayloads['edition.preinstall_failed'];
+export type ScheduleKeepAwakeStartedPayload = DaemonEventPayloads['schedule.keep_awake_started'];
+export type ScheduleKeepAwakeReleasedPayload = DaemonEventPayloads['schedule.keep_awake_released'];
+export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_awake_failed'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];
@@ -1737,6 +1820,7 @@ export type SetupConfirmedPayload = DaemonEventPayloads['setup.confirmed'];
 export type SetupCancelledPayload = DaemonEventPayloads['setup.cancelled'];
 export type DecisionCreatedPayload = DaemonEventPayloads['decision.created'];
 export type DecisionAnsweredPayload = DaemonEventPayloads['decision.answered'];
+export type DecisionUnattendedPayload = DaemonEventPayloads['decision.unattended'];
 export type ScenarioArchivedPayload = DaemonEventPayloads['scenario.archived'];
 export type DemandTransitionedPayload = DaemonEventPayloads['demand.transitioned'];
 

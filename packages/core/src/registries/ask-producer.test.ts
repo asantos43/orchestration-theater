@@ -24,6 +24,7 @@ describe('the ask_producer schema (5.3)', () => {
       question: 'Project name?',
       multi_select: false,
       open: true,
+      irreversible: false,
     });
   });
 
@@ -53,5 +54,24 @@ describe('the ask_producer schema (5.3)', () => {
     expect(
       askProducerInput.safeParse({ questions: [{ question: 'x', multi_select: true }] }).success,
     ).toBe(false);
+  });
+
+  it('takes irreversible and a safe_option that is one of the options (Phase 9b, P7)', () => {
+    const parsed = askProducerInput.parse({
+      questions: [{ question: 'Merge?', options, irreversible: true, safe_option: 'pr' }],
+    });
+    expect(parsed.questions[0]).toMatchObject({ irreversible: true, safe_option: 'pr' });
+  });
+
+  it('refuses a safe_option that is not an option and one without irreversible', () => {
+    const q = { question: 'x', options };
+    expect(
+      askProducerInput.safeParse({
+        questions: [{ ...q, irreversible: true, safe_option: 'nope' }],
+      }).success,
+    ).toBe(false);
+    expect(askProducerInput.safeParse({ questions: [{ ...q, safe_option: 'pr' }] }).success).toBe(
+      false,
+    );
   });
 });

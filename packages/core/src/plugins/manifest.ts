@@ -72,6 +72,17 @@ const SEMVER_PATTERN =
 export const PLUGIN_DELIVERY_ROLES = ['apply', 'undo'] as const;
 export type PluginDeliveryRole = (typeof PLUGIN_DELIVERY_ROLES)[number];
 
+/**
+ * [proposta] What a plugin can declare besides its tools (Phase 9b, P3). `notification`: the daemon
+ * hands it the notifications of the Producer (architecture 5.15, 5.18) through its tool
+ * {@link PLUGIN_NOTIFY_TOOL}.
+ */
+export const PLUGIN_CAPABILITIES = ['notification'] as const;
+export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
+
+/** The tool a plugin with the capability `notification` must have, and the daemon calls. [proposta] */
+export const PLUGIN_NOTIFY_TOOL = 'notify';
+
 const idToken = z
   .string()
   .regex(/^[a-z][a-z0-9_-]{0,63}$/, 'must be lowercase letters, digits, "_" or "-"');
@@ -311,6 +322,13 @@ const manifestObject = z.strictObject({
     .describe(
       'The events (names from "events") a workflow binding may ask for as a trigger. An event that is not listed here never starts a workflow, whatever the binding says.',
     ),
+  capabilities: z
+    .array(z.enum(PLUGIN_CAPABILITIES))
+    .max(16)
+    .optional()
+    .describe(
+      'What the plugin offers the daemon besides its tools (Phase 9b, P3). "notification": the daemon sends it the notifications of the Producer (a finished task, a failure, a decision to take) by calling its tool "notify", which needs effects: external_write.',
+    ),
   panel: z.array(panelBlock).max(64).default([]),
   i18n: i18n.optional(),
 });
@@ -339,6 +357,27 @@ function crossRules(manifest: z.output<typeof manifestObject>): RuleIssue[] {
       add(['tools', index, 'specialties'], 'a specialty is listed twice');
     }
   });
+
+  // Phase 9b, P3: the capability `notification` is a promise of a tool `notify` that delivers.
+  if (manifest.capabilities !== undefined) {
+    if (new Set(manifest.capabilities).size !== manifest.capabilities.length) {
+      add(['capabilities'], 'a capability is listed twice');
+    }
+    if (manifest.capabilities.includes('notification')) {
+      const notify = tools.get(PLUGIN_NOTIFY_TOOL);
+      if (notify === undefined) {
+        add(
+          ['capabilities'],
+          `the capability "notification" needs a tool named "${PLUGIN_NOTIFY_TOOL}" in the same manifest`,
+        );
+      } else if (notify.effects !== 'external_write') {
+        add(
+          ['tools', notify.index, 'effects'],
+          `the tool "${PLUGIN_NOTIFY_TOOL}" of the capability "notification" needs effects: external_write (it sends something out), and it has effects: ${notify.effects}`,
+        );
+      }
+    }
+  }
 
   // Phase 11c, P9: the marks of the delivery `applied_change`.
   manifest.tools.forEach((tool, index) => {

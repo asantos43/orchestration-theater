@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { join } from 'node:path';
 import {
   knownRoleIds,
   NotFound,
@@ -13,6 +14,7 @@ import {
 import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
+import type { UnattendedPort } from '../unattended/service.js';
 import type { Logger } from '../logger.js';
 import type { Env } from '../paths.js';
 import type { PluginAggregator } from '../plugins/aggregate.js';
@@ -60,7 +62,13 @@ import { createPluginToolCaller } from './plugin-tool-caller.js';
 import { workflowRuntimeSettings } from './runtime-config.js';
 import { WorkflowRuntime } from './runtime.js';
 import { workflowSecuritySettings } from './security-config.js';
-import { CODE_HOST_STEP_RUNNERS, GENERIC_STEP_RUNNERS } from './steps/index.js';
+import {
+  CODE_HOST_STEP_RUNNERS,
+  GENERIC_STEP_RUNNERS,
+  createCodeStep,
+  createModelStep,
+  type CodeStepDeps,
+} from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
 import {
   createBundleAuthorSteps,
@@ -124,6 +132,8 @@ export interface ComposeWorkflowsInput {
   readonly plugins: ActivePluginReader;
   /** Opens the question of an `approval` to the Producer. */
   readonly ask: AskApproval;
+  /** What an `approval` with `on_timeout: recommended` does when nobody answers (P7 of Phase 9b). */
+  readonly unattended?: UnattendedPort | undefined;
   readonly codeHost: CodeHost;
   readonly issueTracker: IssueTracker;
   /** What `pr_opened`, `ci_failed` and `authors: collaborators` read; absent when the host is not GitHub. */
@@ -181,6 +191,17 @@ export interface ComposeWorkflowsInput {
    * Absent: the installer has no `scenarios` section.
    */
   readonly scenarioCatalog?: ScenarioCatalog | undefined;
+  /**
+   * What the `code` step runs a script with (Phase 9b, P2): the launcher, the sandbox of the local
+   * tools and their environment. Absent: the step refuses with `no_launcher`.
+   */
+  readonly code?:
+    | {
+        readonly launcher: CodeStepDeps['launcher'];
+        readonly confine?: CodeStepDeps['confine'];
+        readonly env: CodeStepDeps['env'];
+      }
+    | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -281,7 +302,9 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   const agents = createLateAgentRunPort();
   const appliedChange = createLateAppliedChange();
   const pluginEffects = new PluginEffectRegistry();
-  registerWorkflowEffects(pluginEffects, store);
+  registerWorkflowEffects(pluginEffects, store, {
+    codeOnResume: () => workflowRuntimeSettings(input.config()).codeOnResume,
+  });
   // [proposta] The finder of comments (P10b): it settles a `comment` a crash cut off by the marker
   // of its key, when the issue tracker can list comments (the GitHub one can). Without one, the
   // comment stays `effect_ambiguous` rather than risk a second one.
@@ -301,6 +324,14 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       createRunPlayStep(plays.port),
       createPushPlayStep(deliveries.deliveries),
       createAgentStep(agents.port),
+      createModelStep(agents.port),
+      createCodeStep({
+        launcher: input.code?.launcher,
+        confine: input.code?.confine,
+        env: input.code?.env ?? (() => ({})),
+        taskFolder: repoOf,
+        workflowFolder: (workflowId) => join(input.dataDir, 'workflows', workflowId),
+      }),
       createDeliverStep(appliedChange.port),
       ...createBundleAuthorSteps({
         settings: input.bundleAuthor ?? (() => DEFAULT_BUNDLE_AUTHOR_SETTINGS),
@@ -312,6 +343,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     ],
     tools: createPluginToolCaller(input.aggregator),
     ask: input.ask,
+    unattended: input.unattended,
     pluginEffects,
     codeHost: {
       codeHost: input.codeHost,

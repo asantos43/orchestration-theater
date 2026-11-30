@@ -2,6 +2,7 @@
 import type { EventEnvelope } from '@otheater/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CRASH_POINTS, armFaults, disarmFaults } from '../chaos/crash-points.js';
+import { DEFAULT_WORKFLOW_RUNTIME } from './runtime-config.js';
 import { resolveRunInputs, type WorkflowRuntime } from './runtime.js';
 import {
   makeRuntime,
@@ -267,6 +268,7 @@ describe('WorkflowRuntime: the generic steps', () => {
     const world = makeWorld();
     const runtime = runtimeOf(world, {
       settings: {
+        ...DEFAULT_WORKFLOW_RUNTIME,
         waitEventPollMs: 2_000,
         approvalTimeoutMs: 30_000,
         approvalOnTimeout: 'stop',
@@ -287,6 +289,7 @@ describe('WorkflowRuntime: the generic steps', () => {
     const rejecting = makeWorld();
     const second = runtimeOf(rejecting, {
       settings: {
+        ...DEFAULT_WORKFLOW_RUNTIME,
         waitEventPollMs: 2_000,
         approvalTimeoutMs: 30_000,
         approvalOnTimeout: 'reject',

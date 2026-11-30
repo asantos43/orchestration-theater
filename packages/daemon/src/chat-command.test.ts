@@ -349,3 +349,30 @@ describe('renderSystemMessage, the budget of a workflow binding (P10b)', () => {
     expect(stopped).toContain('foi parada');
   });
 });
+
+describe('renderSystemMessage, a notification of the Notifier (Phase 9b, P3)', () => {
+  const NOTICE: ScenarioSystemMessagePayload = {
+    scenarioId: 's1',
+    kind: 'notification',
+    notificationKind: 'decision_needed',
+    severity: 'warning',
+    title: 'Pick a branch',
+    body: 'First line.\nSecond line.',
+  };
+
+  it('says the kind and the title, then the lines of the body, in English', async () => {
+    const t = await createTranslator('en');
+    expect(renderSystemMessage(t, NOTICE)).toEqual([
+      'System: needs your decision: Pick a branch',
+      'First line.',
+      'Second line.',
+    ]);
+  });
+
+  it('says it in Brazilian Portuguese, and has no body line for an empty body', async () => {
+    const t = await createTranslator('pt-BR');
+    expect(renderSystemMessage(t, { ...NOTICE, body: '' })).toEqual([
+      'Sistema: precisa da sua decisão: Pick a branch',
+    ]);
+  });
+});

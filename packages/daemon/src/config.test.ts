@@ -5,6 +5,7 @@ import { InvalidInput, PROMPT_ORDER_MODES } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
 import {
   CHAT_PRESENCE_MODES,
+  NOTIFICATION_OS_MODES,
   RECOVERY_NOTICE_MODES,
   RECOVERY_ORPHAN_MODES,
   SANDBOX_MCP_BRIDGE_MODES,
@@ -29,6 +30,7 @@ import {
 import { FAULT_INJECT_MODES } from './chaos/faults.js';
 import { DISK_NOTIFY_MODES, DISK_ON_FULL_MODES } from './disk/settings.js';
 import { TEMPORARY_CLEANUP_MODES } from '@otheater/client/node';
+import { KEEP_AWAKE_MODES } from './keep-awake/settings.js';
 import { PLUGIN_INSTALL_SOURCES } from './plugins/install-sources.js';
 import {
   PLUGIN_APPROVAL_DETAIL_MODES,
@@ -1527,6 +1529,7 @@ describe('chat', () => {
         review: 'Review the work done so far and tell me what is missing: ',
       },
       shell_command: { mode: 'on', timeout: 300_000, context: 'auto', max_running: 4 },
+      unanswered: { mode: 'wait_then_recommended', wait_for: 1_800_000 },
     });
   });
 
@@ -1724,6 +1727,38 @@ describe('recovery', () => {
   it('rejects an unknown mode and unknown keys', () => {
     expect(() => parseConfig('recovery:\n  notice: sometimes\n')).toThrow(/recovery\.notice/);
     expect(() => parseConfig('recovery:\n  chat: true\n')).toThrow(InvalidInput);
+  });
+});
+
+describe('notification (Phase 9b, P3)', () => {
+  it('uses the three channels, the OS only with a graphical session, and 10 s by default', () => {
+    expect(parseConfig('').notification).toEqual({
+      channels: ['chat', 'os', 'plugin'],
+      os: 'when_graphical',
+      timeout: 10_000,
+    });
+  });
+
+  it('takes a list of channels, counts a repeated one once and takes an empty list', () => {
+    expect(
+      parseConfig('notification:\n  channels: [plugin, chat, plugin]\n').notification.channels,
+    ).toEqual(['plugin', 'chat']);
+    expect(parseConfig('notification:\n  channels: []\n').notification.channels).toEqual([]);
+  });
+
+  it('takes each mode of notification.os and a timeout', () => {
+    for (const mode of NOTIFICATION_OS_MODES) {
+      expect(parseConfig(`notification:\n  os: ${mode}\n`).notification.os).toBe(mode);
+    }
+    expect(parseConfig('notification:\n  timeout: 3s\n').notification.timeout).toBe(3000);
+  });
+
+  it('rejects an unknown channel, an unknown mode and unknown keys', () => {
+    expect(() => parseConfig('notification:\n  channels: [sms]\n')).toThrow(
+      /notification\.channels/,
+    );
+    expect(() => parseConfig('notification:\n  os: sometimes\n')).toThrow(/notification\.os/);
+    expect(() => parseConfig('notification:\n  email: true\n')).toThrow(InvalidInput);
   });
 });
 
@@ -2333,6 +2368,54 @@ describe('updates.apply, the repetition of a refused file call (N305) [proposta]
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }
+  });
+});
+
+describe('schedule.keep_awake* (Phase 9b, P4; D6/N361) [proposta]', () => {
+  it('holds the machine while a workflow runs, checks 500ms and gives 5s by default', () => {
+    expect(parseConfig('').schedule).toEqual({
+      keep_awake: 'while_running',
+      keep_awake_startup_check: 500,
+      keep_awake_release_grace: 5000,
+      os_trigger: 'next_due',
+      unattended_decision: {
+        mode: 'recommended',
+        wait_for: 3_600_000,
+        irreversible: 'safe_option',
+      },
+    });
+  });
+
+  it('takes each mode, 0 or a duration for the check and a duration for the grace', () => {
+    for (const mode of KEEP_AWAKE_MODES) {
+      expect(parseConfig(`schedule:\n  keep_awake: ${mode}\n`).schedule.keep_awake).toBe(mode);
+    }
+    const config = parseConfig(
+      'schedule:\n  keep_awake_startup_check: 0\n  keep_awake_release_grace: 2s\n',
+    );
+    expect(config.schedule.keep_awake_startup_check).toBe(0);
+    expect(config.schedule.keep_awake_release_grace).toBe(2000);
+    expect(
+      parseConfig('schedule:\n  keep_awake_startup_check: 1s\n').schedule.keep_awake_startup_check,
+    ).toBe(1000);
+  });
+
+  it('refuses what is not a mode, a wait above 1m, a zero grace and an unknown key', () => {
+    for (const bad of [
+      'schedule:\n  keep_awake: sometimes\n',
+      'schedule:\n  keep_awake: true\n',
+      'schedule:\n  keep_awake_startup_check: 2m\n',
+      'schedule:\n  keep_awake_startup_check: off\n',
+      'schedule:\n  keep_awake_release_grace: 0\n',
+      'schedule:\n  keep_awake_release_grace: 61s\n',
+      'schedule:\n  keep_awake_hold: yes\n',
+      'schedule: while_running\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+    expect(() => parseConfig('schedule:\n  keep_awake_startup_check: 2m\n')).toThrow(
+      /schedule\.keep_awake_startup_check must be 1m or less/,
+    );
   });
 });
 
