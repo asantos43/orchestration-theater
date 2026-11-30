@@ -208,6 +208,7 @@ import {
   ProfileDrainedPayloadSchema,
   ProfileDrainingPayloadSchema,
   ProfileNoticeAcceptedPayloadSchema,
+  ProfileNoticeShownPayloadSchema,
   ProfileRemovedPayloadSchema,
   ProfileExecEndedPayloadSchema,
   ProfileExecStartedPayloadSchema,
@@ -290,6 +291,7 @@ import {
   ServiceElevationFailedPayloadSchema,
   ServiceElevationRequestedPayloadSchema,
 } from './service-events.js';
+import { VaultUnlockedPayloadSchema } from './vault-events.js';
 import {
   ScheduleCreatedPayloadSchema,
   ScheduleDeferredPayloadSchema,
@@ -778,6 +780,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'profile.notice_accepted',
     schemaVersion: 1,
     payload: ProfileNoticeAcceptedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'profile.notice_shown',
+    schemaVersion: 1,
+    payload: ProfileNoticeShownPayloadSchema,
   }),
   defineEventType({
     type: 'profile.draining',
@@ -1690,6 +1697,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ServiceElevationFailedPayloadSchema,
   }),
+  // The vault opened at the start of the daemon, and how (plan of Phase 10b, P3).
+  defineEventType({
+    type: 'vault.unlocked',
+    schemaVersion: 1,
+    payload: VaultUnlockedPayloadSchema,
+  }),
   // The scheduler: what came of each moment of a schedule (plan of Phase 9b, P6).
   defineEventType({
     type: 'schedule.fired',
@@ -1849,6 +1862,7 @@ export type IdeaReturnedPayload = DaemonEventPayloads['idea.returned'];
 export type IdeaQueueHeldPayload = DaemonEventPayloads['idea.queue_held'];
 export type ProfileAddedPayload = DaemonEventPayloads['profile.added'];
 export type ProfileNoticeAcceptedPayload = DaemonEventPayloads['profile.notice_accepted'];
+export type ProfileNoticeShownPayload = DaemonEventPayloads['profile.notice_shown'];
 export type ProfileDrainingPayload = DaemonEventPayloads['profile.draining'];
 export type ProfileDrainedPayload = DaemonEventPayloads['profile.drained'];
 export type ProfileRemovedPayload = DaemonEventPayloads['profile.removed'];

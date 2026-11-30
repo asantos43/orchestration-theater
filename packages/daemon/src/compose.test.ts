@@ -15,6 +15,7 @@ import {
   FakeClock,
   FakeProcessLauncher,
   InMemorySecretVault,
+  InMemoryServiceCredentialSource,
   InMemoryStore,
 } from '@otheater/core/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,7 @@ import {
   chooseLauncher,
   compose,
   composeClock,
+  composeCredentialSource,
   composeVault,
   type ComposeOverrides,
   type LauncherChoiceDeps,
@@ -201,6 +203,17 @@ describe('adapters.vault: auto (N323)', () => {
         keyringBackend: new FakeKeyring(),
       }),
     ).rejects.toThrow(InvalidInput);
+  });
+
+  it('vault.unlock is the daemon key, not the adapter one: the adapters never see it (P3, 10b)', async () => {
+    const keyring = new FakeKeyring();
+    const composed = await composeVault(
+      auto('  unlock: prompt\n  service: other\n'),
+      '/nonexistent-data-dir',
+      { keyringBackend: keyring },
+    );
+    await composed.vault.set('a', new Secret('x'));
+    expect([...keyring.entries.keys()]).toEqual(['other/a']);
   });
 
   it('the composition logs the fallback and records daemon.notice vault_fallback', async () => {
@@ -1242,5 +1255,17 @@ describe('compose: the code host (Phase 11, P13, N289)', () => {
         await dispose();
       }
     });
+  });
+});
+
+describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
+  it('has no source until the adapters of the systems come: the daemon goes to the prompt', () => {
+    expect(composeCredentialSource()).toBeUndefined();
+    expect(composeCredentialSource({})).toBeUndefined();
+  });
+
+  it('hands back the source of the overrides (the tests)', () => {
+    const source = new InMemoryServiceCredentialSource();
+    expect(composeCredentialSource({ credentialSource: source })).toBe(source);
   });
 });

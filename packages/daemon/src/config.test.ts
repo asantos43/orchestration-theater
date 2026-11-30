@@ -32,6 +32,7 @@ import {
   SLASH_ACCESS_MODES,
   SLASH_COMMAND_MODES,
   SLASH_CONFIRM_MODES,
+  VAULT_UNLOCK_MODES,
   VERIFY_MODES,
 } from './config.js';
 import { FAULT_INJECT_MODES } from './chaos/faults.js';
@@ -2830,6 +2831,26 @@ describe('schedule.preset, missed, overlap, quota and check_every (Phase 9b, P6)
       'schedule:\n  check_every: 500ms\n',
       'schedule:\n  check_every: 2h\n',
     ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
+  it('is service_credential by default, with or without the vault section', () => {
+    expect(parseConfig('').vault.unlock).toBe('service_credential');
+    expect(parseConfig('vault:\n  other: 1\n').vault.unlock).toBe('service_credential');
+    expect([...VAULT_UNLOCK_MODES]).toEqual(['service_credential', 'prompt']);
+  });
+
+  it('reads each mode and keeps the keys of the adapters of the vault', () => {
+    expect(parseConfig('vault:\n  unlock: prompt\n').vault.unlock).toBe('prompt');
+    const config = parseConfig('vault:\n  unlock: service_credential\n  path: secrets.enc\n');
+    expect(config.vault).toEqual({ unlock: 'service_credential', path: 'secrets.enc' });
+  });
+
+  it('rejects a mode that does not exist', () => {
+    for (const bad of ['vault:\n  unlock: never\n', 'vault:\n  unlock: true\n']) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }
   });

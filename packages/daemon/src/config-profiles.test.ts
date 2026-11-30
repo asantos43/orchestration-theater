@@ -2,6 +2,7 @@
 import { InvalidInput } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_PROVIDER_TERMS_URLS,
   DRAIN_DIRECTOR_MODES,
   DRAIN_ON_TIMEOUT_MODES,
   PROFILE_ADD_LOGIN_MODES,
@@ -15,6 +16,7 @@ describe('profiles.* of the config (Phase 5, P2; N127 open)', () => {
   it('[proposta] has the provisional defaults', () => {
     expect(parseConfig('').profiles).toEqual({
       same_provider_notice: 'once',
+      terms_url: DEFAULT_PROVIDER_TERMS_URLS,
       drain: {
         timeout: 600_000,
         on_timeout: 'handoff',
@@ -109,6 +111,25 @@ describe('profiles.* of the config (Phase 5, P2; N127 open)', () => {
       90_000,
     );
     expect(parseConfig('profiles:\n  drain:\n    timeout: 0\n').profiles.drain.timeout).toBe(0);
+  });
+
+  it('[proposta] has the four modes of the notice, and `once` stays the default (N377)', () => {
+    expect([...SAME_PROVIDER_NOTICE_MODES]).toEqual(['once', 'always', 'require', 'off']);
+    expect(parseConfig('').profiles.same_provider_notice).toBe('once');
+  });
+
+  it('[proposta] profiles.terms_url adds to the built-in links and replaces one by provider (N377)', () => {
+    const { profiles } = parseConfig(
+      'profiles:\n  terms_url:\n    OpenAI: https://example.test/terms\n    minimax: https://example.test/minimax\n',
+    );
+    expect(profiles.terms_url).toEqual({
+      ...DEFAULT_PROVIDER_TERMS_URLS,
+      openai: 'https://example.test/terms',
+      minimax: 'https://example.test/minimax',
+    });
+    expect(() => parseConfig('profiles:\n  terms_url:\n    openai: not-a-url\n')).toThrow(
+      InvalidInput,
+    );
   });
 
   it('maps a provider to the variable that carries its key', () => {

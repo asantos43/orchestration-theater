@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { ApiRequestError } from '@otheater/client';
-import type { AddProfileBody } from '@otheater/protocol';
+import type { AddProfileBody, ProfileNotice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 
 /**
@@ -224,6 +224,40 @@ export function unknownClientText(error: unknown, t: TFunction): string | undefi
   return t('accountForm.unknownClient', {
     client: typeof details.client === 'string' ? details.client : '',
     known,
+  });
+}
+
+/**
+ * The link to the terms of the provider, as the sentence that goes at the end of a notice (N377,
+ * 2026-11-30), with its leading space; with no link it is empty, or, with `fallback`, the sentence
+ * that says to read the terms.
+ */
+export function noticeTermsText(
+  t: TFunction,
+  termsUrl: string | null | undefined,
+  fallback: boolean,
+): string {
+  if (termsUrl !== undefined && termsUrl !== null) {
+    return t('accountForm.noticeTerms', { url: termsUrl });
+  }
+  return fallback ? t('accountForm.noticeTermsUnknown') : '';
+}
+
+/**
+ * The notice of a second subscription of one provider that did not stop the add (N377, 2026-11-30:
+ * `profiles.same_provider_notice` `once` or `always`), as one line the screen appends to its own
+ * message and goes on. `undefined` when there was none, or when the mode is `require` (the person
+ * accepted it on the screen that asked).
+ */
+export function addedNoticeText(
+  t: TFunction,
+  notice: ProfileNotice | null | undefined,
+): string | undefined {
+  if (notice === undefined || notice === null || notice.mode === 'require') return undefined;
+  return t('accountForm.noticeShown', {
+    provider: notice.provider,
+    existing: notice.existing.join(', '),
+    terms: noticeTermsText(t, notice.termsUrl, true),
   });
 }
 

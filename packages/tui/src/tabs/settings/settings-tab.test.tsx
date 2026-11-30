@@ -180,6 +180,8 @@ class FakeSettingsApi implements SettingsApi {
   };
   rejectEdit: string | undefined;
   noticeFirst = false;
+  /** The add goes through and the answer carries the notice (N377, `once` or `always`). */
+  noticeAfterAdd = false;
   /** `profiles.add.login` of the fake daemon; `off` here so the older tests add an account and nothing more. */
   addLogin: 'ask' | 'auto' | 'off' = 'off';
   /** What the client says about a new subscription account. */
@@ -224,7 +226,7 @@ class FakeSettingsApi implements SettingsApi {
     if (this.noticeFirst && body.acceptNotice !== true) {
       return Promise.resolve({
         status: 'needs_notice',
-        notice: { provider: body.provider, existing: ['claude-code/main'], mode: 'warn' },
+        notice: { provider: body.provider, existing: ['claude-code/main'], mode: 'require' },
       } as unknown as AddProfileResult);
     }
     this.added.push(body);
@@ -234,6 +236,14 @@ class FakeSettingsApi implements SettingsApi {
       status: 'added',
       profile: added.profile,
       login: body.kind === 'api' ? null : this.newLogin,
+      notice: this.noticeAfterAdd
+        ? {
+            provider: body.provider,
+            existing: ['claude-code/main'],
+            mode: 'once',
+            termsUrl: 'https://terms.example/provider',
+          }
+        : null,
     } as unknown as AddProfileResult);
   }
   removeProfile(profileId: string): Promise<RemoveProfileResult> {
@@ -1183,6 +1193,17 @@ describe('the tab Settings', () => {
     await key(app, 'y');
     await waitUntil(() => api.added.length === 1);
     expect(api.added[0]?.acceptNotice).toBe(true);
+  });
+
+  it('adds a second subscription without asking and shows the notice with the terms link (N377)', async () => {
+    const api = new FakeSettingsApi();
+    api.noticeAfterAdd = true;
+    const { app } = await open(api);
+    await addAccount(app, FORM_CLAUDE_SECOND);
+    await waitUntil(() => api.added.length === 1);
+    expect(api.added[0]?.acceptNotice).not.toBe(true);
+    const frame = await app.waitForText('https://terms.example/provider');
+    expect(frame).not.toContain('Add another?');
   });
 
   it('reads the override of the project and does not write to it', async () => {

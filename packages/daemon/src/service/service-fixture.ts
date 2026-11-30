@@ -56,9 +56,12 @@ export class FakeServiceManager implements ServiceManager {
   onStart: (() => Promise<void> | void) | undefined;
   /** Makes `start` fail as the real managers do. */
   startError: ServiceError | undefined;
+  /** Makes `install` fail (a request for the administrator that was printed or refused, say). */
+  installError: Error | undefined;
 
   install(spec: ServiceSpec): Promise<InstallResult> {
     this.calls.push('install');
+    if (this.installError !== undefined) return Promise.reject(this.installError);
     this.spec = spec;
     this.installed = true;
     return Promise.resolve({ location: `fake:${spec.id}`, notes: [] });

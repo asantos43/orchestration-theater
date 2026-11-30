@@ -474,6 +474,7 @@ function reportAdd(
         t('profile.needsNotice', {
           provider: result.notice.provider,
           existing: result.notice.existing.join(', '),
+          terms: termsOf(t, result.notice.termsUrl),
         }),
       );
     }
@@ -500,14 +501,26 @@ function reportAdd(
     context.err(t('profile.loginNotStarted', { id: profile.id, command: loginCommand }));
   }
   if (result.notice !== null) {
-    out(
-      t('profile.noticeAccepted', {
-        provider: result.notice.provider,
-        existing: result.notice.existing.join(', '),
-      }),
-    );
+    const existing = result.notice.existing.join(', ');
+    if (result.notice.mode === 'require') {
+      out(t('profile.noticeAccepted', { provider: result.notice.provider, existing }));
+    } else {
+      // N377: the notice only informs, so it is a warning line, not part of the result.
+      context.err(
+        t('profile.noticeShown', {
+          provider: result.notice.provider,
+          existing,
+          terms: termsOf(t, result.notice.termsUrl),
+        }),
+      );
+    }
   }
   return EXIT_OK;
+}
+
+/** The sentence with the link to the terms of the provider, or the one that says to read them. */
+function termsOf(t: CommandContext['t'], url: string | null): string {
+  return url === null ? t('profile.noticeTermsUnknown') : t('profile.noticeTerms', { url });
 }
 
 function lineOf(context: CommandContext, summary: ProfileSummary): string {

@@ -13,6 +13,7 @@ import { InstanceLock } from '../instance-lock.js';
 import { createSilentLogger } from '../logger.js';
 import { dataPaths } from '../paths.js';
 import type { DaemonSpawn } from '../service/ensure-daemon.js';
+import { ServiceElevationError } from '../service/elevation-error.js';
 import type { ElevationResult, ServiceElevator } from '../service/elevate.js';
 import { FakeCommandRunner, FakeServiceManager } from '../service/service-fixture.js';
 import { SERVICE_EXIT, ServiceError } from '../service/types.js';
@@ -163,10 +164,10 @@ describe('ot service', () => {
     expect(result.out.join('\n')).toMatch(/already running/i);
   });
 
-  it('install with autostart: boot is refused with its own exit code and installs nothing (Phase 10b, P2)', async () => {
+  it('install with autostart: boot is refused on macOS with its own exit code and installs nothing (P2c)', async () => {
     const manager = new FakeServiceManager();
     await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
-    const result = await ot(['service', 'install'], manager);
+    const result = await ot(['service', 'install'], manager, { platform: 'darwin' });
     expect(result.code).toBe(SERVICE_EXIT.boot_unavailable);
     expect(result.code).not.toBe(0);
     expect(result.code).not.toBe(1);
@@ -174,6 +175,45 @@ describe('ot service', () => {
     expect(result.err.join('\n')).toMatch(/boot[\s\S]*not available yet/i);
     expect(manager.calls).toEqual([]);
     expect(manager.installed).toBe(false);
+  });
+
+  it('install with autostart: boot on Linux gives the spec the scope of linux_scope (Phase 10b, P2a)', async () => {
+    const linger = new FakeServiceManager();
+    await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
+    const result = await ot(['service', 'install', '--no-start'], linger);
+    expect(result.code).toBe(0);
+    expect(linger.spec).toMatchObject({ autostart: 'boot', scope: 'user' });
+    expect(result.out.join('\n')).toMatch(/starts when the computer starts/i);
+
+    const system = new FakeServiceManager();
+    await writeFile(
+      join(data, 'config.yaml'),
+      'service:\n  autostart: boot\n  linux_scope: system\n',
+    );
+    await ot(['service', 'install', '--no-start'], system);
+    expect(system.spec).toMatchObject({ autostart: 'boot', scope: 'system' });
+  });
+
+  it('install with autostart: boot starts the daemon right after, as in logon mode', async () => {
+    const manager = new FakeServiceManager();
+    await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
+    await ot(['service', 'install'], manager);
+    expect(manager.calls).toEqual(['install', 'start']);
+  });
+
+  it('a request for the administrator that was only printed ends with the exit code of the elevator', async () => {
+    const manager = new FakeServiceManager();
+    manager.installError = new ServiceElevationError({
+      kind: 'printed',
+      line: 'sudo loginctl enable-linger tester',
+      exitCode: SERVICE_EXIT.elevation_printed,
+    });
+    await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
+    const result = await ot(['service', 'install', '--no-start'], manager);
+    expect(result.code).toBe(SERVICE_EXIT.elevation_printed);
+    expect(result.err.join('\n') + result.out.join('\n')).toContain(
+      'sudo loginctl enable-linger tester',
+    );
   });
 
   describe('the boot task of Windows (Phase 10b, P2b): the real manager, a fake runner and a fake elevator', () => {
