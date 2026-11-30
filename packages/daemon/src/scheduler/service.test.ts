@@ -647,6 +647,20 @@ describe('SchedulerService: start (reconciliation) and the loop', () => {
     expect(t.clock.pendingSleeps).toBe(0);
   });
 
+  it('an idle loop (no active schedule) backs off instead of looking every check_every', async () => {
+    const t = setup();
+    const due = vi.spyOn(t.repository, 'due');
+    await t.service.start();
+    await vi.waitFor(() => {
+      expect(t.clock.pendingSleeps).toBe(1);
+    });
+    await t.clock.advance(24 * HOUR);
+    await t.service.stop();
+    // At `check_every` of 10 s a day would be 8640 laps.
+    expect(due.mock.calls.length).toBeLessThan(60);
+    expect(t.clock.pendingSleeps).toBe(0);
+  });
+
   it('stop is safe to call twice and without a start', async () => {
     const t = setup();
     await t.service.stop();

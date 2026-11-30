@@ -49,6 +49,8 @@ import type { ScheduleRepository } from './schedule-repository.js';
 
 /** The shortest wait of the loop, so an overdue schedule that cannot be handled does not spin. */
 const MIN_SLEEP_MS = 250;
+/** [proposta] The longest an idle loop (no active schedule) sleeps; `wake` ends it earlier. */
+const IDLE_MAX_MS = 3_600_000;
 /** An upper bound for finding the latest moment of a cron after the cap of `max_moments`. */
 const MOMENT_SCAN_LIMIT = 100_000;
 /** The reason of a deferred run starts with its kind, so a restart reads it back without a column. */
@@ -196,11 +198,17 @@ export class SchedulerService {
   // ---- the loop ----
 
   async #run(signal: AbortSignal): Promise<void> {
+    let idleMs = 0;
     while (!signal.aborted) {
       let waitMs = this.#deps.settings().check_every;
       try {
         await this.#exclusive(() => this.#tick());
-        waitMs = await this.#waitMs();
+        const next = await this.#waitMs();
+        waitMs = next.waitMs;
+        // With no active schedule the loop backs off (doubling up to `IDLE_MAX_MS`), so an idle
+        // daemon does not look every `check_every`; a `wake` or a schedule brings it back at once.
+        idleMs = next.idle ? Math.min(IDLE_MAX_MS, Math.max(waitMs, idleMs * 2)) : 0;
+        if (next.idle) waitMs = idleMs;
       } catch (error) {
         this.#deps.logger.error(
           { err: situationText(error, 300) },
@@ -223,7 +231,7 @@ export class SchedulerService {
   }
 
   /** Until the earliest moment, but never more than `check_every` (so deferred runs get looked at). */
-  async #waitMs(): Promise<number> {
+  async #waitMs(): Promise<{ readonly waitMs: number; readonly idle: boolean }> {
     const everyMs = this.#deps.settings().check_every;
     const now = this.#deps.clock.now();
     const active = await this.#deps.repository.list({ states: ['active'] });
@@ -232,7 +240,7 @@ export class SchedulerService {
       if (schedule.nextFireAt === null) continue;
       wait = Math.min(wait, Math.max(0, schedule.nextFireAt - now));
     }
-    return Math.max(MIN_SLEEP_MS, wait);
+    return { waitMs: Math.max(MIN_SLEEP_MS, wait), idle: active.length === 0 };
   }
 
   #exclusive<T>(work: () => Promise<T>): Promise<T> {
