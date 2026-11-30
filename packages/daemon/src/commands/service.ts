@@ -205,13 +205,15 @@ export async function runServiceCommand(
         const result = await service.install(spec, callContext);
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
-        // A LaunchDaemon (`boot`, scope `system`) is started by loading it: `RunAtLoad`.
-        const startedByLoading =
-          spec.autostart === 'boot' && spec.scope === 'system' && deps.platform === 'darwin';
+        // A LaunchDaemon (`boot`, scope `system`) is started by loading it: `RunAtLoad`. On macOS
+        // `boot` with the LaunchAgent (`macos_scope: launch_agent`) is the login mode, and says so.
+        const isDarwin = deps.platform === 'darwin';
+        const startedByLoading = isDarwin && spec.autostart === 'boot' && spec.scope === 'system';
+        const loginOnly = isDarwin && spec.autostart === 'boot' && spec.scope !== 'system';
         context.out(
           startedByLoading
             ? t('service.autostartBootDaemon', { user: spec.userId ?? '' })
-            : t(AUTOSTART_MESSAGES[spec.autostart]),
+            : t(AUTOSTART_MESSAGES[loginOnly ? 'logon' : spec.autostart]),
         );
         if (deps.platform === 'linux' && spec.autostart !== 'boot') {
           context.out(t('service.lingerNote'));

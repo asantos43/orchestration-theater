@@ -164,10 +164,10 @@ describe('ot service', () => {
     expect(result.out.join('\n')).toMatch(/already running/i);
   });
 
-  it('install with autostart: boot is refused on macOS with its own exit code and installs nothing (P2c)', async () => {
+  it('install with autostart: boot is refused on a system without it, with its own exit code and installs nothing', async () => {
     const manager = new FakeServiceManager();
     await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
-    const result = await ot(['service', 'install'], manager, { platform: 'darwin' });
+    const result = await ot(['service', 'install'], manager, { platform: 'freebsd' });
     expect(result.code).toBe(SERVICE_EXIT.boot_unavailable);
     expect(result.code).not.toBe(0);
     expect(result.code).not.toBe(1);
