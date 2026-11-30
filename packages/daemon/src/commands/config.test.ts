@@ -108,7 +108,7 @@ describe('ot config (P11)', () => {
       const run = await config('get', ['pool']);
       expect(run.code).toBe(EXIT_OK);
       expect(
-        run.out.some((line) => line.startsWith('pool.max_sessions = unlimited  [defaults]')),
+        run.out.some((line) => line.startsWith('pool.max_sessions = "unlimited"  [defaults]')),
       ).toBe(true);
       const none = await config('get', ['no.such.key']);
       expect(none.code).toBe(EXIT_FAILED);
