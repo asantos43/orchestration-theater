@@ -11,12 +11,15 @@ import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { DaemonConfigSchema, loadConfig, type DaemonConfig } from '../config.js';
 import { InstanceLock, readLockInfo } from '../instance-lock.js';
 import { dataPaths, type DataPaths } from '../paths.js';
+import type { ServiceElevator } from '../service/elevate.js';
+import { ServiceElevationError } from '../service/elevation-error.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
   SERVICE_EXIT,
   ServiceError,
   type ServiceCommand,
+  type ServiceInstallContext,
   type ServiceScope,
   type ServiceManager,
   type ServiceSpec,
@@ -51,6 +54,11 @@ export interface ServiceCommandDeps {
   readonly service: ServiceManager | undefined;
   /** What the service runs (see `resolveServiceCommand`); `undefined` when `ot` cannot say. */
   readonly self: ServiceCommand | undefined;
+  /**
+   * The elevator of the install (`service.elevate`, Phase 10b): what asks the system for the
+   * administrator when a step needs it. Absent, the manager runs the step as it is.
+   */
+  readonly elevatorFor?: ((service: DaemonConfig['service']) => ServiceElevator) | undefined;
   /** Asks a yes or no in the terminal; none without a terminal. */
   readonly confirm?: ((question: string) => Promise<boolean>) | undefined;
   readonly homedir?: string | undefined;
@@ -155,7 +163,8 @@ export async function runServiceCommand(
         // choice of the profile in the daemon with no session (`api_only` skips the subscription
         // profiles and writes `daemon.notice`). Both come with the steps above; with `allow`, the
         // default, nothing changes.
-        if (config.service.autostart === 'boot') {
+        // P2b brought `boot` to Windows; P2a (Linux) and P2c (macOS) remove it for theirs.
+        if (config.service.autostart === 'boot' && deps.platform !== 'win32') {
           context.err(t('service.bootUnavailable'));
           return SERVICE_EXIT.boot_unavailable;
         }
@@ -171,14 +180,12 @@ export async function runServiceCommand(
           userId: userIdOf(deps.platform, deps.env),
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,
         };
-        const result = await service.install(spec);
+        const result = await service.install(spec, installContextOf(deps, config.service));
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
-        context.out(
-          t(spec.autostart === 'logon' ? 'service.autostartLogon' : 'service.autostartManual'),
-        );
+        context.out(t(AUTOSTART_MESSAGES[spec.autostart]));
         if (deps.platform === 'linux') context.out(t('service.lingerNote'));
-        if (spec.autostart === 'logon' && !options.noStart) {
+        if (spec.autostart !== 'manual' && !options.noStart) {
           if (await isLive()) {
             context.out(t('service.alreadyRunning'));
           } else {
@@ -198,7 +205,8 @@ export async function runServiceCommand(
         // [proposta] A daemon started without the service (`ot daemon`, the one `ot tui` starts) is
         // stopped too: the program is going away. A stop that fails does not keep the definition.
         const outcome = await stopTheDaemon(tools(before.installed));
-        await service.uninstall();
+        const config = await loadConfig(dataPaths(context.dataDir).config).catch(() => undefined);
+        await service.uninstall(installContextOf(deps, (config ?? DEFAULT_CONFIG()).service));
         context.out(t(before.installed ? 'service.uninstalled' : 'service.wasNotInstalled'));
         return report(outcome) ? EXIT_OK : EXIT_FAILED;
       }
@@ -267,6 +275,7 @@ export async function runServiceCommand(
       }
     }
   } catch (error) {
+    if (error instanceof ServiceElevationError) return reportElevation(context, error);
     if (error instanceof ServiceError && error.code === 'not_installed') {
       context.err(t('service.notInstalled'));
     } else if (error instanceof ServiceError && error.code === 'unavailable') {
@@ -276,6 +285,48 @@ export async function runServiceCommand(
     }
     return EXIT_FAILED;
   }
+}
+
+const AUTOSTART_MESSAGES = {
+  logon: 'service.autostartLogon',
+  boot: 'service.autostartBoot',
+  manual: 'service.autostartManual',
+} as const;
+
+const DEFAULT_CONFIG = (): DaemonConfig => DaemonConfigSchema.parse({});
+
+function installContextOf(
+  deps: ServiceCommandDeps,
+  service: DaemonConfig['service'],
+): ServiceInstallContext {
+  return { elevator: deps.elevatorFor?.(service) };
+}
+
+/** Says how a step that needed the administrator ended (Phase 10b) and gives its exit code. */
+function reportElevation(context: CommandContext, error: ServiceElevationError): number {
+  const { t } = context;
+  const outcome = error.outcome;
+  if (outcome.kind === 'printed') {
+    context.out(t('service.elevationPrinted'));
+    context.out(outcome.line);
+    return outcome.exitCode;
+  }
+  const detail = outcome.detail ?? '';
+  switch (outcome.reason) {
+    case 'denied':
+      context.err(t('service.elevationDenied', { method: outcome.method, detail }));
+      break;
+    case 'no_helper':
+      context.err(t('service.elevationNoHelper', { method: outcome.method }));
+      break;
+    case 'unsupported':
+      context.err(t('service.elevationUnsupported'));
+      break;
+    case 'failed':
+      context.err(t('service.elevationFailed', { method: outcome.method, detail }));
+      break;
+  }
+  return outcome.exitCode;
 }
 
 function yesNo(t: CommandContext['t'], value: boolean | undefined): string {
@@ -524,6 +575,8 @@ export interface ServiceHost {
   /** `ot service stop`: how the stop reaches the API, and how a daemon that does not stop is ended. */
   readonly fetch?: ApiFetch | undefined;
   readonly kill?: ((pid: number, signal: NodeJS.Signals) => void) | undefined;
+  /** `ot service install`: the elevator of the install (default: the real one of the platform). */
+  readonly elevatorFor?: ServiceCommandDeps['elevatorFor'];
   /** `ot init`: how a command is looked up in `PATH` (default: the file system; a test says what is installed). */
   readonly find?: FindExecutable | undefined;
 }
