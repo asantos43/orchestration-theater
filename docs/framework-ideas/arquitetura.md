@@ -2582,7 +2582,7 @@ A v1 tem **três tipos**: projeto, tarefa e chat. As variações não viram tipo
 |---|---|---|---|
 | Para quê | Desenvolver software (ou outro perfil) num repositório | Um workflow de vários passos que gera um artefato final, uma vez ou recorrente | Prototipar e perguntar |
 | Pasta | Repositório git | `scenarios/<id>/`, com a definição versionada e uma subpasta por execução | `scenarios/<id>/` |
-| Fluxo | Peça teatral (5.4) | `task.define` (peça curta que desenha e ensaia a definição) e `task.run` (motor de passos) | `chat` (Diretor + consultor) |
+| Fluxo | Peça teatral (5.4) | `task.define` (peça curta que desenha e ensaia a definição) e `task.run` (workflow do motor da Fase 11b) | `chat` (Diretor + consultor) |
 | Entrega | PR, changelog, release | Artefato final entregue por plugin (e-mail, Telegram...) ou na pasta | Resposta e artefatos no chat |
 | Recorrência | Peça agendada (5.15) | Gatilhos | — |
 
@@ -2725,9 +2725,9 @@ Pedir pelo chat uma mudança na tarefa abre uma nova peça `task.define` sobre a
 
 Segue o "ferramenta primeiro, modelo por último" (P3, P8): o que dá para fazer com código é passo `code`. O papel e o Executor entram só onde há julgamento.
 
-**Execução.** Desde 2026-11-29 (N356), o `task.run` é um workflow do motor da Fase 11b, com os tipos de passo acima e os gatilhos `schedule.*`, e não um motor próprio ([docs/30](../30-PLANO-DA-FASE-9B.md)). O fluxo `task.run` é um **motor de passos**:
-- ele roda os passos da versão ativa em ordem topológica, com paralelismo limitado pela admissão (5.9);
-- cada execução tem pasta própria (`scenarios/<id>/runs/<n>/`), com entradas, saídas intermediárias e o artefato final. Por padrão, as 30 últimas ficam inteiras; das mais antigas ficam o artefato final e o registro no store (chave `tasks.runs`, em "Padrões e configuração");
+**Execução.** Desde 2026-11-29 (N356), o `task.run` é um workflow do motor da Fase 11b, com os tipos de passo acima e os gatilhos `schedule.*`, e não um motor próprio ([docs/30](../30-PLANO-DA-FASE-9B.md)). Cada versão da definição guarda o workflow da tarefa, e `task.run` o inicia no motor, com o id de execução `run-<tarefa>-<n>` (implementado na Fase 9b, P8; o id e o arquivo `run.json` são [proposta]):
+- o motor roda os passos da versão ativa em ordem topológica, com paralelismo limitado pela admissão (5.9);
+- cada execução tem pasta própria (`scenarios/<id>/runs/<n>/`), com entradas, saídas intermediárias e o artefato final; o passo `code` a recebe em `OT_RUN_DIR`. Por padrão, as 30 últimas ficam inteiras; das mais antigas ficam o artefato final e o registro (`run.json`), conforme a chave `tasks.runs` (`keep_full`, `older`), em "Padrões e configuração". As versões da definição seguem `tasks.definition_versions` (`all` ou `last_n`), e o ensaio de `task.define` segue `tasks.rehearsal` (`advisory`, `required`, `off`);
 - cada passo de código é um efeito colateral com chave de idempotência, e a retomada (5.16) continua do último passo concluído;
 - o **Diretor não acompanha a execução.** Ele só é chamado quando um passo falha depois das tentativas ou quando surge uma decisão. Nesse caso, há um ponto de julgamento com schema:
   - corrigir a definição, o que abre `task.define`;
@@ -2815,23 +2815,26 @@ scenarios:
   director_idle_after: 15m       # duração; 0 = nunca adormece
   attachment_max_size: 50MB      # anexo copiado; caminho referenciado não conta
 tasks:
-  runs:                          # quantas execuções ficam com a pasta inteira
-    keep: last                   # last | days | last_or_days | all
-    last: 30
-    days: 90                     # usado por "days" e "last_or_days"
+  runs:                          # [proposta] Fase 9b, P8 (substitui o desenho keep/last/days)
+    keep_full: 30                # quantas execuções ficam com a pasta inteira
+    older: artifact_and_record   # artifact_and_record | record_only | delete
+    settle_poll: 2s              # de quanto em quanto o daemon olha uma execução aberta
   definition_versions:
-    keep: all                    # all | last | days
-    last: 10
-    days: 365
+    mode: all                    # all | last_n
+    keep: 10                     # usado por last_n
+  rehearsal: advisory            # advisory | required | off
 ```
 
-- **Execuções além do limite.** A pasta é podada: ficam o artefato final e o registro em `task_runs`, e saem as entradas e as saídas intermediárias. `last_or_days` mantém o que satisfizer qualquer um dos dois critérios **[proposta]**.
-- **Versões da definição.** Uma versão que ainda tem execução guardada, ou que é a ativa, nunca é apagada, qualquer que seja o valor da chave **[proposta]**.
+- **Execuções além do limite** (Fase 9b, P8; decidido em 2026-11-29 pelo código, [proposta]). A pasta é podada conforme `older`: `artifact_and_record` deixa o artefato final e o `run.json` e tira as entradas e as saídas intermediárias; `record_only` deixa só o `run.json`; `delete` apaga a pasta. Uma execução ainda aberta nunca é podada. Cada poda gera o evento `task.run.pruned`.
+- **Versões da definição.** Com `last_n`, ficam as `keep` mais novas. A versão ativa (a mais nova) e uma versão em que uma execução aberta nasceu nunca são apagadas, qualquer que seja o valor da chave **[proposta]**. Cada poda gera `task.definition.pruned`.
+- **Ensaio** (`tasks.rehearsal`, [proposta]). `advisory`: o ensaio roda antes de o rascunho ser mostrado e o resultado vai junto, mesmo falho; `required`: um ensaio que não termina `done` recusa o rascunho (`rehearsal_failed`); `off`: sem ensaio.
+- **Arquivos no lugar das tabelas** (P8, [proposta]). A definição (`definition/versions/<versão>.json`) e o registro de cada execução (`runs/<n>/run.json`) ficam na pasta da tarefa, e não nas tabelas `task_definitions` e `task_runs`; o store guarda o cenário, as decisões (rascunhos) e as peças. Mover para tabelas fica [N].
 
 #### Eventos
 
 - `scenario.*`: criação, importação (com as convenções detectadas), promoção, anexo recebido, Diretor adormecido ou acordado.
 - `task.*`: versão da definição criada, ensaio, aprovação, execução iniciada, passo concluído ou falho, artefato final, entrega.
+  - Fase 9b, P8: `task.definition.saved`, `task.definition.pruned`, `task.rehearsal.finished`, `task.draft.proposed`, `task.draft.cancelled`, `task.promotion.confirmed`, `task.run.started`, `task.run.finished`, `task.run.refused`, `task.run.artifact_missing` e `task.run.pruned`.
 
 ### 5.21 Durabilidade e recuperação
 
@@ -3733,7 +3736,7 @@ Depende das Fases 5 (sondas de cota e seleção) e 6 (API). Pode andar em parale
 - Aba Agenda na TUI.
 - Notificações: chat, sistema operacional, plugin.
 - Testes com relógio simulado sobre o `fake-agent`.
-- Tarefas (5.20): definição versionada, fluxo `task.define` com os papéis e o ensaio, motor de passos `task.run` (tipos `code`, `model`, `agent`, `approval`, `delivery`), pasta por execução, gatilhos da v1, `run_task`, promoção de chat para tarefa ou projeto. A entrega por plugin depende da Fase 9.
+- Tarefas (5.20): definição versionada, fluxo `task.define` com os papéis e o ensaio, `task.run` como workflow do motor da Fase 11b (N356; tipos `code`, `model`, `agent`, `approval`, `delivery`), pasta por execução, gatilhos da v1, `run_task`, promoção de chat para tarefa ou projeto. A entrega por plugin depende da Fase 9.
 
 **Critério de aceite:**
 - tarefa diária dispara no horário com a tela bloqueada (Windows com Modern Standby incluído) e abre o PR;

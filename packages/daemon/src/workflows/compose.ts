@@ -11,7 +11,7 @@ import {
   type RoleRegistry,
   type Store,
 } from '@otheater/core';
-import { PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
+import { isTaskId, PLAY_WORKFLOW, type ValidateOptions } from '@otheater/workflows';
 import type { DaemonConfig } from '../config.js';
 import type { AskApproval } from '../browser/approval.js';
 import type { Logger } from '../logger.js';
@@ -199,6 +199,20 @@ export interface ComposeWorkflowsInput {
         readonly env: CodeStepDeps['env'];
       }
     | undefined;
+  /**
+   * The tasks on the engine (Phase 9b, P8): a task is a workflow whose id is the id of the task, and
+   * whose definitions are the files of its folder, not the library. Absent: no task runs.
+   */
+  readonly tasks?:
+    | {
+        /** The workflow of a saved version of a task; none when the task or the version is not there. */
+        readonly workflow: (taskId: string, version: string) => Promise<unknown>;
+        /** The folder of a task. */
+        readonly folder: (taskId: string) => string;
+        /** The folder of a run of a task (where its artifact goes); none for a run of another workflow. */
+        readonly runFolder: (scenarioId: string, runId: string) => string | undefined;
+      }
+    | undefined;
 }
 
 export interface ComposedWorkflows {
@@ -327,7 +341,11 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
         confine: input.code?.confine,
         env: input.code?.env ?? (() => ({})),
         taskFolder: repoOf,
-        workflowFolder: (workflowId) => join(input.dataDir, 'workflows', workflowId),
+        workflowFolder: (workflowId) =>
+          input.tasks !== undefined && isTaskId(workflowId)
+            ? input.tasks.folder(workflowId)
+            : join(input.dataDir, 'workflows', workflowId),
+        runFolder: input.tasks?.runFolder,
       }),
       createDeliverStep(appliedChange.port),
       ...createBundleAuthorSteps({
@@ -352,7 +370,13 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       findComment,
     },
     source: {
-      resolve: async ({ id, version }) => (await library.resolve(id, version))?.definition,
+      // The library first; the id of a task is not one a bundle or the Producer names (`task-`), so
+      // a task finds its own saved version here and an old run resumes in the version it began in.
+      resolve: async ({ id, version }) => {
+        const found = (await library.resolve(id, version))?.definition;
+        if (found !== undefined || input.tasks === undefined || !isTaskId(id)) return found;
+        return await input.tasks.workflow(id, version);
+      },
     },
     // The same rule of approval the library applies when it saves a definition.
     validate: {

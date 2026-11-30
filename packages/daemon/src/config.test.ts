@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_PRESENCE_MODES,
   NOTIFICATION_OS_MODES,
+  TASK_DEFINITION_VERSION_MODES,
+  TASK_REHEARSAL_MODES,
+  TASK_RUN_OLDER_MODES,
   RECOVERY_NOTICE_MODES,
   RECOVERY_ORPHAN_MODES,
   SANDBOX_MCP_BRIDGE_MODES,
@@ -1756,6 +1759,40 @@ describe('notification (Phase 9b, P3)', () => {
     );
     expect(() => parseConfig('notification:\n  os: sometimes\n')).toThrow(/notification\.os/);
     expect(() => parseConfig('notification:\n  email: true\n')).toThrow(InvalidInput);
+  });
+});
+
+describe('tasks (Phase 9b, P8)', () => {
+  it('defaults to every version, 30 whole runs, the artifact and the record of the older ones', () => {
+    expect(parseConfig('').tasks).toEqual({
+      definition_versions: { mode: 'all', keep: 10 },
+      runs: { keep_full: 30, older: 'artifact_and_record', settle_poll: 2000 },
+      rehearsal: 'advisory',
+    });
+  });
+
+  it('takes each mode of the three keys with modes', () => {
+    for (const mode of TASK_DEFINITION_VERSION_MODES) {
+      const yaml = `tasks:\n  definition_versions:\n    mode: ${mode}\n    keep: 3\n`;
+      expect(parseConfig(yaml).tasks.definition_versions).toEqual({ mode, keep: 3 });
+    }
+    for (const older of TASK_RUN_OLDER_MODES) {
+      const yaml = `tasks:\n  runs:\n    keep_full: 5\n    older: ${older}\n`;
+      expect(parseConfig(yaml).tasks.runs).toMatchObject({ keep_full: 5, older });
+    }
+    for (const mode of TASK_REHEARSAL_MODES) {
+      expect(parseConfig(`tasks:\n  rehearsal: ${mode}\n`).tasks.rehearsal).toBe(mode);
+    }
+  });
+
+  it('rejects an unknown mode, a keep below one and unknown keys', () => {
+    expect(() => parseConfig('tasks:\n  runs:\n    older: archive\n')).toThrow(
+      /tasks\.runs\.older/,
+    );
+    expect(() => parseConfig('tasks:\n  definition_versions:\n    keep: 0\n')).toThrow(
+      /tasks\.definition_versions\.keep/,
+    );
+    expect(() => parseConfig('tasks:\n  history: 3\n')).toThrow(InvalidInput);
   });
 });
 
