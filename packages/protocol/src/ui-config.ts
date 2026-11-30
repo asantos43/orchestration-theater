@@ -592,6 +592,26 @@ export const UiWorkflowsTabConfigSchema = z.strictObject({
 });
 export type UiWorkflowsTabConfig = z.output<typeof UiWorkflowsTabConfigSchema>;
 
+// ---- The tab Agenda ------------------------------------------------------------------------------
+
+/**
+ * `ui.agenda.confirm` [proposta] (P12 of Phase 9b): whether pausing a task and running it now ask
+ * first. `ask` (default) is the rule of the other tabs (`y` confirms, any other key cancels);
+ * `direct` acts at once. Resuming never asks: it only gives the task back its schedule.
+ */
+export const UI_AGENDA_CONFIRM_MODES = ['ask', 'direct'] as const;
+export type UiAgendaConfirmMode = (typeof UI_AGENDA_CONFIRM_MODES)[number];
+
+/**
+ * `ui.agenda` [proposta] (P12 of Phase 9b): `historyRows` is how many runs of the selected task the
+ * history section lists (1 to 100, default 10); `confirm` is {@link UI_AGENDA_CONFIRM_MODES}.
+ */
+export const UiAgendaConfigSchema = z.strictObject({
+  historyRows: z.int().min(1).max(100).default(10),
+  confirm: z.enum(UI_AGENDA_CONFIRM_MODES).default('ask'),
+});
+export type UiAgendaConfig = z.output<typeof UiAgendaConfigSchema>;
+
 // ---- The quota of the accounts in the terminal interface ----------------------------------------
 
 /**

@@ -66,6 +66,7 @@ describe('palette, help and bar are derived from the registry and the keymap', (
       'plugins',
       'workflows',
       'bundles',
+      'agenda',
       'general',
     ]);
     const layout = help.find((group) => group.id === 'layout');

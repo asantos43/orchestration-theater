@@ -3,6 +3,8 @@ import {
   EpochMsSchema,
   JsonObjectSchema,
   SCHEDULE_ID_PATTERN,
+  SCHEDULE_RUN_ID_PATTERN,
+  SCHEDULE_RUN_STATES,
   SCHEDULE_STATES,
   ScheduleSpecSchema,
   TimezoneSchema,
@@ -91,6 +93,28 @@ export type UpdateScheduleBody = z.infer<typeof UpdateScheduleBodySchema>;
 export const ScheduleListQuerySchema = PageQuerySchema.extend({
   state: z.enum(SCHEDULE_STATES).optional(),
   target: TargetSchema.optional(),
+});
+
+/** One moment of a schedule and what came of it (a row of `schedule_runs`). */
+export const ApiScheduleRunSchema = z.strictObject({
+  id: z.string().regex(SCHEDULE_RUN_ID_PATTERN),
+  scheduleId: z.string().regex(SCHEDULE_ID_PATTERN),
+  /** The moment the schedule meant to fire. */
+  scheduledFor: EpochMsSchema,
+  /** When it really fired; `null` for a moment that did not run. */
+  firedAt: EpochMsSchema.nullable(),
+  /** When the execution ended; `null` while open. */
+  finishedAt: EpochMsSchema.nullable(),
+  state: z.enum(SCHEDULE_RUN_STATES),
+  /** Why it was skipped, deferred, missed or failed. */
+  reason: z.string().nullable(),
+  /** The id of the workflow run it started, when it did. */
+  workflowRunId: z.string().nullable(),
+});
+export type ApiScheduleRun = z.infer<typeof ApiScheduleRunSchema>;
+
+export const ScheduleRunListQuerySchema = PageQuerySchema.extend({
+  state: z.enum(SCHEDULE_RUN_STATES).optional(),
 });
 
 export const RunScheduleResultSchema = z.strictObject({
@@ -190,6 +214,18 @@ export const runSchedule = defineRoute({
   errors: ['not_found', 'unavailable'],
 });
 
+export const listScheduleRuns = defineRoute({
+  id: 'listScheduleRuns',
+  method: 'GET',
+  path: '/v1/schedules/:scheduleId/runs',
+  summary:
+    'The history of the moments of a schedule (what each one came of), the newest moment first, optionally by state',
+  params: ScheduleParamsSchema,
+  query: ScheduleRunListQuerySchema,
+  response: pageOf(ApiScheduleRunSchema),
+  errors: ['invalid_input', 'not_found', 'unavailable'],
+});
+
 export const SCHEDULE_ROUTES = defineRoutes(
   createSchedule,
   listSchedules,
@@ -199,4 +235,5 @@ export const SCHEDULE_ROUTES = defineRoutes(
   resumeSchedule,
   deleteSchedule,
   runSchedule,
+  listScheduleRuns,
 );

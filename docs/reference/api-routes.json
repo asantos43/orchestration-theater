@@ -23279,6 +23279,179 @@
       }
     },
     {
+      "id": "listScheduleRuns",
+      "method": "GET",
+      "path": "/v1/schedules/:scheduleId/runs",
+      "kind": "json",
+      "summary": "The history of the moments of a schedule (what each one came of), the newest moment first, optionally by state",
+      "pathParams": [
+        "scheduleId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^SCR[1-9][0-9]*$"
+                },
+                "scheduleId": {
+                  "type": "string",
+                  "pattern": "^SCH[1-9][0-9]*$"
+                },
+                "scheduledFor": {
+                  "$ref": "#/$defs/__schema0"
+                },
+                "firedAt": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "finishedAt": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "fired",
+                    "skipped",
+                    "deferred",
+                    "missed",
+                    "finished",
+                    "failed"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "workflowRunId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "scheduleId",
+                "scheduledFor",
+                "firedAt",
+                "finishedAt",
+                "state",
+                "reason",
+                "workflowRunId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scheduleId": {
+            "type": "string",
+            "pattern": "^SCH[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "scheduleId"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fired",
+              "skipped",
+              "deferred",
+              "missed",
+              "finished",
+              "failed"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "getSetup",
       "method": "GET",
       "path": "/v1/setup",

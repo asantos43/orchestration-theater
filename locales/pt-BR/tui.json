@@ -10,7 +10,8 @@
     "setup": "Assistente de configuração",
     "plugins": "Plugins",
     "workflows": "Workflows",
-    "bundles": "Bundles"
+    "bundles": "Bundles",
+    "agenda": "Agenda"
   },
   "tabs": {
     "overview": "Visão geral",
@@ -21,7 +22,8 @@
     "settings": "Configurações",
     "plugins": "Plugins",
     "workflows": "Workflows",
-    "bundles": "Bundles"
+    "bundles": "Bundles",
+    "agenda": "Agenda"
   },
   "actions": {
     "layout": {
@@ -214,6 +216,14 @@
       "turnOff": "Desligar o bundle inteiro (todos os projetos)",
       "remove": "Remover o bundle e tudo o que ele trouxe",
       "reload": "Ler os bundles de novo"
+    },
+    "agenda": {
+      "itemPrev": "Tarefa anterior",
+      "itemNext": "Próxima tarefa",
+      "pause": "Pausar a tarefa (ela para de disparar até ser retomada)",
+      "resume": "Retomar a tarefa",
+      "runNow": "Rodar a tarefa agora (fora da agenda)",
+      "reload": "Ler a agenda de novo"
     }
   },
   "bar": {
@@ -1927,6 +1937,86 @@
       "enabled": "Os plugins de {{id}} estão ligados em {{project}}.",
       "disabled": "Os plugins de {{id}} estão desligados em {{project}}.",
       "removed": "{{id}} removido."
+    }
+  },
+  "agenda": {
+    "loading": "Lendo a agenda...",
+    "loadFailed": "Não foi possível ler a agenda: {{message}}",
+    "empty": "Nenhuma tarefa agendada. Crie uma no terminal com `ot schedule add`.",
+    "sections": {
+      "tasks": "Tarefas agendadas",
+      "detail": "Detalhes",
+      "history": "Histórico"
+    },
+    "state": {
+      "active": "ativa",
+      "paused": "pausada",
+      "completed": "concluída"
+    },
+    "runState": {
+      "fired": "disparada",
+      "skipped": "pulada",
+      "deferred": "adiada",
+      "missed": "perdida",
+      "finished": "concluída",
+      "failed": "falhou"
+    },
+    "trigger": {
+      "once": "uma vez em {{at}}",
+      "cron": "cron {{expression}}",
+      "interval": "a cada {{every}} depois de cada execução",
+      "afterReset": "depois da renovação da cota de {{profile}}, esperar {{delay}}",
+      "afterResetWindow": "depois da renovação da janela {{window}} da cota de {{profile}}, esperar {{delay}}"
+    },
+    "next": {
+      "none": "sem próximo momento",
+      "paused": "não dispara"
+    },
+    "row": {
+      "next": "próxima {{when}}",
+      "last": "última {{state}} {{when}}",
+      "lastNone": "nunca rodou"
+    },
+    "detail": {
+      "target": "Workflow: {{target}}",
+      "scenario": "Cenário: {{scenario}}",
+      "trigger": "Gatilho: {{trigger}} ({{timezone}})",
+      "next": "Próximo momento: {{next}}",
+      "rules": "Sobreposição: {{overlap}}. Momentos perdidos: {{missed}}.",
+      "ruleDefault": "como na configuração",
+      "keys": "{{prev}}/{{next}} navegam, {{pause}} pausa, {{resume}} retoma, {{runNow}} roda agora, {{reload}} lê de novo"
+    },
+    "history": {
+      "empty": "Nenhum momento registrado ainda.",
+      "loading": "Lendo o histórico...",
+      "failed": "Não foi possível ler o histórico: {{message}}",
+      "reason": "({{reason}})",
+      "run": "execução {{id}}"
+    },
+    "prompt": {
+      "yes": "s",
+      "hint": "s confirma, qualquer outra tecla cancela"
+    },
+    "pause": {
+      "question": "Pausar {{target}}? Ela para de disparar até você retomar. s/n"
+    },
+    "run": {
+      "question": "Rodar {{target}} agora? Começa uma execução fora da agenda. s/n"
+    },
+    "working": {
+      "pause": "Pausando...",
+      "resume": "Retomando...",
+      "run": "Rodando..."
+    },
+    "result": {
+      "paused": "{{target}} pausada.",
+      "resumed": "{{target}} retomada.",
+      "ran": "{{target}} começou uma execução.",
+      "notStarted": "{{target}} não começou uma execução: veja o histórico.",
+      "alreadyPaused": "{{target}} já está pausada.",
+      "notPaused": "{{target}} não está pausada.",
+      "completed": "{{target}} está concluída: não há o que pausar ou retomar.",
+      "failed": "Falhou: {{message}}"
     }
   },
   "accountForm": {
