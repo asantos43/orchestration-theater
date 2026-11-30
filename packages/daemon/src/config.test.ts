@@ -687,10 +687,16 @@ describe('parseConfig, execution keys', () => {
     const config = parseConfig('');
     expect(config.pool).toEqual({
       sessions_per_process: 4,
-      max_sessions: 4,
+      max_sessions: 'unlimited',
       idle: 120_000,
       shared_cancel: 'escalate',
-      admission: { mode: 'slots', min_free_mb: 2048, recheck: 5000, unknown_ram: 'admit' },
+      admission: {
+        mode: 'ram',
+        min_free_mb: 2048,
+        recheck: 5000,
+        unknown_ram: 'admit',
+        fallback_max_sessions: 4,
+      },
       'claude-code': { session_mb: 320 },
       codex: { sessions_per_process: 6, session_mb: 150 },
       opencode: { sessions_per_process: 4, session_mb: 520, process_model: 'per_profile' },
@@ -1164,8 +1170,35 @@ describe('parseConfig, execution keys', () => {
 });
 
 describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
-  it('defaults to the behaviour from before P4 (mode slots)', () => {
-    expect(parseConfig('').pool.admission.mode).toBe('slots');
+  it('defaults to the RAM (mode ram; N378, owner, 2026-11-30)', () => {
+    expect(parseConfig('').pool.admission.mode).toBe('ram');
+  });
+
+  it('keeps a configuration from before N378 working: mode slots and a number of sessions', () => {
+    const { pool } = parseConfig('pool:\n  max_sessions: 4\n  admission:\n    mode: slots\n');
+    expect(pool.max_sessions).toBe(4);
+    expect(pool.admission.mode).toBe('slots');
+  });
+
+  it('takes unlimited or an integer from 1 in pool.max_sessions, and refuses the rest (N378)', () => {
+    expect(parseConfig('').pool.max_sessions).toBe('unlimited');
+    expect(parseConfig('pool:\n  max_sessions: unlimited\n').pool.max_sessions).toBe('unlimited');
+    expect(parseConfig('pool:\n  max_sessions: 1\n').pool.max_sessions).toBe(1);
+    expect(parseConfig('pool:\n  max_sessions: 12\n').pool.max_sessions).toBe(12);
+    for (const bad of ['0', '-1', '2.5', 'many', 'null']) {
+      expect(() => parseConfig(`pool:\n  max_sessions: ${bad}\n`)).toThrow(/max_sessions/);
+    }
+  });
+
+  it('has the safety net fallback_max_sessions, default 4, an integer from 1 (N378, [proposta])', () => {
+    expect(parseConfig('').pool.admission.fallback_max_sessions).toBe(4);
+    const set = 'pool:\n  admission:\n    fallback_max_sessions: 9\n';
+    expect(parseConfig(set).pool.admission.fallback_max_sessions).toBe(9);
+    for (const bad of ['0', '1.5', 'unlimited']) {
+      expect(() => parseConfig(`pool:\n  admission:\n    fallback_max_sessions: ${bad}\n`)).toThrow(
+        /fallback_max_sessions/,
+      );
+    }
   });
 
   it('takes the four modes of pool.admission.mode and rejects any other', () => {

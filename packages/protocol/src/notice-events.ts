@@ -137,6 +137,13 @@ const detail = z.string().min(1).max(512).nullable();
  *   `subject` is the system (`linux`, `windows` or `macos`) and `detail` the signal that told it
  *   (for example `no XDG_SESSION_ID and no session in loginctl`). The daemon goes on: it is the
  *   case the service without a login exists for; the notice is for hooks and plugins.
+ * - `admission_ram_unknown` (N378, 2026-11-30; [proposta]): the free RAM could not be read, `pool.max_sessions`
+ *   is `unlimited` and `pool.admission.unknown_ram` is `admit`, so the admission fell to the safety net
+ *   `pool.admission.fallback_max_sessions` (`subject`: `pool.admission.fallback_max_sessions`; `detail`:
+ *   the ceiling). Told once per episode: again only after the RAM was read and was lost again.
+ * - `admission_unbounded` (N378, 2026-11-30; [proposta]): at start-up, `pool.admission.mode` is `slots`
+ *   and `pool.max_sessions` is `unlimited`, so nothing limits the sessions but the safety net
+ *   `pool.admission.fallback_max_sessions` (`subject`: `pool.max_sessions`; `detail`: what to set).
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -189,6 +196,8 @@ export const DAEMON_NOTICE_KINDS = [
   'workflow_migration_failed',
   'builtin_workflow_not_replaced',
   'no_session',
+  'admission_ram_unknown',
+  'admission_unbounded',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 
