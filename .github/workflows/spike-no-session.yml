@@ -10,6 +10,8 @@ name: Spike no-session
 
 on:
   workflow_dispatch:
+  push: # TEMPORARY: removed before the PR (dispatch needs the file on main)
+    branches: [fase10b/p1-medicao]
 
 permissions:
   contents: read
