@@ -604,6 +604,19 @@ export class ApiClient {
     });
   }
 
+  /** `GET /v1/schedules/:scheduleId/runs`: the history of the moments of one schedule, the newest first. */
+  listScheduleRuns(
+    scheduleId: string,
+    query: RouteQuery<typeof API_ROUTES.listScheduleRuns> = {},
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listScheduleRuns>> {
+    return this.call(API_ROUTES.listScheduleRuns, {
+      params: { scheduleId },
+      query,
+      ...options,
+    });
+  }
+
   /** `GET /v1/workflow-bindings`. */
   listWorkflowBindings(
     query: RouteQuery<typeof API_ROUTES.listWorkflowBindings> = {},

@@ -12,6 +12,7 @@ import {
   UiRenderConfigSchema,
   UiRuntimeConfigSchema,
   UiNewProjectConfigSchema,
+  UiAgendaConfigSchema,
   UiQuotaConfigSchema,
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
@@ -272,6 +273,18 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiWorkflowsTabConfigSchema.safeParse({ validateDelayMs: 9000 }).success).toBe(false);
     expect(UiWorkflowsTabConfigSchema.safeParse({ indent: 0 }).success).toBe(false);
     expect(UiWorkflowsTabConfigSchema.safeParse({ wrap: true }).success).toBe(false);
+  });
+
+  it('has the default of ui.agenda, its modes and its limits (P12 of Phase 9b, [proposta])', () => {
+    expect(UiAgendaConfigSchema.parse({})).toEqual({ historyRows: 10, confirm: 'ask' });
+    expect(UiAgendaConfigSchema.parse({ historyRows: 100, confirm: 'direct' })).toEqual({
+      historyRows: 100,
+      confirm: 'direct',
+    });
+    expect(UiAgendaConfigSchema.safeParse({ historyRows: 0 }).success).toBe(false);
+    expect(UiAgendaConfigSchema.safeParse({ historyRows: 101 }).success).toBe(false);
+    expect(UiAgendaConfigSchema.safeParse({ confirm: 'never' }).success).toBe(false);
+    expect(UiAgendaConfigSchema.safeParse({ colour: 'red' }).success).toBe(false);
   });
 
   it('has the default of ui.quota and refuses an unknown mode (N330, [proposta])', () => {

@@ -10,7 +10,8 @@
     "setup": "Setup assistant",
     "plugins": "Plugins",
     "workflows": "Workflows",
-    "bundles": "Bundles"
+    "bundles": "Bundles",
+    "agenda": "Agenda"
   },
   "tabs": {
     "overview": "Overview",
@@ -21,7 +22,8 @@
     "settings": "Settings",
     "plugins": "Plugins",
     "workflows": "Workflows",
-    "bundles": "Bundles"
+    "bundles": "Bundles",
+    "agenda": "Agenda"
   },
   "actions": {
     "layout": {
@@ -214,6 +216,14 @@
       "turnOff": "Turn the whole bundle off (all projects)",
       "remove": "Remove the bundle and everything it brought",
       "reload": "Read the bundles again"
+    },
+    "agenda": {
+      "itemPrev": "Previous task",
+      "itemNext": "Next task",
+      "pause": "Pause the task (it stops firing until resumed)",
+      "resume": "Resume the task",
+      "runNow": "Run the task now (outside its schedule)",
+      "reload": "Read the schedule again"
     }
   },
   "bar": {
@@ -1927,6 +1937,86 @@
       "enabled": "The plugins of {{id}} are on in {{project}}.",
       "disabled": "The plugins of {{id}} are off in {{project}}.",
       "removed": "{{id}} removed."
+    }
+  },
+  "agenda": {
+    "loading": "Reading the schedule...",
+    "loadFailed": "Could not read the schedule: {{message}}",
+    "empty": "No scheduled task. Create one in the terminal with `ot schedule add`.",
+    "sections": {
+      "tasks": "Scheduled tasks",
+      "detail": "Details",
+      "history": "History"
+    },
+    "state": {
+      "active": "active",
+      "paused": "paused",
+      "completed": "completed"
+    },
+    "runState": {
+      "fired": "fired",
+      "skipped": "skipped",
+      "deferred": "deferred",
+      "missed": "missed",
+      "finished": "finished",
+      "failed": "failed"
+    },
+    "trigger": {
+      "once": "once at {{at}}",
+      "cron": "cron {{expression}}",
+      "interval": "every {{every}} after each run",
+      "afterReset": "after the quota reset of {{profile}}, wait {{delay}}",
+      "afterResetWindow": "after the {{window}} quota reset of {{profile}}, wait {{delay}}"
+    },
+    "next": {
+      "none": "no next moment",
+      "paused": "not firing"
+    },
+    "row": {
+      "next": "next {{when}}",
+      "last": "last {{state}} {{when}}",
+      "lastNone": "never ran"
+    },
+    "detail": {
+      "target": "Workflow: {{target}}",
+      "scenario": "Scenario: {{scenario}}",
+      "trigger": "Trigger: {{trigger}} ({{timezone}})",
+      "next": "Next moment: {{next}}",
+      "rules": "Overlap: {{overlap}}. Missed moments: {{missed}}.",
+      "ruleDefault": "as configured",
+      "keys": "{{prev}}/{{next}} walk, {{pause}} pause, {{resume}} resume, {{runNow}} run now, {{reload}} read again"
+    },
+    "history": {
+      "empty": "No moment recorded yet.",
+      "loading": "Reading the history...",
+      "failed": "Could not read the history: {{message}}",
+      "reason": "({{reason}})",
+      "run": "run {{id}}"
+    },
+    "prompt": {
+      "yes": "y",
+      "hint": "y confirms, any other key cancels"
+    },
+    "pause": {
+      "question": "Pause {{target}}? It stops firing until you resume it. y/n"
+    },
+    "run": {
+      "question": "Run {{target}} now? It starts a run outside its schedule. y/n"
+    },
+    "working": {
+      "pause": "Pausing...",
+      "resume": "Resuming...",
+      "run": "Running..."
+    },
+    "result": {
+      "paused": "{{target}} paused.",
+      "resumed": "{{target}} resumed.",
+      "ran": "{{target}} started a run.",
+      "notStarted": "{{target}} did not start a run: see the history.",
+      "alreadyPaused": "{{target}} is already paused.",
+      "notPaused": "{{target}} is not paused.",
+      "completed": "{{target}} is completed: there is nothing to pause or resume.",
+      "failed": "Failed: {{message}}"
     }
   },
   "accountForm": {

@@ -35,6 +35,30 @@ export function registerScheduleRoutes(handlers: ApiHandlers, deps: ReadRouteDep
   handlers.register('getSchedule', async ({ params }) => ({
     schedule: await managerOf(deps).get(params.scheduleId),
   }));
+
+  // The history of one schedule, the newest moment first: the key is negative so the one
+  // ascending order of `paginate` reads newest to oldest. [proposta] read-only, for the tab Agenda.
+  handlers.register('listScheduleRuns', async ({ params, query }) => {
+    await managerOf(deps).get(params.scheduleId);
+    const rows = await deps.store.scheduleRuns.list({
+      scheduleId: params.scheduleId,
+      ...(query.state === undefined ? {} : { states: [query.state] }),
+    });
+    const page = paginate(rows, (run) => [-run.scheduledFor, -run.seq], query);
+    return {
+      items: page.items.map((run) => ({
+        id: run.id,
+        scheduleId: run.scheduleId,
+        scheduledFor: run.scheduledFor,
+        firedAt: run.firedAt,
+        finishedAt: run.finishedAt,
+        state: run.state,
+        reason: run.reason,
+        workflowRunId: run.workflowRunId,
+      })),
+      nextCursor: page.nextCursor,
+    };
+  });
 }
 
 export function registerScheduleCommands(register: CommandRegistrar, deps: CommandRouteDeps): void {

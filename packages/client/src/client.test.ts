@@ -597,6 +597,7 @@ describe('schedules (Phase 9b, P10)', () => {
     await run(client.resumeSchedule('SCH1'));
     await run(client.runSchedule('SCH1'));
     await run(client.deleteSchedule('SCH1'));
+    await run(client.listScheduleRuns('SCH1', { state: 'failed', limit: 5 }));
     const sent = started.requests.map((request) => `${request.method} ${request.target}`);
     expect(sent).toEqual([
       'POST /v1/schedules',
@@ -607,6 +608,7 @@ describe('schedules (Phase 9b, P10)', () => {
       'POST /v1/schedules/SCH1/resume',
       'POST /v1/schedules/SCH1/run',
       'DELETE /v1/schedules/SCH1',
+      'GET /v1/schedules/SCH1/runs?state=failed&limit=5',
     ]);
     expect(JSON.parse(started.requests[0]?.body ?? '{}')).toMatchObject({
       target: 'review',

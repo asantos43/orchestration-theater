@@ -307,6 +307,20 @@ describe('parseConfig', () => {
     expect(() => parseConfig('ui:\n  workflowsTab:\n    other: 1\n')).toThrow();
   });
 
+  it('has the default of ui.agenda, takes its values and refuses bad ones (P12 of Phase 9b, [proposta])', () => {
+    expect(parseConfig('').ui.agenda).toEqual({ historyRows: 10, confirm: 'ask' });
+    expect(
+      parseConfig('ui:\n  agenda:\n    historyRows: 25\n    confirm: direct\n').ui.agenda,
+    ).toEqual({ historyRows: 25, confirm: 'direct' });
+    expect(() => parseConfig('ui:\n  agenda:\n    historyRows: 0\n')).toThrow(
+      /ui\.agenda\.historyRows/,
+    );
+    expect(() => parseConfig('ui:\n  agenda:\n    confirm: never\n')).toThrow(
+      /ui\.agenda\.confirm/,
+    );
+    expect(() => parseConfig('ui:\n  agenda:\n    other: 1\n')).toThrow();
+  });
+
   it('has the default of ui.quota, takes its other mode and refuses bad values (N330, [proposta])', () => {
     expect(parseConfig('').ui.quota).toEqual({ show: 'remaining' });
     expect(parseConfig('ui:\n  quota:\n    show: used\n').ui.quota.show).toBe('used');
