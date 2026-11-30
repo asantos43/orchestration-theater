@@ -2,7 +2,7 @@ name: Spike no-session
 
 # Phase 10b, P1 (part 3): can the repository daemon, with the fake-agent, run with no login on the
 # three systems? Ubuntu: linger and the user manager with no session. Windows: a TEST scheduled task
-# with the S4U logon (`schtasks /NP`) plus DPAPI. macOS: a TEST LaunchDaemon with `UserName` plus the
+# with the S4U logon (`Register-ScheduledTask`) plus DPAPI. macOS: a TEST LaunchDaemon with `UserName` plus the
 # Keychain. [proposta] Manual only (workflow_dispatch): it is a measurement, not a gate. It publishes
 # nothing (no release, no tag), uses test ids and test secrets only, and runs only on the disposable
 # runner. The result is the step summary and a JSON artifact kept for one day.
@@ -10,8 +10,6 @@ name: Spike no-session
 
 on:
   workflow_dispatch:
-  push: # TEMPORARY: removed before the PR (dispatch needs the file on main)
-    branches: [fase10b/p1-medicao]
 
 permissions:
   contents: read
