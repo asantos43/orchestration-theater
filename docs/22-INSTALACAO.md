@@ -4,7 +4,7 @@
 >
 > Marcas: **[V]** verificado no código deste repositório em 2026-11-24; **[S]** fonte oficial consultada em 2026-11-24 (o endereço vem ao lado, na [seção 9](#9-fontes-consultadas)); **[N]** não confirmado; **[proposta]** escolha minha, que é do dono decidir.
 >
-> **Estado de hoje:** nenhuma release foi publicada, a chave de atualização do dono ainda não existe (N246) e **o executável e o `.msi` não têm assinatura de código**. O `install.sh` e o `.msi` abaixo descrevem o que a Fase 10 constrói; até o primeiro release (R1) não há o que baixar.
+> **Estado de hoje:** nenhuma release foi publicada, a chave de atualização do dono ainda não existe (N246) e **o executável e o `.msi` não têm assinatura de código**. O `install.sh` e o `.msi` abaixo descrevem o que a Fase 10 constrói; até o dono publicar o primeiro release não há o que baixar (o portão do R1 foi removido pela N377, 2026-11-30).
 
 ## 1. O que é assinatura de código e o que este projeto faz
 
