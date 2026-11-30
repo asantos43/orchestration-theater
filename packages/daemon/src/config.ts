@@ -233,6 +233,15 @@ export const SERVICE_CONSOLE_MODES = ['hidden', 'visible'] as const;
 export const TUI_START_DAEMON_MODES = ['service', 'child', 'off'] as const;
 export type TuiStartDaemonMode = (typeof TUI_START_DAEMON_MODES)[number];
 
+/**
+ * How the wake-up trigger of the operating system is kept (`schedule.os_trigger`, Phase 9b, P9,
+ * N358): `next_due` one trigger, moved to the next moment of any schedule; `per_task` one trigger
+ * for each active schedule; `off` none (the daemon is the only one that fires, so a computer that
+ * sleeps or a daemon that is down misses the moment).
+ */
+export const SCHEDULE_OS_TRIGGER_MODES = ['next_due', 'per_task', 'off'] as const;
+export type ScheduleOsTriggerMode = (typeof SCHEDULE_OS_TRIGGER_MODES)[number];
+
 /** How long a number of time units lasts, for `30m`, `2h`... */
 const UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
@@ -4228,7 +4237,7 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
-     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361) and P7 are here; the
+     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361), P7 and P9 are here; the
      * scheduler (P6) adds its keys to this section.
      * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
      *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
@@ -4238,10 +4247,16 @@ export const DaemonConfigSchema = z
      *   the forced kill when the hold is given back.
      * - `unattended_decision` ([proposta], P7, architecture 5.15, N13 and N30): what a scheduled task
      *   does with a question nobody answers; see `unattended/config.ts`.
+     * - `os_trigger` ([proposta], P9, N358): `next_due` (default) keeps one trigger in the operating
+     *   system (a timer of `systemd --user`, a task of the Task Scheduler, a LaunchAgent) that runs
+     *   `ot run` at the next moment of any schedule, and writes it again when that moment changes;
+     *   `per_task` keeps one for each active schedule; `off` keeps none and removes the ones left.
+     *   A schedule may say its own mode in `rules.os_trigger`.
      */
     schedule: z
       .strictObject({
         unattended_decision: UnattendedDecisionConfigSchema,
+        os_trigger: z.enum(SCHEDULE_OS_TRIGGER_MODES).default('next_due'),
         keep_awake: z.enum(KEEP_AWAKE_MODES).default(DEFAULT_KEEP_AWAKE_MODE),
         keep_awake_startup_check: z
           .union([z.literal(0), DurationSchema])

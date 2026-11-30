@@ -59,6 +59,7 @@ import {
   type ServiceCommandDeps,
   type ServiceHost,
 } from './commands/service.js';
+import { runRunCommand } from './commands/run.js';
 import { spawnDetachedDaemon, type DaemonSpawn } from './service/ensure-daemon.js';
 import { isBundleAction, runBundleCommand } from './commands/bundle.js';
 import { isConfigAction, runConfigCommand } from './commands/config.js';
@@ -174,6 +175,7 @@ export const COMMANDS = [
   'trajectory',
   'analysis',
   'tui',
+  'run',
   'plugin',
   'service',
   'uninstall',
@@ -592,6 +594,25 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         return await runConfigCommand(context, { signal: deps.signal }, action, args, {
           json: values.json === true,
         });
+      }
+      case 'run': {
+        if (rest.length > 1) return usageError(t('usage.tooManyArguments', { command }));
+        // The trigger of the system rings with nobody there: `ot run` makes sure a daemon is up.
+        return await runRunCommand(
+          context,
+          {
+            env: deps.env,
+            service: deps.serviceHost?.manager,
+            self: resolveServiceCommand(deps.otLauncher),
+            spawnDaemon: deps.serviceHost?.spawnDaemon ?? noSpawn,
+            fetch: deps.serviceHost?.fetch,
+            sleep: deps.serviceHost?.sleep,
+            now: deps.serviceHost?.now,
+            alive: deps.serviceHost?.alive,
+          },
+          { task: rest[0] },
+          (await readConfig(dataDir))?.tui,
+        );
       }
       case 'tui': {
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));

@@ -42,6 +42,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     notes: true,
   },
   { name: 'daemon', group: 'start' },
+  { name: 'run', group: 'work' },
   {
     name: 'profile',
     group: 'accounts',
