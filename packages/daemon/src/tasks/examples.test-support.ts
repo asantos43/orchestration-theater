@@ -7,7 +7,14 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
-import type { Clock, EventEnvelope, JsonObject, SideEffectRecord, Store } from '@otheater/core';
+import {
+  Cancelled,
+  type Clock,
+  type EventEnvelope,
+  type JsonObject,
+  type SideEffectRecord,
+  type Store,
+} from '@otheater/core';
 import { FakeCodeHost, InMemoryStore } from '@otheater/core/testing';
 import type { ValidateOptions } from '@otheater/workflows';
 import { defaultLauncher } from '../compose.js';
@@ -28,6 +35,22 @@ import { TaskStore } from './store.js';
 /** The two example tasks of `examples/tasks/`. */
 export const EXAMPLE_NAMES = ['daily-headlines', 'daily-consolidation'] as const;
 export type ExampleName = (typeof EXAMPLE_NAMES)[number];
+
+/**
+ * The real time, as the timeouts of the engine expect it: an aborted sleep rejects with `Cancelled`,
+ * as `SystemClock` does (the `realClock` of the tools rig rejects with a plain error, which
+ * `withDeadline` does not take as a cancellation and leaves as an unhandled rejection).
+ */
+const exampleClock: Clock = {
+  now: () => realClock.now(),
+  sleep: async (ms, signal) => {
+    try {
+      await realClock.sleep(ms, signal);
+    } catch (error) {
+      throw new Cancelled('sleep cancelled', { cause: error });
+    }
+  },
+};
 
 const EXAMPLES_DIR = fileURLToPath(new URL('../../../../examples/tasks/', import.meta.url));
 
@@ -319,7 +342,7 @@ export async function exampleHarness(
   const runtime = makeRuntime(world, {
     tools,
     // The scripts are real processes: the engine waits on them in real time.
-    clock: realClock,
+    clock: exampleClock,
     settings: {
       ...DEFAULT_WORKFLOW_RUNTIME,
       // The scripts of the examples are `.mjs`: the interpreter of the tests is the node that runs them.
