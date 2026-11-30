@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ServiceElevator } from './elevate.js';
+import type { ElevatorPort } from './elevator-port.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -36,7 +36,7 @@ export type ServiceWindowsLogon = 's4u' | 'password';
  * Absent, a manager runs the step as it is (the tests, a runner that is the administrator).
  */
 export interface ServiceInstallContext {
-  readonly elevator?: ServiceElevator | undefined;
+  readonly elevator?: ElevatorPort | undefined;
 }
 
 /** What a manager writes into the definition it registers. */

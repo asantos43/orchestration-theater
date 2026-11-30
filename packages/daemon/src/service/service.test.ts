@@ -475,7 +475,7 @@ const PASSWORD_SPEC: ServiceSpec = { ...BOOT_SPEC, logon: 'password' };
 
 describe('the boot task of Windows (Phase 10b, P2b): the XML', () => {
   const between = (xml: string, tag: string): string =>
-    new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml)?.[1] ?? '';
+    new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`).exec(xml)?.[1] ?? '';
 
   it.each([
     ['logon', 's4u', 'InteractiveToken', 'LogonTrigger'],

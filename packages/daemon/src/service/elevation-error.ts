@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ElevationResult } from './elevate.js';
+import type { ElevatorResult } from './elevator-port.js';
 import { ServiceError } from './types.js';
 
 /** What an elevation that did not end with the step done is. */
-export type ElevationOutcome = Exclude<ElevationResult, { readonly kind: 'done' }>;
+export type ElevationOutcome = Exclude<ElevatorResult, { readonly kind: 'done' }>;
 
 /**
  * A step of the service that needed the administrator and did not finish (Phase 10b, P2b; docs/31):
