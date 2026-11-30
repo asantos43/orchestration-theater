@@ -76,7 +76,7 @@ Nenhuma outra. Os comandos de manter acordada (D6) e os agendadores do sistema s
 | P15 | Testes do aceite com o `FakeClock` | D | P6 a P14 | feito (#492) |
 | P15b | O agendador dispara uma tarefa pelo caminho do `run_task` | D | P6, P8 | feito (#493) |
 | P16 | Aceite da fase e fechamento, com o roteiro do Windows | D | P15 | feito (este PR) |
-| P17 | Os nomes da §5.15 em `schedule.unattended_decision.mode` (`recommended` vira `wait_then_recommended`, N365) | D | P16 | a fazer |
+| P17 | Os nomes da §5.15 em `schedule.unattended_decision.mode` (`recommended` vira `wait_then_recommended`, N365) | D | P16 | feito (este PR) |
 
 Na onda A, os cinco passos correm juntos (arquivos próprios). Na B, o P6 e o P9 dividem o store da agenda: o P9 só lê o próximo disparo pela interface do P1. Na C, o P12 espera as rotas do P10.
 
@@ -104,7 +104,7 @@ Todas **[proposta]**, salvo as que as decisões e o docs/10 já fixaram. O padr�
 | `schedule.missed.mode` | `run_once`, `skip`, `run_all` | P6 | [proposta] (`run_once` é a N13) |
 | `schedule.overlap` | `skip`, `queue`, `replace` (o `onBusy` do vínculo) | P6 | N13 |
 | `schedule.quota.max_delay` | 6 h (pelo preset) | P6 | N13 |
-| `schedule.unattended_decision.mode` | `recommended`, `pause_notify` | P7 | N30 |
+| `schedule.unattended_decision.mode` | `wait_then_recommended`, `pause_notify` | P7, P17 | N30, N365 |
 | `schedule.unattended_decision.wait_for` | 1 h (pelo preset) | P7 | N30 |
 | `schedule.unattended_decision.irreversible` | `safe_option`, `pause_notify` | P7 | [proposta] (`safe_option` é a N30) |
 | `schedule.budget.max_duration` e `schedule.budget.usd` | 1 h e US$ 5 (pelo preset) | P5 | N13 |
