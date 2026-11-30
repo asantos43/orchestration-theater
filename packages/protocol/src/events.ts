@@ -271,6 +271,15 @@ import {
   ScheduleOsTriggerSetPayloadSchema,
 } from './os-trigger-events.js';
 import {
+  ScheduleDeferredPayloadSchema,
+  ScheduleFiredPayloadSchema,
+  ScheduleMissedPayloadSchema,
+  ScheduleRunFailedPayloadSchema,
+  ScheduleRunFinishedPayloadSchema,
+  ScheduleRunStartedPayloadSchema,
+  ScheduleSkippedPayloadSchema,
+} from './schedule-events.js';
+import {
   BundleDocsDeniedPayloadSchema,
   BundleDocsLimitReachedPayloadSchema,
   BundleDocsReadPayloadSchema,
@@ -1571,6 +1580,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'schedule.os_trigger_failed',
     schemaVersion: 1,
     payload: ScheduleOsTriggerFailedPayloadSchema,
+  }),
+  // The scheduler: what came of each moment of a schedule (plan of Phase 9b, P6).
+  defineEventType({
+    type: 'schedule.fired',
+    schemaVersion: 1,
+    payload: ScheduleFiredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.skipped',
+    schemaVersion: 1,
+    payload: ScheduleSkippedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.deferred',
+    schemaVersion: 1,
+    payload: ScheduleDeferredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.missed',
+    schemaVersion: 1,
+    payload: ScheduleMissedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.run_started',
+    schemaVersion: 1,
+    payload: ScheduleRunStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.run_finished',
+    schemaVersion: 1,
+    payload: ScheduleRunFinishedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'schedule.run_failed',
+    schemaVersion: 1,
+    payload: ScheduleRunFailedPayloadSchema,
   }),
 ] as const;
 

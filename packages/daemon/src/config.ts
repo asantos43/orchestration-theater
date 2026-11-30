@@ -242,6 +242,20 @@ export type TuiStartDaemonMode = (typeof TUI_START_DAEMON_MODES)[number];
 export const SCHEDULE_OS_TRIGGER_MODES = ['next_due', 'per_task', 'off'] as const;
 export type ScheduleOsTriggerMode = (typeof SCHEDULE_OS_TRIGGER_MODES)[number];
 
+/**
+ * The presets of the scheduler (`schedule.preset`, Phase 9b, P6, N13): one row fills the window of the
+ * missed run, the quota deadline and the wait of the unattended decision at once; an individual key
+ * overrides only its own value. The table is in `scheduler/policy.ts`.
+ */
+export const SCHEDULE_PRESET_NAMES = ['balanced', 'conservative', 'relaxed'] as const;
+export type SchedulePresetName = (typeof SCHEDULE_PRESET_NAMES)[number];
+/** What a missed moment does (`schedule.missed.mode`): once, never, or every moment missed. */
+export const SCHEDULE_MISSED_MODES = ['run_once', 'skip', 'run_all'] as const;
+export type ScheduleMissedMode = (typeof SCHEDULE_MISSED_MODES)[number];
+/** What a moment does when the last run of the same schedule is still going (`schedule.overlap`). */
+export const SCHEDULE_OVERLAP_MODES = ['skip', 'queue', 'replace'] as const;
+export type ScheduleOverlapMode = (typeof SCHEDULE_OVERLAP_MODES)[number];
+
 /** How long a number of time units lasts, for `30m`, `2h`... */
 const UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
@@ -4237,8 +4251,23 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
-     * The schedule (Phase 9b, docs/30). Today the parts of P4 (D6/N361), P7 and P9 are here; the
-     * scheduler (P6) adds its keys to this section.
+     * The schedule (Phase 9b, docs/30). The keys of P4 (D6/N361), P6, P7 and P9 are here.
+     * - `preset` ([proposta], P6, N13; default `balanced`): `balanced` (missed window 12h, quota
+     *   deadline 6h), `conservative` (2h, 2h) or `relaxed` (24h, until the reset, no cap). It fills
+     *   `missed.window` and `quota.max_delay` when they are absent; see `scheduler/policy.ts`.
+     * - `missed` ([proposta], P6): what the daemon does with a moment it found already past (it was
+     *   off, or the computer slept). `window` (default from the preset): up to how late a moment still
+     *   runs; later than that it is skipped and recorded. `mode` (default `run_once`): `run_once` runs
+     *   the latest missed moment only, `skip` never runs a missed moment, `run_all` runs each one, one
+     *   after the other. `grace` (default `1m`): lateness below it is not a miss. `max_moments`
+     *   (default 100): the most moments one catch-up counts.
+     * - `overlap` ([proposta], P6; default `skip`): when the last run of the schedule is still going,
+     *   `skip` records the moment and runs nothing, `queue` runs it when the last one ends, `replace`
+     *   cancels the last one and runs the new one.
+     * - `quota.max_delay` ([proposta], P6; default from the preset, or `unlimited`): how long a run
+     *   waits for the quota to come back; after it the moment is skipped and the owner is notified.
+     * - `check_every` ([proposta], P6; default `10s`): the longest the loop sleeps; it also reads the
+     *   runs that ended, the quota and the deferred moments.
      * - `keep_awake` (default `while_running`): see {@link KEEP_AWAKE_MODES}; the machine is held
      *   awake only while a scheduled workflow runs, and `off` never asks the system for it.
      * - `keep_awake_startup_check` ([proposta], default `500ms`; `0` does not wait): how long the
@@ -4255,6 +4284,26 @@ export const DaemonConfigSchema = z
      */
     schedule: z
       .strictObject({
+        preset: z.enum(SCHEDULE_PRESET_NAMES).default('balanced'),
+        missed: z
+          .strictObject({
+            window: DurationSchema.optional(),
+            mode: z.enum(SCHEDULE_MISSED_MODES).default('run_once'),
+            grace: DurationSchema.prefault('1m'),
+            max_moments: z.number().int().min(1).max(1000).default(100),
+          })
+          .prefault({}),
+        overlap: z.enum(SCHEDULE_OVERLAP_MODES).default('skip'),
+        quota: z
+          .strictObject({
+            max_delay: z
+              .union([z.literal('unlimited').transform(() => null), DurationSchema])
+              .optional(),
+          })
+          .prefault({}),
+        check_every: DurationSchema.refine((value) => value >= 1000 && value <= 3_600_000, {
+          message: 'schedule.check_every must be between 1s and 1h',
+        }).prefault('10s'),
         unattended_decision: UnattendedDecisionConfigSchema,
         os_trigger: z.enum(SCHEDULE_OS_TRIGGER_MODES).default('next_due'),
         keep_awake: z.enum(KEEP_AWAKE_MODES).default(DEFAULT_KEEP_AWAKE_MODE),
