@@ -4,12 +4,13 @@ import { userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { ElevationPurpose } from '@otheater/protocol';
 import type { CommandRunner, CommandResult } from './command-runner.js';
-import { ServiceElevationError, shellQuote, type ServiceElevator } from './elevate.js';
+import { ServiceElevationError } from './elevation-error.js';
+import { shellQuote, type ElevatorPort } from './elevator-port.js';
 import { readOrUndefined } from './launchd.js';
 import {
   ServiceError,
   type InstallResult,
-  type ServiceCallOptions,
+  type ServiceInstallContext,
   type ServiceInstallNote,
   type ServiceManager,
   type ServiceSpec,
@@ -119,7 +120,7 @@ interface ElevatedStep {
  *   so the user manager (and the unit) start at boot. The install notes in a file beside the
  *   unit whether it was the install that turned `linger` on; the uninstall turns it off only then.
  * - `system` (`service.linux_scope: system`): a unit in `/etc/systemd/system` with `User=`, written
- *   and enabled through the {@link ServiceElevator} in one request.
+ *   and enabled through the {@link ElevatorPort} in one request.
  * `status` and `uninstall` know both. Whatever needs the administrator is first tried as the user
  * (polkit often allows `enable-linger`) and then asked through the elevator of the call.
  */
@@ -141,14 +142,14 @@ export class SystemdServiceManager implements ServiceManager {
     this.#unit = `${deps.id}.service`;
   }
 
-  async install(spec: ServiceSpec, options: ServiceCallOptions = {}): Promise<InstallResult> {
+  async install(spec: ServiceSpec, context: ServiceInstallContext = {}): Promise<InstallResult> {
     if (spec.autostart === 'boot' && spec.scope === 'system') {
-      return this.#installSystem(spec, options);
+      return this.#installSystem(spec, context);
     }
     const notes: ServiceInstallNote[] = [];
     // Linger first: when it needs the administrator and the person only gets the command printed,
     // nothing else was written yet.
-    if (spec.autostart === 'boot') await this.#ensureLinger(options, notes);
+    if (spec.autostart === 'boot') await this.#ensureLinger(context, notes);
     const unit = renderSystemdUnit(spec);
     // The same unit is left as it is (no daemon-reload); a different one (an older command) is rewritten.
     const unchanged = (await readOrUndefined(this.#file)) === unit;
@@ -166,8 +167,8 @@ export class SystemdServiceManager implements ServiceManager {
     return { location: this.#file, notes };
   }
 
-  async uninstall(options: ServiceCallOptions = {}): Promise<void> {
-    if (await this.#exists(this.#systemFile)) await this.#uninstallSystem(options);
+  async uninstall(context: ServiceInstallContext = {}): Promise<void> {
+    if (await this.#exists(this.#systemFile)) await this.#uninstallSystem(context);
     if (await this.#exists(this.#file)) {
       await this.#ctl(['stop', this.#unit]);
       await this.#ctl(['disable', this.#unit]);
@@ -175,7 +176,7 @@ export class SystemdServiceManager implements ServiceManager {
       await this.#ctl(['daemon-reload']);
     }
     // After the unit: a failure here keeps the mark, so the next uninstall tries again.
-    await this.#dropLinger(options);
+    await this.#dropLinger(context);
   }
 
   async status(): Promise<ServiceStatus> {
@@ -207,18 +208,18 @@ export class SystemdServiceManager implements ServiceManager {
     };
   }
 
-  async start(options: ServiceCallOptions = {}): Promise<void> {
+  async start(context: ServiceInstallContext = {}): Promise<void> {
     if (await this.#exists(this.#systemFile)) {
-      await this.#systemctlOfSystem('start', 'service_start', options);
+      await this.#systemctlOfSystem('start', 'service_start', context);
       return;
     }
     await this.#needInstalled();
     this.#must(await this.#ctl(['start', this.#unit]), `systemctl start ${this.#unit}`);
   }
 
-  async stop(options: ServiceCallOptions = {}): Promise<void> {
+  async stop(context: ServiceInstallContext = {}): Promise<void> {
     if (await this.#exists(this.#systemFile)) {
-      await this.#systemctlOfSystem('stop', 'service_stop', options);
+      await this.#systemctlOfSystem('stop', 'service_stop', context);
       return;
     }
     await this.#needInstalled();
@@ -251,7 +252,7 @@ export class SystemdServiceManager implements ServiceManager {
    * Turns `linger` on for the user, as the user first and through the elevator when the system
    * says no. It marks the folder of the unit only when this call was the one that turned it on.
    */
-  async #ensureLinger(options: ServiceCallOptions, notes: ServiceInstallNote[]): Promise<void> {
+  async #ensureLinger(context: ServiceInstallContext, notes: ServiceInstallNote[]): Promise<void> {
     if ((await this.#lingerOn()) === true) return; // Already on: the mark (if any) is not touched.
     const user = this.#user();
     const direct = await this.#deps.run('loginctl', ['enable-linger', user]);
@@ -259,7 +260,7 @@ export class SystemdServiceManager implements ServiceManager {
       if (direct.spawnFailed === true) {
         throw new ServiceError('unavailable', 'loginctl is not available', direct.stderr.trim());
       }
-      await this.#elevate(options.elevator, {
+      await this.#elevate(context.elevator, {
         command: 'loginctl',
         args: ['enable-linger', user],
         purpose: 'linger',
@@ -281,12 +282,12 @@ export class SystemdServiceManager implements ServiceManager {
   }
 
   /** Turns `linger` off, but only when the install turned it on (the mark is there). */
-  async #dropLinger(options: ServiceCallOptions): Promise<void> {
+  async #dropLinger(context: ServiceInstallContext): Promise<void> {
     if (!(await this.#exists(this.#lingerMark))) return;
     const user = this.#user();
     const direct = await this.#deps.run('loginctl', ['disable-linger', user]);
     if (direct.code !== 0) {
-      await this.#elevate(options.elevator, {
+      await this.#elevate(context.elevator, {
         command: 'loginctl',
         args: ['disable-linger', user],
         purpose: 'linger',
@@ -310,7 +311,7 @@ export class SystemdServiceManager implements ServiceManager {
     return group === '' ? { user } : { user, group };
   }
 
-  async #installSystem(spec: ServiceSpec, options: ServiceCallOptions): Promise<InstallResult> {
+  async #installSystem(spec: ServiceSpec, context: ServiceInstallContext): Promise<InstallResult> {
     const unit = renderSystemdUnit(spec, await this.#account());
     const unchanged = (await readOrUndefined(this.#systemFile)) === unit;
     // The unit of the user (an older `logon` install) would start a second daemon on the same data
@@ -334,7 +335,7 @@ export class SystemdServiceManager implements ServiceManager {
       `systemctl enable --now ${shellQuote(this.#unit)}`,
     ].join(' && ');
     try {
-      await this.#elevate(options.elevator, {
+      await this.#elevate(context.elevator, {
         command: 'sh',
         args: ['-c', script],
         purpose: 'service_install',
@@ -342,7 +343,7 @@ export class SystemdServiceManager implements ServiceManager {
       });
     } catch (error) {
       // A printed command still reads the staged file; every other end removes it.
-      const printed = error instanceof ServiceElevationError && error.result.kind === 'printed';
+      const printed = error instanceof ServiceElevationError && error.outcome.kind === 'printed';
       if (!printed) await rm(staged, { force: true });
       throw error;
     }
@@ -350,13 +351,13 @@ export class SystemdServiceManager implements ServiceManager {
     return { location: this.#systemFile, notes: ['needs_administrator'] };
   }
 
-  async #uninstallSystem(options: ServiceCallOptions): Promise<void> {
+  async #uninstallSystem(context: ServiceInstallContext): Promise<void> {
     const script = [
       `systemctl disable --now ${shellQuote(this.#unit)}`,
       `rm -f ${shellQuote(this.#systemFile)}`,
       'systemctl daemon-reload',
     ].join('; ');
-    await this.#elevate(options.elevator, {
+    await this.#elevate(context.elevator, {
       command: 'sh',
       args: ['-c', script],
       purpose: 'service_uninstall',
@@ -368,11 +369,11 @@ export class SystemdServiceManager implements ServiceManager {
   async #systemctlOfSystem(
     verb: 'start' | 'stop',
     purpose: ElevationPurpose,
-    options: ServiceCallOptions,
+    context: ServiceInstallContext,
   ): Promise<void> {
     const direct = await this.#ctl([verb, this.#unit], false);
     if (direct.code === 0) return;
-    await this.#elevate(options.elevator, {
+    await this.#elevate(context.elevator, {
       command: 'systemctl',
       args: [verb, this.#unit],
       purpose,
@@ -389,7 +390,7 @@ export class SystemdServiceManager implements ServiceManager {
    * only printed or that failed is thrown as {@link ServiceElevationError}, which the command turns
    * into its message and exit code.
    */
-  async #elevate(elevator: ServiceElevator | undefined, step: ElevatedStep): Promise<void> {
+  async #elevate(elevator: ElevatorPort | undefined, step: ElevatedStep): Promise<void> {
     if (elevator === undefined) throw step.noElevator;
     const result = await elevator.request({
       command: step.command,

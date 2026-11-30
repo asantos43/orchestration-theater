@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type {
-  ElevationFailureReason,
-  ElevationMethod,
-  ElevationPlatform,
-  ElevationPurpose,
-} from '@otheater/protocol';
+import type { ElevatorPort } from './elevator-port.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -35,6 +30,18 @@ export type ServiceScope = 'user' | 'system';
 /** How the boot task of Windows logs the user on (`service.windows_logon`, N369). */
 export type ServiceWindowsLogon = 's4u' | 'password';
 
+/**
+ * What the command gives a manager with a call (Phase 10b, P2a and P2b): `install` and `uninstall`,
+ * and `start` and `stop` (a unit of the system needs the administrator to be started). `elevator`
+ * asks the system for the administrator (`service.elevate`); a manager that never needs it ignores
+ * the context. Absent, a manager runs the step as it is (the tests, a runner that is the
+ * administrator), or, where the step cannot run without it, fails with {@link ServiceError}
+ * `command_failed`.
+ */
+export interface ServiceInstallContext {
+  readonly elevator?: ElevatorPort | undefined;
+}
+
 /** What a manager writes into the definition it registers. */
 export interface ServiceSpec {
   /** `com.otheater.daemon` on macOS, `otheater-daemon` elsewhere (see `serviceIdOf`). */
@@ -47,8 +54,8 @@ export interface ServiceSpec {
   readonly restart: 'on_failure' | 'always' | 'never';
   /**
    * `service.autostart`: `manual` registers the service without a trigger; `boot` (Phase 10b)
-   * starts it with the machine. [proposta] Linux reads it since P2a (`user_linger` and `system`);
-   * `ot service install` still refuses it on Windows and macOS until P2b and P2c bring it.
+   * starts it with the machine. [proposta] Linux (P2a: `user_linger` and `system`) and the Windows
+   * task (P2b) read `boot`; `ot service install` still refuses it on macOS until P2c brings it.
    */
   readonly autostart: 'logon' | 'boot' | 'manual';
   /**
@@ -135,63 +142,18 @@ export const SERVICE_EXIT = {
   elevation_failed: 12,
 } as const;
 
-// --- the elevator (its implementation is in elevate.ts; the types are here so the port does not import it) ---
-
-/** What must run as the administrator. */
-export interface ElevationRequest {
-  readonly command: string;
-  readonly args: readonly string[];
-  readonly purpose: ElevationPurpose;
-}
-
-export type ElevationResult =
-  /** The command ran as the administrator and ended with 0. */
-  | { readonly kind: 'done'; readonly method: ElevationMethod }
-  /** `print` mode: nothing ran; `line` is what the person runs (as the administrator). */
-  | {
-      readonly kind: 'printed';
-      readonly line: string;
-      readonly exitCode: number;
-    }
-  | {
-      readonly kind: 'failed';
-      readonly reason: ElevationFailureReason;
-      readonly method: ElevationMethod;
-      readonly detail: string | undefined;
-      readonly exitCode: number;
-    };
-
-/** The elevator of the service, as the adapters see it (see `createServiceElevator`). */
-export interface ServiceElevator {
-  /** The system the elevator speaks for, or `undefined` on a system with no way to ask. */
-  readonly platform: ElevationPlatform | undefined;
-  /** How `request` would ask on this system (`print` in print mode). */
-  readonly method: ElevationMethod | undefined;
-  request(request: ElevationRequest): Promise<ElevationResult>;
-}
-
-/**
- * What a call of the port may be given (Phase 10b, P2a). [proposta] The elevator is built by the
- * command from `service.elevate`, which the manager does not read: it arrives with each call and
- * only the steps that need the administrator (`linger`, a unit of the system) use it. Without it
- * such a step fails with {@link ServiceError} `command_failed`.
- */
-export interface ServiceCallOptions {
-  readonly elevator?: ServiceElevator | undefined;
-}
-
 /** The port. Every method is idempotent: installing twice rewrites, uninstalling twice is a no-op. */
 export interface ServiceManager {
   readonly kind: ServiceKind;
   /** The id the service is registered with (see `serviceIdOf`). */
   readonly id: string;
   /** Writes the definition and registers it (with the logon trigger when `autostart: logon`). Does not start the daemon. */
-  install(spec: ServiceSpec, options?: ServiceCallOptions): Promise<InstallResult>;
+  install(spec: ServiceSpec, context?: ServiceInstallContext): Promise<InstallResult>;
   /** Stops the service and removes the definition. Never touches the data of the daemon. */
-  uninstall(options?: ServiceCallOptions): Promise<void>;
+  uninstall(context?: ServiceInstallContext): Promise<void>;
   status(): Promise<ServiceStatus>;
   /** Starts the daemon now through the service. Rejects with {@link ServiceError} `not_installed` if there is none. */
-  start(options?: ServiceCallOptions): Promise<void>;
+  start(context?: ServiceInstallContext): Promise<void>;
   /** Stops the daemon through the service (the manager sends the signal of a clean stop where it can). */
-  stop(options?: ServiceCallOptions): Promise<void>;
+  stop(context?: ServiceInstallContext): Promise<void>;
 }

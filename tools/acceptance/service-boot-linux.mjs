@@ -76,7 +76,7 @@ try {
 } catch (error) {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   console.error(`${action} failed: ${text}`);
-  if (error?.result !== undefined) console.error(JSON.stringify(error.result));
+  if (error?.outcome !== undefined) console.error(JSON.stringify(error.outcome));
   if (error?.detail !== undefined) console.error(error.detail);
   process.exit(1);
 }

@@ -8,14 +8,16 @@ import type { SituationSink } from '../situations.js';
 import { situationText } from '../situations.js';
 import type { CommandRunner } from './command-runner.js';
 import {
-  SERVICE_EXIT,
+  shellQuote,
   type ElevationRequest,
   type ElevationResult,
   type ServiceElevator,
-} from './types.js';
-
-export type { ElevationRequest, ElevationResult, ServiceElevator } from './types.js';
+} from './elevator-port.js';
+import { SERVICE_EXIT } from './types.js';
 import { quoteWindowsArg } from './windows-task.js';
+
+export { shellQuote } from './elevator-port.js';
+export type { ElevationRequest, ElevationResult, ServiceElevator } from './elevator-port.js';
 
 /**
  * The elevator of the service (Phase 10b, P2; docs/31, N369 to N375; architecture 5.21). Some steps
@@ -34,21 +36,6 @@ import { quoteWindowsArg } from './windows-task.js';
 
 /** `service.elevate`: `run` asks the system for the administrator; `print` only prints the command. */
 export type ElevateMode = 'run' | 'print';
-
-/**
- * What a backend throws when a step that needs the administrator did not get it (Phase 10b, P2a):
- * `printed` (`service.elevate: print`, the command is in `result.line`) or `failed`. The command of
- * `ot service` turns it into the message and the exit code of the result.
- */
-export class ServiceElevationError extends Error {
-  override name = 'ServiceElevationError';
-  readonly result: Extract<ElevationResult, { kind: 'printed' | 'failed' }>;
-
-  constructor(result: Extract<ElevationResult, { kind: 'printed' | 'failed' }>) {
-    super(result.kind === 'printed' ? 'the command was printed, not run' : 'the elevation failed');
-    this.result = result;
-  }
-}
 
 export interface ServiceElevatorInput {
   readonly platform: NodeJS.Platform;
@@ -78,14 +65,6 @@ function runMethodOf(platform: ElevationPlatform, hasTerminal: boolean): Elevati
     case 'macos':
       return hasTerminal ? 'sudo' : 'osascript';
   }
-}
-
-const SAFE_SHELL_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
-
-/** One word for a POSIX shell: as is when it is safe, else in single quotes. */
-export function shellQuote(word: string): string {
-  if (SAFE_SHELL_WORD.test(word)) return word;
-  return `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
 function shellLine(request: ElevationRequest): string {
