@@ -468,8 +468,11 @@
     "daemonRunning": "The daemon is running on this data directory. Stop it before changing profiles (the live control of a running daemon is not built yet).",
     "keyEnvEmpty": "The environment variable {{name}} is empty or not set; no key to store.",
     "keyStdinEmpty": "The standard input has no key on its first line.",
-    "needsNotice": "Another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not check whether the terms of the provider allow more than one subscription account: read them before going on. Nothing was made. To register this profile anyway, run the command again with --accept-notice.",
+    "needsNotice": "Another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not say what the terms of the provider allow, and each person answers for their own use: read them before going on.{{terms}} Nothing was made, because profiles.same_provider_notice is require. To register this profile, run the command again with --accept-notice.",
     "noticeAccepted": "Notice accepted and recorded: another subscription account of {{provider}} exists ({{existing}}).",
+    "noticeShown": "Notice: another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not say what the terms of the provider allow, and each person answers for their own use: read them.{{terms}}",
+    "noticeTerms": " Terms of the provider: {{url}}",
+    "noticeTermsUnknown": " Read the terms of the provider.",
     "added": "Profile {{id}} registered ({{kind}}, provider {{provider}}).",
     "addedKey": "The key is in the vault ({{backend}}); it is given only to the processes of this profile.",
     "addedLogin": "Login: {{state}}. If it is not logged in, log in with the client itself, using this profile's folder.",
@@ -930,7 +933,7 @@
             "summary": "add --kind api: read the key from the first line of the standard input"
           },
           "accept-notice": {
-            "summary": "add: go on after the notice about a second subscription account of the same provider"
+            "summary": "add: accept the notice about a second subscription account of the same provider (only profiles.same_provider_notice: require asks for it; otherwise the notice only informs)"
           },
           "login": {
             "summary": "add: log in to the new subscription account right away (like profiles.add.login: auto; needs a terminal)"

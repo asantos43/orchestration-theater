@@ -95,6 +95,7 @@ describe('daemon event registry', () => {
       'idea.queue_held',
       'profile.added',
       'profile.notice_accepted',
+      'profile.notice_shown',
       'profile.draining',
       'profile.drained',
       'profile.removed',

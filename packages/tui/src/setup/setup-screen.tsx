@@ -33,6 +33,8 @@ import {
   accountFormKey,
   accountFormLines,
   accountFormStart,
+  addedNoticeText,
+  noticeTermsText,
   unknownClientText,
   type AccountForm,
 } from './account-form.js';
@@ -171,6 +173,7 @@ type Mode =
       readonly body: AddProfileBody;
       readonly provider: string;
       readonly existing: readonly string[];
+      readonly termsUrl: string | null | undefined;
     };
 
 interface State {
@@ -769,14 +772,25 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
             body,
             provider: result.notice.provider,
             existing: result.notice.existing,
+            termsUrl: result.notice.termsUrl,
           },
         });
         return;
       }
       const profileId = result.profile.id;
       update({ added: [...ref.current.added, profileId] });
+      // N377: the notice of a second subscription only informs; it goes at the end of the message
+      // and the step goes on (only `require` stops at the question above).
+      const notice = addedNoticeText(t, result.notice);
+      const withNotice = (shown: NonNullable<State['message']>): NonNullable<State['message']> =>
+        notice === undefined
+          ? shown
+          : { text: `${shown.text} ${notice}`, tone: shown.tone === 'ok' ? 'warn' : shown.tone };
       if (body.kind === 'api') {
-        message = { text: t('setup.accounts.result.added', { profile: profileId }), tone: 'ok' };
+        message = withNotice({
+          text: t('setup.accounts.result.added', { profile: profileId }),
+          tone: 'ok',
+        });
       } else {
         const loggedIn =
           result.login === 'logged_in'
@@ -785,7 +799,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
                 tone: 'ok' as const,
               }
             : await loginOf(profileId);
-        await afterLogin(profileId, loggedIn);
+        await afterLogin(profileId, withNotice(loggedIn));
         return;
       }
     } catch (error) {
@@ -1436,6 +1450,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       text: t('setup.prompt.confirmNotice', {
         provider: mode.provider,
         existing: mode.existing.join(', '),
+        terms: noticeTermsText(t, mode.termsUrl, false),
       }),
       color: TOKEN.warn,
     });

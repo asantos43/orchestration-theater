@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { existsSync } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
@@ -86,7 +86,7 @@ async function withRig(body: (rig: Rig) => Promise<void>): Promise<void> {
 }
 
 describe('ot profile add, list, drain and remove', () => {
-  it('registers three profiles: the notice shows once, never for the API key, and the key stays in the vault', async () => {
+  it('registers three profiles: the notice only informs, once, never for the API key, and the key stays in the vault', async () => {
     await withRig(async (rig) => {
       const first = await rig.json(['profile', 'add', 'claude-code', 'one']);
       expect(first.code).toBe(0);
@@ -98,23 +98,29 @@ describe('ot profile add, list, drain and remove', () => {
         notice: null,
       });
 
-      // The second subscription of the same provider: nothing is made without the acceptance.
-      const refused = await rig.json(['profile', 'add', 'claude-code', 'two']);
-      expect(refused.code).toBe(1);
-      expect(refused.value).toMatchObject({
-        status: 'needs_notice',
-        notice: { provider: 'anthropic', existing: ['claude-code/one'], mode: 'once' },
-      });
-      const text = await rig.run(['profile', 'add', 'claude-code', 'two']);
-      expect(text.code).toBe(1);
-      expect(text.out.join('\n')).toMatch(/does not check whether the terms/);
-      expect(text.out.join('\n')).toMatch(/--accept-notice/);
-      const profilesDir = dataPaths(rig.dir).profiles;
-      expect(existsSync(join(profilesDir, 'claude-code', 'two'))).toBe(false);
-
-      const second = await rig.json(['profile', 'add', 'claude-code', 'two', '--accept-notice']);
+      // N377: the second subscription of the same provider is made with no acceptance; the notice
+      // goes in the answer, with the link to the terms.
+      const second = await rig.json(['profile', 'add', 'claude-code', 'two']);
       expect(second.code).toBe(0);
-      expect(second.value).toMatchObject({ notice: { provider: 'anthropic' } });
+      expect(second.value).toMatchObject({
+        status: 'added',
+        notice: {
+          provider: 'anthropic',
+          existing: ['claude-code/one'],
+          mode: 'once',
+          termsUrl: 'https://www.anthropic.com/legal/consumer-terms',
+        },
+      });
+      const profilesDir = dataPaths(rig.dir).profiles;
+      expect(existsSync(join(profilesDir, 'claude-code', 'two'))).toBe(true);
+
+      // In text it is one line on the standard error, and the result is not stopped by it.
+      const text = await rig.run(['profile', 'add', 'claude-code', 'three']);
+      expect(text.code).toBe(0);
+      expect(text.out.join('\n')).toContain('Profile claude-code/three registered');
+      expect(text.out.join('\n')).not.toMatch(/--accept-notice/);
+      // The notice was shown on `two`, so `three` does not get it again (`once`).
+      expect(text.err.join('\n')).not.toMatch(/another subscription account/);
 
       // The API profile never asks for the notice, and the key reaches only the vault.
       const api = await rig.json([
@@ -141,6 +147,7 @@ describe('ot profile add, list, drain and remove', () => {
       expect((listed.value as { profile: { id: string } }[]).map((s) => s.profile.id)).toEqual([
         'claude-code/metered',
         'claude-code/one',
+        'claude-code/three',
         'claude-code/two',
       ]);
       const plain = await rig.run(['profile', 'list']);
@@ -148,6 +155,49 @@ describe('ot profile add, list, drain and remove', () => {
         'claude-code/metered [active] api anthropic key=vault',
       );
       expect(plain.out.join('\n')).not.toContain(KEY);
+    });
+  });
+
+  it('prints the notice of a second subscription as a warning line with the link to the terms (N377)', async () => {
+    await withRig(async (rig) => {
+      await rig.run(['profile', 'add', 'claude-code', 'one']);
+      const second = await rig.run(['profile', 'add', 'claude-code', 'two']);
+      expect(second.code).toBe(0);
+      expect(second.out.join('\n')).toContain('Profile claude-code/two registered');
+      const warning = second.err.join('\n');
+      expect(warning).toContain('another subscription account of anthropic');
+      expect(warning).toContain('claude-code/one');
+      expect(warning).toContain(
+        'Terms of the provider: https://www.anthropic.com/legal/consumer-terms',
+      );
+    });
+  });
+
+  it('profiles.same_provider_notice: require keeps needs_notice and --accept-notice (N377)', async () => {
+    await withRig(async (rig) => {
+      await writeFile(
+        dataPaths(rig.dir).config,
+        'profiles:\n  same_provider_notice: require\n',
+        'utf8',
+      );
+      await rig.run(['profile', 'add', 'claude-code', 'one']);
+
+      // Nothing is made without the acceptance.
+      const refused = await rig.json(['profile', 'add', 'claude-code', 'two']);
+      expect(refused.code).toBe(1);
+      expect(refused.value).toMatchObject({
+        status: 'needs_notice',
+        notice: { provider: 'anthropic', existing: ['claude-code/one'], mode: 'require' },
+      });
+      const text = await rig.run(['profile', 'add', 'claude-code', 'two']);
+      expect(text.code).toBe(1);
+      expect(text.out.join('\n')).toMatch(/does not say what the terms/);
+      expect(text.out.join('\n')).toMatch(/--accept-notice/);
+      expect(existsSync(join(dataPaths(rig.dir).profiles, 'claude-code', 'two'))).toBe(false);
+
+      const accepted = await rig.run(['profile', 'add', 'claude-code', 'two', '--accept-notice']);
+      expect(accepted.code).toBe(0);
+      expect(accepted.out.join('\n')).toContain('Notice accepted and recorded');
     });
   });
 

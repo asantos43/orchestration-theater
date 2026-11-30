@@ -85,8 +85,10 @@ const ProfileParamsSchema = z.strictObject({
  * stays at the terminal). [proposta] An `api` profile brings its `apiKey`, which goes straight to
  * the vault: no response, event or log carries it, and a repeat under the same `Idempotency-Key` is
  * recognized by a keyed digest of the body, never by the body. A second subscription of one
- * provider answers `status: needs_notice` (HTTP 200) with the notice; the client shows it and sends
- * the same body again with `acceptNotice: true`.
+ * provider answers `status: added` with the notice that was shown (N377, 2026-11-30: the notice only
+ * informs, `profiles.same_provider_notice` `once` or `always`); only with `require` does it answer
+ * `status: needs_notice` (HTTP 200) first, and the client shows the notice and sends the same body
+ * again with `acceptNotice: true`.
  */
 export const AddProfileBodySchema = z.strictObject({
   client: z.string().min(1).max(64),
@@ -102,7 +104,13 @@ export type AddProfileBody = z.input<typeof AddProfileBodySchema>;
 export const ProfileNoticeSchema = z.strictObject({
   provider: z.string().min(1),
   existing: z.array(z.string().min(1)),
-  mode: z.enum(['once', 'always']),
+  /** `profiles.same_provider_notice` at the time; `require` is the one that asks for the acceptance. */
+  mode: z.enum(['once', 'always', 'require']),
+  /**
+   * N377 (2026-11-30, [proposta]): the link to the terms of the provider (`profiles.terms_url`), for
+   * the screen to show; absent or `null` when none is known. OTheater does not say what they allow.
+   */
+  termsUrl: z.string().min(1).nullable().optional(),
 });
 export type ProfileNotice = z.infer<typeof ProfileNoticeSchema>;
 

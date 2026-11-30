@@ -331,6 +331,42 @@ describe('profiles', () => {
     expect(JSON.stringify(lines)).not.toContain(API_KEY);
   });
 
+  it('adds the second subscription of a provider with the notice and its terms link (N377)', async () => {
+    const first = await send('POST', '/v1/profiles', {
+      client: 'claude-code',
+      name: 'one',
+      kind: 'token_plan',
+      provider: 'anthropic',
+    });
+    expect(first.status, first.text).toBe(200);
+    expect(first.json<{ status: string; notice: unknown }>()).toMatchObject({
+      status: 'added',
+      notice: null,
+    });
+
+    const second = await send('POST', '/v1/profiles', {
+      client: 'claude-code',
+      name: 'two',
+      kind: 'token_plan',
+      provider: 'anthropic',
+    });
+    expect(second.status, second.text).toBe(200);
+    const result = second.json<{
+      status: string;
+      notice: { provider: string; existing: string[]; mode: string; termsUrl: string | null };
+    }>();
+    expect(result.status).toBe('added');
+    expect(result.notice).toMatchObject({
+      provider: 'anthropic',
+      existing: ['claude-code/one'],
+      mode: 'once',
+    });
+    expect(result.notice.termsUrl).toMatch(/^https:\/\//);
+    // The notice is an event of its own, and nothing asked for an acceptance.
+    expect(await eventsOf('profile.notice_shown')).toHaveLength(1);
+    expect(await eventsOf('profile.notice_accepted')).toHaveLength(0);
+  });
+
   it('refuses a client the daemon cannot run, with what a screen needs to say it (N326)', async () => {
     const refused = await send('POST', '/v1/profiles', {
       client: 'cursor',

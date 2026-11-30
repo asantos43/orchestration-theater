@@ -45,8 +45,10 @@ import {
 import { useStoreValue } from '../../use-store-value.js';
 import {
   accountFormKey,
+  addedNoticeText,
   accountFormLines,
   accountFormStart,
+  noticeTermsText,
   unknownClientText,
   type AccountForm,
 } from '../../setup/account-form.js';
@@ -482,6 +484,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
           question: t('settings.prompt.confirmNotice', {
             provider: result.notice.provider,
             existing: result.notice.existing.join(', '),
+            terms: noticeTermsText(t, result.notice.termsUrl, false),
           }),
           then: () => {
             void addProfile({ ...body, acceptNotice: true });
@@ -489,7 +492,15 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
         });
         return;
       }
-      say(t('settings.result.added', { profile: result.profile.id }), 'ok');
+      // N377: the notice of a second subscription only informs (`require` asked above): it goes
+      // with the message and the add goes on.
+      const notice = addedNoticeText(t, result.notice);
+      say(
+        notice === undefined
+          ? t('settings.result.added', { profile: result.profile.id })
+          : `${t('settings.result.added', { profile: result.profile.id })} ${notice}`,
+        notice === undefined ? 'ok' : 'warn',
+      );
       // `profiles.add.login`: a subscription account with no login yet gets it at once, the same
       // login as the key `L` (N326: the Enter of the form is the yes, so `ask` logs in as `auto`
       // does here [proposta]); `off` never does. Read before the reload, from the config the tab holds.
