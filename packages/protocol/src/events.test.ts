@@ -76,6 +76,8 @@ describe('daemon event registry', () => {
       'task.run.refused',
       'task.run.artifact_missing',
       'task.run.pruned',
+      'task.step.failed',
+      'task.step.judged',
       'directive.created',
       'directive.activated',
       'directive.validity_changed',

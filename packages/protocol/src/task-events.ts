@@ -32,6 +32,27 @@ export const TASK_RUN_REFUSALS = [
   'runtime_refused',
 ] as const;
 
+/** What the daemon did when a `code` step of a task run failed (`task.step.failed`). */
+export const TASK_STEP_FAILED_OUTCOMES = [
+  /** The Director was woken with the judgment point `task_step_failed`. */
+  'director_woken',
+  /** Fewer failures in a row than `tasks.step_failed.wake_after`: only recorded. */
+  'below_threshold',
+  /** `tasks.step_failed.mode` is `record_only`: only recorded. */
+  'record_only',
+  /** The Director could not be woken (no orchestration, or the prompt did not go in). */
+  'director_unavailable',
+] as const;
+
+/** What the Director answered at `task_step_failed`, and what came of it. */
+export const TASK_STEP_JUDGED_ACTIONS = ['fix_definition', 'retry', 'skip', 'stop'] as const;
+export const TASK_STEP_JUDGED_OUTCOMES = [
+  'run_started',
+  'draft_opened',
+  'stopped',
+  'refused',
+] as const;
+
 /** How a finished run ended. */
 export const TASK_RUN_STATUSES = ['done', 'failed', 'cancelled'] as const;
 
@@ -126,4 +147,42 @@ export const TaskRunPrunedPayloadSchema = z.strictObject({
   taskId: id,
   runs: z.array(z.int().min(1)).min(1).max(10_000),
   mode: z.enum(TASK_RUN_RETENTION_MODES),
+});
+
+/**
+ * `task.step.failed`: a `code` step of a task run failed and the run ended `failed` (the engine of
+ * the workflows has no pause). `outcome` says what the daemon did about it (see
+ * {@link TASK_STEP_FAILED_OUTCOMES}); `streak` counts the runs of the task in a row that failed at
+ * the same node, this one included. [proposta]
+ */
+export const TaskStepFailedPayloadSchema = z.strictObject({
+  taskId: id,
+  runId: id,
+  n: z.int().min(1),
+  version,
+  /** The node of the definition that failed. */
+  node: z.string().min(1).max(256),
+  /** The reason of the step (`code_exit_nonzero`, `code_timeout`, ...). */
+  reason: z.string().min(1).max(500),
+  streak: z.int().min(1),
+  outcome: z.enum(TASK_STEP_FAILED_OUTCOMES),
+  /** The decision the Director settles, when it was woken. */
+  decisionId: id.optional(),
+});
+
+/**
+ * `task.step.judged`: the Director answered `task_step_failed`. `outcome`: `run_started` (retry,
+ * `runN` is the new run), `draft_opened` (fix_definition, `draftId` waits for the Producer),
+ * `stopped` (stop) or `refused` (the answer could not be applied; the decision stays open and
+ * `detail` says why). [proposta]
+ */
+export const TaskStepJudgedPayloadSchema = z.strictObject({
+  taskId: id,
+  runId: id,
+  decisionId: id,
+  action: z.enum(TASK_STEP_JUDGED_ACTIONS),
+  outcome: z.enum(TASK_STEP_JUDGED_OUTCOMES),
+  runN: z.int().min(1).optional(),
+  draftId: id.optional(),
+  detail: z.string().max(500).optional(),
 });

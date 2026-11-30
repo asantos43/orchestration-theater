@@ -149,6 +149,8 @@ import {
   TaskRunPrunedPayloadSchema,
   TaskRunRefusedPayloadSchema,
   TaskRunStartedPayloadSchema,
+  TaskStepFailedPayloadSchema,
+  TaskStepJudgedPayloadSchema,
 } from './task-events.js';
 import {
   WorkflowBindingChangedPayloadSchema,
@@ -695,6 +697,17 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'task.run.pruned',
     schemaVersion: 1,
     payload: TaskRunPrunedPayloadSchema,
+  }),
+  // A `code` step of a task run failed and the Director judges it (Phase 9b, P14).
+  defineEventType({
+    type: 'task.step.failed',
+    schemaVersion: 1,
+    payload: TaskStepFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'task.step.judged',
+    schemaVersion: 1,
+    payload: TaskStepJudgedPayloadSchema,
   }),
   defineEventType({
     type: 'directive.created',
@@ -1772,6 +1785,8 @@ export type TaskRunFinishedPayload = DaemonEventPayloads['task.run.finished'];
 export type TaskRunRefusedPayload = DaemonEventPayloads['task.run.refused'];
 export type TaskRunArtifactMissingPayload = DaemonEventPayloads['task.run.artifact_missing'];
 export type TaskRunPrunedPayload = DaemonEventPayloads['task.run.pruned'];
+export type TaskStepFailedPayload = DaemonEventPayloads['task.step.failed'];
+export type TaskStepJudgedPayload = DaemonEventPayloads['task.step.judged'];
 export type DirectiveCreatedPayload = DaemonEventPayloads['directive.created'];
 export type DirectiveActivatedPayload = DaemonEventPayloads['directive.activated'];
 export type DirectiveValidityChangedPayload = DaemonEventPayloads['directive.validity_changed'];

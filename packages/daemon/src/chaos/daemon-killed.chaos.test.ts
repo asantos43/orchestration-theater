@@ -15,7 +15,7 @@ import {
 } from './harness.js';
 import { dataPaths } from '../paths.js';
 import { aliveEntries, isAlive } from './census.js';
-import { checkI3 } from './invariants.js';
+import { assertInvariants, checkI3 } from './invariants.js';
 import {
   API_LINE,
   ChatSocket,
@@ -88,6 +88,42 @@ const PENDING_EFFECT = 'effects.after_execute:open_pr';
 // `done` or `not_done` itself (`reconcile.settleEffects`), and `runEffect` reaches that point only
 // for a verdict it settles on its own, which a restart never leaves for it. The point is covered at
 // unit level by `points.test.ts` (P1); see "Como ficou" of P3 in docs/23.
+
+/** What the agenda and the runs of the store say (the scheduler case reads it after each start). */
+function scheduledState(storePath: string): {
+  schedules: { id: string; state: string }[];
+  runs: { id: string; scheduled_for: number; state: string; workflow_run_id: string | null }[];
+  fired: number;
+  plays: string[];
+} {
+  const db = new DatabaseSync(storePath);
+  try {
+    return {
+      schedules: db.prepare('SELECT id, state FROM schedules ORDER BY seq').all() as {
+        id: string;
+        state: string;
+      }[],
+      runs: db
+        .prepare('SELECT id, scheduled_for, state, workflow_run_id FROM schedule_runs ORDER BY seq')
+        .all() as {
+        id: string;
+        scheduled_for: number;
+        state: string;
+        workflow_run_id: string | null;
+      }[],
+      fired: (
+        db.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'schedule.fired'").get() as {
+          n: number;
+        }
+      ).n,
+      plays: (db.prepare('SELECT id FROM plays ORDER BY id').all() as { id: string }[]).map(
+        (row) => row.id,
+      ),
+    };
+  } finally {
+    db.close();
+  }
+}
 
 describe.skipIf(process.platform !== 'linux')(
   'chaos A: the daemon killed in the middle of a play',
@@ -373,18 +409,80 @@ describe.skipIf(process.platform !== 'linux')(
       },
     );
 
-    // The scheduler of scheduled tasks is Phase 9b: until it exists there is nothing to kill. The
-    // scenario is written down here so the day it lands the test only needs its body.
-    const SCHEDULED_TASKS_EXIST = false;
-    it.skipIf(!SCHEDULED_TASKS_EXIST)(
+    // Phase 9b, P14: the scheduler of scheduled tasks (P6) loses no moment and repeats none. The
+    // agenda is written straight into the store of the data folder (the P1 tables), as the
+    // `wakeups` case above does; the clock is the one of the system (`OT_CHILD_REAL_CLOCK`), because
+    // the instant of the schedule is a wall-clock instant that has to really pass while the daemon is
+    // dead. The target is `play`, which the daemon installs at every start; the run it starts is a
+    // row of `plays` (the run of a workflow), so "one play" is one row.
+    it.runIf(slicer.has())(
       'a scheduled task that fell due while the daemon was dead runs once on the next start (Phase 9b)',
-      () => {
-        // 1. Schedule a task for an instant a little ahead, through the API (the Phase 9b route).
-        // 2. Kill the daemon before the instant (`crashDaemon`), then wait for the instant to pass.
-        // 3. Start the daemon again: the task runs exactly once (one play for it, I4: no external
-        //    effect twice), and a second restart does not run it again.
-        // 4. Check I1 to I8 as the other scenarios do.
-        expect.fail('Phase 9b: the scheduler of scheduled tasks does not exist yet');
+      async () => {
+        const rig = await ChaosRig.create({ script: SCENARIO_A_CHILD_SCRIPT });
+        const clock = { OT_CHILD_REAL_CLOCK: '1' };
+        const keepGoing = { ...clock, OT_CHILD_NO_WAIT: '1' };
+        try {
+          // The first daemon only opens a chat: it gives the schedule a scenario to run in.
+          const first = startDaemon(rig, 'chat', undefined, clock);
+          const { scenarioId } = (await first.line(SCENARIO_LINE, STEP_MS)) as {
+            scenarioId: string;
+          };
+          // 1 and 2. The daemon dies; a schedule for an instant a little ahead is written to its
+          // store; the instant passes while no daemon is there.
+          first.process.kill('SIGKILL');
+          await first.exited;
+          const killed = { census: rig.census() };
+          const instant = Date.now() + 3_000;
+          const db = new DatabaseSync(rig.storePath);
+          try {
+            db.prepare(
+              "INSERT INTO schedules (id, seq, target, kind, params, timezone, state, rules, next_fire_at, created_at, updated_at) VALUES ('SCH1', 1, 'play', 'once', ?, 'UTC', 'active', ?, ?, ?, ?)",
+            ).run(
+              JSON.stringify({ at: instant }),
+              JSON.stringify({ scenario: scenarioId }),
+              instant,
+              Date.now(),
+              Date.now(),
+            );
+          } finally {
+            db.close();
+          }
+          while (Date.now() < instant + 500)
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+          // 3. The next start fires the moment: one run of the schedule, one play, one `schedule.fired`.
+          const report = await restartDaemon(rig, keepGoing);
+          const afterFirstStart = scheduledState(rig.storePath);
+          expect(afterFirstStart.schedules).toEqual([{ id: 'SCH1', state: 'completed' }]);
+          expect(afterFirstStart.runs).toHaveLength(1);
+          expect(afterFirstStart.runs[0]?.scheduled_for).toBe(instant);
+          expect(afterFirstStart.fired, recentEvents(rig.storePath)).toBe(1);
+          expect(afterFirstStart.plays).toEqual([afterFirstStart.runs[0]?.workflow_run_id]);
+
+          // ... and one more start does not run it again.
+          const again = await restartDaemon(rig, keepGoing);
+          const afterSecondStart = scheduledState(rig.storePath);
+          expect(afterSecondStart.runs).toEqual(afterFirstStart.runs);
+          expect(afterSecondStart.fired).toBe(1);
+          expect(afterSecondStart.plays).toEqual(afterFirstStart.plays);
+
+          // 4. I1 to I8. The run of the schedule is a play that is still going when the child
+          // reports (a Director would have to carry it), so the states of the plays the report
+          // shows are explained for I6; what matters here is that there is only one.
+          const results = rig.evaluate({
+            census: killed.census,
+            report: again,
+            boots: again.recovered.length,
+            explainedStates: [
+              'DONE',
+              ...report.plays.map((play) => play.state),
+              ...again.plays.map((play) => play.state),
+            ],
+          });
+          assertInvariants(results);
+        } finally {
+          await rig.dispose();
+        }
       },
     );
   },

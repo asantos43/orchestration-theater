@@ -16,8 +16,8 @@ import { snapshotStore, tearStore, type Tear } from './torn-store.js';
 import { CRASH_CHILD_SCRIPT } from '../recovery/crash-child-fixture.js';
 
 /**
- * The child daemon of the P3 chaos tests: the program of P1 ({@link CRASH_CHILD_SCRIPT}) with four
- * more test knobs, added by replacing text of that program (each replacement is checked, so a
+ * The child daemon of the P3 chaos tests: the program of P1 ({@link CRASH_CHILD_SCRIPT}) with more
+ * test knobs, added by replacing text of that program (each replacement is checked, so a
  * change of the original that moves the text fails loudly here and not silently in a test).
  *
  * - `OT_CHILD_WINDOW_GATE`, `OT_CHILD_WINDOW_SKIP`: a gate AFTER a client launch (it needs `OT_CHILD_HOLD_LAUNCH` set to any path and `OT_CHILD_HOLD_AFTER` large, so the gate before the launch never holds). The first
@@ -32,7 +32,11 @@ import { CRASH_CHILD_SCRIPT } from '../recovery/crash-child-fixture.js';
  *   too) until that file exists, so a client can reconnect to it;
  * - `OT_CHILD_ORPHANS`: the value of `recovery.orphans` (default `kill`);
  * - `OT_CHILD_NO_PLAY=1`: in `resume` mode it does not wait for a play to end (the kill came before
- *   any play was written, so none will ever be).
+ *   any play was written, so none will ever be);
+ * - `OT_CHILD_NO_WAIT=1`: in `resume` mode it prints its report as soon as it is up, whatever the
+ *   plays are doing (a scheduled run that is still going, Phase 9b, P14);
+ * - `OT_CHILD_REAL_CLOCK=1`: the daemon runs on the clock of the system and not on the fake one, for
+ *   the tests that wait for a real instant to pass (Phase 9b, P14).
  */
 
 function replaceOnce(text: string, from: string, to: string): string {
@@ -98,7 +102,8 @@ if (env.OT_CHILD_MODE === 'first') {`,
 script = replaceOnce(
   script,
   "  if (plays.length > 0 && plays.every((play) => play.state === 'DONE')) break;",
-  `  if (env.OT_CHILD_NO_PLAY === '1' && plays.length === 0) break;
+  `  if (env.OT_CHILD_NO_WAIT === '1') break;
+  if (env.OT_CHILD_NO_PLAY === '1' && plays.length === 0) break;
   if (plays.length > 0 && plays.every((play) => play.state === 'DONE')) break;`,
 );
 script = replaceOnce(
@@ -108,6 +113,13 @@ script = replaceOnce(
 if (env.OT_CHILD_KEEP_UP !== undefined) {
   while (!existsSync(env.OT_CHILD_KEEP_UP)) await sleep(50);
 }`,
+);
+
+// 5. The clock of the system, on request (a scheduled moment is an instant of the wall clock).
+script = replaceOnce(
+  script,
+  '    clock: new testing.FakeClock(),',
+  "    ...(env.OT_CHILD_REAL_CLOCK === '1' ? {} : { clock: new testing.FakeClock() }),",
 );
 
 export const SCENARIO_A_CHILD_SCRIPT = script;
