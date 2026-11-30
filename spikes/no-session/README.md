@@ -53,15 +53,15 @@ Scripts: [`probe-vaults.sh`](probe-vaults.sh), [`vault-probe.mjs`](vault-probe.m
 | `@napi-rs/keyring`, store `auto` (cai no chaveiro do kernel) | não sondado | respondeu "sem entrada", sem erro **[V]** | idem **[V]** |
 | Chaveiros do kernel `@u`, `@s` (só `keyctl describe`) | existem **[V]** | existem **[V]** | existem **[V]** |
 | `encrypted-file` (`EncryptedFileVault`, pasta temporária) | nasce trancado, recusa leitura trancado, `roundTrip` ok, reabre trancado, precisa de senha para reabrir **[V]** | idem **[V]** | idem **[V]** |
-| Daemon `--non-interactive` com `encrypted-file` (esperado: sobe trancado, `daemon.notice vault_locked`) | **[N]** | **[N]** | **[N]** |
+| Daemon `--non-interactive` com `encrypted-file` (esperado: sobe trancado, `daemon.notice vault_locked`) | **[N]** localmente; na CI, sobe trancado no Linux e no macOS **[V]** (seção 3) | idem | idem |
 
 Leitura:
 
 - O Secret Service **depende da sessão** **[V]**: sem `DBUS_SESSION_BUS_ADDRESS` e `XDG_RUNTIME_DIR` ele não é alcançável, com ou sem o socket escondido. É o que o `linuxStore: secret-service` (padrão) faria num boot sem login.
 - O store `auto` não falhou, mas ele só responde porque o chaveiro do kernel existe aqui **[V]**; o chaveiro `@u` do kernel é **volátil** (some no reboot) e, num boot sem login, o `@u` do usuário só existe enquanto houver processo dele. Se isso serve de cofre para um daemon de longa duração é **[N]** (a CI mede a gravação e a leitura da chave de teste no contexto sem login, em `keyctl add` no `linux-extras.sh`).
 - O `encrypted-file` funciona sem sessão **[V]**, mas só desbloqueia por senha digitada em terminal: sem terminal, o daemon sobe trancado **[V]** (código lido em 2026-11-29: `packages/adapters/vault-file/src/vault.ts` e o `daemon.notice vault_locked` do `cli.ts`). Quem destranca depois, e como, é a lacuna que o adaptador **[proposta]** abaixo cobre.
-- **O daemon com o cofre ficou [N] localmente**: o `dist` do checkout principal é de 2026-11-20, não conhece `--non-interactive` nem `clients.adapters` e falha na validação dos prompts (`Invalid prompts (7 problems)`). Construir de novo aqui (`pnpm install` e `tsc -b`, mais de 6 GB de heap) não cabia nos cerca de 7 GB livres. A CI (seção 3) mede o mesmo, com o código atual.
-- `systemd-creds` (candidato nativo sem senha): não foi medido localmente (exige root) **[N]**; a CI mede como root e como usuário.
+- **O daemon com o cofre não rodou localmente**: o `dist` do checkout principal é de 2026-11-20, não conhece `--non-interactive` nem `clients.adapters` e falha na validação dos prompts (`Invalid prompts (7 problems)`). Construir de novo aqui (`pnpm install` e `tsc -b`, mais de 6 GB de heap) não cabia nos cerca de 7 GB livres. A CI (seção 3) mediu o mesmo com o código atual: o daemon sobe trancado sem sessão **[V]**.
+- `systemd-creds` (candidato nativo sem senha): não foi medido localmente (exige root); na CI, cifra e decifra como root e como usuário, sem login **[V]** (seção 3).
 
 ## 3. Medição em CI
 
@@ -103,7 +103,7 @@ Acesso a todas as fontes em 2026-11-29. Não é parecer jurídico. Termos mudam:
 
 ## 5. [proposta] Itens para o dono decidir
 
-1. **Adaptador de cofre para o contexto sem login** (o `encrypted-file` abre só por senha em terminal; o Secret Service não existe sem sessão). Candidatos, todos **[N]** até a CI rodar: (a) `encrypted-file` com a senha entregue por credencial do serviço (`systemd-creds` / `LoadCredentialEncrypted` no Linux; DPAPI da máquina ou do usuário S4U no Windows; Keychain do sistema no macOS); (b) cofre de arquivo com chave guardada fora do arquivo; (c) manter trancado e deixar o dono destrancar pela TUI depois de entrar. Chave de configuração sugerida: `vault.unlock` com os modos `prompt` (hoje), `service_credential`, `os_native` (nome e modos são escolha minha, **[proposta]**).
+1. **Adaptador de cofre para o contexto sem login** (o `encrypted-file` abre só por senha em terminal; o Secret Service não existe sem sessão). Candidatos (o que a CI mediu está na seção 3; o adaptador em si é **[N]**): (a) `encrypted-file` com a senha entregue por credencial do serviço (`systemd-creds` / `LoadCredentialEncrypted` no Linux; DPAPI da máquina ou do usuário S4U no Windows; Keychain do sistema no macOS); (b) cofre de arquivo com chave guardada fora do arquivo; (c) manter trancado e deixar o dono destrancar pela TUI depois de entrar. Chave de configuração sugerida: `vault.unlock` com os modos `prompt` (hoje), `service_credential`, `os_native` (nome e modos são escolha minha, **[proposta]**).
 2. **`service.windows_logon`** com os modos `s4u` (tarefa sem senha guardada, só recursos locais) e `password` (a senha guardada no Gerenciador de Credenciais, rede disponível). A CI mede se o `s4u` abre o DPAPI do usuário e o Credential Manager. Padrão sugerido: `s4u` se a medição der certo, **[proposta]**.
 3. **`service.linux_scope`** (`user_linger` com `loginctl enable-linger` e `systemd --user`, ou `system` com unit de sistema e `User=`) e **`service.macos_scope`** (`launch_agent` ou `launch_daemon` com `UserName`). Padrões ficam para depois da medição.
 4. O aviso de login expirando do Claude Code vira evento `daemon.notice` (hoje só vai ao stderr do cliente).
@@ -111,8 +111,8 @@ Acesso a todas as fontes em 2026-11-29. Não é parecer jurídico. Termos mudam:
 ## O que ficou [N] e por quê
 
 - O boot real sem login (Linux, Windows, macOS): só a CI mede; localmente `setsid` e `env -i` não o reproduzem.
-- O daemon do repositório com o cofre sem sessão, localmente: o `dist` está antigo e não coube reconstruir.
-- `systemd-creds`, DPAPI sem sessão, S4U, Credential Manager e Keychain sem sessão: CI.
+- O daemon do repositório com o cofre sem sessão, localmente: o `dist` está antigo e não coube reconstruir (a CI cobriu no runner).
+- O runner da CI é descartável: os resultados da seção 3 valem para ele, não para a máquina do dono.
 - Se a assinatura é permitida em serviço sem atendimento, para os três clientes: nenhuma fonte diz.
 - Onde o OpenCode guarda o login: a documentação oficial consultada não diz.
 
