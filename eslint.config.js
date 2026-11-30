@@ -38,6 +38,11 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    // Fase 9b P13: the scripts of the example tasks are plain Node scripts, outside any tsconfig.
+    files: ['examples/tasks/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  {
     // N50: the screen text of the TUI comes from the catalog, never written in a component.
     files: ['packages/tui/src/**/*.tsx'],
     ignores: ['**/*.test.tsx', '**/*.test-support.tsx'],
