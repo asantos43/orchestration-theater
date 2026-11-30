@@ -10,6 +10,7 @@ import { DIRECTIVE_ACTIONS } from './directives/command.js';
 import { BUNDLE_ACTIONS } from './commands/bundle.js';
 import { CONFIG_ACTIONS } from './commands/config.js';
 import { FLOW_ACTIONS } from './commands/flow.js';
+import { SCHEDULE_ACTIONS } from './commands/schedule.js';
 import { EXECUTOR_ACTIONS } from './executors/command.js';
 import { PLUGIN_ACTIONS } from './plugins/command.js';
 import { PROFILE_ACTIONS } from './profiles/command.js';
@@ -36,6 +37,7 @@ const PARSER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   adapters: ADAPTERS_ACTIONS,
   vault: VAULT_ACTIONS,
   flow: FLOW_ACTIONS,
+  schedule: SCHEDULE_ACTIONS,
   bundle: BUNDLE_ACTIONS,
   config: CONFIG_ACTIONS,
   trajectory: TRAJECTORY_ACTIONS,

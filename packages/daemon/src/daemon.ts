@@ -200,6 +200,7 @@ import {
 } from './notification/index.js';
 import { OsTriggerService } from './scheduler/os-trigger/reconcile.js';
 import { runCommandOf } from './scheduler/os-trigger/run-command.js';
+import { ScheduleManager } from './scheduler/manage.js';
 import { ScheduleRepository } from './scheduler/schedule-repository.js';
 import { createQuotaGate } from './scheduler/quota-gate.js';
 import { SchedulerService } from './scheduler/service.js';
@@ -1723,6 +1724,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           path: process.env.PATH,
           situations: composition.situations,
         });
+  const scheduleQuotaGate = createQuotaGate({
+    profiles: () => subscriptionsToTrack(store, config.quota.track),
+    quota,
+    clock,
+  });
   const scheduleService =
     workflows === undefined
       ? undefined
@@ -1737,14 +1743,24 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           logger,
           notifier,
           keepAwake,
-          quota: createQuotaGate({
-            profiles: () => subscriptionsToTrack(store, config.quota.track),
-            quota,
-            clock,
-          }),
+          quota: scheduleQuotaGate,
           onNextFireChanged: async () => {
             await osTriggerService?.reconcile();
           },
+        });
+  // Phase 9b, P10: the one door of the registry of schedules (REST, and through it the CLI).
+  const scheduleManager =
+    workflows === undefined || scheduleService === undefined
+      ? undefined
+      : new ScheduleManager({
+          clock,
+          repository: scheduleRepository,
+          scheduler: scheduleService,
+          osTrigger: osTriggerService,
+          library: workflows.library,
+          quota: scheduleQuotaGate,
+          events: store.events,
+          logger,
         });
   // The scheduled tasks a quota postponed look again when a profile comes back.
   wakeups.setHook('scheduled_tasks', () => {
@@ -2217,6 +2233,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // registered here and not where `getStatus` is; a read before this point answers 404.
   registerReadRoutes(api.handlers, {
     workflows: workflowRouteServices,
+    schedules: scheduleManager,
     store,
     vcs: composition.vcs,
     scenarioTemplates: orchestration?.templates,
@@ -2286,6 +2303,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // reconciliation of the start-up) before they run, which the server does for every command.
   registerCommandRoutes(api.handlers, {
     workflows: workflowRouteServices,
+    schedules: scheduleManager,
     store,
     clock,
     logger,

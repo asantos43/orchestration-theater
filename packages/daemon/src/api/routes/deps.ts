@@ -19,6 +19,7 @@ import type { UpdateChecker } from '../../updates/checker.js';
 import type { ProfileLoginService } from '../../profiles/login.js';
 import type { ProfileService } from '../../profiles/service.js';
 import type { QuotaService } from '../../quota/index.js';
+import type { ScheduleManager } from '../../scheduler/manage.js';
 import type { AnalysisService } from '../../analysis/analysis-service.js';
 import type { AtifExporter } from '../../atif/atif-exporter.js';
 import type { AttachmentService } from '../../scenarios/attachments.js';
@@ -102,6 +103,8 @@ export interface ReadRouteDeps {
   readonly updates?: UpdateChecker | undefined;
   /** The workflow engine (P10b of Phase 11b); absent: its routes answer 503 `unavailable`. */
   readonly workflows?: WorkflowRouteServices | undefined;
+  /** The management of the schedules (P10 of Phase 9b); absent: its routes answer 503 `unavailable`. */
+  readonly schedules?: ScheduleManager | undefined;
 }
 
 /**
@@ -160,4 +163,6 @@ export interface CommandRouteDeps {
   readonly updateApply?: ApplyCoordinator | undefined;
   /** The workflow engine (P10b of Phase 11b); absent: its routes answer 503 `unavailable`. */
   readonly workflows?: WorkflowRouteServices | undefined;
+  /** The management of the schedules (P10 of Phase 9b); absent: its routes answer 503 `unavailable`. */
+  readonly schedules?: ScheduleManager | undefined;
 }

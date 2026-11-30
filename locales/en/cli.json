@@ -104,7 +104,21 @@
     },
     "missingConfigAction": "Missing action for \"ot config\". Use get, presets, apply or revoke.",
     "unknownConfigAction": "Unknown action \"{{action}}\" for \"ot config\". Use get, presets, apply or revoke.",
-    "configArguments": "Wrong arguments for \"ot config {{action}}\". Use: ot config {{action}} {{shape}}"
+    "configArguments": "Wrong arguments for \"ot config {{action}}\". Use: ot config {{action}} {{shape}}",
+    "missingScheduleAction": "Missing action for \"ot schedule\". Use add, list, show, pause, resume, rm or run.",
+    "unknownScheduleAction": "Unknown action \"{{action}}\" for \"ot schedule\". Use add, list, show, pause, resume, rm or run.",
+    "scheduleArguments": "Wrong arguments for \"ot schedule {{action}}\". Use: ot schedule {{action}} {{shape}}",
+    "scheduleBadOption": "Option --{{option}}: {{reason}}",
+    "scheduleReason": {
+      "present": "a value is needed",
+      "json": "not valid JSON ({{detail}})",
+      "object": "a JSON object is needed",
+      "choice": "use one of: {{detail}}",
+      "duration": "use a duration such as 30m, 2h or 1d",
+      "time": "use YYYY-MM-DD HH:MM (in --tz) or an instant with an offset, such as 2026-12-01T09:00:00-03:00",
+      "zone": "not a time zone the system knows (use an IANA name, such as America/Sao_Paulo)",
+      "one": "give exactly one trigger: --cron, --at, --every or --after-reset"
+    }
   },
   "daemon": {
     "running": "OTheater daemon running (pid {{pid}}), data in {{dataDir}}. Press Ctrl+C to stop.",
@@ -1534,7 +1548,178 @@
             "summary": "Swap the API token"
           }
         }
+      },
+      "schedule": {
+        "summary": "Schedules: fire a workflow at a time, on a cron, or after a quota reset",
+        "description": "The schedules of the running daemon: save, list, pause, resume, remove and fire them now. Saving shows the draft with the first moment and asks before it writes anything (--yes confirms). To fire what is due, use ot run.",
+        "usage": "ot schedule <action> [arguments] [options]",
+        "notes": "A schedule needs exactly one trigger: --cron (five fields), --at (one moment), --every (a wait counted from the end of each run) or --after-reset (after the quota reset of an account).\n\nThe time zone is always saved with the schedule: --tz, or the one of this machine, which the draft says. The rules (--overlap, --missed-mode, --missed-window, --max-delay, --os-trigger) take the defaults of the schedule.* keys of the configuration when left out.",
+        "actions": {
+          "add": {
+            "summary": "Save a schedule: a workflow, one trigger and the rules",
+            "args": "<workflow> --scenario <id> (--cron | --at | --every | --after-reset)"
+          },
+          "list": {
+            "summary": "List the schedules"
+          },
+          "show": {
+            "summary": "Show one schedule",
+            "args": "<id>"
+          },
+          "pause": {
+            "summary": "Stop a schedule from firing, keeping it",
+            "args": "<id>"
+          },
+          "resume": {
+            "summary": "Make a paused schedule fire again",
+            "args": "<id>"
+          },
+          "rm": {
+            "summary": "Remove a schedule and the history of its moments",
+            "args": "<id>"
+          },
+          "run": {
+            "summary": "Fire a schedule now, whatever its next moment",
+            "args": "<id>"
+          }
+        },
+        "options": {
+          "cron": {
+            "summary": "add: fire by a cron expression (five fields or an @nickname)",
+            "value": "<expression>"
+          },
+          "at": {
+            "summary": "add: fire once, at YYYY-MM-DD HH:MM in --tz (or an instant with an offset)",
+            "value": "<time>"
+          },
+          "every": {
+            "summary": "add: fire this long after each run ends (30m, 2h, 1d)",
+            "value": "<duration>"
+          },
+          "after-reset": {
+            "summary": "add: fire after the quota reset of this account",
+            "value": "<profile>"
+          },
+          "wait": {
+            "summary": "add --after-reset: the extra wait after the reset (default: none)",
+            "value": "<duration>"
+          },
+          "window": {
+            "summary": "add --after-reset: the quota window to follow (default: any)",
+            "value": "<window>"
+          },
+          "tz": {
+            "summary": "add: the time zone (default: the one of this machine)",
+            "value": "<zone>"
+          },
+          "scenario": {
+            "summary": "add: the scenario the runs belong to (required)",
+            "value": "<id>"
+          },
+          "input": {
+            "summary": "add: the inputs of the workflow, a JSON object",
+            "value": "<json>"
+          },
+          "range": {
+            "summary": "add: the versions it runs (default: the active one)",
+            "value": "<range>"
+          },
+          "overlap": {
+            "summary": "add: when the last run is still going: skip, queue or replace",
+            "value": "<mode>"
+          },
+          "missed-mode": {
+            "summary": "add: moments missed while the daemon was off: run_once, skip or run_all",
+            "value": "<mode>"
+          },
+          "missed-window": {
+            "summary": "add: how far back a missed moment still counts (30m, 2h)",
+            "value": "<duration>"
+          },
+          "max-delay": {
+            "summary": "add: the longest wait for quota before giving up (2h, or unlimited)",
+            "value": "<duration>"
+          },
+          "os-trigger": {
+            "summary": "add: the wake-up of the system: next_due, per_task or off",
+            "value": "<mode>"
+          },
+          "paused": {
+            "summary": "add: save it paused, to resume later"
+          },
+          "state": {
+            "summary": "list: only this state (active, paused, completed)",
+            "value": "<state>"
+          },
+          "target": {
+            "summary": "list: only the schedules of this workflow",
+            "value": "<id>"
+          },
+          "yes": {
+            "summary": "add, rm: do not ask"
+          },
+          "json": {
+            "summary": "print JSON; with add and no --yes, only the draft"
+          }
+        }
       }
+    }
+  },
+  "schedule": {
+    "refused": "The daemon refused ({{code}}): {{message}}",
+    "trigger": {
+      "cron": "cron {{expression}}",
+      "once": "once, at {{at}}",
+      "interval": "every {{every}} after each run ends",
+      "afterReset": "{{wait}} after the quota reset of {{profile}}"
+    },
+    "next": "{{at}} ({{timezone}})",
+    "nextNone": "none yet",
+    "state": {
+      "active": "active",
+      "paused": "paused",
+      "completed": "completed"
+    },
+    "fields": {
+      "target": "Workflow:   {{value}}",
+      "trigger": "Trigger:    {{value}}",
+      "timezone": "Time zone:  {{value}}",
+      "state": "State:      {{value}}",
+      "scenario": "Scenario:   {{value}}",
+      "rules": "Rules:      {{value}}",
+      "next": "Next:       {{value}}"
+    },
+    "draft": {
+      "head": "Draft of the schedule (nothing was saved yet):",
+      "machineZone": "The time zone is the one of this machine ({{timezone}}); use --tz to choose another."
+    },
+    "add": {
+      "confirm": "Save this schedule?",
+      "needsYes": "Nobody can confirm here. Run it again with --yes to save the schedule, or with --json alone to only see the draft.",
+      "notSaved": "Not saved.",
+      "saved": "Saved {{id}}. Next: {{next}}."
+    },
+    "list": {
+      "empty": "No schedules.",
+      "row": "{{id}} {{state}} {{target}}  {{trigger}}  next: {{next}}"
+    },
+    "show": {
+      "head": "Schedule {{id}}:"
+    },
+    "pause": {
+      "done": "Paused {{id}}."
+    },
+    "resume": {
+      "done": "Resumed {{id}}. Next: {{next}}."
+    },
+    "rm": {
+      "confirm": "Remove {{id}} and the history of its moments?",
+      "kept": "Kept {{id}}.",
+      "done": "Removed {{id}}."
+    },
+    "run": {
+      "started": "{{id}}: {{count}} run started.",
+      "none": "{{id}}: no run started (the moment was skipped, deferred or failed to start; see the events)."
     }
   }
 }
