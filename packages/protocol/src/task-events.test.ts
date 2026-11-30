@@ -13,6 +13,8 @@ import {
   TaskRunPrunedPayloadSchema,
   TaskRunRefusedPayloadSchema,
   TaskRunStartedPayloadSchema,
+  TaskStepFailedPayloadSchema,
+  TaskStepJudgedPayloadSchema,
 } from './task-events.js';
 
 const finishedSample = {
@@ -75,6 +77,33 @@ const samples: readonly [
     'task.run.pruned',
     TaskRunPrunedPayloadSchema,
     { taskId: 'task-a', runs: [1, 2], mode: 'record_only' },
+  ],
+  [
+    'task.step.failed',
+    TaskStepFailedPayloadSchema,
+    {
+      taskId: 'task-a',
+      runId: 'run-task-a-1',
+      n: 1,
+      version: '1.0.0',
+      node: 'fetch',
+      reason: 'code_exit_nonzero',
+      streak: 1,
+      outcome: 'director_woken',
+      decisionId: 'task-a:judge:1',
+    },
+  ],
+  [
+    'task.step.judged',
+    TaskStepJudgedPayloadSchema,
+    {
+      taskId: 'task-a',
+      runId: 'run-task-a-1',
+      decisionId: 'task-a:judge:1',
+      action: 'retry',
+      outcome: 'run_started',
+      runN: 2,
+    },
   ],
 ];
 

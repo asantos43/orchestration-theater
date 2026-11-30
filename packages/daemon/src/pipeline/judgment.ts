@@ -111,7 +111,27 @@ export const JUDGMENT_POINTS: readonly JudgmentPoint[] = [
     id: 'task_step_failed',
     number: 5,
     flows: ['task.run'],
-    answer: z.strictObject({ action: z.enum(['fix_definition', 'retry', 'skip', 'stop']) }),
+    answer: z
+      .strictObject({
+        action: z.enum(['fix_definition', 'retry', 'skip', 'stop']),
+        /** The whole corrected definition (a newer version); only `fix_definition` carries it. */
+        definition: z.record(z.string(), z.json()).optional(),
+      })
+      .superRefine((answer, ctx) => {
+        if (answer.action === 'fix_definition' && answer.definition === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            message:
+              'fix_definition carries the whole corrected definition, with a newer version, in "definition"',
+          });
+        }
+        if (answer.action !== 'fix_definition' && answer.definition !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'only fix_definition carries a "definition"',
+          });
+        }
+      }),
     example: () => ({ action: 'retry' }),
   },
   {

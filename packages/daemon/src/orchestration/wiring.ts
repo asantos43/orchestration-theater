@@ -111,6 +111,8 @@ export interface Orchestration {
   readonly deliveries: PlayDeliveries;
   /** The Director sessions of the scenarios (P21b: the removal of a profile moves them). */
   readonly directors: DirectorSessions;
+  /** The single queue of prompts: what wakes a Director with a text (P14: a failed step of a task). */
+  readonly dispatcher: PromptDispatcher;
   /**
    * First step of the shutdown, before the execution stops: closes the door of the Producer
    * channel, frees the questions that wait for the Producer, and stops the plays from taking the
@@ -430,6 +432,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
   return {
     runner,
     directors,
+    dispatcher,
     channel,
     scenarios,
     templates,

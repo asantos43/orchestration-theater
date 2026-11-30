@@ -1565,6 +1565,16 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       return orchestration.scenarios.createTask(taskInput);
     },
     prospectiveId: taskBaseIdOf,
+    // Phase 9b, P14: a failed `code` step wakes the Director of the task (judgment point 5).
+    director:
+      orchestration === undefined
+        ? undefined
+        : {
+            wake: async ({ scenarioId, text }) => {
+              await orchestration.directors.ensure(scenarioId);
+              await orchestration.dispatcher.submit({ scenarioId, source: 'daemon', text });
+            },
+          },
     rehearse:
       workflows === undefined
         ? undefined
@@ -1587,6 +1597,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     logger,
   });
   input.taskTools.bind(tasks);
+  input.orchestrationHandlers.bindTaskJudge(tasks);
   const resumed = (await orchestration?.runner.resumeAll()) ?? { resumed: [], refused: [] };
   // The runs of the workflow engine (the plays of another `flowId`, which the runner above skips).
   const workflowsResumed = (await workflows?.runtime.resumeAll()) ?? { resumed: [], refused: [] };

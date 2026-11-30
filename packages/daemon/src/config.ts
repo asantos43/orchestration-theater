@@ -1160,6 +1160,16 @@ export const TASK_REHEARSAL_MODES = ['advisory', 'required', 'off'] as const;
 export type TaskRehearsalMode = (typeof TASK_REHEARSAL_MODES)[number];
 
 /**
+ * `tasks.step_failed.mode` [proposta] (Phase 9b, P14): what the daemon does when a `code` step of a
+ * task run fails. `director` (default): it opens the judgment point `task_step_failed` and wakes the
+ * Director of the task (retry the run, fix the definition through `task.define`, or stop);
+ * `record_only`: it only writes the event `task.step.failed` and the run stays `failed`, for a
+ * task whose failures a person reads in the Agenda.
+ */
+export const TASK_STEP_FAILED_MODES = ['director', 'record_only'] as const;
+export type TaskStepFailedMode = (typeof TASK_STEP_FAILED_MODES)[number];
+
+/**
  * `recovery.orphans` [proposta] (Phase 11, P3): what the start-up does with a client process that a
  * dead daemon left alive (architecture 5.21, step 2). `kill` (default, what the code did before it
  * was a key): end its tree, found by the pid and start instant of its `sessions` row or by the launch
@@ -3239,6 +3249,20 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         rehearsal: z.enum(TASK_REHEARSAL_MODES).default('advisory'),
+        /**
+         * [proposta] (Phase 9b, P14) A `code` step that fails ends the run `failed` (the engine has
+         * no pause) and, by `mode` (see {@link TASK_STEP_FAILED_MODES}), wakes the Director.
+         * `wake_after`: how many runs in a row must fail at the same node before it is woken (1:
+         * the first failure). `max_retries`: how many times the Director may answer `retry` for
+         * one streak of failures; past it, only `fix_definition` and `stop` are taken.
+         */
+        step_failed: z
+          .strictObject({
+            mode: z.enum(TASK_STEP_FAILED_MODES).default('director'),
+            wake_after: z.int().min(1).default(1),
+            max_retries: z.int().min(0).default(2),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Retries and checkpoints (architecture 5.16). Resolved: the preset is already applied. */

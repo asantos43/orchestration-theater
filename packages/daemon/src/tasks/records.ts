@@ -46,5 +46,15 @@ export const TaskRunRecordSchema = z.strictObject({
   compacted: z.enum(TASK_RUN_COMPACTIONS),
   /** Why the run did not end `done` (the reason of the engine), when it is known. */
   reason: z.string().max(500).optional(),
+  /**
+   * The step that ended the run `failed`: its node and the reason of the step (Phase 9b, P14).
+   * Optional, so a record of an older run still reads.
+   */
+  failure: z
+    .strictObject({
+      node: z.string().min(1).max(256),
+      reason: z.string().min(1).max(500),
+    })
+    .optional(),
 });
 export type TaskRunRecord = z.infer<typeof TaskRunRecordSchema>;
