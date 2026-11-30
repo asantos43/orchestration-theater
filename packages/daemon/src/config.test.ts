@@ -466,7 +466,7 @@ describe('parseConfig', () => {
       '    preset: classic',
       '    overrides:',
       '      layout.toggleSidebar: Alt+Z',
-      '      tabs.add: [Alt+T, F9]',
+      '      tabs.add: [Alt+T, F10]',
       '      layout.togglePanel: []',
       '  clipboard:',
       '    copy: system',
@@ -483,7 +483,7 @@ describe('parseConfig', () => {
     expect(ui.keymap.preset).toBe('classic');
     expect(ui.keymap.overrides).toEqual({
       'layout.toggleSidebar': 'Alt+Z',
-      'tabs.add': ['Alt+T', 'F9'],
+      'tabs.add': ['Alt+T', 'F10'],
       'layout.togglePanel': [],
     });
     expect(ui.clipboard.copy).toBe('system');
