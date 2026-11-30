@@ -9,6 +9,7 @@ import {
   TASK_DEFINITION_VERSION_MODES,
   TASK_REHEARSAL_MODES,
   TASK_RUN_OLDER_MODES,
+  TASK_STEP_FAILED_MODES,
   RECOVERY_NOTICE_MODES,
   RECOVERY_ORPHAN_MODES,
   SANDBOX_MCP_BRIDGE_MODES,
@@ -1788,6 +1789,7 @@ describe('tasks (Phase 9b, P8)', () => {
       definition_versions: { mode: 'all', keep: 10 },
       runs: { keep_full: 30, older: 'artifact_and_record', settle_poll: 2000 },
       rehearsal: 'advisory',
+      step_failed: { mode: 'director', wake_after: 1, max_retries: 2 },
     });
   });
 
@@ -1803,6 +1805,26 @@ describe('tasks (Phase 9b, P8)', () => {
     for (const mode of TASK_REHEARSAL_MODES) {
       expect(parseConfig(`tasks:\n  rehearsal: ${mode}\n`).tasks.rehearsal).toBe(mode);
     }
+  });
+
+  it('takes each mode of tasks.step_failed (Phase 9b, P14)', () => {
+    for (const mode of TASK_STEP_FAILED_MODES) {
+      const yaml = `tasks:\n  step_failed:\n    mode: ${mode}\n    wake_after: 3\n    max_retries: 0\n`;
+      expect(parseConfig(yaml).tasks.step_failed).toEqual({
+        mode,
+        wake_after: 3,
+        max_retries: 0,
+      });
+    }
+    expect(() => parseConfig('tasks:\n  step_failed:\n    mode: ignore\n')).toThrow(
+      /tasks\.step_failed\.mode/,
+    );
+    expect(() => parseConfig('tasks:\n  step_failed:\n    wake_after: 0\n')).toThrow(
+      /tasks\.step_failed\.wake_after/,
+    );
+    expect(() => parseConfig('tasks:\n  step_failed:\n    max_retries: -1\n')).toThrow(
+      /tasks\.step_failed\.max_retries/,
+    );
   });
 
   it('rejects an unknown mode, a keep below one and unknown keys', () => {

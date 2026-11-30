@@ -4,6 +4,7 @@ import type {
   TaskDefinitionVersionMode,
   TaskRehearsalMode,
   TaskRunOlderMode,
+  TaskStepFailedMode,
 } from '../config.js';
 
 /** What the tasks read of the configuration (`tasks.*`), at each call so a reload takes effect. */
@@ -22,6 +23,14 @@ export interface TaskSettings {
     readonly settlePollMs: number;
   };
   readonly rehearsal: TaskRehearsalMode;
+  /** `tasks.step_failed`: what a failed `code` step does (Phase 9b, P14). */
+  readonly stepFailed: {
+    readonly mode: TaskStepFailedMode;
+    /** Runs in a row that fail at the same node before the Director is woken. */
+    readonly wakeAfter: number;
+    /** Answers `retry` taken for one streak of failures. */
+    readonly maxRetries: number;
+  };
 }
 
 export function taskSettingsOf(config: Pick<DaemonConfig, 'tasks'>): TaskSettings {
@@ -37,6 +46,11 @@ export function taskSettingsOf(config: Pick<DaemonConfig, 'tasks'>): TaskSetting
       settlePollMs: tasks.runs.settle_poll,
     },
     rehearsal: tasks.rehearsal,
+    stepFailed: {
+      mode: tasks.step_failed.mode,
+      wakeAfter: tasks.step_failed.wake_after,
+      maxRetries: tasks.step_failed.max_retries,
+    },
   };
 }
 
@@ -44,4 +58,5 @@ export const DEFAULT_TASK_SETTINGS: TaskSettings = {
   definitionVersions: { mode: 'all', keep: 10 },
   runs: { keepFull: 30, older: 'artifact_and_record', settlePollMs: 2000 },
   rehearsal: 'advisory',
+  stepFailed: { mode: 'director', wakeAfter: 1, maxRetries: 2 },
 };

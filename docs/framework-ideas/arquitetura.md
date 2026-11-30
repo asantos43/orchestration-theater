@@ -2840,11 +2840,16 @@ tasks:
     mode: all                    # all | last_n
     keep: 10                     # usado por last_n
   rehearsal: advisory            # advisory | required | off
+  step_failed:                   # [proposta] Fase 9b, P14: o que fazer quando um passo `code` falha
+    mode: director               # director | record_only
+    wake_after: 1                # execuções seguidas com falha no mesmo passo antes de acordar o Diretor
+    max_retries: 2               # quantas vezes o Diretor pode pedir `retry` na mesma sequência de falhas
 ```
 
 - **Execuções além do limite** (Fase 9b, P8; decidido em 2026-11-29 pelo código, [proposta]). A pasta é podada conforme `older`: `artifact_and_record` deixa o artefato final e o `run.json` e tira as entradas e as saídas intermediárias; `record_only` deixa só o `run.json`; `delete` apaga a pasta. Uma execução ainda aberta nunca é podada. Cada poda gera o evento `task.run.pruned`.
 - **Versões da definição.** Com `last_n`, ficam as `keep` mais novas. A versão ativa (a mais nova) e uma versão em que uma execução aberta nasceu nunca são apagadas, qualquer que seja o valor da chave **[proposta]**. Cada poda gera `task.definition.pruned`.
 - **Ensaio** (`tasks.rehearsal`, [proposta]). `advisory`: o ensaio roda antes de o rascunho ser mostrado e o resultado vai junto, mesmo falho; `required`: um ensaio que não termina `done` recusa o rascunho (`rehearsal_failed`); `off`: sem ensaio.
+- **Falha de passo de código** (Fase 9b, P14; ponto de julgamento 5, `task_step_failed`; [proposta] nas chaves `tasks.step_failed.*`). O motor não tem pausa [V]: um passo que falha encerra a execução como `failed`. O daemon então abre, sobre a execução encerrada, a decisão `judge.task_step_failed` (id `<execução>:judge:task_step_failed`, a mesma depois de um reinício) e acorda o Diretor da tarefa. Com `mode: director` e `wake_after` falhas seguidas no mesmo passo ele é acordado; abaixo disso, ou com `record_only`, só o evento é gerado. A resposta é `{action: fix_definition, definition}`, que faz um `task.define` sobre a versão atual (vira rascunho para o Producer), `{action: retry}`, que roda de novo com as mesmas entradas (até `max_retries`), ou `{action: stop}`. `skip` é recusado: o motor não pula passo [N]. Uma nova falha cancela a decisão pendente anterior da tarefa, e a subida (`reconcile`) acorda de novo as que ficaram pendentes.
 - **Arquivos no lugar das tabelas** (P8, [proposta]). A definição (`definition/versions/<versão>.json`) e o registro de cada execução (`runs/<n>/run.json`) ficam na pasta da tarefa, e não nas tabelas `task_definitions` e `task_runs`; o store guarda o cenário, as decisões (rascunhos) e as peças. Mover para tabelas fica [N].
 
 #### Eventos
@@ -2852,6 +2857,7 @@ tasks:
 - `scenario.*`: criação, importação (com as convenções detectadas), promoção, anexo recebido, Diretor adormecido ou acordado.
 - `task.*`: versão da definição criada, ensaio, aprovação, execução iniciada, passo concluído ou falho, artefato final, entrega.
   - Fase 9b, P8: `task.definition.saved`, `task.definition.pruned`, `task.rehearsal.finished`, `task.draft.proposed`, `task.draft.cancelled`, `task.promotion.confirmed`, `task.run.started`, `task.run.finished`, `task.run.refused`, `task.run.artifact_missing` e `task.run.pruned`.
+  - Fase 9b, P14: `task.step.failed` (um passo `code` falhou; desfecho `director_woken`, `below_threshold`, `record_only` ou `director_unavailable`) e `task.step.judged` (o Diretor respondeu: `fix_definition`, `retry`, `skip` ou `stop`; desfecho `run_started`, `draft_opened`, `stopped` ou `refused`).
 
 ### 5.21 Durabilidade e recuperação
 

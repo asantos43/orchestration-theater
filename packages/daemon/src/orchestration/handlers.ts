@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Conflict,
   type askProducerInput,
+  type DecisionRecord,
   type JsonObject,
   type JsonValue,
   NotFound,
@@ -25,6 +26,7 @@ import {
   type PlayRunner,
 } from '../pipeline/index.js';
 import type { ChatFlow } from '../scenarios/chat-flow.js';
+import { TASK_STEP_FAILED_KIND, type StepFailedAnswer } from '../tasks/step-failed.js';
 import type { UnattendedPort } from '../unattended/service.js';
 import { questionsOfInput, watchQuestion } from '../unattended/watch.js';
 import type { Workspace } from '../workspace/index.js';
@@ -135,6 +137,15 @@ function asObject(value: JsonValue): JsonObject {
   return isRecord(value) ? value : { answer: value };
 }
 
+/**
+ * What settles the judgment point `task_step_failed` (Phase 9b, P14): the decision belongs to a run
+ * of a task that already ended, so it has no play and no machine to say `JUDGED` to. The task
+ * service applies the answer (`retry`, `fix_definition`, `stop`) and settles the decision.
+ */
+export interface TaskJudgePort {
+  answerStepFailed(decision: DecisionRecord, answer: StepFailedAnswer): Promise<JsonObject>;
+}
+
 function notReady(): ToolFailure {
   return new ToolFailure(
     'not_ready',
@@ -153,6 +164,12 @@ function notReady(): ToolFailure {
 export class OrchestrationHandlers {
   readonly board = new QuestionBoard();
   #runtime: OrchestrationRuntime | undefined;
+  #taskJudge: TaskJudgePort | undefined;
+
+  /** The task service is handed in when the daemon is composed (it needs the rest first). */
+  bindTaskJudge(port: TaskJudgePort | undefined): void {
+    this.#taskJudge = port;
+  }
 
   /** The runtime is handed in when the daemon is composed; `undefined` unbinds it (shutdown). */
   bind(runtime: OrchestrationRuntime | undefined): void {
@@ -203,6 +220,33 @@ export class OrchestrationHandlers {
   }
 
   /** The judgment points and questions the Director has to settle, and where the scenario stands. */
+  /** `task_step_failed`: checked by the point, applied by the task service (not by a machine). */
+  async #decideStepFailed(
+    decision: DecisionRecord,
+    payload: JsonValue,
+  ): Promise<JsonObject | ToolFailure> {
+    const port = this.#taskJudge;
+    if (port === undefined) return notReady();
+    const problems = isRecord(payload)
+      ? answerProblems('task_step_failed', payload, decision.input)
+      : ['the payload must be a JSON object'];
+    if (!isRecord(payload) || problems.length > 0) {
+      const example = answerGuide('task_step_failed', decision.input)?.example;
+      return new ToolFailure(
+        'invalid_answer',
+        `The payload does not fit the point "task_step_failed": ${problems.join('; ')}.${
+          example === undefined ? '' : ` A valid payload looks like ${JSON.stringify(example)}.`
+        } \`next_action\` shows the full schema under "answer".`,
+      );
+    }
+    try {
+      return await port.answerStepFailed(decision, payload as unknown as StepFailedAnswer);
+    } catch (error) {
+      if (error instanceof ToolFailure) return error;
+      throw error;
+    }
+  }
+
   async #nextAction(rt: OrchestrationRuntime, scenarioId: string): Promise<JsonObject> {
     const pending = await rt.store.decisions.list({ scenarioId, states: ['pending'] });
     const mine: JsonObject[] = [];
@@ -338,6 +382,9 @@ export class OrchestrationHandlers {
         decidedBy: 'director',
       });
       return { ok: true };
+    }
+    if (decision.kind === TASK_STEP_FAILED_KIND && playId === null) {
+      return this.#decideStepFailed(decision, input.payload);
     }
     if (playId === null) {
       return new ToolFailure('not_found', `The decision "${decision.id}" has no play.`);
