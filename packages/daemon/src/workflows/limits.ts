@@ -58,11 +58,14 @@ export interface ScheduleCeiling {
 }
 
 /**
- * The ceilings the preset gives when `schedule.budget.*` names none (N13). Only `balanced` exists
- * until the scheduler (P6) adds `schedule.preset` and its other two presets.
+ * The ceilings the preset gives when `schedule.budget.*` names none (N13). The names are the ones of
+ * `schedule.preset` (P6). `balanced` is 1 h and US$ 5 (plan); [proposta] `conservative` is 30 min and
+ * US$ 2, and `relaxed` is 2 h and US$ 10.
  */
 export const SCHEDULE_BUDGET_PRESETS = {
   balanced: { maxDurationMs: 3_600_000, usd: 5 },
+  conservative: { maxDurationMs: 1_800_000, usd: 2 },
+  relaxed: { maxDurationMs: 7_200_000, usd: 10 },
 } as const satisfies Record<string, Required<ScheduleCeiling>>;
 export type ScheduleBudgetPreset = keyof typeof SCHEDULE_BUDGET_PRESETS;
 

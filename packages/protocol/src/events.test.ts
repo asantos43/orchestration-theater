@@ -272,6 +272,13 @@ describe('daemon event registry', () => {
       'decision.unattended',
       'schedule.os_trigger_set',
       'schedule.os_trigger_failed',
+      'schedule.fired',
+      'schedule.skipped',
+      'schedule.deferred',
+      'schedule.missed',
+      'schedule.run_started',
+      'schedule.run_finished',
+      'schedule.run_failed',
     ]);
     for (const [type, entry] of Object.entries(DAEMON_EVENT_TYPES)) {
       expect(entry.schemaVersion).toBe(type === 'executor.selected' ? 2 : 1);

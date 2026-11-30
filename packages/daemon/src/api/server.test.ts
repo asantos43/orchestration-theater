@@ -546,4 +546,75 @@ describe('ApiServer', () => {
       expect(refused).toBe(true);
     });
   });
+
+  describe('POST /v1/schedules/fire (Phase 9b, P6)', () => {
+    const fire = (api: ApiServer, body?: string, headers = bearer()): Promise<Answer> =>
+      call(`${api.url}/v1/schedules/fire`, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body }),
+      });
+
+    it('is a 404 until a handler is set, and again when it is taken off', async () => {
+      const api = await start();
+      expect((await fire(api, '{}')).status).toBe(404);
+      api.setScheduleFire(() => Promise.resolve(1));
+      expect((await fire(api, '{}')).status).toBe(200);
+      api.setScheduleFire(undefined);
+      expect((await fire(api, '{}')).status).toBe(404);
+    });
+
+    it('goes through the guard: no token is a 401 and the handler does not run', async () => {
+      const api = await start();
+      let calls = 0;
+      api.setScheduleFire(() => {
+        calls += 1;
+        return Promise.resolve(1);
+      });
+      expect((await fire(api, '{}', {})).status).toBe(401);
+      expect(calls).toBe(0);
+    });
+
+    it('fires what is due for `{}` and for no body, and says how many', async () => {
+      const api = await start();
+      const seen: (string | undefined)[] = [];
+      api.setScheduleFire((task) => {
+        seen.push(task);
+        return Promise.resolve(2);
+      });
+      const empty = await fire(api, '{}');
+      expect(empty.status).toBe(200);
+      expect(empty.json()).toEqual({ fired: 2 });
+      expect((await fire(api)).json()).toEqual({ fired: 2 });
+      expect(seen).toEqual([undefined, undefined]);
+    });
+
+    it('hands the schedule id to the handler, and a schedule it does not know is a 404', async () => {
+      const api = await start();
+      const seen: (string | undefined)[] = [];
+      api.setScheduleFire((task) => {
+        seen.push(task);
+        return Promise.resolve(task === 'SCH1' ? 1 : undefined);
+      });
+      const known = await fire(api, '{"task":"SCH1"}');
+      expect(known.status).toBe(200);
+      expect(known.json()).toEqual({ fired: 1 });
+      expect((await fire(api, '{"task":"SCH9"}')).status).toBe(404);
+      expect(seen).toEqual(['SCH1', 'SCH9']);
+    });
+
+    it('refuses a body that is not JSON or whose task is not an id, with a 400', async () => {
+      const api = await start();
+      let calls = 0;
+      api.setScheduleFire(() => {
+        calls += 1;
+        return Promise.resolve(0);
+      });
+      for (const body of ['not json', '[]', '{"task":1}', '{"task":""}']) {
+        const answer = await fire(api, body);
+        expect(answer.status, body).toBe(400);
+      }
+      expect(calls).toBe(0);
+    });
+  });
 });
