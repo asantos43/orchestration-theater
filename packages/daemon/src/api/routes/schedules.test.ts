@@ -111,11 +111,60 @@ describe('the schedules over REST', () => {
     expect((await rig.call('POST', '/v1/schedules/SCH404/run')).status).toBe(404);
   });
 
+  it('lists the history of one schedule, newest moment first, by state and by page', async () => {
+    const rig = await makeRig();
+    await rig.call('POST', '/v1/schedules', { ...body, confirm: true });
+    await rig.call('POST', '/v1/schedules', { ...body, confirm: true });
+    const times = [1_000, 3_000, 2_000];
+    for (const scheduledFor of times) {
+      await rig.store.scheduleRuns.create({
+        scheduleId: 'SCH1',
+        scheduledFor,
+        state: scheduledFor === 2_000 ? 'failed' : 'skipped',
+        reason: scheduledFor === 2_000 ? 'boom' : 'paused',
+      });
+    }
+    await rig.store.scheduleRuns.create({
+      scheduleId: 'SCH2',
+      scheduledFor: 9_000,
+      state: 'missed',
+    });
+
+    const all = await rig.call('GET', '/v1/schedules/SCH1/runs');
+    expect(all.status).toBe(200);
+    expect(all.json.items.map((item: any) => item.scheduledFor)).toEqual([3_000, 2_000, 1_000]);
+    expect(all.json.items[0]).toMatchObject({
+      scheduleId: 'SCH1',
+      state: 'skipped',
+      reason: 'paused',
+      firedAt: null,
+      workflowRunId: null,
+    });
+    expect(all.json.nextCursor).toBeNull();
+
+    const failed = await rig.call('GET', '/v1/schedules/SCH1/runs?state=failed');
+    expect(failed.json.items.map((item: any) => item.reason)).toEqual(['boom']);
+
+    const first = await rig.call('GET', '/v1/schedules/SCH1/runs?limit=2');
+    expect(first.json.items).toHaveLength(2);
+    expect(first.json.nextCursor).not.toBeNull();
+    const second = await rig.call(
+      'GET',
+      `/v1/schedules/SCH1/runs?limit=2&after=${first.json.nextCursor as string}`,
+    );
+    expect(second.json.items.map((item: any) => item.scheduledFor)).toEqual([1_000]);
+    expect(second.json.nextCursor).toBeNull();
+
+    expect((await rig.call('GET', '/v1/schedules/SCH99/runs')).status).toBe(404);
+    expect((await rig.call('GET', '/v1/schedules/SCH1/runs?state=bogus')).status).toBe(400);
+  });
+
   it('answers 503 when the daemon composes no scheduler', async () => {
     const rig = await makeRig({ bare: true });
     for (const [method, path] of [
       ['GET', '/v1/schedules'],
       ['GET', '/v1/schedules/SCH1'],
+      ['GET', '/v1/schedules/SCH1/runs'],
       ['POST', '/v1/schedules/SCH1/pause'],
       ['POST', '/v1/schedules/SCH1/run'],
     ] as const) {

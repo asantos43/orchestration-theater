@@ -34,6 +34,7 @@ export const UI_TAB_CONTEXTS = [
   'plugins',
   'workflows',
   'bundles',
+  'agenda',
 ] as const;
 export type UiTabContext = (typeof UI_TAB_CONTEXTS)[number];
 

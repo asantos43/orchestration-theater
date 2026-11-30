@@ -44,6 +44,7 @@ import {
   UiRenderConfigSchema,
   UiRuntimeConfigSchema,
   UiNewProjectConfigSchema,
+  UiAgendaConfigSchema,
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
@@ -4199,6 +4200,8 @@ export const DaemonConfigSchema = z
         settingsTab: UiSettingsTabConfigSchema.prefault({}),
         /** [proposta] (P11 of Phase 11b) The tab Workflows: when it validates, whether it confirms to activate, the indent. */
         workflowsTab: UiWorkflowsTabConfigSchema.prefault({}),
+        /** [proposta] (P12 of Phase 9b) The tab Agenda: how many runs the history lists and whether pause and run now ask first. */
+        agenda: UiAgendaConfigSchema.prefault({}),
         /** [proposta] (N330) The quota of the subscriptions as what is left (`remaining`) or as the use (`used`). */
         quota: UiQuotaConfigSchema.prefault({}),
       })

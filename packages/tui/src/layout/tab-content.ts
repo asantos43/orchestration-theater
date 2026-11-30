@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createElement } from 'react';
+import { agendaTab } from '../agenda/index.js';
 import { bundlesTab } from '../bundles/index.js';
 import { directTab } from '../tabs/direct/index.js';
 import { DirectivesTab, SECTION_IDS as DIRECTIVES_SECTIONS } from '../tabs/directives/index.js';
@@ -32,4 +33,5 @@ export const TAB_CONTENT: TabContentMap = {
   plugins: pluginsTab, // Phase 9, P11
   workflows: workflowsTab, // Phase 11b, P11
   bundles: bundlesTab, // Phase 11c, P14
+  agenda: agendaTab, // Phase 9b, P12
 };

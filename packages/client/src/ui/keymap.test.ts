@@ -115,11 +115,11 @@ describe('ui.keymap.overrides', () => {
     const { keymap } = bindings(env, {
       'layout.toggleSidebar': 'Alt+Z',
       'layout.togglePanel': [],
-      'tabs.add': ['Alt+T', 'F9'],
+      'tabs.add': ['Alt+T', 'F10'],
     });
     expect(keymap.bindings.get('layout.toggleSidebar')).toEqual(['Alt+Z']);
     expect(keymap.bindings.get('layout.togglePanel')).toEqual([]);
-    expect(keymap.bindings.get('tabs.add')).toEqual(['Alt+T', 'F9']);
+    expect(keymap.bindings.get('tabs.add')).toEqual(['Alt+T', 'F10']);
   });
 
   it('refuses a shortcut that another action already has', () => {

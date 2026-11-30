@@ -199,6 +199,35 @@ function bundlesActions(): NonNullable<UiRegistryDefinition['actions']> {
 }
 
 /**
+ * The actions of the tab Agenda (P12 of Phase 9b), in the context `agenda`. [proposta] Bare letters,
+ * like the tabs Settings, Plugins, Workflows and Bundles: `K`/`J` walk the scheduled tasks, `P`
+ * pauses the one under the cursor (it stops firing), `E` resumes it, `N` runs it now (one run that
+ * does not move its schedule) and `R` reads the list again. A pause and a run now ask first
+ * (`ui.agenda.confirm`); the question takes the keyboard while it is open. They are not commands of
+ * the palette: they act on the task under the cursor.
+ */
+const AGENDA_KEYS: readonly (readonly [name: string, keys: readonly string[]])[] = [
+  ['itemPrev', ['K']],
+  ['itemNext', ['J']],
+  ['pause', ['P']],
+  ['resume', ['E']],
+  ['runNow', ['N']],
+  ['reload', ['R']],
+];
+
+function agendaActions(): NonNullable<UiRegistryDefinition['actions']> {
+  return AGENDA_KEYS.map(([name, keys]) => ({
+    id: `agenda.${name}`,
+    textKey: `actions.agenda.${name}`,
+    group: 'agenda',
+    context: 'agenda' as const,
+    surfaces: ['tui' as const],
+    palette: false,
+    keys: terminalKeys(keys),
+  }));
+}
+
+/**
  * The actions of the setup assistant (P17 of docs/18), in the context `setup`: the screen of the
  * assistant is not an area of the layout, so these keys are alive only while it is open. [proposta]
  * The letters are bare because a field is read by the screen itself, which takes every key while a
@@ -252,8 +281,7 @@ function setupActions(): NonNullable<UiRegistryDefinition['actions']> {
 
 /**
  * The entries of the registry for the terminal, from the table of 5.13 ("Mapa de teclas") and the
- * tabs of the work panel. The tab Agenda (Phase 9b) is not here yet: it enters with a line of
- * `tabs`, and the catalog `tui` gets its name.
+ * tabs of the work panel. The tab Agenda (P12 of Phase 9b) is the last one, on F9.
  */
 export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
   groups: [
@@ -266,6 +294,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'plugins', textKey: 'groups.plugins', order: 39 },
     { id: 'workflows', textKey: 'groups.workflows', order: 39 },
     { id: 'bundles', textKey: 'groups.bundles', order: 39 },
+    { id: 'agenda', textKey: 'groups.agenda', order: 39 },
     { id: 'setup', textKey: 'groups.setup', order: 38 },
     { id: 'general', textKey: 'groups.general', order: 40 },
   ],
@@ -279,6 +308,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'plugins', textKey: 'tabs.plugins', order: 70, keys: terminalKeys(['F6']) },
     { id: 'workflows', textKey: 'tabs.workflows', order: 80, keys: terminalKeys(['F7']) },
     { id: 'bundles', textKey: 'tabs.bundles', order: 90, keys: terminalKeys(['F8']) },
+    { id: 'agenda', textKey: 'tabs.agenda', order: 100, keys: terminalKeys(['F9']) },
   ],
   actions: [
     {
@@ -792,6 +822,7 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
     ...pluginsActions(),
     ...workflowsActions(),
     ...bundlesActions(),
+    ...agendaActions(),
     ...setupActions(),
     {
       id: 'palette.open',
