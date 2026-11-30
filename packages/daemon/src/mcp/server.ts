@@ -229,7 +229,10 @@ function describe(tool: ToolDefinition): string {
     return 'List the schedules of the agenda, the oldest first, optionally by state or target.';
   }
   if (tool.name === 'pause_schedule') {
-    return 'Pause a schedule so it stops firing. The Producer resumes it when they want.';
+    return (
+      'Pause a schedule so it stops firing. The call shows the Producer which schedule it is and ' +
+      'waits; it pauses only if the Producer answers Pause. The reply says whether it was paused.'
+    );
   }
   return `OTheater framework tool ${tool.name}.`;
 }

@@ -7,7 +7,7 @@ import type { AskApproval } from '../browser/approval.js';
 import { ToolFailure, ToolHandlers, type ToolCall } from '../mcp/handlers.js';
 import { ScheduleManager } from './manage.js';
 import { ScheduleRepository } from './schedule-repository.js';
-import { CANCEL_LABEL, SAVE_LABEL, ScheduleTools } from './tools.js';
+import { CANCEL_LABEL, PAUSE_LABEL, SAVE_LABEL, ScheduleTools } from './tools.js';
 
 const START = Date.parse('2026-05-10T12:00:00Z');
 const SP = 'America/Sao_Paulo';
@@ -400,7 +400,7 @@ describe('the tools schedule, list_schedules and pause_schedule', () => {
       const all = (await invoke(t.handlers, 'list_schedules', {})) as { id: string }[];
       expect(all.map((item) => item.id)).toEqual(['SCH1', 'SCH2']);
       expect(all[0]).toMatchObject({ target: 'nightly', state: 'active', timezone: SP });
-      await invoke(t.handlers, 'pause_schedule', { scheduleId: 'SCH2' });
+      await t.manager.pause('SCH2');
       const paused = (await invoke(t.handlers, 'list_schedules', { state: 'paused' })) as {
         id: string;
       }[];
@@ -408,15 +408,121 @@ describe('the tools schedule, list_schedules and pause_schedule', () => {
       expect(await invoke(t.handlers, 'list_schedules', { target: 'ghost' })).toEqual([]);
     });
 
-    it('pauses a schedule with no question, and writes schedule.paused with the source mcp', async () => {
-      const result = await invoke(t.handlers, 'pause_schedule', { scheduleId: 'SCH1' });
-      expect(result).toMatchObject({ id: 'SCH1', state: 'paused' });
-      expect(t.asked).toEqual([]);
-      const events = await t.events();
-      expect(events.at(-1)).toMatchObject({
+    /** The same two schedules, with a Producer that answers `answer`. */
+    async function pausing(answer?: SetupOptions['answer'], rest: SetupOptions = {}) {
+      const other = await setup({ ...rest, ...(answer === undefined ? {} : { answer }) });
+      other.tools.bind(other.manager);
+      await other.manager.create(
+        {
+          target: 'nightly',
+          trigger: { kind: 'cron', expression: '0 9 * * *' },
+          timezone: SP,
+          rules: { scenario: 'S1' },
+        },
+        { confirm: true },
+      );
+      return other;
+    }
+
+    it('asks the Producer first and pauses only after Pause, writing schedule.paused with the source mcp', async () => {
+      const p = await pausing(PAUSE_LABEL);
+      const pending = invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH1' });
+      const result = await pending;
+      expect(result).toEqual({ paused: true, scheduleId: 'SCH1', state: 'paused' });
+      expect(p.asked).toHaveLength(1);
+      expect(p.asked[0]).toMatchObject({
+        scenarioId: 'talk-1',
+        labels: [PAUSE_LABEL, CANCEL_LABEL],
+        recommended: undefined,
+      });
+      expect(p.asked[0]?.question).toContain('SCH1');
+      expect(p.asked[0]?.question).toContain('nightly');
+      expect((await p.repository.list())[0]?.state).toBe('paused');
+      expect((await p.events()).at(-1)).toMatchObject({
         type: 'schedule.paused',
         payload: { schedule: 'SCH1', source: 'mcp' },
       });
+    });
+
+    it('does not pause while the Producer has not answered', async () => {
+      let release: (value: JsonValue) => void = () => undefined;
+      const p = await pausing(
+        () =>
+          new Promise<JsonValue>((resolve) => {
+            release = resolve;
+          }),
+      );
+      const pending = invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH1' });
+      await vi.waitFor(() => {
+        expect(p.asked).toHaveLength(1);
+      });
+      expect((await p.repository.list())[0]?.state).toBe('active');
+      expect(await p.types()).not.toContain('schedule.paused');
+      release(PAUSE_LABEL);
+      expect(await pending).toMatchObject({ paused: true });
+    });
+
+    it('does not pause on Cancel, on both, on another text, on a null answer or on none', async () => {
+      const answers: [string, JsonValue][] = [
+        ['Cancel', CANCEL_LABEL],
+        ['both', [PAUSE_LABEL, CANCEL_LABEL]],
+        ['free text', 'pause it, please'],
+        ['a null', null],
+        ['an empty list', []],
+      ];
+      for (const [name, answer] of answers) {
+        const p = await pausing(answer);
+        const result = await invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH1' });
+        expect(result, name).toMatchObject({ paused: false, scheduleId: 'SCH1', state: 'active' });
+        expect((await p.repository.list())[0]?.state, name).toBe('active');
+        expect(await p.types(), name).not.toContain('schedule.paused');
+      }
+    });
+
+    it('answers paused false, and writes nothing, when the question fails, the call is aborted or nobody can be asked', async () => {
+      const failing = await pausing(() => Promise.reject(new Error('the chat closed')));
+      expect(
+        await invoke(failing.handlers, 'pause_schedule', { scheduleId: 'SCH1' }),
+      ).toMatchObject({ paused: false, reason: 'cancelled' });
+      expect(await failing.types()).not.toContain('schedule.paused');
+
+      const controller = new AbortController();
+      const waiting = await pausing(() => new Promise<JsonValue>(() => undefined));
+      const pending = invoke(
+        waiting.handlers,
+        'pause_schedule',
+        { scheduleId: 'SCH1' },
+        { signal: controller.signal },
+      );
+      await vi.waitFor(() => {
+        expect(waiting.asked).toHaveLength(1);
+      });
+      controller.abort();
+      expect(await pending).toMatchObject({ paused: false, reason: 'cancelled' });
+      expect((await waiting.repository.list())[0]?.state).toBe('active');
+
+      for (const rest of [{ noAsk: true }, { notUp: true }]) {
+        const p = await pausing(undefined, rest);
+        expect(await invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH1' })).toMatchObject({
+          paused: false,
+          reason: 'unavailable',
+        });
+        expect((await p.repository.list())[0]?.state).toBe('active');
+        expect(await p.types()).not.toContain('schedule.paused');
+      }
+    });
+
+    it('does not ask for an id that is not there, and needs the chat to ask in', async () => {
+      const p = await pausing(PAUSE_LABEL);
+      expect(
+        (await failure(invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH99' }))).code,
+      ).toBe('not_found');
+      expect(p.asked).toEqual([]);
+      const nowhere = await failure(
+        invoke(p.handlers, 'pause_schedule', { scheduleId: 'SCH1' }, { playId: undefined }),
+      );
+      expect(nowhere.code).toBe('scenario_required');
+      expect(p.asked).toEqual([]);
     });
 
     it('answers not_found for an id that is not there, and invalid_input for a bad call', async () => {

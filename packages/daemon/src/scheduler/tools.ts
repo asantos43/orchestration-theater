@@ -20,6 +20,8 @@ import type { ScheduleManager } from './manage.js';
 /** The two answers of the question that asks the Producer to save a schedule. */
 export const SAVE_LABEL = 'Save';
 export const CANCEL_LABEL = 'Cancel';
+/** The yes of the question that asks the Producer to pause one (the no is {@link CANCEL_LABEL}). */
+export const PAUSE_LABEL = 'Pause';
 
 /** What the tools use of the manager: the one door of the registry of schedules. */
 export type ScheduleDoor = Pick<ScheduleManager, 'create' | 'list' | 'pause'>;
@@ -71,8 +73,9 @@ const FIELDS_OF_KIND: Readonly<Record<ScheduleInput['kind'], readonly (keyof Sch
  * approvals of the browser, instead of two calls (`draft` then `confirm`): there is no `confirm`
  * argument a model could pass by itself, so a schedule is saved only after the Producer answers
  * {@link SAVE_LABEL}. Every other answer (the other option, free text, both, none, the call
- * aborted, nobody to ask) saves nothing. `pause_schedule` is direct: pausing is the safe side and
- * the Producer resumes it (`ot schedule resume`).
+ * aborted, nobody to ask) saves nothing. `pause_schedule` is the same pattern (the prompt of the
+ * Director says both go through the Producer): one call that asks and waits, and only the exact
+ * {@link PAUSE_LABEL} pauses; any other end answers `paused: false` and writes nothing.
  */
 export class ScheduleTools {
   #door: ScheduleDoor | undefined;
@@ -110,47 +113,22 @@ export class ScheduleTools {
     // The draft: validated, with its first moment, and nothing written.
     const draft = await guarded(() => door.create(schedule, { source: 'mcp' }));
     const view = draftView(draft.draft);
-    const ask = this.ask();
-    if (ask === undefined) {
-      throw new ToolFailure(
-        'producer_unavailable',
-        'There is nobody to ask yet, so the schedule was not saved.',
-        view,
-      );
-    }
-    const asked = await ask(scenarioId, {
-      questions: [
-        {
-          question: questionText(input, draft.draft),
-          options: [
-            { label: SAVE_LABEL, description: 'Save the schedule; it fires from the next moment.' },
-            { label: CANCEL_LABEL, description: 'Do not save it.' },
-          ],
-          multi_select: false,
-          open: false,
-        },
-      ],
+    const verdict = await this.#verdict(call, scenarioId, {
+      question: questionText(input, draft.draft),
+      yes: { label: SAVE_LABEL, description: 'Save the schedule; it fires from the next moment.' },
+      no: { label: CANCEL_LABEL, description: 'Do not save it.' },
     });
-    if (asked === undefined) {
+    if (verdict === 'unavailable') {
       throw new ToolFailure(
         'producer_unavailable',
         'There is nobody to ask yet, so the schedule was not saved.',
         view,
       );
     }
-    let answers: string[];
-    try {
-      answers = answersOf(await untilAborted(asked.answer, call.caller.signal)).map((entry) =>
-        entry.trim().toLowerCase(),
-      );
-    } catch (error) {
-      if (error instanceof ToolFailure) throw error;
+    if (verdict === 'cancelled') {
       throw new ToolFailure('cancelled', 'The question was not answered, so nothing was saved.');
     }
-    // Only an exact yes saves; "Cancel" next to it, free text or an empty answer all mean no.
-    const yes =
-      answers.includes(SAVE_LABEL.toLowerCase()) && !answers.includes(CANCEL_LABEL.toLowerCase());
-    if (!yes) return { saved: false, ...view };
+    if (verdict === 'no') return { saved: false, ...view };
     const saved = await guarded(() => door.create(schedule, { confirm: true, source: 'mcp' }));
     const record = saved.schedule;
     if (record === undefined) {
@@ -175,9 +153,68 @@ export class ScheduleTools {
     );
   }
 
-  async #pause(call: ToolCall): Promise<ApiSchedule> {
+  async #pause(call: ToolCall): Promise<Record<string, unknown>> {
     const input = parse(PauseInputSchema, call.input);
-    return await guarded(() => this.#doorOf().pause(input.scheduleId, { source: 'mcp' }));
+    const door = this.#doorOf();
+    const scenarioId = await this.#scenarioOf(call);
+    const current = (await guarded(() => door.list({}))).find(
+      (item) => item.id === input.scheduleId,
+    );
+    if (current === undefined) {
+      throw new ToolFailure('not_found', `There is no schedule ${input.scheduleId}.`);
+    }
+    const verdict = await this.#verdict(call, scenarioId, {
+      question: pauseQuestionText(current),
+      yes: { label: PAUSE_LABEL, description: 'Pause the schedule; it stops firing.' },
+      no: { label: CANCEL_LABEL, description: 'Leave it as it is.' },
+    });
+    if (verdict !== 'yes') {
+      // Not an error: the Producer (or the lack of one) said no, and nothing was written.
+      return { paused: false, scheduleId: current.id, state: current.state, reason: verdict };
+    }
+    const paused = await guarded(() => door.pause(input.scheduleId, { source: 'mcp' }));
+    return { paused: true, scheduleId: paused.id, state: paused.state };
+  }
+
+  /**
+   * Asks the Producer a yes or no and waits. `yes` only when the answer is the label of the yes
+   * alone: "no" next to it, free text, an empty answer all mean `no`. `unavailable` when nobody
+   * can be asked; `cancelled` when the question fails or the call is aborted.
+   */
+  async #verdict(
+    call: ToolCall,
+    scenarioId: string,
+    ask: {
+      question: string;
+      yes: { label: string; description: string };
+      no: { label: string; description: string };
+    },
+  ): Promise<'yes' | 'no' | 'unavailable' | 'cancelled'> {
+    const asker = this.ask();
+    if (asker === undefined) return 'unavailable';
+    const asked = await asker(scenarioId, {
+      questions: [
+        {
+          question: ask.question,
+          options: [ask.yes, ask.no],
+          multi_select: false,
+          open: false,
+        },
+      ],
+    });
+    if (asked === undefined) return 'unavailable';
+    let answers: string[];
+    try {
+      answers = answersOf(await untilAborted(asked.answer, call.caller.signal)).map((entry) =>
+        entry.trim().toLowerCase(),
+      );
+    } catch {
+      return 'cancelled';
+    }
+    return answers.includes(ask.yes.label.toLowerCase()) &&
+      !answers.includes(ask.no.label.toLowerCase())
+      ? 'yes'
+      : 'no';
   }
 
   /** The scenario of the chat the call comes from: where the question to the Producer appears. */
@@ -371,7 +408,7 @@ function spanText(ms: number): string {
   return parts.join('');
 }
 
-function triggerText(draft: ApiScheduleDraft): string {
+function triggerText(draft: Pick<ApiScheduleDraft, 'trigger' | 'timezone'>): string {
   const { trigger, timezone } = draft;
   switch (trigger.kind) {
     case 'once':
@@ -402,4 +439,17 @@ function questionText(input: ScheduleInput, draft: ApiScheduleDraft): string {
   ];
   const body = lines.join('\n');
   return body.length <= QUESTION_MAX ? body : `${body.slice(0, QUESTION_MAX - 1)}…`;
+}
+
+/** The question of the pause: which schedule, what it starts and when it would fire next. */
+function pauseQuestionText(schedule: ApiSchedule): string {
+  const lines = [
+    `Pause the schedule ${schedule.id}?`,
+    `Workflow: ${schedule.target}`,
+    `Trigger: ${triggerText(schedule)}`,
+    `Time zone: ${schedule.timezone}`,
+    `State: ${schedule.state}`,
+    `Next run: ${nextText(schedule.nextFireAt, schedule.timezone) ?? 'none yet'}`,
+  ];
+  return lines.join('\n');
 }

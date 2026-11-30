@@ -2,7 +2,7 @@
 import { FakeClock, InMemoryStore } from '@otheater/core/testing';
 import pino from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SAVE_LABEL, ScheduleTools } from './tools.js';
+import { PAUSE_LABEL, SAVE_LABEL, ScheduleTools } from './tools.js';
 import { FrameworkMcpServer, ToolHandlers, type McpGrant } from '../mcp/index.js';
 import { buildDaemonRegistries } from '../registries.js';
 import { captureLogger } from '../test-helpers.js';
@@ -19,7 +19,7 @@ const registries = buildDaemonRegistries();
 const running: FrameworkMcpServer[] = [];
 const TOOLS = ['schedule', 'list_schedules', 'pause_schedule'];
 
-async function setup() {
+async function setup(answer: string = SAVE_LABEL) {
   const clock = new FakeClock(Date.parse('2026-05-10T12:00:00Z'));
   const store = new InMemoryStore({ clock });
   await store.scenarios.create({
@@ -55,7 +55,7 @@ async function setup() {
   const questions: string[] = [];
   const tools = new ScheduleTools(store, () => (_scenarioId, input) => {
     questions.push(input.questions[0]?.question ?? '');
-    return Promise.resolve({ decisionId: 'd1', answer: Promise.resolve(SAVE_LABEL) });
+    return Promise.resolve({ decisionId: 'd1', answer: Promise.resolve(answer) });
   });
   tools.bind(manager);
   const handlers = new ToolHandlers();
@@ -175,6 +175,45 @@ describe('the tools of the agenda at the MCP gate', () => {
     expect(reply.result?.structuredContent).toMatchObject({ saved: true, scheduleId: 'SCH1' });
     expect(questions).toHaveLength(1);
     expect(await manager.list()).toHaveLength(1);
+  });
+
+  it('the Director pauses through the server only after the Producer says Pause', async () => {
+    const yes = await setup(PAUSE_LABEL);
+    await yes.manager.create(
+      {
+        target: 'nightly',
+        trigger: { kind: 'cron', expression: '0 9 * * *' },
+        timezone: 'America/Sao_Paulo',
+        rules: { scenario: 'S1' },
+      },
+      { confirm: true },
+    );
+    const paused = await call(yes.server, yes.grant('director'), 'pause_schedule', {
+      scheduleId: 'SCH1',
+    });
+    expect(paused.result?.structuredContent).toEqual({
+      paused: true,
+      scheduleId: 'SCH1',
+      state: 'paused',
+    });
+    expect(yes.questions).toHaveLength(1);
+
+    // A Save is not a Pause: the answer of another question pauses nothing.
+    const no = await setup(SAVE_LABEL);
+    await no.manager.create(
+      {
+        target: 'nightly',
+        trigger: { kind: 'cron', expression: '0 9 * * *' },
+        timezone: 'America/Sao_Paulo',
+        rules: { scenario: 'S1' },
+      },
+      { confirm: true },
+    );
+    const kept = await call(no.server, no.grant('director'), 'pause_schedule', {
+      scheduleId: 'SCH1',
+    });
+    expect(kept.result?.structuredContent).toMatchObject({ paused: false, state: 'active' });
+    expect((await no.manager.list())[0]?.state).toBe('active');
   });
 
   it('refuses an input that tries to confirm by itself, and a bad one, before asking', async () => {
