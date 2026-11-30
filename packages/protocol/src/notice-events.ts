@@ -132,6 +132,11 @@ const detail = z.string().min(1).max(512).nullable();
  *   but asking the migration of its open runs failed (`workflows.running_on_change: migrate_at_safe_point`;
  *   `subject`: the workflow and the version; `detail`: why). The activation stands, and the runs stay
  *   where they are (as with `pin`); `activate` again asks it again.
+ * - `no_session` (Phase 10b, P2; architecture 5.21; [proposta]): the daemon came up with no user
+ *   session (a machine started with nobody logged in, the service of `service.autostart: boot`).
+ *   `subject` is the system (`linux`, `windows` or `macos`) and `detail` the signal that told it
+ *   (for example `no XDG_SESSION_ID and no session in loginctl`). The daemon goes on: it is the
+ *   case the service without a login exists for; the notice is for hooks and plugins.
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -183,6 +188,7 @@ export const DAEMON_NOTICE_KINDS = [
   'temporary_cleanup_failed',
   'workflow_migration_failed',
   'builtin_workflow_not_replaced',
+  'no_session',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 

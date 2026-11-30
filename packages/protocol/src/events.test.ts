@@ -274,6 +274,8 @@ describe('daemon event registry', () => {
       'decision.unattended',
       'schedule.os_trigger_set',
       'schedule.os_trigger_failed',
+      'service.elevation_requested',
+      'service.elevation_failed',
       'schedule.fired',
       'schedule.skipped',
       'schedule.deferred',

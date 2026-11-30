@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * The logon service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three
- * adapters picked by `process.platform` (systemd --user, launchd, the Windows Task Scheduler) and a
- * fake for tests. The service is the USER's: it runs only while the user is logged on (5.21).
+ * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
+ * picked by `process.platform` (systemd --user, launchd, the Windows Task Scheduler) and a fake for
+ * tests. The service is the USER's. Until Phase 10b it runs only while the user is logged on
+ * (`autostart: logon`); the mode `boot` (Phase 10b, docs/31) starts it with nobody logged in, and
+ * each system brings it in its own step (P2a to P2c).
  */
 
 export const SERVICE_KINDS = ['systemd', 'launchd', 'task', 'fake'] as const;
@@ -15,6 +17,18 @@ export interface ServiceCommand {
   readonly args: readonly string[];
 }
 
+/**
+ * Where the service lives (Phase 10b, P2; [proposta] one value for the three systems, resolved by
+ * the command from `service.linux_scope` and `service.macos_scope`): `user` is the service of the
+ * user (the `systemd --user` unit, the LaunchAgent, the task of the user); `system` is the one the
+ * machine starts for the user (a unit in `/etc/systemd/system` with `User=`, a LaunchDaemon with
+ * `UserName`). Windows has no scope: its task is always the user's, and `logon` says how.
+ */
+export type ServiceScope = 'user' | 'system';
+
+/** How the boot task of Windows logs the user on (`service.windows_logon`, N369). */
+export type ServiceWindowsLogon = 's4u' | 'password';
+
 /** What a manager writes into the definition it registers. */
 export interface ServiceSpec {
   /** `com.otheater.daemon` on macOS, `otheater-daemon` elsewhere (see `serviceIdOf`). */
@@ -25,8 +39,20 @@ export interface ServiceSpec {
   readonly dataDir: string;
   /** `service.restart` of the configuration. */
   readonly restart: 'on_failure' | 'always' | 'never';
-  /** `service.autostart`: `manual` registers the service without the logon trigger. */
-  readonly autostart: 'logon' | 'manual';
+  /**
+   * `service.autostart`: `manual` registers the service without a trigger; `boot` (Phase 10b)
+   * starts it with the machine. [proposta] The backends do not read `boot` yet: `ot service
+   * install` refuses it until the steps P2a to P2c bring it.
+   */
+  readonly autostart: 'logon' | 'boot' | 'manual';
+  /**
+   * Where the service lives (Phase 10b). Absent means `user`. [proposta] The command gives `system`
+   * only with `autostart: boot` and a scope key that asks for it: the scope changes nothing in the
+   * `logon` mode.
+   */
+  readonly scope?: ServiceScope | undefined;
+  /** `service.windows_logon`: only the Windows task in `boot` mode reads it (Phase 10b). */
+  readonly logon?: ServiceWindowsLogon | undefined;
   /** `service.console`: only the Windows task reads it. */
   readonly console: 'hidden' | 'visible';
   /** `DOMAIN\user` of the person (the Windows task is theirs); unknown outside Windows. */
@@ -61,7 +87,9 @@ export type ServiceInstallNote =
   | 'restart_always_is_on_failure'
   | 'no_restart_when_manual'
   /** The definition on disk (or in the Task Scheduler) was already the same: it was not rewritten. */
-  | 'unchanged';
+  | 'unchanged'
+  /** Phase 10b: the install needed the administrator and asked for it (`service.elevate`). */
+  | 'needs_administrator';
 
 export type ServiceErrorCode = 'command_failed' | 'unavailable' | 'not_installed';
 
@@ -77,6 +105,21 @@ export class ServiceError extends Error {
     this.detail = detail;
   }
 }
+
+/**
+ * [proposta] The exit codes of `ot service` beyond 0, 1 (failed) and 2 (usage): their own, so a
+ * script (the installer, the MSI) can tell them from a plain failure.
+ * - `boot_unavailable`: `service.autostart: boot` was asked and this build has no `boot` for the
+ *   system yet (the steps P2a to P2c take this out);
+ * - `elevation_printed`: `service.elevate: print`: the command that needs the administrator was
+ *   printed and nothing was run; the person runs it and then the install is complete;
+ * - `elevation_failed`: the request for the administrator was denied or failed.
+ */
+export const SERVICE_EXIT = {
+  boot_unavailable: 10,
+  elevation_printed: 11,
+  elevation_failed: 12,
+} as const;
 
 /** The port. Every method is idempotent: installing twice rewrites, uninstalling twice is a no-op. */
 export interface ServiceManager {
