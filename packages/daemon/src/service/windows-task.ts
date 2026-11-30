@@ -3,10 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CommandResult, CommandRunner } from './command-runner.js';
+import { ServiceElevationError } from './elevation-error.js';
 import { escapeXml } from './launchd.js';
 import {
   ServiceError,
   type InstallResult,
+  type ServiceInstallContext,
   type ServiceCommand,
   type ServiceInstallNote,
   type ServiceManager,
@@ -55,26 +57,50 @@ export function taskAction(
  * token of the logon (`InteractiveToken`) and no elevation, at the logon of that user only; the
  * restart is `RestartOnFailure` (3 times, a minute apart). The Task Scheduler cannot restart after
  * a clean exit, so `restart: always` is the same as `on_failure` here.
+ *
+ * With `autostart: boot` (Phase 10b, P2b; docs/31, N369) the trigger is a `BootTrigger` and the
+ * principal logs on with no session: `LogonType` `S4U` (no password stored) or `Password`
+ * (`service.windows_logon`), still with `LeastPrivilege`. The XML never holds a password: with
+ * `Password` the Task Scheduler gets it at the `/Create` (see {@link WindowsTaskServiceManager}).
  */
 export function renderTaskXml(spec: ServiceSpec): string {
   const body = taskXmlBody(spec);
   return body.replace(DEFINITION_MARK, `[def:${definitionFingerprint(body)}]`);
 }
 
+/** The trigger that starts the daemon, as the XML of a task says it. */
+export type TaskTrigger = 'logon' | 'boot';
+
 /**
- * Whether the task in `xml` (as `schtasks /Query /XML` prints it) starts the daemon at logon: the
- * task is enabled and has a logon trigger that is enabled. An `<Enabled>` left out means `true`
- * (the default of the Task Scheduler schema). `undefined` when the text is not the XML of a task.
+ * Which enabled trigger of the task in `xml` (as `schtasks /Query /XML` prints it) starts the
+ * daemon: `logon` (a `LogonTrigger`), `boot` (a `BootTrigger`) or `undefined` when none is on (no
+ * trigger, a trigger disabled, or the task itself disabled). An `<Enabled>` left out means `true`
+ * (the default of the Task Scheduler schema). `null` when the text is not the XML of a task.
  */
-export function taskStartsAtLogon(xml: string): boolean | undefined {
-  if (!/<Task\b/.test(xml)) return undefined;
+export function taskTrigger(xml: string): TaskTrigger | undefined | null {
+  if (!/<Task\b/.test(xml)) return null;
   const enabledIn = (block: string | undefined): boolean =>
     block === undefined || !/<Enabled>\s*false\s*<\/Enabled>/i.test(block);
   const settings = /<Settings>([\s\S]*?)<\/Settings>/.exec(xml)?.[1];
-  // The trigger may be written `<LogonTrigger/>` (no child) or with its children.
-  const trigger = /<LogonTrigger\b[^>]*?(?:\/>|>([\s\S]*?)<\/LogonTrigger>)/.exec(xml);
-  if (trigger === null) return false;
-  return enabledIn(settings) && enabledIn(trigger[1]);
+  if (!enabledIn(settings)) return undefined;
+  // A trigger may be written `<BootTrigger/>` (no child) or with its children.
+  for (const [name, kind] of [
+    ['LogonTrigger', 'logon'],
+    ['BootTrigger', 'boot'],
+  ] as const) {
+    const trigger = new RegExp(`<${name}\\b[^>]*?(?:/>|>([\\s\\S]*?)</${name}>)`).exec(xml);
+    if (trigger !== null && enabledIn(trigger[1])) return kind;
+  }
+  return undefined;
+}
+
+/**
+ * Whether the task in `xml` starts the daemon by itself, at logon or (Phase 10b, P2b) at boot.
+ * `undefined` when the text is not the XML of a task.
+ */
+export function taskAutostart(xml: string): boolean | undefined {
+  const trigger = taskTrigger(xml);
+  return trigger === null ? undefined : trigger !== undefined;
 }
 
 /** The place, inside the description, of the fingerprint of the definition. */
@@ -91,8 +117,19 @@ export function definitionFingerprint(body: string): string {
 
 function taskXmlBody(spec: ServiceSpec): string {
   const action = taskAction(spec.command, spec.console);
+  const boot = spec.autostart === 'boot';
   const user =
     spec.userId === undefined ? [] : [`      <UserId>${escapeXml(spec.userId)}</UserId>`];
+  // The boot task has no session at all: the principal logs on by itself (S4U or Password).
+  const logonType = boot ? (spec.logon === 'password' ? 'Password' : 'S4U') : 'InteractiveToken';
+  const trigger = boot
+    ? ['    <BootTrigger>', '      <Enabled>true</Enabled>', '    </BootTrigger>']
+    : [
+        '    <LogonTrigger>',
+        `      <Enabled>${spec.autostart === 'logon' ? 'true' : 'false'}</Enabled>`,
+        ...user,
+        '    </LogonTrigger>',
+      ];
   const lines = [
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
@@ -101,15 +138,12 @@ function taskXmlBody(spec: ServiceSpec): string {
     `    <URI>\\${escapeXml(spec.id)}</URI>`,
     '  </RegistrationInfo>',
     '  <Triggers>',
-    '    <LogonTrigger>',
-    `      <Enabled>${spec.autostart === 'logon' ? 'true' : 'false'}</Enabled>`,
-    ...user,
-    '    </LogonTrigger>',
+    ...trigger,
     '  </Triggers>',
     '  <Principals>',
     '    <Principal id="Author">',
     ...user,
-    '      <LogonType>InteractiveToken</LogonType>',
+    `      <LogonType>${logonType}</LogonType>`,
     '      <RunLevel>LeastPrivilege</RunLevel>',
     '    </Principal>',
     '  </Principals>',
@@ -162,9 +196,18 @@ export interface WindowsTaskDeps {
 }
 
 /**
- * A Scheduled Task of the user (`schtasks.exe`), triggered at logon. [N] That a standard user can
- * create it without elevation is not confirmed on a real Windows: the CI runner is an
- * administrator, so the check that remains is the owner's (P12 of docs/21).
+ * A Scheduled Task of the user (`schtasks.exe`), triggered at logon or, with `autostart: boot`
+ * (Phase 10b, P2b), at boot. [N] That a standard user can create the logon task without elevation
+ * is not confirmed on a real Windows: the CI runner is an administrator, so the check that remains
+ * is the owner's (P12 of docs/21). A boot task needs the administrator [S], so its `/Create` goes
+ * through the `ServiceElevator` of the install context (UAC); with none (the tests, a runner that
+ * is already the administrator) it runs `schtasks.exe` as it is.
+ *
+ * `windows_logon: password`: the XML says `LogonType` `Password` and the install adds `/RU <user>
+ * /RP *`, so `schtasks.exe` itself asks for the Windows password, in the console of the elevated
+ * process. OTheater never reads, passes or stores it: it is not in the XML, in an argument or in a
+ * log. [proposta] The owner's text asked for the prompt in the terminal of `ot`; a prompt there
+ * would have to hand the password to the elevated process in an argument or in its environment.
  */
 export class WindowsTaskServiceManager implements ServiceManager {
   readonly kind = 'task' as const;
@@ -176,7 +219,15 @@ export class WindowsTaskServiceManager implements ServiceManager {
     this.id = deps.id;
   }
 
-  async install(spec: ServiceSpec): Promise<InstallResult> {
+  async install(spec: ServiceSpec, context?: ServiceInstallContext): Promise<InstallResult> {
+    const boot = spec.autostart === 'boot';
+    if (boot && spec.userId === undefined) {
+      // S4U and Password both name the user: with none the Task Scheduler would refuse the task.
+      throw new ServiceError(
+        'command_failed',
+        'the boot task needs the user (DOMAIN\\user), and it is not known',
+      );
+    }
     const xml = renderTaskXml({ ...spec, id: this.#deps.id });
     const restartNote: ServiceInstallNote[] =
       spec.restart === 'always' ? ['restart_always_is_on_failure'] : [];
@@ -192,21 +243,67 @@ export class WindowsTaskServiceManager implements ServiceManager {
     await writeFile(file, encodeTaskXml(xml), {
       mode: 0o600,
     });
+    const args = ['/Create', '/TN', this.#deps.id, '/XML', file];
+    if (boot && spec.logon === 'password') args.push('/RU', spec.userId ?? '', '/RP', '*');
+    args.push('/F');
+    // Replacing a boot task (even by a logon one) needs the administrator as well [N].
+    const needsAdmin = boot || (current.code === 0 && taskTrigger(current.stdout) === 'boot');
+    // In `print` mode the file is what the printed command reads: it stays for the person to run.
+    let keepFile = false;
+    const notes = [...restartNote];
     try {
-      this.#must(
-        await this.#schtasks(['/Create', '/TN', this.#deps.id, '/XML', file, '/F']),
-        'schtasks /Create',
-      );
+      if (needsAdmin && context?.elevator !== undefined) {
+        const outcome = await context.elevator.request({
+          command: 'schtasks.exe',
+          args,
+          purpose: 'service_install',
+        });
+        if (outcome.kind === 'printed') keepFile = true;
+        if (outcome.kind !== 'done') throw new ServiceElevationError(outcome);
+        notes.push('needs_administrator');
+        // The elevated process has its own window: its output does not come back, so the task is
+        // read to be sure it was made.
+        if ((await this.#schtasks(['/Query', '/TN', this.#deps.id])).code !== 0) {
+          throw new ServiceError(
+            'command_failed',
+            'the task was not created',
+            'schtasks /Create ended with 0 as the administrator, but the task is not there',
+          );
+        }
+      } else {
+        this.#must(await this.#schtasks(args), 'schtasks /Create');
+      }
     } finally {
-      await rm(file, { force: true });
+      if (!keepFile) await rm(file, { force: true });
     }
-    return { location: this.#deps.id, notes: restartNote };
+    return { location: this.#deps.id, notes };
   }
 
-  async uninstall(): Promise<void> {
+  async uninstall(context?: ServiceInstallContext): Promise<void> {
     if (!(await this.#installed())) return;
     await this.#schtasks(['/End', '/TN', this.#deps.id]);
-    this.#must(await this.#schtasks(['/Delete', '/TN', this.#deps.id, '/F']), 'schtasks /Delete');
+    const args = ['/Delete', '/TN', this.#deps.id, '/F'];
+    const deleted = await this.#schtasks(args);
+    if (deleted.code === 0) return;
+    // A boot task may be out of the reach of the user's own token [N]: ask for the administrator,
+    // and only then.
+    if (context?.elevator === undefined || !(await this.#installed())) {
+      this.#must(deleted, 'schtasks /Delete');
+      return;
+    }
+    const outcome = await context.elevator.request({
+      command: 'schtasks.exe',
+      args,
+      purpose: 'service_uninstall',
+    });
+    if (outcome.kind !== 'done') throw new ServiceElevationError(outcome);
+    if (await this.#installed()) {
+      throw new ServiceError(
+        'command_failed',
+        'schtasks /Delete failed',
+        'the task is still there after the delete as the administrator',
+      );
+    }
   }
 
   async status(): Promise<ServiceStatus> {
@@ -219,7 +316,7 @@ export class WindowsTaskServiceManager implements ServiceManager {
     return {
       installed: true,
       location: this.#deps.id,
-      enabled: taskStartsAtLogon(query.stdout),
+      enabled: taskAutostart(query.stdout),
     };
   }
 

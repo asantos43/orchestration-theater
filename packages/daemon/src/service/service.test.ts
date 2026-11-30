@@ -15,14 +15,17 @@ import {
   systemdQuote,
   systemdUnitPath,
 } from './systemd.js';
-import { ServiceError } from './types.js';
+import type { ElevationRequest, ElevationResult, ServiceElevator } from './elevate.js';
+import { ServiceElevationError } from './elevation-error.js';
+import { ServiceError, type ServiceSpec } from './types.js';
 import {
   WindowsTaskServiceManager,
   encodeTaskXml,
   quoteWindowsArg,
   renderTaskXml,
   taskAction,
-  taskStartsAtLogon,
+  taskAutostart,
+  taskTrigger,
 } from './windows-task.js';
 
 const reference = (name: string): Promise<string> =>
@@ -409,20 +412,34 @@ describe('the Windows task: the calls it makes, in order, with a fake runner', (
     expect((await make(none).status()).enabled).toBeUndefined();
   });
 
-  it('taskStartsAtLogon: the task and its logon trigger must both be enabled', () => {
+  it('taskAutostart and taskTrigger: the task and its trigger (logon or boot) must both be enabled', () => {
     // Windows prints the XML its own way: other spacing, a self-closing trigger, no <Enabled>.
     const task = (triggers: string, settings: string): string =>
       `<?xml version="1.0" encoding="UTF-16"?>\r\n<Task version="1.4"><Triggers>${triggers}</Triggers><Settings>${settings}</Settings></Task>`;
-    expect(taskStartsAtLogon(task('<LogonTrigger />', ''))).toBe(true);
-    expect(taskStartsAtLogon(task('<LogonTrigger><UserId>D\\u</UserId></LogonTrigger>', ''))).toBe(
+    expect(taskAutostart(task('<LogonTrigger />', ''))).toBe(true);
+    expect(taskAutostart(task('<LogonTrigger><UserId>D\\u</UserId></LogonTrigger>', ''))).toBe(
       true,
     );
-    expect(
-      taskStartsAtLogon(task('<LogonTrigger><Enabled>false</Enabled></LogonTrigger>', '')),
-    ).toBe(false);
-    expect(taskStartsAtLogon(task('<LogonTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
-    expect(taskStartsAtLogon(task('<BootTrigger />', ''))).toBe(false);
-    expect(taskStartsAtLogon('ERROR: The system cannot find the file specified.')).toBeUndefined();
+    expect(taskAutostart(task('<LogonTrigger><Enabled>false</Enabled></LogonTrigger>', ''))).toBe(
+      false,
+    );
+    expect(taskAutostart(task('<LogonTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
+    expect(taskAutostart(task('<BootTrigger />', ''))).toBe(true);
+    expect(taskAutostart(task('<BootTrigger><Enabled>true</Enabled></BootTrigger>', ''))).toBe(
+      true,
+    );
+    expect(taskAutostart(task('<BootTrigger><Enabled>false</Enabled></BootTrigger>', ''))).toBe(
+      false,
+    );
+    expect(taskAutostart(task('<BootTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
+    expect(taskAutostart(task('', ''))).toBe(false);
+    expect(taskAutostart('ERROR: The system cannot find the file specified.')).toBeUndefined();
+    expect(taskTrigger(task('<LogonTrigger />', ''))).toBe('logon');
+    expect(taskTrigger(task('<BootTrigger />', ''))).toBe('boot');
+    expect(taskTrigger(task('<BootTrigger><Enabled>false</Enabled></BootTrigger>', ''))).toBe(
+      undefined,
+    );
+    expect(taskTrigger('not a task')).toBeNull();
   });
 
   it('start runs the task, stop ends it; both need the task', async () => {
@@ -441,5 +458,257 @@ describe('the Windows task: the calls it makes, in order, with a fake runner', (
   it('schtasks that cannot start is unavailable', async () => {
     const run = new FakeCommandRunner().on('/Create', { code: -1, spawnFailed: true });
     await expect(make(run).install(WINDOWS_SPEC)).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('status reads "starts by itself" from the BootTrigger of the boot task', async () => {
+    const boot = new FakeCommandRunner().on('/XML', { stdout: renderTaskXml(BOOT_SPEC) });
+    expect(await make(boot).status()).toEqual({
+      installed: true,
+      location: 'otheater-daemon',
+      enabled: true,
+    });
+  });
+});
+
+const BOOT_SPEC: ServiceSpec = { ...WINDOWS_SPEC, autostart: 'boot', logon: 's4u' };
+const PASSWORD_SPEC: ServiceSpec = { ...BOOT_SPEC, logon: 'password' };
+
+describe('the boot task of Windows (Phase 10b, P2b): the XML', () => {
+  const between = (xml: string, tag: string): string =>
+    new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`).exec(xml)?.[1] ?? '';
+
+  it.each([
+    ['logon', 's4u', 'InteractiveToken', 'LogonTrigger'],
+    ['logon', 'password', 'InteractiveToken', 'LogonTrigger'],
+    ['boot', 's4u', 'S4U', 'BootTrigger'],
+    ['boot', 'password', 'Password', 'BootTrigger'],
+  ] as const)(
+    'autostart %s with windows_logon %s: LogonType %s, trigger %s, no password',
+    (autostart, logon, logonType, trigger) => {
+      const xml = renderTaskXml({ ...WINDOWS_SPEC, autostart, logon });
+      expect(between(xml, 'Principal')).toContain(`<LogonType>${logonType}</LogonType>`);
+      expect(between(xml, 'Principal')).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+      expect(between(xml, 'Triggers')).toContain(`<${trigger}>`);
+      expect(xml).not.toContain(autostart === 'boot' ? '<LogonTrigger>' : '<BootTrigger>');
+      // The XML has no element that could hold a password.
+      expect(xml).not.toMatch(/<Password\b/);
+      expect(xml).not.toMatch(/<RunLevel>HighestAvailable/);
+    },
+  );
+
+  it('the boot trigger has no UserId (it is not a logon), and the principal names the user', () => {
+    const xml = renderTaskXml(BOOT_SPEC);
+    expect(between(xml, 'Triggers')).not.toContain('UserId');
+    expect(between(xml, 'Triggers')).toContain('<Enabled>true</Enabled>');
+    expect(between(xml, 'Principal')).toContain('<UserId>PC\\tester</UserId>');
+  });
+
+  it('S4U and Password give two definitions (two fingerprints); the logon XML stays the reference', async () => {
+    const mark = (xml: string): string => /\[def:[0-9a-f]{16}\]/.exec(xml)?.[0] ?? '';
+    expect(mark(renderTaskXml(BOOT_SPEC))).not.toBe(mark(renderTaskXml(PASSWORD_SPEC)));
+    expect(mark(renderTaskXml(BOOT_SPEC))).not.toBe(mark(renderTaskXml(WINDOWS_SPEC)));
+    // `windows_logon` is read only with `autostart: boot`.
+    expect(renderTaskXml({ ...WINDOWS_SPEC, logon: 'password' })).toBe(
+      await reference('otheater-daemon.task.xml'),
+    );
+  });
+});
+
+/** An elevator that answers what the test says and keeps what it was asked. */
+function fakeElevator(result: ElevationResult): ServiceElevator & { requests: ElevationRequest[] } {
+  const requests: ElevationRequest[] = [];
+  return {
+    platform: 'windows',
+    method: 'uac',
+    requests,
+    request: (request) => {
+      requests.push(request);
+      return Promise.resolve(result);
+    },
+  };
+}
+
+const DONE: ElevationResult = { kind: 'done', method: 'uac' };
+const DENIED: ElevationResult = {
+  kind: 'failed',
+  reason: 'denied',
+  method: 'uac',
+  detail: undefined,
+  exitCode: 12,
+};
+
+describe('the boot task of Windows (Phase 10b, P2b): the calls, with a fake runner and a fake elevator', () => {
+  const make = (run: FakeCommandRunner): WindowsTaskServiceManager =>
+    new WindowsTaskServiceManager({ id: 'otheater-daemon', run: run.run, tmpDir: home });
+
+  it('install of the S4U boot task asks the elevator for the /Create and checks the task is there', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    const result = await make(run).install(BOOT_SPEC, { elevator });
+    expect(result).toEqual({ location: 'otheater-daemon', notes: ['needs_administrator'] });
+    // Only the reads ran as the user; the /Create went to the elevator.
+    expect(run.lines).toEqual([
+      'schtasks.exe /Query /TN otheater-daemon /XML',
+      'schtasks.exe /Query /TN otheater-daemon',
+    ]);
+    expect(elevator.requests).toHaveLength(1);
+    const request = elevator.requests[0];
+    expect(request?.command).toBe('schtasks.exe');
+    expect(request?.purpose).toBe('service_install');
+    expect(request?.args.slice(0, 4)).toEqual(['/Create', '/TN', 'otheater-daemon', '/XML']);
+    expect(request?.args.at(-1)).toBe('/F');
+    expect(request?.args).not.toContain('/RP');
+    expect(request?.args).not.toContain('/RU');
+    // The file was removed after.
+    await expect(stat(request?.args[4] ?? '')).rejects.toThrow();
+  });
+
+  it('install of the password boot task adds /RU and /RP *, and the password is nowhere', async () => {
+    const run = new FakeCommandRunner();
+    const inner = fakeElevator(DONE);
+    const seen: string[] = [];
+    const elevator: ServiceElevator = {
+      platform: 'windows',
+      method: 'uac',
+      request: async (request) => {
+        const file = request.args[request.args.indexOf('/XML') + 1] ?? '';
+        seen.push((await readFile(file)).toString('utf16le'));
+        return await inner.request(request);
+      },
+    };
+    await make(run).install(PASSWORD_SPEC, { elevator });
+    const args = inner.requests[0]?.args ?? [];
+    expect(args.slice(-5)).toEqual(['/RU', 'PC\\tester', '/RP', '*', '/F']);
+    expect(seen[0]).toContain('<LogonType>Password</LogonType>');
+    expect(seen[0]).not.toMatch(/<Password\b/);
+  });
+
+  it('install without an elevator runs the /Create as it is (a runner that is the administrator)', async () => {
+    const run = new FakeCommandRunner();
+    const result = await make(run).install(BOOT_SPEC);
+    expect(result.notes).toEqual([]);
+    expect(run.calls[1]?.args.slice(0, 4)).toEqual(['/Create', '/TN', 'otheater-daemon', '/XML']);
+  });
+
+  it('a logon install never asks for the administrator', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    await make(run).install(WINDOWS_SPEC, { elevator });
+    expect(elevator.requests).toEqual([]);
+    expect(run.calls[1]?.args[0]).toBe('/Create');
+  });
+
+  it('replacing a boot task by a logon one asks for the administrator too', async () => {
+    const run = new FakeCommandRunner().on('/XML', { stdout: renderTaskXml(BOOT_SPEC) });
+    const elevator = fakeElevator(DONE);
+    const result = await make(run).install(WINDOWS_SPEC, { elevator });
+    expect(result.notes).toEqual(['needs_administrator']);
+    expect(elevator.requests).toHaveLength(1);
+  });
+
+  it('the same boot definition is left alone, with no request', async () => {
+    const mark = /\[def:[0-9a-f]{16}\]/.exec(renderTaskXml(BOOT_SPEC))?.[0] ?? '';
+    const run = new FakeCommandRunner().on('/XML', {
+      stdout: `<Task><RegistrationInfo><Description>x ${mark}</Description></RegistrationInfo></Task>`,
+    });
+    const elevator = fakeElevator(DONE);
+    expect(await make(run).install(BOOT_SPEC, { elevator })).toMatchObject({
+      notes: ['unchanged'],
+    });
+    expect(elevator.requests).toEqual([]);
+  });
+
+  it('install without the user is refused for the boot task, before anything runs', async () => {
+    const run = new FakeCommandRunner();
+    await expect(
+      make(run).install({ ...BOOT_SPEC, userId: undefined }, { elevator: fakeElevator(DONE) }),
+    ).rejects.toMatchObject({ code: 'command_failed' });
+    expect(run.calls).toEqual([]);
+  });
+
+  it('elevation denied: the install ends with the outcome and removes the XML', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DENIED);
+    const error = await make(run)
+      .install(BOOT_SPEC, { elevator })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ServiceElevationError);
+    expect(error).toBeInstanceOf(ServiceError);
+    expect((error as ServiceElevationError).outcome).toEqual(DENIED);
+    await expect(stat(elevator.requests[0]?.args[4] ?? '')).rejects.toThrow();
+  });
+
+  it('elevate print: the XML stays for the printed command to read, and nothing else runs', async () => {
+    const run = new FakeCommandRunner();
+    const printed: ElevationResult = {
+      kind: 'printed',
+      line: 'schtasks.exe /Create ...',
+      exitCode: 11,
+    };
+    const elevator = fakeElevator(printed);
+    const error = await make(run)
+      .install(BOOT_SPEC, { elevator })
+      .catch((caught: unknown) => caught);
+    expect((error as ServiceElevationError).outcome).toEqual(printed);
+    expect(run.lines).toEqual(['schtasks.exe /Query /TN otheater-daemon /XML']);
+    const file = elevator.requests[0]?.args[4] ?? '';
+    expect([...(await readFile(file)).subarray(0, 2)]).toEqual([0xff, 0xfe]);
+  });
+
+  it('a /Create that "worked" as the administrator but left no task is a failure', async () => {
+    // The first query (/XML) finds nothing; so does the check after the elevated /Create.
+    const run = new FakeCommandRunner().on('/Query', { code: 1 });
+    await expect(
+      make(run).install(BOOT_SPEC, { elevator: fakeElevator(DONE) }),
+    ).rejects.toMatchObject({ code: 'command_failed', message: 'the task was not created' });
+  });
+
+  it('uninstall deletes as the user when it can, with no request', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    await make(run).uninstall({ elevator });
+    expect(elevator.requests).toEqual([]);
+    expect(run.lines.at(-1)).toBe('schtasks.exe /Delete /TN otheater-daemon /F');
+  });
+
+  it('uninstall asks the elevator for the /Delete when the user is refused, and checks it is gone', async () => {
+    let queries = 0;
+    const calls: string[] = [];
+    const run: FakeCommandRunner['run'] = (command, args) => {
+      calls.push(`${command} ${args.join(' ')}`);
+      if (args[0] === '/Delete') return Promise.resolve({ code: 1, stdout: '', stderr: 'denied' });
+      if (args[0] === '/Query') {
+        queries += 1;
+        // The task exists for the first two reads and is gone after the elevated delete.
+        return Promise.resolve({ code: queries <= 2 ? 0 : 1, stdout: '', stderr: '' });
+      }
+      return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+    };
+    const manager = new WindowsTaskServiceManager({ id: 'otheater-daemon', run, tmpDir: home });
+    const elevator = fakeElevator(DONE);
+    await manager.uninstall({ elevator });
+    expect(elevator.requests).toEqual([
+      {
+        command: 'schtasks.exe',
+        args: ['/Delete', '/TN', 'otheater-daemon', '/F'],
+        purpose: 'service_uninstall',
+      },
+    ]);
+    expect(calls.filter((line) => line.includes('/Delete'))).toHaveLength(1);
+  });
+
+  it('uninstall refused with no elevator is a failure of the /Delete', async () => {
+    const run = new FakeCommandRunner().on('/Delete', { code: 1, stderr: 'Access is denied.' });
+    await expect(make(run).uninstall()).rejects.toMatchObject({
+      code: 'command_failed',
+      detail: 'Access is denied.',
+    });
+  });
+
+  it('uninstall with the elevation denied ends with the outcome', async () => {
+    const run = new FakeCommandRunner().on('/Delete', { code: 1 });
+    await expect(make(run).uninstall({ elevator: fakeElevator(DENIED) })).rejects.toBeInstanceOf(
+      ServiceElevationError,
+    );
   });
 });
