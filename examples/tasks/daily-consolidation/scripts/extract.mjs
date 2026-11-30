@@ -9,6 +9,13 @@ const HEADER = ['date', 'item', 'amount'];
 const AMOUNT = /^-?\d+(\.\d{1,2})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A date that exists on the calendar (2026-13-01 and 2026-02-30 do not). */
+function realDate(text) {
+  if (!DATE.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(text);
+}
+
 /** The rows of a CSV text (RFC 4180: quotes, doubled quotes, line breaks inside quotes). */
 export function parseCsv(text) {
   const rows = [];
@@ -66,8 +73,13 @@ await main(async () => {
       continue;
     }
     const source = runName(file).replace(/^unzipped\//, '');
-    for (const [date, item, amount] of body) {
-      if (!DATE.test(date ?? '') || !AMOUNT.test(amount?.trim() ?? '')) {
+    for (const cells of body) {
+      const [date, item, amount] = cells;
+      if (
+        cells.length !== HEADER.length ||
+        !realDate(date ?? '') ||
+        !AMOUNT.test(amount?.trim() ?? '')
+      ) {
         unrecognized += 1;
         continue;
       }
