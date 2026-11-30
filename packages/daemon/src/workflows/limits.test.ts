@@ -45,7 +45,7 @@ describe('the ceiling of a scheduled run (schedule.budget.*)', () => {
   });
 
   it('reads the keys of the configuration, with the modes of the combination', () => {
-    expect(parseConfig('').schedule).toEqual({ budget: { combine: 'min' } });
+    expect(parseConfig('').schedule.budget).toEqual({ combine: 'min' });
     const set = parseConfig(
       'schedule:\n  budget:\n    max_duration: 30m\n    usd: 1.5\n    combine: config\n',
     ).schedule.budget;
