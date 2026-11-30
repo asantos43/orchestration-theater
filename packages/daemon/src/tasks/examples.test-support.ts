@@ -34,7 +34,12 @@ import { createCodeStep, createModelStep, GENERIC_STEP_RUNNERS } from '../workfl
 import type { ToolCaller, ToolCallResult, ToolRef } from '../workflows/steps/types.js';
 import type { EffectVerdict } from '../workspace/effects.js';
 import { createScheduledTasks } from './scheduled.js';
-import { TaskService, taskRunFolderOf, type TaskRehearse } from './service.js';
+import {
+  TaskService,
+  taskRunFolderOf,
+  type TaskRehearse,
+  type TaskServiceOptions,
+} from './service.js';
 import { DEFAULT_TASK_SETTINGS, type TaskSettings } from './settings.js';
 import { TaskStore } from './store.js';
 
@@ -320,7 +325,11 @@ const CHAT = 'talk-examples';
 
 /** The task service, the engine and the fakes of the plugins, over a temp folder, with no scheduler. */
 export async function exampleHarness(
-  options: { rehearsal?: TaskSettings['rehearsal'] } = {},
+  options: {
+    rehearsal?: TaskSettings['rehearsal'];
+    /** The Director a failed `code` step wakes (Phase 9b, P14); none by default. */
+    director?: TaskServiceOptions['director'];
+  } = {},
 ): Promise<ExampleHarness> {
   const dir = await mkdtemp(join(tmpdir(), 'ot-examples-'));
   const world = makeWorld();
@@ -396,6 +405,7 @@ export async function exampleHarness(
     clock: world.clock,
     logger: { warn: () => undefined },
     watch: false,
+    ...(options.director === undefined ? {} : { director: options.director }),
   });
 
   const harness: ExampleHarness = {
