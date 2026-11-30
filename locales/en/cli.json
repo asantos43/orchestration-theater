@@ -1557,7 +1557,7 @@
         "actions": {
           "add": {
             "summary": "Save a schedule: a workflow, one trigger and the rules",
-            "args": "<workflow> --scenario <id> (--cron | --at | --every | --after-reset)"
+            "args": "<workflow>"
           },
           "list": {
             "summary": "List the schedules"

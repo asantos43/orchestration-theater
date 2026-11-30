@@ -1557,7 +1557,7 @@
         "actions": {
           "add": {
             "summary": "Salvar uma agenda: um workflow, um gatilho e as regras",
-            "args": "<workflow> --scenario <id> (--cron | --at | --every | --after-reset)"
+            "args": "<workflow>"
           },
           "list": {
             "summary": "Listar as agendas"

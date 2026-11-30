@@ -154,7 +154,8 @@ describe('ScheduleManager draft and create', () => {
 
 describe('validateScheduleRules', () => {
   it('takes the rules the scheduler reads', () => {
-    expect(() => { validateScheduleRules({
+    expect(() => {
+      validateScheduleRules({
         scenario: 'S1',
         inputs: { a: 1 },
         version_range: '*',
@@ -163,13 +164,15 @@ describe('validateScheduleRules', () => {
         missed_window: '2h',
         quota_max_delay: 'unlimited',
         os_trigger: 'off',
-      }); },
-    ).not.toThrow();
+      });
+    }).not.toThrow();
   });
 
   it('refuses what it cannot take, naming the key', () => {
     const bad = (rules: Record<string, unknown>, text: string): void => {
-      expect(() => { validateScheduleRules(rules as never); }).toThrow(text);
+      expect(() => {
+        validateScheduleRules(rules as never);
+      }).toThrow(text);
     };
     bad({}, 'rules.scenario');
     bad({ scenario: 'S1', colour: 'blue' }, 'rules.colour');

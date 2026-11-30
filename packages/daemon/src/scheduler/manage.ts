@@ -255,7 +255,13 @@ export class ScheduleManager {
       ...(filter?.state === undefined ? {} : { states: [filter.state] }),
       ...(filter?.target === undefined ? {} : { target: filter.target }),
     };
-    return (await this.#deps.repository.list(where)).map(scheduleView);
+    const records = await this.#deps.repository.list(where);
+    // Oldest first, then by id (SCH2 before SCH10), whatever order the store answers in.
+    return [...records]
+      .sort(
+        (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id, 'en', { numeric: true }),
+      )
+      .map(scheduleView);
   }
 
   /** `NotFound` for an id that is not in the registry. */
