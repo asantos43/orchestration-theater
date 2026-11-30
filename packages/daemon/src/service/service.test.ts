@@ -19,6 +19,7 @@ import {
   ServiceElevationError,
   type ElevationRequest,
   type ElevationResult,
+  shellQuote,
   type ServiceElevator,
 } from './elevate.js';
 import { ServiceError } from './types.js';
@@ -421,7 +422,7 @@ describe('systemd with autostart: boot (Phase 10b, P2a): linger and the unit of 
     expect(request?.purpose).toBe('service_install');
     expect(request?.args).toEqual([
       '-c',
-      `install -m 0644 -o root -g root '${staged()}' '${systemFile()}' && ` +
+      `install -m 0644 -o root -g root ${shellQuote(staged())} ${shellQuote(systemFile())} && ` +
         'systemctl daemon-reload && systemctl enable --now otheater-daemon.service',
     ]);
     // The staged file is removed after a request that ran (the script put the unit in place).
@@ -519,7 +520,7 @@ describe('systemd with autostart: boot (Phase 10b, P2a): linger and the unit of 
       command: 'sh',
       args: [
         '-c',
-        `systemctl disable --now otheater-daemon.service; rm -f '${systemFile()}'; systemctl daemon-reload`,
+        `systemctl disable --now otheater-daemon.service; rm -f ${shellQuote(systemFile())}; systemctl daemon-reload`,
       ],
       purpose: 'service_uninstall',
     });
