@@ -73,6 +73,7 @@ describe('parseUiSettings', () => {
         indent: 2,
         onLibraryChange: 'reload',
       },
+      agenda: { historyRows: 10, confirm: 'ask' },
       quota: { show: 'remaining' },
       security: { banner: 'on' },
       bundlePluginHash: 'short',
@@ -213,6 +214,7 @@ describe('parseUiSettings', () => {
       login: DEFAULT_UI_SETTINGS.login,
       settingsTab: DEFAULT_UI_SETTINGS.settingsTab,
       workflowsTab: DEFAULT_UI_SETTINGS.workflowsTab,
+      agenda: DEFAULT_UI_SETTINGS.agenda,
       quota: DEFAULT_UI_SETTINGS.quota,
       security: DEFAULT_UI_SETTINGS.security,
       bundlePluginHash: DEFAULT_UI_SETTINGS.bundlePluginHash,
@@ -385,6 +387,19 @@ describe('parseUiSettings', () => {
       indent: 2,
       onLibraryChange: 'reload',
     });
+  });
+
+  it('reads ui.agenda and falls back key by key (P12 of Phase 9b, [proposta])', () => {
+    expect(parseUiSettings({}).agenda).toEqual({ historyRows: 10, confirm: 'ask' });
+    expect(parseUiSettings({ agenda: { historyRows: 30, confirm: 'direct' } }).agenda).toEqual({
+      historyRows: 30,
+      confirm: 'direct',
+    });
+    expect(parseUiSettings({ agenda: { historyRows: 0, confirm: 'never' } }).agenda).toEqual({
+      historyRows: 10,
+      confirm: 'ask',
+    });
+    expect(parseUiSettings({ agenda: 3 }).agenda.historyRows).toBe(10);
   });
 
   it('reads ui.quota and falls back to remaining (N330, [proposta])', () => {

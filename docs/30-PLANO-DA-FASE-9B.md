@@ -200,6 +200,13 @@ Toda situação que hoje só iria ao log (gatilho que não grava, pedido de mant
 
 **Faz:** a aba na F9, com a lista das tarefas, o próximo disparo, a última execução, as ações de pausar, retomar e rodar agora, e o histórico de `schedule_runs`. Teste num terminal real, como o da aba Bundles.
 
+**Resultado (2026-11-30):** a aba `agenda` (F9, `packages/tui/src/agenda/`) lista as tarefas com o estado, o próximo disparo e a última execução, mostra o detalhe e o histórico da selecionada, e pausa, retoma e roda agora (pausar e rodar agora pedem confirmação, retomar não). Os testes foram escritos (modelo, componente com API falsa, integração com o daemon real em en e pt-BR, e2e em terminal real no job `tui-terminal`); a execução local não foi feita, a prova é a CI. [N]
+- **Rota nova, só de leitura** [proposta]: o P10 não tinha como ler o histórico, então entrou `GET /v1/schedules/:scheduleId/runs` (mais nova primeiro, paginada), com `listScheduleRuns` no cliente tipado e o `docs/reference/api-routes.json` regenerado. O `ScheduleManager` não foi tocado. [V]
+- **Chaves** [proposta]: `ui.agenda.historyRows` (padrão 10, de 1 a 100) e `ui.agenda.confirm` (`ask` ou `direct`, padrão `ask`). As teclas da aba (`K`/`J`, `P`, `E`, `N`, `R`) também são proposta.
+- **"Última execução"**: a lista da API não traz esse campo, então a aba lê a execução mais nova de cada tarefa (`runs(id, 1)`).
+- **Atualização**: eventos `schedule.*` disparam uma leitura nova com 30 ms de pausa, e `R` lê quando se quer.
+- **Teste sem workflow real**: o "rodar agora" é feito numa tarefa pausada, o que só grava o momento como `skipped` no histórico.
+
 ### P13. Os dois exemplos
 
 **Arquivos:** `examples/tasks/daily-headlines/` e `examples/tasks/daily-consolidation/`, mais um code host falso e um plugin de e-mail falso nos ajudantes de teste.

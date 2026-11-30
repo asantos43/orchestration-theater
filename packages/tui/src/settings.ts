@@ -260,6 +260,15 @@ export interface UiWorkflowsTabSettings {
   readonly onLibraryChange: WorkflowsTabOnLibraryChangeMode;
 }
 
+export const AGENDA_CONFIRM_MODES = ['ask', 'direct'] as const;
+export type AgendaConfirmMode = (typeof AGENDA_CONFIRM_MODES)[number];
+
+/** `ui.agenda` [proposta] (P12 of Phase 9b): the rows of the history and whether pause and run now ask. */
+export interface UiAgendaSettings {
+  readonly historyRows: number;
+  readonly confirm: AgendaConfirmMode;
+}
+
 export const QUOTA_SHOW_MODES = ['remaining', 'used'] as const;
 export type QuotaShowMode = (typeof QUOTA_SHOW_MODES)[number];
 
@@ -312,6 +321,7 @@ export interface UiSettings {
   readonly login: UiLoginSettings;
   readonly settingsTab: UiSettingsTabSettings;
   readonly workflowsTab: UiWorkflowsTabSettings;
+  readonly agenda: UiAgendaSettings;
   readonly quota: UiQuotaSettings;
   readonly security: UiSecuritySettings;
 }
@@ -408,6 +418,8 @@ export const DEFAULT_WORKFLOWS_TAB: UiWorkflowsTabSettings = {
   onLibraryChange: 'reload',
 };
 
+export const DEFAULT_AGENDA: UiAgendaSettings = { historyRows: 10, confirm: 'ask' };
+
 export const DEFAULT_QUOTA: UiQuotaSettings = { show: 'remaining' };
 
 export const DEFAULT_SECURITY: UiSecuritySettings = { banner: 'on' };
@@ -435,6 +447,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   login: DEFAULT_LOGIN,
   settingsTab: DEFAULT_SETTINGS_TAB,
   workflowsTab: DEFAULT_WORKFLOWS_TAB,
+  agenda: DEFAULT_AGENDA,
   quota: DEFAULT_QUOTA,
   security: DEFAULT_SECURITY,
 };
@@ -514,6 +527,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
   const login = record(field(source, 'login'));
   const settingsTab = record(field(source, 'settingsTab'));
   const workflowsTab = record(field(source, 'workflowsTab'));
+  const agenda = record(field(source, 'agenda'));
   const quota = record(field(source, 'quota'));
   const security = record(field(source, 'security'));
   return {
@@ -743,6 +757,10 @@ export function parseUiSettings(ui: unknown): UiSettings {
         WORKFLOWS_TAB_ON_LIBRARY_CHANGE_MODES,
         DEFAULT_WORKFLOWS_TAB.onLibraryChange,
       ),
+    },
+    agenda: {
+      historyRows: integer(field(agenda, 'historyRows'), 1, 100, DEFAULT_AGENDA.historyRows),
+      confirm: oneOf(field(agenda, 'confirm'), AGENDA_CONFIRM_MODES, DEFAULT_AGENDA.confirm),
     },
     quota: {
       show: oneOf(field(quota, 'show'), QUOTA_SHOW_MODES, DEFAULT_QUOTA.show),

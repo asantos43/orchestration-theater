@@ -29,20 +29,20 @@ describe('interface registry', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('takes a new tab with one line (an Agenda tab, a thought example)', () => {
+  it('takes a new tab with one line (a Reports tab, a thought example)', () => {
     const registry = createUiRegistry({
       ...DEFAULT_UI_REGISTRY_DEFINITION,
       tabs: [
         ...DEFAULT_UI_REGISTRY_DEFINITION.tabs,
-        { id: 'agenda', textKey: 'tabs.agenda', order: 100, keys: keys(['F9']) },
+        { id: 'reports', textKey: 'tabs.reports', order: 110, keys: keys(['F10']) },
       ],
     });
-    expect(registry.tabs.map((tab) => tab.id)).toContain('agenda');
-    expect(registry.entry('tabs.open.agenda')?.text).toEqual({
+    expect(registry.tabs.map((tab) => tab.id)).toContain('reports');
+    expect(registry.entry('tabs.open.reports')?.text).toEqual({
       key: 'actions.tabs.open',
-      params: { tab: { key: 'tabs.agenda' } },
+      params: { tab: { key: 'tabs.reports' } },
     });
-    expect(registryTextKeys(registry)).toContain('tabs.agenda');
+    expect(registryTextKeys(registry)).toContain('tabs.reports');
   });
 
   it('refuses a duplicated id', () => {
@@ -60,7 +60,8 @@ describe('interface registry', () => {
     expect(tabContextOf('plugins')).toBe('plugins');
     expect(tabContextOf('workflows')).toBe('workflows');
     expect(tabContextOf('bundles')).toBe('bundles');
-    expect(tabContextOf('agenda')).toBeUndefined();
+    expect(tabContextOf('agenda')).toBe('agenda');
+    expect(tabContextOf('reports')).toBeUndefined();
     // E is taken by directives.extend and settings.edit, each in its own tab.
     expect(DEFAULT_UI_REGISTRY.entry('directives.extend')?.context).toBe('directives');
     expect(DEFAULT_UI_REGISTRY.entry('settings.edit')?.context).toBe('settings');
