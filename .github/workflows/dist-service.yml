@@ -18,6 +18,7 @@ on:
       - 'packages/daemon/src/commands/service*'
       - 'packages/daemon/src/cli.ts'
       - 'packages/daemon/src/config.ts'
+      - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
       - '.github/scripts/macos-boot.mjs'
   push:
@@ -25,6 +26,7 @@ on:
     paths:
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/commands/service*'
+      - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
       - '.github/scripts/macos-boot.mjs'
   workflow_dispatch:
@@ -74,6 +76,58 @@ jobs:
         env:
           OT_TEST_REAL_SERVICE: '1'
 
+  # Phase 10b, P2a: the service at boot, with nobody logged in, on Linux (architecture 5.21). A test
+  # id, a "daemon" that only writes api.json, and the real systemd of the runner (disposable, with
+  # sudo without a password). One run per scope of `service.linux_scope`: user_linger (`systemd
+  # --user` + `loginctl enable-linger`, which the uninstall turns off again) and system (a unit in
+  # /etc/systemd/system with User=). The boot is simulated: the other sessions of the user end and
+  # the user manager restarts; the proof is that api.json appears again. It follows
+  # spikes/no-session/ci/linux.sh. [N] It runs only when this workflow runs (never on a developer machine).
+  linux-boot:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [user_linger, system]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: The service at boot (${{ matrix.mode }})
+        run: tools/acceptance/service-boot-linux.sh "${{ matrix.mode }}"
+
+  # Phase 10b, P2b (docs/31): the boot task of Windows with `LogonType S4U` (no password), made
+  # through the elevator, fired with `schtasks /Run` and removed. A runner does not reboot, so the
+  # trigger itself is not exercised [N]; what is proven is that the task of this definition starts
+  # the daemon of the repository with no interactive session. Test id only (`otheater-test-<hex>`).
+  windows-boot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Boot task (S4U), run, daemon up, uninstall
+        shell: bash
+        run: pnpm --filter @otheater/daemon exec vitest run src/service/service-real-windows-boot.test.ts
+        env:
+          OT_TEST_REAL_BOOT: '1'
+
+  # Phase 10b, P2c (docs/31): the LaunchDaemon on macOS, loaded in the domain `system` through the
+  # elevator, with nobody logged in. Test id only.
   macos-boot:
     runs-on: macos-latest
     timeout-minutes: 20

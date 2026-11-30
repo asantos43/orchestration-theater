@@ -9,8 +9,8 @@ import { MACOS_SIGNING_MODES, WINDOWS_SIGNING_MODES } from './config.js';
 import { repoRoot } from './resolve.js';
 
 /**
- * The shape of `.github/workflows/release.yml` (Phase 10, P9). The gate of R1 is two locks in a
- * workflow, and a test that reads the YAML is what keeps a later edit from opening it by accident:
+ * The shape of `.github/workflows/release.yml` (Phase 10, P9). The publish gate (the owner's lock since N377;
+ * before it, the gate of R1) is two locks in a workflow, and a test that reads the YAML is what keeps a later edit from opening it by accident:
  * the job `publish` exists only with both locks, no other job can write or call `gh release`, and no
  * event but a manual dispatch starts the workflow.
  */
@@ -113,7 +113,7 @@ describe('release.yml: the gate', () => {
 
   it('says in the summary why the gate is closed', () => {
     const gate = asRecord(jobs.gate);
-    expect(JSON.stringify(gate)).toContain('portão do R1 fechado: ensaio, nada publicado');
+    expect(JSON.stringify(gate)).toContain('trava de publicação fechada: ensaio, nada publicado');
     expect(JSON.stringify(gate)).toContain('GITHUB_STEP_SUMMARY');
     expect(JSON.stringify(gate)).toContain('OT_RELEASE_GATE');
     // The gate job only reports: it neither needs the build nor holds a lock.

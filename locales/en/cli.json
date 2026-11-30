@@ -81,8 +81,8 @@
     "missingAdaptersAction": "Missing action for \"ot adapters\". Use status or install.",
     "unknownAdaptersAction": "Unknown action \"{{action}}\" for \"ot adapters\". Use status or install.",
     "unknownAdaptersClient": "Unknown client \"{{client}}\" for \"ot adapters\". Use claude-code or codex.",
-    "missingVaultAction": "Missing action for \"ot vault\". Use status or use.",
-    "unknownVaultAction": "Unknown action \"{{action}}\" for \"ot vault\". Use status or use.",
+    "missingVaultAction": "Missing action for \"ot vault\". Use status, use or seal.",
+    "unknownVaultAction": "Unknown action \"{{action}}\" for \"ot vault\". Use status, use or seal.",
     "missingVaultMode": "Missing vault for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "unknownVaultMode": "Unknown vault \"{{mode}}\" for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "profileUnknownClient": "\"ot profile add\": unknown client \"{{client}}\"; the clients are {{known}}.",
@@ -468,8 +468,11 @@
     "daemonRunning": "The daemon is running on this data directory. Stop it before changing profiles (the live control of a running daemon is not built yet).",
     "keyEnvEmpty": "The environment variable {{name}} is empty or not set; no key to store.",
     "keyStdinEmpty": "The standard input has no key on its first line.",
-    "needsNotice": "Another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not check whether the terms of the provider allow more than one subscription account: read them before going on. Nothing was made. To register this profile anyway, run the command again with --accept-notice.",
+    "needsNotice": "Another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not say what the terms of the provider allow, and each person answers for their own use: read them before going on.{{terms}} Nothing was made, because profiles.same_provider_notice is require. To register this profile, run the command again with --accept-notice.",
     "noticeAccepted": "Notice accepted and recorded: another subscription account of {{provider}} exists ({{existing}}).",
+    "noticeShown": "Notice: another subscription account of {{provider}} is already registered ({{existing}}). OTheater does not say what the terms of the provider allow, and each person answers for their own use: read them.{{terms}}",
+    "noticeTerms": " Terms of the provider: {{url}}",
+    "noticeTermsUnknown": " Read the terms of the provider.",
     "added": "Profile {{id}} registered ({{kind}}, provider {{provider}}).",
     "addedKey": "The key is in the vault ({{backend}}); it is given only to the processes of this profile.",
     "addedLogin": "Login: {{state}}. If it is not logged in, log in with the client itself, using this profile's folder.",
@@ -657,6 +660,9 @@
     "note_unchanged": "The definition of the service was already the same: it was left as it was.",
     "note_no_restart_when_manual": "With service.autostart: manual this system has no restart rule for the daemon.",
     "note_needs_administrator": "The install needs the administrator. It was asked for as service.elevate says.",
+    "note_linger_enabled": "This install turned linger on for your user (the uninstall turns it off again), so the daemon starts at boot, before any login.",
+    "statusScopeSystem": "Scope: the system (a unit in /etc/systemd/system, run as your user).",
+    "statusLingerOn": "Scope: your user (systemd --user), with linger on: the daemon starts at boot, with nobody logged in.",
     "bootUnavailable": "service.autostart: boot is not available yet for this system: the mode arrives in the steps per system of Phase 10b. Nothing was installed. Use logon or manual, or wait for that step.",
     "elevationPrinted": "service.elevate: print. Nothing was run. Run this command as the administrator, then the install is complete:",
     "elevationDenied": "The administrator was not granted ({{method}}): {{detail}}",
@@ -664,6 +670,7 @@
     "elevationUnsupported": "This system has no way to ask for the administrator. Use service.elevate: print and run the command yourself.",
     "elevationFailed": "The command that needed the administrator failed ({{method}}): {{detail}}",
     "autostartLogon": "The daemon starts at every logon of this user.",
+    "autostartBoot": "The daemon starts when the computer starts, with nobody logged in (service.autostart: boot).",
     "autostartManual": "The daemon does not start at logon (service.autostart: manual). \"ot service start\" or \"ot tui\" starts it.",
     "lingerNote": "The service runs only while you are logged in. To keep the daemon after you log out, run \"loginctl enable-linger\" yourself: OTheater does not do it.",
     "alreadyRunning": "The daemon is already running.",
@@ -679,7 +686,7 @@
     "stillRunningNoPid": "A daemon still holds the data folder after the stop, and its pid is not known. End it and try again.",
     "statusNotInstalled": "Service: not installed ({{location}}). \"ot service install\" installs it.",
     "statusInstalled": "Service: installed ({{location}}).",
-    "statusEnabled": "Starts at logon: {{value}}.",
+    "statusEnabled": "Starts by itself (at logon or at boot): {{value}}.",
     "statusActive": "Running by the service: {{value}}.",
     "statusActiveFromDaemon": "Running: {{value}} (read from the daemon of this data folder: the service manager does not tell).",
     "statusDaemonRunning": "Daemon: running (pid {{pid}}, API at {{url}}).",
@@ -780,7 +787,16 @@
     "writeFailed": "Could not write {{path}}: {{reason}}",
     "unchanged": "The vault of the secrets is already {{mode}}; nothing changed.",
     "changed": "The vault of the secrets is now {{mode}} (it was {{before}}), in {{path}}. Secrets saved before stay in the vault they were saved in.",
-    "restartHint": "A running daemon uses the new vault when it restarts."
+    "restartHint": "A running daemon uses the new vault when it restarts.",
+    "sealNoSource": "This system has no way to keep the vault password sealed for the service, so there is nothing to seal. The daemon asks for the password on the terminal.",
+    "sealNotLockable": "The vault in use is not the encrypted file, so it has no master password to seal. Choose it first: ot vault use encrypted-file.",
+    "sealDaemonRunning": "The vault is an encrypted file that belongs to one process, and the daemon is running: stop it, then seal the password.",
+    "sealNoPassword": "No master password was given: nothing was sealed.",
+    "sealWrongPassword": "Wrong master password (attempt {{attempt}} of {{max}}); nothing was sealed.",
+    "sealFailed": "Could not change the password sealed with {{mechanism}}: {{reason}}",
+    "sealed": "The master password is sealed with {{mechanism}}: the daemon opens the vault with it, with no one to type it.",
+    "sealRemoved": "The password sealed with {{mechanism}} was removed: the daemon asks for the password on the terminal again.",
+    "sealNothingToRemove": "No password was sealed with {{mechanism}}; nothing changed."
   },
   "version": {
     "withEdition": "{{name}} (OTheater {{version}})"
@@ -930,7 +946,7 @@
             "summary": "add --kind api: read the key from the first line of the standard input"
           },
           "accept-notice": {
-            "summary": "add: go on after the notice about a second subscription account of the same provider"
+            "summary": "add: accept the notice about a second subscription account of the same provider (only profiles.same_provider_notice: require asks for it; otherwise the notice only informs)"
           },
           "login": {
             "summary": "add: log in to the new subscription account right away (like profiles.add.login: auto; needs a terminal)"
@@ -1069,14 +1085,20 @@
           "use": {
             "summary": "Choose the vault",
             "args": "<keyring|encrypted-file|auto>"
+          },
+          "seal": {
+            "summary": "Seal the master password for the service (encrypted-file vault)"
           }
         },
         "options": {
           "json": {
             "summary": "status: print JSON instead of text"
+          },
+          "remove": {
+            "summary": "seal: forget the sealed password instead of sealing one"
           }
         },
-        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret."
+        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret. seal asks the master password, checks it by opening the vault (the daemon must be stopped) and hands it to the system, so the daemon opens the vault with no one to type it (config key vault.unlock). Exit code 3: this system has no way to keep the password sealed."
       },
       "directives": {
         "summary": "Orders, global or of a scenario",

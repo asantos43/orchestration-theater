@@ -23,10 +23,22 @@ const FIRST_FAKE_PID = 4_000_000;
 /** The start instant of the first fake process; each launch starts one second later. */
 const FIRST_FAKE_START = 1_700_000_000_000;
 
-function emptyReadable(): { stream: ReadableStream<Uint8Array>; end: () => void } {
+function emptyReadable(): {
+  stream: ReadableStream<Uint8Array>;
+  end: () => void;
+  write: (text: string) => void;
+} {
   let end = (): void => undefined;
+  let write: (text: string) => void = () => undefined;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
+      write = (text) => {
+        try {
+          controller.enqueue(new TextEncoder().encode(text));
+        } catch {
+          // Already closed.
+        }
+      };
       end = () => {
         try {
           controller.close();
@@ -36,7 +48,7 @@ function emptyReadable(): { stream: ReadableStream<Uint8Array>; end: () => void 
       };
     },
   });
-  return { stream, end };
+  return { stream, end, write };
 }
 
 /**
@@ -58,6 +70,7 @@ export class FakeLaunchedProcess implements LaunchedProcess {
   leaveBehind: readonly number[] = [];
   #alive = true;
   readonly #endStreams: () => void;
+  readonly #writeStderr: (text: string) => void;
   #settle: (exit: ProcessExit) => void = () => undefined;
 
   constructor(pid: number, options: LaunchOptions, startedAt = FIRST_FAKE_START) {
@@ -68,6 +81,7 @@ export class FakeLaunchedProcess implements LaunchedProcess {
     const err = emptyReadable();
     this.stdout = out.stream;
     this.stderr = err.stream;
+    this.#writeStderr = err.write;
     this.#endStreams = () => {
       out.end();
       err.end();
@@ -80,6 +94,11 @@ export class FakeLaunchedProcess implements LaunchedProcess {
   /** The root process is still running. */
   get alive(): boolean {
     return this.#alive;
+  }
+
+  /** The client writes `text` on its stderr (what a test of the stderr watching feeds in). */
+  writeStderr(text: string): void {
+    this.#writeStderr(text);
   }
 
   /** The process ends by itself (a crash, a normal exit). */

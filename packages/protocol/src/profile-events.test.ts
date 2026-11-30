@@ -61,5 +61,29 @@ describe('profile events (Phase 5, P2)', () => {
         mode: 'once',
       }),
     ).toMatchObject({ mode: 'once' });
+    // N377: `require` is the mode that asks for the acceptance.
+    expect(
+      validateEventPayload('profile.notice_accepted', 1, {
+        profileId: 'a/b',
+        provider: 'anthropic',
+        sameProvider: ['a/c'],
+        mode: 'require',
+      }),
+    ).toMatchObject({ mode: 'require' });
+    // N377: the notice that only informs (`once` or `always`) is `profile.notice_shown`.
+    const shown = {
+      profileId: 'a/b',
+      provider: 'anthropic',
+      sameProvider: ['a/c'],
+      mode: 'always',
+      termsUrl: 'https://example.test/terms',
+    };
+    expect(validateEventPayload('profile.notice_shown', 1, shown)).toEqual(shown);
+    expect(
+      validateEventPayload('profile.notice_shown', 1, { ...shown, termsUrl: null }),
+    ).toMatchObject({ termsUrl: null });
+    expect(() =>
+      validateEventPayload('profile.notice_shown', 1, { ...shown, mode: 'require' }),
+    ).toThrow(InvalidInput);
   });
 });

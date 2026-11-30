@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Secret } from '@otheater/core';
+import type { ProfileNotice } from '@otheater/protocol';
 import { CLIENT_IDS } from '../../config.js';
+import type { SameProviderNotice } from '../../profiles/service.js';
 import { ApiFailure } from '../handlers.js';
 import type { CommandRegistrar } from './command.js';
 import type { CommandRouteDeps } from './deps.js';
@@ -91,10 +93,11 @@ export function registerProfileCommands(register: CommandRegistrar, deps: Comman
   });
 }
 
-function noticeOf(notice: {
-  readonly provider: string;
-  readonly existing: readonly string[];
-  readonly mode: 'once' | 'always';
-}): { provider: string; existing: string[]; mode: 'once' | 'always' } {
-  return { provider: notice.provider, existing: [...notice.existing], mode: notice.mode };
+function noticeOf(notice: SameProviderNotice): ProfileNotice {
+  return {
+    provider: notice.provider,
+    existing: [...notice.existing],
+    mode: notice.mode,
+    termsUrl: notice.termsUrl,
+  };
 }

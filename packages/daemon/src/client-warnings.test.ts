@@ -160,4 +160,44 @@ describe('clientWarningLog', () => {
       });
     },
   );
+
+  describe('login_expiring (Phase 10b, P2d)', () => {
+    const EXPIRING: ClientAdapterWarning = {
+      kind: 'login_expiring',
+      clientId: 'claude-code',
+      expiresAt: '2031-03-09',
+    };
+
+    it('is a warn in the log and a daemon.notice client_warning with the date and nothing else', () => {
+      const { logger, lines } = captureLogger();
+      const situations = new RecordingSituations();
+      clientWarningLog('once', logger, situations)(EXPIRING, '0.1.0');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.level).toBe('warn');
+      expect(situations.of('daemon.notice')).toMatchObject([
+        { kind: 'client_warning', subject: 'claude-code', detail: 'login_expiring: 2031-03-09' },
+      ]);
+    });
+
+    it('has no date to say when the client gave none', () => {
+      const { logger } = captureLogger();
+      const situations = new RecordingSituations();
+      clientWarningLog(
+        'once',
+        logger,
+        situations,
+      )({ kind: 'login_expiring', clientId: 'claude-code' }, '0.1.0');
+      expect(situations.of('daemon.notice')).toMatchObject([{ detail: 'login_expiring' }]);
+    });
+
+    it('notices.client_login_expiring: off writes no event and the log line stays', () => {
+      const { logger, lines } = captureLogger();
+      const situations = new RecordingSituations();
+      const log = clientWarningLog('once', logger, situations, { loginExpiring: 'off' });
+      log(EXPIRING, '0.1.0');
+      log(UNENFORCED, '0.1.0');
+      expect(lines).toHaveLength(2);
+      expect(situations.of('daemon.notice')).toMatchObject([{ detail: 'unenforced: network' }]);
+    });
+  });
 });

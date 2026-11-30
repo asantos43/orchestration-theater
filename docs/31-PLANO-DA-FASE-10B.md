@@ -95,7 +95,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 - `service.elevation_requested` e `service.elevation_failed`, quando o `ot service install` pede administrador e quando isso falha ou é negado;
 - `daemon.notice` com o `kind` novo `no_session`, quando o daemon sobe sem sessão de usuário (para hooks e plugins). O payload do `daemon.notice` é `{kind, subject, detail}` e não tem `reason` [V: `packages/protocol/src/notice-events.ts`];
 - `daemon.notice` com o `kind` `os_trigger_off`, quando o D11 ou o P4 desligam o gatilho do SO;
-- `daemon.notice` com o `kind` `client_login_expiring` (P2d), com a data, sem nenhum dado da conta;
+- `daemon.notice` com o `kind` `client_warning` que já existe (N69, P24), `subject` com o id do cliente e `detail` `login_expiring: <data>` (P2d), sem nenhum dado da conta. Na versão 2 do plano era um `kind` próprio; o P2d usou o caminho que já existe para não colidir com o P2 em `notice-events.ts` [proposta];
 - `vault.unlocked`, com o mecanismo usado (`service_credential` com o nome do mecanismo, ou `prompt`), sem nenhum dado secreto;
 - `daemon.notice` com o `kind` `vault_credential_missing` ou `vault_credential_failed`, quando a credencial do serviço não existe ou não abre, antes de o daemon cair no `vault_locked` que já existe.
 
@@ -194,7 +194,7 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 
 **Arquivos:** o adaptador do Claude Code (o leitor do stderr do cliente), `notice-events.ts` e os catálogos.
 
-**O que faz:** reconhece o aviso de login expirando que o Claude Code escreve no stderr (visto no P1 [V]) e grava `daemon.notice` `client_login_expiring` com a data. Sem nenhum dado da conta. A chave é `notices.client_login_expiring` (`event` ou `off`) **[proposta]**.
+**O que faz:** reconhece o aviso de login expirando que o Claude Code escreve no stderr (visto no P1 [V]) e grava `daemon.notice` `client_warning` com `detail` `login_expiring: <data>`. Sem nenhum dado da conta. A chave é `notices.client_login_expiring` (`event` ou `off`) **[proposta]**. Como o adaptador não lia o stderr (o transporte o descartava), a base `ClientAdapter` ganhou o método opcional `stderrWarning(line)`, que lê o stderr linha a linha num `pipeThrough` e avisa uma vez por tipo e por processo **[proposta]**. Ficam [N]: o texto real do aviso e se o `claude-agent-acp` o repassa no stderr em modo ACP.
 
 **Aceite:** um teste de unidade com o texto do aviso numa fixture sem dado real. O formato do texto pode mudar a cada versão do cliente, então o reconhecimento é tolerante e, quando não reconhece o texto, não grava nada **[proposta]**.
 

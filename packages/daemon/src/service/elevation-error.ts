@@ -1,59 +1,45 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ElevationRequest, ElevationResult, ServiceElevator } from './elevation-port.js';
-import { ServiceError, type ServiceManager } from './types.js';
+import type { ElevationRequest, ElevatorPort, ElevatorResult } from './elevator-port.js';
+import { ServiceError } from './types.js';
 
-/** What a request for the administrator can end with besides "done". */
-export type ElevationOutcome = Exclude<ElevationResult, { readonly kind: 'done' }>;
+/** What an elevation that did not end with the step done is. */
+export type ElevationOutcome = Exclude<ElevatorResult, { readonly kind: 'done' }>;
 
 /**
- * A request for the administrator that did not end with the command done (Phase 10b, P2c; docs/31).
- * `printed` is `service.elevate: print` (nothing ran: the person runs the printed line, then the
- * step is complete); `failed` is a denial or a failure. `ot service` turns it into the message of
- * the result and the exit code of `SERVICE_EXIT` (the result carries it). [proposta] The error is
- * shared by the managers of the three systems: the step of each system throws it the same way.
+ * A step of the service that needed the administrator and did not finish (Phase 10b, P2b; docs/31):
+ * `service.elevate: print` printed the command instead of running it, or the request was denied or
+ * failed. The manager throws it; `ot service` turns it into the message and the exit code of the
+ * outcome (`SERVICE_EXIT.elevation_printed` or `elevation_failed`). [proposta] It is an error of
+ * the service, so a caller that knows nothing about elevation still sees a failed install.
  */
-export class ElevationError extends Error {
-  override name = 'ElevationError';
+export class ServiceElevationError extends ServiceError {
+  override name = 'ServiceElevationError';
   readonly outcome: ElevationOutcome;
 
   constructor(outcome: ElevationOutcome) {
-    super(`elevation ${outcome.kind}`);
+    super(
+      'command_failed',
+      outcome.kind === 'printed'
+        ? 'the step needs the administrator: its command was printed, not run'
+        : `the request for the administrator failed (${outcome.reason})`,
+      outcome.kind === 'failed' ? (outcome.detail ?? '') : '',
+    );
     this.outcome = outcome;
   }
 }
 
 /**
- * Runs `request` as the administrator through `elevator`. Resolves when it was done; rejects with
- * {@link ElevationError} when it was only printed or failed, and with a {@link ServiceError}
- * `unavailable` when the manager has no elevator (a caller that never asked the person for one: the
- * administrator is never requested by surprise).
+ * One request to the elevator, the same for the managers of the three systems. Without an elevator,
+ * `noElevator` is thrown (the administrator is never asked for by surprise); a request that was
+ * only printed or that failed is thrown as {@link ServiceElevationError}, which the command turns
+ * into its message and exit code.
  */
-export async function runElevated(
-  elevator: ServiceElevator | undefined,
+export async function requestElevated(
+  elevator: ElevatorPort | undefined,
   request: ElevationRequest,
+  noElevator: ServiceError,
 ): Promise<void> {
-  if (elevator === undefined) {
-    throw new ServiceError(
-      'unavailable',
-      'this step needs the administrator and no way to ask for it was given',
-    );
-  }
+  if (elevator === undefined) throw noElevator;
   const result = await elevator.request(request);
-  if (result.kind !== 'done') throw new ElevationError(result);
-}
-
-/**
- * A manager whose steps may need the administrator (the LaunchDaemon of macOS) takes the way to ask
- * for it from the command, which alone can read `service.elevate`. [proposta] It is a port of its
- * own, not a member of `ServiceManager`: `types.ts` stays free of `elevate.ts` (no import cycle),
- * and the managers whose steps never need the administrator do not carry it.
- */
-export interface ElevatorAware {
-  useElevator(elevator: ServiceElevator): void;
-}
-
-export function acceptsElevator(
-  service: ServiceManager,
-): service is ServiceManager & ElevatorAware {
-  return 'useElevator' in service && typeof service.useElevator === 'function';
+  if (result.kind !== 'done') throw new ServiceElevationError(result);
 }

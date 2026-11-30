@@ -81,6 +81,8 @@ export class FakeSetupAccounts implements SetupAccounts {
   readonly ran: string[] = [];
   /** The first add of a provider answers with the notice (a second subscription of it). */
   noticeFirst = false;
+  /** The add goes through at once and the answer carries the notice (N377, `once` or `always`). */
+  noticeAfterAdd = false;
   /** What the client says about the new account. */
   newLogin: 'logged_in' | 'logged_out' | 'unknown' = 'logged_out';
   /** The answer of the start of the login: the daemon runs it (`started`) or the terminal does (`local`). */
@@ -120,7 +122,7 @@ export class FakeSetupAccounts implements SetupAccounts {
     if (this.noticeFirst && body.acceptNotice !== true) {
       return Promise.resolve({
         status: 'needs_notice',
-        notice: { provider: body.provider, existing: ['claude-code/main'], mode: 'once' },
+        notice: { provider: body.provider, existing: ['claude-code/main'], mode: 'require' },
       } as AddProfileResult);
     }
     this.added.push(body);
@@ -133,7 +135,14 @@ export class FakeSetupAccounts implements SetupAccounts {
       hasSecret: false,
       secretBackend: null,
       login: this.newLogin,
-      notice: null,
+      notice: this.noticeAfterAdd
+        ? {
+            provider: body.provider,
+            existing: ['claude-code/main'],
+            mode: 'once',
+            termsUrl: 'https://terms.example/provider',
+          }
+        : null,
     } as unknown as AddProfileResult);
   }
 

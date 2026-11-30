@@ -80,15 +80,16 @@ const manager = createServiceManager({
   tmpDir: tmpdir(),
   id,
 });
-manager.useElevator(
-  createServiceElevator({
+// The elevator goes with each call, as `ot service` does (the context of the call).
+const context = {
+  elevator: createServiceElevator({
     platform: 'darwin',
     mode: 'run',
     run: execRunner,
     hasTerminal: true,
     timeoutMs: 60_000,
   }),
-);
+};
 
 const spec = {
   id,
@@ -110,7 +111,7 @@ try {
     `usuário do runner: ${me}; managername do job do CI: ${sh('launchctl', ['managername']).out}`,
   );
 
-  const installed = await manager.install(spec);
+  const installed = await manager.install(spec, context);
   log(`install: ${installed.location}; notas: ${installed.notes.join(',') || '(nenhuma)'}`);
   check(installed.location === plist, 'o plist está em /Library/LaunchDaemons');
   check(existsSync(plist), 'o plist foi escrito');
@@ -157,7 +158,7 @@ try {
   check(false, `exceção: ${error instanceof Error ? error.message : String(error)}`);
 } finally {
   try {
-    await manager.uninstall();
+    await manager.uninstall(context);
   } catch (error) {
     check(false, `uninstall: ${error instanceof Error ? error.message : String(error)}`);
   }

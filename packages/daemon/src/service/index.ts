@@ -29,12 +29,17 @@ export { daemonCommandOf, resolveServiceCommand, serviceIdOf } from './self-comm
 export { renderSystemdUnit, systemdUnitPath } from './systemd.js';
 export { launchAgentPath, launchDaemonPath, renderLaunchdPlist } from './launchd.js';
 export {
-  acceptsElevator,
-  ElevationError,
-  runElevated,
-  type ElevatorAware,
+  requestElevated,
+  ServiceElevationError,
+  type ElevationOutcome,
 } from './elevation-error.js';
-export { encodeTaskXml, quoteWindowsArg, renderTaskXml } from './windows-task.js';
+export {
+  encodeTaskXml,
+  quoteWindowsArg,
+  renderTaskXml,
+  taskAutostart,
+  taskTrigger,
+} from './windows-task.js';
 
 export interface ServiceManagerInput {
   readonly platform: NodeJS.Platform;

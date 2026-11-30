@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,14 +15,18 @@ import {
   systemdQuote,
   systemdUnitPath,
 } from './systemd.js';
-import { ServiceError } from './types.js';
+import type { ElevationRequest, ElevationResult, ServiceElevator } from './elevator-port.js';
+import { ServiceElevationError } from './elevation-error.js';
+import { shellQuote } from './elevator-port.js';
+import { ServiceError, type ServiceSpec } from './types.js';
 import {
   WindowsTaskServiceManager,
   encodeTaskXml,
   quoteWindowsArg,
   renderTaskXml,
   taskAction,
-  taskStartsAtLogon,
+  taskAutostart,
+  taskTrigger,
 } from './windows-task.js';
 
 const reference = (name: string): Promise<string> =>
@@ -40,6 +44,17 @@ afterEach(async () => {
 describe('the definitions, as pure functions, against the reference files', () => {
   it('the systemd unit', async () => {
     expect(renderSystemdUnit(POSIX_SPEC)).toBe(await reference('otheater-daemon.service'));
+  });
+
+  it('the systemd unit of the system (User=, Group=, multi-user.target)', async () => {
+    const spec = { ...POSIX_SPEC, autostart: 'boot', scope: 'system' } as const;
+    expect(renderSystemdUnit(spec, { user: 'tester', group: 'testers' })).toBe(
+      await reference('otheater-daemon.system.service'),
+    );
+    // Without an account (or in the scope user) it is the unit of the user, whatever the autostart.
+    expect(renderSystemdUnit({ ...spec, scope: 'user' })).toBe(
+      await reference('otheater-daemon.service'),
+    );
   });
 
   it('the launchd plist', async () => {
@@ -137,6 +152,9 @@ describe('systemd --user: the calls it makes, in order, with a fake runner and a
       id: 'otheater-daemon',
       configHome: systemdConfigHome({}, home),
       run: run.run,
+      systemUnitDir: join(home, 'etc-systemd-system'),
+      user: 'tester',
+      group: 'testers',
     });
 
   it('install writes the unit under ~/.config/systemd/user, reloads, then enables', async () => {
@@ -235,6 +253,297 @@ describe('systemd --user: the calls it makes, in order, with a fake runner and a
   it('XDG_CONFIG_HOME wins when it is absolute', () => {
     expect(systemdConfigHome({ XDG_CONFIG_HOME: '/x/cfg' }, home)).toBe('/x/cfg');
     expect(systemdConfigHome({ XDG_CONFIG_HOME: 'relative' }, home)).toBe(join(home, '.config'));
+  });
+});
+
+/** An elevator that records what it was asked and answers as told (never runs anything). */
+function fakeLinuxElevator(
+  answer: (request: ElevationRequest) => ElevationResult = () => ({
+    kind: 'done',
+    method: 'pkexec',
+  }),
+): ServiceElevator & { readonly requests: ElevationRequest[] } {
+  const requests: ElevationRequest[] = [];
+  return {
+    platform: 'linux',
+    method: 'pkexec',
+    requests,
+    request: (request) => {
+      requests.push(request);
+      return Promise.resolve(answer(request));
+    },
+  };
+}
+
+const LINUX_PRINTED: ElevationResult = { kind: 'printed', line: 'sudo sh -c ...', exitCode: 11 };
+const LINUX_DENIED: ElevationResult = {
+  kind: 'failed',
+  reason: 'denied',
+  method: 'pkexec',
+  detail: undefined,
+  exitCode: 12,
+};
+
+describe('systemd with autostart: boot (Phase 10b, P2a): linger and the unit of the system', () => {
+  const unitFile = (): string => systemdUnitPath(join(home, '.config'), 'otheater-daemon');
+  const mark = (): string => join(home, '.config', 'otheater', 'otheater-daemon.linger');
+  const systemFile = (): string => join(home, 'etc-systemd-system', 'otheater-daemon.service');
+  const staged = (): string => join(home, 'data', 'service', 'otheater-daemon.service.staged');
+  const make = (run: FakeCommandRunner): SystemdServiceManager =>
+    new SystemdServiceManager({
+      id: 'otheater-daemon',
+      configHome: systemdConfigHome({}, home),
+      run: run.run,
+      systemUnitDir: join(home, 'etc-systemd-system'),
+      user: 'tester',
+      group: 'testers',
+    });
+  const boot = (over: Partial<typeof POSIX_SPEC> = {}): typeof POSIX_SPEC => ({
+    ...POSIX_SPEC,
+    dataDir: join(home, 'data'),
+    autostart: 'boot',
+    scope: 'user',
+    ...over,
+  });
+  const lingerOff = (): FakeCommandRunner =>
+    new FakeCommandRunner().on('show-user', { stdout: 'Linger=no\n' });
+
+  it('user_linger: enable-linger as the user first, then the same unit of the user (default.target)', async () => {
+    const run = lingerOff();
+    const result = await make(run).install(boot());
+    expect(run.lines).toEqual([
+      'loginctl show-user tester --property=Linger',
+      'loginctl enable-linger tester',
+      'systemctl --user daemon-reload',
+      'systemctl --user enable otheater-daemon.service',
+    ]);
+    expect(result.notes).toEqual(['linger_enabled']);
+    const text = await readFile(unitFile(), 'utf8');
+    expect(text).toContain('WantedBy=default.target');
+    expect(text).not.toContain('User=');
+    await expect(stat(mark())).resolves.toBeTruthy();
+  });
+
+  it('user_linger: with linger already on the install does nothing about it and leaves no mark', async () => {
+    const run = new FakeCommandRunner().on('show-user', { stdout: 'Linger=yes\n' });
+    const result = await make(run).install(boot());
+    expect(run.lines).not.toContain('loginctl enable-linger tester');
+    expect(result.notes).toEqual([]);
+    await expect(stat(mark())).rejects.toThrow();
+  });
+
+  it('user_linger: polkit says no, so the elevator turns it on (purpose linger)', async () => {
+    const run = lingerOff().on('enable-linger', { code: 1, stderr: 'Access denied' });
+    const elevator = fakeLinuxElevator();
+    const result = await make(run).install(boot(), { elevator });
+    expect(elevator.requests).toEqual([
+      { command: 'loginctl', args: ['enable-linger', 'tester'], purpose: 'linger' },
+    ]);
+    expect(result.notes).toEqual(['needs_administrator', 'linger_enabled']);
+    await expect(stat(mark())).resolves.toBeTruthy();
+  });
+
+  it('user_linger: polkit says no and there is no elevator: command_failed, nothing written', async () => {
+    const run = lingerOff().on('enable-linger', { code: 1, stderr: 'Access denied' });
+    await expect(make(run).install(boot())).rejects.toMatchObject({
+      code: 'command_failed',
+      detail: 'Access denied',
+    });
+    await expect(stat(unitFile())).rejects.toThrow();
+    await expect(stat(mark())).rejects.toThrow();
+  });
+
+  it('user_linger: print mode and a refused request end as ServiceElevationError, with no unit written', async () => {
+    const run = lingerOff().on('enable-linger', { code: 1 });
+    await expect(
+      make(run).install(boot(), { elevator: fakeLinuxElevator(() => LINUX_PRINTED) }),
+    ).rejects.toBeInstanceOf(ServiceElevationError);
+    await expect(
+      make(run).install(boot(), { elevator: fakeLinuxElevator(() => LINUX_DENIED) }),
+    ).rejects.toMatchObject({ outcome: { kind: 'failed', reason: 'denied' } });
+    await expect(stat(unitFile())).rejects.toThrow();
+  });
+
+  it('user_linger: the uninstall turns linger off only when the install turned it on', async () => {
+    // The install turned it on: the uninstall undoes it and removes the mark.
+    const own = lingerOff();
+    const manager = make(own);
+    await manager.install(boot());
+    own.calls.length = 0;
+    await manager.uninstall();
+    expect(own.lines).toEqual([
+      'systemctl --user stop otheater-daemon.service',
+      'systemctl --user disable otheater-daemon.service',
+      'systemctl --user daemon-reload',
+      'loginctl disable-linger tester',
+    ]);
+    await expect(stat(mark())).rejects.toThrow();
+    await expect(stat(unitFile())).rejects.toThrow();
+
+    // The person had turned it on before: no mark, no disable-linger.
+    const theirs = new FakeCommandRunner().on('show-user', { stdout: 'Linger=yes\n' });
+    const other = make(theirs);
+    await other.install(boot());
+    theirs.calls.length = 0;
+    await other.uninstall();
+    expect(theirs.lines.some((line) => line.includes('disable-linger'))).toBe(false);
+  });
+
+  it('user_linger: disable-linger denied goes through the elevator, and the mark stays if that fails', async () => {
+    await make(lingerOff()).install(boot());
+    const failing = make(new FakeCommandRunner().on('disable-linger', { code: 1, stderr: 'no' }));
+    const elevator = fakeLinuxElevator();
+    await failing.uninstall({ elevator });
+    expect(elevator.requests).toEqual([
+      { command: 'loginctl', args: ['disable-linger', 'tester'], purpose: 'linger' },
+    ]);
+    await expect(stat(mark())).rejects.toThrow();
+
+    // Mark present and the elevator says no: the mark stays for the next uninstall.
+    await mkdir(join(home, '.config', 'otheater'), { recursive: true });
+    await writeFile(mark(), 'x\n');
+    await expect(
+      failing.uninstall({ elevator: fakeLinuxElevator(() => LINUX_DENIED) }),
+    ).rejects.toBeInstanceOf(ServiceElevationError);
+    await expect(stat(mark())).resolves.toBeTruthy();
+  });
+
+  it('system: the unit with User= and Group= is staged, then put in place and enabled in one request', async () => {
+    const run = new FakeCommandRunner().on('is-enabled', { code: 1, stdout: 'disabled\n' });
+    const elevator = fakeLinuxElevator();
+    const result = await make(run).install(boot({ scope: 'system' }), { elevator });
+    expect(result).toEqual({ location: systemFile(), notes: ['needs_administrator'] });
+    expect(elevator.requests).toHaveLength(1);
+    const request = elevator.requests[0];
+    expect(request?.command).toBe('sh');
+    expect(request?.purpose).toBe('service_install');
+    expect(request?.args).toEqual([
+      '-c',
+      `install -m 0644 -o root -g root ${shellQuote(staged())} ${shellQuote(systemFile())} && ` +
+        'systemctl daemon-reload && systemctl enable --now otheater-daemon.service',
+    ]);
+    // The staged file is removed after a request that ran (the script put the unit in place).
+    await expect(stat(staged())).rejects.toThrow();
+    // Nothing on the side of the user: no linger, no user unit.
+    expect(run.lines.some((line) => line.includes('linger'))).toBe(false);
+    await expect(stat(unitFile())).rejects.toThrow();
+  });
+
+  it('system: the staged file holds the unit; it stays when the command is only printed and goes when refused', async () => {
+    const run = new FakeCommandRunner().on('is-enabled', { code: 1, stdout: 'disabled\n' });
+    const spec = boot({ scope: 'system' });
+    await expect(
+      make(run).install(spec, { elevator: fakeLinuxElevator(() => LINUX_PRINTED) }),
+    ).rejects.toBeInstanceOf(ServiceElevationError);
+    const text = await readFile(staged(), 'utf8');
+    expect(text).toBe(renderSystemdUnit(spec, { user: 'tester', group: 'testers' }));
+    expect(text).toContain('User=tester\nGroup=testers\n');
+    expect(text).toContain('WantedBy=multi-user.target');
+    await expect(
+      make(run).install(spec, { elevator: fakeLinuxElevator(() => LINUX_DENIED) }),
+    ).rejects.toBeInstanceOf(ServiceElevationError);
+    await expect(stat(staged())).rejects.toThrow();
+  });
+
+  it('system: without an elevator it is command_failed; the same enabled unit is left alone', async () => {
+    const spec = boot({ scope: 'system' });
+    const run = new FakeCommandRunner().on('is-enabled', { code: 1, stdout: 'disabled\n' });
+    await expect(make(run).install(spec)).rejects.toMatchObject({ code: 'command_failed' });
+    await expect(stat(staged())).rejects.toThrow();
+    // The unit is already there and enabled: no request at all.
+    await mkdir(join(home, 'etc-systemd-system'), { recursive: true });
+    await writeFile(systemFile(), renderSystemdUnit(spec, { user: 'tester', group: 'testers' }));
+    const enabled = new FakeCommandRunner().on('is-enabled', { stdout: 'enabled\n' });
+    const elevator = fakeLinuxElevator();
+    const result = await make(enabled).install(spec, { elevator });
+    expect(result.notes).toEqual(['unchanged']);
+    expect(elevator.requests).toEqual([]);
+  });
+
+  it('system: the group is asked with id -gn when it is not given', async () => {
+    const run = new FakeCommandRunner().on('id -gn', { stdout: 'staff\n' });
+    const manager = new SystemdServiceManager({
+      id: 'otheater-daemon',
+      configHome: systemdConfigHome({}, home),
+      run: run.run,
+      systemUnitDir: join(home, 'etc-systemd-system'),
+      user: 'tester',
+    });
+    await expect(
+      manager.install(boot({ scope: 'system' }), {
+        elevator: fakeLinuxElevator(() => LINUX_PRINTED),
+      }),
+    ).rejects.toBeInstanceOf(ServiceElevationError);
+    expect(await readFile(staged(), 'utf8')).toContain('Group=staff\n');
+  });
+
+  it('system: status, start, stop and uninstall know the unit of the system', async () => {
+    await mkdir(join(home, 'etc-systemd-system'), { recursive: true });
+    await writeFile(systemFile(), 'x\n');
+    const run = new FakeCommandRunner()
+      .on('is-enabled', { stdout: 'enabled\n' })
+      .on('is-active', { stdout: 'active\n' });
+    const manager = make(run);
+    expect(await manager.status()).toEqual({
+      installed: true,
+      location: systemFile(),
+      scope: 'system',
+      enabled: true,
+      active: true,
+    });
+    // No --user in the reads of the system.
+    expect(run.lines).toEqual([
+      'systemctl is-enabled otheater-daemon.service',
+      'systemctl is-active otheater-daemon.service',
+    ]);
+
+    // start: as the user first; polkit says no, so the elevator.
+    const denied = new FakeCommandRunner().on('systemctl start', { code: 1, stderr: 'denied' });
+    const elevator = fakeLinuxElevator();
+    await make(denied).start({ elevator });
+    expect(denied.lines).toEqual(['systemctl start otheater-daemon.service']);
+    expect(elevator.requests).toEqual([
+      {
+        command: 'systemctl',
+        args: ['start', 'otheater-daemon.service'],
+        purpose: 'service_start',
+      },
+    ]);
+    // stop: allowed to the user, no request.
+    await make(new FakeCommandRunner()).stop({ elevator });
+    expect(elevator.requests).toHaveLength(1);
+
+    // uninstall: one elevated script, which removes the file as the administrator.
+    await manager.uninstall({ elevator });
+    expect(elevator.requests[1]).toEqual({
+      command: 'sh',
+      args: [
+        '-c',
+        `systemctl disable --now otheater-daemon.service; rm -f ${shellQuote(systemFile())}; systemctl daemon-reload`,
+      ],
+      purpose: 'service_uninstall',
+    });
+  });
+
+  it('status of the unit of the user tells the scope, whether linger is on and whether the install did it', async () => {
+    const run = new FakeCommandRunner()
+      .on('is-enabled', { stdout: 'enabled\n' })
+      .on('is-active', { stdout: 'active\n' })
+      .on('show-user', { stdout: 'Linger=no\n' });
+    const manager = make(run);
+    await manager.install(boot());
+    expect(await manager.status()).toMatchObject({
+      installed: true,
+      scope: 'user',
+      enabled: true,
+      active: true,
+      linger: false,
+      lingerByInstall: true,
+    });
+    const on = new FakeCommandRunner()
+      .on('is-enabled', { stdout: 'enabled\n' })
+      .on('show-user', { stdout: 'Linger=yes\n' });
+    expect(await make(on).status()).toMatchObject({ linger: true, lingerByInstall: true });
   });
 });
 
@@ -409,20 +718,34 @@ describe('the Windows task: the calls it makes, in order, with a fake runner', (
     expect((await make(none).status()).enabled).toBeUndefined();
   });
 
-  it('taskStartsAtLogon: the task and its logon trigger must both be enabled', () => {
+  it('taskAutostart and taskTrigger: the task and its trigger (logon or boot) must both be enabled', () => {
     // Windows prints the XML its own way: other spacing, a self-closing trigger, no <Enabled>.
     const task = (triggers: string, settings: string): string =>
       `<?xml version="1.0" encoding="UTF-16"?>\r\n<Task version="1.4"><Triggers>${triggers}</Triggers><Settings>${settings}</Settings></Task>`;
-    expect(taskStartsAtLogon(task('<LogonTrigger />', ''))).toBe(true);
-    expect(taskStartsAtLogon(task('<LogonTrigger><UserId>D\\u</UserId></LogonTrigger>', ''))).toBe(
+    expect(taskAutostart(task('<LogonTrigger />', ''))).toBe(true);
+    expect(taskAutostart(task('<LogonTrigger><UserId>D\\u</UserId></LogonTrigger>', ''))).toBe(
       true,
     );
-    expect(
-      taskStartsAtLogon(task('<LogonTrigger><Enabled>false</Enabled></LogonTrigger>', '')),
-    ).toBe(false);
-    expect(taskStartsAtLogon(task('<LogonTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
-    expect(taskStartsAtLogon(task('<BootTrigger />', ''))).toBe(false);
-    expect(taskStartsAtLogon('ERROR: The system cannot find the file specified.')).toBeUndefined();
+    expect(taskAutostart(task('<LogonTrigger><Enabled>false</Enabled></LogonTrigger>', ''))).toBe(
+      false,
+    );
+    expect(taskAutostart(task('<LogonTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
+    expect(taskAutostart(task('<BootTrigger />', ''))).toBe(true);
+    expect(taskAutostart(task('<BootTrigger><Enabled>true</Enabled></BootTrigger>', ''))).toBe(
+      true,
+    );
+    expect(taskAutostart(task('<BootTrigger><Enabled>false</Enabled></BootTrigger>', ''))).toBe(
+      false,
+    );
+    expect(taskAutostart(task('<BootTrigger />', '<Enabled>false</Enabled>'))).toBe(false);
+    expect(taskAutostart(task('', ''))).toBe(false);
+    expect(taskAutostart('ERROR: The system cannot find the file specified.')).toBeUndefined();
+    expect(taskTrigger(task('<LogonTrigger />', ''))).toBe('logon');
+    expect(taskTrigger(task('<BootTrigger />', ''))).toBe('boot');
+    expect(taskTrigger(task('<BootTrigger><Enabled>false</Enabled></BootTrigger>', ''))).toBe(
+      undefined,
+    );
+    expect(taskTrigger('not a task')).toBeNull();
   });
 
   it('start runs the task, stop ends it; both need the task', async () => {
@@ -441,5 +764,257 @@ describe('the Windows task: the calls it makes, in order, with a fake runner', (
   it('schtasks that cannot start is unavailable', async () => {
     const run = new FakeCommandRunner().on('/Create', { code: -1, spawnFailed: true });
     await expect(make(run).install(WINDOWS_SPEC)).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('status reads "starts by itself" from the BootTrigger of the boot task', async () => {
+    const boot = new FakeCommandRunner().on('/XML', { stdout: renderTaskXml(BOOT_SPEC) });
+    expect(await make(boot).status()).toEqual({
+      installed: true,
+      location: 'otheater-daemon',
+      enabled: true,
+    });
+  });
+});
+
+const BOOT_SPEC: ServiceSpec = { ...WINDOWS_SPEC, autostart: 'boot', logon: 's4u' };
+const PASSWORD_SPEC: ServiceSpec = { ...BOOT_SPEC, logon: 'password' };
+
+describe('the boot task of Windows (Phase 10b, P2b): the XML', () => {
+  const between = (xml: string, tag: string): string =>
+    new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`).exec(xml)?.[1] ?? '';
+
+  it.each([
+    ['logon', 's4u', 'InteractiveToken', 'LogonTrigger'],
+    ['logon', 'password', 'InteractiveToken', 'LogonTrigger'],
+    ['boot', 's4u', 'S4U', 'BootTrigger'],
+    ['boot', 'password', 'Password', 'BootTrigger'],
+  ] as const)(
+    'autostart %s with windows_logon %s: LogonType %s, trigger %s, no password',
+    (autostart, logon, logonType, trigger) => {
+      const xml = renderTaskXml({ ...WINDOWS_SPEC, autostart, logon });
+      expect(between(xml, 'Principal')).toContain(`<LogonType>${logonType}</LogonType>`);
+      expect(between(xml, 'Principal')).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+      expect(between(xml, 'Triggers')).toContain(`<${trigger}>`);
+      expect(xml).not.toContain(autostart === 'boot' ? '<LogonTrigger>' : '<BootTrigger>');
+      // The XML has no element that could hold a password.
+      expect(xml).not.toMatch(/<Password\b/);
+      expect(xml).not.toMatch(/<RunLevel>HighestAvailable/);
+    },
+  );
+
+  it('the boot trigger has no UserId (it is not a logon), and the principal names the user', () => {
+    const xml = renderTaskXml(BOOT_SPEC);
+    expect(between(xml, 'Triggers')).not.toContain('UserId');
+    expect(between(xml, 'Triggers')).toContain('<Enabled>true</Enabled>');
+    expect(between(xml, 'Principal')).toContain('<UserId>PC\\tester</UserId>');
+  });
+
+  it('S4U and Password give two definitions (two fingerprints); the logon XML stays the reference', async () => {
+    const mark = (xml: string): string => /\[def:[0-9a-f]{16}\]/.exec(xml)?.[0] ?? '';
+    expect(mark(renderTaskXml(BOOT_SPEC))).not.toBe(mark(renderTaskXml(PASSWORD_SPEC)));
+    expect(mark(renderTaskXml(BOOT_SPEC))).not.toBe(mark(renderTaskXml(WINDOWS_SPEC)));
+    // `windows_logon` is read only with `autostart: boot`.
+    expect(renderTaskXml({ ...WINDOWS_SPEC, logon: 'password' })).toBe(
+      await reference('otheater-daemon.task.xml'),
+    );
+  });
+});
+
+/** An elevator that answers what the test says and keeps what it was asked. */
+function fakeElevator(result: ElevationResult): ServiceElevator & { requests: ElevationRequest[] } {
+  const requests: ElevationRequest[] = [];
+  return {
+    platform: 'windows',
+    method: 'uac',
+    requests,
+    request: (request) => {
+      requests.push(request);
+      return Promise.resolve(result);
+    },
+  };
+}
+
+const DONE: ElevationResult = { kind: 'done', method: 'uac' };
+const DENIED: ElevationResult = {
+  kind: 'failed',
+  reason: 'denied',
+  method: 'uac',
+  detail: undefined,
+  exitCode: 12,
+};
+
+describe('the boot task of Windows (Phase 10b, P2b): the calls, with a fake runner and a fake elevator', () => {
+  const make = (run: FakeCommandRunner): WindowsTaskServiceManager =>
+    new WindowsTaskServiceManager({ id: 'otheater-daemon', run: run.run, tmpDir: home });
+
+  it('install of the S4U boot task asks the elevator for the /Create and checks the task is there', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    const result = await make(run).install(BOOT_SPEC, { elevator });
+    expect(result).toEqual({ location: 'otheater-daemon', notes: ['needs_administrator'] });
+    // Only the reads ran as the user; the /Create went to the elevator.
+    expect(run.lines).toEqual([
+      'schtasks.exe /Query /TN otheater-daemon /XML',
+      'schtasks.exe /Query /TN otheater-daemon',
+    ]);
+    expect(elevator.requests).toHaveLength(1);
+    const request = elevator.requests[0];
+    expect(request?.command).toBe('schtasks.exe');
+    expect(request?.purpose).toBe('service_install');
+    expect(request?.args.slice(0, 4)).toEqual(['/Create', '/TN', 'otheater-daemon', '/XML']);
+    expect(request?.args.at(-1)).toBe('/F');
+    expect(request?.args).not.toContain('/RP');
+    expect(request?.args).not.toContain('/RU');
+    // The file was removed after.
+    await expect(stat(request?.args[4] ?? '')).rejects.toThrow();
+  });
+
+  it('install of the password boot task adds /RU and /RP *, and the password is nowhere', async () => {
+    const run = new FakeCommandRunner();
+    const inner = fakeElevator(DONE);
+    const seen: string[] = [];
+    const elevator: ServiceElevator = {
+      platform: 'windows',
+      method: 'uac',
+      request: async (request) => {
+        const file = request.args[request.args.indexOf('/XML') + 1] ?? '';
+        seen.push((await readFile(file)).toString('utf16le'));
+        return await inner.request(request);
+      },
+    };
+    await make(run).install(PASSWORD_SPEC, { elevator });
+    const args = inner.requests[0]?.args ?? [];
+    expect(args.slice(-5)).toEqual(['/RU', 'PC\\tester', '/RP', '*', '/F']);
+    expect(seen[0]).toContain('<LogonType>Password</LogonType>');
+    expect(seen[0]).not.toMatch(/<Password\b/);
+  });
+
+  it('install without an elevator runs the /Create as it is (a runner that is the administrator)', async () => {
+    const run = new FakeCommandRunner();
+    const result = await make(run).install(BOOT_SPEC);
+    expect(result.notes).toEqual([]);
+    expect(run.calls[1]?.args.slice(0, 4)).toEqual(['/Create', '/TN', 'otheater-daemon', '/XML']);
+  });
+
+  it('a logon install never asks for the administrator', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    await make(run).install(WINDOWS_SPEC, { elevator });
+    expect(elevator.requests).toEqual([]);
+    expect(run.calls[1]?.args[0]).toBe('/Create');
+  });
+
+  it('replacing a boot task by a logon one asks for the administrator too', async () => {
+    const run = new FakeCommandRunner().on('/XML', { stdout: renderTaskXml(BOOT_SPEC) });
+    const elevator = fakeElevator(DONE);
+    const result = await make(run).install(WINDOWS_SPEC, { elevator });
+    expect(result.notes).toEqual(['needs_administrator']);
+    expect(elevator.requests).toHaveLength(1);
+  });
+
+  it('the same boot definition is left alone, with no request', async () => {
+    const mark = /\[def:[0-9a-f]{16}\]/.exec(renderTaskXml(BOOT_SPEC))?.[0] ?? '';
+    const run = new FakeCommandRunner().on('/XML', {
+      stdout: `<Task><RegistrationInfo><Description>x ${mark}</Description></RegistrationInfo></Task>`,
+    });
+    const elevator = fakeElevator(DONE);
+    expect(await make(run).install(BOOT_SPEC, { elevator })).toMatchObject({
+      notes: ['unchanged'],
+    });
+    expect(elevator.requests).toEqual([]);
+  });
+
+  it('install without the user is refused for the boot task, before anything runs', async () => {
+    const run = new FakeCommandRunner();
+    await expect(
+      make(run).install({ ...BOOT_SPEC, userId: undefined }, { elevator: fakeElevator(DONE) }),
+    ).rejects.toMatchObject({ code: 'command_failed' });
+    expect(run.calls).toEqual([]);
+  });
+
+  it('elevation denied: the install ends with the outcome and removes the XML', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DENIED);
+    const error = await make(run)
+      .install(BOOT_SPEC, { elevator })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ServiceElevationError);
+    expect(error).toBeInstanceOf(ServiceError);
+    expect((error as ServiceElevationError).outcome).toEqual(DENIED);
+    await expect(stat(elevator.requests[0]?.args[4] ?? '')).rejects.toThrow();
+  });
+
+  it('elevate print: the XML stays for the printed command to read, and nothing else runs', async () => {
+    const run = new FakeCommandRunner();
+    const printed: ElevationResult = {
+      kind: 'printed',
+      line: 'schtasks.exe /Create ...',
+      exitCode: 11,
+    };
+    const elevator = fakeElevator(printed);
+    const error = await make(run)
+      .install(BOOT_SPEC, { elevator })
+      .catch((caught: unknown) => caught);
+    expect((error as ServiceElevationError).outcome).toEqual(printed);
+    expect(run.lines).toEqual(['schtasks.exe /Query /TN otheater-daemon /XML']);
+    const file = elevator.requests[0]?.args[4] ?? '';
+    expect([...(await readFile(file)).subarray(0, 2)]).toEqual([0xff, 0xfe]);
+  });
+
+  it('a /Create that "worked" as the administrator but left no task is a failure', async () => {
+    // The first query (/XML) finds nothing; so does the check after the elevated /Create.
+    const run = new FakeCommandRunner().on('/Query', { code: 1 });
+    await expect(
+      make(run).install(BOOT_SPEC, { elevator: fakeElevator(DONE) }),
+    ).rejects.toMatchObject({ code: 'command_failed', message: 'the task was not created' });
+  });
+
+  it('uninstall deletes as the user when it can, with no request', async () => {
+    const run = new FakeCommandRunner();
+    const elevator = fakeElevator(DONE);
+    await make(run).uninstall({ elevator });
+    expect(elevator.requests).toEqual([]);
+    expect(run.lines.at(-1)).toBe('schtasks.exe /Delete /TN otheater-daemon /F');
+  });
+
+  it('uninstall asks the elevator for the /Delete when the user is refused, and checks it is gone', async () => {
+    let queries = 0;
+    const calls: string[] = [];
+    const run: FakeCommandRunner['run'] = (command, args) => {
+      calls.push(`${command} ${args.join(' ')}`);
+      if (args[0] === '/Delete') return Promise.resolve({ code: 1, stdout: '', stderr: 'denied' });
+      if (args[0] === '/Query') {
+        queries += 1;
+        // The task exists for the first two reads and is gone after the elevated delete.
+        return Promise.resolve({ code: queries <= 2 ? 0 : 1, stdout: '', stderr: '' });
+      }
+      return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+    };
+    const manager = new WindowsTaskServiceManager({ id: 'otheater-daemon', run, tmpDir: home });
+    const elevator = fakeElevator(DONE);
+    await manager.uninstall({ elevator });
+    expect(elevator.requests).toEqual([
+      {
+        command: 'schtasks.exe',
+        args: ['/Delete', '/TN', 'otheater-daemon', '/F'],
+        purpose: 'service_uninstall',
+      },
+    ]);
+    expect(calls.filter((line) => line.includes('/Delete'))).toHaveLength(1);
+  });
+
+  it('uninstall refused with no elevator is a failure of the /Delete', async () => {
+    const run = new FakeCommandRunner().on('/Delete', { code: 1, stderr: 'Access is denied.' });
+    await expect(make(run).uninstall()).rejects.toMatchObject({
+      code: 'command_failed',
+      detail: 'Access is denied.',
+    });
+  });
+
+  it('uninstall with the elevation denied ends with the outcome', async () => {
+    const run = new FakeCommandRunner().on('/Delete', { code: 1 });
+    await expect(make(run).uninstall({ elevator: fakeElevator(DENIED) })).rejects.toBeInstanceOf(
+      ServiceElevationError,
+    );
   });
 });

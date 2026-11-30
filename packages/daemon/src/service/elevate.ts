@@ -12,9 +12,12 @@ import {
   type ElevationRequest,
   type ElevationResult,
   type ServiceElevator,
-} from './elevation-port.js';
+} from './elevator-port.js';
 import { SERVICE_EXIT } from './types.js';
 import { quoteWindowsArg } from './windows-task.js';
+
+export { shellQuote } from './elevator-port.js';
+export type { ElevationRequest, ElevationResult, ServiceElevator } from './elevator-port.js';
 
 /**
  * The elevator of the service (Phase 10b, P2; docs/31, N369 to N375; architecture 5.21). Some steps
@@ -33,8 +36,6 @@ import { quoteWindowsArg } from './windows-task.js';
 
 /** `service.elevate`: `run` asks the system for the administrator; `print` only prints the command. */
 export type ElevateMode = 'run' | 'print';
-
-export { shellQuote, type ElevationRequest, type ElevationResult, type ServiceElevator };
 
 export interface ServiceElevatorInput {
   readonly platform: NodeJS.Platform;

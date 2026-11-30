@@ -7,10 +7,12 @@ import type {
 } from '@otheater/protocol';
 
 /**
- * The port of the elevator and the quoting of a POSIX shell word (Phase 10b, P2c). They live apart
- * from `elevate.ts`, which imports `windows-task.ts` (and that one `launchd.ts`): the managers that
- * ask for the administrator import this file, so no import cycle is made. `elevate.ts` re-exports
- * everything here, so the names are the same for whoever imports them from there.
+ * The types of the elevator of the service, in one place (Phase 10b, P2a and P2b; docs/31). The
+ * implementation is `createServiceElevator` of `elevate.ts`; the managers and `types.ts` see it only
+ * through these types. [proposta] This file imports nothing but the protocol, because `elevate.ts`
+ * imports `types.ts` and `windows-task.ts`: a manager (or `types.ts`) that imported `elevate.ts`
+ * back would be a cycle (`pnpm verify`, rule `no-circular`). The real `ServiceElevator` is
+ * assignable to {@link ElevatorPort}, and the tests give a fake of it.
  */
 
 /** What must run as the administrator. */
@@ -37,7 +39,7 @@ export type ElevationResult =
       readonly exitCode: number;
     };
 
-/** The way to ask for the administrator (built by {@link createServiceElevator}). */
+/** The elevator of the service, as `createServiceElevator` builds it. */
 export interface ServiceElevator {
   /** The system the elevator speaks for, or `undefined` on a system with no way to ask. */
   readonly platform: ElevationPlatform | undefined;
@@ -46,7 +48,13 @@ export interface ServiceElevator {
   request(request: ElevationRequest): Promise<ElevationResult>;
 }
 
-/** One word for a POSIX shell: as is when it is safe, else in single quotes. */
+/** What a service manager needs of the elevator: only `request`. */
+export type ElevatorPort = Pick<ServiceElevator, 'request'>;
+
+/** Aliases kept from P2b, so the code that already uses these names keeps working. */
+export type ElevatorRequest = ElevationRequest;
+export type ElevatorResult = ElevationResult;
+
 const SAFE_SHELL_WORD = /^[A-Za-z0-9_@%+=:,./-]+$/;
 
 /** One word for a POSIX shell: as is when it is safe, else in single quotes. */

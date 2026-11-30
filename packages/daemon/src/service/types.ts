@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { ElevatorPort } from './elevator-port.js';
 
 /**
  * The service of the daemon (Phase 10, P3; architecture 5.21 and 10). One port, three adapters
@@ -29,6 +30,18 @@ export type ServiceScope = 'user' | 'system';
 /** How the boot task of Windows logs the user on (`service.windows_logon`, N369). */
 export type ServiceWindowsLogon = 's4u' | 'password';
 
+/**
+ * What the command gives a manager with a call (Phase 10b, P2a and P2b): `install` and `uninstall`,
+ * and `start` and `stop` (a unit of the system needs the administrator to be started). `elevator`
+ * asks the system for the administrator (`service.elevate`); a manager that never needs it ignores
+ * the context. Absent, a manager runs the step as it is (the tests, a runner that is the
+ * administrator), or, where the step cannot run without it, fails with {@link ServiceError}
+ * `command_failed`.
+ */
+export interface ServiceInstallContext {
+  readonly elevator?: ElevatorPort | undefined;
+}
+
 /** What a manager writes into the definition it registers. */
 export interface ServiceSpec {
   /** `com.otheater.daemon` on macOS, `otheater-daemon` elsewhere (see `serviceIdOf`). */
@@ -41,8 +54,8 @@ export interface ServiceSpec {
   readonly restart: 'on_failure' | 'always' | 'never';
   /**
    * `service.autostart`: `manual` registers the service without a trigger; `boot` (Phase 10b)
-   * starts it with the machine. [proposta] The backends do not read `boot` yet: `ot service
-   * install` refuses it until the steps P2a to P2c bring it.
+   * starts it with the machine. [proposta] Linux (P2a: `user_linger` and `system`) and the Windows
+   * task (P2b) read `boot`; `ot service install` still refuses it on macOS until P2c brings it.
    */
   readonly autostart: 'logon' | 'boot' | 'manual';
   /**
@@ -77,6 +90,12 @@ export interface ServiceStatus {
   readonly active?: boolean | undefined;
   /** Something the person should know (for example, that the manager has no user session). */
   readonly note?: 'no_session' | undefined;
+  /** Phase 10b, P2a: which definition was found (a unit of `systemd --user` or one of the system). */
+  readonly scope?: ServiceScope | undefined;
+  /** Phase 10b, P2a (Linux, user scope): whether `linger` is on for the user; `undefined` if unknown. */
+  readonly linger?: boolean | undefined;
+  /** Phase 10b, P2a (Linux, user scope): `linger` was turned on by the install (and the uninstall undoes it). */
+  readonly lingerByInstall?: boolean | undefined;
 }
 
 /** What `install` did, for the message and for the notes of the limits of the platform. */
@@ -92,7 +111,9 @@ export type ServiceInstallNote =
   /** The definition on disk (or in the Task Scheduler) was already the same: it was not rewritten. */
   | 'unchanged'
   /** Phase 10b: the install needed the administrator and asked for it (`service.elevate`). */
-  | 'needs_administrator';
+  | 'needs_administrator'
+  /** Phase 10b, P2a: this install turned `linger` on for the user (the uninstall turns it off). */
+  | 'linger_enabled';
 
 export type ServiceErrorCode = 'command_failed' | 'unavailable' | 'not_installed';
 
@@ -130,12 +151,12 @@ export interface ServiceManager {
   /** The id the service is registered with (see `serviceIdOf`). */
   readonly id: string;
   /** Writes the definition and registers it (with the logon trigger when `autostart: logon`). Does not start the daemon. */
-  install(spec: ServiceSpec): Promise<InstallResult>;
+  install(spec: ServiceSpec, context?: ServiceInstallContext): Promise<InstallResult>;
   /** Stops the service and removes the definition. Never touches the data of the daemon. */
-  uninstall(): Promise<void>;
+  uninstall(context?: ServiceInstallContext): Promise<void>;
   status(): Promise<ServiceStatus>;
   /** Starts the daemon now through the service. Rejects with {@link ServiceError} `not_installed` if there is none. */
-  start(): Promise<void>;
+  start(context?: ServiceInstallContext): Promise<void>;
   /** Stops the daemon through the service (the manager sends the signal of a clean stop where it can). */
-  stop(): Promise<void>;
+  stop(context?: ServiceInstallContext): Promise<void>;
 }

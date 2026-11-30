@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServiceElevator, type ElevateMode } from './elevate.js';
-import { ElevationError } from './elevation-error.js';
+import { ServiceElevationError } from './elevation-error.js';
 import {
   LAUNCH_DAEMONS_DIR,
   LaunchdServiceManager,
@@ -14,7 +14,7 @@ import {
 } from './launchd.js';
 import { FakeCommandRunner } from './service-fixture.js';
 import { POSIX_SPEC } from './service-specs-fixture.js';
-import type { ServiceSpec } from './types.js';
+import type { InstallResult, ServiceInstallContext, ServiceSpec, ServiceStatus } from './types.js';
 
 /**
  * The LaunchDaemon of the service without a login (Phase 10b, P2c; docs/31, N370, D5, D11). Every
@@ -52,28 +52,56 @@ const bootSpec = (over: Partial<ServiceSpec> = {}): ServiceSpec => ({
   ...over,
 });
 
+/** The manager with the context of the call bound to it: the elevator is given per call, as `ot service` does. */
+interface Bound {
+  install(spec: ServiceSpec): Promise<InstallResult>;
+  uninstall(): Promise<void>;
+  status(): Promise<ServiceStatus>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+function elevatorOf(
+  run:
+    | FakeCommandRunner
+    | ((command: string, args: readonly string[]) => ReturnType<FakeCommandRunner['run']>),
+  options: { mode?: ElevateMode | 'none'; hasTerminal?: boolean } = {},
+): ServiceInstallContext {
+  const mode = options.mode ?? 'run';
+  if (mode === 'none') return {};
+  return {
+    elevator: createServiceElevator({
+      platform: 'darwin',
+      mode,
+      run: typeof run === 'function' ? run : run.run,
+      hasTerminal: options.hasTerminal ?? true,
+      timeoutMs: 1000,
+    }),
+  };
+}
+
+function bind(manager: LaunchdServiceManager, context: ServiceInstallContext): Bound {
+  return {
+    install: (spec) => manager.install(spec, context),
+    uninstall: () => manager.uninstall(context),
+    status: () => manager.status(),
+    start: () => manager.start(context),
+    stop: () => manager.stop(context),
+  };
+}
+
 function make(
   run: FakeCommandRunner,
   options: { mode?: ElevateMode | 'none'; hasTerminal?: boolean } = {},
-): LaunchdServiceManager {
-  const mode = options.mode ?? 'run';
-  return new LaunchdServiceManager({
+): Bound {
+  const manager = new LaunchdServiceManager({
     id: ID,
     home,
     uid: 501,
     run: run.run,
     daemonsDir: daemons,
-    elevator:
-      mode === 'none'
-        ? undefined
-        : createServiceElevator({
-            platform: 'darwin',
-            mode,
-            run: run.run,
-            hasTerminal: options.hasTerminal ?? true,
-            timeoutMs: 1000,
-          }),
   });
+  return bind(manager, elevatorOf(run, options));
 }
 
 const daemonFile = (): string => launchDaemonPath(ID, daemons);
@@ -158,19 +186,13 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
       uid: 501,
       run: run.run,
       daemonsDir: daemons,
-      elevator: createServiceElevator({
-        platform: 'darwin',
-        mode: 'run',
-        hasTerminal: true,
-        timeoutMs: 1000,
-        run: async (command, args) => {
-          // At the time of the "administrator" the staged file is there.
-          seen.push(await readFile(stagedFile(), 'utf8'));
-          return run.run(command, args);
-        },
-      }),
     });
-    await manager.install(bootSpec());
+    const context = elevatorOf(async (command, args) => {
+      // At the time of the "administrator" the staged file is there.
+      seen.push(await readFile(stagedFile(), 'utf8'));
+      return run.run(command, args);
+    });
+    await manager.install(bootSpec(), context);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toContain('<key>UserName</key>');
     expect(seen[0]).toContain(`<string>${home}</string>`);
@@ -228,8 +250,8 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     const error: unknown = await make(run)
       .install(bootSpec())
       .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ElevationError);
-    expect((error as ElevationError).outcome).toMatchObject({
+    expect(error).toBeInstanceOf(ServiceElevationError);
+    expect((error as ServiceElevationError).outcome).toMatchObject({
       kind: 'failed',
       reason: 'denied',
       method: 'sudo',
@@ -244,8 +266,8 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     const error: unknown = await make(run, { mode: 'print' })
       .install(bootSpec())
       .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ElevationError);
-    const outcome = (error as ElevationError).outcome;
+    expect(error).toBeInstanceOf(ServiceElevationError);
+    const outcome = (error as ServiceElevationError).outcome;
     expect(outcome).toMatchObject({ kind: 'printed', exitCode: 11 });
     expect(outcome.kind === 'printed' ? outcome.line : '').toContain(
       `sudo /bin/sh -c 'set -e; /bin/launchctl bootout system/${ID}`,
@@ -254,10 +276,10 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     expect(await exists(stagedFile())).toBe(true);
   });
 
-  it('without a way to ask for the administrator it is unavailable, and the staged file goes', async () => {
+  it('without a way to ask for the administrator the step fails, and the staged file goes', async () => {
     const run = new FakeCommandRunner();
     await expect(make(run, { mode: 'none' }).install(bootSpec())).rejects.toMatchObject({
-      code: 'unavailable',
+      code: 'command_failed',
     });
     expect(run.calls).toEqual([]);
     expect(await exists(stagedFile())).toBe(false);
@@ -360,7 +382,7 @@ describe('status, start, stop and uninstall of a LaunchDaemon', () => {
       code: 1,
       stderr: 'sudo: a password is required',
     });
-    await expect(make(run).stop()).rejects.toBeInstanceOf(ElevationError);
+    await expect(make(run).stop()).rejects.toBeInstanceOf(ServiceElevationError);
   });
 
   it('uninstall boots the agent out, then removes the daemon and its plist as the administrator', async () => {
@@ -385,7 +407,10 @@ describe('status, start, stop and uninstall of a LaunchDaemon', () => {
     const error: unknown = await make(run, { mode: 'print' })
       .uninstall()
       .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ElevationError);
-    expect((error as ElevationError).outcome).toMatchObject({ kind: 'printed', exitCode: 11 });
+    expect(error).toBeInstanceOf(ServiceElevationError);
+    expect((error as ServiceElevationError).outcome).toMatchObject({
+      kind: 'printed',
+      exitCode: 11,
+    });
   });
 });

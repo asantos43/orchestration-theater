@@ -914,7 +914,7 @@
     "prompt": {
       "limit": "Novo valor de {{key}} ({{hint}})",
       "confirmRemove": "Remover {{profile}}? As sessões esvaziam, depois somem o diretório e a chave. s/n",
-      "confirmNotice": "{{provider}} já tem {{existing}}. Adicionar outra? s/n",
+      "confirmNotice": "{{provider}} já tem {{existing}}.{{terms}} Adicionar outra? s/n",
       "hintEnter": "Enter confirma, Esc cancela",
       "hintConfirm": "s confirma, qualquer outra tecla cancela",
       "yes": "s"
@@ -1451,7 +1451,7 @@
       "yes": "s",
       "badExecutor": "Escreva <conta> <modelo> [esforço].",
       "badBudget": "Escreva <dia> <mês>: números acima de zero, ou - para sem teto.",
-      "confirmNotice": "{{provider}} já tem {{existing}}. Adicionar outra? s/n"
+      "confirmNotice": "{{provider}} já tem {{existing}}.{{terms}} Adicionar outra? s/n"
     },
     "review": {
       "preset": "Preset: {{preset}}",
@@ -2041,6 +2041,9 @@
     },
     "keys": "Tab próximo campo · Espaço ou ←/→ troca · Enter adiciona · Esc cancela",
     "keysLogin": "Tab próximo campo · Espaço ou ←/→ troca · Enter adiciona e abre o login · Esc cancela",
-    "unknownClient": "{{client}} não é um cliente que o daemon roda; os clientes são {{known}}."
+    "unknownClient": "{{client}} não é um cliente que o daemon roda; os clientes são {{known}}.",
+    "noticeTerms": " Termos do provedor: {{url}}",
+    "noticeTermsUnknown": " Leia os termos do provedor.",
+    "noticeShown": "Aviso: {{provider}} já tem {{existing}}. O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso.{{terms}}"
   }
 }

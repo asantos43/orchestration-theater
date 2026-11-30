@@ -2,11 +2,12 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, posix } from 'node:path';
 import type { CommandResult, CommandRunner } from './command-runner.js';
-import { shellQuote, type ServiceElevator } from './elevation-port.js';
-import { ElevationError, runElevated, type ElevatorAware } from './elevation-error.js';
+import { requestElevated, ServiceElevationError } from './elevation-error.js';
+import { shellQuote, type ElevationRequest, type ElevatorPort } from './elevator-port.js';
 import {
   ServiceError,
   type InstallResult,
+  type ServiceInstallContext,
   type ServiceInstallNote,
   type ServiceManager,
   type ServiceSpec,
@@ -122,8 +123,6 @@ export interface LaunchdDeps {
   readonly run: CommandRunner;
   /** Where the LaunchDaemons live (default {@link LAUNCH_DAEMONS_DIR}); a test gives a temp folder. */
   readonly daemonsDir?: string | undefined;
-  /** How to ask for the administrator (the LaunchDaemon needs it); `ot service` gives it by `useElevator`. */
-  readonly elevator?: ServiceElevator | undefined;
 }
 
 /** `launchctl print` of a job that is not there answers 113 ("Could not find service"). */
@@ -144,11 +143,11 @@ function printQuiet(target: string): string {
  *
  * `scope: system` (Phase 10b, P2c; docs/31, D5, D10, D11) is a LaunchDaemon: the plist is written
  * in `/Library/LaunchDaemons` (owner root, mode 644) and loaded in the domain `system`, both by
- * the administrator through the {@link ServiceElevator}, in one request per step so the person is
+ * the administrator through the {@link ElevatorPort} of the call context, in one request per step so the person is
  * asked once. The daemon runs as the user (`UserName`) and comes up with the machine, with nobody
  * logged in; `RunAtLoad` starts it as soon as it is loaded.
  */
-export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
+export class LaunchdServiceManager implements ServiceManager {
   readonly kind = 'launchd' as const;
   readonly id: string;
   readonly #deps: LaunchdDeps;
@@ -157,7 +156,6 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
   readonly #domain: string;
   readonly #target: string;
   readonly #systemTarget: string;
-  #elevator: ServiceElevator | undefined;
 
   constructor(deps: LaunchdDeps) {
     this.#deps = deps;
@@ -167,22 +165,19 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     this.#domain = `gui/${String(deps.uid)}`;
     this.#target = `${this.#domain}/${deps.id}`;
     this.#systemTarget = `system/${deps.id}`;
-    this.#elevator = deps.elevator;
   }
 
-  useElevator(elevator: ServiceElevator): void {
-    this.#elevator = elevator;
-  }
-
-  async install(spec: ServiceSpec): Promise<InstallResult> {
+  async install(spec: ServiceSpec, context: ServiceInstallContext = {}): Promise<InstallResult> {
     await mkdir(dirname(launchdLogFile(spec.dataDir)), { recursive: true });
-    return spec.scope === 'system' ? this.#installDaemon(spec) : this.#installAgent(spec);
+    return spec.scope === 'system'
+      ? this.#installDaemon(spec, context)
+      : this.#installAgent(spec, context);
   }
 
-  async #installAgent(spec: ServiceSpec): Promise<InstallResult> {
+  async #installAgent(spec: ServiceSpec, context: ServiceInstallContext): Promise<InstallResult> {
     // The scope changed from the machine's to the user's: the LaunchDaemon of this id goes away first.
     if ((await readOrUndefined(this.#daemonFile)) !== undefined) {
-      await this.#removeDaemon('service_install');
+      await this.#removeDaemon('service_install', context);
     }
     await mkdir(dirname(this.#file), { recursive: true });
     const plist = renderLaunchdPlist({ ...spec, id: this.#deps.id });
@@ -203,7 +198,7 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     return { location: this.#file, notes: this.#notes(spec, unchanged) };
   }
 
-  async #installDaemon(spec: ServiceSpec): Promise<InstallResult> {
+  async #installDaemon(spec: ServiceSpec, context: ServiceInstallContext): Promise<InstallResult> {
     const plist = renderLaunchdPlist({ ...spec, id: this.#deps.id }, this.#deps.home);
     // The LaunchAgent of the same id (a former install, or the user scope) would start a second daemon.
     if ((await readOrUndefined(this.#file)) !== undefined) {
@@ -236,14 +231,14 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
       ];
     }
     try {
-      await runElevated(this.#elevator, {
+      await this.#elevate(context, {
         command: '/bin/sh',
         args: ['-c', ['set -e', ...steps].join('; ')],
         purpose: 'service_install',
       });
     } catch (error) {
       // `print` mode: the person runs the printed command, which reads the staged file.
-      const printed = error instanceof ElevationError && error.outcome.kind === 'printed';
+      const printed = error instanceof ServiceElevationError && error.outcome.kind === 'printed';
       if (staged !== undefined && !printed) await rm(staged, { force: true });
       throw error;
     }
@@ -259,17 +254,20 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     return notes;
   }
 
-  async uninstall(): Promise<void> {
+  async uninstall(context: ServiceInstallContext = {}): Promise<void> {
     await this.#ctl(['bootout', this.#target]);
     await rm(this.#file, { force: true });
     if ((await readOrUndefined(this.#daemonFile)) !== undefined) {
-      await this.#removeDaemon('service_uninstall');
+      await this.#removeDaemon('service_uninstall', context);
     }
   }
 
   /** Takes the LaunchDaemon out of the system domain and deletes its plist, as the administrator. */
-  async #removeDaemon(purpose: 'service_install' | 'service_uninstall'): Promise<void> {
-    await runElevated(this.#elevator, {
+  async #removeDaemon(
+    purpose: 'service_install' | 'service_uninstall',
+    context: ServiceInstallContext,
+  ): Promise<void> {
+    await this.#elevate(context, {
       command: '/bin/sh',
       args: [
         '-c',
@@ -303,10 +301,10 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     };
   }
 
-  async start(): Promise<void> {
+  async start(context: ServiceInstallContext = {}): Promise<void> {
     const scope = await this.#needInstalled();
     if (scope === 'system') {
-      await runElevated(this.#elevator, {
+      await this.#elevate(context, {
         command: '/bin/sh',
         args: [
           '-c',
@@ -326,13 +324,13 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     this.#must(await this.#ctl(['kickstart', this.#target]), 'launchctl kickstart');
   }
 
-  async stop(): Promise<void> {
+  async stop(context: ServiceInstallContext = {}): Promise<void> {
     const scope = await this.#needInstalled();
     // `bootout` also keeps a `KeepAlive` job from coming back at once; `start` loads it again.
     if (scope === 'system') {
       // A job that is plainly not loaded needs no administrator.
       if (isNotLoaded(await this.#ctl(['print', this.#systemTarget]))) return;
-      await runElevated(this.#elevator, {
+      await this.#elevate(context, {
         command: '/bin/sh',
         args: ['-c', `if ${printQuiet(this.#systemTarget)}; then ${this.#bootoutSystem()}; fi`],
         purpose: 'service_stop',
@@ -341,6 +339,19 @@ export class LaunchdServiceManager implements ServiceManager, ElevatorAware {
     }
     if ((await this.#ctl(['print', this.#target])).code !== 0) return;
     this.#must(await this.#ctl(['bootout', this.#target]), 'launchctl bootout');
+  }
+
+  /** One request to the elevator of the call; without one the step fails (never by surprise). */
+  async #elevate(context: ServiceInstallContext, request: ElevationRequest): Promise<void> {
+    const elevator: ElevatorPort | undefined = context.elevator;
+    await requestElevated(
+      elevator,
+      request,
+      new ServiceError(
+        'command_failed',
+        'this step needs the administrator and there is no way to ask for it',
+      ),
+    );
   }
 
   #bootoutSystem(): string {

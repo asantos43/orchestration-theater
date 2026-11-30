@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTranslator } from '../i18n.js';
+import { createServiceElevator } from '../service/elevate.js';
 import { LaunchdServiceManager, launchDaemonPath } from '../service/launchd.js';
 import { FakeCommandRunner } from '../service/service-fixture.js';
 import { SERVICE_EXIT } from '../service/types.js';
@@ -54,7 +55,7 @@ interface Setup {
   readonly deps: ServiceCommandDeps;
 }
 
-function setup(platform: NodeJS.Platform = 'darwin'): Setup {
+function setup(platform: NodeJS.Platform = 'darwin', hasTerminal = true): Setup {
   const fake = new FakeCommandRunner();
   const service = new LaunchdServiceManager({
     id: ID,
@@ -70,8 +71,14 @@ function setup(platform: NodeJS.Platform = 'darwin'): Setup {
       env: { PATH: '/usr/bin', USER: USER },
       service,
       self: { command: '/n/node', args: ['/ot/dist/cli.js'] },
-      run: fake.run,
-      hasTerminal: true,
+      elevatorFor: (config) =>
+        createServiceElevator({
+          platform: 'darwin',
+          mode: config.elevate,
+          run: fake.run,
+          hasTerminal,
+          timeoutMs: config.elevate_timeout,
+        }),
       alive: () => false,
       fetch: noFetch,
       sleep: () => Promise.resolve(),
@@ -116,9 +123,9 @@ describe('ot service install with autostart: boot on macOS', () => {
     expect(await exists(join(data, 'service', `${ID}.plist`))).toBe(false);
   });
 
-  it('is still refused on Linux, with its own exit code and nothing run', async () => {
+  it('is still refused on a system without it, with its own exit code and nothing run', async () => {
     await config('service:\n  autostart: boot\n');
-    const { fake, deps } = setup('linux');
+    const { fake, deps } = setup('freebsd');
     expect(await run('install', deps)).toBe(SERVICE_EXIT.boot_unavailable);
     expect(fake.calls).toEqual([]);
   });
@@ -128,9 +135,9 @@ describe('ot service install with autostart: boot on macOS', () => {
     const { fake, deps } = setup();
     expect(await run('install', deps)).toBe(SERVICE_EXIT.elevation_printed);
     expect(fake.calls).toEqual([]);
-    expect(err.join('\n')).toMatch(/Nothing was run/);
-    expect(out).toHaveLength(1);
-    expect(out[0]).toMatch(/^sudo \/bin\/sh -c 'set -e; /);
+    expect(out.join('\n')).toMatch(/Nothing was run/);
+    expect(out).toHaveLength(2);
+    expect(out[1]).toMatch(/^sudo \/bin\/sh -c 'set -e; /);
     // The line reads the staged file, so it stays until the person has run it.
     expect(await exists(join(data, 'service', `${ID}.plist`))).toBe(true);
   });
@@ -147,8 +154,8 @@ describe('ot service install with autostart: boot on macOS', () => {
 
   it('without a terminal the dialog of the system asks (osascript)', async () => {
     await config('service:\n  autostart: boot\n');
-    const { fake, deps } = setup();
-    expect(await run('install', { ...deps, hasTerminal: false })).toBe(0);
+    const { fake, deps } = setup('darwin', false);
+    expect(await run('install', deps)).toBe(0);
     expect(fake.calls[0]?.command).toBe('osascript');
   });
 
