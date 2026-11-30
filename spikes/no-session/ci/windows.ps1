@@ -3,8 +3,8 @@
 # Roda da raiz do repositório, depois de `pnpm install` e `pnpm build`. Só no runner descartável.
 #
 # 1. controle: a sonda no contexto normal do runner (e um blob DPAPI gravado nele);
-# 2. uma tarefa agendada de TESTE com `schtasks /create ... /ru <usuário do runner> /NP` (o logon
-#    S4U: sem senha guardada e sem sessão interativa), disparada com `schtasks /run`, que roda a
+# 2. uma tarefa agendada de TESTE com `Register-ScheduledTask` e o principal `-LogonType S4U` (sem
+#    senha guardada e sem sessão interativa), disparada com `schtasks /run`, que roda a
 #    sonda (daemon + fake-agent + DPAPI + Credential Manager) naquele logon;
 # 3. o blob gravado pela tarefa é aberto aqui, no contexto normal (e o do controle, na tarefa);
 # 4. a tarefa é apagada.
@@ -26,7 +26,7 @@ $blobTask = Join-Path $out 'dpapi-task.bin'
 $extrasControl = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $extrasPs1 -WriteBlob $blobControl"
 & $node $probe --repo $repo --out (Join-Path $out 'windows-control.json') --label windows-control --extras $extrasControl
 
-Log "2. tarefa S4U de teste ($taskName, /NP)"
+Log "2. tarefa S4U de teste ($taskName)"
 $taskScript = Join-Path $out 'task-run.ps1'
 $extrasTask = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $extrasPs1 -WriteBlob $blobTask -ReadBlob $blobControl"
 @(
@@ -35,9 +35,19 @@ $extrasTask = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $extrasPs
   "'done' | Set-Content '$(Join-Path $out 'task-done.txt')'"
 ) | Set-Content -Encoding ascii $taskScript
 
-$create = (schtasks /create /tn $taskName /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $taskScript" /sc once /st 23:59 /ru $me /NP /f 2>&1 | Out-String)
-"exit=$LASTEXITCODE $create" | Set-Content (Join-Path $out 'schtasks-create.txt')
-Log ("schtasks /create exit=$LASTEXITCODE")
+# `schtasks /create /ru <usuário> /NP` pede a senha no runner (medido em 2026-11-29); o logon S4U
+# vem do principal `-LogonType S4U` do Register-ScheduledTask, que não guarda senha.
+try {
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File $taskScript"
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddHours(23).AddMinutes(59)
+  $principalIn = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
+  Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principalIn -Force | Out-Null
+  "exit=0 Register-ScheduledTask S4U" | Set-Content (Join-Path $out 'schtasks-create.txt')
+  Log 'Register-ScheduledTask S4U: ok'
+} catch {
+  "exit=1 Register-ScheduledTask: $($_.Exception.Message)" | Set-Content (Join-Path $out 'schtasks-create.txt')
+  Log ("Register-ScheduledTask falhou: " + $_.Exception.Message)
+}
 try {
   $principal = (Get-ScheduledTask -TaskName $taskName).Principal
   "LogonType=$($principal.LogonType) RunLevel=$($principal.RunLevel) UserId=$($principal.UserId)" | Set-Content (Join-Path $out 'task-principal.txt')
@@ -65,7 +75,7 @@ $back = (powershell.exe -NoProfile -ExecutionPolicy Bypass -File $extrasPs1 -Rea
 $back | Set-Content (Join-Path $out 'dpapi-task-blob-read-in-control.json')
 
 Log '4. apaga a tarefa'
-schtasks /delete /tn $taskName /f | Out-Null
+Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 Log 'fim'
 
 if ($env:GITHUB_STEP_SUMMARY) {
