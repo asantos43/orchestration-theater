@@ -66,8 +66,10 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 |---|---|---|---|
 | `service.autostart` | `logon`, `boot`, `manual` (acrescenta `boot`) | P2 | [proposta] |
 | `service.elevate` | `run`, `print` | P2 | D5 (padrão do dono) |
-| `service.windows_logon` | a definir pelo P1 (`s4u` ou `password`) | P2 | [N] |
-| a do cofre sem senha | a definir depois do P1 | P3 | §12, item 17 |
+| `service.windows_logon` | `s4u`, `password` | P2 | N369 (dono, 2026-11-30) |
+| `service.linux_scope` | `user_linger`, `system` | P2 | N370 (dono, 2026-11-30) |
+| `service.macos_scope` | `launch_daemon` (com `UserName`) | P2 | N370 (dono, 2026-11-30) |
+| `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3 | N368, §12 item 17 (dono, 2026-11-30) |
 
 ## Eventos
 
