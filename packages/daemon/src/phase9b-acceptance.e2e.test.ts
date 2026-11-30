@@ -8,13 +8,18 @@
 //   routes of the schedules, over workflows of a library of the test (`phase9b-acceptance.test-support`).
 // - Criteria 6 to 8 go through the service of the tasks with the two examples of `examples/tasks/`
 //   (`tasks/examples.test-support`). Criteria 7 and 8 run the scripts of the examples as real
-//   processes, so they run only where the launcher exists (`launcher-fixture`).
+//   processes, so they run only where the launcher exists (`launcher-fixture`). Criterion 6 also goes
+//   through the MCP tools of the agenda (`schedule`, `pause_schedule`), and criterion 7 starts the two
+//   examples with the scheduler (P15b), as `run-<taskId>-<n>`.
 // - Criterion 9 is the scheduled-task case of `chaos/daemon-killed.chaos.test.ts` (P14); it is not
 //   repeated here. `docs/reference/phase9b-acceptance.md` has the survey of every criterion.
 //
 // What stays for the Windows script (docs/30, criterion 1): the locked screen and Modern Standby.
+import pino from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AskApproval } from './browser/approval.js';
 import { itWithLauncher } from './launcher-fixture.js';
+import { ToolHandlers } from './mcp/handlers.js';
 import {
   DAILY_REPORT,
   DAY,
@@ -24,17 +29,22 @@ import {
   HELD_REPORT,
   HOUR,
   MINUTE,
+  SAO_PAULO,
+  TASK_SCENARIO,
   WORLD_START,
   closeSchedulerRigs,
   makeSchedulerRig,
   type SchedulerRig,
 } from './phase9b-acceptance.test-support.js';
+import { ScheduleManager } from './scheduler/manage.js';
+import { CANCEL_LABEL, PAUSE_LABEL, SAVE_LABEL, ScheduleTools } from './scheduler/tools.js';
 import {
   entriesOfZip,
   exampleDefinition,
   exampleHarness,
   fixtureServer,
   rssOf,
+  scheduleOver,
   zipOf,
   type ExampleHarness,
   type FixtureServer,
@@ -377,10 +387,127 @@ describe('criterion 6: a task created from the chat is saved only after the Prod
     expect(await rig.events('schedule.created')).toHaveLength(1);
   });
 
+  it('criterion 6: the MCP tools schedule and pause_schedule save and pause only after the Producer answers Save or Pause', async () => {
+    // The same manager as the REST route, behind the tools of the Director (P11): one call that asks
+    // the Producer and waits; the Director has no argument that confirms by itself.
+    const rig = await makeSchedulerRig();
+    const { world } = rig;
+    await world.store.scenarios.create({
+      id: 'talk-agenda',
+      kind: 'chat',
+      flowId: 'chat',
+      name: 'Talk',
+      folder: '/tmp/ot-acceptance/talk-agenda',
+      profile: null,
+      baseBranch: null,
+    });
+    await world.store.plays.create({
+      id: 'play-agenda',
+      scenarioId: 'talk-agenda',
+      need: 'chat',
+      flowId: 'chat',
+      flowVersion: 1,
+      state: 'open',
+      snapshot: {},
+      counters: {},
+      parentPlayId: null,
+    });
+    const asked: { question: string; labels: string[] }[] = [];
+    const answers: string[] = [];
+    const ask: AskApproval = (_scenarioId, input) => {
+      const [question] = input.questions;
+      asked.push({
+        question: question?.question ?? '',
+        labels: (question?.options ?? []).map((option) => option.label),
+      });
+      return Promise.resolve({
+        decisionId: `d${String(asked.length)}`,
+        answer: Promise.resolve(answers.shift() ?? CANCEL_LABEL),
+      });
+    };
+    const handlers = new ToolHandlers();
+    const tools = new ScheduleTools(world.store, () => ask);
+    tools.register(handlers);
+    tools.bind(
+      new ScheduleManager({
+        clock: world.clock,
+        repository: rig.repository,
+        scheduler: rig.scheduler,
+        library: {
+          resolve: (id) => Promise.resolve(id === DAILY_REPORT ? ({ id } as never) : undefined),
+        },
+        events: world.store.events,
+        logger: pino({ level: 'silent' }),
+      }),
+    );
+    const call = async (tool: string, input: unknown): Promise<Record<string, unknown>> => {
+      const handler = handlers.get(tool);
+      if (handler === undefined) throw new Error(`no handler ${tool}`);
+      return (await handler({
+        tool: { name: tool } as never,
+        input,
+        caller: {
+          role: 'director',
+          attemptId: 'attempt-1',
+          sessionId: undefined,
+          correlation: { playId: 'play-agenda' },
+          record: () => Promise.resolve(),
+        },
+      })) as Record<string, unknown>;
+    };
+    const input = {
+      target: DAILY_REPORT,
+      scenario: TASK_SCENARIO,
+      kind: 'cron',
+      cron: '0 9 * * *',
+      timezone: SAO_PAULO,
+      inputs: { edition: '2026-01-01', file: rig.reportFile },
+    } as const;
+
+    // The Producer says Cancel: the Director gets the draft back, and nothing is written, not even an event.
+    answers.push(CANCEL_LABEL);
+    expect(await call('schedule', input)).toMatchObject({ saved: false });
+    expect(asked[0]?.labels).toEqual([SAVE_LABEL, CANCEL_LABEL]);
+    expect(asked[0]?.question).toContain(DAILY_REPORT);
+    expect(await rig.repository.list()).toEqual([]);
+    expect(await rig.events('schedule.created')).toEqual([]);
+
+    // Only the exact Save saves it, and the event says the MCP did it.
+    answers.push(SAVE_LABEL);
+    expect(await call('schedule', input)).toMatchObject({
+      saved: true,
+      scheduleId: 'SCH1',
+      nextFireAt: FIRST_MOMENT,
+    });
+    expect((await rig.events('schedule.created')).map((event) => event.payload)).toMatchObject([
+      { schedule: 'SCH1', target: DAILY_REPORT, source: 'mcp' },
+    ]);
+
+    // The pause is the same: Cancel leaves it as it is, Pause pauses.
+    answers.push(CANCEL_LABEL);
+    expect(await call('pause_schedule', { scheduleId: 'SCH1' })).toMatchObject({
+      paused: false,
+      state: 'active',
+    });
+    expect(asked[2]?.labels).toEqual([PAUSE_LABEL, CANCEL_LABEL]);
+    expect(await rig.events('schedule.paused')).toEqual([]);
+    answers.push(PAUSE_LABEL);
+    expect(await call('pause_schedule', { scheduleId: 'SCH1' })).toMatchObject({
+      paused: true,
+      state: 'paused',
+    });
+    expect((await rig.events('schedule.paused')).map((event) => event.payload)).toMatchObject([
+      { schedule: 'SCH1', source: 'mcp' },
+    ]);
+
+    // A paused schedule does not fire: its moment comes and nothing runs.
+    await world.clock.advance(FIRST_MOMENT - WORLD_START);
+    expect(await rig.scheduler.tick()).toBe(0);
+    expect(rig.pullRequests()).toEqual([]);
+  });
+
   it('criterion 6: task.define and the promotion of a chat leave a draft, and nothing is saved before the confirmation', async () => {
     // The same rule at the service of the tasks, which `task.define` and `promote` call.
-    // [proposta] The case of the MCP tool `schedule.create` enters after P11 (the tools are not
-    // here yet); it goes through the same `ScheduleManager.create` as the REST route above.
     const harness = await exampleHarness();
     harnesses.push(harness);
     const definition = await exampleDefinition('daily-consolidation');
@@ -524,16 +651,114 @@ describe('criterion 7: the two example tasks', () => {
     },
   );
 
-  // [N] Not verified, and not true today: a run started by the scheduler cannot be the run of a task.
-  // `daemon.ts` gives the scheduler `workflows.library`, which resolves the workflows of the store
-  // only; a task lives in `TaskStore` (the folder of the task) and `TaskService.confirm` does not
-  // publish it in the library, so `POST /v1/schedules` refuses `task-daily-headlines` as a target.
-  // Besides, the scheduler names the run `sch-<id>-<moment>`, not `run-<taskId>-<n>`, and the code
-  // step finds the folder of the run (`OT_RUN_DIR`), the `run.json` and the `task.run.*` events by
-  // that second name (`taskRunFolderOf`). The two pieces work on their own (criteria 1 to 5 and the
-  // test above); the join is a step of its own, to be decided (see docs/reference/phase9b-acceptance.md).
-  it.todo(
-    'criterion 7: daily-headlines and daily-consolidation, started by the scheduler, deliver the artifact (the scheduler cannot fire a task yet)',
+  // P15b: the scheduler starts a task by the path of `run_task` (`TaskService.run`), so the run is
+  // `run-<taskId>-<n>`, with its folder (`OT_RUN_DIR`), its `run.json` and the `task.run.*` events,
+  // next to the `schedule.*` ones. The schedules are saved by the manager (the door of the REST
+  // route and of the MCP tools): a task is the target and `rules.scenario` is not needed.
+  itWithLauncher(
+    'criterion 7: daily-headlines and daily-consolidation, started by the scheduler with the fake clock, deliver the artifact as run-<taskId>-<n>',
+    async () => {
+      const harness = await exampleHarness();
+      harnesses.push(harness);
+      const server = await serverOf({
+        '/one.xml': {
+          type: 'application/rss+xml',
+          body: rssOf('Portal One', [
+            {
+              title: 'Bravo story',
+              link: 'https://one.example.invalid/bravo',
+              published: NOVEMBER_2('09'),
+            },
+          ]),
+        },
+        '/daily.zip': {
+          type: 'application/zip',
+          body: zipOf([{ name: 'one.csv', data: GOOD_CSV }]),
+        },
+      });
+      const headlines = await harness.makeTask('daily-headlines');
+      const consolidation = await harness.makeTask('daily-consolidation');
+      harness.port.answer('summarize', { result: SUMMARY });
+
+      const { repository, scheduler, manager } = scheduleOver(harness);
+      const trigger = { kind: 'cron', expression: '0 6 * * *' } as const;
+      const first = await manager.create(
+        {
+          target: headlines.taskId,
+          trigger,
+          timezone: 'UTC',
+          rules: { inputs: { sources: [`${server.origin}/one.xml`], edition: '2026-11-02' } },
+        },
+        { confirm: true },
+      );
+      const second = await manager.create(
+        {
+          target: consolidation.taskId,
+          trigger,
+          timezone: 'UTC',
+          rules: { inputs: { url: `${server.origin}/daily.zip` } },
+        },
+        { confirm: true },
+      );
+      const firstId = first.schedule?.id ?? '';
+      const secondId = second.schedule?.id ?? '';
+      const moment = first.schedule?.nextFireAt ?? 0;
+      expect(second.schedule?.nextFireAt).toBe(moment);
+
+      // One millisecond before: nothing.
+      const clock = harness.world.clock;
+      await clock.advance(moment - clock.now() - 1);
+      expect(await scheduler.tick()).toBe(0);
+      expect(harness.tools.calls).toEqual([]);
+
+      // At the moment: both fire, each as the run of its task.
+      await clock.advance(1);
+      expect(await scheduler.tick()).toBe(2);
+      await harness.runtime.idle();
+      const [firstRun] = await repository.listRuns({ scheduleId: firstId });
+      const [secondRun] = await repository.listRuns({ scheduleId: secondId });
+      expect(firstRun).toMatchObject({
+        state: 'fired',
+        workflowRunId: `run-${headlines.taskId}-1`,
+      });
+      expect(secondRun).toMatchObject({
+        state: 'fired',
+        workflowRunId: `run-${consolidation.taskId}-1`,
+      });
+
+      const done = [
+        await harness.service.settle(headlines.taskId, 1),
+        await harness.service.settle(consolidation.taskId, 1),
+      ];
+      expect(done[0]).toMatchObject({ status: 'done', artifact: { path: 'report.html' } });
+      expect(done[1]).toMatchObject({ status: 'done', artifact: { path: 'consolidated.zip' } });
+      expect(harness.tools.mail.outbox.map((mail) => mail.name).sort()).toEqual([
+        'consolidated.zip',
+        'report.html',
+      ]);
+      expect(harness.tools.codeHost.host.pullRequests()).toMatchObject([
+        { headBranch: 'headlines/2026-11-02' },
+      ]);
+
+      // The next look closes both rows, and the events of the two sides are in the log.
+      await scheduler.tick();
+      for (const scheduleId of [firstId, secondId]) {
+        expect((await repository.listRuns({ scheduleId })).map((row) => row.state)).toEqual([
+          'finished',
+        ]);
+      }
+      expect(
+        (await harness.events('schedule.run_finished')).map((event) => event.payload),
+      ).toMatchObject([
+        { schedule: firstId, workflowRun: `run-${headlines.taskId}-1` },
+        { schedule: secondId, workflowRun: `run-${consolidation.taskId}-1` },
+      ]);
+      expect(
+        (await harness.events('task.run.started')).map((event) => event.payload),
+      ).toMatchObject([{ taskId: headlines.taskId }, { taskId: consolidation.taskId }]);
+      expect(await harness.events('task.run.finished')).toHaveLength(2);
+      expect(await harness.events('schedule.fired')).toHaveLength(2);
+    },
   );
 });
 
