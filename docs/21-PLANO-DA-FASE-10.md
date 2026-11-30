@@ -6,7 +6,7 @@ A fase começa depois do fim da Fase 9 (PRs #282 e #283, main em `1f331f9` [V: `
 
 **Regra central da fase (N244):** tudo é construído e testado, mas **nenhum release público sai antes da confirmação da Anthropic sobre o R1** (Q4). O plano dá um portão técnico para isso no passo P9.
 
-> **Nota de 2026-11-30 (N377):** o portão do R1 foi removido. O release não depende mais da confirmação da Anthropic; depende só de o dono publicar, e a ordem de que Claude e os agentes não publicam nada continua. O texto deste plano abaixo é o histórico de 2026-11-22. O portão técnico do P9 (a variável `OT_RELEASE_GATE` do `release.yml`) ainda existe no código **[N]**: este PR é só de documentação e não o tirou.
+> **Nota de 2026-11-30 (N377):** o portão do R1 foi removido. O release não depende mais da confirmação da Anthropic; depende só de o dono publicar, e a ordem de que Claude e os agentes não publicam nada continua. O texto deste plano abaixo é o histórico de 2026-11-22. O portão técnico do P9 (a variável `OT_RELEASE_GATE` do `release.yml`) continua, por decisão do dono (2026-11-30), como **trava de publicação do dono**, sem ligação com o R1: o resumo da execução passa a dizer "trava de publicação fechada: ensaio, nada publicado".
 
 ## Como usar
 
