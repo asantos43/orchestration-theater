@@ -6,7 +6,7 @@ Ter um sistema próprio, o **OTheater**, que coordene vários agentes de IA como
 - um **orquestrador barato e disciplinado**, que decide;
 - **Executores**, que fazem o trabalho (código, testes, compilação, pesquisa, redação), cada um com o modelo e o esforço certos para o papel.
 
-O sistema trabalha com contas e projetos diferentes e controla permissões, cotas e telemetria. O diferencial é **usar as assinaturas pelos clientes oficiais**. Chaves de API também são aceitas, e são o caminho para o modo produto enquanto o risco R1 estiver aberto (ver [07](07-ASSINATURAS-E-TERMOS.md)).
+O sistema trabalha com contas e projetos diferentes e controla permissões, cotas e telemetria. O diferencial é **usar as assinaturas pelos clientes oficiais**. Chaves de API também são aceitas, e são o caminho para o modo produto com chave de API. O risco R1 foi aceito pelo dono em 2026-11-30 (N377) e deixou de travar o release (ver [07](07-ASSINATURAS-E-TERMOS.md)).
 
 A arquitetura de construção está em [framework-ideas/arquitetura.md](framework-ideas/arquitetura.md) (v0.50, 2026-11-16). Os objetivos dela estão na §1.
 
@@ -52,7 +52,7 @@ A máquina de estados está na §5.4 da arquitetura.
 - Reescrever os clientes de agente (Claude Code, Codex, OpenCode) ou os adaptadores ACP. Eles são reaproveitados, não substituídos (P1, P2).
 - Contêineres como mecanismo de isolamento (Q1).
 - Ler, copiar ou reaproveitar tokens OAuth de assinatura (§3).
-- Distribuir para terceiros com assinatura Claude antes da confirmação da Anthropic (R1, decisão N2).
+- ~~Distribuir para terceiros com assinatura Claude antes da confirmação da Anthropic (R1, decisão N2).~~ (removido pela N377, 2026-11-30): o release não depende mais dessa confirmação; o OTheater não oferece login nem guarda tokens, e cada usuário entra com a própria assinatura no cliente oficial ou usa chave de API.
 
 ## Critérios de sucesso (propostos, a validar com o dono)
 
