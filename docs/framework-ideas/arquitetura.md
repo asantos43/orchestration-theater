@@ -1097,7 +1097,7 @@ O desenho de filtro por tags do **1MCP** (`@1mcp/agent`) é a referência. O agr
 **Controle de admissão:**
 - semáforo de Executores calculado por RAM livre, vagas e cota;
 - no Claude Code, o custo é por sessão (um `claude` por sessão).
-- desde 2026-11-30 (N378), o padrão é a admissão pela RAM (`pool.admission.mode: ram`; `slots` e `ram_and_quota` continuam como modos) e `pool.max_sessions` vale `unlimited` por padrão: perfis de assinatura e de chave de API convivem sem limite de quantidade, e o limite é a memória do computador. Com a RAM desconhecida, ou no modo `slots` sem teto, vale um teto de reserva configurável, com evento **[proposta]**.
+- desde 2026-11-30 (N378), o padrão é a admissão pela RAM (`pool.admission.mode: ram`; `slots` e `ram_and_quota` continuam como modos) e `pool.max_sessions` vale `unlimited` por padrão: perfis de assinatura e de chave de API convivem sem limite de quantidade, e o limite é a memória do computador. Com a RAM desconhecida, ou no modo `slots` sem teto, vale um teto de reserva configurável (`pool.admission.fallback_max_sessions`, padrão 4), com os eventos `daemon.notice` `admission_ram_unknown` e `admission_unbounded` **[proposta]**.
 
 **Semáforo de comandos pesados** (build, suíte de testes, instalação de dependências), separado: `run_tests` e `install_deps` entram nessa fila.
 
