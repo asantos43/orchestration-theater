@@ -348,7 +348,7 @@ describe('the tools schedule, list_schedules and pause_schedule', () => {
         target: 'nightly',
         scenario: 'S1',
         kind: 'interval',
-        every: '1h30m',
+        every: '90m',
         timezone: SP,
         paused: true,
       });

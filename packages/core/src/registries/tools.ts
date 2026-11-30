@@ -161,7 +161,9 @@ const scheduleInput = z.strictObject({
     .string()
     .min(1)
     .optional()
-    .describe('kind interval: the wait between the end of one run and the next ("30m", "1h30m").'),
+    .describe(
+      'kind interval: the wait between the end of one run and the next ("30m", "2h", one unit).',
+    ),
   profile: z
     .string()
     .min(1)

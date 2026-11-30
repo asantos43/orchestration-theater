@@ -264,7 +264,7 @@ function durationOf(field: string, value: string): number {
   if (ms === undefined || ms <= 0) {
     throw new ToolFailure(
       'invalid_input',
-      `\`${field}\` must be a duration such as "30m" or "1h30m".`,
+      `\`${field}\` must be a duration such as "30m" or "2h" (one unit: ms, s, m, h or d).`,
     );
   }
   return ms;
