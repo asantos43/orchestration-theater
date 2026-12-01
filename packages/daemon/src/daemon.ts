@@ -202,6 +202,7 @@ import {
   createOsNotificationChannel,
   createPluginNotificationChannel,
 } from './notification/index.js';
+import { osTriggerNoLogin, windowsUserId } from './scheduler/os-trigger/no-login.js';
 import { OsTriggerService } from './scheduler/os-trigger/reconcile.js';
 import { runCommandOf } from './scheduler/os-trigger/run-command.js';
 import { ScheduleManager } from './scheduler/manage.js';
@@ -1767,6 +1768,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           schedules: scheduleRepository,
           clock,
           mode: () => config.schedule.os_trigger,
+          // Phase 10b, P4: the daemon that is the service without a login keeps the trigger of the
+          // system only where the system can (S4U on Windows; the timer of `user_linger` is the
+          // user's own), and says `os_trigger_off` where it cannot.
+          noLogin: () =>
+            osTriggerNoLogin({
+              platform: process.platform,
+              service: config.service,
+              userId: windowsUserId(process.env),
+            }),
           commandFor: (task) => runCommandOf(selfCommand, options.dataDir, task),
           path: process.env.PATH,
           situations: composition.situations,

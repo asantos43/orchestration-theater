@@ -113,6 +113,16 @@ describe('the notice events of P24', () => {
     expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
   });
 
+  it('daemon.notice: os_trigger_off is a kind (Phase 10b, P4, [proposta])', () => {
+    expect(DAEMON_NOTICE_KINDS).toContain('os_trigger_off');
+    const notice = {
+      kind: 'os_trigger_off',
+      subject: 'service.macos_scope',
+      detail: 'launch_daemon: the scheduler of the daemon fires the schedules',
+    };
+    expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
+  });
+
   it('daemon.notice: accepts every kind, with a null subject and detail', () => {
     for (const kind of DAEMON_NOTICE_KINDS) {
       const notice = { kind, subject: null, detail: null };

@@ -12,6 +12,11 @@ export interface CommandResult {
 
 export interface RunOptions {
   readonly timeoutMs?: number | undefined;
+  /**
+   * Variables added to the environment of the program (Phase 10b, P4): `systemctl --user` of a
+   * daemon that runs with no login session finds no `XDG_RUNTIME_DIR` of its own.
+   */
+  readonly env?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -36,6 +41,7 @@ export const execRunner: CommandRunner = (command, args, options = {}) =>
       {
         timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         windowsHide: true,
+        ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
         encoding: 'utf8',
         maxBuffer: 4 * 1024 * 1024,
       },

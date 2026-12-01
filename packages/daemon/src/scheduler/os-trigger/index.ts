@@ -23,6 +23,13 @@ export {
   WindowsTaskTrigger,
   renderTaskTriggerXml,
 } from './windows-task-trigger.js';
+export {
+  FIRES,
+  osTriggerNoLogin,
+  windowsUserId,
+  type OsTriggerNoLogin,
+  type OsTriggerNoLoginInput,
+} from './no-login.js';
 export { ringMinute } from './time.js';
 
 export interface OsTriggerInput {
@@ -48,6 +55,8 @@ export function createOsTrigger(input: OsTriggerInput): OsTrigger | undefined {
         configHome: systemdConfigHome(input.env, input.homedir),
         run: input.run,
         prefix: input.prefix,
+        env: input.env,
+        uid: input.uid,
       });
     case 'darwin':
       return new LaunchdTrigger({
