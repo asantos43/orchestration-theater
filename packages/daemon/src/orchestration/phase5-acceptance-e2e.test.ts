@@ -424,7 +424,10 @@ describe('the acceptance of Phase 5 with the fake agent (P23)', { timeout: 240_0
       directorPid = open[0]?.pid ?? undefined;
       expect(ofType(events, 'session.processes_left')).toEqual([]);
       expect(
-        ofType(events, 'daemon.notice').filter((e) => payloadOf(e).kind !== 'deprecated_config'),
+        ofType(events, 'daemon.notice').filter(
+          (e) =>
+            payloadOf(e).kind !== 'deprecated_config' && payloadOf(e).kind !== 'web_dist_missing',
+        ),
       ).toEqual([]);
 
       // ---- Item 3, the Director on a profile that is being removed (P21b, N153): the default

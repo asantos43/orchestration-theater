@@ -33493,6 +33493,132 @@
       }
     },
     {
+      "id": "createWebCode",
+      "method": "POST",
+      "path": "/v1/web/codes",
+      "kind": "json",
+      "summary": "One-use code to open the web interface (default 60 s); the page trades it for a cookie",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          },
+          "expiresInMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "code",
+          "expiresInMs"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
+      "id": "deleteWebSession",
+      "method": "DELETE",
+      "path": "/v1/web/session",
+      "kind": "json",
+      "summary": "End the session of the cookie; the cookie is cleared",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
+      "id": "createWebSession",
+      "method": "POST",
+      "path": "/v1/web/session",
+      "kind": "json",
+      "summary": "Trade a one-use code for the session cookie (HttpOnly, SameSite=Strict); needs no token",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "boolean",
+            "const": true
+          },
+          "expiresInMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "created",
+          "expiresInMs"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "listWorkflowBindings",
       "method": "GET",
       "path": "/v1/workflow-bindings",

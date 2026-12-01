@@ -37,6 +37,8 @@ import {
   VAULT_SEAL_KEY_MODES,
   VAULT_UNLOCK_MODES,
   VERIFY_MODES,
+  WEB_OPEN_MODES,
+  WEB_SERVE_MODES,
 } from './config.js';
 import { FAULT_INJECT_MODES } from './chaos/faults.js';
 import { DISK_NOTIFY_MODES, DISK_ON_FULL_MODES } from './disk/settings.js';
@@ -2943,6 +2945,44 @@ describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
       'app:\n  files: { other: 1 }\n',
       'actors:\n  show_file: maybe\n',
       'actors:\n  other: 1\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('web (Phase 12, P4, N388) [proposta]', () => {
+  it('serves from the daemon, opens the browser on its own and keeps a session 12 h', () => {
+    const { web } = parseConfig('');
+    expect(web.serve).toBe('daemon');
+    expect(web.open).toBe('auto');
+    expect(web.dist_dir).toBeUndefined();
+    expect(web.session).toEqual({ ttl: 12 * 3_600_000, code_ttl: 60_000, max: 8 });
+    expect(parseConfig('web:\n  open: off\n').web.session.ttl).toBe(12 * 3_600_000);
+  });
+
+  it('reads each mode, the folder and the times', () => {
+    expect([...WEB_SERVE_MODES]).toEqual(['daemon', 'off']);
+    expect([...WEB_OPEN_MODES]).toEqual(['auto', 'print', 'off']);
+    const config = parseConfig(
+      'web:\n  serve: off\n  open: print\n  dist_dir: ~/site\n  session:\n    ttl: 1h\n    code_ttl: 30s\n    max: 2\n',
+    );
+    expect(config.web).toEqual({
+      serve: 'off',
+      open: 'print',
+      dist_dir: '~/site',
+      session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
+    });
+  });
+
+  it('rejects a mode that does not exist, a relative folder and a number out of range', () => {
+    for (const bad of [
+      'web:\n  serve: on\n',
+      'web:\n  open: yes_please\n',
+      'web:\n  dist_dir: relative/dist\n',
+      'web:\n  session:\n    max: 0\n',
+      'web:\n  session:\n    ttl: soon\n',
+      'web:\n  unknown: 1\n',
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }

@@ -58,6 +58,8 @@ export const DEFAULT_PRESET_DENY: readonly string[] = [
   'telemetry',
   'backup',
   'faults',
+  // Phase 12, P4 [proposta]: who may sign in to the web interface and for how long.
+  'web',
 ];
 
 /** Default of `bundles.sections.presets.max_presets`: how many presets one bundle may bring. */

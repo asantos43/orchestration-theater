@@ -39,6 +39,7 @@ import { ApiFailure } from './api/handlers.js';
 import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
+import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
 import { AtifAutoExport } from './atif/atif-follower.js';
@@ -1121,6 +1122,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // N306 (continuation): the same for `config.yaml` and `plugins.json`; a failure goes to the sink of `compose`.
   await sweepDaemonFileTemporaries({ configPath: paths.config, dataDir: paths.dataDir });
   const daemonId = await loadOrCreateDaemonId(paths.daemonId, logger);
+  // Phase 12, P4 (D4/N388): the web interface on the port of the API; `web.serve: off` leaves the API as it was.
+  const web = await startWebGateway(config, logger, composition.situations, () => clock.now());
   const api = await ApiServer.start({
     port: config.api.port,
     token: await loadOrCreateApiToken(paths.apiToken, config.api.token, logger),
@@ -1136,6 +1139,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     logger,
     situations: composition.situations,
     gate,
+    ...(web === undefined ? {} : { web }),
     websocket: {
       maxPayloadBytes: config.api.chat.max_message_bytes,
       maxPendingPongs: config.api.chat.max_pending_pongs,
