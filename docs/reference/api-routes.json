@@ -20738,6 +20738,627 @@
       }
     },
     {
+      "id": "listFiles",
+      "method": "GET",
+      "path": "/v1/scenarios/:scenarioId/files",
+      "kind": "json",
+      "summary": "The entries of one folder of the worktree of a demand, folders first, by cursor",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "object",
+            "properties": {
+              "playId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "demandId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "editMode": {
+                "type": "string",
+                "enum": [
+                  "idle_only",
+                  "always",
+                  "off"
+                ]
+              },
+              "editable": {
+                "type": "boolean"
+              },
+              "readOnlyReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "actor_active",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "playId",
+              "demandId",
+              "attemptId",
+              "branch",
+              "active",
+              "editMode",
+              "editable",
+              "readOnlyReason"
+            ],
+            "additionalProperties": false
+          },
+          "path": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "file",
+                    "dir",
+                    "symlink"
+                  ]
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "mime": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "binary": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "modifiedAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "kind",
+                "size",
+                "mime",
+                "binary",
+                "modifiedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "path",
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {
+          "playId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "demandId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "getFileContent",
+      "method": "GET",
+      "path": "/v1/scenarios/:scenarioId/files/content",
+      "kind": "json",
+      "summary": "The content of one file of the worktree: text, or base64 for an image or a binary file",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "object",
+            "properties": {
+              "playId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "demandId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "editMode": {
+                "type": "string",
+                "enum": [
+                  "idle_only",
+                  "always",
+                  "off"
+                ]
+              },
+              "editable": {
+                "type": "boolean"
+              },
+              "readOnlyReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "actor_active",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "playId",
+              "demandId",
+              "attemptId",
+              "branch",
+              "active",
+              "editMode",
+              "editable",
+              "readOnlyReason"
+            ],
+            "additionalProperties": false
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image",
+              "binary"
+            ]
+          },
+          "binary": {
+            "type": "boolean"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf8",
+              "base64"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "readOnlyReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "actor_active",
+                  "off",
+                  "not_text",
+                  "too_large"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target",
+          "path",
+          "name",
+          "mime",
+          "size",
+          "kind",
+          "binary",
+          "encoding",
+          "content",
+          "truncated",
+          "version",
+          "editable",
+          "readOnlyReason"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "413": [
+          "payload_too_large"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {
+          "playId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "demandId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "putFileContent",
+      "method": "PUT",
+      "path": "/v1/scenarios/:scenarioId/files/content",
+      "kind": "json",
+      "summary": "Saves the text of one file of the worktree, when app.files.edit allows it (idle_only: no Actor on the demand)",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "object",
+            "properties": {
+              "playId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "demandId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "editMode": {
+                "type": "string",
+                "enum": [
+                  "idle_only",
+                  "always",
+                  "off"
+                ]
+              },
+              "editable": {
+                "type": "boolean"
+              },
+              "readOnlyReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "actor_active",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "playId",
+              "demandId",
+              "attemptId",
+              "branch",
+              "active",
+              "editMode",
+              "editable",
+              "readOnlyReason"
+            ],
+            "additionalProperties": false
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "overwritten": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "target",
+          "path",
+          "size",
+          "version",
+          "overwritten"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "413": [
+          "payload_too_large"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "playId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "demandId": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "content": {
+            "type": "string"
+          },
+          "expectedVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "overwrite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
       "id": "addIdea",
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/ideas",

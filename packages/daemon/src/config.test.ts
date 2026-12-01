@@ -1672,7 +1672,10 @@ describe('the ! command (N43, N187)', () => {
       context: 'auto',
       max_running: 4,
     });
-    expect(config.app).toEqual({ terminal: 'sandbox' });
+    expect(config.app).toEqual({
+      terminal: 'sandbox',
+      files: { edit: 'idle_only', max_size: 8 * 1024 * 1024, hidden: ['.git'] },
+    });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
       log_max_size: 16 * 1024 * 1024,
@@ -2904,6 +2907,45 @@ describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
 
   it('rejects a mode that does not exist', () => {
     for (const bad of ['vault:\n  unlock: never\n', 'vault:\n  unlock: true\n']) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
+  it('saves only with the demand idle, shows the files of the Actors and hides .git by default', () => {
+    const config = parseConfig('');
+    expect(config.app.files).toEqual({
+      edit: 'idle_only',
+      max_size: 8 * 1024 * 1024,
+      hidden: ['.git'],
+    });
+    expect(config.actors).toEqual({ show_file: 'auto' });
+  });
+
+  it('takes every mode of app.files.edit and actors.show_file, a size and a list of hidden names', () => {
+    for (const mode of ['idle_only', 'always', 'off']) {
+      expect(parseConfig(`app:\n  files: { edit: ${mode} }\n`).app.files.edit).toBe(mode);
+    }
+    for (const mode of ['auto', 'ask', 'off']) {
+      expect(parseConfig(`actors:\n  show_file: ${mode}\n`).actors.show_file).toBe(mode);
+    }
+    const files = parseConfig('app:\n  files: { max_size: 1MB, hidden: [".git", node_modules] }\n')
+      .app.files;
+    expect(files.max_size).toBe(1_048_576);
+    expect(files.hidden).toEqual(['.git', 'node_modules']);
+    expect(parseConfig('app:\n  files: { hidden: [] }\n').app.files.hidden).toEqual([]);
+  });
+
+  it('refuses a bad mode, a bad size and an unknown key', () => {
+    for (const bad of [
+      'app:\n  files: { edit: sometimes }\n',
+      'app:\n  files: { max_size: big }\n',
+      'app:\n  files: { hidden: [""] }\n',
+      'app:\n  files: { other: 1 }\n',
+      'actors:\n  show_file: maybe\n',
+      'actors:\n  other: 1\n',
+    ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }
   });

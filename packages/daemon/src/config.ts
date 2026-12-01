@@ -62,6 +62,8 @@ import {
   UPDATE_MODES,
   UPDATE_ROLLBACK_MODES,
   UPDATE_SOURCES,
+  FILES_EDIT_MODES,
+  SHOW_FILE_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -3317,6 +3319,35 @@ export const DaemonConfigSchema = z
     app: z
       .strictObject({
         terminal: z.enum(APP_TERMINAL_MODES).default('sandbox'),
+        /**
+         * The Arquivos panel: the files of the worktree of a demand (architecture section 10, N376;
+         * plan of Phase 12, P12b).
+         * - `edit`: when the Producer may save a file. `idle_only` (default, the architecture's):
+         *   only while no Actor works on the demand; `always`: at any time, and the save says when
+         *   the file changed on disk; `off`: read-only. See `FILES_EDIT_MODES`.
+         * - `max_size` [proposta: 8MB]: the largest file the read sends whole. A text file over it
+         *   comes cut at it and read-only; a binary file over it is refused (413).
+         * - `hidden` [proposta: `.git`]: names (a file or a folder, at any depth) the routes do not
+         *   list, read or save: for the Producer they are not there.
+         */
+        files: z
+          .strictObject({
+            edit: z.enum(FILES_EDIT_MODES).default('idle_only'),
+            max_size: SizeSchema.prefault('8MB'),
+            hidden: z.array(z.string().min(1).max(255)).default(['.git']),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
+    /**
+     * What the Actors may do toward the Producer's interface (architecture section 10, N376; plan
+     * of Phase 12, P12b). `show_file`: what the `show_file` tool does. `auto` (default, the
+     * architecture's): shows the file with no question; `ask` [proposta]: asks the Producer first;
+     * `off` [proposta]: the tool is refused. See `SHOW_FILE_MODES`.
+     */
+    actors: z
+      .strictObject({
+        show_file: z.enum(SHOW_FILE_MODES).default('auto'),
       })
       .prefault({}),
     /** [proposta] The snippet and the log of a `!` command (architecture 5.19): see `shell-config.ts`. */
