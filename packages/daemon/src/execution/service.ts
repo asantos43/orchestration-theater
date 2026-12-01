@@ -12,6 +12,7 @@ import type {
 } from '@otheater/core';
 import type { Logger } from '../logger.js';
 import type { WaitTracker } from '../telemetry/wait-events.js';
+import type { SituationSink } from '../situations.js';
 import type { McpAccess } from '../mcp/access.js';
 import type { CanAdmit, LocalInstanceResolver } from './admission.js';
 import { AttemptRunner, type AttemptRunnerOptions } from './attempt-runner.js';
@@ -53,6 +54,8 @@ export interface ExecutionOptions {
   readonly localInstance?: LocalInstanceResolver;
   /** Who writes the events of the waits of the pool (P15, N222 (a)); absent when they are off. */
   readonly waits?: WaitTracker;
+  /** Where the pool tells the situations that are also events (N378: the unknown RAM). */
+  readonly situations?: SituationSink;
   /** The baton of an attempt (P18): the next Executor and the package. Without it a handoff parks. */
   readonly handoff?: HandoffPort;
   /** Where the clients send their telemetry (P2); absent: the sessions start with none. */
@@ -84,6 +87,8 @@ export class Execution {
       ...(options.localInstance === undefined ? {} : { localInstance: options.localInstance }),
       ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
       ...(options.waits === undefined ? {} : { waits: options.waits }),
+      ...(options.situations === undefined ? {} : { situations: options.situations }),
+      logger: options.logger,
     });
     this.runner = new AttemptRunner({
       store: options.store,

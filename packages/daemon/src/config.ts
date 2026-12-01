@@ -2382,8 +2382,13 @@ export const DaemonConfigSchema = z
          * `process-per-session`, so `K` changes nothing there); Codex and OpenCode have theirs (N74).
          */
         sessions_per_process: z.int().min(1).default(4),
-        /** Admission semaphore: sessions running at once, counted per session and not per process. */
-        max_sessions: z.int().min(1).default(4),
+        /**
+         * Admission semaphore: sessions running at once, counted per session and not per process.
+         * N378 (owner's decision, 2026-11-30): the default is `unlimited`, so the limit is the memory
+         * of the machine (`admission.mode: ram`); a number is a ceiling, as before (it was 4). With
+         * `unlimited`, the sessions of subscription and API-key profiles live together with no count.
+         */
+        max_sessions: z.union([z.literal('unlimited'), z.int().min(1)]).default('unlimited'),
         /** A process with no session for this long is closed (`idleMs`). */
         idle: DurationSchema.prefault('2m'),
         /**
@@ -2393,10 +2398,11 @@ export const DaemonConfigSchema = z
          */
         shared_cancel: z.enum(SHARED_CANCEL_MODES).default('escalate'),
         /**
-         * The admission of sessions (architecture 5.9, P4). `mode`: `slots` (default, the behaviour
-         * before P4: only `max_sessions` and the slots of a local instance), `ram` (also the free RAM)
-         * or `ram_and_quota` (also the quota hook). Every key here is [proposta]; the default mode
-         * is `slots` so that nothing changes until the owner chooses another (see N118 to N129).
+         * The admission of sessions (architecture 5.9, P4). `mode`: `ram` (default since N378, owner's
+         * decision of 2026-11-30: admit while there is free RAM; also `max_sessions` if it is a number,
+         * and the slots of a local instance), `slots` (the behaviour before P4: only `max_sessions` and
+         * the slots) or `ram_and_quota` (also the quota hook). Every key here is [proposta] (see N118
+         * to N129), the default mode apart, which is the owner's (N378).
          */
         admission: z
           .strictObject({
@@ -2407,6 +2413,14 @@ export const DaemonConfigSchema = z
             recheck: DurationSchema.prefault('5s'),
             /** What a machine that cannot tell its free RAM means: `admit` (as `slots`) or `wait`. */
             unknown_ram: z.enum(UNKNOWN_RAM_MODES).default(DEFAULT_ADMISSION.unknownRam),
+            /**
+             * N378 [proposta]: the safety net of `max_sessions: unlimited`. It is the ceiling of
+             * sessions at once when nothing else limits the pool: mode `slots`, or the free RAM
+             * cannot be read and `unknown_ram` is `admit`. A number in `max_sessions` is never
+             * overridden by it. Each use is told (`daemon.notice`, kinds `admission_ram_unknown` and
+             * `admission_unbounded`).
+             */
+            fallback_max_sessions: z.int().min(1).default(DEFAULT_ADMISSION.fallbackMaxSessions),
           })
           .prefault({}),
         /** `K` of Claude Code alone; no default of its own (inherits the global key, 4). */

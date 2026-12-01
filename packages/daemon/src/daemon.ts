@@ -82,6 +82,7 @@ import { Execution } from './execution/service.js';
 import type { EventHub } from './events/event-hub.js';
 import type { AttemptResolver } from './execution/reconcile.js';
 import { executionSettingsOf } from './execution/settings.js';
+import { unboundedPoolWarning } from './execution/admission.js';
 import { InstanceLock } from './instance-lock.js';
 import { LayoutPreferencesStore } from './layout/preferences.js';
 import type { Logger } from './logger.js';
@@ -1878,6 +1879,20 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     });
   }
 
+  // N378 [proposta]: `slots` with `max_sessions: unlimited` has no limit but the safety net.
+  const unbounded = unboundedPoolWarning(config.pool.max_sessions, {
+    mode: config.pool.admission.mode,
+    fallbackMaxSessions: config.pool.admission.fallback_max_sessions,
+  });
+  if (unbounded !== undefined) {
+    logger.warn(unbounded);
+    composition.situations.record('daemon.notice', {
+      kind: 'admission_unbounded',
+      subject: situationSubject('pool.max_sessions'),
+      detail: situationText(unbounded),
+    });
+  }
+
   // P15b (N150): a strict cross-review that the lists of the Reviewer and the Critic cannot meet.
   try {
     for (const notice of await loadCrossCheckNotices(config, store)) {
@@ -2589,6 +2604,7 @@ function buildExecution(
     mcp,
     quota,
     memory: composition.memory,
+    situations: composition.situations,
     handoff,
     exhaustion,
     ...(telemetry === undefined ? {} : { telemetry: telemetry.clients }),

@@ -137,6 +137,13 @@ const detail = z.string().min(1).max(512).nullable();
  *   `subject` is the system (`linux`, `windows` or `macos`) and `detail` the signal that told it
  *   (for example `no XDG_SESSION_ID and no session in loginctl`). The daemon goes on: it is the
  *   case the service without a login exists for; the notice is for hooks and plugins.
+ * - `admission_ram_unknown` (N378, 2026-11-30; [proposta]): the free RAM could not be read, `pool.max_sessions`
+ *   is `unlimited` and `pool.admission.unknown_ram` is `admit`, so the admission fell to the safety net
+ *   `pool.admission.fallback_max_sessions` (`subject`: `pool.admission.fallback_max_sessions`; `detail`:
+ *   the ceiling). Told once per episode: again only after the RAM was read and was lost again.
+ * - `admission_unbounded` (N378, 2026-11-30; [proposta]): at start-up, `pool.admission.mode` is `slots`
+ *   and `pool.max_sessions` is `unlimited`, so nothing limits the sessions but the safety net
+ *   `pool.admission.fallback_max_sessions` (`subject`: `pool.max_sessions`; `detail`: what to set).
  * - `vault_credential_missing` and `vault_credential_failed` (Phase 10b, P3; `vault.unlock:
  *   service_credential`; [proposta]): the daemon asked the source of the system for the password
  *   of the encrypted-file vault before the prompt, and it found none (`missing`) or could not use
@@ -196,6 +203,8 @@ export const DAEMON_NOTICE_KINDS = [
   'workflow_migration_failed',
   'builtin_workflow_not_replaced',
   'no_session',
+  'admission_ram_unknown',
+  'admission_unbounded',
   'vault_credential_missing',
   'vault_credential_failed',
 ] as const;
