@@ -315,6 +315,7 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
   - sobe o serviço pelo caminho de boot (`user@<uid>.service`, `schtasks /run` da tarefa de boot, `launchctl kickstart system/<id>`).
   - O job falha de verdade se: o cofre não abrir pela credencial (`vault.unlocked`), a tarefa não disparar, a reconciliação não retomar a peça ou a notificação não chegar.
 - **Caso do caos.** O `power-loss` com o ambiente mínimo do P1 (`env -i` e `setsid`), em que a subida acha a credencial e reconcilia.
+  - **P6a (escrito, branch `fase10b/p6a-caos-sem-sessao`, [N] até a CI do caos rodar):** `packages/daemon/src/chaos/power-loss-no-session.chaos.test.ts` (com `no-session-fixture.ts`). Perda de energia no nível i e subida com o ambiente do P1 (`HOME`, `PATH`, `USER` e `LANG`, `setsid`, stdin em `/dev/null`); o cofre abre pela credencial do serviço (`vault.unlocked`), a reconciliação retoma a peça (I1 a I8) e a agenda vencida roda uma vez; sem credencial ou com credencial estragada, `vault_credential_missing` ou `vault_credential_failed` e `vault_locked`, sem travar. Só Linux; `OT_CHAOS_CREDENTIAL=auto|real|fake` escolhe entre o `systemd-creds` real e a fonte falsa **[proposta]**.
 - **Roteiro opcional do reinício real**, no Linux do dono ou numa VM, sem download agora (N304), e o roteiro do Windows atualizado com o modo `boot`.
 
 **Aceite:** a tabela critério × teste × run, como a da 9b.
