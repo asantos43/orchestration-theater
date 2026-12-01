@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, unlink } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import {
   AdapterUnavailable,
   InvalidInput,
@@ -22,7 +22,7 @@ export const SYSTEMD_CREDENTIAL_BLOB_FILE = 'vault-password.cred';
 
 /** Where `ot vault seal` keeps the blob: the data folder of the daemon, mode `0600`. */
 export function systemdCredentialBlobPath(dataDir: string): string {
-  return join(dataDir, SYSTEMD_CREDENTIAL_BLOB_FILE);
+  return posix.join(dataDir, SYSTEMD_CREDENTIAL_BLOB_FILE);
 }
 
 /**
