@@ -48,7 +48,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 
@@ -289,6 +289,22 @@ function observe(dataDir, runDir, afterEvent, interrupted) {
   const resumed = events
     .filter((event) => event.type === 'daemon.recovered')
     .flatMap((event) => event.payload.playsResumed ?? []);
+  // P6c: what the daemon said about the notifications, so the next failure is readable: the channel, the
+  // plugin and the reason of each delivery, and the payload of every limit that was reached.
+  const notifications = events
+    .filter((event) => event.type === 'notification.sent' || event.type === 'notification.failed')
+    .map((event) => ({
+      type: event.type,
+      channel: event.payload.channel,
+      plugin: event.payload.plugin,
+      reason: event.payload.reason,
+      detail: event.payload.detail,
+      kind: event.payload.kind,
+      title: event.payload.title,
+      scenarioId: event.payload.scenarioId,
+      playId: event.payload.playId,
+    }));
+  const limits = events.filter((event) => event.type === 'limits.exceeded').map((e) => e.payload);
   const notifyLog = join(runDir, 'notify.jsonl');
   const notified = existsSync(notifyLog)
     ? readFileSync(notifyLog, 'utf8')
@@ -304,8 +320,20 @@ function observe(dataDir, runDir, afterEvent, interrupted) {
     resumed,
     resumedInterrupted: interrupted.some((id) => resumed.includes(id)),
     notified,
+    notifications,
+    limits,
     types: events.map((event) => event.type),
   };
+}
+/** One line per delivery of the Notifier (`channel/plugin: sent|reason`), for the detail of a check. */
+function describeNotifications(seen) {
+  if (seen.notifications.length === 0) return 'none';
+  return seen.notifications
+    .map(
+      (n) =>
+        `${n.channel}${n.plugin ? `/${n.plugin}` : ''}: ${n.type === 'notification.sent' ? 'sent' : `${n.reason}${n.detail ? ` (${n.detail})` : ''}`}`,
+    )
+    .join('; ');
 }
 const complete = (seen) =>
   seen.unlocked.some((mechanism) => CREDENTIAL_MECHANISMS.includes(mechanism)) &&
@@ -605,21 +633,28 @@ async function run() {
     check(
       'the notification reached the fake plugin',
       seen.notified >= 1,
-      `${seen.notified} line(s) in notify.jsonl`,
+      `${seen.notified} line(s) in notify.jsonl; deliveries: ${describeNotifications(seen)}; limits reached: ${seen.limits.length}`,
     );
-    if (!checks.every((entry) => entry.ok)) diagnostics(state);
+    if (!checks.every((entry) => entry.ok)) diagnostics(state, seen);
 
     // 8. The uninstall.
     await manager.uninstall(context());
     const after = await manager.status();
-    check('the uninstall left no service', after.installed === false, JSON.stringify(after));
+    // P6c: the file is looked for in the scope of the install (the unit of the system under
+    // `/etc/systemd/system`, not the one of the user), besides the status the manager gives.
+    const leftover = installedFileOf(state, installed.location);
+    check(
+      'the uninstall left no service',
+      after.installed === false && (leftover === undefined || !existsSync(leftover)),
+      `status: ${JSON.stringify(after)}; file of the install (${state.scope}): ${leftover ?? 'n/a'}`,
+    );
   } catch (error) {
     check(
       'the acceptance ran to the end',
       false,
       error instanceof Error ? error.message : String(error),
     );
-    diagnostics(state);
+    diagnostics(state, seen);
   } finally {
     await cleanup();
     report({ state, started, seen, interrupted });
@@ -627,9 +662,20 @@ async function run() {
   process.exit(checks.every((entry) => entry.ok) ? 0 : 1);
 }
 
-function diagnostics(state) {
+/** Where the install wrote the definition of the service, in the scope of the install (undefined: not a file). */
+function installedFileOf(state, location) {
+  if (platform === 'linux' && state.scope === 'system')
+    return `/etc/systemd/system/${state.id}.service`;
+  return typeof location === 'string' && isAbsolute(location) ? location : undefined;
+}
+
+function diagnostics(state, seen) {
   if (state.dataDir === undefined) return;
   log('--- diagnostics ---');
+  if (seen !== undefined) {
+    log(`notifications: ${JSON.stringify(seen.notifications)}`);
+    log(`limits.exceeded: ${JSON.stringify(seen.limits)}`);
+  }
   const logFile = join(state.dataDir, 'logs', 'daemon.log');
   if (existsSync(logFile)) {
     log(`tail of ${logFile}:`);

@@ -163,6 +163,22 @@ function providerMode() {
   }
 }
 
+/**
+ * The launcher of the platform. On Windows `defaultLauncher()` is `undefined` when `ot-job-launcher.exe`
+ * is not where the daemon looks (`cargo build --release` in `native/job-launcher`, or
+ * `processes.windows_launcher_path`); say so, instead of the `TypeError` of a proxy over nothing.
+ */
+function launcherOrStop() {
+  const launcher = defaultLauncher();
+  if (launcher === undefined) {
+    console.error(
+      'chaos-daemon: no process launcher on this platform (Windows: build native/job-launcher with `cargo build --release --locked` first)',
+    );
+    process.exit(2);
+  }
+  return launcher;
+}
+
 /** The launcher of the platform, with the provider switch in front of `launch`. Everything else is the real one. */
 function withProviderSwitch(launcher) {
   return new Proxy(launcher, {
@@ -188,7 +204,7 @@ const daemon = await startDaemon({
     // The clock is the real one (the roteiro waits real seconds); the vault is memory only (unless
     // `--real-vault`), so the keyring of the machine is never touched.
     ...(realVault ? {} : { vault: new testing.InMemorySecretVault() }),
-    launcher: withProviderSwitch(defaultLauncher()),
+    launcher: withProviderSwitch(launcherOrStop()),
     codeHost,
   },
   clients: (parts) => [
