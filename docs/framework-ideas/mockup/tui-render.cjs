@@ -498,7 +498,7 @@ function tabWorkflowsEditor(x, y, w) {
     const bad = k === 'err';
     seg(x, y++, [[rpad(i + 1, 3) + ' ', bad ? 'err' : 'dim'], [pad(t, w - 4), bad ? 'err' : k]]);
   });
-  put(x + 4 + 18, y - 1, ' ', 'cur');
+  put(x + 4 + 18, y - 1, ' ', 'cortina');
   y++;
   put(x, y++, '─'.repeat(w), 'b');
   seg(x, y++, [['✗ 1 erro', 'err'], ['  conferido aqui com as regras do validador', 'dim']]);
@@ -920,25 +920,68 @@ function drawCotas() {
   footV([['enter', 'envia'], ['^J', 'painel'], ['^P', 'paleta'], ['^O', 'fila de atenção']]);
 }
 
-/* ---------------- Sobre o OTheater (N404): overlay largo, overlay compacto e splash ---------------- */
-// O letreiro é de blocos (█) e as máscaras são de ASCII puro: só caracteres que qualquer terminal mostra bem.
-const LET = {
-  O: [' ███ ', '█   █', '█   █', '█   █', ' ███ '],
-  T: ['█████', '  █  ', '  █  ', '  █  ', '  █  '],
-  H: ['█   █', '█   █', '█████', '█   █', '█   █'],
-  E: ['█████', '█    ', '████ ', '█    ', '█████'],
-  A: [' ███ ', '█   █', '█████', '█   █', '█   █'],
-  R: ['████ ', '█   █', '████ ', '█  █ ', '█   █'],
+/* ---------------- Sobre o OTheater (N404): a cortina de palco no overlay largo, no compacto e no splash ---------------- */
+// Arte escolhida pelo dono em 2026-12-01 (opção D): cortina vermelha, letreiro OTHEATER com gradiente e o piso do palco.
+// Desenho próprio, sem fonte do figlet. Meios-blocos (▀ ▄ █): cada célula junta dois "pixels" na vertical.
+function halfBlocks(rows) {
+  const out = [];
+  for (let y = 0; y < rows.length; y += 2) {
+    const a = rows[y], b = rows[y + 1] || '';
+    let line = '';
+    for (let x = 0; x < a.length; x++) { const t = a[x] === '#', u = b[x] === '#'; line += t && u ? '█' : t ? '▀' : u ? '▄' : ' '; }
+    out.push(line);
+  }
+  return out;
+}
+// letreiro grosso (8 pixels de altura, 4 linhas) e fino (6 pixels, 3 linhas)
+const FONT_GROSSA = {
+  O: ['.####.', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##', '.####.'],
+  T: ['######', '######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..'],
+  H: ['##..##', '##..##', '##..##', '######', '######', '##..##', '##..##', '##..##'],
+  E: ['######', '##....', '##....', '#####.', '##....', '##....', '##....', '######'],
+  A: ['.####.', '##..##', '##..##', '######', '##..##', '##..##', '##..##', '##..##'],
+  R: ['#####.', '##..##', '##..##', '#####.', '####..', '##.##.', '##..##', '##..##'],
 };
-const MASK_C = ["  .-'''''-.  ", ' /         \\ ', '/  (o) (o)  \\', '|     ^     |', '| \\_______/ |', ' \\         / ', "  '-.....-'  "];
-const MASK_T = ["  .-'''''-.  ", ' / /     \\ \\ ', '/  (o) (o)  \\', '|     ^     |', '|  /-----\\  |', ' \\         / ', "  '-.....-'  "];
-function maskC(x, y) { MASK_C.forEach((r, j) => put(x, y + j, r, 'warn')); }
-function maskT(x, y) { MASK_T.forEach((r, j) => put(x, y + j, r, 'sys')); }
-// 8 letras de 5 colunas e 1 de intervalo: 47 colunas por 5 linhas
-function letreiro(x, y) { 'OTHEATER'.split('').forEach((c, i) => LET[c].forEach((r, j) => put(x + i * 6, y + j, r, 'acc'))); }
-// arte larga: 13 + 2 + 47 + 2 + 13 = 77 colunas por 7 linhas
-function arteLarga(x, y) { maskC(x, y); letreiro(x + 15, y + 1); maskT(x + 64, y); }
+const FONT_FINA = {
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  H: ['#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  E: ['#####', '#....', '####.', '#....', '#....', '#####'],
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#'],
+  R: ['####.', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+};
+function letreiroDe(font, gap) {
+  const rows = [];
+  for (let y = 0; y < font.O.length; y++) rows.push('OTHEATER'.split('').map((c) => font[c][y]).join('.'.repeat(gap)));
+  return halfBlocks(rows);
+}
+const LET_GROSSO = letreiroDe(FONT_GROSSA, 2); // 62 colunas por 4 linhas
+const LET_FINO = letreiroDe(FONT_FINA, 1); // 47 colunas por 3 linhas
+// gradiente do dourado (comédia) ao lilás (tragédia), em 8 classes pela coluna; em 16 cores vira uma cor só (tui.about.color)
+function gradiente(x, y, linha) {
+  for (let i = 0; i < linha.length; i++) if (linha[i] !== ' ') put(x + i, y, linha[i], 'g' + Math.min(7, Math.floor((i / linha.length) * 8)));
+}
 function centro(x, w, y, t, k) { put(x + Math.floor((w - t.length) / 2), y, t, k); }
+const espelho = (t) => t.split('').reverse().map((c) => (c === '▌' ? '▐' : c)).join('');
+// a cortina: bambinela em cima, panos presos dos lados, letreiro no meio e o piso do palco embaixo
+function cortina(x, y, w, panos, letreiro, linhas) {
+  put(x, y, '█'.repeat(w), 'cortina');
+  put(x, y + 1, '▀█▀▀▀'.repeat(Math.ceil(w / 5)).slice(0, w), 'cortina');
+  panos.forEach((p, j) => { put(x, y + 2 + j, p, 'cortina'); put(x + w - p.length, y + 2 + j, espelho(p), 'cortina'); });
+  letreiro.forEach((l, j) => gradiente(x + Math.floor((w - l.length) / 2), y + 3 + j, l));
+  let ly = y + 3 + letreiro.length + 1;
+  for (const [t, k] of linhas) centro(x, w, ly++, t, k);
+  put(x, y + 2 + panos.length, '▀'.repeat(w), 'piso');
+}
+// arte larga: 80 colunas por 12 linhas (com 80 colunas ou mais)
+const PANOS_LARGOS = ['██▓█▓██', '██▓█▓█▌', '█▓█▓██ ', '██▓█▌  ', '█▓█▌   ', '▓█▌    ', '█▓▌    ', '██▓▌   ', '███▓▌  '];
+function arteLarga(x, y) {
+  cortina(x, y, 80, PANOS_LARGOS, LET_GROSSO, [['Orchestration Theater', 'bold'], ['orquestração multi-agente e multi-conta', 'dim']]);
+}
+// arte compacta: 56 colunas por 8 linhas (abaixo de 80 colunas), com o letreiro fino
+const PANOS_COMPACTOS = ['█▓█▌', '█▓▌ ', '▓▌  ', '█▌  ', '█▓▌ '];
+function arteCompacta(x, y) { cortina(x, y, 56, PANOS_COMPACTOS, LET_FINO, [['Orchestration Theater', 'bold']]); }
+
 
 const URL_REPO = 'https://github.com/asantos43/orchestration-theater';
 const URL_DOCS = URL_REPO + '/tree/main/docs';
@@ -979,10 +1022,8 @@ function drawSobreLargo() {
   box(ox, oy, ow, oh, '', true);
   put(ox + 2, oy + 1, 'Sobre o OTheater', 'acc');
   put(ox + ow - 42, oy + 1, 'tui.about.art: auto (80 colunas ou mais)', 'dim');
-  arteLarga(ox + 7, oy + 3);
-  centro(ox, ow, oy + 11, 'Orchestration Theater', 'bold');
-  centro(ox, ow, oy + 12, 'orquestração multi-agente e multi-conta', 'dim');
-  const y = sobreCorpo(ox + 4, oy + 14, ow - 8, 14);
+  arteLarga(ox + 6, oy + 3);
+  const y = sobreCorpo(ox + 4, oy + 16, ow - 8, 14);
   put(ox + 4, y + 1, pad('Abre por: ^P › "Sobre o OTheater" · a na Ajuda (?) · splash na partida', ow - 8), 'dim');
   seg(ox + 2, oy + oh - 2, SOBRE_FOOT);
 }
@@ -997,9 +1038,8 @@ function drawSobreCompacto() {
   box(ox, oy, ow, oh, '', true);
   put(ox + 2, oy + 1, 'Sobre o OTheater', 'acc');
   put(ox + ow - 22, oy + 1, 'tui.about.art: auto', 'dim');
-  // arte compacta (< 80 colunas): só as máscaras e o nome
-  maskC(ox + 3, oy + 3); maskT(ox + ow - 16, oy + 3);
-  centro(ox + 16, ow - 32, oy + 6, 'O T H E A T E R', 'bold');
+  // arte compacta (< 80 colunas): a mesma cortina, mais estreita, com o letreiro fino
+  arteCompacta(ox + 2, oy + 3);
   const y = sobreCorpo(ox + 3, oy + 12, ow - 6, 11);
   put(ox + 3, y + 1, pad('^P › "Sobre o OTheater" · a na Ajuda', ow - 6), 'dim');
   seg(ox + 2, oy + oh - 2, [['esc', 'key'], [' fecha ', 'hint'], ['r', 'key'], [' repo ', 'hint'], ['d', 'key'], [' docs ', 'hint'], ['c', 'key'], [' créditos', 'hint']]);
@@ -1008,13 +1048,14 @@ function drawSobreCompacto() {
   box(rx, 1, rw, 40, 'Variante [proposta] · como a arte e o splash se escolhem', false);
   let ry = 3;
   const line = (t, k) => { put(rx + 2, ry++, pad(t, rw - 4), k || ''); };
-  line('tui.about.art', 'acc'); line('  auto      (padrão) letreiro com 80+ colunas, senão compacta', ''); line('  full      sempre o letreiro com as máscaras', ''); line('  compact   sempre só as máscaras e o nome', ''); ry++;
+  line('tui.about.art', 'acc'); line('  auto      (padrão) cortina larga com 80+ colunas, senão a compacta', ''); line('  full      sempre a cortina larga (80 colunas)', ''); line('  compact   sempre a cortina compacta (56 colunas)', ''); ry++;
+  line('tui.about.color', 'acc'); line('  auto      (padrão) gradiente em truecolor; senão 16 cores; NO_COLOR, sem', ''); line('  truecolor · ansi16 (cores do tema, sem gradiente) · mono', ''); ry++;
   line('tui.about.splash', 'acc'); line('  first_run (padrão) só na primeira partida do perfil', ''); line('  always    a cada partida da TUI', ''); line('  off       nunca', ''); ry++;
   line('tui.about.splash_seconds', 'acc'); line('  3 (padrão) · o splash some sozinho ou com qualquer tecla', ''); ry++;
   line('Três aberturas', 'acc'); line('  1  item "Sobre o OTheater" na paleta (^P)', ''); line('  2  link "Sobre" (tecla a) no rodapé da Ajuda (?)', ''); line('  3  splash na partida, conforme tui.about.splash', ''); ry++;
   line('Notas', 'acc');
-  line('  O letreiro de blocos precisa de 47 colunas; a arte larga, de 77.', 'dim');
-  line('  Só ASCII e o bloco cheio (█): cabe em qualquer fonte.', 'dim');
+  line('  Cortina escolhida pelo dono (opção D, 2026-12-01); desenho próprio.', 'dim');
+  line('  Meios-blocos ▀ ▄ █ e sombras ▓ ▌ ▐: Unicode básico, sem Nerd Font.', 'dim');
   line('  Versão 0.0.0 e licença MPL-2.0: package.json e LICENSE [V];', 'dim');
   line('  commit, build e daemon: valores ilustrativos [N].', 'dim');
   line('  Licença de cada dependência: lida do pacote no build [proposta].', 'dim');
@@ -1023,16 +1064,13 @@ function drawSobreCompacto() {
 
 function drawSplash() {
   reset();
-  const x0 = 31;
-  arteLarga(x0, 11);
-  centro(0, W, 20, 'Orchestration Theater', 'bold');
-  centro(0, W, 21, 'orquestração multi-agente e multi-conta', 'dim');
+  arteLarga(Math.floor((W - 80) / 2), 8);
   const lin = [['OTheater 0.0.0', ''], [' · daemon 0.0.0 ', 'dim'], ['● conectado', 'ok']];
   const len = lin.reduce((a, [s]) => a + s.length, 0);
-  seg(Math.floor((W - len) / 2), 24, lin);
+  seg(Math.floor((W - len) / 2), 22, lin);
   const bw = 30, bx = Math.floor((W - bw) / 2);
-  bar(bx, 27, bw, 66, 'acc');
-  centro(0, W, 28, 'some em 1 s · qualquer tecla continua', 'dim');
+  bar(bx, 25, bw, 66, 'acc');
+  centro(0, W, 26, 'some em 1 s · qualquer tecla continua', 'dim');
   put(2, H - 2, 'splash da primeira partida · tui.about.splash: first_run · tui.about.splash_seconds: 3', 'dim');
   put(2, H - 1, 'o splash cobre a tela inteira enquanto o daemon conecta; não é um overlay', 'dim');
 }
@@ -1121,9 +1159,9 @@ const SCREENS = {
   permsbs: { label: 'Permissão (lado a lado)', desc: 'Variante [proposta]: o mesmo cartão com o diff lado a lado (tecla v), só quando a largura permite', src: 'Ideias da seção "AI Agents" do awesome-tuis, só o padrão de interface, sem copiar código, textos nem imagens; qual projeto inspirou cada padrão é [N] (sem acesso à rede para conferir). Padrão 3c da N403. Com menos de 120 colunas a tecla v não troca e fica o unificado [proposta].', draw() { drawPerm(true); } },
   cotas: { label: 'Cotas por conta', desc: 'Variante [proposta]: tabela de contas com % restante e reinício por janela (5h e 7d), cor por faixa, conta em uso, previsão "acaba às" e o porquê da escolha ou do pulo', src: 'Ideias da seção "AI Agents" do awesome-tuis, só o padrão de interface, sem copiar código, textos nem imagens; qual projeto inspirou cada padrão é [N] (sem acesso à rede para conferir). Padrões 4a, 4b e 4c da N403. As faixas (abaixo de 80%, 80% a 95%, acima de 95%) e a previsão pelo ritmo de consumo são [proposta]; a linha do compositor está no pé do chat.', draw: drawCotas },
   // Sobre o OTheater (N404)
-  sobre: { label: 'Sobre (largo)', desc: 'Overlay "Sobre o OTheater" no padrão da Ajuda, com o letreiro e as máscaras; versão, commit, build, daemon, licença, créditos e links', src: 'N404 e packages/tui/src/layout/overlays.tsx (HelpOverlay) [V]. Versão 0.0.0 e licença MPL-2.0 do package.json e do LICENSE [V]; commit, build e daemon ilustrativos. As chaves tui.about.art, tui.about.splash e tui.about.splash_seconds e as teclas r, d, c são [proposta].', draw: drawSobreLargo },
-  sobrec: { label: 'Sobre (compacto)', desc: 'O mesmo overlay num terminal de 64 colunas (menos de 80): só as máscaras e o nome; as chaves e as três aberturas ao lado', src: 'N404. A arte compacta aparece abaixo de 80 colunas com tui.about.art: auto [proposta].', draw: drawSobreCompacto },
-  splash: { label: 'Splash', desc: 'Splash na partida: a arte inteira por alguns segundos, some sozinho ou com qualquer tecla', src: 'N404. tui.about.splash (off, first_run, always; padrão first_run) e tui.about.splash_seconds (3) são [proposta].', draw: drawSplash },
+  sobre: { label: 'Sobre (largo)', desc: 'Overlay "Sobre o OTheater" no padrão da Ajuda, com a cortina de palco e o letreiro em gradiente; versão, commit, build, daemon, licença, créditos e links', src: 'N404 e packages/tui/src/layout/overlays.tsx (HelpOverlay) [V]. Versão 0.0.0 e licença MPL-2.0 do package.json e do LICENSE [V]; commit, build e daemon ilustrativos. A arte (cortina, opção D) e o padrão auto de tui.about.color foram escolhidos pelo dono em 2026-12-01 [V]. As chaves tui.about.art, tui.about.color, tui.about.splash e tui.about.splash_seconds e as teclas r, d, c são [proposta].', draw: drawSobreLargo },
+  sobrec: { label: 'Sobre (compacto)', desc: 'O mesmo overlay num terminal de 64 colunas (menos de 80): a cortina compacta, com o letreiro fino; as chaves e as três aberturas ao lado', src: 'N404. A cortina compacta (56 colunas) aparece abaixo de 80 colunas com tui.about.art: auto [proposta].', draw: drawSobreCompacto },
+  splash: { label: 'Splash', desc: 'Splash na partida: a mesma cortina do Sobre (escolha do dono), por alguns segundos; some sozinho ou com qualquer tecla', src: 'N404. tui.about.splash (off, first_run, always; padrão first_run) e tui.about.splash_seconds (3) são [proposta].', draw: drawSplash },
   atalhos2: { label: 'Atalhos + Sobre', desc: 'A Ajuda com o link "Sobre" (tecla a) no rodapé, que abre o overlay', src: 'N404 e locales/pt-BR/tui.json [V]. O link e a tecla a são [proposta].', draw() { drawHelp(true); } },
 };
 
@@ -1189,6 +1227,7 @@ html.js .screen .desc{display:block}
 pre.term{margin:0;background:#11141a;color:#c9ced6;font:13px/normal Menlo,Monaco,"Courier New",monospace;padding:10px 12px;min-width:max-content;border-radius:0 0 10px 10px}
 .b{color:#3a4150}.b-on{color:#7d8cff}.ti{color:#e6e8ec;font-weight:700}.ti-on{color:#aab4ff;font-weight:700}
 .dim{color:#6b7380}.wk{opacity:.6}.acc{color:#8f9cff}.ok{color:#4fc98f}.warn{color:#e8a948}.err{color:#ef6b6b}.sys{color:#b4a6ff}
+.cortina{color:#c23b47}.piso{color:#7a5634}.g0{color:#e8a948}.g1{color:#e3a36a}.g2{color:#d99d8a}.g3{color:#cd9aa8}.g4{color:#c19bc4}.g5{color:#b79fdc}.g6{color:#aca3f0}.g7{color:#a3a8ff}
 .you{color:#7cc4ff;font-weight:700}.bold{color:#e6e8ec;font-weight:700}
 .hdr{background:#3a46a8;color:#fff}.hdr-k{background:#3a46a8;color:#ffd479;font-weight:700}
 .sel{background:#232a44;color:#fff}.sel-acc{background:#232a44;color:#8f9cff}
