@@ -1,20 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
 import {
-  WORKFLOW_LIBRARY_CHANGES,
-  type ApiWorkflowIssue,
-  type ApiWorkflowVersion,
-  type WorkflowLibraryChange,
-} from '@otheater/protocol';
-import {
-  compareVersions,
-  PUBLIC_WRITES,
-  stringifyWorkflowYaml,
-  validateWorkflowYaml,
-  type PublicWrite,
-  type ValidateOptions,
-} from '@otheater/workflows';
-import {
+  ApiRequestError,
   deleteBackward,
   deleteForward,
   insert,
@@ -33,7 +19,21 @@ import {
   moveWordRight,
   yank,
   type EditorState,
-} from '../../input/editor.js';
+} from '@otheater/client';
+import {
+  WORKFLOW_LIBRARY_CHANGES,
+  type ApiWorkflowIssue,
+  type ApiWorkflowVersion,
+  type WorkflowLibraryChange,
+} from '@otheater/protocol';
+import {
+  compareVersions,
+  PUBLIC_WRITES,
+  stringifyWorkflowYaml,
+  validateWorkflowYaml,
+  type PublicWrite,
+  type ValidateOptions,
+} from '@otheater/workflows';
 
 /**
  * The pure part of the tab Workflows (P11 of Phase 11b): the library as rows, the text of a new

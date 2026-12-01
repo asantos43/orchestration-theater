@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { formatTokens } from '@otheater/client';
+import { formatTokens, fit } from '@otheater/client';
 import type { TelemetryStatus } from '@otheater/protocol';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
 import { Section, type SectionControl } from '../../layout/section.js';
-import { fit } from '../../layout/text.js';
 import { TOKEN, paint } from '../../layout/theme.js';
 import { formatClock } from '../use-now.js';
 import { shownOf, SourceNotice } from './source-notice.js';

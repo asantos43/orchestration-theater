@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { frameLine } from './frame.js';
-import { fillBar, finishedRows, noReadingKey, quotaRows, scenarioRows } from './scenario-rows.js';
+import {
+  fillBar,
+  finishedRows,
+  noReadingKey,
+  quotaRows,
+  scenarioRows,
+  cellWidth,
+} from '@otheater/client';
 import { sidebarItems, SIDEBAR_SECTIONS } from './sidebar.js';
 import { play, quota, scenario } from '../layout.test-support.js';
-import { cellWidth } from './text.js';
 
 describe('scenarioRows', () => {
   it('marks a decision over a running play, a running play over a finished one, and lists the active ones, latest first', () => {

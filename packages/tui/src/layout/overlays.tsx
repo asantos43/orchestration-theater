@@ -5,6 +5,7 @@ import {
   type UiCommandRow,
   type UiHelpGroup,
   type UiTranslate,
+  fit,
 } from '@otheater/client';
 import { Select, TextInput } from '@inkjs/ui';
 import { Box } from 'ink';
@@ -14,7 +15,6 @@ import { useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import { MouseModalScope } from '../mouse/index.js';
 import { ScrollList, type ListLine } from './scroll-list.js';
-import { fit } from './text.js';
 import { useUiTranslate } from './use-ui-translate.js';
 import { TOKEN } from './theme.js';
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores } from '@otheater/client';
+import type { ApiClient, DaemonStores, SecurityBannerMode } from '@otheater/client';
 import { API_ROUTES, type ApiSecurityStatus } from '@otheater/protocol';
 import { useEffect, useEffectEvent, useState } from 'react';
-import type { SecurityBannerMode } from '../settings.js';
 
 /**
  * The fixed row about the protection (N334, 2026-11-26; [proposta]). It says one of two things, and

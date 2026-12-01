@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-import { formatTokens, formatUsd } from '@otheater/client';
+import { formatTokens, formatUsd, fit, formatFraction, GAP, trendRows } from '@otheater/client';
 import type { AnalysisReport, AnalysisSummary } from '@otheater/protocol';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
 import { Section, type SectionControl } from '../../layout/section.js';
-import { fit } from '../../layout/text.js';
 import { TOKEN } from '../../layout/theme.js';
 import { formatClock } from '../use-now.js';
-import { formatFraction, GAP, trendRows } from './panels-model.js';
 import { shownOf, SourceNotice } from './source-notice.js';
 import type { SourceLoad } from './use-panels.js';
 

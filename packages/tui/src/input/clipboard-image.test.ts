@@ -11,7 +11,7 @@ import {
   type ClipboardIo,
   type RunResult,
 } from './clipboard-image.js';
-import { DEFAULT_INPUT_SETTINGS } from './settings.js';
+import { DEFAULT_INPUT_SETTINGS } from '@otheater/client';
 
 const settings = DEFAULT_INPUT_SETTINGS.image;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);

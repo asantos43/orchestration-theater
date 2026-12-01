@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { layoutTabBar, type TabLabel } from './tab-bar.js';
-import { cellWidth } from './text.js';
+import { cellWidth } from '@otheater/client';
 
 /**
  * What a click on the tab bar of the panel lands on (N34): a tab, the `✕` of a tab, the `+` that

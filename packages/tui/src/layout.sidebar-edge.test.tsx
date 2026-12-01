@@ -10,7 +10,7 @@ import {
   type FakeOnline,
 } from './layout.test-support.js';
 import { sgrReport } from './mouse/sgr.js';
-import type { SidebarEdgeMode } from './settings.js';
+import type { SidebarEdgeMode } from '@otheater/client';
 
 /**
  * The border between the side bar and the chat (N277): `ui.tuiLayout.sidebarEdge` says if it is a

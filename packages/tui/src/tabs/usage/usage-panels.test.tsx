@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import {
+  ApiRequestError,
+  DEFAULT_UI_SETTINGS,
+  type UiSettings,
+  type UsageSectionName,
+  formatDuration,
+} from '@otheater/client';
 import { API_ROUTES, LAYOUT_VERSION, type LayoutPreferences } from '@otheater/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanupApps, renderApp, waitFor, type RenderedApp } from '../../ink.test-support.js';
@@ -9,9 +15,6 @@ import {
   seedStores,
   type FakeOnline,
 } from '../../layout.test-support.js';
-import { DEFAULT_UI_SETTINGS, type UiSettings } from '../../settings.js';
-import { type UsageSectionName } from '../settings.js';
-import { formatDuration } from './panels-model.js';
 import {
   analysis,
   defaultWindow,

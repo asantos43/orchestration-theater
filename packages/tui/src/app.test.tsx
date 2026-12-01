@@ -8,7 +8,7 @@ import {
   waitFor,
   type RenderedApp,
 } from './ink.test-support.js';
-import { DEFAULT_UI_SETTINGS, parseUiSettings } from './settings.js';
+import { DEFAULT_UI_SETTINGS, parseUiSettings } from '@otheater/client';
 
 afterEach(cleanupApps);
 

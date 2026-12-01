@@ -3,6 +3,8 @@ import {
   DEFAULT_UI_REGISTRY,
   resolveKeymapFromConfig,
   type ResolvedKeymap,
+  type ProducerMessage,
+  DEFAULT_INPUT_SETTINGS,
 } from '@otheater/client';
 import type { i18n as I18nInstance } from 'i18next';
 import { useInput, useStdin } from 'ink';
@@ -12,10 +14,8 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { plain, waitFor } from '../ink.test-support.js';
 import { createTuiI18n, loadTuiCatalogs } from '../locale.js';
-import type { ProducerMessage } from './attachments.js';
 import { MemoryHistoryStore } from './history.js';
 import { KeyFeed, KeyFeedProvider } from './key-feed.js';
-import { DEFAULT_INPUT_SETTINGS } from './settings.js';
 import { TextBox } from './text-box.js';
 import type { BoxPorts } from './ports.js';
 

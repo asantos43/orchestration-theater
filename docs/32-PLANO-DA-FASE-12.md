@@ -75,7 +75,7 @@ Lido no código em 2026-12-01 [V]:
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
-| P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | a fazer |
+| P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | a fazer |
 | P7 | Chat | 2 | P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
@@ -210,6 +210,18 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 **Arquivos:** `packages/client/src/models/` (novo) e os imports da TUI.
 
 **O que faz:** move a lógica pura (os modelos de Agenda, Bundles, Setup, Plugins, Configurações, Trajetórias, Workflows e Consumo; o modelo e a sessão do chat; as diretivas; o estado da caixa de texto; a paleta; os wrappers de API) para o client, sem `node:` (`crypto.randomUUID` no lugar de `node:crypto`). A TUI passa a importar do client, e os testes dela continuam passando sem mudança de comportamento.
+
+**Feito no P5** (2026-12-01):
+- **O que mudou [V: `tsc -b` do client e da TUI, src e test, eslint e prettier nos arquivos tocados e `deps` sem violação nova].** 38 módulos e 26 testes foram para `packages/client/src/models/` (`git mv`, mesma árvore de pastas): `settings`, `input/{settings,attachments,editor,layout}`, `layout/{text,scenario-rows}`, `agenda`, `bundles`, `chat/{model,session,shell,new-project,suggest}`, `setup/*` (conta, API, esforço, executores, primeira execução, modelo, papel), `tabs/direct`, `tabs/directives`, `tabs/plugins`, `tabs/settings`, `tabs/trajectories/model`, `tabs/usage/panels-model` e `tabs/workflows/api`. O `models/index.ts` os reexporta e o `index.ts` do client reexporta o `models/index.ts`. A TUI importa de `@otheater/client` com o mesmo comportamento.
+- **`node:crypto`:** `tabs/direct/api`, `tabs/settings/api` e `tabs/plugins/api` passaram de `randomUUID` do `node:crypto` para `globalThis.crypto.randomUUID()`; nenhum módulo de `models/` importa `node:` **[V: busca em `models/`]**.
+- **Escolhas [proposta]:**
+  - o subcaminho `@otheater/client/models` entrou em `exports`, mas a TUI importa pela raiz `@otheater/client`, porque o alias do `vitest.config.ts` (que não se mexe aqui) só tem a raiz e `/node`;
+  - nomes que colidiam no `export *` ganharam prefixo da área (a TUI os importa com `as` para o nome antigo);
+  - o i18n: os modelos recebem o `UiTranslate` que o client já tem, não o `TFunction`; a TUI usa `uiTranslateOf(t)` (em `layout/use-ui-translate.ts`) nos pontos de chamada, sem mudar o catálogo;
+  - o `settings.ts` foi inteiro, e o `ChatQueueMode` do `chat/session.ts` vem dele;
+  - quatro testes ficaram na TUI porque usam os `test-support` dela: `chat/session`, `setup/first-run`, `setup/model` e `tabs/trajectories/model`.
+- **Ficou na TUI, com o motivo:** `input/state.ts`, `paste.ts` (`node:path`, `node:url`), `history.ts` (`node:fs`), `clipboard-image.ts`, `external-editor.ts`, `ports.ts`, `keys.ts` e `keys/*` (Ink e bytes do terminal), `layout/palette.ts` e `theme.ts` (cores do Ink), `chat/{card,lines,director-picker}.ts` e `setup/lines.ts` (desenho com o tema), e `tabs/workflows/model.ts` (depende de `@otheater/workflows`, vetado no client pela regra `client-only-protocol-and-zod`). O modelo da paleta de comandos já estava em `client/ui`.
+- **Não testado [N]:** o vitest não rodou aqui (só a CI); o `pnpm run deps` local acusa só `not-to-unresolvable` para `@otheater/sdk`, que não está compilado no worktree.
 
 ### P6. Medição do Tailscale
 

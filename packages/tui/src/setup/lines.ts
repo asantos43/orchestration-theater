@@ -9,9 +9,12 @@ import type {
 } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { TOKEN } from '../layout/theme.js';
-import { cellWidth, fit } from '../layout/text.js';
-import { rowPositions, rowRoles, type ExecutorRow } from './executor-list.js';
 import {
+  cellWidth,
+  fit,
+  rowPositions,
+  rowRoles,
+  type ExecutorRow,
   accountClients,
   columnOf,
   isTable,
@@ -20,7 +23,7 @@ import {
   stepNumber,
   type Draft,
   type ExecutorColumn,
-} from './model.js';
+} from '@otheater/client';
 
 /** One row of the setup screen, before it is cut to the width. */
 export interface SetupLine {

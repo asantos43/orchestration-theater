@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isSeaProcess, readSeaAsset } from '@otheater/client/node';
 import i18next, { type i18n as I18nInstance, type Resource } from 'i18next';
-import type { LocaleSetting } from './settings.js';
+import type { LocaleSetting } from '@otheater/client';
 
 /** The languages of the catalogs (`locales/<lang>/*.json`). */
 export const LOCALES = ['en', 'pt-BR'] as const;

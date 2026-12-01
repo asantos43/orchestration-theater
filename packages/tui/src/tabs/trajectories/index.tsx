@@ -8,10 +8,8 @@ import { Text } from '../../layout/themed-text.js';
 import { Section } from '../../layout/section.js';
 import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
-import { fit } from '../../layout/text.js';
-import { TOKEN, paint } from '../../layout/theme.js';
-import { useStoreValue } from '../../use-store-value.js';
 import {
+  fit,
   attemptSectionId,
   diffLines,
   diffOwners,
@@ -25,8 +23,10 @@ import {
   visibleSections,
   wantedDiffs,
   type EntryLine,
-  type Say,
-} from './model.js';
+  type TrajectorySay as Say,
+} from '@otheater/client';
+import { TOKEN, paint } from '../../layout/theme.js';
+import { useStoreValue } from '../../use-store-value.js';
 
 /**
  * The Trajectories tab (P14 of docs/18, architecture 5.11): the trajectory of the latest play of

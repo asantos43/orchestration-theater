@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { KittyKeyboardOptions } from 'ink';
-import type { KeyboardProtocol } from './settings.js';
+import type { KeyboardProtocol } from '@otheater/client';
 
 /**
  * `ui.keyboard.protocol` as the `kittyKeyboard` option of `render` of Ink 8 (checked in

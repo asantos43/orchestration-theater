@@ -10,14 +10,14 @@ import {
   type DaemonStores,
   type EventRow,
   type PipelineView,
+  type QuotaRow,
+  type OverviewSettings,
+  type QuotaShowMode,
 } from '@otheater/client';
 import type { ApiPlay } from '@otheater/protocol';
 import { useMemo } from 'react';
 import { useQuotaRows } from '../../layout/data.js';
-import type { QuotaRow } from '../../layout/scenario-rows.js';
 import { useStoreValue } from '../../use-store-value.js';
-import type { OverviewSettings } from '../settings.js';
-import type { QuotaShowMode } from '../../settings.js';
 
 /** Everything the Overview shows of one scenario, worked out from the stores of the client. */
 export interface OverviewData {

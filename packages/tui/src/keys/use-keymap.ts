@@ -10,11 +10,11 @@ import {
   type ResolvedKeymap,
   type UiContext,
   type UiRegistry,
+  type UiKeymapSettings,
 } from '@otheater/client';
 import { useStdin } from 'ink';
 import { EventEmitter } from 'node:events';
 import { useEffect, useEffectEvent, useMemo } from 'react';
-import type { UiKeymapSettings } from '../settings.js';
 import { parseTerminalKey } from './combo.js';
 
 /** The environment the keymap adapts to (macOS, tmux, the terminal of VS Code). */

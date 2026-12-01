@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { clip, wrapText } from '../layout/text.js';
+import {
+  clip,
+  wrapText,
+  type PendingAsk,
+  SHELL_KEEP_LABEL,
+  SHELL_SEND_LABEL,
+  type ShellAsk,
+} from '@otheater/client';
 import { TOKEN } from '../layout/theme.js';
-import type { PendingAsk } from './model.js';
-import { SHELL_KEEP_LABEL, SHELL_SEND_LABEL, type ShellAsk } from './shell.js';
 
 /**
  * The decision card (P12 of docs/18): a pending decision of the Producer (`ask` frame) as a list to

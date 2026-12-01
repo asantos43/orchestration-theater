@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import { ApiRequestError, type UiSettings, type AgendaApi } from '@otheater/client';
 import type { ApiEventEnvelope, ApiSchedule, ApiScheduleRun } from '@otheater/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupApps, renderApp, TEST_UI_SETTINGS, type RenderedApp } from '../ink.test-support.js';
 import { fakeOnline, seedStores, type FakeOnline } from '../layout.test-support.js';
-import type { UiSettings } from '../settings.js';
-import type { AgendaApi } from './api.js';
 import { createAgendaTab } from './agenda-tab.js';
 
 /**

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import { ApiRequestError, type UiSettings, type WorkflowsApi } from '@otheater/client';
 import type {
   ActivateWorkflowResult,
   ApiEventEnvelope,
@@ -15,8 +15,6 @@ import {
   type RenderedApp,
 } from '../../ink.test-support.js';
 import { fakeOnline, seedStores, type FakeOnline } from '../../layout.test-support.js';
-import type { UiSettings } from '../../settings.js';
-import type { WorkflowsApi } from './api.js';
 import { workflowIds } from './model.js';
 import { createWorkflowsTab } from './workflows-tab.js';
 

@@ -3,7 +3,7 @@ import { Box, type DOMElement } from 'ink';
 import { useRef, type ReactNode } from 'react';
 import { Text } from './themed-text.js';
 import { useMouseTarget } from '../mouse/index.js';
-import { fit, fitRight } from './text.js';
+import { fit, fitRight } from '@otheater/client';
 import { TOKEN, paint } from './theme.js';
 
 /**

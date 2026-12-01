@@ -3,7 +3,7 @@ import { API_VERSION } from '@otheater/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupApps, renderApp, TEST_UI_SETTINGS } from '../ink.test-support.js';
 import { fakeOnline, seedStores } from '../layout.test-support.js';
-import type { UiSettings } from '../settings.js';
+import type { UiSettings } from '@otheater/client';
 import { bannerOf } from './use-security-status.js';
 
 /**

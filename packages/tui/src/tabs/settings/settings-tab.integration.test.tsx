@@ -5,7 +5,7 @@ import { FakeClock, InMemorySecretVault, InMemoryStore } from '@otheater/core/te
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupApps, renderApp, type RenderedApp } from '../../ink.test-support.js';
 import { startTuiTestDaemon, type TuiTestDaemon } from '../../test-daemon.test-support.js';
-import { apiOf } from './api.js';
+import { settingsApiOf as apiOf } from '@otheater/client';
 import { errorText } from './settings-tab.js';
 
 /**

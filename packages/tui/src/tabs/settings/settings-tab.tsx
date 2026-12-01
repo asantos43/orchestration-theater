@@ -1,5 +1,54 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import {
+  ApiRequestError,
+  noReadingKey,
+  breakLine,
+  cellWidth,
+  clip,
+  fit,
+  wrapText,
+  accountFormKey,
+  addedNoticeText,
+  accountFormLines,
+  accountFormStart,
+  noticeTermsText,
+  unknownClientText,
+  type AccountForm,
+  choiceOf,
+  modelPickKey,
+  modelPickLines,
+  modelPickStart,
+  seedOfChoices,
+  type ModelChoice,
+  type ModelPick,
+  settingsApiOf as apiOf,
+  type SettingsApi,
+  fieldStep,
+  LIMIT_KEYS,
+  SETTINGS_SECTION_IDS as SECTION_IDS,
+  WHEN_EXHAUSTED_CHOICES,
+  addLoginModeOf,
+  alignColumns,
+  flatten,
+  formatSpan,
+  limitEdit,
+  limitUnsetEdit,
+  limitValueText,
+  moveRoleCursor,
+  moved,
+  nextChoice,
+  parseLimit,
+  quotaLine,
+  reorderEdit,
+  roleItems,
+  ruleEdit,
+  settingsFolded,
+  windowCell,
+  windowColumns,
+  type LimitKey,
+  type SettingsSection,
+} from '@otheater/client';
+import { uiTranslateOf } from '../../layout/use-ui-translate.js';
 import type {
   AddProfileBody,
   ApiConfig,
@@ -29,8 +78,6 @@ import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps } from '../../layout/tab-types.js';
 import { useRenderControl } from '../../render-control.js';
 import { Section } from '../../layout/section.js';
-import { noReadingKey } from '../../layout/scenario-rows.js';
-import { breakLine, cellWidth, clip, fit, wrapText } from '../../layout/text.js';
 import { paint, TOKEN } from '../../layout/theme.js';
 import { Text } from '../../layout/themed-text.js';
 import { isRemote } from '../../mouse/clipboard.js';
@@ -43,51 +90,6 @@ import {
   type OpenPorts,
 } from '../../open-url.js';
 import { useStoreValue } from '../../use-store-value.js';
-import {
-  accountFormKey,
-  addedNoticeText,
-  accountFormLines,
-  accountFormStart,
-  noticeTermsText,
-  unknownClientText,
-  type AccountForm,
-} from '../../setup/account-form.js';
-import {
-  choiceOf,
-  modelPickKey,
-  modelPickLines,
-  modelPickStart,
-  seedOfChoices,
-  type ModelChoice,
-  type ModelPick,
-} from '../../setup/model-pick.js';
-import { apiOf, type SettingsApi } from './api.js';
-import { fieldStep } from './field.js';
-import {
-  LIMIT_KEYS,
-  SECTION_IDS,
-  WHEN_EXHAUSTED_CHOICES,
-  addLoginModeOf,
-  alignColumns,
-  flatten,
-  formatSpan,
-  limitEdit,
-  limitUnsetEdit,
-  limitValueText,
-  moveRoleCursor,
-  moved,
-  nextChoice,
-  parseLimit,
-  quotaLine,
-  reorderEdit,
-  roleItems,
-  ruleEdit,
-  settingsFolded,
-  windowCell,
-  windowColumns,
-  type LimitKey,
-  type SettingsSection,
-} from './model.js';
 
 /**
  * The tab Settings (§5.13; P16 of Phase 7; N186 and N188): the accounts, the Executors, the roles
@@ -484,7 +486,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
           question: t('settings.prompt.confirmNotice', {
             provider: result.notice.provider,
             existing: result.notice.existing.join(', '),
-            terms: noticeTermsText(t, result.notice.termsUrl, false),
+            terms: noticeTermsText(uiTranslateOf(t), result.notice.termsUrl, false),
           }),
           then: () => {
             void addProfile({ ...body, acceptNotice: true });
@@ -494,7 +496,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
       }
       // N377: the notice of a second subscription only informs (`require` asked above): it goes
       // with the message and the add goes on.
-      const notice = addedNoticeText(t, result.notice);
+      const notice = addedNoticeText(uiTranslateOf(t), result.notice);
       say(
         notice === undefined
           ? t('settings.result.added', { profile: result.profile.id })
@@ -516,7 +518,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
         await afterLogin(result.profile.id);
       }
     } catch (error) {
-      const unknown = unknownClientText(error, t);
+      const unknown = unknownClientText(error, uiTranslateOf(t));
       if (unknown === undefined) failed(error);
       else say(unknown, 'error');
     }
@@ -1365,7 +1367,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
     head.push({ key: 'p.hint', kind: 'row', text: t('settings.prompt.hintEnter'), dim: true });
   } else if (mode.kind === 'form') {
     const login = addLoginModeOf(loaded?.config.config ?? {}) !== 'off';
-    for (const line of accountFormLines(mode.form, t, { login })) {
+    for (const line of accountFormLines(mode.form, uiTranslateOf(t), { login })) {
       head.push({
         key: line.key,
         kind: 'row',
@@ -1377,7 +1379,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
       });
     }
   } else if (mode.kind === 'models') {
-    for (const line of modelPickLines(mode.pick, t, 'settings.models.keys')) {
+    for (const line of modelPickLines(mode.pick, uiTranslateOf(t), 'settings.models.keys')) {
       head.push({
         key: line.key,
         kind: 'row',

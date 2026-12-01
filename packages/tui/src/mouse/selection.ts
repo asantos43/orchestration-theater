@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { cellWidth, sliceCells } from '../layout/text.js';
+import { cellWidth, sliceCells } from '@otheater/client';
 
 /**
  * The selection the interface makes by itself inside one area (N36): a drag from a cell to a cell,

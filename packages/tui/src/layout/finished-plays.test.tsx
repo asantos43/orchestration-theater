@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupApps, renderApp, TEST_UI_SETTINGS, type RenderedApp } from '../ink.test-support.js';
 import { fakeOnline, play, seedStores, type FakeOnline } from '../layout.test-support.js';
-import type { UiSettings } from '../settings.js';
+import type { UiSettings } from '@otheater/client';
 
 /**
  * The "Terminadas" section of the side bar (P11 of docs/19): a finished play shows in it even
