@@ -29,6 +29,7 @@ import {
   discoveredOfRun,
   listOf,
   presetRowRoles,
+  seedRowRoles,
   rowOfExecutor,
   rowRoles,
   seededRows,
@@ -1030,7 +1031,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
   };
 
   /** The keys of the list of efforts of a row of the table (N335): Enter chooses, Esc leaves it. */
-  const onEffortKey = (pick: EffortPick, combo: string | undefined): void => {
+  const onEffortKey = (run: SetupRunView, pick: EffortPick, combo: string | undefined): void => {
     const step = effortPickKey(pick, combo);
     if (step.done === undefined) {
       update({ mode: { kind: 'effort', pick: step.pick } });
@@ -1042,7 +1043,9 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     }
     update({
       mode: IDLE,
-      draft: withRowEffort(ref.current.draft, step.pick.row, effortOfPick(step.pick)),
+      draft: withRowEffort(ref.current.draft, step.pick.row, effortOfPick(step.pick), (row) =>
+        seedRowRoles(run, row),
+      ),
     });
   };
 
@@ -1244,7 +1247,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       return;
     }
     if (mode.kind === 'effort') {
-      onEffortKey(mode.pick, event.combo);
+      onEffortKey(run, mode.pick, event.combo);
       return;
     }
     if (mode.kind === 'form') {
@@ -1301,7 +1304,11 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       case 'effortNext': {
         const delta = action === 'setup.effortPrev' ? -1 : 1;
         // N335: in the table ←/→ walk the cells that can be edited; in the list they move the effort.
-        update({ draft: isTable(draft) ? columnMoved(draft, delta) : effortMoved(draft, delta) });
+        update({
+          draft: isTable(draft)
+            ? columnMoved(draft, delta)
+            : effortMoved(draft, delta, (row) => seedRowRoles(run, row)),
+        });
         return;
       }
       case 'type':
