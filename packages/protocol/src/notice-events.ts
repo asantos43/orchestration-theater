@@ -159,6 +159,10 @@ const detail = z.string().min(1).max(512).nullable();
  *   the Task Scheduler refused the task of the S4U logon for lack of rights. `subject` is the key
  *   that decided it, `detail` says what happens (the scheduler of the daemon fires the schedules
  *   while it is up; a sleeping computer is not woken). Told once per reason.
+ * - `web_dist_missing` (Phase 12, P4; docs/32, D4; [proposta]): `web.serve` is `daemon` but the folder
+ *   of the built web interface was not found (`web.dist_dir` unset and no `dist` beside the binary or
+ *   in the checkout, or the one named has no `index.html`), so `/` answers a plain "web not built"
+ *   page (`subject`: `web.dist_dir`; `detail`: where it looked). The API and the TUI are not affected.
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -216,6 +220,7 @@ export const DAEMON_NOTICE_KINDS = [
   'vault_credential_missing',
   'vault_credential_failed',
   'os_trigger_off',
+  'web_dist_missing',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 

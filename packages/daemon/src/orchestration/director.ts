@@ -295,6 +295,8 @@ export class DirectorSessions {
   readonly #opened = new Map<string, DirectorSession>();
   /** One manual switch at a time for each scenario (P14). */
   readonly #switching = new Map<string, Promise<unknown>>();
+  /** The errors of an opening that `#reopen` already told the chat (see `openInBackground`). */
+  readonly #told = new WeakSet<object>();
 
   constructor(options: DirectorSessionsOptions) {
     this.#options = options;
@@ -324,6 +326,41 @@ export class DirectorSessions {
     // [proposta] (N334) `#open` has just tried to open the session: not a second try in the same call.
     if (!created) await this.#wake(session);
     this.#arm(session);
+  }
+
+  /**
+   * [proposta] (issue #533) Opens the session like `ensure`, but the caller does not wait for it:
+   * the opening of a scenario answers when the scenario exists. It never rejects. A failure that
+   * `#reopen` already told the chat (the `director_failover` notice, `unavailable`) is only logged
+   * there; one that came before (the session could not even start to open) is told here the same way.
+   * The wait for an Executor is told by `scenario.director_waiting`, as in `ensure`.
+   */
+  openInBackground(scenarioId: string): void {
+    this.ensure(scenarioId).catch((error: unknown) => {
+      void this.#backgroundFailed(scenarioId, error);
+    });
+  }
+
+  async #backgroundFailed(scenarioId: string, error: unknown): Promise<void> {
+    if (typeof error === 'object' && error !== null && this.#told.has(error)) return;
+    this.#options.logger.error(
+      { err: error, scenarioId },
+      'the Director did not open in the background',
+    );
+    await this.#announce(
+      { scenarioId },
+      {
+        from: null,
+        cause: directorOpenCauseOf(error),
+        resetsAt: null,
+        detail: situationText(error),
+        requeued: null,
+        announcedWaiting: false,
+      },
+      'unavailable',
+      null,
+      error,
+    );
   }
 
   /** Whether the Director of the scenario has a session opened and is asleep. */
@@ -616,6 +653,7 @@ export class DirectorSessions {
       // A caller of `ensure` does not see the error (see `#wake`), so the log keeps it, and the
       // turn that comes after it hears it (N334).
       session.openFailure = { error, taken: false };
+      if (typeof error === 'object' && error !== null) this.#told.add(error);
       logger.error(
         { err: error, scenarioId: session.scenarioId },
         park.held
@@ -1673,7 +1711,7 @@ export class DirectorSessions {
 
   /** The `scenario.system_message` of the failover, in the log and in the chat. Never throws. */
   async #announce(
-    session: DirectorSession,
+    session: Pick<DirectorSession, 'scenarioId'>,
     failover: PendingFailover,
     outcome: ScenarioDirectorFailoverNotice['outcome'],
     to: string | null,

@@ -127,6 +127,7 @@ const PROTOCOL_CLOSE_CODES = new Set([1002, 1003, 1007, 1008, 1009]);
 const CLOSE = {
   stop: { code: 1001, reason: 'The daemon is stopping' },
   rotated: { code: 1008, reason: 'The API token was rotated' },
+  session: { code: 1008, reason: 'The web session ended' },
   overflow: { code: 1008, reason: 'Too many messages are waiting to be handled' },
   feed: { code: 1011, reason: 'The daemon could not read the events' },
 } as const;
@@ -148,12 +149,13 @@ export function registerChatRoutes(options: ChatRoutesOptions): ChatTickets {
   api.onTokenRotated(() => {
     tickets.clear();
   });
-  api.handlers.register('createChatTicket', async ({ body, tokenEpoch }) => {
+  api.handlers.register('createChatTicket', async ({ body, tokenEpoch, sessionSignal }) => {
     if ((await store.scenarios.get(body.scenarioId)) === undefined) {
       throw new NotFound(`There is no scenario "${body.scenarioId}"`);
     }
-    // The token that asked is checked again here, after the await: a rotation in between is a 401.
-    return tickets.issue(body.scenarioId, tokenEpoch);
+    // The token that asked is checked again here, after the await: a rotation in between is a 401. A
+    // call made with the web cookie hangs its ticket from that session, which is checked here too.
+    return tickets.issue(body.scenarioId, tokenEpoch, sessionSignal);
   });
   api.handlers.register(
     'openChatSocket',
@@ -171,14 +173,19 @@ export function registerChatRoutes(options: ChatRoutesOptions): ChatTickets {
       }
       // One try: the ticket is spent whatever happens next. `redeem` only says yes to a ticket that
       // was asked for with the token that is current, and the epoch read here is that token's.
-      if (!tickets.redeem(query.ticket, params.id)) return api.rejectTicket(request);
+      // A ticket asked for with the web cookie is good only while that session is open.
+      const taken = tickets.take(query.ticket, params.id);
+      if (taken === undefined) return api.rejectTicket(request);
       const epoch = api.tokenEpoch;
       if ((await store.scenarios.get(params.id)) === undefined) {
         throw new NotFound(`There is no scenario "${params.id}"`);
       }
-      // A rotation during the await above: the ticket vouched for a token that is gone.
-      if (api.tokenEpoch !== epoch) return api.rejectTicket(request);
-      return upgrade(new ChatSession(options, params.id, epoch).events());
+      // A rotation during the await above: the ticket vouched for a token that is gone. So is a web
+      // session that ended meanwhile.
+      if (api.tokenEpoch !== epoch || taken.session?.aborted === true) {
+        return api.rejectTicket(request);
+      }
+      return upgrade(new ChatSession(options, params.id, epoch, taken.session).events());
     },
     // A socket is opened with a ticket that a command already waited the gate for.
     { command: false },
@@ -194,6 +201,8 @@ class ChatSession {
   readonly #asksSent = new Set<string>();
   /** The epoch of the token this socket was opened under (`ApiServer.tokenEpoch`). */
   readonly #epoch: number;
+  /** The web session the socket hangs from (its ticket was asked for with the cookie): it closes with it. */
+  readonly #session: AbortSignal | undefined;
   #ws: WSContext<WebSocket> | undefined;
   #raw: WebSocket | undefined;
   #release: (() => void) | undefined;
@@ -212,7 +221,13 @@ class ChatSession {
   #startedByWindow = false;
   #closed = false;
   #reason:
-    'daemon_stop' | 'token_rotated' | 'no_pong' | 'feed_failed' | 'protocol_error' | undefined;
+    | 'daemon_stop'
+    | 'token_rotated'
+    | 'session_ended'
+    | 'no_pong'
+    | 'feed_failed'
+    | 'protocol_error'
+    | undefined;
   #ponged = true;
   /** The id of the last event of the feed this connection went through (the cursor of its messages). */
   #cursor = 0;
@@ -221,10 +236,18 @@ class ChatSession {
   #waitsSent: string | undefined;
   #busySent: boolean | undefined;
 
-  constructor(options: ChatRoutesOptions, scenarioId: string, epoch: number) {
+  #onSession: (() => void) | undefined;
+
+  constructor(
+    options: ChatRoutesOptions,
+    scenarioId: string,
+    epoch: number,
+    session?: AbortSignal,
+  ) {
     this.#options = options;
     this.#scenarioId = scenarioId;
     this.#epoch = epoch;
+    this.#session = session;
   }
 
   events(): ApiSocketEvents {
@@ -297,6 +320,24 @@ class ChatSession {
       this.#reason = 'token_rotated';
       this.#end(CLOSE.rotated);
     }
+    // A socket whose ticket the web cookie asked for ends with that session (logout, expiry,
+    // replacement). A rotation of the token also ends the web sessions, but the listener above closes
+    // the socket for that, with its own reason.
+    const session = this.#session;
+    if (session !== undefined) {
+      const ended = (): void => {
+        if (session.reason === 'rotated') return;
+        this.#reason = 'session_ended';
+        this.#end(CLOSE.session);
+      };
+      if (session.aborted) ended();
+      else {
+        session.addEventListener('abort', ended, { once: true });
+        this.#onSession = () => {
+          session.removeEventListener('abort', ended);
+        };
+      }
+    }
     const stop = (): void => {
       this.#reason = 'daemon_stop';
       this.#end(CLOSE.stop);
@@ -335,6 +376,7 @@ class ChatSession {
     this.#timers = [];
     this.#unsubscribe?.();
     this.#onStop?.();
+    this.#onSession?.();
     this.#release?.();
     const reason =
       this.#reason ?? (PROTOCOL_CLOSE_CODES.has(code) ? 'protocol_error' : 'client_closed');

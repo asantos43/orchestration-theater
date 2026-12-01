@@ -35,6 +35,7 @@ export interface HelpCommand {
 export const HELP_COMMANDS: readonly HelpCommand[] = [
   { name: 'init', group: 'start', options: ['no-tui'] },
   { name: 'tui', group: 'start' },
+  { name: 'web', group: 'start' },
   {
     name: 'chat',
     group: 'start',

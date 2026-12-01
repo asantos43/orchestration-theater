@@ -8,6 +8,7 @@
     { "path": "packages/client" },
     { "path": "packages/tui" },
     { "path": "packages/file-viewers" },
+    { "path": "packages/web" },
     { "path": "packages/fake-agent" },
     { "path": "packages/daemon" },
     { "path": "packages/adapters/clock-system" },

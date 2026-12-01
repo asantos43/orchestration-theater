@@ -722,8 +722,9 @@ export function probeSandbox(): Promise<SandboxAvailability> {
  * the missing layer: `refuse` (default) refuses the sessions that need it (the Director does not
  * open), `warn` and `allow` let them run with the protection reduced. A situation the log carries
  * is also an event (`daemon.notice` `protection_reduced`), for the hooks and the interfaces.
+ * N405: told again, with the new mode, when `security.unenforced` changes while the daemon runs.
  */
-function recordProtectionReduced(
+export function recordProtectionReduced(
   config: DaemonConfig,
   logger: Logger,
   situations: SituationSink | undefined,
@@ -1845,7 +1846,8 @@ function commonOptions(
     // `managedEnv` (the official client for the ACP adapter, P13) goes first: the user's own env wins.
     baseEnv: { ...managedEnv, ...buildClientEnv(section, env) },
     minLayers: minLayersOf(config.security),
-    unenforced: config.security.unenforced,
+    // N405: read at each session open, so a hot change of the key reaches the next session.
+    unenforced: () => config.security.unenforced,
     ...(parts.sandbox === undefined
       ? {}
       : { sandbox: parts.sandbox.capabilities, launchWrapper: parts.sandbox.launchWrapper }),

@@ -40,6 +40,13 @@ export interface ApiCall<Route extends AnyApiRoute> {
    */
   readonly tokenEpoch?: number;
   /**
+   * Only on a request let in with the web session cookie (Phase 12, P4): aborts when that session ends
+   * (logout, expiry, replacement, rotation of the token; `signal.reason` says which). What the handler
+   * opens that outlives the call (an event stream, a ticket for a socket) is tied to it, so it closes
+   * with the session. Absent on a request let in with the Bearer token.
+   */
+  readonly sessionSignal?: AbortSignal;
+  /**
    * Only on a route of kind `websocket` (P7): upgrades the connection and hands the socket to
    * `events`. It resolves to the `Response` the handler returns. Call it only after the route
    * accepted the request: a refusal is a plain `Response`, and the upgrade never happens.
