@@ -1217,13 +1217,19 @@ export function composeCredentialSource(
   if (overrides.credentialSource !== undefined) return overrides.credentialSource;
   if (settings === undefined) return undefined;
   const env = settings.env ?? process.env;
-  if (env.VITEST !== undefined && env.VITEST !== '' && env.OT_TEST_REAL_SYSTEMD_CREDS !== '1') {
+  if (
+    env.VITEST !== undefined &&
+    env.VITEST !== '' &&
+    env.OT_TEST_REAL_SYSTEMD_CREDS !== '1' &&
+    env.OT_TEST_REAL_SYSTEM_KEYCHAIN !== '1'
+  ) {
     return undefined;
   }
   return createServiceCredentialSource(settings.platform ?? process.platform, {
     dataDir: settings.dataDir,
     run: settings.run,
     linuxKey: sealKeyOf(settings.config),
+    macosAccess: settings.config.vault.keychain_access,
   });
 }
 
@@ -1240,7 +1246,7 @@ export interface ComposedVault {
 const KEYRING_VAULT_KEYS = ['service', 'linuxStore'] as const;
 const FILE_VAULT_KEYS = ['path', 'scrypt'] as const;
 /** The keys of the `vault` section that are the daemon's (P3), taken out before an adapter reads the rest. */
-const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key'];
+const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key', 'keychain_access'];
 
 function pickKeys(raw: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
@@ -1298,7 +1304,7 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  // `unlock` and `seal_key` are the daemon's keys (`vault.*`), not the adapter's: the adapters
+  // `unlock`, `seal_key` and `keychain_access` are the daemon's keys (`vault.*`), not the adapter's: the adapters
   // refuse unknown keys.
   const raw = Object.fromEntries(
     Object.entries(config.vault).filter(([key]) => !DAEMON_VAULT_KEYS.includes(key)),

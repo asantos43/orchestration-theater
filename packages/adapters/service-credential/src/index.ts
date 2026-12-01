@@ -6,6 +6,11 @@ import {
   type SystemdCredsKey,
   type SystemdCredsOptions,
 } from './linux.js';
+import {
+  SystemKeychainSource,
+  type SystemKeychainAccess,
+  type SystemKeychainOptions,
+} from './macos.js';
 import type { CredentialRunner } from './runner.js';
 
 export {
@@ -16,6 +21,15 @@ export {
   type SystemdCredsKey,
   type SystemdCredsOptions,
 } from './linux.js';
+export {
+  SECURITY_TOOL,
+  SYSTEM_KEYCHAIN_ACCOUNT,
+  SYSTEM_KEYCHAIN_PATH,
+  SystemKeychainSource,
+  systemKeychainServiceName,
+  type SystemKeychainAccess,
+  type SystemKeychainOptions,
+} from './macos.js';
 export { spawnRunner, type CredentialRunner, type RunOptions, type RunResult } from './runner.js';
 
 /** What a platform adapter needs to place and reach the sealed password. */
@@ -28,6 +42,8 @@ export interface ServiceCredentialSettings {
   readonly linuxKey?: SystemdCredsKey | undefined;
   /** Linux only: the folder the unit delivers its credentials in (default `$CREDENTIALS_DIRECTORY`). */
   readonly credentialsDirectory?: string | undefined;
+  /** macOS only: which programs may read the item without a prompt (default `security_tool`). */
+  readonly macosAccess?: SystemKeychainAccess | undefined;
 }
 
 /**
@@ -52,7 +68,15 @@ export function createServiceCredentialSource(
       };
       return new SystemdCredsSource(options);
     }
-    // P3b: case 'win32'. P3c: case 'darwin'.
+    case 'darwin': {
+      const options: SystemKeychainOptions = {
+        dataDir: settings.dataDir,
+        access: settings.macosAccess,
+        run: settings.run,
+      };
+      return new SystemKeychainSource(options);
+    }
+    // P3b: case 'win32'.
     default:
       return undefined;
   }

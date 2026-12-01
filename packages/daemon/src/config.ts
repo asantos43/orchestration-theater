@@ -372,6 +372,15 @@ export type VaultUnlockMode = (typeof VAULT_UNLOCK_MODES)[number];
  */
 export const VAULT_SEAL_KEY_MODES = ['auto', 'user', 'host'] as const;
 export type VaultSealKeyMode = (typeof VAULT_SEAL_KEY_MODES)[number];
+
+/**
+ * `vault.keychain_access` (Phase 10b, P3c; [proposta]): who may read the password that `ot vault
+ * seal` puts in the System Keychain of macOS without a prompt. `security_tool` (default) trusts
+ * only `/usr/bin/security`, the program the daemon runs to read it; `any` trusts any program. Only
+ * the macOS adapter reads it.
+ */
+export const VAULT_KEYCHAIN_ACCESS_MODES = ['security_tool', 'any'] as const;
+export type VaultKeychainAccessMode = (typeof VAULT_KEYCHAIN_ACCESS_MODES)[number];
 export const CLOCK_ADAPTER_IDS = ['system'] as const;
 export const PROMPT_ADAPTER_IDS = ['files'] as const;
 /**
@@ -2304,13 +2313,14 @@ export const DaemonConfigSchema = z
     /**
      * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
      * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
-     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a) is the daemon's too: see
-     * {@link VAULT_SEAL_KEY_MODES}. The composition takes both out before the adapter reads the rest.
+     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a) and `keychain_access` (P3c) are the daemon's too: see
+     * {@link VAULT_SEAL_KEY_MODES} and {@link VAULT_KEYCHAIN_ACCESS_MODES}. The composition takes both out before the adapter reads the rest.
      */
     vault: z
       .looseObject({
         unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential'),
         seal_key: z.enum(VAULT_SEAL_KEY_MODES).default('auto'),
+        keychain_access: z.enum(VAULT_KEYCHAIN_ACCESS_MODES).default('security_tool'),
       })
       .prefault({}),
     /**

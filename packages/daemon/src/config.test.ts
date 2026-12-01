@@ -32,6 +32,7 @@ import {
   SLASH_ACCESS_MODES,
   SLASH_COMMAND_MODES,
   SLASH_CONFIRM_MODES,
+  VAULT_KEYCHAIN_ACCESS_MODES,
   VAULT_SEAL_KEY_MODES,
   VAULT_UNLOCK_MODES,
   VERIFY_MODES,
@@ -2851,6 +2852,20 @@ describe('vault.seal_key (Phase 10b, P3a) [proposta]', () => {
   });
 });
 
+describe('vault.keychain_access (Phase 10b, P3c) [proposta]', () => {
+  it('is security_tool by default and reads each mode', () => {
+    expect(parseConfig('').vault.keychain_access).toBe('security_tool');
+    expect([...VAULT_KEYCHAIN_ACCESS_MODES]).toEqual(['security_tool', 'any']);
+    for (const mode of VAULT_KEYCHAIN_ACCESS_MODES) {
+      expect(parseConfig(`vault:\n  keychain_access: ${mode}\n`).vault.keychain_access).toBe(mode);
+    }
+  });
+
+  it('rejects a mode that does not exist', () => {
+    expect(() => parseConfig('vault:\n  keychain_access: user\n')).toThrow(InvalidInput);
+  });
+});
+
 describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
   it('is service_credential by default, with or without the vault section', () => {
     expect(parseConfig('').vault.unlock).toBe('service_credential');
@@ -2864,6 +2879,7 @@ describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
     expect(config.vault).toEqual({
       unlock: 'service_credential',
       seal_key: 'auto',
+      keychain_access: 'security_tool',
       path: 'secrets.enc',
     });
   });
