@@ -6,13 +6,15 @@ A Fase 11c terminou: os passos P0 a P18 do docs/28 estão na main, e o fechament
 
 Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde e por squash, sem o ok do dono em cada PR. O PR deste plano também.
 
+**Fase fechada em 2026-12-01.** Os passos P1 a P6c estão na main (#476 a #518). O aceite real (`dist-no-session.yml`, run 46647318181) passou nos três sistemas, e as propostas foram aceitas pelo dono (N382 e N383) [V].
+
 **Regra central da fase:** desligar e religar a máquina sem ninguém fazer login não muda o que o OTheater faz. O daemon sobe, destranca os segredos sem ninguém digitar nada, reconcilia, roda o que estava na janela e notifica.
 - Nunca se guarda segredo em texto claro (critério da §5.21, decidido em 2026-11-14, N21).
 - Rodar sem login muda o instalador, o serviço e o adaptador do cofre, não o núcleo do daemon (§5.21). O P1 confirmou isso em parte: na CI, o daemon e o `fake-agent` subiram sem login nos três sistemas, com o cofre trancado [V]. Falta a fonte da senha do cofre (P3).
 
-## Decisões do plano (2026-11-29 e 2026-11-30)
+## Decisões do plano (2026-11-29 a 2026-12-01)
 
-Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354, N355, N368 a N370 e N372 a N375) e na §12 da arquitetura (itens 17 e 40).
+Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354, N355, N368 a N370, N372 a N375, N382 e N383) e na §12 da arquitetura (itens 17 e 40).
 
 | D | N | Decisão |
 |---|---|---|
@@ -30,6 +32,8 @@ Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](1
 | D12 | N373 | **Perfis de assinatura sem login:** sem restrição. A chave `service.unattended_subscriptions` tem padrão `allow`, escolhido pelo dono; a recomendação era `require_ack`. Os modos `require_ack` e `api_only` ficam disponíveis. A §4 do [spike](../spikes/no-session/README.md) traz as fontes e as datas. |
 | D13 | N374 | **A credencial do serviço nasce na instalação:** o `ot service install` em modo `boot` pede uma vez a senha do `encrypted-file` (no terminal ou na página do MSI) e a sela. A senha continua sendo a do dono. A manutenção é feita pelo `ot vault seal`. |
 | D14 | N375 | **Divisão:** um núcleo e um passo por sistema. O serviço (P2, depois P2a a P2c) e o cofre (P3, depois P3a a P3c) andam em paralelo por sistema. |
+| D15 | N382 | **As escolhas [proposta] dos passos foram aceitas** (2026-12-01), em três lotes: as do P2 ao P3c, as do P4 e do P5 e as do P6a e do P6b. |
+| D16 | N383 | **O id do serviço não vira chave** (2026-12-01): o produto usa `otheater-daemon` (§5.1), e o id de teste fica só no driver do aceite. |
 
 ## Ponto de partida
 
@@ -64,7 +68,7 @@ Lido no código em 2026-11-29 [V]:
 | P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (#514) |
 | P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (#512) |
 | P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (#515) |
-| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos (P6a) e o roteiro opcional do reinício real | E | P1 a P5 | nada | feito (P6a #516, P6b neste PR) |
+| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos (P6a) e o roteiro opcional do reinício real | E | P1 a P5 | nada | feito (P6a #516, P6b #517, P6c #518; o aceite está em [phase10b-acceptance](reference/phase10b-acceptance.md)) |
 
 **Ondas.** A: P2 e P2d. B: P2a, P2b, P2c e P3, que partem da main depois do P2. C: P3a, P3b, P3c e P4. D: P5. E: P6. Cada passo parte da main, com arquivos próprios. Os passos de um sistema só não mexem nos arquivos dos outros: o serviço fica em `systemd.ts`, `windows-task.ts` e `launchd.ts`, e a credencial em um arquivo por sistema.
 

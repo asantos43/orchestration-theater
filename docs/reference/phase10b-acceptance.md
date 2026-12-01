@@ -2,7 +2,7 @@
 
 Levantamento do P6b (2026-12-01, horário de São Paulo; branch `fase10b/p6b-aceite`). Cruza o critério de aceite da Fase 10b ([docs/31](../31-PLANO-DA-FASE-10B.md), "Critério de aceite"; [arquitetura §10 e §5.21](../framework-ideas/arquitetura.md)) com o teste que cobre cada parte dele e os PRs que a entregaram. O critério é um só, e a tabela o abre nas partes que ele junta: a máquina religada, sem ninguém fazer login, abre o cofre sozinha, sobe o serviço, roda o que estava na janela, retoma as peças e notifica. Os PRs #476 a #516 estão na main (c866fa60).
 
-**Marcas.** **[V]** conferido aqui: `tsc`, eslint, prettier, `node --check`, `pnpm verify:docs` e a leitura dos arquivos de teste da main. **[N]** não confirmado: nenhum vitest rodou localmente (ordem do dono), e os workflows `Dist` rodam só na CI. O resultado dos testes é o da CI leve (Agent CI) e da CI completa de cada PR; o do `dist-no-session.yml` é o da coluna "run" abaixo, que fica em branco até o orquestrador disparar.
+**Marcas.** **[V]** conferido aqui: `tsc`, eslint, prettier, `node --check`, `pnpm verify:docs` e a leitura dos arquivos de teste da main. **[N]** não confirmado: nenhum vitest rodou localmente (ordem do dono), e os workflows `Dist` rodam só na CI. O resultado dos testes é o da CI leve (Agent CI) e da CI completa de cada PR; o do `dist-no-session.yml` é o da coluna "run" abaixo, preenchida pelo orquestrador depois dos disparos (2026-12-01).
 
 **O que cada camada prova.** Os testes de unidade usam o relógio e o agente falsos, o gerenciador de serviço falso e a credencial falsa: provam a lógica de cada parte. Os testes reais (`Dist service`, `Dist install.sh`, `Dist MSI`) usam o `systemd`, o Task Scheduler e o `launchd` do runner, com um id de teste, mas cada um prova uma peça. O `dist-no-session.yml` (P6b) as junta: o serviço do produto, com a credencial selada, sobe pelo caminho de boot de cada sistema, com as outras sessões encerradas, e a CI olha o que o daemon fez sozinho. Ele não reinicia a máquina: um runner não reinicia (ver "O que fica para o roteiro").
 
@@ -26,11 +26,11 @@ Os workflows que a fase deixa na main. O `dist-no-session.yml` só roda por `wor
 
 | Workflow | Arquivo | O que prova na 10b | run |
 |---|---|---|---|
-| Dist no-session | `.github/workflows/dist-no-session.yml` | a subida simulada nos três sistemas (critério 7): cofre, serviço, agenda, reconciliação e plugin, tudo sem ninguém na sessão | a preencher |
-| Dist service | `.github/workflows/dist-service.yml` | o serviço de logon e os jobs `linux-boot`, `windows-boot`, `macos-boot` e `os-trigger` com id de teste (critérios 2 e 3) | a preencher |
-| Dist install.sh | `.github/workflows/dist-install-sh.yml` | o `install.sh` em `logon` e em `boot` (critério 6) | a preencher |
-| Dist MSI | `.github/workflows/dist-msi.yml` | o `.msi` instalado de verdade no runner, com `SERVICE_MODE=logon` e `boot` (critério 6) | a preencher |
-| Chaos | `.github/workflows/chaos.yml` | o caso do P6a (#516) e o resto da suíte Chaos com o relógio real (critério 4) | a preencher |
+| Dist no-session | `.github/workflows/dist-no-session.yml` | a subida simulada nos três sistemas (critério 7): cofre, serviço, agenda, reconciliação e plugin, tudo sem ninguém na sessão | [46647318181](https://github.com/asantos43/orchestration-theater/actions/runs/46647318181): os 4 jobs verdes (Linux `user_linger`, Linux `system`, Windows, macOS), na branch do P6c; o 1º disparo, [46633880104](https://github.com/asantos43/orchestration-theater/actions/runs/46633880104), falhou na notificação e no launcher do Windows, o que o P6c corrigiu **[V]** |
+| Dist service | `.github/workflows/dist-service.yml` | o serviço de logon e os jobs `linux-boot`, `windows-boot`, `macos-boot` e `os-trigger` com id de teste (critérios 2 e 3) | [46624449376](https://github.com/asantos43/orchestration-theater/actions/runs/46624449376), verde na main depois do #515 **[V]** |
+| Dist install.sh | `.github/workflows/dist-install-sh.yml` | o `install.sh` em `logon` e em `boot` (critério 6) | [46624449423](https://github.com/asantos43/orchestration-theater/actions/runs/46624449423), verde na main **[V]** |
+| Dist MSI | `.github/workflows/dist-msi.yml` | o `.msi` instalado de verdade no runner, com `SERVICE_MODE=logon` e `boot` (critério 6) | [46624449371](https://github.com/asantos43/orchestration-theater/actions/runs/46624449371), verde na main **[V]** |
+| Chaos | `.github/workflows/chaos.yml` | o caso do P6a (#516) e o resto da suíte Chaos com o relógio real (critério 4) | [46628912173](https://github.com/asantos43/orchestration-theater/actions/runs/46628912173), verde na main depois do #516; [46627487284](https://github.com/asantos43/orchestration-theater/actions/runs/46627487284) no PR #516 **[V]** |
 
 ## O que fica para o roteiro
 
@@ -41,7 +41,7 @@ O que o `dist-no-session.yml` não prova, e por quê **[N]**:
 - **O DPAPI sob a S4U (R2) e o Keychain do sistema sob um LaunchDaemon (R6).** O P1 e o P3b e o P3c mediram cada um no runner, e o `dist-no-session.yml` repete a medição dentro do fluxo inteiro. Fora do runner (conta comum, sem administrador, outra versão do sistema) é **[N]**.
 - **A escolha `system` do Linux com a chave do `host`.** O job `linux-system` a exercita (a credencial `LoadCredentialEncrypted=` do `systemd`); uma máquina sem `systemd-creds`, ou sem a chave do host legível pelo `root`, é **[N]**.
 - **Os clientes reais** (Claude Code, Codex, OpenCode) **sem sessão.** O aceite usa o `fake-agent`. O P1 mediu os três no Linux do dono **[V]**; os termos de uso para o uso sem atendimento estão na §4 do [spike](../../spikes/no-session/README.md) (fontes de 2026-11-29: nenhuma diz "é permitido" ou "é proibido") **[S]**.
-- **O servidor MCP falso falando com o cliente do daemon.** `fake-notify-server.mjs` não usa o SDK; falou com o cliente `@modelcontextprotocol/client` 2.4.0 numa tentativa local deste passo **[V]** (initialize, `tools/list` e `tools/call`). Dentro do daemon no runner é **[N]**.
+- **O servidor MCP falso falando com o cliente do daemon.** `fake-notify-server.mjs` não usa o SDK; falou com o cliente `@modelcontextprotocol/client` 2.4.0 numa tentativa local deste passo **[V]** (initialize, `tools/list` e `tools/call`). Dentro do daemon no runner, chegou ao plugin nos três sistemas no run 46647318181 **[V]**.
 
 ## Escolhas deste passo
 
