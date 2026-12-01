@@ -10,7 +10,7 @@ import {
 } from '../ink.test-support.js';
 import { fakeOnline, seedStores } from '../layout.test-support.js';
 import { sgrReport } from '../mouse/sgr.js';
-import type { UiSettings } from '../settings.js';
+import type { UiSettings } from '@otheater/client';
 import type { FakeChatSocket } from './fake-socket.test-support.js';
 
 /**

@@ -13,7 +13,7 @@
   --err:#c23b3b; --err-soft:#fbe6e6; --info:#2a78b8; --info-soft:#e2eff9;
   --sys:#6b5bd4;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
-  --pop:0 8px 28px rgba(16,24,40,.16);
+  --pop:0 8px 28px rgba(16,24,40,.16); --scrim:rgba(16,24,40,.4);
   --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
   --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
   --side-w:268px; --chat-w:480px;
@@ -25,7 +25,7 @@
     --accent:#8190ff; --accent-soft:#232848;
     --ok:#3fbf86; --ok-soft:#12291f; --warn:#e0a03a; --warn-soft:#2c2212;
     --err:#ef6b6b; --err-soft:#2e1616; --info:#5aa8e6; --info-soft:#132433; --sys:#a596ff;
-    --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5);
+    --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5); --scrim:rgba(0,0,0,.6);
   }
 }
 :root[data-theme="dark"]{
@@ -34,7 +34,7 @@
   --accent:#8190ff; --accent-soft:#232848;
   --ok:#3fbf86; --ok-soft:#12291f; --warn:#e0a03a; --warn-soft:#2c2212;
   --err:#ef6b6b; --err-soft:#2e1616; --info:#5aa8e6; --info-soft:#132433; --sys:#a596ff;
-  --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5);
+  --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5); --scrim:rgba(0,0,0,.6);
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -305,6 +305,201 @@ select,input[type=number]{font:inherit;font-size:12.5px;color:var(--text);backgr
   .app:not(.work-off) .work{display:flex;position:fixed;inset:0 0 0 56px;z-index:20;background:var(--bg)}
   .app:not(.work-off) .chat{display:none}
 }
+
+/* ============ FASE 12 · TELAS ESTENDIDAS (docs/32, P1; N385) ============
+   Só tokens de :root. Reaproveita .card, .seg, .switch, .chip, .badge, .subnav, .att/.traj, .prof, .decision, .sys.
+   Classes novas, só onde nenhuma servia: .note .kbd .rowbar .in .kv .cmp .right .actions (avisos, teclas, barra de
+   ferramentas, campo, par chave/valor), .term-* (terminal), .br-* .pg-* .ind-row .thumb (navegador), .diff .dl .dcm
+   (diff), .tree .tr .viewer .code .imgv .pdf .editor (arquivos), .ovl .pal (paleta) e os estados .split e
+   .chat-right do layout. [proposta] */
+.menu-pop{max-height:70vh;overflow:auto}
+.nav .gl.mono{font-size:12px}
+.daemon[data-open]{cursor:pointer;border-radius:8px}
+.daemon[data-open]:hover{background:var(--panel-2)}
+.note{border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.note.warn{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.note.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.note.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+.note.info{border-color:var(--info);background:var(--info-soft);color:var(--info)}
+.note .sp{flex:1}
+.note code,.cmp code{font-family:var(--mono);font-size:11.5px}
+.kbd{font:11px var(--mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:var(--panel);color:var(--muted);white-space:nowrap}
+.keys{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.rowbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.rowbar .sp{flex:1}
+.rowbar .seg,.rowbar .subnav{margin:0}
+.in{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--line-2);border-radius:7px;padding:5px 9px;min-width:0}
+.in:focus{outline:0;border-color:var(--accent)}
+.in:disabled,.in[readonly]{color:var(--muted);background:var(--panel-2)}
+textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);line-height:1.5}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:6px}
+.kv > span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.cmp{font-size:12px;color:var(--muted);margin:0 0 10px}
+.right{text-align:right;white-space:nowrap}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions.end{justify-content:flex-end}
+.decision.perm .meta{font-size:11.5px;color:var(--muted);margin-top:8px}
+.decision.perm code{font-family:var(--mono);font-size:12px}
+.composer .tools .chip{font-size:11px;padding:0 8px}
+.pane > .cfg-head:first-child{margin-top:0}
+
+/* terminal */
+.term-screen{position:relative;font:12.5px/1.55 var(--mono);background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 14px;height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;cursor:text}
+.tp{color:var(--accent)} .tl-o{color:var(--ok)} .tl-e{color:var(--err)} .tl-w{color:var(--warn)} .tl-m,.tm{color:var(--muted)}
+.term-line{position:relative}
+.term-in{position:absolute;inset:0;width:100%;opacity:0;border:0;padding:0;background:transparent;color:inherit;font:inherit}
+.tcur{display:inline-block;width:.6em;height:1.1em;background:var(--text);vertical-align:text-bottom;opacity:.75}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:no-preference){.tcur{animation:blink 1.1s steps(1) infinite}}
+.seg.ro{pointer-events:none;margin-top:0}
+
+/* navegador */
+.br{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);margin-bottom:14px}
+.br-bar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.br-url{flex:1;font-family:var(--mono)}
+.br-view{position:relative;background:var(--bg);padding:14px;height:430px;overflow:hidden}
+.br-view.ind{cursor:crosshair}
+.br-cap{position:absolute;right:22px;bottom:20px;z-index:2}
+.pg{background:var(--panel);border:1px solid var(--line);border-radius:8px;height:100%;display:flex;flex-direction:column;overflow:hidden;color:var(--text)}
+.pg-nav{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.pg-nav b{margin-right:auto;color:var(--text)}
+.pg-body{flex:1;display:grid;place-items:start center;padding:16px;overflow:hidden}
+.pg-card{width:min(320px,100%);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:9px;box-shadow:var(--shadow)}
+.pg-card h5{margin:0;font-size:15px}
+.pg-card p{margin:0;font-size:12.5px;color:var(--muted)}
+.pg-fld{border:1px solid var(--line-2);border-radius:7px;padding:7px 10px;font-size:12.5px;color:var(--faint)}
+.pg-btn{border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;text-align:center;font-size:13px;background:var(--panel)}
+.pg-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.pg [data-sel]{position:relative}
+.br-view.ind [data-sel].hl{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 5px var(--accent-soft)}
+.br-view.ind [data-sel].hl::after{content:attr(data-sel);position:absolute;left:0;top:calc(100% + 6px);z-index:3;background:var(--accent);color:#fff;font:11px var(--mono);padding:1px 7px;border-radius:5px;white-space:nowrap}
+.ind-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.ind-row:last-child{border-bottom:0}
+.ind-row .in{width:100%;margin-top:4px}
+.thumb{width:56px;height:40px;border-radius:6px;border:1px solid var(--line-2);background:var(--panel-2);display:grid;place-items:center;overflow:hidden}
+.thumb i{display:block;width:62%;height:34%;border-radius:4px;background:var(--accent)}
+.thumb i.l{background:var(--line-2);height:20%}
+
+/* diff */
+.diff{border:1px solid var(--line);border-radius:10px;overflow:hidden;font:12px/1.5 var(--mono);background:var(--panel)}
+.diff .dh{padding:6px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);color:var(--muted)}
+.dl{display:grid;grid-template-columns:34px 34px minmax(0,1fr)}
+.diff.sbs .dl{grid-template-columns:36px minmax(0,1fr) 36px minmax(0,1fr)}
+.dl .n{color:var(--faint);text-align:right;user-select:none;background:var(--panel-2);padding:0 6px}
+.dl .t{position:relative;padding:0 8px;white-space:pre-wrap;word-break:break-all;min-height:18px}
+.dl .t.add{background:var(--ok-soft)} .dl .t.del{background:var(--err-soft)}
+.dl .cm{position:absolute;right:6px;top:0;opacity:0;border:1px solid var(--line-2);background:var(--panel);border-radius:5px;font:11px var(--sans);padding:0 6px;color:var(--accent)}
+.dl .t:hover .cm,.dl .cm:focus{opacity:1}
+@media (hover:none){.dl .cm{opacity:1}}
+.dcm{padding:8px 10px;background:var(--info-soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font:12.5px/1.45 var(--sans);color:var(--text)}
+.dcm .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.dcm .in{width:100%}
+
+/* arquivos */
+.tree{display:flex;flex-direction:column;gap:1px}
+.tr{display:flex;align-items:center;gap:6px;padding:4px 8px 4px calc(8px + var(--d,0) * 14px);border-radius:6px;font-size:12.5px;cursor:pointer;white-space:nowrap;border:0;background:none;text-align:left;width:100%}
+.tr:hover{background:var(--panel-2)} .tr.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tr .gl{width:14px;text-align:center;color:var(--faint);flex:none;font-size:11px}
+.tr .badge{margin-left:auto}
+.viewer{border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.viewer-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:12.5px}
+.viewer-h .sp{flex:1}
+.viewer-h .seg{margin-top:0}
+.viewer-b{max-height:430px;overflow:auto;background:var(--panel)}
+.code{font:12px/1.6 var(--mono);margin:0;padding:8px 0;white-space:pre;color:var(--text)}
+.code .cl{display:block;padding-right:12px}
+.code .cl i{display:inline-block;width:38px;margin-right:10px;text-align:right;color:var(--faint);font-style:normal;user-select:none}
+.sx-k{color:var(--sys)} .sx-s{color:var(--ok)} .sx-c{color:var(--faint)} .sx-n{color:var(--warn)}
+.imgv{display:grid;place-items:center;padding:14px;background:var(--panel-2)}
+.imgv svg{width:100%;max-width:520px;height:auto}
+.imgv rect{fill:var(--panel);stroke:var(--line-2);stroke-width:1.5} .imgv rect.a{fill:var(--accent-soft);stroke:var(--accent)}
+.imgv path{stroke:var(--line-2);stroke-width:1.5;fill:none} .imgv path.h{stroke:var(--accent)}
+.imgv text{fill:var(--text);font:12px var(--sans)} .imgv text.s{fill:var(--muted);font-size:10.5px}
+.pdf{display:grid;gap:10px;padding:14px;background:var(--panel-2);justify-items:center}
+.pdf-pg{width:min(360px,100%);aspect-ratio:1/1.3;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:8px}
+.pdf-pg .ln{height:7px;border-radius:3px;background:var(--line-2)}
+.pdf-pg .tt{height:12px;width:55%;border-radius:3px;background:var(--text);opacity:.75;margin-bottom:6px}
+.editor{display:block;width:100%;min-height:300px;border:0;border-radius:0;padding:10px 14px;font:12px/1.6 var(--mono)}
+
+/* paleta e atalhos */
+.ovl{position:fixed;inset:0;background:var(--scrim);z-index:50;display:none;align-items:flex-start;justify-content:center;padding-top:12vh}
+.ovl.on{display:flex}
+.pal{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);overflow:hidden}
+.pal input{width:100%;border:0;border-bottom:1px solid var(--line);padding:12px 14px;font:inherit;background:transparent;color:var(--text);outline:0}
+.pal-l{max-height:340px;overflow:auto;padding:6px}
+.pal-i{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+.pal-i.on{background:var(--accent-soft);color:var(--accent)}
+.pal-i small{color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.05em;min-width:78px}
+.pal-i .kbd{margin-left:auto}
+.pal-f{padding:6px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--faint);display:flex;gap:12px;flex-wrap:wrap}
+.pal-e{padding:14px;color:var(--muted);font-size:13px;text-align:center}
+
+/* tela dividida e chat lateral */
+.chat2{display:none}
+.app.split{grid-template-columns:var(--side-w) minmax(0,1fr) 0 minmax(0,1fr)}
+.app.split .work,.app.split .resizer{display:none}
+.app.split .chat{grid-column:2;grid-row:1;border-right:1px solid var(--line)}
+.app.split .chat2{display:flex;grid-column:4;grid-row:1;border-right:0}
+.app.chat-right{grid-template-columns:var(--side-w) minmax(0,1fr) 6px var(--chat-w)}
+.app.chat-right.work-off{grid-template-columns:var(--side-w) 0 0 minmax(0,1fr)}
+.app.chat-right .work{grid-column:2;grid-row:1}
+.app.chat-right .resizer{grid-column:3;grid-row:1}
+.app.chat-right .chat{grid-column:4;grid-row:1;border-right:0;border-left:1px solid var(--line)}
+.app.chat-right.work-off .chat{border-left:0}
+/* Editor de workflows em grafo (P1b, N393): só tokens de :root, traços do grafo de demandas */
+.wg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@container (max-width:1100px){ .wg{grid-template-columns:minmax(0,1fr)} }
+.wc{min-width:0}
+.wh{font-size:12.5px;font-weight:600;margin:0 0 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wp{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:8px}
+.wpg{font-size:11px;color:var(--faint);margin:0 2px 0 6px} .wpg:first-child{margin-left:0}
+.wp-t{font-family:var(--mono);font-size:11.5px;touch-action:none;cursor:grab;user-select:none}
+.wp-t:disabled{opacity:.45;cursor:not-allowed}
+.wp-ghost{position:fixed;z-index:200;transform:translate(-50%,-50%);pointer-events:none;background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-family:var(--mono)}
+.gbox{overflow:auto;max-height:430px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.gbox:focus{outline:0;border-color:var(--accent)} .gbox.over{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.wfg svg{display:block}
+.wfg .node rect{rx:9;stroke-width:1.5;cursor:pointer}
+.wfg .n-end rect{rx:15;fill:var(--panel);stroke:var(--line-2)}
+.wfg .n-err rect{fill:var(--err-soft);stroke:var(--err)}
+.wfg .node.bad rect{stroke:var(--err);stroke-width:2}
+.wfg .node.sel rect:not(.halo){stroke:var(--accent);stroke-width:2}
+.wfg .node.tgt rect,.wfg .node.lig rect{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:none}
+.wfg .halo{fill:none;stroke:var(--accent-soft);stroke-width:3;pointer-events:none}
+.wfg text{fill:var(--text);font:12px var(--sans);pointer-events:none} .wfg text.s{fill:var(--muted);font-size:10.5px}
+.wfg .bt{fill:#fff;font:700 10px var(--sans);text-anchor:middle}
+.wfg .bg-ok{fill:var(--ok)} .wfg .bg-run{fill:var(--accent)} .wfg .bg-err{fill:var(--err)} .wfg .bg-warn{fill:var(--warn)}
+.wfg path.e{stroke:var(--line-2);stroke-width:1.5;fill:none;pointer-events:none}
+.wfg path.e.sel{stroke:var(--accent);stroke-width:2.5} .wfg path.e.ok{stroke:var(--ok);stroke-width:2}
+.wfg path.hit{stroke:transparent;stroke-width:12;fill:none;cursor:pointer}
+.wfg path.tmp{stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4;fill:none;pointer-events:none}
+.wfg .m-n{fill:var(--line-2)} .wfg .m-s{fill:var(--accent)} .wfg .m-o{fill:var(--ok)}
+.wfg circle.c{fill:var(--warn);stroke:var(--panel-2);stroke-width:1.5;pointer-events:none}
+.wfg circle.h{fill:var(--accent);stroke:var(--panel);stroke-width:2;opacity:.55;pointer-events:none}
+.wfg .node:hover circle.h,.wfg .node.sel circle.h,.wfg .node.lig circle.h{opacity:1}
+.wfg circle.hh{fill:transparent;cursor:crosshair;touch-action:none}
+.wsim{font-size:12px;margin-top:6px;min-height:20px}
+.wsl{display:flex;flex-wrap:wrap;gap:6px 12px}
+.wsi{white-space:nowrap}
+.wpr{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.wpr .form{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wpr .form select,.wpr .form .in{width:100%;font:inherit;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--line-2);border-radius:7px;padding:5px 9px}
+.wpr .form textarea.in{font-weight:400;font-size:12px}
+.wpr .form select:disabled{color:var(--muted);background:var(--panel-2)}
+
+@media (max-width:760px){
+  .app.chat-right,.app.chat-right.work-off,.app.split{grid-template-columns:56px minmax(0,1fr) 0 0}
+  .app.chat-right .chat,.app.chat-right .work{grid-column:2;grid-row:1;border-left:0}
+  .app.split .chat{display:flex;grid-column:2}
+  .app.split .chat2,.app.split .work{display:none}
+  #layout-toggle{display:none}
+  .diff.sbs .dl{grid-template-columns:30px minmax(0,1fr)}
+  .diff.sbs .dl > :nth-child(n+3){display:none}
+  .ind-row{grid-template-columns:44px minmax(0,1fr)}
+  .ind-row .actions{grid-column:1/-1}
+  .term-screen{height:280px}
+  .br-view{height:400px}
+}
 </style>
 </head>
 <body>
@@ -341,6 +536,20 @@ select,input[type=number]{font:inherit;font-size:12.5px;color:var(--text);backgr
           <div class="sub"><div class="row"><span>opencode/local</span><span>1/2 slots</span></div><div class="bar"><i class="a" style="width:50%"></i></div></div>
         </div>
       </div>
+      <div class="sec" data-sec="fer">
+        <div class="sec-h"><span class="chev">▾</span>Ferramentas</div>
+        <div class="sec-b">
+          <button class="nav" data-open="terminal" title="Terminal"><span class="gl mono">&gt;_</span><span class="lbl">Terminal</span></button>
+          <button class="nav" data-open="navegador" title="Navegador"><span class="gl">◎</span><span class="lbl">Navegador</span></button>
+          <button class="nav" data-open="mudancas" title="Mudanças"><span class="gl">±</span><span class="lbl">Mudanças</span></button>
+          <button class="nav" data-open="arquivos" title="Arquivos"><span class="gl">▤</span><span class="lbl">Arquivos</span></button>
+          <button class="nav" data-open="agenda" title="Agenda"><span class="gl">◷</span><span class="lbl">Agenda</span></button>
+          <button class="nav" data-open="ordens" title="Ordens"><span class="gl">⚑</span><span class="lbl">Ordens</span></button>
+          <button class="nav" data-open="workflows" title="Workflows"><span class="gl">⇉</span><span class="lbl">Workflows</span></button>
+          <button class="nav" data-open="bundles" title="Bundles"><span class="gl">▣</span><span class="lbl">Bundles</span></button>
+          <button class="nav" data-open="direta" title="Sessão direta"><span class="gl">✎</span><span class="lbl">Sessão direta</span></button>
+        </div>
+      </div>
     </div>
 
     <!-- recolhida -->
@@ -357,12 +566,18 @@ select,input[type=number]{font:inherit;font-size:12.5px;color:var(--text);backgr
       <div class="q" title="codex/conta-1 · 5 h 34% · 7 dias 22%"><div class="bar"><i style="width:34%"></i></div><div class="bar wk"><i style="width:22%"></i></div></div>
       <div class="q" title="opencode/minimax-api · US$ 3,20"><div class="bar"><i class="a" style="width:16%"></i></div></div>
       <div class="q" title="opencode/local · 1/2 slots"><div class="bar"><i class="a" style="width:50%"></i></div></div>
+      <hr>
+      <button class="ib" data-open="terminal" title="Terminal"><span class="mono" style="font-size:12px">&gt;_</span></button>
+      <button class="ib" data-open="navegador" title="Navegador">◎</button>
+      <button class="ib" data-open="mudancas" title="Mudanças">±</button>
+      <button class="ib" data-open="arquivos" title="Arquivos">▤</button>
     </div>
 
     <div class="side-foot">
       <button class="nav" data-open="plugins" title="Plugins"><span class="gl">◫</span><span class="lbl">Plugins</span><span class="cnt">3</span></button>
       <button class="nav" data-open="config" title="Configurações"><span class="gl">⚙</span><span class="lbl">Configurações</span></button>
-      <div class="daemon" title="Daemon local · 127.0.0.1:7420"><span class="dot ok"></span><span class="lbl">Daemon · 127.0.0.1:7420</span></div>
+      <button class="nav" data-open="atalhos" title="Atalhos (Ctrl+/)"><span class="gl">⌨</span><span class="lbl">Atalhos</span></button>
+      <div class="daemon" data-open="daemons" title="Daemon local · 127.0.0.1:7420 (clique: daemons e pareamento)"><span class="dot ok"></span><span class="lbl">Daemon · 127.0.0.1:7420</span></div>
       <button class="nav" id="theme" title="Alternar tema"><span class="gl">◐</span><span class="lbl">Tema</span></button>
     </div>
   </aside>
@@ -378,6 +593,8 @@ select,input[type=number]{font:inherit;font-size:12.5px;color:var(--text);backgr
         <div class="ctx-acts">
           <button class="ib" title="Pausar a peça">⏸</button>
           <button class="ib" title="Cancelar a peça" style="color:var(--err)">■</button>
+          <button class="ib" id="pal-open" title="Paleta de comandos (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></button>
+          <button class="ib" id="layout-toggle" title="Layout: normal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg></button>
           <button class="ib on" id="work-toggle" title="Mostrar/ocultar painel (Ctrl+.)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button>
         </div>
       </div>
@@ -409,6 +626,9 @@ select,input[type=number]{font:inherit;font-size:12.5px;color:var(--text);backgr
       <div class="tools"><span>↳ peça #14</span><span>·</span><span>@ arquivo</span><span>·</span><span>/ comandos</span><button class="btn pri sm">Enviar</button></div>
     </div></div>
   </section>
+
+  <!-- segundo chat: só aparece na tela dividida (o script o preenche) -->
+  <section class="chat chat2" id="chat2" aria-label="Segundo cenário"></section>
 
   <div class="resizer" id="resizer" title="Arraste para ajustar a largura do chat · duplo clique restaura"></div>
 
@@ -693,10 +913,311 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   </section>
 </div>
 
+<div class="ovl" id="ovl">
+  <div class="pal" role="dialog" aria-label="Paleta de comandos">
+    <input id="pal-q" placeholder="Digite um comando ou o nome de uma aba…" aria-label="Buscar comando" autocomplete="off">
+    <div class="pal-l" id="pal-l"></div>
+    <div class="pal-f"><span>↑↓ escolher</span><span>Enter executa</span><span>Esc fecha</span></div>
+  </div>
+</div>
+
 <script>
 (function(){
   const app=document.getElementById('app'), root=document.documentElement;
   const store={get(k,d){try{const v=localStorage.getItem('fa-'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('fa-'+k,JSON.stringify(v));}catch(e){}}};
+
+  /* ==========================================================================
+     MOCK: os dados de exemplo das telas (Fase 12, P1, N385) [proposta].
+     Tudo o que as telas novas mostram vem daqui; o P3 reaproveita este bloco para alimentar a web com os mesmos
+     dados. Os blocos "cenarios", "assinaturas" e "decisao" espelham os textos fixos do HTML (a lateral e o chat), que
+     continuam escritos no HTML para a página abrir sem JavaScript. Nada aqui é real: nomes, caminhos, impressões
+     digitais e códigos são inventados.
+     ========================================================================== */
+  const MOCK={
+    hora:'09:46',
+    cenario:{id:'loja-api',peca:14,branch:'peca/14',worktree:'peca/14/D2/1',cwd:'.worktrees/peca-14-D2',prompt:'ator@loja-api'},
+    cenarios:[
+      {id:'loja-api',tipo:'P',sub:'Peça #14 · Execução',dot:'run'},{id:'relatorio-mensal',tipo:'T',sub:'Aguardando você',dot:'wait'},
+      {id:'app-mobile',tipo:'P',sub:'Crítico reprovou 2/2',dot:'err'},{id:'pesquisa-acp',tipo:'C',sub:'Chat · ocioso',dot:''},
+      {id:'migracao-db',tipo:'P',sub:'Peça #9 · concluída',dot:'ok'}],
+    assinaturas:[
+      {id:'claude-code/empresa',h5:62,d7:31},{id:'claude-code/pessoal',h5:91,d7:58},{id:'codex/conta-1',h5:34,d7:22},
+      {id:'opencode/minimax-api',gasto:'US$ 3,20 hoje'},{id:'opencode/local',slots:'1/2 slots'}],
+    decisao:{titulo:'Decisão do Produtor · D2',opcoes:['Usar mock do provedor','Esperar credenciais']},
+    executores:['claude-opus-high@claude-code/empresa','claude-sonnet-medium@claude-code/empresa','claude-haiku-low@claude-code/empresa','codex-sol-high@codex/conta-1','codex-luna-low@codex/conta-1','minimax-m2-medium@opencode/minimax-api','gemma4-low@opencode/local'],
+
+    /* 1. Terminal · chave app.terminal (sandbox | host | off) */
+    terminal:{
+      modo:'sandbox',
+      sessoes:[
+        {id:'s1',nome:'shell 1',pid:null,linhas:[
+          {k:'cmd',t:'git status -sb'},
+          {k:'m',t:'## peca/14/D2/1...origin/peca/14'},{k:'w',t:' M src/auth/session.ts'},{k:'o',t:'A  src/auth/oauth.ts'},{k:'o',t:'?? tests/oauth.spec.ts'},
+          {k:'cmd',t:'pnpm test auth'},
+          {k:'m',t:'> loja-api@1.4.0 test /loja-api'},
+          {k:'o',t:'✓ oauth.authorize › google (12 ms)'},{k:'o',t:'✓ oauth.authorize › github (9 ms)'},{k:'o',t:'✓ session.refresh › renova antes de expirar (21 ms)'},
+          {k:'e',t:'✗ oauth.callback › google › troca código por token'},{k:'e',t:'  GOOGLE_CLIENT_ID ausente no ambiente de teste'},
+          {k:'w',t:'Testes: 11 ok, 1 falha (12)'}]},
+        {id:'s2',nome:'servidor',pid:4812,linhas:[
+          {k:'cmd',t:'pnpm dev'},
+          {k:'m',t:'> loja-api@1.4.0 dev /loja-api'},{k:'o',t:'api ouvindo em http://localhost:3000'},
+          {k:'m',t:'GET /login 200 4 ms'},{k:'m',t:'GET /auth/google 302 6 ms'}]}],
+      respostas:{
+        'ls':[{k:'m',t:'package.json  src  tests  docs  README.md'}],
+        'pwd':[{k:'m',t:'/loja-api/.worktrees/peca-14-D2'}],
+        'git status':[{k:'w',t:' M src/auth/session.ts'},{k:'o',t:'A  src/auth/oauth.ts'}],
+        'pnpm test':[{k:'o',t:'✓ 11 testes ok'},{k:'e',t:'✗ 1 falha: oauth.callback › google'}]},
+      erro:'comando não encontrado',
+      host:'sem sandbox',
+      hostDet:'O shell roda com as permissões do seu usuário (app.terminal: host).',
+      sandbox:'sandbox ligada',
+      sandboxDet:'Escrita só na worktree e rede só para localhost (app.terminal: sandbox).'},
+
+    /* 2. Navegador · extensão pareada e indicações web_element (arquitetura §5.19) */
+    navegador:{
+      controle:'Ator',
+      paginas:[
+        {url:'http://localhost:3000/login',titulo:'Entrar · Loja',nav:['Produtos','Carrinho','Ajuda'],
+         card:{titulo:'Entrar',blocos:[
+           {t:'p',txt:'Use uma conta para acompanhar seus pedidos.'},
+           {t:'fld',txt:'E-mail',sel:'input#email'},{t:'fld',txt:'Senha',sel:'input#senha'},
+           {t:'btn',txt:'Entrar',pri:1,sel:'button[type=submit]'},
+           {t:'btn',txt:'Entrar com Google',sel:'button[data-provider="google"]'},
+           {t:'btn',txt:'Entrar com GitHub',sel:'button[data-provider="github"]'}]}},
+        {url:'http://localhost:3000/auth/callback?provider=google',titulo:'Conta conectada · Loja',nav:['Produtos','Carrinho','Ajuda'],
+         card:{titulo:'Conta conectada',blocos:[
+           {t:'p',txt:'Bem-vindo, usuário de teste. Sessão criada pelo provedor Google (mock).'},
+           {t:'btn',txt:'Ir para a loja',pri:1,sel:'a.btn-loja'}]}}],
+      indicacoes:[
+        {sel:'button[data-provider="google"]',texto:'Entrar com Google',url:'localhost:3000/login',cap:'btn',enviada:false}],
+      extensao:{navegador:'Opera 117',estado:'pareada',grupo:'loja-api · peça 14',abas:2,versao:'0.3.1'}},
+
+    /* 3. Mudanças · um trecho (hunk) por arquivo; o número das linhas é calculado */
+    mudancas:{
+      arquivos:[
+        {p:'src/auth/oauth.ts',add:118,del:0,novo:true,ini:[0,1],linhas:[
+          ['+','export class OAuthService {'],['+','  constructor(private providers: ProviderRegistry, private users: UserRepo) {}'],['+',''],
+          ['+',"  authorize(provider: 'google' | 'github', state: string): URL {"],['+','    const p = this.providers.get(provider);'],
+          ['+','    return p.authorizeUrl({ state, scope: p.defaultScope });'],['+','  }'],['+',''],
+          ['+','  async callback(provider: string, code: string, state: string): Promise<Session> {'],
+          ['+','    const token = await this.providers.get(provider).exchange(code);'],['+','    const user = await this.users.findOrCreateByProvider(provider, token.profile);'],
+          ['+','    return Session.create(user, state);'],['+','  }'],['+','}']]},
+        {p:'src/auth/session.ts',add:22,del:4,ini:[8,8],linhas:[
+          [' ','export class Session {'],[' ','  static create(user: User, state: string): Session {'],
+          ['-','    const ttl = 3600;'],['-','    return new Session(user.id, ttl);'],
+          ['+','    const ttl = config.sessionTtl ?? 3600;'],['+','    const s = new Session(user.id, ttl);'],['+','    s.state = state;'],['+','    return s;'],
+          [' ','  }'],['-','  refresh() { return this; }'],['+','  refresh(): Session { return this.expiresSoon() ? Session.renew(this) : this; }'],[' ','}']]},
+        {p:'tests/oauth.spec.ts',add:40,del:0,novo:true,ini:[0,1],linhas:[
+          ['+',"import { describe, it, expect } from 'vitest';"],['+',"import { OAuthService } from '../src/auth/oauth';"],['+',''],
+          ['+',"describe('oauth.callback', () => {"],['+',"  it('troca o código por token (google)', async () => {"],
+          ['+','    const svc = new OAuthService(fakeProviders(), fakeUsers());'],['+',"    const s = await svc.callback('google', 'abc', 'st1');"],
+          ['+','    expect(s.user.id).toBeDefined();'],['+','  });'],['+','});']]}],
+      modo:'unificado'},
+
+    /* 4. Arquivos · app.files.edit (idle_only | always | off) */
+    arquivos:{
+      edicao:'idle_only',ator:'ativo',
+      arvore:[
+        {p:'docs',d:0,t:'dir'},
+        {p:'docs/fluxo-oauth.png',d:1,t:'img'},{p:'docs/relatorio-q3.pdf',d:1,t:'pdf'},
+        {p:'src',d:0,t:'dir'},{p:'src/auth',d:1,t:'dir'},
+        {p:'src/auth/oauth.ts',d:2,t:'txt',mod:'A'},{p:'src/auth/session.ts',d:2,t:'txt',mod:'M'},
+        {p:'src/models',d:1,t:'dir'},{p:'src/models/user.ts',d:2,t:'txt'},
+        {p:'tests',d:0,t:'dir'},{p:'tests/oauth.spec.ts',d:1,t:'txt',mod:'A'},
+        {p:'package.json',d:0,t:'txt'},{p:'README.md',d:0,t:'txt'}],
+      aberto:'src/auth/oauth.ts',
+      texto:{
+        'src/auth/oauth.ts':"// Fluxo OAuth da loja (D2)\nimport { ProviderRegistry } from './providers';\nimport { UserRepo } from '../models/user';\n\nexport class OAuthService {\n  constructor(private providers: ProviderRegistry, private users: UserRepo) {}\n\n  authorize(provider: 'google' | 'github', state: string): URL {\n    const p = this.providers.get(provider);\n    return p.authorizeUrl({ state, scope: p.defaultScope });\n  }\n\n  async callback(provider: string, code: string, state: string): Promise<Session> {\n    const token = await this.providers.get(provider).exchange(code);\n    const user = await this.users.findOrCreateByProvider(provider, token.profile);\n    return Session.create(user, state);\n  }\n}",
+        'src/auth/session.ts':"export class Session {\n  static create(user: User, state: string): Session {\n    const ttl = config.sessionTtl ?? 3600;\n    const s = new Session(user.id, ttl);\n    s.state = state;\n    return s;\n  }\n  refresh(): Session { return this.expiresSoon() ? Session.renew(this) : this; }\n}",
+        'src/models/user.ts':"export interface User {\n  id: string;\n  provider: 'google' | 'github';\n  nome: string;\n}\n\nexport class UserRepo {\n  findOrCreateByProvider(provider: string, perfil: unknown): Promise<User> { /* … */ }\n}",
+        'tests/oauth.spec.ts':"import { describe, it, expect } from 'vitest';\nimport { OAuthService } from '../src/auth/oauth';\n\ndescribe('oauth.callback', () => {\n  it('troca o código por token (google)', async () => {\n    const svc = new OAuthService(fakeProviders(), fakeUsers());\n    const s = await svc.callback('google', 'abc', 'st1');\n    expect(s.user.id).toBeDefined();\n  });\n});",
+        'package.json':'{\n  "name": "loja-api",\n  "version": "1.4.0",\n  "scripts": {\n    "dev": "tsx watch src/server.ts",\n    "test": "vitest run"\n  }\n}',
+        'README.md':'# loja-api\n\nAPI da loja de exemplo.\n\n## Login\nGoogle e GitHub via OAuth (peça #14).'}},
+
+    /* 5. Agenda e Ordens (as mesmas telas da TUI: agenda e diretrizes) */
+    agenda:[
+      {id:'a1',nome:'Relatório de consumo semanal',gatilho:'cron',expr:'0 8 * * 1',prox:'seg 07/12 08:00',janela:'08:00–18:00',estado:'active',ultima:'finished',quando:'seg 30/11 08:00'},
+      {id:'a2',nome:'Retomar D4 após o reset da cota',gatilho:'after_reset',expr:'claude-code/pessoal',prox:'hoje 10:05',janela:'qualquer hora',estado:'active',ultima:'deferred',quando:'hoje 09:20'},
+      {id:'a3',nome:'Limpar worktrees antigas',gatilho:'interval',expr:'a cada 6 h',prox:'hoje 15:44',janela:'22:00–06:00',estado:'paused',ultima:'skipped',quando:'hoje 03:44'},
+      {id:'a4',nome:'Conferir a saúde dos daemons',gatilho:'once',expr:'01/12 08:00',prox:'—',janela:'qualquer hora',estado:'completed',ultima:'failed',quando:'hoje 08:00'}],
+    ordens:[
+      {id:'o1',escopo:'global',tipo:'regra',texto:'Nunca abrir PR em repositório fora da organização.',vig:'vigente',desde:'30/11',ate:'sem prazo'},
+      {id:'o2',escopo:'global',tipo:'instrução',texto:'Prefira o Sonnet para demandas de documentação.',vig:'vigente',desde:'28/11',ate:'15/12'},
+      {id:'o3',escopo:'loja-api',tipo:'instrução',texto:'Use mock do provedor OAuth até eu configurar as credenciais.',vig:'vigente',desde:'hoje 09:45',ate:'fim da peça #14'},
+      {id:'o4',escopo:'global',tipo:'suspensão',texto:'Suspender os Atores de codex/conta-1 durante a manutenção.',vig:'agendada',desde:'03/12 02:00',ate:'03/12 04:00'},
+      {id:'o5',escopo:'loja-api',tipo:'regra',texto:'Testes e2e só depois de D2 e D3.',vig:'encerrada',desde:'25/11',ate:'30/11'}],
+
+    /* 10. Workflows, Bundles e Sessão direta (a TUI tem as três) */
+    workflows:{
+      porMudanca:'pin',
+      editor:'sync',  /* web.workflows.editor (N393): sync | graph | yaml */
+      selecionado:'pr-review',
+      biblioteca:[
+        {id:'peca-padrao',ativa:'1.2.0',versoes:3,fonte:'pronto',vivas:1},{id:'pr-review',ativa:'1.0.0',versoes:1,fonte:'pronto',vivas:0},
+        {id:'ci-fix',ativa:'1.0.0',versoes:1,fonte:'pronto',vivas:0},{id:'revisao-rapida',ativa:'0.4.1',versoes:2,fonte:'seu',vivas:0},
+        {id:'relatorio-mensal',ativa:'1.0.0',versoes:1,fonte:'pacote',vivas:0,bundle:'financeiro'}],
+      /* papéis que já existem (docs/24, passo agent) e os tipos de passo (docs/24 seção 4; run_play e push_play: docs/27).
+         catalogo[tipo]: role = papel padrão (null: o tipo não usa papel); campos = [nome, forma] (forma: text, area ou a|b|c);
+         padrao = parâmetros do nó novo. */
+      papeis:['director','reviewer','scriptwriter','actor','critic','author'],
+      grupos:[
+        ['Da peça',['plan','clarify','review','script','execute_dag','integrate','critique','decide','deliver']],
+        ['Genéricos',['call_tool','wait_event','branch','approval','notify']],
+        ['Code host',['fetch_issue','fetch_pr','fetch_ci_log','comment','label']],
+        ['Agente e ponte',['agent','run_play','push_play']]],
+      catalogo:{
+        plan:{role:'director',campos:[['prompt','area']],padrao:{}},
+        clarify:{role:null,campos:[['prompt','area']],padrao:{}},
+        review:{role:'reviewer',campos:[['subject','plan|script']],padrao:{subject:'plan'}},
+        script:{role:'scriptwriter',campos:[],padrao:{}},
+        execute_dag:{role:'actor',campos:[],padrao:{}},
+        integrate:{role:null,campos:[],padrao:{}},
+        critique:{role:'critic',campos:[],padrao:{}},
+        decide:{role:'director',campos:[],padrao:{}},
+        deliver:{role:null,campos:[['mode','pr|branch|merge']],padrao:{mode:'pr'}},
+        call_tool:{role:null,campos:[['tool','text']],padrao:{}},
+        wait_event:{role:null,campos:[['event','text'],['timeout','text']],padrao:{timeout:'1h'}},
+        branch:{role:null,campos:[],padrao:{}},
+        approval:{role:null,campos:[['prompt','area'],['timeout','text'],['on_timeout','text']],padrao:{timeout:'24h',on_timeout:'stop'}},
+        notify:{role:null,campos:[['message','area']],padrao:{}},
+        fetch_issue:{role:null,campos:[['number','text']],padrao:{}},
+        fetch_pr:{role:null,campos:[['number','text']],padrao:{}},
+        fetch_ci_log:{role:null,campos:[['number','text']],padrao:{}},
+        comment:{role:null,campos:[['target','issue|pr'],['body','area']],padrao:{target:'pr'}},
+        label:{role:null,campos:[['add','text']],padrao:{}},
+        agent:{role:'critic',campos:[['context','|issue|pr|ci_log'],['prompt','area'],['timeout','text']],padrao:{prompt:'Descreva a tarefa deste agente.',timeout:'30m'}},
+        run_play:{role:null,campos:[['from','issue|pr|ci_log'],['instructions','area'],['delivery','push|hold'],['base','main|pr'],['timeout','text']],padrao:{from:'issue',delivery:'hold'}},
+        push_play:{role:null,campos:[['play','text'],['target','text']],padrao:{play:'work'}}},
+      /* o YAML completo de cada workflow da biblioteca; os dois prontos são os do repositório (docs/27), com o cabeçalho
+         encurtado, e o pr-review ganha um comentário dentro de edges só para mostrar o aviso de conversão com perda */
+      yamls:{
+        'pr-review':[
+          "# pr-review (docs/27): o PR de outra pessoa ganha uma revisão, publicada como",
+          "# comentário só depois da aprovação.",
+          "id: pr-review",
+          "version: 1.0.0",
+          "engine: '>=1 <2'",
+          "description: 'A pull request of someone else gets a review, published as a comment after approval.'",
+          "inputs:",
+          "  pr: { type: number }",
+          "triggers:",
+          "  - { type: code_host.pr_opened }",
+          "nodes:",
+          "  read: { step: fetch_pr }",
+          "  review:",
+          "    step: agent",
+          "    role: critic",
+          "    params:",
+          "      context: pr",
+          "      prompt: 'Review the pull request below as the Critic: say what is wrong, what is risky and what is good. Change no code. Answer with the review as the summary.'",
+          "      timeout: 30m",
+          "  ask:",
+          "    step: approval",
+          "    params:",
+          "      prompt: \"Comment this review on the pull request?\\n\\n${nodes.review.summary}\"",
+          "      timeout: 24h",
+          "      on_timeout: stop",
+          "  post: { step: comment, params: { target: pr, body: '${nodes.review.summary}' } }",
+          "edges:",
+          "  - read -> review when output.state == \"open\"",
+          "  - read -> done",
+          "  # [exemplo] a revisão só chega ao comentário depois da aprovação",
+          "  - review -> ask",
+          "  - ask -> post when output.approved",
+          "  - ask -> cancelled",
+          "  - post -> done"].join("\n")+"\n",
+        'ci-fix':[
+          "# ci-fix (docs/27): o PR com a CI vermelha ganha a correção, empurrada para a",
+          "# branch dele só depois da aprovação.",
+          "id: ci-fix",
+          "version: 1.0.0",
+          "engine: '>=1 <2'",
+          "description: 'A pull request whose CI failed gets the log read and a fix pushed to its own branch, after the approval.'",
+          "inputs:",
+          "  pr: { type: number }",
+          "triggers:",
+          "  - { type: code_host.ci_failed }",
+          "nodes:",
+          "  log: { step: fetch_ci_log }",
+          "  fix:",
+          "    step: run_play",
+          "    params:",
+          "      from: ci_log",
+          "      instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it. The fix is pushed to the branch of the pull request after the approval of the Producer.'",
+          "      delivery: hold",
+          "      base: pr",
+          "      timeout: 4h",
+          "  ask:",
+          "    step: approval",
+          "    params:",
+          "      prompt: \"Push this fix to the branch of the pull request?\\n\\n${nodes.fix.summary}\"",
+          "      timeout: 24h",
+          "      on_timeout: stop",
+          "  push: { step: push_play, params: { play: fix, target: pr_branch } }",
+          "  reply: { step: comment, params: { target: pr, body: '${nodes.push.summary}' } }",
+          "edges:",
+          "  - log -> fix when output.failed",
+          "  - log -> done",
+          "  - fix -> ask when output.held",
+          "  - fix -> done",
+          "  - ask -> push when output.approved",
+          "  - ask -> cancelled",
+          "  - push -> reply",
+          "  - reply -> done"].join("\n")+"\n",
+        'revisao-rapida':[
+          "id: revisao-rapida",
+          "version: 0.4.1",
+          "engine: '>=1 <2'",
+          "nodes:",
+          "  autor: { step: agent, role: author, params: { prompt: 'Escreva o rascunho.' } }",
+          "  revisor: { step: agent, role: reviewer, params: { prompt: 'Revise o rascunho.' } }",
+          "edges:",
+          "  - autor -> revisor"].join("\n")+"\n"}},
+    bundles:[
+      {id:'financeiro',versao:'1.1.0',assin:'valida',escopo:'global',conteudo:'2 workflows · 1 plugin',ativo:true},
+      {id:'ci-extra',versao:'0.2.0',assin:'ausente',escopo:'projeto loja-api',conteudo:'1 workflow',ativo:false},
+      {id:'fixtures-pt',versao:'1.0.0',assin:'invalida',escopo:'global',conteudo:'3 plugins',ativo:false}],
+    direta:{
+      ws:'worktree',
+      sessoes:[{id:'d1',executor:'claude-sonnet-medium@claude-code/empresa',ws:'somente leitura',estado:'ativa',desde:'há 12 min'},
+               {id:'d2',executor:'codex-luna-low@codex/conta-1',ws:'worktree',estado:'encerrada',desde:'ontem 18:20'}]},
+
+    /* 7. Daemons e pareamento · api.remote: vpn · discovery.mode: tailnet */
+    daemons:{
+      achados:[
+        {id:'k1',nome:'este computador',end:'127.0.0.1:7420',origem:'local',fp:'3F:A9:5C:E1:07:B2:9D:44',estado:'conectado'},
+        {id:'k2',nome:'estudio',end:'estudio.exemplo.ts.net:7420',origem:'tailnet',fp:'B8:12:6E:90:D3:7A:0F:C1',estado:'disponível'},
+        {id:'k3',nome:'servidor-casa',end:'casa.exemplo.ts.net:7420',origem:'tailnet',fp:'51:C7:AA:3E:68:F4:12:9B',estado:'não pareado'}],
+      codigo:'482 913',expira:'04:32',
+      aparelhos:[
+        {id:'p1',nome:'Celular · navegador',ultimo:'há 3 min'},{id:'p2',nome:'Notebook · app desktop',ultimo:'ontem 22:10'},{id:'p3',nome:'Tablet · navegador',ultimo:'há 12 dias'}]},
+
+    /* 8. Permissões pedidas pelo Ator (cartões de decisão no chat) */
+    permissoes:[
+      {id:'pm1',tipo:'rede',demanda:'D2',txt:'O Ator da D2 quer abrir o domínio <code>accounts.google.com</code> para testar o callback.',
+       meta:'plugin navegador-web · domínios permitidos agora: localhost, *.test',opcoes:[['aprovada','Aprovar',1],['recusada','Recusar',0],['sempre','Sempre neste domínio',0]]},
+      {id:'pm2',tipo:'escrita',demanda:'D3',txt:'O Ator da D3 quer escrever em <code>.env.test</code>, na raiz do projeto, fora da worktree.',
+       meta:'sandbox · escrita permitida só em .worktrees/peca-14-D3',opcoes:[['aprovada','Aprovar',1],['recusada','Recusar',0]]}],
+
+    /* 9. Atalhos e paleta · app.keymap.preset (claude | agents | classic); só o mapa claude está desenhado */
+    atalhos:{
+      preset:'claude',
+      grupos:[
+        ['Layout',[['Mostrar ou ocultar a barra lateral',['Ctrl','B']],['Mostrar ou ocultar o painel',['Ctrl','.']],['Fechar o painel',['Ctrl','\\']],['Alternar layout (normal, dividida, chat lateral)',[]]]],
+        ['Navegação',[['Paleta de comandos',['Ctrl','K']],['Tela de atalhos',['Ctrl','/']],['Fechar a paleta ou a sobreposição',['Esc']]]],
+        ['Abas do painel',[['Abrir o Terminal',[]],['Abrir o Navegador',[]],['Abrir Mudanças',[]],['Abrir Arquivos',[]]]],
+        ['Chat',[['Enviar a mensagem',['Enter']],['Quebrar a linha',['Shift','Enter']]]]]},
+
+    /* 6. Tela dividida: o segundo cenário */
+    dividida:{
+      crumb:'Tarefas / relatorio-mensal',titulo:'Relatório mensal de consumo',pills:[['pill warn','Aguardando você'],['pill','Peça #3'],['pill','12 min']],
+      quem:'Orquestrador (Diretor)',sub:'Haiku 5.5 · claude-code/pessoal · fila 0',
+      mensagens:[
+        {k:'you',t:'Junte o consumo de novembro por assinatura e por papel, em uma tabela.'},
+        {k:'orq',t:'Entendido. Abri a <b>peça #3</b>. O Autor leu os dados de consumo e montou a tabela; falta você escolher o formato do relatório.',meta:'09:30'},
+        {k:'sys',tag:'autor',t:'Sonnet 5.5 · médio entregou o rascunho (4 seções)',hora:'09:36'},
+        {k:'sys',tag:'decisão',t:'O Diretor pergunta o formato: PDF ou página no app',hora:'09:44',cls:'warn'}]}
+  };
 
   /* ---------- barra lateral retrátil ---------- */
   const sideBtn=document.getElementById('side-toggle');
@@ -714,16 +1235,17 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   function clampChat(){const cur=parseInt(getComputedStyle(root).getPropertyValue('--chat-w'))||DEF;setChat(cur,false);}
   resizer.addEventListener('pointerdown',e=>{
     e.preventDefault();resizer.setPointerCapture(e.pointerId);resizer.classList.add('drag');document.body.classList.add('dragging');
-    const start=e.clientX, w0=document.querySelector('.chat').getBoundingClientRect().width;
-    const move=ev=>setChat(w0+ev.clientX-start,false);
-    const up=ev=>{resizer.releasePointerCapture(e.pointerId);resizer.removeEventListener('pointermove',move);resizer.removeEventListener('pointerup',up);resizer.classList.remove('drag');document.body.classList.remove('dragging');setChat(w0+ev.clientX-start,true);};
+    const start=e.clientX, w0=document.querySelector('.chat').getBoundingClientRect().width, sg=app.classList.contains('chat-right')?-1:1;
+    const move=ev=>setChat(w0+sg*(ev.clientX-start),false);
+    const up=ev=>{resizer.releasePointerCapture(e.pointerId);resizer.removeEventListener('pointermove',move);resizer.removeEventListener('pointerup',up);resizer.classList.remove('drag');document.body.classList.remove('dragging');setChat(w0+sg*(ev.clientX-start),true);};
     resizer.addEventListener('pointermove',move);resizer.addEventListener('pointerup',up);
   });
   resizer.addEventListener('dblclick',()=>setChat(DEF,true));
   window.addEventListener('resize',clampChat);
 
   /* ---------- painel de trabalho (abas que abrem e fecham) ---------- */
-  const TABS={geral:'Visão geral',traj:'Trajetórias',consumo:'Consumo',config:'Configurações',plugins:'Plugins'};
+  const TABS={geral:'Visão geral',traj:'Trajetórias',consumo:'Consumo',terminal:'Terminal',navegador:'Navegador',mudancas:'Mudanças',arquivos:'Arquivos',agenda:'Agenda',ordens:'Ordens',workflows:'Workflows',bundles:'Bundles',direta:'Sessão direta',daemons:'Daemons',atalhos:'Atalhos',config:'Configurações',plugins:'Plugins'};
+  const TAB_GROUPS=[['Acompanhar',['geral','traj','consumo']],['Trabalhar',['terminal','navegador','mudancas','arquivos']],['Orquestrar',['agenda','ordens','workflows','bundles','direta']],['Sistema',['daemons','atalhos','config','plugins']]];
   let open=store.get('tabs',['geral','traj','consumo']).filter(t=>TABS[t]);
   let active=store.get('tab',open[0]||null);
   const wtl=document.getElementById('wtl');
@@ -745,12 +1267,12 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     const closed=Object.keys(TABS).filter(t=>!open.includes(t));
     document.getElementById('empty').classList.toggle('on',open.length===0);
     document.getElementById('empty-opts').innerHTML=Object.keys(TABS).map(t=>'<button class="btn sm" data-open="'+t+'">'+TABS[t]+'</button>').join('');
-    document.getElementById('menu-pop').innerHTML='<div class="hd">Abrir aba</div>'+Object.keys(TABS).map(t=>'<button data-open="'+t+'"'+(open.includes(t)?' disabled':'')+'>'+TABS[t]+(open.includes(t)?' <span class="faint" style="margin-left:auto">aberta</span>':'')+'</button>').join('')
+    document.getElementById('menu-pop').innerHTML=TAB_GROUPS.map(([g,ids])=>'<div class="hd">'+g+'</div>'+ids.map(t=>'<button data-open="'+t+'"'+(open.includes(t)?' disabled':'')+'>'+TABS[t]+(open.includes(t)?' <span class="faint" style="margin-left:auto">aberta</span>':'')+'</button>').join('')).join('')
       +'<div class="hd">Painel</div><button data-reset>Restaurar abas padrão</button>';
     store.set('tabs',open);store.set('tab',active);
   }
   function activate(id){active=id;renderTabs();}
-  function openTab(id,sub){if(!open.includes(id))open.push(id);active=id;setWork(true);renderTabs();if(sub)subnav(sub);}
+  function openTab(id,sub){if(!open.includes(id))open.push(id);active=id;if(app.classList.contains('split'))setLayout('normal');setWork(true);renderTabs();if(sub)subnav(sub);}
   function closeTab(id){const i=open.indexOf(id);open=open.filter(t=>t!==id);if(active===id)active=open[Math.min(i,open.length-1)]||null;renderTabs();}
   document.addEventListener('click',e=>{
     const o=e.target.closest('[data-open]');
@@ -772,7 +1294,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   document.querySelectorAll('.filters').forEach(f=>f.addEventListener('click',e=>{if(e.target.classList.contains('chip'))f.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===e.target));}));
   document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{if(e.target.tagName==='BUTTON')s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===e.target));}));
   document.querySelectorAll('.switch').forEach(s=>s.addEventListener('click',()=>s.classList.toggle('on')));
-  document.querySelectorAll('.att button:not(.btn)').forEach(b=>b.addEventListener('click',()=>document.querySelectorAll('.att button').forEach(x=>x.classList.toggle('on',x===b))));
+  document.querySelectorAll('.att button:not(.btn)').forEach(b=>b.addEventListener('click',()=>b.closest('.att').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))));
   document.querySelectorAll('.side .item').forEach(i=>i.addEventListener('click',()=>{i.parentElement.querySelectorAll('.item').forEach(x=>x.classList.toggle('on',x===i));}));
 
   /* ---------- decisão do produtor ---------- */
@@ -782,7 +1304,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     d.querySelector('.opts').innerHTML='<span class="muted">Você escolheu: <b>'+b.dataset.decide+'</b></span>';
     const s=document.createElement('div');s.className='sys ok';s.innerHTML='<span class="tag">decisão</span>D2 retomada com "'+b.dataset.decide+'"<time>09:45</time>';
     document.getElementById('msgs-in').appendChild(s);const m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
-    document.getElementById('pend')?.remove();
+    updPend();
   }));
 
   /* ---------- atalhos e tema ---------- */
@@ -797,10 +1319,890 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   const t=store.get('theme',null);if(t)root.dataset.theme=t;
   document.getElementById('theme').addEventListener('click',()=>{const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;root.dataset.theme=dark?'light':'dark';store.set('theme',root.dataset.theme);});
 
+  /* ==========================================================================
+     TELAS ESTENDIDAS (Fase 12, P1) [proposta]: Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows,
+     Bundles, Sessão direta, Daemons e pareamento, Atalhos; mais a paleta, o layout (dividido e chat lateral) e os
+     cartões de permissão. Tudo é desenhado a partir de MOCK. As telas só mexem no que está em MOCK e no chat.
+     ========================================================================== */
+  const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+  const escT=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const esc=s=>escT(s).replace(/"/g,'&quot;');
+  const bd=(c,t,x)=>'<span class="badge'+(c?' '+c:'')+'"'+(x||'')+'>'+t+'</span>';
+  const kbds=a=>a.length?'<span class="keys">'+a.map(k=>'<span class="kbd">'+esc(k)+'</span>').join('')+'</span>':'<span class="faint">sem tecla</span>';
+  const card=(t,r,body,closed)=>'<div class="card'+(closed?' closed':'')+'"><h3><span class="chev">▾</span>'+t+(r?'<span class="r">'+r+'</span>':'')+'</h3><div class="cb">'+body+'</div></div>';
+  const seg=(act,items,cur,cls)=>'<div class="seg'+(cls?' '+cls:'')+'">'+items.map(([v,l])=>'<button'+(v===cur?' class="on"':'')+' data-act="'+act+'" data-arg="'+esc(v)+'">'+l+'</button>').join('')+'</div>';
+  const msgsIn=$('#msgs-in'), msgsBox=$('#msgs');
+  function toBottom(){msgsBox.scrollTop=msgsBox.scrollHeight;}
+  function chatSys(tag,html,cls){const s=document.createElement('div');s.className='sys'+(cls?' '+cls:'');s.innerHTML='<span class="tag">'+tag+'</span><span>'+html+'</span><time>'+MOCK.hora+'</time>';msgsIn.appendChild(s);toBottom();}
+  function updPend(){const n=$$('#msgs-in .decision:not(.done)').length,p=$('#pend');if(!p)return;p.hidden=n===0;p.textContent=n+(n===1?' decisão pendente':' decisões pendentes');}
+
+  /* painéis novos (vazios; cada tela abaixo preenche o seu) */
+  const NEW_PANES=['terminal','navegador','mudancas','arquivos','agenda','ordens','workflows','bundles','direta','daemons','atalhos'];
+  NEW_PANES.forEach(id=>{const d=document.createElement('div');d.className='pane';d.dataset.pane=id;$('.wbody').appendChild(d);});
+  const P=id=>$('[data-pane="'+id+'"]');
+  const ACT={};  /* ações dos botões [data-act]: (arg, elemento) */
+
+  /* ---------- 1. TERMINAL ---------- */
+  const T={sess:MOCK.terminal.sessoes.map(s=>Object.assign({},s,{linhas:s.linhas.slice()})),cur:0,modo:MOCK.terminal.modo,buf:'',hist:[],hi:0,n:MOCK.terminal.sessoes.length};
+  P('terminal').innerHTML=
+    '<div class="rowbar"><div class="subnav" id="term-tabs"></div><button class="btn sm" data-act="t-new">+ nova sessão</button><button class="btn ghost sm" data-act="t-close" id="term-close">Fechar sessão</button><span class="sp"></span>'
+    +seg('t-mode',[['sandbox','sandbox'],['host','host']],T.modo)
+    +'<button class="btn sm danger" data-act="t-stop">■ Parar processo</button><button class="btn sm" data-act="t-clear">Limpar</button></div>'
+    +'<div class="note" id="term-state"></div><p class="cmp" id="term-det"></p><div class="term-screen" id="term-screen" data-act="t-focus"></div>';
+  function termLine(l){const pr='<span class="tp">'+MOCK.cenario.prompt+'</span><span class="tm">:'+MOCK.cenario.worktree+'$</span> ';return l.k==='cmd'?'<div>'+pr+escT(l.t)+'</div>':'<div class="tl-'+l.k+'">'+escT(l.t)+'</div>';}
+  function drawTerm(focus){
+    const s=T.sess[T.cur];
+    $('#term-tabs').innerHTML=T.sess.map((x,i)=>'<button'+(i===T.cur?' class="on"':'')+' data-act="t-tab" data-arg="'+i+'">'+esc(x.nome)+(x.pid?' ●':'')+'</button>').join('');
+    $('#term-close').hidden=T.sess.length<2;
+    $$('[data-act="t-mode"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===T.modo));
+    const st=$('#term-state');st.className='note '+(T.modo==='sandbox'?'ok':'warn');
+    st.innerHTML='<span class="mono">'+esc(MOCK.cenario.cwd)+'</span><span>·</span><span>'+esc(T.modo==='sandbox'?MOCK.terminal.sandbox:MOCK.terminal.host)+'</span><span class="sp"></span>'
+      +(s.pid?bd('run','pid '+s.pid+' em execução'):'')+bd('','app.terminal: '+T.modo);
+    $('#term-det').textContent=T.modo==='sandbox'?MOCK.terminal.sandboxDet:MOCK.terminal.hostDet;
+    const scr=$('#term-screen');
+    scr.innerHTML=s.linhas.map(termLine).join('')+'<div class="term-line"><span class="tp">'+MOCK.cenario.prompt+'</span><span class="tm">:'+MOCK.cenario.worktree+'$</span> <span id="term-buf">'+escT(T.buf)+'</span><span class="tcur"></span><input class="term-in" id="term-in" aria-label="Comando do terminal" autocomplete="off" spellcheck="false"></div>';
+    $('#term-in').value=T.buf;
+    if(focus)$('#term-in').focus({preventScroll:true});
+    scr.scrollTop=scr.scrollHeight;
+  }
+  function termRun(cmd){
+    const s=T.sess[T.cur];cmd=cmd.trim();if(!cmd)return;
+    T.hist.push(cmd);T.hi=T.hist.length;
+    if(cmd==='clear'){s.linhas=[];return;}
+    s.linhas.push({k:'cmd',t:cmd});
+    const r=MOCK.terminal.respostas[cmd];
+    if(r)r.forEach(l=>s.linhas.push(l));else s.linhas.push({k:'e',t:'bash: '+cmd.split(' ')[0]+': '+MOCK.terminal.erro});
+  }
+  ACT['t-new']=()=>{T.n++;T.sess.push({id:'s'+T.n,nome:'shell '+T.n,pid:null,linhas:[]});T.cur=T.sess.length-1;drawTerm(true);};
+  ACT['t-close']=()=>{if(T.sess.length<2)return;T.sess.splice(T.cur,1);T.cur=Math.max(0,T.cur-1);drawTerm();};
+  ACT['t-tab']=a=>{T.cur=+a;drawTerm(true);};
+  ACT['t-mode']=a=>{T.modo=a;drawTerm();};
+  ACT['t-clear']=()=>{T.sess[T.cur].linhas=[];drawTerm(true);};
+  ACT['t-stop']=()=>{const s=T.sess[T.cur];if(s.pid){s.linhas.push({k:'m',t:'^C'},{k:'w',t:'processo '+s.pid+' interrompido (SIGINT)'});s.pid=null;}else s.linhas.push({k:'w',t:'nenhum processo em execução nesta sessão'});drawTerm(true);};
+  ACT['t-focus']=(a,el,e)=>{if(!window.getSelection().toString())$('#term-in')?.focus({preventScroll:true});};
+  document.addEventListener('input',e=>{if(e.target.id==='term-in'){T.buf=e.target.value;$('#term-buf').textContent=T.buf;}});
+  document.addEventListener('keydown',e=>{
+    if(e.target.id!=='term-in')return;
+    if(e.key==='Enter'){e.preventDefault();const c=T.buf;T.buf='';termRun(c);drawTerm(true);}
+    else if(e.key==='ArrowUp'&&T.hist.length){e.preventDefault();T.hi=Math.max(0,T.hi-1);T.buf=T.hist[T.hi]||'';drawTerm(true);}
+    else if(e.key==='ArrowDown'&&T.hist.length){e.preventDefault();T.hi=Math.min(T.hist.length,T.hi+1);T.buf=T.hist[T.hi]||'';drawTerm(true);}
+  });
+  drawTerm();
+
+  /* ---------- 2. NAVEGADOR ---------- */
+  const N={hist:[0],hi:0,ctrl:MOCK.navegador.controle,ind:false,ind_list:MOCK.navegador.indicacoes.map(x=>Object.assign({},x)),ext:Object.assign({},MOCK.navegador.extensao)};
+  function pageHtml(pg){
+    const bl=pg.card.blocos.map(b=>b.t==='p'?'<p>'+esc(b.txt)+'</p>':b.t==='fld'?'<div class="pg-fld" data-sel="'+esc(b.sel)+'">'+esc(b.txt)+'</div>':'<div class="pg-btn'+(b.pri?' pri':'')+'" data-sel="'+esc(b.sel)+'">'+esc(b.txt)+'</div>').join('');
+    return '<div class="pg"><div class="pg-nav"><b>Loja</b>'+pg.nav.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div><div class="pg-body"><div class="pg-card"><h5>'+esc(pg.card.titulo)+'</h5>'+bl+'</div></div></div>';
+  }
+  P('navegador').innerHTML=
+    '<div class="rowbar"><span class="muted" style="font-size:12.5px">controle:</span><div id="br-ctrl"></div><button class="btn sm" data-act="br-take" id="br-take">Assumir o controle</button><button class="btn sm" data-act="br-give" id="br-give">Devolver</button><span class="sp"></span><button class="btn sm" data-act="br-ind" id="br-ind">◎ Indicar elemento</button></div>'
+    +'<div class="br"><div class="br-bar"><button class="ib" data-act="br-back" id="br-back" title="Voltar">←</button><button class="ib" data-act="br-fwd" id="br-fwd" title="Avançar">→</button><button class="ib" data-act="br-reload" title="Recarregar">⟳</button><input class="in br-url" id="br-url" readonly aria-label="Endereço"></div>'
+    +'<div class="br-view" id="br-view"></div></div>'
+    +'<div id="br-list"></div><div id="br-ext"></div>';
+  function drawBr(){
+    const pg=MOCK.navegador.paginas[N.hist[N.hi]];
+    $('#br-url').value=pg.url;$('#br-view').innerHTML=pageHtml(pg)+'<span class="badge run br-cap">'+(N.ctrl==='Ator'?'● ao vivo · 1280×720':'● você está no controle')+'</span>';
+    $('#br-view').classList.toggle('ind',N.ind);
+    $('#br-back').disabled=N.hi===0;$('#br-fwd').disabled=N.hi>=N.hist.length-1;
+    $('#br-ctrl').innerHTML=seg('',[['Ator','Ator'],['você','você']],N.ctrl,'ro');
+    $('#br-take').disabled=N.ctrl==='você';$('#br-give').disabled=N.ctrl==='Ator';
+    const bi=$('#br-ind');bi.classList.toggle('pri',N.ind);bi.textContent=N.ind?'◎ Indicando… (clique no elemento)':'◎ Indicar elemento';
+    if(N.ind){const first=$('#br-view [data-sel*="google"]')||$('#br-view [data-sel]');if(first)first.classList.add('hl');}
+    drawInd();drawExt();
+  }
+  function drawInd(){
+    const L=N.ind_list;
+    $('#br-list').innerHTML=card('Indicações (web_element)',L.length+(L.length===1?' na fila':' na fila'),L.length?L.map((x,i)=>
+      '<div class="ind-row"><div class="thumb" title="Captura do elemento"><i class="'+(x.cap==='fld'?'l':'')+'"></i></div><div style="min-width:0"><div class="mono" style="font-size:12px;overflow-wrap:anywhere">'+esc(x.sel)+'</div><div class="muted">“'+esc(x.texto)+'” · '+esc(x.url)+'</div><input class="in" data-ind-c="'+i+'" placeholder="Comentário (vai junto ao chat)" value="'+esc(x.com||'')+'"></div>'
+      +'<div class="actions"><button class="btn pri sm" data-act="ind-send" data-arg="'+i+'"'+(x.enviada?' disabled':'')+'>'+(x.enviada?'Enviada ✓':'Enviar ao chat')+'</button><button class="btn ghost sm" data-act="ind-del" data-arg="'+i+'">Remover</button></div></div>').join('')
+      :'<div class="faint" style="font-size:12.5px">Nenhuma indicação. Ligue «Indicar elemento» e clique na página.</div>');
+  }
+  function drawExt(){
+    const x=N.ext,ok=x.estado==='pareada';
+    $('#br-ext').innerHTML=card('Extensão do navegador',bd(ok?'ok':'warn',x.estado),
+      '<div class="kv"><span class="muted">Navegador</span><span>'+esc(x.navegador)+'</span></div><div class="kv"><span class="muted">Extensão</span><span>versão '+esc(x.versao)+'</span></div>'
+      +'<div class="kv"><span class="muted">Grupo de abas do cenário</span><span>'+esc(x.grupo)+' · '+x.abas+' abas</span></div>'
+      +'<div class="actions" style="margin-top:12px">'+(ok?'<button class="btn danger sm" data-act="ext-stop">■ Parar</button>':'<button class="btn sm" data-act="ext-pair">Parear de novo</button>')+'</div>'
+      +'<p class="cmp" style="margin:10px 0 0">'+(ok?'Parar solta o grupo de abas e o Ator perde o controle do navegador.':'Parada: o Ator não controla mais o navegador.')+'</p>');
+  }
+  ACT['br-take']=()=>{N.ctrl='você';drawBr();};
+  ACT['br-give']=()=>{N.ctrl='Ator';drawBr();};
+  ACT['br-ind']=()=>{N.ind=!N.ind;drawBr();};
+  ACT['br-back']=()=>{if(N.hi>0){N.hi--;drawBr();}};
+  ACT['br-fwd']=()=>{if(N.hi<N.hist.length-1){N.hi++;drawBr();}};
+  ACT['br-reload']=()=>drawBr();
+  ACT['ind-send']=a=>{const x=N.ind_list[+a];x.enviada=true;chatSys('web_element','<span class="mono">'+esc(x.sel)+'</span> · “'+esc(x.texto)+'” · captura anexada'+(x.com?' · '+esc(x.com):''));drawInd();};
+  ACT['ind-del']=a=>{N.ind_list.splice(+a,1);drawInd();};
+  ACT['ext-stop']=()=>{N.ext.estado='parada';N.ext.abas=0;drawExt();chatSys('navegador','extensão parada: o Ator perdeu o controle do navegador','warn');};
+  ACT['ext-pair']=()=>{N.ext.estado='pareada';N.ext.abas=MOCK.navegador.extensao.abas;drawExt();};
+  const brView=$('#br-view');
+  brView.addEventListener('mouseover',e=>{if(!N.ind)return;const t=e.target.closest('[data-sel]');if(!t)return;$$('.hl',brView).forEach(x=>x.classList.remove('hl'));t.classList.add('hl');});
+  brView.addEventListener('click',e=>{
+    const t=e.target.closest('[data-sel]');if(!t)return;
+    if(N.ind){
+      const sel=t.dataset.sel;if(!N.ind_list.some(x=>x.sel===sel)){N.ind_list.push({sel:sel,texto:t.textContent.trim(),url:MOCK.navegador.paginas[N.hist[N.hi]].url.replace(/^https?:\/\//,'').split('?')[0],cap:t.classList.contains('pg-fld')?'fld':'btn',enviada:false});}
+      N.ind=false;drawBr();return;
+    }
+    if(N.ctrl==='você'&&/google/.test(t.dataset.sel)&&N.hi===N.hist.length-1&&N.hist[N.hi]===0){N.hist.push(1);N.hi++;drawBr();}
+  });
+  document.addEventListener('input',e=>{const i=e.target.dataset&&e.target.dataset.indC;if(i!==undefined)N.ind_list[+i].com=e.target.value;});
+  drawBr();
+
+  /* ---------- 3. MUDANÇAS ---------- */
+  const D={f:0,modo:MOCK.mudancas.modo,cm:{}};
+  const mf=MOCK.mudancas.arquivos;
+  P('mudancas').innerHTML=
+    '<div class="rowbar"><b>'+mf.length+' arquivos alterados</b>'+bd('ok','+'+mf.reduce((a,f)=>a+f.add,0))+bd('err','−'+mf.reduce((a,f)=>a+f.del,0))+'<span class="sp"></span>'
+    +seg('d-mode',[['unificado','Unificado'],['lado','Lado a lado']],D.modo)+'</div>'
+    +'<p class="cmp">Passe o mouse numa linha e use «＋ comentar». O comentário vira um <code>code_snippet</code> no chat.</p>'
+    +'<div class="traj"><div class="att" id="d-files"></div><div id="d-out" style="min-width:0"></div></div>';
+  function diffEntries(f){let o=f.ini[0],n=f.ini[1];return f.linhas.map(([t,x],i)=>{const e={t:t,x:x,i:i,o:null,n:null};if(t!=='+'){e.o=o++;}if(t!=='-'){e.n=n++;}return e;});}
+  function cmBlock(f,e,key){
+    const c=D.cm[key];if(!c)return '';
+    const ln=f.p+':L'+(e.n||e.o);
+    if(c.sent)return '<div class="dcm"><span class="badge ok">enviado ao chat</span> <b class="mono" style="font-size:12px">'+esc(ln)+'</b> · “'+esc(c.txt)+'”</div>';
+    return '<div class="dcm"><b>Comentário em <span class="mono" style="font-size:12px">'+esc(ln)+'</span></b> <span class="faint">· vira um code_snippet no chat</span><textarea class="in" rows="2" data-cm-t="'+esc(key)+'" placeholder="Escreva o comentário…">'+escT(c.txt||'')+'</textarea><div class="acts"><button class="btn pri sm" data-act="cm-send" data-arg="'+esc(key)+'">Enviar ao chat</button><button class="btn ghost sm" data-act="cm-cancel" data-arg="'+esc(key)+'">Cancelar</button></div></div>';
+  }
+  function drawDiff(){
+    const f=mf[D.f],E=diffEntries(f);
+    $('#d-files').innerHTML=mf.map((x,i)=>'<button'+(i===D.f?' class="on"':'')+' data-act="d-file" data-arg="'+i+'"><b class="mono" style="font-size:12px;overflow-wrap:anywhere">'+esc(x.p)+'</b><small>+'+x.add+' −'+x.del+(x.novo?' · novo':'')+'</small></button>').join('');
+    const oc=E.filter(e=>e.t!=='+').length,nc=E.filter(e=>e.t!=='-').length;
+    const head='<div class="dh">@@ -'+f.ini[0]+','+oc+' +'+f.ini[1]+','+nc+' @@ · '+esc(f.p)+' · trecho 1 de 1 (resumo)</div>';
+    const sg={'+':'+ ','-':'− ',' ':'  '};
+    const cell=(e,cls,key)=>'<span class="t'+cls+'">'+sg[e.t]+escT(e.x)+'<button class="cm" data-act="cm-open" data-arg="'+key+'">＋ comentar</button></span>';
+    let rows='';
+    if(D.modo==='unificado'){
+      E.forEach(e=>{const key=D.f+':'+e.i;
+        rows+='<div class="dl"><span class="n">'+(e.o??'')+'</span><span class="n">'+(e.n??'')+'</span>'+cell(e,e.t==='+'?' add':e.t==='-'?' del':'',key)+'</div>'+cmBlock(f,e,key);});
+    }else{
+      const R=[];let i=0;
+      while(i<E.length){if(E[i].t===' '){R.push([E[i],E[i]]);i++;continue;}
+        const ds=[],as=[];while(i<E.length&&E[i].t==='-'){ds.push(E[i]);i++;}while(i<E.length&&E[i].t==='+'){as.push(E[i]);i++;}
+        for(let j=0;j<Math.max(ds.length,as.length);j++)R.push([ds[j]||null,as[j]||null]);}
+      R.forEach(([l,r])=>{
+        const kl=l?D.f+':'+l.i:'',kr=r?D.f+':'+r.i:'';
+        const L=l?(l.t==='-'?cell(l,' del',kl):'<span class="t">'+sg[' ']+escT(l.x)+'</span>'):'<span class="t"></span>';
+        const Rr=r?cell(r,r.t==='+'?' add':'',kr):'<span class="t"></span>';
+        rows+='<div class="dl"><span class="n">'+(l?l.o:'')+'</span>'+L+'<span class="n">'+(r?r.n:'')+'</span>'+Rr+'</div>'
+          +(l&&l.t==='-'?cmBlock(f,l,kl):'')+(r?cmBlock(f,r,kr):'');});
+    }
+    $('#d-out').innerHTML='<div class="diff'+(D.modo==='lado'?' sbs':'')+'">'+head+rows+'</div>';
+  }
+  ACT['d-file']=a=>{D.f=+a;drawDiff();};
+  ACT['d-mode']=a=>{D.modo=a;drawDiff();};
+  ACT['cm-open']=a=>{if(!D.cm[a])D.cm[a]={txt:'',sent:false};drawDiff();const t=$('[data-cm-t="'+a+'"]');if(t)t.focus({preventScroll:true});};
+  ACT['cm-cancel']=a=>{delete D.cm[a];drawDiff();};
+  ACT['cm-send']=a=>{
+    const c=D.cm[a];if(!c||!c.txt.trim())return;
+    const [fi,li]=a.split(':').map(Number),f=mf[fi],e=diffEntries(f)[li];
+    c.sent=true;chatSys('code_snippet','<span class="mono">'+esc(f.p)+':L'+(e.n||e.o)+'</span> · “'+esc(c.txt.trim())+'” · trecho anexado');drawDiff();
+  };
+  document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.cmT;if(k&&D.cm[k])D.cm[k].txt=e.target.value;});
+  drawDiff();
+
+  /* ---------- 4. ARQUIVOS ---------- */
+  const F={open:MOCK.arquivos.aberto,closed:{},mode:'ver',ator:MOCK.arquivos.ator,edit:{},pg:1};
+  P('arquivos').innerHTML='<div class="traj"><div class="tree card" id="f-tree" style="padding:8px;margin:0;align-self:start"></div><div id="f-view" style="min-width:0"></div></div>';
+  function hi(line){
+    return escT(line).replace(/(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(export|class|const|let|async|await|return|import|from|private|constructor|new|interface|static|describe|it|expect)\b|\b(\d+)\b/g,
+      (m,c,s,k,n)=>c?'<span class="sx-c">'+c+'</span>':s?'<span class="sx-s">'+s+'</span>':k?'<span class="sx-k">'+k+'</span>':'<span class="sx-n">'+n+'</span>');
+  }
+  function drawFiles(){
+    const A=MOCK.arquivos,hidden=p=>Object.keys(F.closed).some(c=>F.closed[c]&&p.indexOf(c+'/')===0);
+    $('#f-tree').innerHTML='<div class="tree">'+A.arvore.filter(x=>!hidden(x.p)).map(x=>{
+      const nm=x.p.split('/').pop(),gl=x.t==='dir'?(F.closed[x.p]?'▸':'▾'):x.t==='img'?'▨':x.t==='pdf'?'▤':'·';
+      return '<button class="tr'+(x.p===F.open?' on':'')+'" style="--d:'+x.d+'" data-act="'+(x.t==='dir'?'f-dir':'f-open')+'" data-arg="'+esc(x.p)+'"><span class="gl">'+gl+'</span><span>'+esc(nm)+(x.t==='dir'?'/':'')+'</span>'+(x.mod?bd(x.mod==='A'?'ok':'warn',x.mod):'')+'</button>';}).join('')+'</div>';
+    const it=A.arvore.find(x=>x.p===F.open),txt=it.t==='txt';
+    const src=F.edit[F.open]!==undefined?F.edit[F.open]:(A.texto[F.open]||'');
+    const lines=src.split('\n');
+    const locked=F.ator==='ativo'&&A.edicao==='idle_only';
+    let body='';
+    if(txt&&F.mode==='ver')body='<pre class="code">'+lines.map((l,i)=>'<span class="cl"><i>'+(i+1)+'</i>'+hi(l)+'</span>').join('')+'</pre>';
+    else if(txt){
+      body=(locked?'<div class="note warn" style="margin:10px 10px 0">Ator ativo — edição bloqueada<span class="sp"></span>'+bd('','app.files.edit: '+A.edicao)+'</div>':'<div class="note ok" style="margin:10px 10px 0">Ator ocioso — edição liberada<span class="sp"></span>'+bd('','app.files.edit: '+A.edicao)+'</div>')
+        +'<textarea class="in editor" id="f-ed" spellcheck="false"'+(locked?' disabled':'')+'>'+escT(src)+'</textarea>'
+        +'<div class="actions end" style="padding:8px 10px;border-top:1px solid var(--line)"><button class="btn ghost sm" data-act="f-ver">Descartar</button><button class="btn pri sm" data-act="f-save"'+(locked?' disabled':'')+'>Salvar</button></div>';
+    }else if(it.t==='img'){
+      body='<div class="imgv"><svg viewBox="0 0 520 190" role="img" aria-label="Fluxo OAuth: navegador, API da loja e provedor"><path d="M150 95 H200"/><path d="M320 95 H370" class="h"/><path d="M260 70 V30 H100 V60" class="h"/>'
+        +'<rect x="20" y="62" width="130" height="66" rx="9"/><text x="36" y="92">Navegador</text><text class="s" x="36" y="110">/login</text>'
+        +'<rect class="a" x="200" y="62" width="120" height="66" rx="9"/><text x="216" y="92">API da loja</text><text class="s" x="216" y="110">OAuthService</text>'
+        +'<rect x="370" y="62" width="130" height="66" rx="9"/><text x="386" y="92">Provedor</text><text class="s" x="386" y="110">Google · GitHub</text>'
+        +'<text class="s" x="110" y="24">2. redireciona com state</text><text class="s" x="214" y="156">1. authorize()  3. callback(code)</text></svg></div>';
+    }else if(it.t==='pdf'){
+      body='<div class="pdf"><div class="pdf-pg">'+(F.pg===1?'<div class="tt"></div>':'')+Array.from({length:14},(_,i)=>'<div class="ln" style="width:'+(i%5===4?'60':'100')+'%"></div>').join('')+'</div><div class="actions"><button class="btn sm" data-act="f-pg" data-arg="-1"'+(F.pg<=1?' disabled':'')+'>‹</button><span class="muted" style="font-size:12.5px">Página '+F.pg+' de 3</span><button class="btn sm" data-act="f-pg" data-arg="1"'+(F.pg>=3?' disabled':'')+'>›</button></div></div>';
+    }
+    const meta=txt?bd('',lines.length+' linhas · UTF-8'):it.t==='img'?bd('','imagem · 1040×380 (desenhada em SVG neste mockup)'):bd('','PDF · 3 páginas (página de exemplo)');
+    $('#f-view').innerHTML='<div class="viewer"><div class="viewer-h"><b class="mono" style="font-size:12.5px;overflow-wrap:anywhere">'+esc(F.open)+'</b>'+meta+'<span class="sp"></span>'
+      +(txt?seg('f-mode',[['ver','Ver'],['editar','Editar']],F.mode):'')
+      +'<span class="faint" style="font-size:11.5px">Ator:</span><span title="Simula o estado do Ator no mockup">'+seg('f-ator',[['ativo','ativo'],['ocioso','ocioso']],F.ator)+'</span></div><div class="viewer-b">'+body+'</div></div>';
+  }
+  ACT['f-dir']=a=>{F.closed[a]=!F.closed[a];drawFiles();};
+  ACT['f-open']=a=>{F.open=a;F.mode='ver';F.pg=1;drawFiles();};
+  ACT['f-mode']=a=>{F.mode=a;drawFiles();};
+  ACT['f-ver']=()=>{F.mode='ver';delete F.edit[F.open];drawFiles();};
+  ACT['f-ator']=a=>{F.ator=a;drawFiles();};
+  ACT['f-pg']=a=>{F.pg=Math.min(3,Math.max(1,F.pg+ +a));drawFiles();};
+  ACT['f-save']=()=>{F.mode='ver';chatSys('arquivo','<span class="mono">'+esc(F.open)+'</span> salvo por você (Ator ocioso)');drawFiles();};
+  document.addEventListener('input',e=>{if(e.target.id==='f-ed')F.edit[F.open]=e.target.value;});
+  drawFiles();
+
+  /* ---------- 5a. AGENDA ---------- */
+  const A={list:MOCK.agenda.map(x=>Object.assign({},x))};
+  const GAT={once:'uma vez',cron:'cron',interval:'intervalo',after_reset:'após o reset'};
+  const AST={active:['ok','ativa'],paused:['warn','pausada'],completed:['','concluída']};
+  const ARUN={fired:['info','disparada'],skipped:['warn','pulada'],deferred:['info','adiada'],missed:['err','perdida'],finished:['ok','terminou'],failed:['err','falhou']};
+  P('agenda').innerHTML='<div class="cfg-head"><b id="ag-n"></b><span class="sp"></span><button class="btn pri sm">+ Nova tarefa</button></div><div class="card"><h3><span class="chev">▾</span>Tarefas agendadas<span class="r">horário de São Paulo (UTC-3)</span></h3><div class="cb tw" id="ag-t"></div></div>';
+  function drawAgenda(){
+    $('#ag-n').textContent=A.list.length+' tarefas agendadas';
+    $('#ag-t').innerHTML='<table><thead><tr><th>Ativa</th><th>Tarefa</th><th>Gatilho</th><th>Próxima execução</th><th>Janela</th><th>Estado</th><th>Última execução</th><th></th></tr></thead><tbody>'
+      +A.list.map(x=>'<tr><td><button class="switch'+(x.estado==='active'?' on':'')+'" data-act="ag-toggle" data-arg="'+x.id+'"'+(x.estado==='completed'?' disabled style="opacity:.4"':'')+' aria-label="Ativar ou pausar"></button></td><td><b>'+esc(x.nome)+'</b></td><td>'+GAT[x.gatilho]+' <span class="mono faint" style="font-size:11.5px">'+esc(x.expr)+'</span></td><td>'+esc(x.prox)+'</td><td class="mono" style="font-size:12px">'+esc(x.janela)+'</td><td>'+bd(AST[x.estado][0],AST[x.estado][1])+'</td><td>'+bd(ARUN[x.ultima][0],ARUN[x.ultima][1])+' <span class="faint" style="font-size:11.5px">'+esc(x.quando)+'</span></td><td class="right"><button class="btn sm" data-act="ag-run" data-arg="'+x.id+'">Rodar agora</button></td></tr>').join('')+'</tbody></table>';
+  }
+  ACT['ag-toggle']=a=>{const x=A.list.find(t=>t.id===a);if(x.estado==='completed')return;x.estado=x.estado==='active'?'paused':'active';drawAgenda();};
+  ACT['ag-run']=a=>{const x=A.list.find(t=>t.id===a);x.ultima='fired';x.quando='hoje '+MOCK.hora;drawAgenda();chatSys('agenda','“'+esc(x.nome)+'” disparada agora (fora da agenda)');};
+  drawAgenda();
+
+  /* ---------- 5b. ORDENS (as diretrizes do Produtor) ---------- */
+  const O={list:MOCK.ordens.map(x=>Object.assign({},x)),f:'vigente'};
+  P('ordens').innerHTML='<div class="cfg-head">'+seg('o-f',[['vigente','Vigentes'],['agendada','Agendadas'],['encerrada','Encerradas']],O.f)+'<span class="sp"></span></div>'
+    +card('Dar uma ordem','do Produtor ao Diretor','<div class="rowbar" style="margin:0"><select id="o-esc"><option value="global">Global</option><option value="loja-api">Cenário loja-api</option><option value="relatorio-mensal">Cenário relatorio-mensal</option></select><select id="o-tipo"><option>instrução</option><option>regra</option><option>suspensão</option></select><input class="in" id="o-txt" style="flex:1;min-width:180px" placeholder="O que o Diretor deve seguir…"><button class="btn pri sm" data-act="o-add">Emitir ordem</button></div>')
+    +'<div id="o-out"></div>';
+  const OT={'instrução':'info','regra':'run','suspensão':'warn'};
+  function drawOrdens(){
+    $$('[data-act="o-f"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===O.f));
+    const rows=O.list.filter(x=>x.vig===O.f),grupos={};
+    rows.forEach(x=>{(grupos[x.escopo]=grupos[x.escopo]||[]).push(x);});
+    const keys=Object.keys(grupos).sort((a,b)=>a==='global'?-1:b==='global'?1:a.localeCompare(b));
+    $('#o-out').innerHTML=keys.length?keys.map(k=>card(k==='global'?'Globais':'Do cenário · '+esc(k),grupos[k].length+(grupos[k].length===1?' ordem':' ordens'),
+      '<table><thead><tr><th>Tipo</th><th>Ordem</th><th>Vigência</th><th></th></tr></thead><tbody>'+grupos[k].map(x=>'<tr><td>'+bd(OT[x.tipo],x.tipo)+'</td><td>'+esc(x.texto)+(x.susp?' '+bd('warn','suspensa em '+esc(x.susp)):'')+'</td><td style="white-space:nowrap">'+esc(x.desde)+' → '+esc(x.ate)+'</td><td class="right">'
+        +(x.vig==='encerrada'?'':'<div class="actions end"><button class="btn sm" data-act="o-ext" data-arg="'+x.id+'">Prorrogar</button>'+(x.escopo==='global'&&x.vig==='vigente'?'<button class="btn sm" data-act="o-sus" data-arg="'+x.id+'">Suspender em loja-api</button>':'')+'<button class="btn sm danger" data-act="o-rev" data-arg="'+x.id+'">Revogar</button></div>')+'</td></tr>').join('')+'</tbody></table>')).join('')
+      :'<div class="card"><div class="cb" style="padding-top:14px"><span class="faint">Nenhuma ordem nesta lista.</span></div></div>';
+  }
+  ACT['o-f']=a=>{O.f=a;drawOrdens();};
+  ACT['o-add']=()=>{const t=$('#o-txt').value.trim();if(!t)return;O.list.unshift({id:'o'+(O.list.length+1),escopo:$('#o-esc').value,tipo:$('#o-tipo').value,texto:t,vig:'vigente',desde:'hoje '+MOCK.hora,ate:'sem prazo'});$('#o-txt').value='';O.f='vigente';drawOrdens();chatSys('ordem','nova ordem ('+esc($('#o-tipo').value)+', '+esc($('#o-esc').value)+'): '+esc(t));};
+  ACT['o-ext']=a=>{const x=O.list.find(o=>o.id===a);x.ate='+7 dias (prorrogada)';drawOrdens();};
+  ACT['o-sus']=a=>{const x=O.list.find(o=>o.id===a);x.susp='loja-api';drawOrdens();};
+  ACT['o-rev']=a=>{const x=O.list.find(o=>o.id===a);x.vig='encerrada';x.ate='hoje '+MOCK.hora;drawOrdens();};
+  drawOrdens();
+
+  /* ---------- 10a. WORKFLOWS ---------- */
+  /* Editor em grafo (Fase 12, P1b, N393) [proposta]. O YAML é a fonte: o parser e o serializador abaixo entendem só o
+     subconjunto dos workflows prontos (docs/27): `nodes` como mapa, `edges` como `a -> b when condição`. O resto do
+     arquivo (cabeçalho, inputs, triggers, limits) passa intacto. A posição dos nós sai do layout em camadas e nunca vai
+     para o YAML. O mesmo modelo serve ao P15b, que troca o parser pelo do `packages/client`. */
+  const WF=MOCK.workflows, WCAT=WF.catalogo, WFIM=['done','cancelled'], WSIM=450;
+  const W={sel:WF.selecionado,ed:WF.editor,modo:WF.porMudanca,lib:WF.biblioteca.map(x=>Object.assign({},x)),
+    m:null,erro:null,prob:[],perdas:[],antes:null,pick:null,lig:null,cn:null,pd:null,st:null,se:null,tok:0,res:'ok',sim:null};
+
+  /* -- YAML: parser e serializador mínimos -- */
+  const wInd=l=>l.length-l.trimStart().length, wVazia=l=>!l.trim(), wCom=l=>/^\s*#/.test(l);
+  function stripC(s){let q='';for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c===q)q='';}else if(c==='"'||c==="'")q=c;else if(c==='#'&&(i===0||/\s/.test(s[i-1])))return[s.slice(0,i).replace(/\s+$/,''),s.slice(i)];}return[s,''];}
+  const unq=r=>{r=r.trim();if(r.length>1&&r[0]==="'"&&r[r.length-1]==="'")return r.slice(1,-1).replace(/''/g,"'");if(r.length>1&&r[0]==='"'&&r[r.length-1]==='"')return r.slice(1,-1).replace(/\\(["\\nt])/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':c);return r;};
+  const qv=v=>{v=String(v);if(/^[{[]/.test(v)||/^[\w./-]+$/.test(v))return v;if(v==='')return "''";return /\n/.test(v)?'"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n')+'"':"'"+v.replace(/'/g,"''")+"'";};
+  function splitTop(s,sep){const o=[];let d=0,q='',c='';for(const ch of s){if(q){c+=ch;if(ch===q)q='';continue;}if(ch==='"'||ch==="'"){q=ch;c+=ch;continue;}if(ch==='{'||ch==='[')d++;if(ch==='}'||ch===']')d--;if(ch===sep&&d===0){o.push(c);c='';continue;}c+=ch;}if(c.trim())o.push(c);return o;}
+  function colonAt(s){let q='';for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c===q)q='';}else if(c==='"'||c==="'")q=c;else if(c===':'&&(i===s.length-1||s[i+1]===' '))return i;}return -1;}
+  function flowPairs(s){s=s.trim();if(s[0]!=='{'||s[s.length-1]!=='}')throw new Error('mapa em linha mal formado: '+s);return splitTop(s.slice(1,-1),',').map(p=>{const i=colonAt(p);if(i<0)throw new Error('par sem «:» em '+p.trim());return[p.slice(0,i).trim(),p.slice(i+1).trim()];});}
+  function wBlock(lines,ind){const o=[];lines.forEach(l=>{if(wVazia(l)||wCom(l)){if(o.length)o[o.length-1].lines.push(l);return;}const d=wInd(l);if(d===ind){const m=/^\s*([\w.-]+):(.*)$/.exec(l);if(!m)throw new Error('linha inesperada «'+l.trim()+'»');o.push({k:m[1],rest:stripC(m[2])[0].trim(),lines:[l]});}else if(d>ind&&o.length)o[o.length-1].lines.push(l);else throw new Error('indentação inesperada em «'+l.trim()+'»');});return o;}
+  function wNodes(seg,r){
+    if(seg.rest&&!/^(\{\}|\[\])$/.test(seg.rest))throw new Error('nodes em linha não é suportado pelo mockup');
+    const B=seg.body;let pend=[],i=0;
+    while(i<B.length){
+      const l=B[i];
+      if(wVazia(l)||wCom(l)){pend.push(l);i++;continue;}
+      const m=/^ {2}([\w.-]+):(.*)$/.exec(l);
+      if(!m||wInd(l)!==2)throw new Error('nodes: linha inesperada «'+l.trim()+'»');
+      const src=[l];i++;
+      for(;;){let j=i;while(j<B.length&&(wVazia(B[j])||(wCom(B[j])&&wInd(B[j])>2)))j++;if(j<B.length&&wInd(B[j])>2){while(i<=j){src.push(B[i]);i++;}}else break;}
+      const n={id:m[1],pre:pend,src,dirty:false,step:'',role:'',params:[],extra:[]};pend=[];
+      const rest=stripC(m[2])[0].trim();
+      if(rest)flowPairs(rest).forEach(([k,v])=>{if(k==='step')n.step=unq(v);else if(k==='role')n.role=unq(v);else if(k==='params')n.params=flowPairs(v).map(([a,b])=>({k:a,raw:b,v:unq(b),sub:null}));else n.extra.push('    '+k+': '+v);});
+      else wBlock(src.slice(1),4).forEach(b=>{if(b.k==='step')n.step=unq(b.rest);else if(b.k==='role')n.role=unq(b.rest);else if(b.k==='params'){n.params=b.rest?flowPairs(b.rest).map(([a,c])=>({k:a,raw:c,v:unq(c),sub:null})):wBlock(b.lines.slice(1),6).map(p=>({k:p.k,raw:p.rest,v:unq(p.rest),sub:p.lines.length>1?p.lines.slice(1):null}));}else n.extra.push(...b.lines);});
+      r.nodes.push(n);
+    }
+    r.tail.nodes=pend;
+  }
+  function wEdges(seg,r){
+    if(seg.rest&&!/^(\[\]|\{\})$/.test(seg.rest))throw new Error('edges em linha não é suportado pelo mockup');
+    let pend=[];
+    seg.body.forEach(l=>{
+      if(wVazia(l)||wCom(l)){pend.push(l);return;}
+      const [c,cm]=stripC(l),m=/^\s*-\s+([\w.-]+)\s*->\s*([\w.-]+)(?:\s+when\s+(.+?))?\s*$/.exec(c);
+      if(!m)throw new Error('edges: o mockup só entende «a -> b when condição» (linha «'+l.trim()+'»)');
+      r.edges.push({from:m[1],to:m[2],when:m[3]||'',pre:pend,src:l,cm,dirty:false});pend=[];
+    });
+    r.tail.edges=pend;
+  }
+  function wParse(text){
+    const pre=[],segs=[];let cur=null;
+    text.replace(/\r/g,'').split('\n').forEach(l=>{const m=/^([A-Za-z_][\w-]*):(.*)$/.exec(l);if(m){cur={key:m[1],head:l,rest:stripC(m[2])[0].trim(),body:[]};segs.push(cur);}else if(cur)cur.body.push(l);else pre.push(l);});
+    const r={pre,segs,nodes:[],edges:[],tail:{nodes:[],edges:[]}};
+    segs.forEach(s=>{if(s.key==='nodes')wNodes(s,r);else if(s.key==='edges')wEdges(s,r);});
+    return r;
+  }
+  function wNodeLines(n){
+    if(!n.dirty&&n.src)return n.pre.concat(n.src);
+    const ps=n.params,o=[];
+    if(!ps.length&&!n.extra.length)o.push('  '+n.id+': { step: '+n.step+(n.role?', role: '+n.role:'')+' }');
+    else{
+      o.push('  '+n.id+':','    step: '+n.step);if(n.role)o.push('    role: '+n.role);
+      if(ps.length){o.push('    params:');ps.forEach(p=>{if(p.sub){o.push('      '+p.k+':',...p.sub);}else o.push('      '+p.k+': '+(p.raw!=null?p.raw:qv(p.v)));});}
+      o.push(...n.extra);
+    }
+    return n.pre.concat(o);
+  }
+  const wEdgeLine=e=>(!e.dirty&&e.src)?e.pre.concat([e.src]):e.pre.concat(['  - '+e.from+' -> '+e.to+(e.when?' when '+e.when:'')+(e.cm?'  '+e.cm:'')]);
+  function wSer(r){
+    const out=r.pre.slice(),has=k=>r.segs.some(s=>s.key===k);
+    const sec=(k,items,fn,tail)=>{out.push(items.length?k+':':k+(k==='nodes'?': {}':': []'));items.forEach(x=>out.push(...fn(x)));out.push(...tail);};
+    r.segs.forEach(s=>{if(s.key==='nodes')sec('nodes',r.nodes,wNodeLines,r.tail.nodes);else if(s.key==='edges')sec('edges',r.edges,wEdgeLine,r.tail.edges);else out.push(s.head,...s.body);});
+    if(!has('nodes')||!has('edges')){while(out.length&&!out[out.length-1].trim())out.pop();if(!has('nodes'))sec('nodes',r.nodes,wNodeLines,[]);if(!has('edges'))sec('edges',r.edges,wEdgeLine,[]);out.push('');}
+    return out.join('\n');
+  }
+  /* comentários dentro de nodes/edges: o que o grafo não preserva quando o item é reescrito ou apagado */
+  function wComentarios(text){const o=[];let k='';text.replace(/\r/g,'').split('\n').forEach(l=>{const m=/^([A-Za-z_][\w-]*):/.exec(l);if(m){k=m[1];return;}if(k!=='nodes'&&k!=='edges')return;if(wCom(l))o.push(l.trim());else{const c=stripC(l)[1];if(c)o.push(c.trim());}});return o;}
+  function wPerdidos(a,b){const rest=wComentarios(b),o=[];wComentarios(a).forEach(c=>{const i=rest.indexOf(c);if(i<0)o.push(c);else rest.splice(i,1);});return o;}
+
+  /* -- consultas ao modelo -- */
+  const wNode=id=>W.m&&W.m.nodes.find(n=>n.id===id);
+  const wPar=(n,k)=>{const p=n.params.find(x=>x.k===k);return p?p.v:'';};
+  const wSegV=(r,k)=>{const s=r.segs.find(x=>x.key===k);return s?unq(s.rest):null;};
+  function wBack(ids,E){const out={},col={},back=new Set();ids.forEach(x=>out[x]=[]);E.forEach(o=>out[o.e.from].push(o));const dfs=x=>{col[x]=1;(out[x]||[]).forEach(o=>{const t=o.e.to;if(col[t]===1)back.add(o.i);else if(!col[t])dfs(t);});col[x]=2;};ids.filter(x=>!E.some(o=>o.e.to===x)).concat(ids).forEach(x=>{if(!col[x])dfs(x);});return back;}
+  function wEntrada(r){const s=wSegV(r,'start');if(s&&r.nodes.some(n=>n.id===s))return s;const n=r.nodes.find(x=>!r.edges.some(e=>e.to===x.id));return n?n.id:(r.nodes[0]?r.nodes[0].id:null);}
+  function wCaminho(r){const e0=wEntrada(r);if(!e0)return[];const p=[e0],seen=new Set(p);let c=e0;for(;;){const o=r.edges.find(e=>e.from===c&&(WFIM.includes(e.to)||r.nodes.some(n=>n.id===e.to)));if(!o)break;p.push(o.to);if(WFIM.includes(o.to)||seen.has(o.to))break;seen.add(o.to);c=o.to;}return p;}
+
+  /* -- validador (o subconjunto que o mockup conhece; o real é o do motor, docs/24 seção 5) -- */
+  function wCheck(r){
+    const p=[],has=k=>r.segs.some(s=>s.key===k),ids=r.nodes.map(n=>n.id);
+    ['id','version','engine','nodes','edges'].forEach(k=>{if(!has(k))p.push({k:'err',t:'chave obrigatória ausente: '+k});});
+    const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);dup.forEach(d=>p.push({k:'err',n:d,t:'nodes.'+d+': id repetido'}));
+    r.nodes.forEach(n=>{
+      const at='nodes.'+n.id;
+      if(!n.step)p.push({k:'err',n:n.id,t:at+': o passo (step) está ausente'});
+      else if(!WCAT[n.step])p.push({k:'err',n:n.id,t:at+': tipo de passo desconhecido «'+n.step+'»'});
+      if(n.step==='agent'){
+        if(!n.role)p.push({k:'err',n:n.id,t:at+': o passo agent exige role (role_missing)'});
+        if(!wPar(n,'prompt'))p.push({k:'err',n:n.id,t:at+': o passo agent exige params.prompt (prompt_missing)'});
+      }
+      if(n.role&&!WF.papeis.includes(n.role))p.push({k:'err',n:n.id,t:at+': papel desconhecido «'+n.role+'»'});
+    });
+    r.edges.forEach((e,i)=>{
+      const at='edges['+i+'] ('+e.from+' -> '+e.to+')';
+      if(!ids.includes(e.from))p.push({k:'err',t:at+': o nó de origem «'+e.from+'» não existe',e:i});
+      if(!ids.includes(e.to)&&!WFIM.includes(e.to))p.push({k:'err',t:at+': o nó de destino «'+e.to+'» não existe',e:i});
+      if(e.from===e.to)p.push({k:'warn',t:at+': aresta de um nó para ele mesmo',e:i});
+    });
+    const ent=wEntrada(r),E=r.edges.map((e,i)=>({e,i})).filter(o=>ids.includes(o.e.from)&&(ids.includes(o.e.to)||WFIM.includes(o.e.to)));
+    /* escrita pública sem approval antes: o validador do motor recusa (docs/27 seção 2) */
+    r.nodes.forEach(n=>{
+      if(!(['comment','label','push_play'].includes(n.step)||(n.step==='run_play'&&wPar(n,'delivery')!=='hold')))return;
+      const seen=new Set([n.id]),q=[n.id];let ok=false;
+      while(q.length&&!ok){const c=q.shift();E.forEach(o=>{if(o.e.to===c&&!seen.has(o.e.from)){seen.add(o.e.from);q.push(o.e.from);const x=r.nodes.find(y=>y.id===o.e.from);if(x&&x.step==='approval')ok=true;}});}
+      if(!ok)p.push({k:'err',n:n.id,t:'nodes.'+n.id+': escrita pública ('+n.step+') sem uma approval antes (workflows.security.require_approval)'});
+    });
+    if(ent&&r.nodes.length>1){
+      const reach=new Set([ent]);let ch=true;while(ch){ch=false;E.forEach(o=>{if(reach.has(o.e.from)&&!reach.has(o.e.to)&&ids.includes(o.e.to)){reach.add(o.e.to);ch=true;}});}
+      r.nodes.filter(n=>!reach.has(n.id)).forEach(n=>p.push({k:'warn',n:n.id,t:'nodes.'+n.id+': não é alcançado a partir de «'+ent+'»'}));
+    }
+    r.nodes.forEach(n=>{if(!E.some(o=>o.e.from===n.id)&&r.nodes.length>1&&p.every(x=>x.n!==n.id||x.k!=='warn'))p.push({k:'warn',n:n.id,t:'nodes.'+n.id+': não tem saída; o fluxo termina nele (ligue a done para dizer isso)'});});
+    const bk=wBack(ids,E);if(bk.size&&!has('limits'))p.push({k:'warn',t:'há um laço ('+[...bk].map(i=>r.edges[i].from+' -> '+r.edges[i].to).join(', ')+') e nenhum limits para limitá-lo'});
+    const eng=wSegV(r,'engine');
+    if(!p.some(x=>x.k==='err')){
+      p.unshift({k:'ok',t:r.nodes.length+' nós e '+r.edges.length+' arestas lidos'});
+      p.unshift(eng==='>=1 <2'?{k:'ok',t:'engine ">=1 <2" compatível com este motor'}:{k:'warn',t:'engine «'+(eng||'')+'»: o mockup só conhece ">=1 <2"'});
+    }
+    return p;
+  }
+
+  /* -- layout em camadas (calculado aqui, nunca gravado) -- */
+  const NW=148,NH=48,GX=46,GY=22,PD=14,TW=96,TH=30;
+  function wGeo(m){
+    const ids=m.nodes.map(n=>n.id);
+    m.edges.forEach(e=>[e.from,e.to].forEach(x=>{if(WFIM.includes(x)&&!ids.includes(x))ids.push(x);}));
+    const E=m.edges.map((e,i)=>({e,i})).filter(o=>ids.includes(o.e.from)&&ids.includes(o.e.to)&&!WFIM.includes(o.e.from));
+    const back=wBack(ids,E),ly={};ids.forEach(x=>ly[x]=0);
+    for(let k=0;k<ids.length;k++)E.forEach(o=>{if(!back.has(o.i)&&ly[o.e.to]<ly[o.e.from]+1)ly[o.e.to]=ly[o.e.from]+1;});
+    const L=Math.max(0,...ids.map(x=>ly[x]))+1,cols=Array.from({length:L},()=>[]);
+    ids.forEach(x=>cols[ly[x]].push(x));
+    for(let c=1;c<L;c++){const ix={};cols[c-1].forEach((x,i)=>ix[x]=i);const bc=x=>{const p=E.filter(o=>o.e.to===x&&!back.has(o.i)&&ly[o.e.from]===c-1);return p.length?p.reduce((s,o)=>s+ix[o.e.from],0)/p.length:99;};cols[c]=cols[c].map((x,i)=>[x,bc(x),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(a=>a[0]);}
+    const maxc=Math.max(1,...cols.map(c=>c.length)),slot=NH+GY,Hn=maxc*slot-GY,pos={};
+    cols.forEach((c,ci)=>{const h=c.length*slot-GY,y0=PD+(Hn-h)/2;c.forEach((x,i)=>{const t=WFIM.includes(x),hh=t?TH:NH;pos[x]={x:PD+ci*(NW+GX),y:y0+i*slot+(NH-hh)/2,w:t?TW:NW,h:hh,t};});});
+    const lane={};let nl=0;E.forEach(o=>{if(back.has(o.i)||ly[o.e.to]-ly[o.e.from]>1)lane[o.i]=nl++;});
+    const yb0=PD+Hn+16;
+    return{ids,E,back,ly,pos,lane,yb0,W:PD*2+L*NW+(L-1)*GX,H:nl?yb0+nl*10+PD:PD*2+Hn};
+  }
+  function wEdgePath(g,o){
+    const a=g.pos[o.e.from],b=g.pos[o.e.to],f=n=>Math.round(n*10)/10;
+    if(g.back.has(o.i)){const sx=a.x+a.w/2,sy=a.y+a.h,dx=b.x+b.w/2,dy=b.y+b.h,yb=g.yb0+g.lane[o.i]*10,c=sy+(yb-sy)*1.333;return{d:'M'+f(sx)+' '+f(sy)+' C'+f(sx)+' '+f(c)+','+f(dx)+' '+f(c)+','+f(dx)+' '+f(dy+1),mx:(sx+dx)/2,my:yb};}
+    const x1=a.x+a.w,y1=a.y+a.h/2,x2=b.x,y2=b.y+b.h/2;
+    if(g.lane[o.i]!=null){const yb=g.yb0+g.lane[o.i]*10;return{d:'M'+f(x1)+' '+f(y1)+' C'+f(x1+26)+' '+f(y1)+','+f(x1+26)+' '+f(yb)+','+f(x1+52)+' '+f(yb)+' L'+f(x2-52)+' '+f(yb)+' C'+f(x2-26)+' '+f(yb)+','+f(x2-26)+' '+f(y2)+','+f(x2-1)+' '+f(y2),mx:(x1+x2)/2,my:yb};}
+    const dx=(x2-x1)/2;return{d:'M'+f(x1)+' '+f(y1)+' C'+f(x1+dx)+' '+f(y1)+','+f(x2-dx)+' '+f(y2)+','+f(x2-1)+' '+f(y2),mx:(x1+x2)/2,my:(y1+y2)/2};
+  }
+  const wCut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+  const wEdit=()=>W.ed!=='yaml'&&!W.erro;
+
+  /* -- desenho do grafo (mesmos tokens e traços do "Grafo de demandas" da Visão geral) -- */
+  function wDrawGraph(){
+    const box=$('#w-gbox'),m=W.m;
+    if(!m||!m.nodes.length){box.innerHTML='<p class="cmp" style="margin:14px">Sem nós. Arraste um tipo da paleta para cá ou clique nele.</p>';return;}
+    const g=wGeo(m),pr={};
+    W.prob.forEach(q=>{if(q.n){(pr[q.n]=pr[q.n]||{err:[],warn:[]});(q.k==='err'?pr[q.n].err:pr[q.n].warn).push(q.t);}});
+    const SC={pend:'n-wait',run:'n-run',ok:'n-ok',fail:'n-err'},GL={ok:'✓',run:'…',fail:'✗'};
+    let s='<svg id="w-svg" width="'+g.W+'" height="'+g.H+'" viewBox="0 0 '+g.W+' '+g.H+'" role="img" aria-label="Grafo do workflow"><defs>'
+      +['n','s','o'].map(k=>'<marker id="w-ar-'+k+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="m-'+k+'" d="M0 0L10 5L0 10z"/></marker>').join('')+'</defs>';
+    g.E.forEach(o=>{
+      const pa=wEdgePath(g,o),sel=W.pick&&W.pick.t==='e'&&W.pick.i===o.i,ok=W.se&&W.se[o.e.from+'>'+o.e.to];
+      s+='<g data-eid="'+o.i+'"><path class="hit" d="'+pa.d+'"/><path class="e'+(sel?' sel':ok?' ok':'')+'" d="'+pa.d+'" marker-end="url(#w-ar-'+(sel?'s':ok?'o':'n')+')"/>'
+        +(o.e.when?'<circle class="c" cx="'+pa.mx+'" cy="'+pa.my+'" r="4.5"><title>'+esc('quando '+o.e.when)+'</title></circle>':'')+'</g>';
+    });
+    m.edges.forEach((e,i)=>{if(!g.E.some(o=>o.i===i)&&WFIM.includes(e.from)===false&&0)s+='';});
+    g.ids.forEach(id=>{
+      const p=g.pos[id],n=wNode(id),sel=W.pick&&W.pick.t==='n'&&W.pick.id===id,q=pr[id]||{err:[],warn:[]};
+      if(p.t){s+='<g class="node n-end'+(W.lig&&W.lig!==id?' tgt':'')+'" data-nid="'+esc(id)+'"><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'"/><text x="'+(p.x+12)+'" y="'+(p.y+19)+'">'+escT(id)+'</text></g>';return;}
+      const stt=W.st&&W.st[id],cls=W.st?(SC[stt]||'n-q'):'n-q';
+      let bg=null;
+      if(stt&&stt!=='pend')bg={c:stt==='ok'?'ok':stt==='run'?'run':'err',g:GL[stt],t:{ok:'ok',run:'rodando',fail:'falha'}[stt]};
+      else if(q.err.length)bg={c:'err',g:'!',t:q.err.join('\n')};
+      else if(q.warn.length)bg={c:'warn',g:'!',t:q.warn.join('\n')};
+      s+='<g class="node '+cls+(sel?' sel':'')+(q.err.length?' bad':'')+(W.lig===id?' lig':'')+'" data-nid="'+esc(id)+'">'
+        +(sel?'<rect class="halo" x="'+(p.x-3)+'" y="'+(p.y-3)+'" width="'+(p.w+6)+'" height="'+(p.h+6)+'" rx="11"/>':'')
+        +'<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'"/><text x="'+(p.x+12)+'" y="'+(p.y+20)+'">'+escT(wCut(id,19))+'</text><text class="s" x="'+(p.x+12)+'" y="'+(p.y+37)+'">'+escT(wCut(n.step+(n.role?' · '+n.role:''),24))+'</text>'
+        +(bg?'<g class="bgd"><circle class="bg-'+bg.c+'" cx="'+(p.x+p.w-4)+'" cy="'+(p.y+4)+'" r="8"/><text class="bt" x="'+(p.x+p.w-4)+'" y="'+(p.y+8)+'">'+bg.g+'</text><title>'+escT(bg.t)+'</title></g>':'')
+        +(wEdit()?'<circle class="hh" data-h="'+esc(id)+'" cx="'+(p.x+p.w)+'" cy="'+(p.y+p.h/2)+'" r="12"/><circle class="h" cx="'+(p.x+p.w)+'" cy="'+(p.y+p.h/2)+'" r="5.5"/>':'')+'</g>';
+    });
+    box.innerHTML=s+'</svg>';
+  }
+  function wReveal(id){const g=W.m&&W.m.nodes.length?wGeo(W.m):null,box=$('#w-gbox');if(!g||!g.pos[id])return;const p=g.pos[id];if(p.x+p.w>box.scrollLeft+box.clientWidth)box.scrollLeft=p.x+p.w-box.clientWidth+PD;if(p.x<box.scrollLeft)box.scrollLeft=Math.max(0,p.x-PD);if(p.y+p.h>box.scrollTop+box.clientHeight)box.scrollTop=p.y+p.h-box.clientHeight+PD;if(p.y<box.scrollTop)box.scrollTop=Math.max(0,p.y-PD);}
+
+  /* -- painel de propriedades -- */
+  function wDrawProps(){
+    const el=$('#w-props'),ro=!wEdit(),dis=ro?' disabled':'',pk=W.pick;
+    if(!W.m||!pk){el.innerHTML='<p class="cmp">Selecione um nó ou uma aresta para editar as propriedades. '+(ro?'':'Ligue dois nós arrastando da alça ● de um até o outro (ou clique na alça e depois no destino).')+'</p>';return;}
+    if(pk.t==='e'){
+      const e=W.m.edges[pk.i];if(!e){W.pick=null;return wDrawProps();}
+      el.innerHTML='<div class="wh">Aresta <span class="mono">'+esc(e.from)+' → '+esc(e.to)+'</span></div><div class="form"><label>Condição (when)<input class="in mono" data-wf="when" value="'+esc(e.when)+'" placeholder="ex.: output.approved"'+dis+'><small>Linguagem fechada do docs/24: comparações, and, or, not e in. Vazia: a aresta sempre vale.</small></label></div>'
+        +'<div class="actions" style="margin-top:10px"><button class="btn sm danger" data-act="w-del"'+dis+'>Excluir aresta</button></div>';
+      return;
+    }
+    const n=wNode(pk.id);if(!n){W.pick=null;return wDrawProps();}
+    const cat=WCAT[n.step]||{role:null,campos:[],padrao:{}};
+    const opt=(vs,cur)=>vs.map(v=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(v||'—')+'</option>').join('');
+    let f='<label>Id<input class="in mono" data-wf="id" value="'+esc(n.id)+'"'+dis+'></label>'
+      +'<label>Tipo (step)<select data-wf="step"'+dis+'>'+(WCAT[n.step]?'':'<option selected>'+esc(n.step||'—')+'</option>')+WF.grupos.map(([gn,ts])=>'<optgroup label="'+esc(gn)+'">'+opt(ts,n.step)+'</optgroup>').join('')+'</select></label>';
+    if(cat.role!==null||n.role)f+='<label>Papel (role)<select data-wf="role"'+dis+'>'+opt((WF.papeis.includes(n.role)||!n.role?[]:[n.role]).concat(['']).concat(WF.papeis),n.role)+'</select></label>';
+    const nomes=cat.campos.map(c=>c[0]);
+    cat.campos.concat(n.params.filter(p=>!nomes.includes(p.k)).map(p=>[p.k,'text'])).forEach(([k,fm])=>{
+      const p=n.params.find(x=>x.k===k),v=p?p.v:'',lock=(p&&p.sub)?' disabled':dis;
+      f+='<label>'+esc(k)+((p&&p.sub)?'<small>bloco com vários campos: edite no YAML</small>':'');
+      if(fm==='area')f+='<textarea class="in" rows="3" data-wf="p:'+esc(k)+'" spellcheck="false"'+lock+'>'+escT(v)+'</textarea>';
+      else if(fm.includes('|'))f+='<select data-wf="p:'+esc(k)+'"'+lock+'>'+opt(fm.split('|').concat(fm.split('|').includes(v)?[]:[v]),v)+'</select>';
+      else f+='<input class="in" data-wf="p:'+esc(k)+'" value="'+esc(v)+'"'+lock+'>';
+      f+='</label>';
+    });
+    const ent=wEntrada(W.m)===n.id,q=W.prob.filter(x=>x.n===n.id);
+    el.innerHTML='<div class="wh">Nó <span class="mono">'+esc(n.id)+'</span>'+(ent?' '+bd('info','entrada'):'')+'</div>'+q.map(x=>'<div class="note '+x.k+'" style="margin-bottom:6px">'+(x.k==='err'?'✗':'⚠')+' '+esc(x.t)+'</div>').join('')
+      +'<div class="form">'+f+'</div><div class="actions" style="margin-top:10px"><button class="btn sm" data-act="w-lig"'+dis+'>'+(W.lig===n.id?'Cancelar a ligação':'Ligar a partir daqui')+'</button><button class="btn sm danger" data-act="w-del"'+dis+'>Excluir nó</button></div>';
+  }
+
+  /* -- áreas ao redor: modos, aviso de perda, lista do validador, simulação -- */
+  function wDrawChrome(){
+    $$('[data-act="w-ed"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===W.ed));
+    $$('[data-act="w-simres"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===W.res));
+    $('#w-edhint').textContent={sync:'sync: editar o grafo reescreve o YAML e editar o YAML redesenha o grafo.',graph:'graph: só o grafo edita; o YAML ao lado é só para ler.',yaml:'yaml: só o YAML edita; o grafo é só para ler (dá para selecionar nós e simular).'}[W.ed];
+    $('#w-yaml').readOnly=W.ed==='graph';
+    $('#w-gro').innerHTML=W.ed==='yaml'?bd('','só leitura'):'';
+    $('#w-yro').innerHTML=W.ed==='graph'?bd('','só leitura'):'';
+    $$('.wp-t').forEach(b=>b.disabled=!wEdit());
+    $('#w-gbox').classList.toggle('ro',!wEdit());
+    const cur=W.lib.find(x=>x.id===W.sel);
+    $('#w-ed-t').textContent='Editor · '+(cur?cur.id+'@'+cur.ativa:'novo workflow');
+  }
+  function wDrawLoss(){
+    const el=$('#w-loss'),cs=wComentarios($('#w-yaml').value);let h='';
+    if(W.erro)h+='<div class="note err">✗ O YAML não pôde ser lido ('+esc(W.erro)+'). O grafo mostra a última versão que o mockup entendeu e fica só para ler até o YAML voltar a valer.</div>';
+    if(W.perdas.length)h+='<div class="note warn"><b>Conversão com perda.</b> O grafo não guarda comentários: '+W.perdas.length+' saiu(ram) do YAML ao reescrever nodes e edges ('+W.perdas.map(c=>'<code>'+esc(wCut(c,48))+'</code>').join(' ')+').<span class="sp"></span><button class="btn sm" data-act="w-undo">Desfazer a conversão</button></div>';
+    else if(cs.length&&W.ed!=='yaml')h+='<div class="note warn"><b>Conversão com perda.</b> Há '+cs.length+' comentário(s) dentro de nodes ou edges. Editar o grafo reescreve só os nós e as arestas que você mexer: o comentário na linha de cima acompanha o item, mas os que estão no meio de um nó e os dos itens apagados se perdem. Os de fora de nodes e edges ficam. Revise antes de gravar.</div>';
+    el.innerHTML=h;
+  }
+  function wDrawProb(){
+    $('#w-prob').innerHTML=W.prob.map(p=>'<div class="note '+p.k+'" style="margin-bottom:6px'+((p.n||p.e!=null)?';cursor:pointer':'')+'"'+(p.n?' data-act="w-goto" data-arg="n:'+esc(p.n)+'"':p.e!=null?' data-act="w-goto" data-arg="e:'+p.e+'"':'')+'>'+(p.k==='ok'?'✓':p.k==='warn'?'⚠':'✗')+' '+esc(p.t)+'</div>').join('');
+  }
+  function wDrawSim(){
+    const el=$('#w-simst');
+    if(W.sim&&W.sim.t)el.innerHTML=W.sim.t;
+    else el.innerHTML=W.st?'':'<span class="faint">Executa o caminho principal com o agente falso, sem gastar cota.</span>';
+  }
+  function wDrawAll(){wDrawChrome();wDrawLoss();wDrawGraph();wDrawProps();wDrawProb();wDrawSim();}
+  function drawWf(){
+    $$('[data-act="w-modo"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===W.modo));
+    $('#w-lib').innerHTML='<table><thead><tr><th>Workflow</th><th>Versão ativa</th><th>Versões</th><th>Fonte</th><th>Execuções vivas</th><th></th></tr></thead><tbody>'
+      +W.lib.map(x=>'<tr><td><b>'+esc(x.id)+'</b>'+(x.id===W.sel?' '+bd('run','no editor'):'')+'</td><td class="mono">'+esc(x.ativa)+'</td><td>'+x.versoes+'</td><td>'+bd(FONTE[x.fonte][0],FONTE[x.fonte][1])+(x.bundle?' <span class="faint" style="font-size:11.5px">'+esc(x.bundle)+'</span>':'')+'</td><td>'+x.vivas+'</td><td class="right"><button class="btn sm" data-act="w-edit" data-arg="'+esc(x.id)+'">Editar</button></td></tr>').join('')+'</tbody></table>';
+    wDrawChrome();
+  }
+
+  /* -- montagem da aba -- */
+  P('workflows').innerHTML='<div class="note info">Ao ativar uma versão com peça em curso:<span class="sp"></span><span class="mono">workflows.running_on_change</span>'+seg('w-modo',[['pin','pin'],['migrate_at_safe_point','migrate_at_safe_point']],W.modo)+'</div>'
+    +'<div class="card"><h3><span class="chev">▾</span>Biblioteca<span class="r">versões por workflow</span></h3><div class="cb tw" id="w-lib"></div></div>'
+    +'<div class="card"><h3><span class="chev">▾</span><span id="w-ed-t"></span><span class="r">grafo e YAML, com validador</span></h3><div class="cb">'
+    +'<div class="note info">Modo do editor:<span class="sp"></span><span class="mono">web.workflows.editor</span>'+seg('w-ed',[['sync','sync'],['graph','graph'],['yaml','yaml']],W.ed,'wf-seg')+'</div><p class="cmp" id="w-edhint"></p>'
+    +'<div id="w-loss"></div>'
+    +'<div class="wg"><div class="wc"><div class="wh">Grafo <span id="w-gro"></span></div>'
+    +'<div class="wp" id="w-pal">'+WF.grupos.map(([gn,ts])=>'<span class="wpg">'+esc(gn)+'</span>'+ts.map(t=>'<button class="chip wp-t" data-tipo="'+t+'" title="Arraste para o grafo ou clique para acrescentar">'+t+'</button>').join('')).join('')+'</div>'
+    +'<div class="gbox wfg" id="w-gbox" tabindex="0" aria-label="Editor do grafo do workflow"></div>'
+    +'<div class="legend"><span><i style="background:var(--line-2)"></i>pendente</span><span><i style="background:var(--accent)"></i>rodando</span><span><i style="background:var(--ok)"></i>ok</span><span><i style="background:var(--err)"></i>falha ou erro do validador</span><span>● amarelo: aresta com condição (when)</span><span>As posições não vão para o YAML: o layout é automático.</span></div>'
+    +'<div class="rowbar" style="margin-top:10px"><button class="btn sm" data-act="w-sim">▶ Simular (agente falso)</button>'+seg('w-simres',[['ok','tudo certo'],['falha','falha no meio']],W.res)+'</div><div id="w-simst" class="wsim"></div>'
+    +'<div class="wpr" id="w-props"></div></div>'
+    +'<div class="wc"><div class="wh">YAML <span id="w-yro"></span></div><textarea class="in" id="w-yaml" rows="24" spellcheck="false" aria-label="YAML do workflow"></textarea><div id="w-prob" style="margin-top:10px"></div><div class="actions" style="margin-top:6px"><button class="btn sm" data-act="w-val">Validar</button><button class="btn sm" data-act="w-save">Gravar versão</button><button class="btn pri sm" data-act="w-act">Gravar e ativar</button><button class="btn ghost sm" data-act="w-new">Novo workflow</button></div></div></div>'
+    +'</div></div>';
+  const FONTE={pronto:['ok','pronto'],seu:['run','seu'],pacote:['info','pacote']};
+
+  /* -- carregar, validar e gravar -- */
+  function wLer(text){try{W.m=wParse(text);W.erro=null;}catch(e){W.erro=e.message;if(!W.m)W.m={pre:[],segs:[],nodes:[],edges:[],tail:{nodes:[],edges:[]}};}}
+  function wPicoOk(){const p=W.pick;if(!p||!W.m)return;if(p.t==='n'&&!wNode(p.id))W.pick=null;if(p.t==='e'&&!W.m.edges[p.i])W.pick=null;if(W.lig&&!wNode(W.lig))W.lig=null;}
+  function wValidar(){
+    wPicoOk();
+    W.prob=W.erro?[{k:'err',t:'YAML ilegível: '+W.erro}]:wCheck(W.m);
+    wDrawAll();
+  }
+  function wCarregar(text){$('#w-yaml').value=text;W.perdas=[];W.antes=null;W.pick=null;W.lig=null;W.st=null;W.se=null;W.sim=null;W.tok++;W.erro=null;W.m=null;wLer(text);wValidar();}
+  const wStub=(id,v)=>'id: '+id+'\nversion: '+v+'\nengine: \'>=1 <2\'\nnodes:\n  inicio: { step: notify }\nedges:\n  - inicio -> done\n';
+  /* grafo -> YAML: reescreve só nodes e edges; tudo o mais fica como está */
+  function wCommit(keepProps){
+    const velho=$('#w-yaml').value,txt=wSer(W.m),perd=wPerdidos(velho,txt);
+    if(perd.length){if(W.antes===null)W.antes=velho;W.perdas=W.perdas.concat(perd);}
+    $('#w-yaml').value=txt;wLer(txt);
+    W.st=null;W.se=null;W.sim=null;W.tok++;
+    if(keepProps){wPicoOk();W.prob=W.erro?[{k:'err',t:'YAML ilegível: '+W.erro}]:wCheck(W.m);wDrawChrome();wDrawLoss();wDrawGraph();wDrawProb();wDrawSim();}
+    else wValidar();
+  }
+  const wId=base=>{let i=1,x=base;while(W.m.nodes.some(n=>n.id===x)){i++;x=base+i;}return x;};
+  function wAdd(tipo){
+    if(!wEdit())return;
+    const cat=WCAT[tipo],n={id:wId(tipo),pre:[],src:null,dirty:true,step:tipo,role:cat.role||'',params:Object.keys(cat.padrao).map(k=>({k,raw:null,v:cat.padrao[k],sub:null})),extra:[]};
+    W.m.nodes.push(n);W.pick={t:'n',id:n.id};W.lig=null;wCommit();wReveal(n.id);
+  }
+  function wLink(a,b){
+    if(!wEdit())return;
+    if(a===b||WFIM.includes(a)){W.sim={t:bd('warn','ligação recusada: '+(a===b?'um nó não liga a ele mesmo':'done e cancelled não têm saída'))};wDrawSim();return;}
+    if(W.m.edges.some(e=>e.from===a&&e.to===b)){W.sim={t:bd('warn','essa aresta já existe')};wDrawSim();return;}
+    W.m.edges.push({from:a,to:b,when:'',pre:[],src:null,cm:'',dirty:true});W.pick={t:'e',i:W.m.edges.length-1};W.lig=null;wCommit();
+  }
+  ACT['w-modo']=a=>{W.modo=a;drawWf();};
+  ACT['w-ed']=a=>{W.ed=a;W.lig=null;wDrawAll();};
+  ACT['w-edit']=a=>{W.sel=a;const x=W.lib.find(y=>y.id===a);wCarregar(WF.yamls[a]||wStub(a,x.ativa));drawWf();};
+  ACT['w-val']=()=>wValidar();
+  const wGravar=ativa=>{wValidar();if(W.erro||W.prob.some(p=>p.k==='err'))return;const perda=W.perdas.length?' (sem '+W.perdas.length+' comentário(s) que o grafo não guarda)':'';chatSys('workflow',ativa?'<span class="mono">'+esc(W.sel||'novo-workflow')+'</span> gravado e ativo (peças em curso: '+esc(W.modo)+')'+perda:'versão gravada em <span class="mono">'+esc(W.sel||'novo-workflow')+'</span>'+perda);};
+  ACT['w-save']=()=>wGravar(false);
+  ACT['w-act']=()=>wGravar(true);
+  ACT['w-new']=()=>{W.sel=null;wCarregar(wStub('novo-workflow','0.1.0'));drawWf();};
+  ACT['w-undo']=()=>{if(W.antes!==null)wCarregar(W.antes);};
+  ACT['w-simres']=a=>{W.res=a;wDrawChrome();};
+  ACT['w-lig']=()=>{const id=W.pick&&W.pick.t==='n'?W.pick.id:null;W.lig=W.lig===id?null:id;wDrawGraph();wDrawProps();};
+  ACT['w-goto']=a=>{const [t,v]=[a[0],a.slice(2)];W.pick=t==='n'?{t:'n',id:v}:{t:'e',i:+v};wDrawGraph();wDrawProps();if(t==='n')wReveal(v);};
+  ACT['w-del']=()=>{
+    if(!wEdit()||!W.pick)return;
+    if(W.pick.t==='e')W.m.edges.splice(W.pick.i,1);
+    else{const id=W.pick.id;W.m.nodes=W.m.nodes.filter(n=>n.id!==id);W.m.edges=W.m.edges.filter(e=>e.from!==id&&e.to!==id);}
+    W.pick=null;wCommit();
+  };
+  /* simulação com o agente falso: pinta o caminho principal nó a nó */
+  ACT['w-sim']=()=>{
+    wValidar();
+    if(W.erro||W.prob.some(p=>p.k==='err')){W.sim={t:bd('err','corrija os erros do validador antes de simular')};wDrawSim();return;}
+    const path=wCaminho(W.m),nos=path.filter(x=>!WFIM.includes(x));
+    if(!nos.length){W.sim={t:bd('warn','nada a simular: o workflow não tem nós')};wDrawSim();return;}
+    const tok=++W.tok,falha=W.res==='falha'?Math.max(1,Math.floor(nos.length/2)):-1,ST={pend:['','pendente'],run:['run','rodando'],ok:['ok','ok'],fail:['err','falha']};
+    W.st={};W.se={};W.m.nodes.forEach(n=>W.st[n.id]='pend');
+    const lista=()=>nos.map(id=>'<span class="wsi"><b>'+esc(id)+'</b> '+bd(ST[W.st[id]][0],ST[W.st[id]][1])+'</span>').join('');
+    let i=0;
+    const draw=()=>{W.sim={t:'<div class="wsl">'+lista()+'</div>'};wDrawGraph();wDrawSim();};
+    const passo=()=>{
+      if(tok!==W.tok)return;
+      if(i>=nos.length){const fim=path[path.length-1];if(WFIM.includes(fim)&&nos.length){W.se[nos[nos.length-1]+'>'+fim]=1;}draw();return;}
+      const id=nos[i];if(i>0)W.se[nos[i-1]+'>'+id]=1;
+      W.st[id]='run';draw();
+      setTimeout(()=>{
+        if(tok!==W.tok)return;
+        if(i===falha){W.st[id]='fail';draw();return;}
+        W.st[id]='ok';i++;passo();
+      },WSIM);
+    };
+    passo();
+  };
+
+  /* -- interação: campos, YAML, grafo e paleta -- */
+  $('#w-yaml').addEventListener('input',()=>{
+    if(W.ed==='graph')return;
+    const t=$('#w-yaml').value;W.perdas=W.perdas;wLer(t);W.st=null;W.se=null;W.sim=null;W.tok++;wValidar();
+  });
+  $('#w-props').addEventListener('change',e=>{
+    const k=e.target.dataset.wf;if(!k||!wEdit()||!W.pick)return;
+    if(W.pick.t==='n'){
+      const n=wNode(W.pick.id);if(!n)return;
+      if(k==='id'){
+        const v=e.target.value.trim();
+        if(!/^[\w.-]+$/.test(v)||(v!==n.id&&(W.m.nodes.some(x=>x.id===v)||WFIM.includes(v)))){W.sim={t:bd('warn','id inválido ou já usado: «'+esc(v)+'»')};wDrawSim();wDrawProps();return;}
+        W.m.edges.forEach(x=>{if(x.from===n.id){x.from=v;x.dirty=true;}if(x.to===n.id){x.to=v;x.dirty=true;}});
+        n.id=v;n.dirty=true;W.pick={t:'n',id:v};wCommit();
+      }else if(k==='step'){
+        n.step=e.target.value;n.dirty=true;const c=WCAT[n.step];
+        if(c&&c.role&&!n.role)n.role=c.role;
+        c&&Object.keys(c.padrao).forEach(q=>{if(!n.params.some(p=>p.k===q))n.params.push({k:q,raw:null,v:c.padrao[q],sub:null});});
+        wCommit();
+      }else if(k==='role'){n.role=e.target.value;n.dirty=true;wCommit();}
+    }
+  });
+  $('#w-props').addEventListener('input',e=>{
+    const k=e.target.dataset.wf;if(!k||!wEdit()||!W.pick)return;
+    if(W.pick.t==='e'&&k==='when'){const x=W.m.edges[W.pick.i];if(!x)return;x.when=e.target.value.trim();x.dirty=true;wCommit(true);}
+    else if(W.pick.t==='n'&&k.startsWith('p:')){
+      const n=wNode(W.pick.id);if(!n)return;const nome=k.slice(2),v=e.target.value;let p=n.params.find(x=>x.k===nome);
+      if(!v){n.params=n.params.filter(x=>x.k!==nome);}else if(p){p.v=v;p.raw=null;}else n.params.push({k:nome,raw:null,v,sub:null});
+      n.dirty=true;wCommit(true);
+    }
+  });
+  /* selecionar, ligar por clique (alternativa ao arrastar) e apagar pelo teclado */
+  const gbox=$('#w-gbox');
+  gbox.addEventListener('click',e=>{
+    if(W.noclick)return;
+    const nd=e.target.closest('[data-nid]'),ed=e.target.closest('[data-eid]');
+    if(nd){
+      const id=nd.dataset.nid;
+      if(W.lig&&W.lig!==id){wLink(W.lig,id);return;}
+      if(WFIM.includes(id)){W.lig=null;wDrawGraph();return;}
+      W.pick={t:'n',id};W.lig=null;
+    }else if(ed)W.pick={t:'e',i:+ed.dataset.eid};
+    else{W.pick=null;W.lig=null;}
+    wDrawGraph();wDrawProps();
+  });
+  gbox.addEventListener('keydown',e=>{
+    if((e.key==='Delete'||e.key==='Backspace')&&W.pick&&wEdit()){e.preventDefault();ACT['w-del']();}
+    else if(e.key==='Escape'&&W.lig){W.lig=null;wDrawGraph();wDrawProps();}
+  });
+  /* ligar: arrastar da alça de saída até outro nó (ou só clicar na alça e depois no destino) */
+  const wPt=(e)=>{const r=$('#w-svg').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+  gbox.addEventListener('pointerdown',e=>{
+    const h=e.target.closest('[data-h]');if(!h||!wEdit()||e.button>0)return;
+    e.preventDefault();
+    const id=h.dataset.h,svg=$('#w-svg'),p=wPt(e),tmp=document.createElementNS('http://www.w3.org/2000/svg','path');
+    tmp.setAttribute('class','tmp');svg.appendChild(tmp);
+    W.cn={id,x:p.x,y:p.y,cx:e.clientX,cy:e.clientY,moved:false,tmp,pid:e.pointerId};
+    try{gbox.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  const wMoveLig=(cx,cy)=>{
+    const c=W.cn;if(!c||!c.moved)return;
+    const r=$('#w-svg').getBoundingClientRect(),x=cx-r.left,y=cy-r.top;
+    c.tmp.setAttribute('d','M'+c.x+' '+c.y+' C'+(c.x+40)+' '+c.y+','+(x-40)+' '+y+','+x+' '+y);
+    const t=document.elementFromPoint(cx,cy),nd=t&&t.closest('[data-nid]');
+    $$('.node.tgt',gbox).forEach(q=>q.classList.toggle('tgt',false));
+    if(nd&&nd.dataset.nid!==c.id)nd.classList.add('tgt');
+  };
+  /* perto da borda da caixa o grafo rola sozinho, para alcançar nós fora da área visível */
+  const wAuto=()=>{
+    const c=W.cn;if(!c||!c.last)return;
+    const r=gbox.getBoundingClientRect(),m=28,v=14,{x,y}=c.last;
+    if(x>r.right-m)gbox.scrollLeft+=v;else if(x<r.left+m)gbox.scrollLeft-=v;
+    if(y>r.bottom-m)gbox.scrollTop+=v;else if(y<r.top+m)gbox.scrollTop-=v;
+    wMoveLig(x,y);
+  };
+  gbox.addEventListener('pointermove',e=>{
+    const c=W.cn;if(!c)return;
+    if(Math.hypot(e.clientX-c.cx,e.clientY-c.cy)>4)c.moved=true;
+    if(!c.moved)return;
+    c.last={x:e.clientX,y:e.clientY};if(!c.iv)c.iv=setInterval(wAuto,40);
+    wMoveLig(e.clientX,e.clientY);
+  });
+  const wFimLig=e=>{
+    const c=W.cn;if(!c)return;W.cn=null;clearInterval(c.iv);
+    try{gbox.releasePointerCapture(c.pid);}catch(_){}
+    W.noclick=true;setTimeout(()=>{W.noclick=false;},0);
+    if(c.moved&&e.type==='pointerup'){
+      const t=document.elementFromPoint(e.clientX,e.clientY),nd=t&&t.closest('[data-nid]');
+      c.tmp.remove();
+      if(nd)wLink(c.id,nd.dataset.nid);else wDrawGraph();
+    }else{
+      c.tmp.remove();
+      if(!c.moved&&e.type==='pointerup'){W.pick={t:'n',id:c.id};W.lig=W.lig===c.id?null:c.id;wDrawGraph();wDrawProps();}
+      else wDrawGraph();
+    }
+  };
+  gbox.addEventListener('pointerup',wFimLig);gbox.addEventListener('pointercancel',wFimLig);
+  /* paleta: arrastar um tipo até o grafo (pointer events) ou clicar nele (toque, teclado) */
+  const pal=$('#w-pal'),dentro=(el,e)=>{const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;};
+  pal.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.wp-t');if(!b||b.disabled||e.button>0)return;
+    W.pd={tipo:b.dataset.tipo,x:e.clientX,y:e.clientY,moved:false,g:null,pid:e.pointerId,b};
+    try{b.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  pal.addEventListener('pointermove',e=>{
+    const d=W.pd;if(!d)return;
+    if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>5){d.moved=true;d.g=document.createElement('div');d.g.className='chip wp-ghost';d.g.textContent=d.tipo;document.body.appendChild(d.g);}
+    if(d.g){d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px';gbox.classList.toggle('over',dentro(gbox,e));}
+  });
+  const wFimPd=e=>{
+    const d=W.pd;if(!d)return;W.pd=null;
+    try{d.b.releasePointerCapture(d.pid);}catch(_){}
+    if(d.g)d.g.remove();gbox.classList.remove('over');
+    if(e.type!=='pointerup')return;
+    if(!d.moved||dentro(gbox,e))wAdd(d.tipo);
+  };
+  pal.addEventListener('pointerup',wFimPd);pal.addEventListener('pointercancel',wFimPd);
+  pal.addEventListener('click',e=>{const b=e.target.closest('.wp-t');if(b&&e.detail===0)wAdd(b.dataset.tipo);});
+
+  drawWf();wCarregar(WF.yamls[W.sel]);
+
+  /* ---------- 10b. BUNDLES ---------- */
+  const B={list:MOCK.bundles.map(x=>Object.assign({},x))};
+  P('bundles').innerHTML='<div class="cfg-head"><b id="b-n"></b><span class="sp"></span><button class="btn pri sm">+ Instalar bundle</button></div><div id="b-out"></div>';
+  const ASS={valida:['ok','assinatura válida'],ausente:['warn','sem assinatura'],invalida:['err','assinatura inválida']};
+  function drawBundles(){
+    $('#b-n').textContent=B.list.length+' bundles instalados';
+    const avisos=B.list.filter(x=>x.assin!=='valida').map(x=>'<div class="note '+(x.assin==='invalida'?'err':'warn')+'"><b>'+esc(x.id)+'</b> '+(x.assin==='invalida'?'tem assinatura inválida: não pode ser ligado.':'não tem assinatura: ligue só se você confia na origem.')+'</div>').join('');
+    $('#b-out').innerHTML=avisos+'<div class="card"><h3><span class="chev">▾</span>Bundles<span class="r">workflows e plugins num pacote só</span></h3><div class="cb tw"><table><thead><tr><th>Bundle</th><th>Versão</th><th>Assinatura</th><th>Escopo</th><th>Conteúdo</th><th>Estado</th></tr></thead><tbody>'
+      +B.list.map(x=>'<tr><td><b>'+esc(x.id)+'</b><div class="actions" style="margin-top:6px"><button class="btn sm" data-act="b-turn" data-arg="'+esc(x.id)+'"'+(x.assin==='invalida'?' disabled':'')+'>'+(x.ativo?'Desligar':'Ligar')+'</button><button class="btn sm">Atualizar</button><button class="btn sm danger" data-act="b-rm" data-arg="'+esc(x.id)+'">Remover</button></div></td><td class="mono">'+esc(x.versao)+'</td><td>'+bd(ASS[x.assin][0],ASS[x.assin][1])+'</td><td>'+esc(x.escopo)+'</td><td>'+esc(x.conteudo)+'</td><td>'+bd(x.ativo?'ok':'',x.ativo?'ligado':'desligado')+'</td></tr>').join('')+'</tbody></table></div></div>';
+  }
+  ACT['b-turn']=a=>{const x=B.list.find(b=>b.id===a);x.ativo=!x.ativo;drawBundles();};
+  ACT['b-rm']=a=>{B.list=B.list.filter(b=>b.id!==a);drawBundles();};
+  drawBundles();
+
+  /* ---------- 10c. SESSÃO DIRETA ---------- */
+  const S={ws:MOCK.direta.ws,list:MOCK.direta.sessoes.map(x=>Object.assign({},x)),n:MOCK.direta.sessoes.length};
+  P('direta').innerHTML='<div class="note info">Conversa direta com um Ator, sem passar pelo Diretor. O resultado pode ir para a fila de demandas ou virar uma peça.</div>'
+    +card('Abrir uma sessão direta','','<div class="form"><label>Executor<select id="s-ex">'+MOCK.executores.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></label><label>Espaço de trabalho<span>'+seg('s-ws',[['worktree','worktree'],['somente leitura','somente leitura'],['cenário','cenário']],S.ws)+'</span></label></div><textarea class="in" id="s-txt" rows="3" style="margin-top:12px" placeholder="O que o Ator deve fazer?"></textarea><div class="actions" style="margin-top:10px"><button class="btn pri sm" data-act="s-open">Abrir sessão</button></div>')
+    +'<div class="card"><h3><span class="chev">▾</span>Sessões<span class="r" id="s-n"></span></h3><div class="cb tw" id="s-out"></div></div>';
+  function drawDireta(){
+    $$('[data-act="s-ws"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===S.ws));
+    $('#s-n').textContent=S.list.length+' sessões';
+    $('#s-out').innerHTML='<table><thead><tr><th>Executor</th><th>Espaço</th><th>Estado</th><th>Aberta</th><th></th></tr></thead><tbody>'+S.list.map(x=>'<tr><td class="mono" style="font-size:12px">'+esc(x.executor)+'</td><td>'+esc(x.ws)+'</td><td>'+bd(x.estado==='ativa'?'run':'',x.estado)+'</td><td>'+esc(x.desde)+'</td><td class="right"><div class="actions end">'
+      +(x.estado==='ativa'?'<button class="btn sm" data-act="s-stop" data-arg="'+x.id+'">Parar turno</button><button class="btn sm" data-act="s-close" data-arg="'+x.id+'">Fechar</button>':'<button class="btn sm" data-act="s-dem" data-arg="'+x.id+'">À fila de demandas</button><button class="btn sm" data-act="s-pec" data-arg="'+x.id+'">Abrir peça</button>')+'</div></td></tr>').join('')+'</tbody></table>';
+  }
+  ACT['s-ws']=a=>{S.ws=a;drawDireta();};
+  ACT['s-open']=()=>{S.n++;S.list.unshift({id:'d'+S.n,executor:$('#s-ex').value,ws:S.ws,estado:'ativa',desde:'agora'});$('#s-txt').value='';drawDireta();};
+  ACT['s-stop']=a=>{chatSys('sessão direta','turno do Ator parado ('+esc(S.list.find(x=>x.id===a).executor)+')','warn');};
+  ACT['s-close']=a=>{S.list.find(x=>x.id===a).estado='encerrada';drawDireta();};
+  ACT['s-dem']=a=>{chatSys('sessão direta','resultado enviado à fila de demandas');};
+  ACT['s-pec']=a=>{chatSys('sessão direta','peça aberta a partir do resultado','ok');};
+  drawDireta();
+
+  /* ---------- 7. DAEMONS E PAREAMENTO ---------- */
+  const DM={ach:MOCK.daemons.achados.map(x=>Object.assign({},x)),ap:MOCK.daemons.aparelhos.map(x=>Object.assign({},x)),codigo:MOCK.daemons.codigo,expira:MOCK.daemons.expira,pend:null};
+  P('daemons').innerHTML='<div class="note info">Acesso remoto só por VPN: <span class="mono">api.remote: vpn</span> · descoberta pela tailnet: <span class="mono">discovery.mode: tailnet</span></div><div id="dm-pend"></div>'
+    +'<div class="card"><h3><span class="chev">▾</span>Daemons encontrados<span class="r" id="dm-n"></span></h3><div class="cb tw" id="dm-ach"></div></div>'
+    +'<div class="grid2"><div id="dm-cod"></div><div id="dm-ap"></div></div>';
+  const DST={'conectado':'ok','disponível':'info','não pareado':'warn'};
+  function drawDaemons(){
+    $('#dm-n').textContent=DM.ach.length+' achados';
+    $('#dm-ach').innerHTML='<table><thead><tr><th>Daemon</th><th>Origem</th><th>Impressão digital</th><th>Estado</th><th></th></tr></thead><tbody>'
+      +DM.ach.map(x=>'<tr><td><b>'+esc(x.nome)+'</b><div class="mono faint" style="font-size:11.5px">'+esc(x.end)+'</div></td><td>'+bd(x.origem==='local'?'ok':'info',x.origem)+'</td><td class="mono" style="font-size:11.5px;word-break:break-all;min-width:120px">'+esc(x.fp)+'</td><td>'+bd(DST[x.estado],x.estado)+'</td><td class="right">'
+        +(x.origem==='local'?'<span class="faint">este aparelho</span>':x.estado==='conectado'?'<button class="btn sm" data-act="dm-off" data-arg="'+x.id+'">Desconectar</button>':x.estado==='disponível'?'<button class="btn sm" data-act="dm-on" data-arg="'+x.id+'">Conectar</button>':'<button class="btn sm" data-act="dm-pair" data-arg="'+x.id+'">Parear…</button>')+'</td></tr>').join('')+'</tbody></table>';
+    const p=DM.pend&&DM.ach.find(x=>x.id===DM.pend);
+    $('#dm-pend').innerHTML=p?'<div class="note warn"><span>Confira a impressão digital de <b>'+esc(p.nome)+'</b> com a mostrada nele: <span class="mono">'+esc(p.fp)+'</span>. Só confirme se forem iguais.</span><span class="sp"></span><button class="btn pri sm" data-act="dm-ok" data-arg="'+p.id+'">Confirmar e parear</button><button class="btn ghost sm" data-act="dm-no">Cancelar</button></div>':'';
+    $('#dm-cod').innerHTML=card('Parear um aparelho','expira em '+esc(DM.expira),'<p class="cmp">No aparelho novo, abra o endereço deste daemon e digite o código.</p><div style="font:600 30px var(--mono);letter-spacing:.12em;text-align:center;padding:10px 0">'+esc(DM.codigo)+'</div><div class="actions" style="justify-content:center"><button class="btn sm" data-act="dm-code">Gerar novo código</button></div>');
+    $('#dm-ap').innerHTML=card('Aparelhos pareados',DM.ap.length+' aparelhos',DM.ap.length?DM.ap.map(x=>'<div class="kv" style="align-items:center"><span><b>'+esc(x.nome)+'</b><div class="faint" style="font-size:11.5px">último acesso '+esc(x.ultimo)+'</div></span><button class="btn sm danger" data-act="dm-rev" data-arg="'+x.id+'">Revogar</button></div>').join(''):'<span class="faint">Nenhum aparelho pareado.</span>');
+  }
+  ACT['dm-on']=a=>{DM.ach.find(x=>x.id===a).estado='conectado';drawDaemons();};
+  ACT['dm-off']=a=>{DM.ach.find(x=>x.id===a).estado='disponível';drawDaemons();};
+  ACT['dm-pair']=a=>{DM.pend=a;drawDaemons();};
+  ACT['dm-no']=()=>{DM.pend=null;drawDaemons();};
+  ACT['dm-ok']=a=>{DM.ach.find(x=>x.id===a).estado='conectado';DM.pend=null;drawDaemons();};
+  ACT['dm-code']=()=>{DM.codigo=String(Math.floor(100+Math.random()*900))+' '+String(Math.floor(100+Math.random()*900));DM.expira='05:00';drawDaemons();};
+  ACT['dm-rev']=a=>{DM.ap=DM.ap.filter(x=>x.id!==a);drawDaemons();};
+  drawDaemons();
+
+  /* ---------- 9. ATALHOS ---------- */
+  const K={preset:MOCK.atalhos.preset};
+  P('atalhos').innerHTML='<div class="rowbar"><span class="muted" style="font-size:12.5px">Mapa de teclas</span>'+seg('k-preset',[['claude','claude'],['agents','agents'],['classic','classic']],K.preset)+'<span class="mono faint" style="font-size:12px">app.keymap.preset</span></div><div id="k-out"></div>';
+  function drawKeys(){
+    $$('[data-act="k-preset"]').forEach(b=>b.classList.toggle('on',b.dataset.arg===K.preset));
+    $('#k-out').innerHTML=(K.preset==='claude'?'<p class="cmp">No macOS, <span class="kbd">Ctrl</span> vira <span class="kbd">Cmd</span>. Onde o navegador reserva a tecla, a web usa a variante do mapa.</p>':'<div class="note info">O mapa «'+esc(K.preset)+'» ainda não está desenhado neste mockup; o P10 define as teclas dele [proposta]. Abaixo, o mapa «claude».</div>')
+      +MOCK.atalhos.grupos.map(([g,r])=>card(esc(g),'','<table><tbody>'+r.map(([n,k])=>'<tr><td>'+esc(n)+'</td><td class="right">'+kbds(k)+'</td></tr>').join('')+'</tbody></table>')).join('');
+  }
+  ACT['k-preset']=a=>{K.preset=a;drawKeys();};
+  drawKeys();
+
+  /* ---------- 8. PERMISSÕES NO CHAT ---------- */
+  MOCK.permissoes.forEach(pm=>{
+    const d=document.createElement('div');d.className='decision perm';d.id='perm-'+pm.id;
+    d.innerHTML='<h4>⚑ Permissão · '+pm.demanda+' · '+pm.tipo+'</h4><p>'+pm.txt+'</p><div class="opts">'+pm.opcoes.map(([v,l,pri])=>'<button class="btn'+(pri?' pri':'')+'" data-act="perm" data-arg="'+pm.id+':'+v+'">'+l+'</button>').join('')+'</div><div class="meta">'+pm.meta+'</div>';
+    msgsIn.appendChild(d);
+  });
+  ACT['perm']=a=>{
+    const [id,v]=a.split(':'),pm=MOCK.permissoes.find(x=>x.id===id),d=$('#perm-'+id),lbl=pm.opcoes.find(o=>o[0]===v)[1];
+    d.classList.add('done');d.querySelector('h4').textContent='✓ Permissão respondida · '+pm.demanda+' · '+pm.tipo;
+    d.querySelector('.opts').innerHTML='<span class="muted">Você escolheu: <b>'+lbl+'</b></span>';
+    chatSys('permissão',pm.demanda+': '+(v==='recusada'?'recusada':v==='sempre'?'aprovada e lembrada para este domínio':'aprovada'),v==='recusada'?'warn':'ok');updPend();
+  };
+  updPend();
+
+  /* ---------- 6. LAYOUT: tela dividida e chat lateral ---------- */
+  const LAYOUTS=[['normal','Layout: normal'],['split','Layout: tela dividida'],['chat-right','Layout: chat à direita']];
+  const layBtn=$('#layout-toggle');let layout='normal';
+  const d2=MOCK.dividida,c2=$('#chat2');
+  c2.innerHTML='<div class="ctx"><div class="ctx-top"><div style="min-width:0"><div class="crumb">'+esc(d2.crumb)+'</div><h1>'+esc(d2.titulo)+'</h1></div><div class="ctx-acts"><button class="ib" data-act="layout-set" data-arg="normal" title="Fechar a tela dividida">×</button></div></div><div class="pills">'+d2.pills.map(([c,t])=>'<span class="'+c+'">'+esc(t)+'</span>').join('')+'</div></div>'
+    +'<div class="who"><div class="avatar">D</div><b>'+esc(d2.quem)+'</b><small>'+esc(d2.sub)+'</small></div>'
+    +'<div class="msgs"><div class="msgs-in">'+d2.mensagens.map(m=>m.k==='sys'?'<div class="sys'+(m.cls?' '+m.cls:'')+'"><span class="tag">'+esc(m.tag)+'</span>'+esc(m.t)+'<time>'+m.hora+'</time></div>':'<div class="m '+m.k+'">'+m.t+(m.meta?'<div class="meta">'+m.meta+'</div>':'')+'</div>').join('')+'</div></div>'
+    +'<div class="composer"><div class="box"><textarea placeholder="Fale com o Orquestrador…"></textarea><div class="tools"><span>↳ relatorio-mensal</span><span>·</span><span>@ arquivo</span><span>·</span><span>/ comandos</span><button class="btn pri sm">Enviar</button></div></div></div>';
+  function setLayout(m){
+    layout=LAYOUTS.some(l=>l[0]===m)?m:'normal';
+    app.classList.toggle('split',layout==='split');app.classList.toggle('chat-right',layout==='chat-right');
+    const i=LAYOUTS.findIndex(l=>l[0]===layout);layBtn.classList.toggle('on',layout!=='normal');
+    layBtn.title=LAYOUTS[i][1]+' (clique: '+LAYOUTS[(i+1)%3][1].replace('Layout: ','')+')';store.set('layout',layout);clampChat();
+  }
+  ACT['layout-set']=a=>setLayout(a);
+  layBtn.addEventListener('click',()=>setLayout(LAYOUTS[(LAYOUTS.findIndex(l=>l[0]===layout)+1)%3][0]));
+
+  /* ---------- 9b. PALETA DE COMANDOS ---------- */
+  const ovl=$('#ovl'),palQ=$('#pal-q'),palL=$('#pal-l');let palSel=0,palItems=[];
+  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  function commands(){
+    const c=[];
+    TAB_GROUPS.forEach(([g,ids])=>ids.forEach(id=>c.push({g:'Abrir',l:TABS[id],k:id==='atalhos'?['Ctrl','/']:[],run:()=>openTab(id)})));
+    c.push({g:'Layout',l:'Mostrar ou ocultar a barra lateral',k:['Ctrl','B'],run:()=>sideBtn.click()},{g:'Layout',l:'Mostrar ou ocultar o painel',k:['Ctrl','.'],run:()=>workBtn.click()},
+      {g:'Layout',l:'Layout normal',k:[],run:()=>setLayout('normal')},{g:'Layout',l:'Tela dividida (dois cenários)',k:[],run:()=>setLayout('split')},{g:'Layout',l:'Chat à direita',k:[],run:()=>setLayout('chat-right')},
+      {g:'Aparência',l:'Alternar tema claro e escuro',k:[],run:()=>$('#theme').click()});
+    return c;
+  }
+  function drawPal(){
+    const q=norm(palQ.value.trim());palItems=commands().filter(c=>!q||norm(c.g+' '+c.l).includes(q));palSel=Math.min(palSel,Math.max(0,palItems.length-1));
+    palL.innerHTML=palItems.length?palItems.map((c,i)=>'<div class="pal-i'+(i===palSel?' on':'')+'" data-pal="'+i+'"><small>'+esc(c.g)+'</small><span>'+esc(c.l)+'</span>'+(c.k.length?'<span class="keys" style="margin-left:auto">'+c.k.map(x=>'<span class="kbd">'+esc(x)+'</span>').join('')+'</span>':'')+'</div>').join(''):'<div class="pal-e">Nenhum comando encontrado.</div>';
+    const on=$('.pal-i.on',palL);if(on)on.scrollIntoView({block:'nearest'});
+  }
+  function palOpen(){ovl.classList.add('on');palQ.value='';palSel=0;drawPal();palQ.focus();}
+  function palClose(){ovl.classList.remove('on');}
+  function palRun(i){const c=palItems[i];if(!c)return;palClose();c.run();}
+  palQ.addEventListener('input',()=>{palSel=0;drawPal();});
+  palQ.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();palSel=Math.min(palItems.length-1,palSel+1);drawPal();}
+    else if(e.key==='ArrowUp'){e.preventDefault();palSel=Math.max(0,palSel-1);drawPal();}
+    else if(e.key==='Enter'){e.preventDefault();palRun(palSel);}
+  });
+  palL.addEventListener('click',e=>{const i=e.target.closest('[data-pal]');if(i)palRun(+i.dataset.pal);});
+  palL.addEventListener('mousemove',e=>{const i=e.target.closest('[data-pal]');if(i&&+i.dataset.pal!==palSel){palSel=+i.dataset.pal;$$('.pal-i',palL).forEach((x,j)=>x.classList.toggle('on',j===palSel));}});
+  ovl.addEventListener('click',e=>{if(e.target===ovl)palClose();});
+  $('#pal-open').addEventListener('click',palOpen);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&ovl.classList.contains('on')){palClose();return;}
+    const mod=isMac?e.metaKey:e.ctrlKey;if(!mod||e.altKey||e.shiftKey)return;
+    if(e.key.toLowerCase()==='k'){e.preventDefault();ovl.classList.contains('on')?palClose():palOpen();}
+    else if(e.key==='/'){e.preventDefault();palClose();openTab('atalhos');}
+  });
+
+  /* cartões recolhíveis das telas novas (as telas antigas já têm o seu, ligado elemento a elemento) */
+  document.addEventListener('click',e=>{
+    const h=e.target.closest('.card > h3');if(!h||e.target.closest('button,select,.switch'))return;
+    const pn=h.closest('[data-pane]');if(pn&&NEW_PANES.includes(pn.dataset.pane))h.parentElement.classList.toggle('closed');
+  });
+
+  /* ---------- botões [data-act] ---------- */
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('[data-act]');if(!el||el.disabled)return;
+    const f=ACT[el.dataset.act];if(f)f(el.dataset.arg,el,e);
+  });
+
   /* ---------- estado inicial ---------- */
   setSide(store.get('side-off',false));
   setWork(store.get('work-on',true));
   setChat(store.get('chat-w',DEF),false);
+  setLayout(store.get('layout','normal'));
   renderTabs();
   const m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
 })();

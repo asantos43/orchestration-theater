@@ -4,7 +4,7 @@ import { useRef, type ReactNode, type Ref } from 'react';
 import { useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import { useMouseTarget } from '../mouse/index.js';
-import { cellWidth, clip, fit } from './text.js';
+import { cellWidth, clip, fit } from '@otheater/client';
 import { TOKEN } from './theme.js';
 
 /**

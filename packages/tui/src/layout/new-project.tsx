@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError, needsInitOf } from '@otheater/client';
+import {
+  ApiRequestError,
+  needsInitOf,
+  type NewProjectPickerMode,
+  type NewProjectRepoMode,
+  type NewProjectTypeMode,
+  fieldStep,
+  clipStart,
+} from '@otheater/client';
 import type { FolderInitChoice, InspectFolderResult } from '@otheater/protocol';
 import { Box } from 'ink';
 import { existsSync } from 'node:fs';
@@ -11,8 +19,6 @@ import { useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import { useRawKeys, type KeyEvent } from '../keys/use-keymap.js';
 import { MouseModalScope } from '../mouse/index.js';
-import type { NewProjectPickerMode, NewProjectRepoMode, NewProjectTypeMode } from '../settings.js';
-import { fieldStep } from '../tabs/settings/field.js';
 import { nodeFolderFs } from './folder-fs.js';
 import type { FolderFs } from './folder-picker.js';
 import { FolderPicker, PICKER_FIXED_LINES, useFolderPicker } from './folder-picker-view.js';
@@ -24,7 +30,6 @@ import {
   initVerdict,
   type InitQuestionKind,
 } from './project-init.js';
-import { clipStart } from './text.js';
 import { TOKEN } from './theme.js';
 
 /**

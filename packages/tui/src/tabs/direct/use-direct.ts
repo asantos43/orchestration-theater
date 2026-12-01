@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ApiDirectSession, ApiDirectSessionDetail } from '@otheater/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DirectApi } from './api.js';
+import type { DirectApi } from '@otheater/client';
 
 /** How often the conversation of a session that runs is read again (the text of a turn grows in place). */
 export const POLL_MS = 400;

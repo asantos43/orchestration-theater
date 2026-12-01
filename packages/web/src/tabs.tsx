@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MPL-2.0
+import { OverviewPane } from './panes/OverviewPane.js';
+import { PluginsPane } from './panes/PluginsPane.js';
+import { SettingsPane } from './panes/SettingsPane.js';
+import { TrajectoriesPane } from './panes/TrajectoriesPane.js';
+import { UsagePane } from './panes/UsagePane.js';
+import { TabRegistry } from './registry.js';
+
+/**
+ * The tabs of the mockup, in the order of its menu. In P2 their panes are example bodies; P7 and
+ * P9 replace them with the real ones by registering a definition with the same id.
+ */
+export function createDefaultTabRegistry(): TabRegistry {
+  return new TabRegistry([
+    { id: 'overview', labelKey: 'tabs.overview', Pane: OverviewPane },
+    { id: 'trajectories', labelKey: 'tabs.trajectories', Pane: TrajectoriesPane },
+    { id: 'usage', labelKey: 'tabs.usage', Pane: UsagePane },
+    { id: 'settings', labelKey: 'tabs.settings', Pane: SettingsPane },
+    { id: 'plugins', labelKey: 'tabs.plugins', Pane: PluginsPane },
+  ]);
+}

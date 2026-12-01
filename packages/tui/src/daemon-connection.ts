@@ -10,9 +10,10 @@ import {
   type LayoutFileStore,
   type LayoutProblem,
   type LayoutStore,
+  parseUiSettings,
+  type UiSettings,
 } from '@otheater/client';
 import { API_ROUTES, type ApiStatus } from '@otheater/protocol';
-import { parseUiSettings, type UiSettings } from './settings.js';
 
 /** A daemon the TUI is connected to. */
 export interface LiveDaemon {

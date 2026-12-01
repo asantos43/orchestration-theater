@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
-import { Box } from 'ink';
-import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Text } from '../../layout/themed-text.js';
-import { keyLabel, pairLabel } from '../../keys/labels.js';
-import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
-import { useTabHost } from '../../layout/tab-host.js';
-import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
-import { fit } from '../../layout/text.js';
-import { TOKEN, paint } from '../../layout/theme.js';
-import { useRenderControl } from '../../render-control.js';
-import { useStoreValue } from '../../use-store-value.js';
-import { apiOf, type DirectApi } from './api.js';
-import { editLine, EMPTY_LINE, splitAtCursor, type LineState } from '../directives/line-input.js';
-import { useDirectSessions } from './use-direct.js';
 import {
+  ApiRequestError,
+  fit,
+  directApiOf as apiOf,
+  type DirectApi,
+  editLine,
+  EMPTY_LINE,
+  splitAtCursor,
+  type LineState,
   chosenExecutor,
   chosenWorkspace,
   conversationLines,
@@ -26,9 +18,21 @@ import {
   sessionLine,
   tailLines,
   type NewState,
-  type Say,
+  type DirectSay as Say,
   type Tone,
-} from './view.js';
+} from '@otheater/client';
+import { Box } from 'ink';
+import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Text } from '../../layout/themed-text.js';
+import { keyLabel, pairLabel } from '../../keys/labels.js';
+import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
+import { useTabHost } from '../../layout/tab-host.js';
+import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
+import { TOKEN, paint } from '../../layout/theme.js';
+import { useRenderControl } from '../../render-control.js';
+import { useStoreValue } from '../../use-store-value.js';
+import { useDirectSessions } from './use-direct.js';
 
 /**
  * The tab Direct session (P19 of Phase 7; N44, N190; architecture 5.20). [proposta] The Producer

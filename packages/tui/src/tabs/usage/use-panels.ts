@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiClientError, ApiRequestError, type ApiClient } from '@otheater/client';
+import { ApiClientError, ApiRequestError, type ApiClient, trendWindow } from '@otheater/client';
 import {
   API_ROUTES,
   type AnalysisReport,
@@ -7,7 +7,6 @@ import {
   type TelemetryStatus,
 } from '@otheater/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { trendWindow } from './panels-model.js';
 
 /**
  * The state of one source of a panel. `off` is a source nobody asked for (the section is not in

@@ -11,7 +11,7 @@ import {
   waitFor,
 } from './ink.test-support.js';
 import { startTuiApp, type RunningTui } from './run.js';
-import { DEFAULT_UI_SETTINGS, type KeyboardProtocol, type UiSettings } from './settings.js';
+import { DEFAULT_UI_SETTINGS, type KeyboardProtocol, type UiSettings } from '@otheater/client';
 import type { ProcessHost } from './terminal.js';
 import type { DaemonConnector } from './daemon-connection.js';
 

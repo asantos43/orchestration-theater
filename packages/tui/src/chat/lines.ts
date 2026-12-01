@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ChatWait, ScenarioSystemMessagePayload } from '@otheater/protocol';
 import type { ChatMessage, ChatTerminal, ChatTerminalNote } from '../layout/chat.js';
-import type { ChatEntry, EntryBody } from './model.js';
-import { oneLine, outputLines, SHELL_COMMAND_SHOWN } from './shell.js';
+import {
+  type ChatEntry,
+  type EntryBody,
+  oneLine,
+  outputLines,
+  SHELL_COMMAND_SHOWN,
+} from '@otheater/client';
 
 /**
  * From the entries of the chat state to the messages the layout draws. Every text of the screen is

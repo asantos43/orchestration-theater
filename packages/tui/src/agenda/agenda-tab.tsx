@@ -18,26 +18,28 @@ import { useDensity } from '../layout/density-context.js';
 import { Section } from '../layout/section.js';
 import { useTabHost } from '../layout/tab-host.js';
 import type { TabContentProps } from '../layout/tab-types.js';
-import { fit, wrapText } from '../layout/text.js';
-import { Text } from '../layout/themed-text.js';
-import { TOKEN, paint } from '../layout/theme.js';
-import { useRenderControl } from '../render-control.js';
-import { safeText } from '../tabs/plugins/model.js';
-import { errorText } from '../tabs/settings/settings-tab.js';
-import { apiOf, type AgendaApi } from './api.js';
 import {
-  SECTION_IDS,
+  fit,
+  wrapText,
+  safeText,
+  agendaApiOf as apiOf,
+  type AgendaApi,
+  AGENDA_SECTION_IDS as SECTION_IDS,
   canPause,
   canResume,
   clampCursor,
-  detailRows,
+  agendaDetailRows as detailRows,
   historyLine,
   runTone,
   stateTone,
   taskLine,
-  type RowTone,
+  type AgendaRowTone as RowTone,
   type Translate,
-} from './model.js';
+} from '@otheater/client';
+import { Text } from '../layout/themed-text.js';
+import { TOKEN, paint } from '../layout/theme.js';
+import { useRenderControl } from '../render-control.js';
+import { errorText } from '../tabs/settings/settings-tab.js';
 
 /**
  * The tab Agenda (P12 of Phase 9b): the scheduled tasks with their state, next moment and last

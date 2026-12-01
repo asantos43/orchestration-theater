@@ -1,0 +1,528 @@
+{
+  "brand": {
+    "logo": "OT",
+    "name": "OTheater"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "trajectories": "Trajectories",
+    "usage": "Usage",
+    "settings": "Settings",
+    "plugins": "Plugins",
+    "close": "Close tab",
+    "open": "Open tab",
+    "isOpen": "open",
+    "panel": "Panel",
+    "restoreDefaults": "Restore the default tabs",
+    "hidePanel": "Close panel (Ctrl+\\)",
+    "emptyTitle": "No tab open",
+    "emptyHint": "The chat stays active. Open what you need:"
+  },
+  "cards": {
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all"
+  },
+  "theme": {
+    "system": "system",
+    "light": "light",
+    "dark": "dark"
+  },
+  "days": {
+    "mon": "Mon",
+    "tue": "Tue",
+    "thu": "Thu"
+  },
+  "clients": {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode"
+  },
+  "efforts": {
+    "high": "high",
+    "medium": "medium",
+    "low": "low"
+  },
+  "roles": {
+    "director": "Director",
+    "author": "Author",
+    "reviewer": "Reviewer",
+    "critic": "Critic"
+  },
+  "units": {
+    "minutes": "{{minutes}} min"
+  },
+  "sidebar": {
+    "expand": "Expand the side bar (Ctrl+B)",
+    "collapse": "Collapse the side bar (Ctrl+B)",
+    "scenarios": "Scenarios",
+    "newScenario": "New scenario",
+    "filters": {
+      "all": "All",
+      "projects": "Projects",
+      "tasks": "Tasks",
+      "chats": "Chats"
+    },
+    "kinds": {
+      "p": "P",
+      "t": "T",
+      "c": "C"
+    },
+    "subscriptions": "Subscriptions",
+    "legendTitle": "Thick bar: 5 h window · thin bar: 7 day window",
+    "legendFive": "5h",
+    "legendWeek": "7d",
+    "addSubscription": "Add subscription",
+    "planTitle": "{{id}} · 5 h: {{five}}% (resets {{resetFive}}) · 7 days: {{week}}% (resets {{resetWeek}})",
+    "weekValue": "· {{week}}%",
+    "railPlan": "{{id}} · 5 h {{five}}% · 7 days {{week}}%",
+    "railOther": "{{id}} · {{usage}}",
+    "railTitle": "{{name}} · {{status}}",
+    "plugins": "Plugins",
+    "settings": "Settings",
+    "daemonTitle": "Local daemon · {{address}}",
+    "daemon": "Daemon · {{address}}",
+    "themeTitle": "Switch theme (now: {{mode}})",
+    "theme": "Theme"
+  },
+  "chat": {
+    "pause": "Pause the piece",
+    "cancel": "Cancel the piece",
+    "workToggle": "Show/hide the panel (Ctrl+.)",
+    "connected": "connected",
+    "placeholder": "Talk to the Orchestrator… (Enter sends, Shift+Enter breaks the line)",
+    "target": "↳ piece #{{piece}}",
+    "file": "@ file",
+    "commands": "/ commands",
+    "send": "Send",
+    "resizer": "Drag to resize the chat · double click restores"
+  },
+  "overview": {
+    "pipeline": {
+      "title": "Pipeline"
+    },
+    "dag": {
+      "title": "Demands (DAG)",
+      "label": "Demand graph",
+      "done": "done",
+      "running": "running",
+      "waiting": "waiting / queued"
+    },
+    "events": {
+      "title": "Events",
+      "live": "live"
+    },
+    "actors": {
+      "title": "Active actors",
+      "demand": "Demand",
+      "executor": "Executor",
+      "profile": "Profile",
+      "time": "Time",
+      "worktree": "Worktree",
+      "state": "State"
+    }
+  },
+  "trajectories": {
+    "export": "Export ATIF v1.8",
+    "kinds": {
+      "context": "context",
+      "read": "read",
+      "edit": "edit"
+    }
+  },
+  "usage": {
+    "byRole": {
+      "title": "By role · piece #14",
+      "role": "Role",
+      "executor": "Executor",
+      "tokens": "Tokens",
+      "cache": "Cache",
+      "time": "Time"
+    },
+    "bySubscription": {
+      "title": "By subscription · today",
+      "profile": "Profile",
+      "kind": "Type",
+      "sessions": "Sessions",
+      "usage": "Usage",
+      "cost": "Cost",
+      "costHint": "Subscription: what the usage would cost through the API (estimate). API: the real cost.",
+      "kinds": {
+        "plan": "token plan",
+        "api": "API",
+        "local": "local"
+      }
+    },
+    "signals": {
+      "title": "Quota signal sources",
+      "profile": "Profile",
+      "source": "Source",
+      "lastRead": "Last read",
+      "confidence": "Confidence",
+      "ok": "high",
+      "warn": "undocumented schema"
+    }
+  },
+  "settings": {
+    "subs": {
+      "subscriptions": "Subscriptions",
+      "executors": "Executors",
+      "roles": "Roles",
+      "limits": "Limits"
+    },
+    "scope": {
+      "title": "Scope",
+      "global": "Scope: global",
+      "override": "Override: {{name}}"
+    },
+    "save": "Save",
+    "subscriptions": {
+      "active": "active",
+      "api": "API",
+      "client": "Client",
+      "kind": "Type",
+      "directory": "Directory",
+      "windows": "5 h · 7 d",
+      "relogin": "Log in again",
+      "drain": "Drain",
+      "remove": "Remove",
+      "provider": "Provider",
+      "key": "Key",
+      "ceilings": "Daily · monthly ceiling",
+      "onExceed": "When exceeded",
+      "exceed": {
+        "next": "skip to the next",
+        "wait": "wait for the period",
+        "ask": "ask"
+      },
+      "swapKey": "Change key",
+      "add": "+ Add subscription",
+      "addHint": "Token plan (official login) or API key"
+    },
+    "executors": {
+      "title": "Executors",
+      "aside": "model and effort come from the options of each ACP adapter",
+      "id": "Id",
+      "client": "Client",
+      "profile": "Profile",
+      "model": "Model",
+      "effort": "Effort",
+      "state": "State",
+      "removed": "removed",
+      "valid": "valid",
+      "invalid": "invalid",
+      "add": "+ New executor"
+    },
+    "roles": {
+      "names": {
+        "director": "Director (Orchestrator)",
+        "critic": "Critic"
+      },
+      "ok": "ok",
+      "next": "Next",
+      "wait": "Wait",
+      "waitHint": "Wait: waits for the quota to reset without downgrading the model."
+    },
+    "limits": {
+      "title": "Pipeline and resource limits",
+      "planRejections": {
+        "label": "Plan rejections (Np)",
+        "hint": "Above this, the Producer is asked."
+      },
+      "criticRejections": {
+        "label": "Critic rejections (Nc)",
+        "hint": "Above this, it becomes a structural failure."
+      },
+      "attempts": {
+        "label": "Attempts per demand",
+        "hint": "Each new attempt starts on the next executor."
+      },
+      "actorTimeout": {
+        "label": "Default Actor timeout (min)",
+        "hint": "On timeout: WIP commit and the Director's assessment."
+      }
+    }
+  },
+  "plugins": {
+    "installed": "{{total}} plugins installed",
+    "install": "+ Install plugin",
+    "active": "active",
+    "inactive": "inactive"
+  },
+  "sample": {
+    "scenarios": {
+      "loja-api": "Piece #14 · Execution",
+      "relatorio-mensal": "Waiting for you",
+      "app-mobile": "Critic rejected 2/2",
+      "pesquisa-acp": "Chat · idle",
+      "migracao-db": "Piece #9 · done"
+    },
+    "subs": {
+      "claudeWork": {
+        "sessions": "9",
+        "usage": "5 h 62% · 7 d 31%",
+        "cost": "≈ US$ 38 in API"
+      },
+      "claudePersonal": {
+        "sessions": "6",
+        "usage": "5 h 91% · 7 d 58%",
+        "cost": "≈ US$ 24 in API"
+      },
+      "codex": {
+        "sessions": "7",
+        "usage": "34% · weekly 22%",
+        "cost": "≈ US$ 17 in API"
+      },
+      "minimax": {
+        "side": "US$ 3.20 today",
+        "sessions": "3",
+        "usage": "16% of the daily ceiling",
+        "cost": "US$ 3.20"
+      },
+      "local": {
+        "side": "1/2 slots",
+        "sessions": "14",
+        "usage": "1/2 slots",
+        "cost": "no cost"
+      }
+    },
+    "chat": {
+      "crumbPrefix": "Projects / loja-api ·",
+      "crumbSuffix": "← main",
+      "title": "Piece #14 · OAuth login (Google and GitHub) in the API",
+      "avatar": "D",
+      "who": "Orchestrator (Director)",
+      "whoMeta": "Haiku 5.5 · claude-code/empresa · queue 0",
+      "you": "I want OAuth login with Google and GitHub in the API, with end-to-end tests. You can open a PR at the end.",
+      "orq1": {
+        "before": "Understood. I opened",
+        "piece": "piece #14",
+        "after": "in the loja-api project and sent the need to the Author. I will tell you here when the plan passes the Reviewer."
+      },
+      "orq2": "D1 is ready. D2 (OAuth flow) and D3 (session middleware) are running in separate worktrees. D4 (e2e tests) starts when both finish.",
+      "pills": {
+        "running": "● Execution",
+        "critic": "Critic 0/2",
+        "plan": "Plan 1/2",
+        "elapsed": "38 min",
+        "pending": "1 decision pending"
+      },
+      "system": {
+        "author": {
+          "tag": "author",
+          "text": "Opus 5.5 · high delivered the plan (7 steps)"
+        },
+        "reviewer": {
+          "tag": "reviewer",
+          "text": "Codex · high approved the plan on the 1st attempt"
+        },
+        "scripter": {
+          "tag": "script",
+          "text": "5 demands · D2 and D3 in parallel · contracts validated"
+        },
+        "actor": {
+          "tag": "actor",
+          "text": "D1 User model and migration finished by codex-sol-high@codex/conta-1"
+        },
+        "selection": {
+          "tag": "selection",
+          "text": "D3: codex-sol-high@codex/conta-1 has no free slot in the pool → claude-sonnet-medium@claude-code/empresa"
+        }
+      },
+      "decision": {
+        "title": "⚑ Producer decision · D2",
+        "text": "The Actor of D2 needs Google test credentials to validate the callback. Do I use a provider mock now and leave the real test for when you configure it, or do I wait for you to configure it?",
+        "mock": "Use the mock now",
+        "wait": "I will configure it"
+      }
+    },
+    "overview": {
+      "pipeline": {
+        "aside": "piece #14 · started 09:12",
+        "stages": {
+          "producer": {
+            "label": "Producer",
+            "small": "09:12"
+          },
+          "author": {
+            "label": "Author",
+            "small": "7 min"
+          },
+          "questions": {
+            "label": "Questions",
+            "small": "answered"
+          },
+          "reviewer": {
+            "label": "Reviewer",
+            "small": "1/2"
+          },
+          "scripter": {
+            "label": "Scripter",
+            "small": "5 demands"
+          },
+          "scriptAuthor": {
+            "label": "Author (script)",
+            "small": "approved"
+          },
+          "execution": {
+            "label": "Execution",
+            "small": "1/5 done"
+          },
+          "integration": {
+            "label": "Integration",
+            "small": "—"
+          },
+          "critic": {
+            "label": "Critic",
+            "small": "0/2"
+          },
+          "delivery": {
+            "label": "Delivery",
+            "small": "PR"
+          }
+        }
+      },
+      "dag": {
+        "aside": "validated · no conflict",
+        "nodes": {
+          "d1": {
+            "title": "D1 · User and migration",
+            "sub": "ok · codex-sol-high"
+          },
+          "d2": {
+            "title": "D2 · OAuth flow",
+            "sub": "running · 18/30 min"
+          },
+          "d3": {
+            "title": "D3 · Session middleware",
+            "sub": "running · 7/20 min"
+          },
+          "d4": {
+            "title": "D4 · E2E tests",
+            "sub": "waits for D2, D3"
+          },
+          "d5": {
+            "title": "D5 · Documentation",
+            "sub": "queued"
+          }
+        }
+      },
+      "events": {
+        "e1": "D2 · run_tests(auth) → 11 ok, 1 failure",
+        "e2": "D2 · Google test credentials",
+        "e3": "D3 · codex-sol-high@codex/conta-1 skipped (pool full) → claude-sonnet-medium@claude-code/empresa",
+        "e4": "D2 · codex-sol-high@codex/conta-1 (1st of the list)",
+        "e5": "D1 · 4 files · tests ok"
+      },
+      "actors": {
+        "aside": "2 of 4 slots · RAM 6.1/16 GB",
+        "d2": {
+          "id": "D2",
+          "name": "OAuth flow",
+          "executor": "codex · high",
+          "profile": "codex/conta-1",
+          "time": "18/30 min",
+          "state": "waiting for a decision"
+        },
+        "d3": {
+          "id": "D3",
+          "name": "Middleware",
+          "executor": "sonnet · medium",
+          "profile": "claude-code/empresa",
+          "time": "7/20 min",
+          "state": "editing"
+        }
+      }
+    },
+    "trajectories": {
+      "attempts": {
+        "d2": {
+          "title": "D2 · attempt 1",
+          "sub": "codex-sol-high@codex/conta-1 · running · 46 steps"
+        },
+        "d3": {
+          "title": "D3 · attempt 1",
+          "sub": "claude-sonnet-medium@claude-code/empresa · running · 21 steps"
+        },
+        "d1": {
+          "title": "D1 · attempt 1",
+          "sub": "codex-sol-high@codex/conta-1 · done · 33 steps"
+        }
+      },
+      "summary": {
+        "title": "D2 · OAuth flow",
+        "tokens": "182k input (71% cache) · 9.4k output",
+        "tools": "12 tools"
+      },
+      "steps": {
+        "context": {
+          "title": "Demand + contract C-2",
+          "body": "project rules → actor role → contract C-2 → demand D2\nstable prefix: 14.2k tokens (cache)"
+        },
+        "read": {
+          "target": "src/models/user.ts",
+          "body": "86 lines · native to the client · inside the worktree"
+        },
+        "edit": {
+          "target": "src/auth/oauth.ts",
+          "delta": "+118 −0"
+        }
+      }
+    },
+    "usage": {
+      "signals": {
+        "claude": "statusline",
+        "codex": "app-server",
+        "minimax": "API"
+      }
+    },
+    "settings": {
+      "subscriptions": {
+        "claude": {
+          "kind": "Token plan (Max)"
+        },
+        "minimax": {
+          "key": "system keyring ••••",
+          "ceilings": "US$ 20 · US$ 200"
+        }
+      }
+    },
+    "plugins": {
+      "banco-postgres": {
+        "desc": "Database queries and migration. Active in loja-api and migracao-db. Secret",
+        "descAfter": "in the keyring.",
+        "tools": {
+          "consultar_sql": {
+            "who": "actor, critic",
+            "badge": "read"
+          },
+          "migrar": {
+            "who": "actor",
+            "badge": "external write · asks the Producer"
+          }
+        }
+      },
+      "navegador-web": {
+        "desc": "Opens pages and takes captures to check interfaces. Domains: localhost, *.test.",
+        "tools": {
+          "abrir_pagina": {
+            "who": "actor, critic",
+            "badge": "network"
+          },
+          "captura": {
+            "who": "critic",
+            "badge": "read"
+          }
+        }
+      },
+      "jira": {
+        "desc": "Reads tickets to become a need of the Producer. Inactive.",
+        "tools": {
+          "ler_ticket": {
+            "who": "director, author",
+            "badge": "network"
+          }
+        }
+      }
+    }
+  }
+}

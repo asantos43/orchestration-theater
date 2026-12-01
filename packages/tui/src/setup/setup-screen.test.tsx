@@ -17,8 +17,8 @@ import type {
   SetupExecutorsInputMode,
   SetupExecutorsLayoutMode,
   SetupModelPickMode,
-} from '../settings.js';
-import type { SetupFlow } from './api.js';
+  SetupFlow,
+} from '@otheater/client';
 import {
   FakeSetupApi,
   FakeSetupAccounts,

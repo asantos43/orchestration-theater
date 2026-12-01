@@ -4,9 +4,8 @@ import type { TFunction } from 'i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createTuiI18n, loadTuiCatalogs } from '../locale.js';
 import { profileOf } from './fake-api.test-support.js';
-import type { ExecutorRow } from './executor-list.js';
+import type { ExecutorRow, Draft } from '@otheater/client';
 import { setupLines, type SetupLine } from './lines.js';
-import type { Draft } from './model.js';
 
 /** The review and the finished screen (2026-11-26, the owner's "Por conta" and "Resumo igual"). */
 

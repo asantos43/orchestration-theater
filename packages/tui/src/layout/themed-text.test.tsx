@@ -4,7 +4,7 @@ import { render } from 'ink-testing-library';
 import type { ReactNode } from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { useChalkLevel, type ChalkLevel } from '../color.test-support.js';
-import type { ThemeMode } from '../settings.js';
+import type { ThemeMode } from '@otheater/client';
 import { ThemeProvider } from './theme-context.js';
 import { TOKEN } from './theme.js';
 import { Text } from './themed-text.js';

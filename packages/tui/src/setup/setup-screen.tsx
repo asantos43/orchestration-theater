@@ -1,35 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError, deriveShortcutBar, type UiBarItem } from '@otheater/client';
-import type {
-  AddProfileBody,
-  SetupAdapterClient,
-  SetupModels,
-  SetupPlan,
-  SetupRolePlacement,
-  SetupRunView,
-} from '@otheater/protocol';
-import { Box, useWindowSize } from 'ink';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Text } from '../layout/themed-text.js';
-import { keyLabel } from '../keys/labels.js';
-import { useRawKeys, type KeyEvent, type TuiKeymap } from '../keys/use-keymap.js';
-import { Frame } from '../layout/frame.js';
-import { ShortcutBar } from '../layout/shortcut-bar.js';
-import { fit, sliceCells, wrapText } from '../layout/text.js';
-import { TOKEN, paint } from '../layout/theme.js';
-import { useSuspendTerminal } from '../mouse/index.js';
-import { useRenderControl } from '../render-control.js';
-import { fieldStep } from '../tabs/settings/field.js';
-import { errorText, runInTerminal } from '../tabs/settings/index.js';
-import type {
-  SetupExecutorsInputMode,
-  SetupExecutorsLayoutMode,
-  SetupModelPickMode,
-  SetupReviewNotesMode,
-} from '../settings.js';
-import type { SetupApi, SetupFlow } from './api.js';
 import {
+  ApiRequestError,
+  deriveShortcutBar,
+  type UiBarItem,
+  fit,
+  sliceCells,
+  wrapText,
+  fieldStep,
+  type SetupExecutorsInputMode,
+  type SetupExecutorsLayoutMode,
+  type SetupModelPickMode,
+  type SetupReviewNotesMode,
+  type SetupApi,
+  type SetupFlow,
   accountFormKey,
   accountFormLines,
   accountFormStart,
@@ -37,15 +20,11 @@ import {
   noticeTermsText,
   unknownClientText,
   type AccountForm,
-} from './account-form.js';
-import {
   effortOfPick,
   effortPickKey,
   effortPickLines,
   effortPickStart,
   type EffortPick,
-} from './effort-pick.js';
-import {
   accountsOfRun,
   discoveredOfRun,
   listOf,
@@ -54,9 +33,6 @@ import {
   rowRoles,
   seededRows,
   type ModelsRead,
-} from './executor-list.js';
-import { clientStateText, clientTodoText, setupLines, type SetupLine } from './lines.js';
-import {
   choiceOf,
   modelPickKey,
   modelPickLines,
@@ -64,16 +40,12 @@ import {
   seedOfChoices,
   type ModelChoice,
   type ModelPick,
-} from './model-pick.js';
-import {
   OFFICIAL_ROLE_OPTIONS,
   rolePickKey,
   rolePickLines,
   rolePickStart,
   type RoleOption,
   type RolePick,
-} from './role-pick.js';
-import {
   accountClients,
   accountsCursorMoved,
   accountsCursorStart,
@@ -107,7 +79,29 @@ import {
   withRowEffort,
   withRowRoles,
   type Draft,
-} from './model.js';
+} from '@otheater/client';
+import { uiTranslateOf } from '../layout/use-ui-translate.js';
+import type {
+  AddProfileBody,
+  SetupAdapterClient,
+  SetupModels,
+  SetupPlan,
+  SetupRolePlacement,
+  SetupRunView,
+} from '@otheater/protocol';
+import { Box, useWindowSize } from 'ink';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Text } from '../layout/themed-text.js';
+import { keyLabel } from '../keys/labels.js';
+import { useRawKeys, type KeyEvent, type TuiKeymap } from '../keys/use-keymap.js';
+import { Frame } from '../layout/frame.js';
+import { ShortcutBar } from '../layout/shortcut-bar.js';
+import { TOKEN, paint } from '../layout/theme.js';
+import { useSuspendTerminal } from '../mouse/index.js';
+import { useRenderControl } from '../render-control.js';
+import { errorText, runInTerminal } from '../tabs/settings/index.js';
+import { clientStateText, clientTodoText, setupLines, type SetupLine } from './lines.js';
 
 /**
  * The screen of the setup assistant (architecture 5.7; N121; P17 of Phase 7). The steps, their
@@ -781,7 +775,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       update({ added: [...ref.current.added, profileId] });
       // N377: the notice of a second subscription only informs; it goes at the end of the message
       // and the step goes on (only `require` stops at the question above).
-      const notice = addedNoticeText(t, result.notice);
+      const notice = addedNoticeText(uiTranslateOf(t), result.notice);
       const withNotice = (shown: NonNullable<State['message']>): NonNullable<State['message']> =>
         notice === undefined
           ? shown
@@ -808,7 +802,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
         busy: false,
         message: {
           text: t('setup.accounts.result.failed', {
-            message: unknownClientText(error, t) ?? errorText(error),
+            message: unknownClientText(error, uiTranslateOf(t)) ?? errorText(error),
           }),
           tone: 'error',
         },
@@ -1398,7 +1392,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     head.push({ key: 'p.value', text: `> ${mode.value}▏` });
     head.push({ key: 'p.hint', text: t('setup.prompt.hintEnter'), dim: true });
   } else if (mode.kind === 'form') {
-    for (const line of accountFormLines(mode.form, t, { login: true })) {
+    for (const line of accountFormLines(mode.form, uiTranslateOf(t), { login: true })) {
       head.push({
         key: line.key,
         text: line.text,
@@ -1410,7 +1404,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     }
     head.push({ key: 'f.gap', text: '' });
   } else if (mode.kind === 'models') {
-    for (const line of modelPickLines(mode.pick, t)) {
+    for (const line of modelPickLines(mode.pick, uiTranslateOf(t))) {
       head.push({
         key: line.key,
         text: line.text,
@@ -1421,7 +1415,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     }
     head.push({ key: 'mp.gap', text: '' });
   } else if (mode.kind === 'roles') {
-    for (const line of rolePickLines(mode.pick, t)) {
+    for (const line of rolePickLines(mode.pick, uiTranslateOf(t))) {
       head.push({
         key: line.key,
         text: line.text,
@@ -1432,7 +1426,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     }
     head.push({ key: 'rp.gap', text: '' });
   } else if (mode.kind === 'effort') {
-    for (const line of effortPickLines(mode.pick, t)) {
+    for (const line of effortPickLines(mode.pick, uiTranslateOf(t))) {
       head.push({
         key: line.key,
         text: line.text,
@@ -1450,7 +1444,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       text: t('setup.prompt.confirmNotice', {
         provider: mode.provider,
         existing: mode.existing.join(', '),
-        terms: noticeTermsText(t, mode.termsUrl, false),
+        terms: noticeTermsText(uiTranslateOf(t), mode.termsUrl, false),
       }),
       color: TOKEN.warn,
     });

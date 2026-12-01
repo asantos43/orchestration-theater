@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_INPUT_SETTINGS, parseInputSettings, type InputSettings } from './settings.js';
+import { DEFAULT_INPUT_SETTINGS, parseInputSettings, type InputSettings } from '@otheater/client';
 import {
   createBoxState,
   reduceBox,

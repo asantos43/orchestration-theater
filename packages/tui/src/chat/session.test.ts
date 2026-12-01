@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { FakeChatServer } from './fake-socket.test-support.js';
-import { ChatSession, type ChatQueueMode } from './session.js';
+import { ChatSession, type ChatQueueMode } from '@otheater/client';
 
 function sessionOver(server: FakeChatServer, queue: ChatQueueMode = 'daemon'): ChatSession {
   let clock = 0;

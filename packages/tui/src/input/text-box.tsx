@@ -5,6 +5,13 @@ import {
   type ResolvedKeymap,
   type UiRegistry,
   type UiTranslate,
+  type ProducerMessage,
+  draftsInText,
+  atomRanges,
+  layoutBox,
+  type Segment,
+  DEFAULT_INPUT_SETTINGS,
+  type InputSettings,
 } from '@otheater/client';
 import { Box, usePaste } from 'ink';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -13,9 +20,7 @@ import { TOKEN } from '../layout/theme.js';
 import { Text } from '../layout/themed-text.js';
 import { useSuspendTerminal } from '../mouse/index.js';
 import { useRenderControl } from '../render-control.js';
-import { type ProducerMessage, draftsInText } from './attachments.js';
 import { readClipboardImage, errorMessage } from './clipboard-image.js';
-import { atomRanges } from './editor.js';
 import {
   editExternally,
   resolveEditorCommand,
@@ -24,9 +29,7 @@ import {
 import { MemoryHistoryStore, type HistoryStore } from './history.js';
 import { useFeedInput } from './key-feed.js';
 import { actionOf, typedText } from './keys.js';
-import { layoutBox, type Segment } from './layout.js';
 import { createBoxPorts, type BoxPorts } from './ports.js';
-import { DEFAULT_INPUT_SETTINGS, type InputSettings } from './settings.js';
 import {
   createBoxState,
   reduceBox,

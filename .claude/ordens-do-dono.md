@@ -21,6 +21,7 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - **Com a CI verde, o merge é feito sem pedir** (Fases 11, 11b e 11c, N319; desde 2026-11-29, as próximas fases, da 9b e da 10b em diante: "Pode seguir com as proximas fases com a dispensa de OK para merge.", N354), sempre por squash, e a branch é apagada depois.
 - O repositório não tem proteção de branch, então `gh pr merge --auto` mescla na hora: confira antes `gh pr checks N`.
 - Uma CI verde vale para outro commit com a mesma árvore.
+- **macOS sem capacidade não bloqueia** (dono, 2026-12-01, N400): um job de macOS cancelado com a anotação "not acquired by Runner" e 0 passos conta como não rodado. Com o resto verde e uma reexecução tentada, o merge segue. Um job de macOS que rodou e falhou continua bloqueando.
 - Na máquina do dono, o merge passa por `nota-de-passagem/merge-pr.sh` e `ci-tree.sh`. Esses scripts não estão no git e têm caminhos fixos daquela máquina. Em outra máquina, use `gh pr merge N --squash --delete-branch` depois de conferir os checks.
 - Antes do primeiro PR numa máquina nova, confira se a conta ativa do `gh` tem push no repositório: `gh api repos/asantos43/orchestration-theater --jq .permissions.push` deve dar `true`. Se der `false`, peça ao dono para trocar a conta (`gh auth login` ou `gh auth switch`); não faça login por ele.
 - As ondas dos planos das fases começam sem pedir ok.
@@ -33,6 +34,7 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
   - rode o eslint e o prettier só nos arquivos tocados;
   - o `eslint .` inteiro passa de 6 GB de heap: use `NODE_OPTIONS=--max-old-space-size=8192`;
   - rode `pnpm verify:docs` quando mexer em docs.
+  - se o Opera estiver aberto e faltar memória, o Claude pode fechá-lo (dono, 2026-12-01): `kill -TERM` só no processo principal (o `opera` sem `--type=`), nunca `pkill` nem `killall`, e avisa o dono em uma linha.
 - Esperas:
   - nunca use `pgrep -f` com um padrão que aparece no próprio comando;
   - todo comando leva `timeout`;
