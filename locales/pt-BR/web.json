@@ -1,0 +1,528 @@
+{
+  "brand": {
+    "logo": "OT",
+    "name": "OTheater"
+  },
+  "tabs": {
+    "overview": "Visão geral",
+    "trajectories": "Trajetórias",
+    "usage": "Consumo",
+    "settings": "Configurações",
+    "plugins": "Plugins",
+    "close": "Fechar aba",
+    "open": "Abrir aba",
+    "isOpen": "aberta",
+    "panel": "Painel",
+    "restoreDefaults": "Restaurar abas padrão",
+    "hidePanel": "Fechar painel (Ctrl+\\)",
+    "emptyTitle": "Nenhuma aba aberta",
+    "emptyHint": "O chat continua ativo. Abra o que precisar:"
+  },
+  "cards": {
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo"
+  },
+  "theme": {
+    "system": "sistema",
+    "light": "claro",
+    "dark": "escuro"
+  },
+  "days": {
+    "mon": "seg",
+    "tue": "ter",
+    "thu": "qui"
+  },
+  "clients": {
+    "claude": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode"
+  },
+  "efforts": {
+    "high": "alto",
+    "medium": "médio",
+    "low": "baixo"
+  },
+  "roles": {
+    "director": "Diretor",
+    "author": "Autor",
+    "reviewer": "Revisor",
+    "critic": "Crítico"
+  },
+  "units": {
+    "minutes": "{{minutes}} min"
+  },
+  "sidebar": {
+    "expand": "Expandir barra lateral (Ctrl+B)",
+    "collapse": "Recolher barra lateral (Ctrl+B)",
+    "scenarios": "Cenários",
+    "newScenario": "Novo cenário",
+    "filters": {
+      "all": "Todos",
+      "projects": "Projetos",
+      "tasks": "Tarefas",
+      "chats": "Chats"
+    },
+    "kinds": {
+      "p": "P",
+      "t": "T",
+      "c": "C"
+    },
+    "subscriptions": "Assinaturas",
+    "legendTitle": "Barra grossa: janela de 5 h · barra fina: janela de 7 dias",
+    "legendFive": "5h",
+    "legendWeek": "7d",
+    "addSubscription": "Adicionar assinatura",
+    "planTitle": "{{id}} · 5 h: {{five}}% (reset {{resetFive}}) · 7 dias: {{week}}% (reset {{resetWeek}})",
+    "weekValue": "· {{week}}%",
+    "railPlan": "{{id}} · 5 h {{five}}% · 7 dias {{week}}%",
+    "railOther": "{{id}} · {{usage}}",
+    "railTitle": "{{name}} · {{status}}",
+    "plugins": "Plugins",
+    "settings": "Configurações",
+    "daemonTitle": "Daemon local · {{address}}",
+    "daemon": "Daemon · {{address}}",
+    "themeTitle": "Alternar tema (agora: {{mode}})",
+    "theme": "Tema"
+  },
+  "chat": {
+    "pause": "Pausar a peça",
+    "cancel": "Cancelar a peça",
+    "workToggle": "Mostrar/ocultar painel (Ctrl+.)",
+    "connected": "conectado",
+    "placeholder": "Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha)",
+    "target": "↳ peça #{{piece}}",
+    "file": "@ arquivo",
+    "commands": "/ comandos",
+    "send": "Enviar",
+    "resizer": "Arraste para ajustar a largura do chat · duplo clique restaura"
+  },
+  "overview": {
+    "pipeline": {
+      "title": "Pipeline"
+    },
+    "dag": {
+      "title": "Demandas (DAG)",
+      "label": "Grafo de demandas",
+      "done": "concluída",
+      "running": "executando",
+      "waiting": "aguardando / fila"
+    },
+    "events": {
+      "title": "Eventos",
+      "live": "ao vivo"
+    },
+    "actors": {
+      "title": "Atores ativos",
+      "demand": "Demanda",
+      "executor": "Executor",
+      "profile": "Perfil",
+      "time": "Tempo",
+      "worktree": "Worktree",
+      "state": "Estado"
+    }
+  },
+  "trajectories": {
+    "export": "Exportar ATIF v1.8",
+    "kinds": {
+      "context": "contexto",
+      "read": "read",
+      "edit": "edit"
+    }
+  },
+  "usage": {
+    "byRole": {
+      "title": "Por papel · peça #14",
+      "role": "Papel",
+      "executor": "Executor",
+      "tokens": "Tokens",
+      "cache": "Cache",
+      "time": "Tempo"
+    },
+    "bySubscription": {
+      "title": "Por assinatura · hoje",
+      "profile": "Perfil",
+      "kind": "Tipo",
+      "sessions": "Sessões",
+      "usage": "Uso",
+      "cost": "Custo",
+      "costHint": "Assinatura: quanto o consumo custaria por API (estimativa). API: custo real.",
+      "kinds": {
+        "plan": "token plan",
+        "api": "API",
+        "local": "local"
+      }
+    },
+    "signals": {
+      "title": "Fontes do sinal de cota",
+      "profile": "Perfil",
+      "source": "Fonte",
+      "lastRead": "Última leitura",
+      "confidence": "Confiança",
+      "ok": "alta",
+      "warn": "schema não documentado"
+    }
+  },
+  "settings": {
+    "subs": {
+      "subscriptions": "Assinaturas",
+      "executors": "Executores",
+      "roles": "Papéis",
+      "limits": "Limites"
+    },
+    "scope": {
+      "title": "Escopo",
+      "global": "Escopo: global",
+      "override": "Override: {{name}}"
+    },
+    "save": "Salvar",
+    "subscriptions": {
+      "active": "ativo",
+      "api": "API",
+      "client": "Cliente",
+      "kind": "Tipo",
+      "directory": "Diretório",
+      "windows": "5 h · 7 d",
+      "relogin": "Refazer login",
+      "drain": "Drenar",
+      "remove": "Remover",
+      "provider": "Provedor",
+      "key": "Chave",
+      "ceilings": "Teto diário · mensal",
+      "onExceed": "Ao estourar",
+      "exceed": {
+        "next": "pular para o próximo",
+        "wait": "esperar o período",
+        "ask": "perguntar"
+      },
+      "swapKey": "Trocar chave",
+      "add": "+ Adicionar assinatura",
+      "addHint": "Token plan (login oficial) ou chave de API"
+    },
+    "executors": {
+      "title": "Executores",
+      "aside": "modelo e esforço vêm das opções de cada adaptador ACP",
+      "id": "Id",
+      "client": "Cliente",
+      "profile": "Perfil",
+      "model": "Modelo",
+      "effort": "Esforço",
+      "state": "Estado",
+      "removed": "removido",
+      "valid": "válido",
+      "invalid": "inválido",
+      "add": "+ Novo executor"
+    },
+    "roles": {
+      "names": {
+        "director": "Diretor (Orquestrador)",
+        "critic": "Crítico"
+      },
+      "ok": "ok",
+      "next": "Próximo",
+      "wait": "Esperar",
+      "waitHint": "Esperar: aguarda o reset da cota sem rebaixar o modelo."
+    },
+    "limits": {
+      "title": "Limites do pipeline e de recursos",
+      "planRejections": {
+        "label": "Reprovações do plano (Np)",
+        "hint": "Acima disso, consulta o Produtor."
+      },
+      "criticRejections": {
+        "label": "Reprovações do Crítico (Nc)",
+        "hint": "Acima disso, vira falha estrutural."
+      },
+      "attempts": {
+        "label": "Tentativas por demanda",
+        "hint": "Cada nova tentativa começa no executor seguinte."
+      },
+      "actorTimeout": {
+        "label": "Timeout padrão do Ator (min)",
+        "hint": "No estouro: commit WIP e avaliação do Diretor."
+      }
+    }
+  },
+  "plugins": {
+    "installed": "{{total}} plugins instalados",
+    "install": "+ Instalar plugin",
+    "active": "ativo",
+    "inactive": "inativo"
+  },
+  "sample": {
+    "scenarios": {
+      "loja-api": "Peça #14 · Execução",
+      "relatorio-mensal": "Aguardando você",
+      "app-mobile": "Crítico reprovou 2/2",
+      "pesquisa-acp": "Chat · ocioso",
+      "migracao-db": "Peça #9 · concluída"
+    },
+    "subs": {
+      "claudeWork": {
+        "sessions": "9",
+        "usage": "5 h 62% · 7 d 31%",
+        "cost": "≈ US$ 38 em API"
+      },
+      "claudePersonal": {
+        "sessions": "6",
+        "usage": "5 h 91% · 7 d 58%",
+        "cost": "≈ US$ 24 em API"
+      },
+      "codex": {
+        "sessions": "7",
+        "usage": "34% · semanal 22%",
+        "cost": "≈ US$ 17 em API"
+      },
+      "minimax": {
+        "side": "US$ 3,20 hoje",
+        "sessions": "3",
+        "usage": "16% do teto diário",
+        "cost": "US$ 3,20"
+      },
+      "local": {
+        "side": "1/2 slots",
+        "sessions": "14",
+        "usage": "1/2 slots",
+        "cost": "sem custo"
+      }
+    },
+    "chat": {
+      "crumbPrefix": "Projetos / loja-api ·",
+      "crumbSuffix": "← main",
+      "title": "Peça #14 · Login OAuth (Google e GitHub) na API",
+      "avatar": "D",
+      "who": "Orquestrador (Diretor)",
+      "whoMeta": "Haiku 5.5 · claude-code/empresa · fila 0",
+      "you": "Quero login OAuth com Google e GitHub na API, com testes de ponta a ponta. Pode abrir PR no final.",
+      "orq1": {
+        "before": "Entendido. Abri a",
+        "piece": "peça #14",
+        "after": "no projeto loja-api e mandei a necessidade para o Autor. Aviso por aqui quando o plano passar pelo Revisor."
+      },
+      "orq2": "D1 está pronta. D2 (fluxo OAuth) e D3 (middleware de sessão) estão rodando em worktrees separadas. D4 (testes e2e) começa quando as duas terminarem.",
+      "pills": {
+        "running": "● Execução",
+        "critic": "Crítico 0/2",
+        "plan": "Plano 1/2",
+        "elapsed": "38 min",
+        "pending": "1 decisão pendente"
+      },
+      "system": {
+        "author": {
+          "tag": "autor",
+          "text": "Opus 5.5 · alto entregou o plano (7 passos)"
+        },
+        "reviewer": {
+          "tag": "revisor",
+          "text": "Codex · alto aprovou o plano na 1ª tentativa"
+        },
+        "scripter": {
+          "tag": "roteiro",
+          "text": "5 demandas · D2 e D3 em paralelo · contratos validados"
+        },
+        "actor": {
+          "tag": "ator",
+          "text": "D1 Modelo de usuário e migração concluída por codex-sol-high@codex/conta-1"
+        },
+        "selection": {
+          "tag": "seleção",
+          "text": "D3: codex-sol-high@codex/conta-1 sem vaga no pool → claude-sonnet-medium@claude-code/empresa"
+        }
+      },
+      "decision": {
+        "title": "⚑ Decisão do Produtor · D2",
+        "text": "O Ator da D2 precisa de credenciais de teste do Google para validar o callback. Uso um mock do provedor agora e deixo o teste real para quando você configurar, ou espero você configurar?",
+        "mock": "Usar mock agora",
+        "wait": "Vou configurar"
+      }
+    },
+    "overview": {
+      "pipeline": {
+        "aside": "peça #14 · iniciada 09:12",
+        "stages": {
+          "producer": {
+            "label": "Produtor",
+            "small": "09:12"
+          },
+          "author": {
+            "label": "Autor",
+            "small": "7 min"
+          },
+          "questions": {
+            "label": "Dúvidas",
+            "small": "respondidas"
+          },
+          "reviewer": {
+            "label": "Revisor",
+            "small": "1/2"
+          },
+          "scripter": {
+            "label": "Roteirista",
+            "small": "5 demandas"
+          },
+          "scriptAuthor": {
+            "label": "Autor (roteiro)",
+            "small": "aprovado"
+          },
+          "execution": {
+            "label": "Execução",
+            "small": "1/5 prontas"
+          },
+          "integration": {
+            "label": "Integração",
+            "small": "—"
+          },
+          "critic": {
+            "label": "Crítico",
+            "small": "0/2"
+          },
+          "delivery": {
+            "label": "Entrega",
+            "small": "PR"
+          }
+        }
+      },
+      "dag": {
+        "aside": "validado · sem conflito",
+        "nodes": {
+          "d1": {
+            "title": "D1 · Usuário e migração",
+            "sub": "ok · codex-sol-high"
+          },
+          "d2": {
+            "title": "D2 · Fluxo OAuth",
+            "sub": "executando · 18/30 min"
+          },
+          "d3": {
+            "title": "D3 · Middleware sessão",
+            "sub": "executando · 7/20 min"
+          },
+          "d4": {
+            "title": "D4 · Testes e2e",
+            "sub": "aguarda D2, D3"
+          },
+          "d5": {
+            "title": "D5 · Documentação",
+            "sub": "na fila"
+          }
+        }
+      },
+      "events": {
+        "e1": "D2 · run_tests(auth) → 11 ok, 1 falha",
+        "e2": "D2 · credenciais de teste do Google",
+        "e3": "D3 · codex-sol-high@codex/conta-1 pulado (pool cheio) → claude-sonnet-medium@claude-code/empresa",
+        "e4": "D2 · codex-sol-high@codex/conta-1 (1º da lista)",
+        "e5": "D1 · 4 arquivos · testes ok"
+      },
+      "actors": {
+        "aside": "2 de 4 vagas · RAM 6,1/16 GB",
+        "d2": {
+          "id": "D2",
+          "name": "Fluxo OAuth",
+          "executor": "codex · alto",
+          "profile": "codex/conta-1",
+          "time": "18/30 min",
+          "state": "aguarda decisão"
+        },
+        "d3": {
+          "id": "D3",
+          "name": "Middleware",
+          "executor": "sonnet · médio",
+          "profile": "claude-code/empresa",
+          "time": "7/20 min",
+          "state": "editando"
+        }
+      }
+    },
+    "trajectories": {
+      "attempts": {
+        "d2": {
+          "title": "D2 · tentativa 1",
+          "sub": "codex-sol-high@codex/conta-1 · em curso · 46 passos"
+        },
+        "d3": {
+          "title": "D3 · tentativa 1",
+          "sub": "claude-sonnet-medium@claude-code/empresa · em curso · 21 passos"
+        },
+        "d1": {
+          "title": "D1 · tentativa 1",
+          "sub": "codex-sol-high@codex/conta-1 · concluída · 33 passos"
+        }
+      },
+      "summary": {
+        "title": "D2 · Fluxo OAuth",
+        "tokens": "182k entrada (71% cache) · 9,4k saída",
+        "tools": "12 ferramentas"
+      },
+      "steps": {
+        "context": {
+          "title": "Demanda + contrato C-2",
+          "body": "regras do projeto → papel ator → contrato C-2 → demanda D2\nprefixo estável: 14,2k tokens (cache)"
+        },
+        "read": {
+          "target": "src/models/user.ts",
+          "body": "86 linhas · nativo do cliente · dentro da worktree"
+        },
+        "edit": {
+          "target": "src/auth/oauth.ts",
+          "delta": "+118 −0"
+        }
+      }
+    },
+    "usage": {
+      "signals": {
+        "claude": "statusline",
+        "codex": "app-server",
+        "minimax": "API"
+      }
+    },
+    "settings": {
+      "subscriptions": {
+        "claude": {
+          "kind": "Token plan (Max)"
+        },
+        "minimax": {
+          "key": "cofre do sistema ••••",
+          "ceilings": "US$ 20 · US$ 200"
+        }
+      }
+    },
+    "plugins": {
+      "banco-postgres": {
+        "desc": "Consulta e migração de banco. Ativo em loja-api e migracao-db. Segredo",
+        "descAfter": "no cofre.",
+        "tools": {
+          "consultar_sql": {
+            "who": "ator, crítico",
+            "badge": "leitura"
+          },
+          "migrar": {
+            "who": "ator",
+            "badge": "escrita externa · pede Produtor"
+          }
+        }
+      },
+      "navegador-web": {
+        "desc": "Abre páginas e tira capturas para conferir interfaces. Domínios: localhost, *.test.",
+        "tools": {
+          "abrir_pagina": {
+            "who": "ator, crítico",
+            "badge": "rede"
+          },
+          "captura": {
+            "who": "crítico",
+            "badge": "leitura"
+          }
+        }
+      },
+      "jira": {
+        "desc": "Lê tickets para virar necessidade do Produtor. Inativo.",
+        "tools": {
+          "ler_ticket": {
+            "who": "diretor, autor",
+            "badge": "rede"
+          }
+        }
+      }
+    }
+  }
+}

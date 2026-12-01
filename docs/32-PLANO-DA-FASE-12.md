@@ -72,7 +72,7 @@ Lido no código em 2026-12-01 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | a fazer |
-| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
+| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | a fazer |
@@ -184,6 +184,17 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - O i18n com o namespace `web`, em `en` e `pt-BR`.
 - Os componentes repetem a estrutura do DOM do mockup (as mesmas classes e a mesma hierarquia), para a comparação do P3 bater.
 - As dependências novas, todas com licença permitida: `vite`, `@vitejs/plugin-react`, `react-dom` e Radix primitives. Cada uma é conferida pela `tools/verify/policy.json`.
+
+**Feito no P2** (branch `fase12/p2-esqueleto-web`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web` (privado): Vite 8, React 19 DOM e `@vitejs/plugin-react`, todos MIT; `pnpm verify:docs` passa, com o `THIRD_PARTY_NOTICES.md` regenerado. `pnpm --filter @otheater/web build` gera `dist/` (fora do git), e `tsc -b`, o eslint, o prettier e `pnpm deps` passam. Radix não foi preciso.
+- [V] O CSS do mockup está copiado sem mudança em `src/styles/mockup.css` (fora do prettier). Sem Tailwind e sem biblioteca de componentes. Os componentes repetem as classes, os ids e a hierarquia do `app.html`: lateral, chat, resizer, abas, menu "abrir aba", cartões e o seletor de tema.
+- [V] A largura do chat, a lateral recolhida, as abas abertas e os cartões recolhidos vão para o `LayoutStore` da interface `web`, com `LocalLayoutPersistence` sobre o `localStorage` até o P4 ligar o daemon.
+- [V] i18n: namespace `web` em `locales/en/web.json` e `locales/pt-BR/web.json`, com a regra `otheater/no-literal-jsx-text` também em `packages/web`. O texto de exemplo (cenários, pipeline, DAG, consumo e assim por diante) também está no catálogo, em `sample.*`.
+- [V] `src/registry.ts` (`TabRegistry`) e `src/tabs.tsx` são o ponto de registro das abas. Cada pane do P2 é um corpo de exemplo reduzido; P7 a P9 registram os reais.
+- [V] Testes novos (`App.test.tsx`, `units.test.ts` e `catalog.test.ts`, em happy-dom), que rodam na CI.
+- [N] Os testes não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI. A semelhança visual com o mockup não foi medida: é o P3. O corte de 760 px é só o CSS copiado, sem um teste de tela estreita.
+- [proposta] O que o P2 escolheu e o dono pode mudar: o tema padrão `system` e o botão que alterna sistema, claro e escuro; o estado do painel de trabalho (aberto ou fechado), a aba ativa e o tema ficam no `localStorage` (prefixo `otheater.web.`), porque não estão no schema do layout; só as abas abertas entram no DOM; as ids das abas (`overview`, `trajectories`, `usage`, `settings`, `plugins`) são minhas, não as do mockup; a largura do chat é recalculada contra a janela a cada mudança de tamanho; `navigator.userAgent` decide Ctrl ou Cmd. Cada valor padrão do shell (480, 340, 320, 6, as três abas iniciais) está em `src/defaults.ts` e vira chave `web.*` com o P4, que é dono delas.
+- Não feito, de propósito: os eventos de protocolo para os avisos do `LayoutStore` (hoje só vão ao `console`), por depender do cliente de API do P4 e do P5.
 
 ### P3. Comparação de fidelidade (D2)
 
