@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { appendFileSync, mkdirSync, realpathSync, mkdtempSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -307,11 +307,49 @@ export interface RunReport extends RunReportView {
   readonly pulls: number;
 }
 
+/**
+ * How the child daemons are started (Phase 10b, P6a; docs/31, P1): `inherit` (default) is the
+ * environment of the test; `none` is a boot with nobody logged on: see {@link noSessionEnv}.
+ */
+export type RigSession = 'inherit' | 'none';
+
+/** The variables of the user session that a boot with nobody logged on does not have. */
+export const SESSION_VARIABLES: readonly string[] = [
+  'DBUS_SESSION_BUS_ADDRESS',
+  'XDG_RUNTIME_DIR',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'XAUTHORITY',
+  'XDG_SESSION_TYPE',
+];
+
+/**
+ * The environment of a service that the system starts at boot, with nobody logged on (Phase 10b,
+ * P1, `spikes/no-session/lib-env.sh`, environment `nosession`): `env -i` with `HOME`, `PATH`,
+ * `USER` and `LANG` and nothing else (no `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR` or
+ * `DISPLAY`). The rest of the spike's environment (`setsid`, stdin from `/dev/null`) is in
+ * {@link ChaosRig.start}: the child is detached (a session of its own, no terminal) and has no stdin.
+ */
+export function noSessionEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+  return {
+    HOME: env.HOME ?? userInfo().homedir,
+    PATH: env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    USER: env.USER ?? userInfo().username,
+    LANG: env.LANG ?? 'C.UTF-8',
+  };
+}
+
 export interface RigOptions {
   /** The program of the child daemon. Default: the one of `recovery/crash-child-fixture.ts`. */
   readonly script?: string | undefined;
   /** Waits, in ms, for each line of the child. */
   readonly lineTimeoutMs?: number | undefined;
+  /** The environment of every child of the rig (default `inherit`). */
+  readonly session?: RigSession | undefined;
+  /** Variables every child of the rig gets; the `env` of a single `start` wins over them. */
+  readonly env?: Readonly<Record<string, string>> | undefined;
 }
 
 /** How long `dispose` waits for the processes it killed to be gone. */
@@ -331,6 +369,8 @@ export class ChaosRig {
   readonly ledger: CommitLedger;
   readonly #script: string;
   readonly #lineTimeoutMs: number;
+  readonly #session: RigSession;
+  readonly #env: Readonly<Record<string, string>>;
   readonly #children: ChildDaemon[] = [];
   #starts = 0;
   #commands = 0;
@@ -346,6 +386,8 @@ export class ChaosRig {
     this.ledger = new CommitLedger(join(runDir, 'ledger.jsonl'));
     this.#script = join(runDir, 'child.mjs');
     this.#lineTimeoutMs = options.lineTimeoutMs ?? 120_000;
+    this.#session = options.session ?? 'inherit';
+    this.#env = options.env ?? {};
   }
 
   /** A new run: a folder of its own, a git repository with a bare `origin`, and the program of the child. */
@@ -377,9 +419,10 @@ export class ChaosRig {
     const prefix = options.prefix ?? [];
     const [program, ...programArgs] =
       prefix.length === 0 ? [process.execPath] : [...prefix, process.execPath];
+    const quiet = this.#session === 'none';
     const child = spawn(program, [...programArgs, this.#script], {
       env: {
-        ...process.env,
+        ...(quiet ? noSessionEnv() : process.env),
         OT_CHILD_MODE: options.mode,
         OT_CHILD_DATA_DIR: this.dataDir,
         OT_CHILD_REPO: this.repo,
@@ -392,9 +435,12 @@ export class ChaosRig {
         OT_CHAOS_RUN: this.runDir,
         OT_CHILD_CONTROL: this.controlDir,
         ...(options.crashAt === undefined ? {} : { [CRASH_AT_VARIABLE]: options.crashAt }),
+        ...this.#env,
         ...options.env,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
+      // `setsid` of the boot environment: `detached` makes the child the leader of a new session, with no terminal.
+      detached: quiet,
     });
     const watched = watch(child);
     this.#children.push(watched);
