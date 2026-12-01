@@ -11,6 +11,7 @@ export default tseslint.config(
       'spikes/**',
       '**/dist/**',
       '**/dist-test/**',
+      '**/dist-fidelity/**',
       'docs/**',
       '**/coverage/**',
       '**/node_modules/**',
