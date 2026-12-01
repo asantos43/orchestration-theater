@@ -19,9 +19,9 @@ const SERVICE: Service = {
 const decide = (
   platform: NodeJS.Platform,
   service: Partial<Service>,
-  userId: string | undefined = 'HOST\\user',
+  userId: string | null = 'HOST\\user',
 ): OsTriggerNoLogin | undefined =>
-  osTriggerNoLogin({ platform, service: { ...SERVICE, ...service }, userId });
+  osTriggerNoLogin({ platform, service: { ...SERVICE, ...service }, userId: userId ?? undefined });
 
 describe('the trigger of the system without a login, per system and mode', () => {
   it('a service that is not `boot` never changes the trigger, on any system', () => {
@@ -66,7 +66,7 @@ describe('the trigger of the system without a login, per system and mode', () =>
   });
 
   it('Windows s4u with the user unknown: off, because the task needs the user', () => {
-    expect(decide('win32', { windows_logon: 's4u' }, undefined)).toMatchObject({ kind: 'off' });
+    expect(decide('win32', { windows_logon: 's4u' }, null)).toMatchObject({ kind: 'off' });
     expect(decide('win32', { windows_logon: 's4u' }, '')).toMatchObject({ kind: 'off' });
   });
 
