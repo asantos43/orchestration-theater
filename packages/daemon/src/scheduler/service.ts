@@ -1061,7 +1061,9 @@ export class SchedulerService {
       severity,
       title: limited(title, 200),
       body: limited(body, 4000),
-      ...(scenarioId === undefined ? {} : { scenarioId }),
+      // [proposal, P6c] the scenario is also the `project` of the message, as in the runtime, so the
+      // plugin channel can reach the plugins active in it; without it a failed schedule told no one.
+      ...(scenarioId === undefined ? {} : { scenarioId, project: scenarioId }),
     });
   }
 }

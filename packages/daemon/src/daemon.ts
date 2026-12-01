@@ -1195,6 +1195,30 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // Phase 9b, P8: the files of the tasks (definitions and runs); the engine finds them by the id of
   // the task, and the `code` step hands the script the folder of its run.
   const taskFiles = new TaskStore({ scenariosDir: paths.scenarios });
+  // Phase 10b, P6c: the Notifier is built before the workflow engine, and the same object goes to the
+  // runtime (the warning of a limit, `limits.exceeded`) and to the scheduler (below). Built after the
+  // engine, as it was, the runtime had none and the warning of a limit reached no channel.
+  const notifier = createNotifier({
+    settings: () => ({
+      channels: config.notification.channels,
+      os: config.notification.os,
+      timeoutMs: config.notification.timeout,
+    }),
+    channels: [
+      createChatNotificationChannel({ events: store.events, logger }),
+      createOsNotificationChannel({
+        mode: () => config.notification.os,
+        timeoutMs: config.notification.timeout,
+      }),
+      createPluginNotificationChannel({
+        source: options.plugins ?? plugins,
+        aggregator: pluginAggregator,
+      }),
+    ],
+    events: store.events,
+    logger,
+    clock,
+  });
   const workflows =
     composition.codeHost === undefined || composition.issueTracker === undefined
       ? undefined
@@ -1217,6 +1241,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
           dataDir: options.dataDir,
           aggregator: pluginAggregator,
           plugins: options.plugins ?? plugins,
+          notifier,
           ask: (scenarioId, question) =>
             input.orchestrationHandlers.openApproval(scenarioId, question),
           unattended,
@@ -1728,31 +1753,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     logger,
     probes: (clientId) => quota.probeOf(clientId),
   });
-  // Phase 9b, P6: the scheduler. The Notifier tells the Producer, the keep-awake holds the machine
-  // for a run, and the trigger of the system (P9) is rewritten when a next moment changes. Each
+  // Phase 9b, P6: the scheduler. The Notifier (built above, with the workflow engine) tells the
+  // Producer, the keep-awake holds the machine for a run, and the trigger of the system (P9) is rewritten when a next moment changes. Each
   // piece is built here so the scheduler gets them whole; the service exists only with the workflow
   // engine, which is what a schedule fires.
-  const notifier = createNotifier({
-    settings: () => ({
-      channels: config.notification.channels,
-      os: config.notification.os,
-      timeoutMs: config.notification.timeout,
-    }),
-    channels: [
-      createChatNotificationChannel({ events: store.events, logger }),
-      createOsNotificationChannel({
-        mode: () => config.notification.os,
-        timeoutMs: config.notification.timeout,
-      }),
-      createPluginNotificationChannel({
-        source: options.plugins ?? plugins,
-        aggregator: pluginAggregator,
-      }),
-    ],
-    events: store.events,
-    logger,
-    clock,
-  });
   const keepAwake = createKeepAwakeManager({
     platform: process.platform,
     daemonPid: process.pid,

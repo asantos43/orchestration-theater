@@ -59,6 +59,14 @@ jobs:
         timeout-minutes: 15
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      # Windows: the Job Object launcher the daemon starts the agents with. Without it `defaultLauncher()`
+      # is `undefined` and the seed daemon of the driver stops (P6c); `cargo build` leaves it where the
+      # lookup of the daemon (`checkoutRoots`) reads: `native/job-launcher/target/release`.
+      - name: Build the launcher (Windows)
+        if: runner.os == 'Windows'
+        working-directory: native/job-launcher
+        timeout-minutes: 15
+        run: cargo build --release --locked
       # The scope key matters only on Linux; the other systems ignore it.
       - name: The simulated boot, with nobody logged on
         shell: bash

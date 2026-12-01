@@ -238,6 +238,30 @@ describe('SchedulerService: a moment on time', () => {
     expect(t.notifier.notify).toHaveBeenCalledTimes(2);
   });
 
+  // [proposal, P6c] the scenario of the schedule is also the `project` of the message, so the plugin
+  // channel reaches the plugins active in it; a schedule with no scenario sends no project.
+  it('tells the notifier the project of a failed moment when the schedule has a scenario', async () => {
+    const t = setup();
+    await t.repository.create({
+      target: 'nightly',
+      spec: { kind: 'cron', expression: '0 * * * *' },
+      timezone: 'UTC',
+    });
+    await t.repository.create({
+      target: 'gone',
+      spec: { kind: 'cron', expression: '0 * * * *' },
+      timezone: 'UTC',
+      rules: { scenario: 'scn-1' },
+    });
+    await t.clock.advance(HOUR);
+    await t.service.tick();
+    const calls = t.notifier.notify.mock.calls as unknown as readonly (readonly unknown[])[];
+    const messages = calls.map(([message]) => message as Record<string, unknown>);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).not.toHaveProperty('project');
+    expect(messages[1]).toMatchObject({ scenarioId: 'scn-1', project: 'scn-1' });
+  });
+
   it('records a start the engine refused as a failed run and lets the machine go', async () => {
     const t = setup();
     await t.hourly();
