@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isSeaProcess } from '@otheater/client/node';
-import type { InkPatchName } from './settings.js';
+import type { InkPatchName } from '@otheater/client';
 
 /**
  * The only version of Ink the patches of `patches/ink/` were made for (decision N37). The patched

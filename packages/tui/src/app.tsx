@@ -25,8 +25,7 @@ import type { LocaleController } from './locale.js';
 import { MouseLayer, type MouseLayerProps, type MouseTerminal } from './mouse/index.js';
 import { RenderControlProvider, useRenderControl, type RenderControl } from './render-control.js';
 import type { SetupGate } from './layout/shell.js';
-import type { UiSettings, UiSetupSettings } from './settings.js';
-import type { SetupApi } from './setup/index.js';
+import type { UiSettings, UiSetupSettings, SetupApi } from '@otheater/client';
 import { StatusScreen } from './status-screen.js';
 import { useDaemon } from './use-daemon.js';
 

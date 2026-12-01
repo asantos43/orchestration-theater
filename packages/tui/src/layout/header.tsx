@@ -7,8 +7,7 @@ import { useEdition } from './edition-context.js';
 import { useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import type { Link } from './data.js';
-import type { ScenarioMark } from './scenario-rows.js';
-import { clip } from './text.js';
+import { type ScenarioMark, clip } from '@otheater/client';
 import { TOKEN } from './theme.js';
 import type { UpdateHint } from './use-update-status.js';
 

@@ -9,7 +9,7 @@ import {
 } from '@otheater/protocol';
 import { vi } from 'vitest';
 import type { FakeOnline } from '../../layout.test-support.js';
-import { trendRows, trendWindow } from './panels-model.js';
+import { trendRows, trendWindow } from '@otheater/client';
 
 /** What the tests of the telemetry panels of the Usage tab (P10) share: the fixtures and the stub. */
 

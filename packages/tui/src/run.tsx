@@ -16,7 +16,7 @@ import {
   resolveLocale,
   type SystemLocaleEnv,
 } from './locale.js';
-import type { UiSettings } from './settings.js';
+import type { UiSettings } from '@otheater/client';
 import {
   SIGNAL_EXIT_CODES,
   installExitGuards,

@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { writePrivateFileAtomic } from '@otheater/client/node';
-import type { AttachmentDraft } from './attachments.js';
+import type { AttachmentDraft } from '@otheater/client';
 
 /**
  * The history of the messages of the box: the navigation with the arrows, the search of Ctrl+R,

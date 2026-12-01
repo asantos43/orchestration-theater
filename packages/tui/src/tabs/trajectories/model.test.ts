@@ -13,8 +13,8 @@ import {
   trajectoryOf,
   visibleSections,
   wantedDiffs,
-  type Say,
-} from './model.js';
+  type TrajectorySay as Say,
+} from '@otheater/client';
 import { fakePlayEvents, trajectoryEvent } from './trajectory.test-support.js';
 
 const say: Say = (key, values) =>

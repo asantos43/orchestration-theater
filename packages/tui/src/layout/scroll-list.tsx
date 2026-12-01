@@ -5,7 +5,7 @@ import { Text } from './themed-text.js';
 import { useMouseTarget } from '../mouse/index.js';
 import { isEmptySelection, rowSpan, selectionRange } from '../mouse/selection.js';
 import { scrollWindow } from './scroll.js';
-import { fit, sliceCells } from './text.js';
+import { fit, sliceCells } from '@otheater/client';
 import { paint } from './theme.js';
 
 /** One line of a list, as it is drawn. */

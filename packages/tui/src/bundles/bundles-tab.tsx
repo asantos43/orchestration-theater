@@ -23,24 +23,21 @@ import { useDensity } from '../layout/density-context.js';
 import { Section } from '../layout/section.js';
 import { useTabHost } from '../layout/tab-host.js';
 import type { TabContentProps } from '../layout/tab-types.js';
-import { fit, wrapText } from '../layout/text.js';
-import { Text } from '../layout/themed-text.js';
-import { TOKEN, paint } from '../layout/theme.js';
-import { useRenderControl } from '../render-control.js';
 import {
+  fit,
+  wrapText,
   editLine,
   EMPTY_LINE,
   splitAtCursor,
   type LineState,
-} from '../tabs/directives/line-input.js';
-import { activationRows, safeText } from '../tabs/plugins/model.js';
-import { errorText } from '../tabs/settings/settings-tab.js';
-import { apiOf, type BundlesApi } from './api.js';
-import {
-  SECTION_IDS,
+  activationRows,
+  safeText,
+  bundlesApiOf as apiOf,
+  type BundlesApi,
+  BUNDLES_SECTION_IDS as SECTION_IDS,
   approvalOf,
   changeRows,
-  detailRows,
+  bundlesDetailRows as detailRows,
   installedKey,
   originText,
   pluginsOf,
@@ -48,10 +45,14 @@ import {
   pluginsToTurnOn,
   previewRows,
   projectStateOf,
-  type Row,
-  type RowTone,
+  type BundlesRow as Row,
+  type BundlesRowTone as RowTone,
   type Translate,
-} from './model.js';
+} from '@otheater/client';
+import { Text } from '../layout/themed-text.js';
+import { TOKEN, paint } from '../layout/theme.js';
+import { useRenderControl } from '../render-control.js';
+import { errorText } from '../tabs/settings/settings-tab.js';
 
 /**
  * The tab Bundles (P14 of Phase 11c): the extensions installed (version, origin, signature and

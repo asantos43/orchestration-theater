@@ -18,8 +18,12 @@ import {
   resolveLocale,
   type SystemLocaleEnv,
 } from './locale.js';
-import { DEFAULT_UI_SETTINGS, type LocaleSetting, type UiSettings } from './settings.js';
-import type { SetupApi } from './setup/index.js';
+import {
+  DEFAULT_UI_SETTINGS,
+  type LocaleSetting,
+  type UiSettings,
+  type SetupApi,
+} from '@otheater/client';
 
 /**
  * What the tests of the TUI share: a helper that writes keys and reads frames over

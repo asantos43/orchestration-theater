@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { UiTuiLayoutSettings } from '../settings.js';
+import type { UiTuiLayoutSettings } from '@otheater/client';
 
 /**
  * Where each area of the screen goes (architecture 5.13, mockup `tui.html`). Pure: the screen is

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { InputSettings, ImageTool } from './settings.js';
+import type { InputSettings, ImageTool } from '@otheater/client';
 
 /**
  * Ctrl+V with an image (N35): the box asks the tool of the system for the image on the clipboard,

@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { DEFAULT_UI_REGISTRY, resolveKeymapFromConfig } from '@otheater/client';
+import {
+  DEFAULT_UI_REGISTRY,
+  resolveKeymapFromConfig,
+  DEFAULT_INPUT_SETTINGS,
+  DEFAULT_UI_SETTINGS,
+} from '@otheater/client';
 import type { i18n as I18nInstance } from 'i18next';
 import { cleanup, render } from 'ink-testing-library';
 import { I18nextProvider } from 'react-i18next';
@@ -8,11 +13,9 @@ import type { ClipboardIo, RunResult } from '../input/clipboard-image.js';
 import type { EditorIo } from '../input/external-editor.js';
 import { MemoryHistoryStore } from '../input/history.js';
 import type { BoxPorts } from '../input/ports.js';
-import { DEFAULT_INPUT_SETTINGS } from '../input/settings.js';
 import { TextBox } from '../input/text-box.js';
 import { plain } from '../ink.test-support.js';
 import { createTuiI18n, loadTuiCatalogs } from '../locale.js';
-import { DEFAULT_UI_SETTINGS } from '../settings.js';
 import { MouseLayer } from './provider.js';
 import { MOUSE_DISABLE_SEQUENCE } from './modes.js';
 import { sgrReport } from './sgr.js';

@@ -5,9 +5,9 @@ import {
   type ControlAction,
   type ControlResult,
   type ControlTarget,
+  type ConfirmMode,
 } from '@otheater/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmMode } from '../settings.js';
 
 /** `pausePlay`, `resumePlay`, `pauseActor`, `resumeActor`: the ids the catalog has text for. */
 export type ControlKind = 'pausePlay' | 'resumePlay' | 'pauseActor' | 'resumeActor';

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { DaemonStores } from '@otheater/client';
+import type { DaemonStores, UiSettings } from '@otheater/client';
 import type { ReactNode } from 'react';
-import type { UiSettings } from '../settings.js';
 import type { ReadableStore } from '../use-store-value.js';
 import type { SectionControl } from './section.js';
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import { ApiRequestError, type PluginsApi } from '@otheater/client';
 import type {
   ApiEventEnvelope,
   ApiPanelBlock,
@@ -11,7 +11,6 @@ import type {
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupApps, renderApp, type RenderedApp } from '../../ink.test-support.js';
 import { fakeOnline, seedStores, type FakeOnline } from '../../layout.test-support.js';
-import type { PluginsApi } from './api.js';
 import { createPluginsTab } from './plugins-tab.js';
 
 /**

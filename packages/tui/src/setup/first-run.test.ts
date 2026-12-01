@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { FakeSetupApi, requestError } from './fake-api.test-support.js';
-import { firstRunNeeded } from './first-run.js';
+import { firstRunNeeded } from '@otheater/client';
 
 describe('firstRunNeeded', () => {
   it('is what the daemon says', async () => {

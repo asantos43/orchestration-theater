@@ -6,15 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
 import { keyLabel, pairLabel } from '../../keys/labels.js';
 import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
-import { fit, fitRight, wrapText } from '../../layout/text.js';
-import { useDensity } from '../../layout/density-context.js';
-import { Section } from '../../layout/section.js';
-import { useTabHost } from '../../layout/tab-host.js';
-import type { TabContentProps } from '../../layout/tab-types.js';
-import { TOKEN, paint } from '../../layout/theme.js';
-import { useRenderControl } from '../../render-control.js';
-import { useStoreValue } from '../../use-store-value.js';
 import {
+  fit,
+  fitRight,
+  wrapText,
   choiceOptions,
   editForm,
   fieldsOf,
@@ -27,9 +22,7 @@ import {
   type FormAction,
   type FormState,
   type OrderRequest,
-} from './form.js';
-import { splitAtCursor } from './line-input.js';
-import {
+  splitAtCursor,
   ORDER_SECTIONS,
   dateText,
   deadlineOf,
@@ -40,7 +33,14 @@ import {
   timelineBar,
   visibleOrderIds,
   type OrderGroup,
-} from './view.js';
+} from '@otheater/client';
+import { useDensity } from '../../layout/density-context.js';
+import { Section } from '../../layout/section.js';
+import { useTabHost } from '../../layout/tab-host.js';
+import type { TabContentProps } from '../../layout/tab-types.js';
+import { TOKEN, paint } from '../../layout/theme.js';
+import { useRenderControl } from '../../render-control.js';
+import { useStoreValue } from '../../use-store-value.js';
 
 /**
  * The tab Directives (architecture 5.17): the Producer's orders in force, scheduled and ended, by

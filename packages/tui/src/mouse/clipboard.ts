@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { spawn } from 'node:child_process';
-import type { ClipboardCopyMode } from '../settings.js';
+import type { ClipboardCopyMode } from '@otheater/client';
 
 /**
  * Putting text in the clipboard (N36, `ui.clipboard.copy`). `osc52` asks the terminal to do it with

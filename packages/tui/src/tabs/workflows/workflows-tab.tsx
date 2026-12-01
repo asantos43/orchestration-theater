@@ -1,7 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ApiWorkflowVersion } from '@otheater/protocol';
 import type { PublicWrite } from '@otheater/workflows';
-import { ApiRequestError } from '@otheater/client';
+import {
+  ApiRequestError,
+  createEditor,
+  lineStartOf,
+  type EditorState,
+  cellWidth,
+  fit,
+  fitRight,
+  sliceCells,
+  wrapText,
+  dateText,
+  workflowsApiOf as apiOf,
+  type WorkflowsApi,
+} from '@otheater/client';
 import { Box } from 'ink';
 import {
   createElement,
@@ -14,7 +27,6 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createEditor, lineStartOf, type EditorState } from '../../input/editor.js';
 import { keyLabel } from '../../keys/labels.js';
 import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
 import { useDensity } from '../../layout/density-context.js';
@@ -22,12 +34,9 @@ import { Section } from '../../layout/section.js';
 import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps } from '../../layout/tab-types.js';
 import { Text } from '../../layout/themed-text.js';
-import { cellWidth, fit, fitRight, sliceCells, wrapText } from '../../layout/text.js';
 import { TOKEN, paint } from '../../layout/theme.js';
 import { useRenderControl } from '../../render-control.js';
-import { dateText } from '../directives/view.js';
 import { errorText } from '../settings/settings-tab.js';
-import { apiOf, type WorkflowsApi } from './api.js';
 import {
   SECTION_IDS,
   activeOf,

@@ -17,7 +17,7 @@ import {
   type PickerState,
 } from './folder-picker.js';
 import { Text } from './themed-text.js';
-import { cellWidth, clip, clipStart, fit } from './text.js';
+import { cellWidth, clip, clipStart, fit } from '@otheater/client';
 import { TOKEN } from './theme.js';
 
 /**

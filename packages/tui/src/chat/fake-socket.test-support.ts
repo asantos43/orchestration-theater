@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ChatOutgoing, ConnectionState } from '@otheater/client';
+import type { ChatOutgoing, ConnectionState, ChatSocketLike } from '@otheater/client';
 import type { ChatServerMessage } from '@otheater/protocol';
-import type { ChatSocketLike } from './session.js';
 
 /**
  * A chat socket that the test drives (N57: nothing real runs): it records what the session sends

@@ -10,6 +10,14 @@ import {
   tabContextOf,
   type UiContext,
   type UiTranslate,
+  DEFAULT_UI_SETTINGS,
+  type UiSettings,
+  type UiSetupSettings,
+  type UiTuiLayoutSettings,
+  firstRunNeeded,
+  setupApiOf,
+  type SetupApi,
+  type SetupFlow,
 } from '@otheater/client';
 import { API_ROUTES } from '@otheater/protocol';
 import { Box, useApp, useWindowSize } from 'ink';
@@ -29,12 +37,6 @@ import { keyLabel, pairLabel } from '../keys/labels.js';
 import { useMouseCopy, type CopyOutcome, type DragInfo } from '../mouse/index.js';
 import { isCtrlC, useRawKeys, type KeyEvent, type TuiKeymap } from '../keys/use-keymap.js';
 import { useRenderControl } from '../render-control.js';
-import {
-  DEFAULT_UI_SETTINGS,
-  type UiSettings,
-  type UiSetupSettings,
-  type UiTuiLayoutSettings,
-} from '../settings.js';
 import { useStoreValue, type ReadableStore } from '../use-store-value.js';
 import {
   useChatPanel,
@@ -42,13 +44,7 @@ import {
   type ChatPanelConfig,
   type NewScenarioPromptOptions,
 } from '../chat/use-chat-panel.js';
-import {
-  SetupScreen,
-  firstRunNeeded,
-  setupApiOf,
-  type SetupApi,
-  type SetupFlow,
-} from '../setup/index.js';
+import { SetupScreen } from '../setup/index.js';
 import { Chat, chatMessageRows } from './chat.js';
 import {
   useFinishedRows,
