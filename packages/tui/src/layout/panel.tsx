@@ -54,6 +54,11 @@ export function Panel(props: PanelProps): ReactNode {
   const content = panelContentSize(props.width, props.height, pad);
   const barRef = useRef<DOMElement>(null);
   const bodyRef = useRef<DOMElement>(null);
+  const underline = (
+    '─'.repeat(pad) +
+    bar.underline +
+    '─'.repeat(Math.max(0, inner - pad - cellWidth(bar.underline)))
+  ).slice(0, inner);
   useMouseTarget(barRef, {
     onClick: (point) => {
       // The bar is counted from the border; the tabs start after the margin.
@@ -79,7 +84,7 @@ export function Panel(props: PanelProps): ReactNode {
           {' '.repeat(pad)}
           {bar.segments.map((segment) =>
             segment.id.startsWith('sep-') ? (
-              <Text key={segment.id} dimColor>
+              <Text key={segment.id} color={TOKEN.border}>
                 {segment.text}
               </Text>
             ) : (
@@ -97,16 +102,36 @@ export function Panel(props: PanelProps): ReactNode {
             ),
           )}
           {' '.repeat(gap)}
-          <Text color={TOKEN.accent}>{right}</Text>
+          {(right.match(/[+⟩]|[^+⟩]+/g) ?? []).map((run, index) =>
+            run === '+' || run === '⟩' ? (
+              <Text key={`${String(index)}-${run}`} color={TOKEN.accent}>
+                {run}
+              </Text>
+            ) : (
+              <Text key={`${String(index)}-${run}`} dimColor hint>
+                {run}
+              </Text>
+            ),
+          )}
         </Text>
       </Box>
       <Box {...edgeMargin(pad)}>
-        <Text color={props.focused ? TOKEN.borderActive : TOKEN.border} wrap="truncate">
-          {(
-            '─'.repeat(pad) +
-            bar.underline +
-            '─'.repeat(Math.max(0, inner - pad - cellWidth(bar.underline)))
-          ).slice(0, inner)}
+        <Text wrap="truncate">
+          {(underline.match(/━+|[^━]+/g) ?? []).map((run, index) => (
+            // The piece under the open tab is the accent, the rest of the line is the border (as in the mockup).
+            <Text
+              key={`${String(index)}-${run.slice(0, 1)}`}
+              color={
+                run.startsWith('━')
+                  ? TOKEN.accent
+                  : props.focused
+                    ? TOKEN.borderActive
+                    : TOKEN.border
+              }
+            >
+              {run}
+            </Text>
+          ))}
         </Text>
       </Box>
       <Box

@@ -115,6 +115,7 @@ export function Frame(props: FrameProps): ReactNode {
           width={width}
           active={active}
           color={color}
+          right={props.titleRight}
         />
       ) : (
         <Text color={color} bold={active}>
@@ -137,14 +138,22 @@ export function Frame(props: FrameProps): ReactNode {
         <Box ref={props.edgeRef} width={1} flexDirection="column">
           {before > 0 && <Text color={color}>{column('│', before)}</Text>}
           {handle !== undefined && handleRows > 0 && (
-            <Text color={handle.active ? TOKEN.borderActive : TOKEN.border} bold={handle.active}>
+            <Text color={handle.active ? TOKEN.borderActive : TOKEN.accent} bold={handle.active}>
               {column('┃', handleRows)}
             </Text>
           )}
           {after > 0 && <Text color={color}>{column('│', after)}</Text>}
         </Box>
       </Box>
-      <Text color={color}>{bottom}</Text>
+      {palette.paintsDim && props.bottomLabel !== undefined && props.bottomLabel !== '' ? (
+        <LabelledBottom
+          parts={frameLineParts(width, ['╰', '╯'], undefined, props.bottomLabel)}
+          width={width}
+          color={color}
+        />
+      ) : (
+        <Text color={color}>{bottom}</Text>
+      )}
     </Box>
   );
 }
@@ -158,16 +167,63 @@ function TitledTop(props: {
   readonly width: number;
   readonly active: boolean;
   readonly color: string;
+  /** What sits in the top line, right (`« Alt+S`): its key is drawn as a chip, as in the mockup. */
+  readonly right?: string | undefined;
 }): ReactNode {
   const { parts, width, active, color } = props;
   const used = cellWidth(parts.before) + cellWidth(parts.title);
+  const after = fit(parts.after, Math.max(0, width - used));
+  const tail = props.right === undefined ? undefined : /^(« )(.+)$/.exec(props.right);
+  const end =
+    tail === null || tail === undefined ? -1 : after.lastIndexOf(` ${props.right ?? ''} `);
+  if (tail !== null && tail !== undefined && end >= 0) {
+    const label = ` ${tail[1] ?? ''}`;
+    const key = tail[2] ?? '';
+    const rest = after.slice(end + cellWidth(` ${props.right ?? ''}`));
+    return (
+      <Text wrap="truncate">
+        <Text color={color}>{parts.before}</Text>
+        <Text color={active ? TOKEN.titleActive : TOKEN.title} bold>
+          {parts.title}
+        </Text>
+        <Text color={color}>{after.slice(0, end)}</Text>
+        <Text color={TOKEN.accent}>{label}</Text>
+        <Text color={TOKEN.key} bold backgroundColor={TOKEN.keyBackground}>
+          {key}
+        </Text>
+        <Text color={color}>{rest}</Text>
+      </Text>
+    );
+  }
   return (
     <Text wrap="truncate">
       <Text color={color}>{parts.before}</Text>
       <Text color={active ? TOKEN.titleActive : TOKEN.title} bold>
         {parts.title}
       </Text>
-      <Text color={color}>{fit(parts.after, Math.max(0, width - used))}</Text>
+      <Text color={color}>{after}</Text>
+    </Text>
+  );
+}
+
+/**
+ * The bottom line of the frame in `otheater`, with a label (`◂ 56 col ▸ Ctrl+Shift+←/→`): the label
+ * is drawn in the accent, as in the mockup.
+ */
+function LabelledBottom(props: {
+  readonly parts: ReturnType<typeof frameLineParts>;
+  readonly width: number;
+  readonly color: string;
+}): ReactNode {
+  const { parts, width, color } = props;
+  const text = fit(`${parts.before}${parts.title}${parts.after}`, width);
+  const match = /^(─*)( .+? )(─╯)$/.exec(text.slice(cellWidth(parts.before)));
+  if (match === null) return <Text color={color}>{text}</Text>;
+  return (
+    <Text wrap="truncate">
+      <Text color={color}>{`${parts.before}${match[1] ?? ''}`}</Text>
+      <Text color={TOKEN.accent}>{match[2]}</Text>
+      <Text color={color}>{match[3]}</Text>
     </Text>
   );
 }

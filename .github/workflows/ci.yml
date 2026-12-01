@@ -147,6 +147,7 @@ jobs:
       cross: ${{ steps.decide.outputs.cross }}
       full: ${{ steps.decide.outputs.full }}
       atif: ${{ steps.decide.outputs.atif }}
+      tui_fidelity: ${{ steps.decide.outputs.tui_fidelity }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -212,10 +213,18 @@ jobs:
           else
             atif=false
           fi
-          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif"
+          # The comparison of the TUI with the mockup (P22a, N402): only when the TUI, the client it
+          # draws from, the mockup, the comparison itself or the locales of the TUI change.
+          if printf '%s\n' "$changed" | grep -qE '^(packages/tui/|packages/client/|docs/framework-ideas/mockup/tui\.html$|vitest\.tui-fidelity\.config\.ts$|locales/[^/]+/tui\.json$)'; then
+            tui_fidelity=true
+          else
+            tui_fidelity=false
+          fi
+          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif tui_fidelity=$tui_fidelity"
           echo "cross=$cross" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "atif=$atif" >> "$GITHUB_OUTPUT"
+          echo "tui_fidelity=$tui_fidelity" >> "$GITHUB_OUTPUT"
 
   # The light path of a docs-only PR (OT_DOCS_CI=light): the checks of `pnpm verify` that read the
   # tree as text (licenses, notices, headers, credentials and catalogs), without building the
@@ -369,6 +378,38 @@ jobs:
         with:
           name: tui-terminal-${{ matrix.os }}
           path: ${{ runner.temp }}/tui-test
+          if-no-files-found: ignore
+
+  # The TUI and the mockup (N402, P22a of Phase 12): the four screens of docs/framework-ideas/mockup/tui.html
+  # drawn by the TUI (ink-testing-library, 140x42) and compared cell by cell (character, colour,
+  # weight). Linux only, and only when packages/tui/, packages/client/ or the mockup change (output
+  # `tui_fidelity` of `changes`). The repository variable OT_TUI_FIDELITY_MODE picks `fail` (default),
+  # `report` (only the report) or `off`; OT_TUI_FIDELITY_THRESHOLD overrides the limit
+  # (tui.fidelity.* in docs/32). The report and the diffs go up as an artifact, pass or fail.
+  tui-fidelity:
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.tui_fidelity == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - run: pnpm run test:tui-fidelity
+        env:
+          OT_TUI_FIDELITY_MODE: ${{ vars.OT_TUI_FIDELITY_MODE || 'fail' }}
+          OT_TUI_FIDELITY_THRESHOLD: ${{ vars.OT_TUI_FIDELITY_THRESHOLD }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: tui-fidelity
+          path: packages/tui/fidelity/out
           if-no-files-found: ignore
 
   # Real test of the Windows Job Object launcher (N58): only here the integration tests run.
