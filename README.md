@@ -48,7 +48,7 @@ O resumo por componente está em [docs/02-NUCLEO-COMUM.md](docs/02-NUCLEO-COMUM.
 
 | Arquivo | Conteúdo |
 |---|---|
-| [arquitetura.md](docs/framework-ideas/arquitetura.md) | **Documento-base de construção** (v0.99, 2026-11-30): princípios, componentes, modelo de dados, stack, estrutura do repositório, fases, riscos, decisões |
+| [arquitetura.md](docs/framework-ideas/arquitetura.md) | **Documento-base de construção** (v1.00, 2026-12-01): princípios, componentes, modelo de dados, stack, estrutura do repositório, fases, riscos, decisões |
 | [framework_multiagentes.md](docs/framework-ideas/framework_multiagentes.md) | O pipeline teatral, passo a passo |
 | [framework_multiagentes_orquestrador_e_executores.md](docs/framework-ideas/framework_multiagentes_orquestrador_e_executores.md) | As entidades Executor e Orquestrador |
 | [principais-papeis.md](docs/framework-ideas/principais-papeis.md) | Os papéis e suas responsabilidades |
@@ -89,6 +89,7 @@ O resumo por componente está em [docs/02-NUCLEO-COMUM.md](docs/02-NUCLEO-COMUM.
 | [29-GUIA-DO-BUNDLE-AUTHOR.md](docs/29-GUIA-DO-BUNDLE-AUTHOR.md) | Guia do workflow pronto `bundle-author` e dos comandos `ot bundle new` e `ot bundle validate`: os passos, as três chaves `bundle_author.*`, a entrega em pasta ou em PR, os eventos `bundle.draft.*` e o que ele nunca faz (instalar, assinar) (2026-11-29) |
 | [30-PLANO-DA-FASE-9B.md](docs/30-PLANO-DA-FASE-9B.md) | Plano da Fase 9b: 17 passos (P0 a P16) em 4 ondas para o agendador e as tarefas (a agenda no store com o croner, os passos `code`, `model` e `delivery` no motor de workflows, a porta `Notifier`, manter acordada, os limites da definição, as regras de janela, sobreposição, cota e decisão sem ninguém olhando, um despertador só no sistema operacional, `ot schedule` e `ot run`, as ferramentas MCP, a aba Agenda na F9 e os dois exemplos) (2026-11-29) |
 | [31-PLANO-DA-FASE-10B.md](docs/31-PLANO-DA-FASE-10B.md) | Plano parcial da Fase 10b, o daemon sem login: as decisões (N354, N355), a medição (P1), que corre junto com a 9b, e os passos P2 a P6, reescritos quando a 9b fechar (2026-11-29) |
+| [32-PLANO-DA-FASE-12.md](docs/32-PLANO-DA-FASE-12.md) | Plano da Fase 12, a interface web que segue à risca o mockup: as decisões (N385 a N391), o mockup estendido (com o Terminal e o Navegador), a comparação de fidelidade na CI, a web servida pelo daemon e os passos P1 a P21 em seis ondas (2026-12-01) |
 | [reference/phoenix.md](docs/reference/phoenix.md) | Receita do Arize Phoenix opcional (ELv2, só uso local): importar o ATIF exportado e, por um Collector, o OTLP; revisada contra a documentação pública em 2026-11-21, com [S], [V] e [N] |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Como contribuir (N379, 2026-11-30): só membros enviam código, com a DCO em todo commit (`git commit -s`) e o termo de membro; issues abertas a todos, só membros as resolvem |
 | [legal/TERMO-DE-MEMBRO.md](docs/legal/TERMO-DE-MEMBRO.md) | Termo de membro, versão 1: DCO, licença ao titular do projeto com o direito de relicenciar, concessão de patentes e o aceite registrado; rascunho [proposta], não é parecer jurídico |
