@@ -72,6 +72,14 @@ import {
 } from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
 import {
+  createConductorHost,
+  createPlayStepRunners,
+  conductorDefinition,
+  PlayConductors,
+  PLAY_CONDUCTOR_WORKFLOW_ID,
+  PLAY_WORKFLOW_ID,
+} from './steps/play/index.js';
+import {
   createBundleAuthorSteps,
   DEFAULT_BUNDLE_AUTHOR_SETTINGS,
   registerBundleAuthorEffects,
@@ -114,11 +122,18 @@ import type { CollaboratorCheck, PullRequestLister } from './triggers/types.js';
  *   first things the shutdown does to the workflows. With `workflows.triggers.poll.mode: off` the
  *   loop of the code host looks at nothing (`event_poll` is the key of the other one).
  *
- * The step types of the `play` (`createPlayStepRunners`) are not added here: the play still runs
- * by the machine of `pipeline/` (see the plan, P10a, "Como ficou"). The bridge is `run_play` (P12):
- * it opens a play through the runner of today. The orchestration exists only after the workflows
- * are composed, so `plays` is a port the daemon binds (`plays.bind`) once it has the runner; a
- * `run_play` that runs before that fails with `step_failed`.
+ * The play still runs by the machine of `pipeline/` (see the plan, P10a, "Como ficou"). The bridge
+ * is `run_play` (P12): it opens a play through the runner of today. The orchestration exists only
+ * after the workflows are composed, so `plays` is a port the daemon binds (`plays.bind`) once it
+ * has the runner; a `run_play` that runs before that fails with `step_failed`.
+ *
+ * The step types of the `play` (`createPlayStepRunners`) are added only with
+ * `workflows.play.engine: workflow_runtime` (P20, N338, [proposta]; read when the daemon starts, so
+ * a change needs a restart). Then each new play also gets a run of the engine that follows it, the
+ * "conductor" (`steps/play/conductor.ts`): `conductors.follow` is what the daemon calls with every
+ * play the runner creates, and the version of the `play` that the conductor runs is resolved here
+ * (`play-conductor` is the `play` of the library under another id), including its migration when
+ * a new version of the `play` is activated.
  */
 
 export interface ComposeWorkflowsInput {
@@ -233,6 +248,11 @@ export interface ComposedWorkflows {
   readonly pluginEffects: PluginEffectRegistry;
   /** The door of `run_play` to the plays of the orchestration; the daemon binds it (P12). */
   readonly plays: LatePlayRunPort;
+  /**
+   * The conductors of the plays (P20): the daemon gives it every play the runner creates
+   * (`runner.onCreated`). It does nothing unless `workflows.play.engine` is `workflow_runtime`.
+   */
+  readonly conductors: PlayConductors;
   /** The door of `push_play` to the plays held before the push; the daemon binds it (P10f-b). */
   readonly deliveries: LatePlayDeliveries;
   /** The door of the `agent` step to the sessions of the roles; the daemon binds it (P10f-a). */
@@ -289,6 +309,11 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     onActivated: async (workflowId, version) => {
       try {
         await runtimeRef.current?.onActivated(workflowId, version);
+        // P20: the conductors of the plays are runs of `play-conductor`, so a new version of the
+        // `play` asks their migration too (the real plays are not runs of the engine).
+        if (workflowId === PLAY_WORKFLOW_ID) {
+          await runtimeRef.current?.onActivated(PLAY_CONDUCTOR_WORKFLOW_ID, version);
+        }
       } catch (error) {
         // The version is active; the runs stay where they are (as with `pin`). Told, not hidden.
         logger.warn({ err: error, workflowId, version }, 'the migration of the open runs failed');
@@ -334,12 +359,23 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
   // [proposta] P15: the steps of `bundle-author` use the validator of the installer, which is built
   // after the runtime; it is bound below.
   const bundleValidator: { validate?: (path: string) => Promise<BundleValidation> } = {};
+  // [proposta] P20: the real host of the play step types (the conductors). Its runners are
+  // registered only when the engine of the play is `workflow_runtime` at the start of the daemon.
+  const conductorHost = createConductorHost({
+    store,
+    clock,
+    pollMs: () => workflowRuntimeSettings(input.config()).waitEventPollMs,
+    logger,
+  });
+  const playSteps =
+    input.config().play.engine === 'workflow_runtime' ? createPlayStepRunners(conductorHost) : [];
   const runtime = new WorkflowRuntime({
     store,
     clock,
     settings: workflowRuntimeSettings(input.config()),
     steps: [
       ...GENERIC_STEP_RUNNERS,
+      ...playSteps,
       ...CODE_HOST_STEP_RUNNERS,
       createRunPlayStep(plays.port),
       createPushPlayStep(deliveries.deliveries),
@@ -383,6 +419,12 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
       // The library first; the id of a task is not one a bundle or the Producer names (`task-`), so
       // a task finds its own saved version here and an old run resumes in the version it began in.
       resolve: async ({ id, version }) => {
+        // P20: a conductor is the `play` of the library under the id `play-conductor`.
+        if (id === PLAY_CONDUCTOR_WORKFLOW_ID) {
+          return conductorDefinition(
+            (await library.resolve(PLAY_WORKFLOW_ID, version))?.definition,
+          );
+        }
         const found = (await library.resolve(id, version))?.definition;
         if (found !== undefined || input.tasks === undefined || !isTaskId(id)) return found;
         return await input.tasks.workflow(id, version);
@@ -415,6 +457,14 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     pullRequests: input.pullRequests,
     ci: input.codeHost,
     collaborators: input.collaborators,
+  });
+  const conductors = new PlayConductors({
+    host: conductorHost,
+    runtime,
+    library,
+    store,
+    engine: () => input.config().play.engine,
+    logger,
   });
   const paths = bundlePaths(input.dataDir);
   const bundleRegistry = new BundleRegistry(paths.file);
@@ -479,6 +529,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     triggers,
     pluginEffects,
     plays,
+    conductors,
     deliveries,
     agents,
     appliedChange,

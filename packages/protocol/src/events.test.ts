@@ -216,6 +216,7 @@ describe('daemon event registry', () => {
       'workflow.migrated',
       'workflow.migration_refused',
       'workflow.play.cancelled',
+      'workflow.play.conductor_lost',
       'workflow.push.completed',
       'workflow.push.refused',
       'workflow.agent.output_invalid',
