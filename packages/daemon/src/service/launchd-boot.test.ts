@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServiceElevator, type ElevateMode } from './elevate.js';
 import { ServiceElevationError } from './elevation-error.js';
@@ -106,7 +106,7 @@ function make(
 }
 
 const daemonFile = (): string => launchDaemonPath(ID, daemons);
-const stagedFile = (): string => join(root, 'data', 'service', `${ID}.plist`);
+const stagedFile = (): string => posix.join(root, 'data', 'service', `${ID}.plist`);
 const exists = (file: string): Promise<boolean> =>
   stat(file).then(
     () => true,
