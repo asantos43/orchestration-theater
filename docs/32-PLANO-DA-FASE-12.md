@@ -76,7 +76,7 @@ Lido no código em 2026-12-01 [V]:
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | a fazer |
-| P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | a fazer |
+| P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
 | P7 | Chat | 2 | P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda e Ordens | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
@@ -225,6 +225,12 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 **Arquivos:** `spikes/tailscale-discovery/`.
 
 **O que faz:** mede, com o Tailscale instalado na máquina do dono, a LocalAPI (`status`, `whois`) por socket, sem login e sem mudar a tailnet. Mede também como saber o usuário dono de cada nó e se a LocalAPI responde sem `sudo`. O relatório não traz nenhum dado pessoal: nomes de nós, e-mails e IPs da tailnet não entram no repositório.
+
+**Feito no P6** (2026-12-01; relatório em `spikes/tailscale-discovery/README.md`; a premissa da N381 se mantém, então a docs/13 não mudou):
+- [V] No Linux, o socket é `/var/run/tailscale/tailscaled.sock`, dono `root`, modo `0666`; o usuário comum (sem `sudo`) leu `status` e `whois` com HTTP 200, sem login. Mediana de 0,6 ms no `status` e de 0,2 a 0,3 ms no `whois`.
+- [V] `Peer` do `status` é um **mapa** (não um array). Cada nó traz `HostName`, `TailscaleIPs`, `UserID` e `Online`; o mapa `User` dá o `LoginName` (dado pessoal, não logar). `Tags` fica ausente em nó sem tag. `UserID` do peer igual ao do `Self` já dá o "mesmo usuário" sem chamar o `whois`. [proposta] O P19 usa isso.
+- [V] `whois` de endereço fora da tailnet devolve 404 sem JSON; a LocalAPI falsa do P19 deve imitar isso.
+- [S] Caminhos de macOS (`/var/run/tailscaled.socket`) e Windows (pipe nomeado protegido), pelo código do Tailscale lido em 2026-12-01. [N] macOS com o app da loja, o pipe no Windows, nó com tag, peer online e nó compartilhado de outra tailnet não foram testados.
 
 ### P7 a P10. Os painéis do mockup atual
 

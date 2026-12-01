@@ -33,6 +33,7 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
   - rode o eslint e o prettier só nos arquivos tocados;
   - o `eslint .` inteiro passa de 6 GB de heap: use `NODE_OPTIONS=--max-old-space-size=8192`;
   - rode `pnpm verify:docs` quando mexer em docs.
+  - se o Opera estiver aberto e faltar memória, o Claude pode fechá-lo (dono, 2026-12-01): `kill -TERM` só no processo principal (o `opera` sem `--type=`), nunca `pkill` nem `killall`, e avisa o dono em uma linha.
 - Esperas:
   - nunca use `pgrep -f` com um padrão que aparece no próprio comando;
   - todo comando leva `timeout`;
