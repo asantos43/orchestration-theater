@@ -133,6 +133,19 @@ export default {
       },
     },
     {
+      name: 'file-viewers-never-daemon-or-web',
+      comment:
+        'The file viewers (Phase 12, P12a) know only a FileSource, which the host provides: no file of packages/file-viewers imports the daemon, an adapter, the fake-agent, the web, the protocol, the client or the TUI.',
+      severity: 'error',
+      from: { path: '^packages/file-viewers/' },
+      to: {
+        path: [
+          '^packages/(daemon|adapters|fake-agent|web|protocol|client|tui)/',
+          '(^|/)node_modules/@otheater/(daemon|adapter-|fake-agent|web|protocol|client|tui)',
+        ],
+      },
+    },
+    {
       name: 'tui-never-daemon',
       comment:
         'The TUI (Phase 7, P8) talks to the daemon only by the API, through the client: outside its tests, no file of packages/tui imports the daemon, an adapter or the fake-agent.',
