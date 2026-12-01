@@ -44,11 +44,20 @@ function fakeSecurity(overrides: { add?: RunResult; find?: RunResult; del?: RunR
     const verb = argv[0];
     if (verb === '-i') {
       if (overrides.add !== undefined) return overrides.add;
-      const line = options?.stdin ?? '';
-      const service = /-s (\S+)/.exec(line)?.[1] ?? '';
-      const value = /-w "([^"]*)"/.exec(line)?.[1] ?? '';
-      items.set(service, value);
-      return { code: 0, stdout: 'security> ', stderr: '' };
+      // One command per line, as `security -i` reads them; a delete of nothing prints, then goes on.
+      let stderr = '';
+      for (const line of (options?.stdin ?? '').split('\n').filter((text) => text !== '')) {
+        const service = /-s (\S+)/.exec(line)?.[1] ?? '';
+        if (line.startsWith('delete-generic-password ')) {
+          if (!items.delete(service)) stderr += `${NOT_FOUND.stderr}\n`;
+        } else if (line.startsWith('add-generic-password ')) {
+          if (items.has(service)) {
+            return { code: 0, stdout: '', stderr: 'security: The item already exists.' };
+          }
+          items.set(service, /-w "([^"]*)"/.exec(line)?.[1] ?? '');
+        }
+      }
+      return { code: 0, stdout: 'security> ', stderr };
     }
     const service = argv[argv.indexOf('-s') + 1] ?? '';
     if (verb === 'find-generic-password') {
@@ -106,6 +115,8 @@ describe('SystemKeychainSource', () => {
 
     const add = calls[0];
     expect(add?.command).toBe('sudo');
+    // The first seal deletes nothing: that "not found" is not a failure.
+    expect(add?.options?.stdin).toMatch(/^delete-generic-password .*\nadd-generic-password /);
     expect(add?.args).toEqual(['--', SECURITY_TOOL, '-i']);
     const base64 = Buffer.from(PASSWORD, 'utf8').toString('base64');
     expect(add?.options?.stdin).toContain(`-w "v1:${base64}"`);
@@ -138,12 +149,19 @@ describe('SystemKeychainSource', () => {
     expect(calls[0]?.options?.stdin).not.toContain('-T');
   });
 
-  it('replaces the sealed password (-U)', async () => {
+  it('replaces the sealed password by a delete and an add in one root session, never -U', async () => {
     const { run, calls } = fakeSecurity();
     const keychain = source(run);
     await keychain.seal(new Secret('first'));
     await keychain.seal(new Secret('second'));
-    expect(calls[0]?.options?.stdin).toContain('add-generic-password -U ');
+    const sessions = calls.filter((call) => call.args.includes('-i'));
+    expect(sessions).toHaveLength(2);
+    for (const session of sessions) {
+      const lines = (session.options?.stdin ?? '').split('\n');
+      expect(lines[0]).toMatch(/^delete-generic-password -a vault-password -s /);
+      expect(lines[1]).toMatch(/^add-generic-password -a /);
+      expect(session.options?.stdin).not.toContain(' -U');
+    }
     expect((await keychain.read())?.reveal()).toBe('second');
   });
 

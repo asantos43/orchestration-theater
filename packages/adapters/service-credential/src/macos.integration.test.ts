@@ -41,6 +41,8 @@ function report(line: string): void {
 }
 
 const first = (text: string): string => text.split('\n').find((line) => line.trim() !== '') ?? '';
+/** Every `sudo` call waits up to 2 min (`timeoutMs` of the adapter); a test makes a few of them. */
+const STEP_TIMEOUT_MS = 600_000;
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 describe.skipIf(!enabled)('SystemKeychainSource on the real System Keychain', () => {
@@ -59,7 +61,7 @@ describe.skipIf(!enabled)('SystemKeychainSource on the real System Keychain', ()
     );
     sudo = (await spawnRunner('sudo', ['-n', 'true'])).code === 0;
     report(`sudo without a password: ${sudo ? 'yes' : 'no'}`);
-  });
+  }, STEP_TIMEOUT_MS);
 
   afterAll(async () => {
     // What the test sealed goes away even when an assertion failed.
@@ -76,103 +78,116 @@ describe.skipIf(!enabled)('SystemKeychainSource on the real System Keychain', ()
       ]);
     }
     await rm(dir, { recursive: true, force: true });
-  });
+  }, STEP_TIMEOUT_MS);
 
-  it('seals with sudo, reads as the plain user, replaces and forgets', async ({ skip }) => {
-    if (!sudo) skip();
-    expect(await keychain.read()).toBeNull();
-    // R6, first measure: the write is root's; the read below is the runner user's, with no sudo.
-    await keychain.seal(new Secret(PASSWORD));
-    const read = await keychain.read();
-    report(`R6: the plain user reads the System Keychain item: ${read === null ? 'no' : 'yes'}`);
-    expect(read?.reveal()).toBe(PASSWORD);
+  it(
+    'seals with sudo, reads as the plain user, replaces and forgets',
+    async ({ skip }) => {
+      if (!sudo) skip();
+      expect(await keychain.read()).toBeNull();
+      // R6, first measure: the write is root's; the read below is the runner user's, with no sudo.
+      report('sealing');
+      await keychain.seal(new Secret(PASSWORD));
+      const read = await keychain.read();
+      report(`R6: the plain user reads the System Keychain item: ${read === null ? 'no' : 'yes'}`);
+      expect(read?.reveal()).toBe(PASSWORD);
 
-    await keychain.seal(new Secret('another test password'));
-    expect((await keychain.read())?.reveal()).toBe('another test password');
+      // Each step says when it starts, so a step that waits for a dialog shows in the log.
+      report('replacing the sealed password');
+      await keychain.seal(new Secret('another test password'));
+      expect((await keychain.read())?.reveal()).toBe('another test password');
+      report('replaced; removing');
 
-    expect(await keychain.remove()).toBe(true);
-    expect(await keychain.read()).toBeNull();
-    expect(await keychain.remove()).toBe(false);
-  });
+      expect(await keychain.remove()).toBe(true);
+      expect(await keychain.read()).toBeNull();
+      expect(await keychain.remove()).toBe(false);
+      report('removed');
+    },
+    STEP_TIMEOUT_MS,
+  );
 
-  it('reads the item from a LaunchDaemon with UserName, with no prompt', async ({ skip }) => {
-    if (!sudo) skip();
-    await keychain.seal(new Secret(PASSWORD));
-    const viaAdapter = existsSync(DIST);
-    // The adapter answers with the digest of the password; the shell, with the one of the stored text.
-    const digest = createHash('sha256')
-      .update(viaAdapter ? PASSWORD : `v1:${Buffer.from(PASSWORD, 'utf8').toString('base64')}`)
-      .digest('hex');
-    const me = userInfo().username;
-    const label = `com.otheater.test.keychain${randomBytes(4).toString('hex')}`;
-    const plist = `/Library/LaunchDaemons/${label}.plist`;
-    const staged = join(dir, `${label}.plist`);
-    const out = join(dir, 'daemon.out');
-    const err = join(dir, 'daemon.err');
+  it(
+    'reads the item from a LaunchDaemon with UserName, with no prompt',
+    async ({ skip }) => {
+      if (!sudo) skip();
+      await keychain.seal(new Secret(PASSWORD));
+      const viaAdapter = existsSync(DIST);
+      // The adapter answers with the digest of the password; the shell, with the one of the stored text.
+      const digest = createHash('sha256')
+        .update(viaAdapter ? PASSWORD : `v1:${Buffer.from(PASSWORD, 'utf8').toString('base64')}`)
+        .digest('hex');
+      const me = userInfo().username;
+      const label = `com.otheater.test.keychain${randomBytes(4).toString('hex')}`;
+      const plist = `/Library/LaunchDaemons/${label}.plist`;
+      const staged = join(dir, `${label}.plist`);
+      const out = join(dir, 'daemon.out');
+      const err = join(dir, 'daemon.err');
 
-    // The adapter itself, if the package was built; else the `security` tool through the shell.
-    const service = systemKeychainServiceName(dataDir);
-    const words = viaAdapter
-      ? [
-          process.execPath,
-          '-e',
-          `import(${JSON.stringify(DIST)}).then(async (m) => { const p = await new m.SystemKeychainSource({ dataDir: ${JSON.stringify(dataDir)} }).read(); const h = (await import('node:crypto')).createHash('sha256'); console.log(p === null ? 'null' : h.update(p.reveal()).digest('hex')); })`,
-        ]
-      : [
-          '/bin/sh',
-          '-c',
-          `${SECURITY_TOOL} find-generic-password -w -a ${SYSTEM_KEYCHAIN_ACCOUNT} -s ${service} ${SYSTEM_KEYCHAIN_PATH} | tr -d '\\n' | /usr/bin/shasum -a 256 | cut -d' ' -f1`,
-        ];
-    const xml = (text: string): string =>
-      text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    await writeFile(
-      staged,
-      [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
-        '<plist version="1.0"><dict>',
-        `<key>Label</key><string>${label}</string>`,
-        `<key>UserName</key><string>${xml(me)}</string>`,
-        `<key>ProgramArguments</key><array>${words.map((word) => `<string>${xml(word)}</string>`).join('')}</array>`,
-        '<key>RunAtLoad</key><true/>',
-        `<key>StandardOutPath</key><string>${xml(out)}</string>`,
-        `<key>StandardErrorPath</key><string>${xml(err)}</string>`,
-        `<key>EnvironmentVariables</key><dict><key>HOME</key><string>${xml(homedir())}</string></dict>`,
-        '</dict></plist>',
-        '',
-      ].join('\n'),
-    );
-    const sh = (args: string[]) => spawnRunner('sudo', ['-n', ...args], { timeoutMs: 60_000 });
-    try {
-      expect((await sh(['cp', staged, plist])).code).toBe(0);
-      expect((await sh(['chown', 'root:wheel', plist])).code).toBe(0);
-      expect((await sh(['chmod', '644', plist])).code).toBe(0);
-      const loaded = await sh(['launchctl', 'bootstrap', 'system', plist]);
-      expect(loaded.code, loaded.stderr).toBe(0);
-
-      let answer = '';
-      for (let i = 0; i < 120 && answer === ''; i += 1) {
-        await sleep(500);
-        try {
-          answer = (await readFile(out, 'utf8')).trim();
-        } catch {
-          answer = '';
-        }
-      }
-      let stderrText = '';
-      try {
-        stderrText = first(await readFile(err, 'utf8'));
-      } catch {
-        stderrText = '';
-      }
-      report(
-        `R6: a LaunchDaemon with UserName=${me} reads the System Keychain item: ${answer === digest ? 'yes' : `no (answer: ${answer === '' ? 'none' : answer.slice(0, 40)}; stderr: ${stderrText})`}`,
+      // The adapter itself, if the package was built; else the `security` tool through the shell.
+      const service = systemKeychainServiceName(dataDir);
+      const words = viaAdapter
+        ? [
+            process.execPath,
+            '-e',
+            `import(${JSON.stringify(DIST)}).then(async (m) => { const p = await new m.SystemKeychainSource({ dataDir: ${JSON.stringify(dataDir)} }).read(); const h = (await import('node:crypto')).createHash('sha256'); console.log(p === null ? 'null' : h.update(p.reveal()).digest('hex')); })`,
+          ]
+        : [
+            '/bin/sh',
+            '-c',
+            `${SECURITY_TOOL} find-generic-password -w -a ${SYSTEM_KEYCHAIN_ACCOUNT} -s ${service} ${SYSTEM_KEYCHAIN_PATH} | tr -d '\\n' | /usr/bin/shasum -a 256 | cut -d' ' -f1`,
+          ];
+      const xml = (text: string): string =>
+        text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      await writeFile(
+        staged,
+        [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+          '<plist version="1.0"><dict>',
+          `<key>Label</key><string>${label}</string>`,
+          `<key>UserName</key><string>${xml(me)}</string>`,
+          `<key>ProgramArguments</key><array>${words.map((word) => `<string>${xml(word)}</string>`).join('')}</array>`,
+          '<key>RunAtLoad</key><true/>',
+          `<key>StandardOutPath</key><string>${xml(out)}</string>`,
+          `<key>StandardErrorPath</key><string>${xml(err)}</string>`,
+          `<key>EnvironmentVariables</key><dict><key>HOME</key><string>${xml(homedir())}</string></dict>`,
+          '</dict></plist>',
+          '',
+        ].join('\n'),
       );
-      expect(answer).toBe(digest);
-    } finally {
-      await sh(['launchctl', 'bootout', `system/${label}`]);
-      await sh(['rm', '-f', plist]);
-      await keychain.remove().catch(() => false);
-    }
-  });
+      const sh = (args: string[]) => spawnRunner('sudo', ['-n', ...args], { timeoutMs: 60_000 });
+      try {
+        expect((await sh(['cp', staged, plist])).code).toBe(0);
+        expect((await sh(['chown', 'root:wheel', plist])).code).toBe(0);
+        expect((await sh(['chmod', '644', plist])).code).toBe(0);
+        const loaded = await sh(['launchctl', 'bootstrap', 'system', plist]);
+        expect(loaded.code, loaded.stderr).toBe(0);
+
+        let answer = '';
+        for (let i = 0; i < 120 && answer === ''; i += 1) {
+          await sleep(500);
+          try {
+            answer = (await readFile(out, 'utf8')).trim();
+          } catch {
+            answer = '';
+          }
+        }
+        let stderrText = '';
+        try {
+          stderrText = first(await readFile(err, 'utf8'));
+        } catch {
+          stderrText = '';
+        }
+        report(
+          `R6: a LaunchDaemon with UserName=${me} reads the System Keychain item: ${answer === digest ? 'yes' : `no (answer: ${answer === '' ? 'none' : answer.slice(0, 40)}; stderr: ${stderrText})`}`,
+        );
+        expect(answer).toBe(digest);
+      } finally {
+        await sh(['launchctl', 'bootout', `system/${label}`]);
+        await sh(['rm', '-f', plist]);
+        await keychain.remove().catch(() => false);
+      }
+    },
+    STEP_TIMEOUT_MS,
+  );
 });

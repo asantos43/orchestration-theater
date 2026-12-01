@@ -99,7 +99,8 @@ const NOT_FOUND = /could not be found in the keychain/i;
  * (Phase 10b, P3c; docs/31, D8; mechanism `system-keychain`).
  *
  * - `seal` writes a generic password item in `/Library/Keychains/System.keychain` with
- *   `security add-generic-password`, as the administrator (`sudo`), and then reads it back as the
+ *   `security add-generic-password`, as the administrator (`sudo`), after deleting the one there was
+ *   (no `-U`, see `seal`), and then reads it back as the
  *   user of this process, which is who the daemon runs as (the LaunchDaemon `UserName`): a password
  *   that the service could not read is an error here, not at the next boot.
  * - `read` is `security find-generic-password -w` on that keychain, with no administrator.
@@ -143,9 +144,19 @@ export class SystemKeychainSource implements ServiceCredentialSource {
     const password = secret.reveal();
     if (password === '') throw new InvalidInput('The password to seal is empty');
     const direct = this.#elevate === 'none' || this.#uid === 0;
+    // A replacement deletes the old item and adds a new one in the same root session: updating it in
+    // place (`add-generic-password -U`) changes an item whose owner is not root, which waits for a
+    // dialog nobody answers (measured on the macOS runner, 2026-12-01; the reason is [N]).
+    const forget = [
+      'delete-generic-password',
+      '-a',
+      SYSTEM_KEYCHAIN_ACCOUNT,
+      '-s',
+      this.#service,
+      `"${this.#keychain}"`,
+    ].join(' ');
     const command = [
       'add-generic-password',
-      '-U',
       '-a',
       SYSTEM_KEYCHAIN_ACCOUNT,
       '-s',
@@ -157,7 +168,7 @@ export class SystemKeychainSource implements ServiceCredentialSource {
       this.#access === 'any' ? '-A' : `-T ${SECURITY_TOOL}`,
       `"${this.#keychain}"`,
     ].join(' ');
-    const stdin = `${command}\n`;
+    const stdin = `${forget}\n${command}\n`;
     const result = direct
       ? await this.#run(SECURITY_TOOL, ['-i'], { stdin })
       : await this.#run('sudo', ['--', SECURITY_TOOL, '-i'], { stdin, timeoutMs: 120_000 });
@@ -169,10 +180,14 @@ export class SystemKeychainSource implements ServiceCredentialSource {
       );
     }
     // `security -i` can end with 0 after a command that failed: its messages are read too.
-    const text = `${result.stderr}\n${result.stdout}`;
+    // The delete of an item that is not there is the one message that is not a failure.
+    const text = `${result.stderr}\n${result.stdout}`
+      .split('\n')
+      .filter((line) => !NOT_FOUND.test(line))
+      .join('\n');
     if (result.code !== 0 || /^security: /m.test(text)) {
       throw new AdapterUnavailable(
-        `The System Keychain refused the password (${brief(result.stderr === '' ? result.stdout : result.stderr, password)})`,
+        `The System Keychain refused the password (${brief(text.trim(), password)})`,
       );
     }
     // The proof that counts: the user of this process, which is the one the daemon runs as, reads it.
