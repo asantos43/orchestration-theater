@@ -71,12 +71,12 @@ Lido no código em 2026-12-01 [V]:
 | Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
-| P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | a fazer |
+| P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | a fazer |
-| P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | a fazer |
+| P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
 | P7 | Chat | 2 | P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda e Ordens | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
@@ -174,6 +174,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Os dados de exemplo ficam num bloco único do script (`MOCK`), que o P3 reaproveita para alimentar a web com os mesmos dados **[proposta]**.
 - **Revisão do dono:** o PR do P1 mescla com a CI verde, como os outros. A onda 3 só começa depois do ok do dono no mockup, por múltipla escolha.
 
+**Feito no P1** (2026-12-01, branch `fase12/p1-mockup-estendido`; só o `app.html` mudou, o `mobile.html` ficou como está):
+- As 11 abas novas do painel direito, com os mesmos tokens, classes e script: Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows, Bundles, Sessão direta, Daemons e Atalhos. A lateral ganhou a seção "Ferramentas" e o trilho recolhido ganhou os botões do Terminal, do Navegador, de Mudanças e de Arquivos; o menu "+" agrupa as abas (Acompanhar, Trabalhar, Orquestrar, Sistema) [V].
+- No chat: os cartões de permissão (aprovar, recusar e "sempre neste domínio"; o pill de pendentes conta decisões e permissões), as linhas `web_element` e `code_snippet`, a paleta (Ctrl+K, botão no cabeçalho) e a tela de atalhos (Ctrl+/) [V].
+- Layout: o botão do cabeçalho alterna normal, tela dividida (segundo chat de outro cenário ao lado) e chat à direita. Abaixo de 760 px a divisão e o chat à direita viram uma coluna só e o botão some [V].
+- Os dados ficam num único `const MOCK` no script, para o P3 reaproveitar [V]. Textos em pt-BR [V]. Um token novo, `--scrim`, nos três blocos de tema (claro, escuro por `prefers-color-scheme` e `[data-theme]`) [V].
+- Verificação headless (Chromium, playwright-core; o script e as capturas ficam fora do git): sem erro de console, as 11 abas abrem em claro e escuro a 1280 e a 700 px, sem rolagem horizontal da página, e os fluxos clicados funcionam (digitar no shell, indicar no navegador e mandar ao chat, comentar no diff, editor bloqueado e liberado, permissão, layouts, paleta) [V]. O pixel a pixel com a web fica para o P3.
+- [proposta] do P1, para o dono aceitar ou trocar na revisão: o Terminal mostra o estado `sandbox`/`host` e o texto do que isso muda; a indicação do Navegador é por clique no elemento da página de exemplo; o editor de Arquivos só edita com o Ator ocioso (`app.files.edit: idle_only`); só o preset `claude` do mapa de teclas está desenhado (os outros mostram um aviso); a tela dividida mostra outro cenário no segundo chat, sem os cartões de decisão; o pareamento mostra um código de seis dígitos com contagem de expiração; a ordem das abas nos grupos do menu "+".
+- Não testado [N]: toque de verdade em celular (só a emulação de 700 px), Safari e Firefox, leitor de tela, e a conferência visual do dono (ela vale como a revisão do D1).
+- **Revisão do dono (N392, 2026-12-01):** o mockup foi aprovado e todas as [proposta] acima foram aceitas; a onda 3 está liberada.
+
 ### P2. Esqueleto de `packages/web`
 
 **Arquivos:** `packages/web/` (novo), mais a entrada no alias do vitest, nas references do tsconfig, no eslint (`globals.browser` e a regra de texto literal em JSX) e no depcruise.
@@ -227,6 +237,12 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 **Arquivos:** `spikes/tailscale-discovery/`.
 
 **O que faz:** mede, com o Tailscale instalado na máquina do dono, a LocalAPI (`status`, `whois`) por socket, sem login e sem mudar a tailnet. Mede também como saber o usuário dono de cada nó e se a LocalAPI responde sem `sudo`. O relatório não traz nenhum dado pessoal: nomes de nós, e-mails e IPs da tailnet não entram no repositório.
+
+**Feito no P6** (2026-12-01; relatório em `spikes/tailscale-discovery/README.md`; a premissa da N381 se mantém, então a docs/13 não mudou):
+- [V] No Linux, o socket é `/var/run/tailscale/tailscaled.sock`, dono `root`, modo `0666`; o usuário comum (sem `sudo`) leu `status` e `whois` com HTTP 200, sem login. Mediana de 0,6 ms no `status` e de 0,2 a 0,3 ms no `whois`.
+- [V] `Peer` do `status` é um **mapa** (não um array). Cada nó traz `HostName`, `TailscaleIPs`, `UserID` e `Online`; o mapa `User` dá o `LoginName` (dado pessoal, não logar). `Tags` fica ausente em nó sem tag. `UserID` do peer igual ao do `Self` já dá o "mesmo usuário" sem chamar o `whois`. [proposta] O P19 usa isso.
+- [V] `whois` de endereço fora da tailnet devolve 404 sem JSON; a LocalAPI falsa do P19 deve imitar isso.
+- [S] Caminhos de macOS (`/var/run/tailscaled.socket`) e Windows (pipe nomeado protegido), pelo código do Tailscale lido em 2026-12-01. [N] macOS com o app da loja, o pipe no Windows, nó com tag, peer online e nó compartilhado de outra tailnet não foram testados.
 
 ### P7 a P10. Os painéis do mockup atual
 
