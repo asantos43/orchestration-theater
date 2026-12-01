@@ -309,31 +309,33 @@
 
       <RadioButtonGroup Property="SERVICE_MODE">
         <RadioButton Value="logon" X="0" Y="0" Width="320" Height="15" Text="Start it when I log on (a Scheduled Task of my user; no administrator)" />
-        <RadioButton Value="boot" X="0" Y="16" Width="320" Height="15" Text="Start it when the computer starts, with no one logged on (needs administrator)" />
+        <RadioButton Value="boot" X="0" Y="16" Width="320" Height="26" Text="Start it when the computer starts, with no one logged on (needs administrator)" />
       </RadioButtonGroup>
 
-      <Dialog Id="OtOptionsDlg" Width="370" Height="360" Title="[ProductName] [ProductVersion]">
+      <Dialog Id="OtOptionsDlg" Width="370" Height="396" Title="[ProductName] [ProductVersion]">
         <Control Id="Title" Type="Text" X="20" Y="12" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\OtTitle}Install [ProductName] [ProductVersion]" />
-        <Control Id="Where" Type="Text" X="20" Y="34" Width="330" Height="26" NoPrefix="yes" Text="For your user only, in [INSTALLFOLDER]. Your data folder (%LOCALAPPDATA%\OTheater) is never touched." />
-        <Control Id="VaultLabel" Type="Text" X="20" Y="64" Width="330" Height="12" NoPrefix="yes" Text="Where to keep the secrets of the accounts:" />
-        <Control Id="Vault" Type="RadioButtonGroup" Property="VAULT" X="28" Y="78" Width="322" Height="64" />
-        <Control Id="Service" Type="CheckBox" Property="LOGON_SERVICE" CheckBoxValue="1" X="20" Y="148" Width="330" Height="16" Text="Register the OTheater daemon as a service (it starts by itself)" />
-        <Control Id="ServiceMode" Type="RadioButtonGroup" Property="SERVICE_MODE" X="28" Y="166" Width="322" Height="34" DisableCondition="NOT LOGON_SERVICE" />
-        <Control Id="VaultPasswordLabel" Type="Text" X="28" Y="204" Width="322" Height="12" NoPrefix="yes" Text="Master password of the encrypted file (only for no login; it is sealed by Windows):" />
-        <Control Id="VaultPassword" Type="Edit" Property="VAULT_PASSWORD" Password="yes" X="28" Y="218" Width="200" Height="15" DisableCondition="NOT LOGON_SERVICE OR SERVICE_MODE&lt;&gt;&quot;boot&quot; OR VAULT=&quot;keyring&quot;" />
-        <Control Id="PrefetchLabel" Type="Text" X="20" Y="240" Width="330" Height="12" NoPrefix="yes" Text="Download the ACP adapters now (from the npm registry; it needs the internet):" />
-        <Control Id="PrefetchClaude" Type="CheckBox" Property="OtPrefetchClaude" CheckBoxValue="1" X="28" Y="254" Width="322" Height="15" Text="Claude Code (claude-agent-acp)" />
-        <Control Id="PrefetchCodex" Type="CheckBox" Property="OtPrefetchCodex" CheckBoxValue="1" X="28" Y="270" Width="322" Height="15" Text="Codex (codex-acp)" />
-        <Control Id="Elevation" Type="Text" X="20" Y="290" Width="330" Height="26" NoPrefix="yes" Text="Only the mode with no login needs an administrator: Windows asks for it (UAC) when the service is registered. The other choices do not." />
-        <Control Id="Line" Type="Line" X="0" Y="324" Width="370" Height="0" />
-        <Control Id="Install" Type="PushButton" X="226" Y="333" Width="66" Height="17" Default="yes" ElevationShield="yes" Text="&amp;Install">
+        <Control Id="Where" Type="Text" X="20" Y="34" Width="330" Height="12" NoPrefix="yes" Text="For your user only, installed in:" />
+        <Control Id="WherePath" Type="Text" X="28" Y="47" Width="322" Height="24" NoPrefix="yes" Text="[INSTALLFOLDER]" />
+        <Control Id="WhereData" Type="Text" X="20" Y="72" Width="330" Height="12" NoPrefix="yes" Text="Your data folder (%LOCALAPPDATA%\OTheater) is never touched." />
+        <Control Id="VaultLabel" Type="Text" X="20" Y="90" Width="330" Height="12" NoPrefix="yes" Text="Where to keep the secrets of the accounts:" />
+        <Control Id="Vault" Type="RadioButtonGroup" Property="VAULT" X="28" Y="104" Width="322" Height="64" />
+        <Control Id="Service" Type="CheckBox" Property="LOGON_SERVICE" CheckBoxValue="1" X="20" Y="174" Width="330" Height="16" Text="Register the OTheater daemon as a service (it starts by itself)" />
+        <Control Id="ServiceMode" Type="RadioButtonGroup" Property="SERVICE_MODE" X="28" Y="192" Width="322" Height="44" DisableCondition="NOT LOGON_SERVICE" />
+        <Control Id="VaultPasswordLabel" Type="Text" X="28" Y="240" Width="322" Height="12" NoPrefix="yes" Text="Master password of the encrypted file (only for no login; it is sealed by Windows):" />
+        <Control Id="VaultPassword" Type="Edit" Property="VAULT_PASSWORD" Password="yes" X="28" Y="254" Width="200" Height="15" DisableCondition="NOT LOGON_SERVICE OR SERVICE_MODE&lt;&gt;&quot;boot&quot; OR VAULT=&quot;keyring&quot;" />
+        <Control Id="PrefetchLabel" Type="Text" X="20" Y="276" Width="330" Height="12" NoPrefix="yes" Text="Download the ACP adapters now (from the npm registry; it needs the internet):" />
+        <Control Id="PrefetchClaude" Type="CheckBox" Property="OtPrefetchClaude" CheckBoxValue="1" X="28" Y="290" Width="322" Height="15" Text="Claude Code (claude-agent-acp)" />
+        <Control Id="PrefetchCodex" Type="CheckBox" Property="OtPrefetchCodex" CheckBoxValue="1" X="28" Y="306" Width="322" Height="15" Text="Codex (codex-acp)" />
+        <Control Id="Elevation" Type="Text" X="20" Y="326" Width="330" Height="26" NoPrefix="yes" Text="Only the mode with no login needs an administrator: Windows asks for it (UAC) when the service is registered. The other choices do not." />
+        <Control Id="Line" Type="Line" X="0" Y="360" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" X="226" Y="369" Width="66" Height="17" Default="yes" ElevationShield="yes" Text="&amp;Install">
           <Publish Property="PREFETCH_ADAPTERS" Value="all" Order="1" Condition="OtPrefetchClaude AND OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="claude-code" Order="2" Condition="OtPrefetchClaude AND NOT OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="codex" Order="3" Condition="NOT OtPrefetchClaude AND OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="0" Order="4" Condition="NOT OtPrefetchClaude AND NOT OtPrefetchCodex" />
           <Publish Event="EndDialog" Value="Return" Order="5" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="300" Y="333" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="300" Y="369" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
       </Dialog>
