@@ -64,6 +64,13 @@ export interface ServiceSpec {
    * `logon` mode.
    */
   readonly scope?: ServiceScope | undefined;
+  /**
+   * The sealed password of the vault that the unit of the system hands the daemon (Phase 10b, P3a;
+   * [proposta]): `LoadCredentialEncrypted=<name>:<path>`, so `systemd` decrypts the blob (the host
+   * key is readable only by root) and the daemon finds it in `$CREDENTIALS_DIRECTORY`. Only the
+   * systemd unit of the system reads it; the command sets it when the blob exists.
+   */
+  readonly credential?: { readonly name: string; readonly path: string } | undefined;
   /** `service.windows_logon`: only the Windows task in `boot` mode reads it (Phase 10b). */
   readonly logon?: ServiceWindowsLogon | undefined;
   /** `service.console`: only the Windows task reads it. */

@@ -123,7 +123,7 @@ export const SYSTEM_SIGNALS: readonly Signal[] = [
     name: 'system package',
     reach: 'direct',
     pattern:
-      /@otheater\/(?:adapter-(?:platform-|vault-keyring|sandbox-|vcs-git|session-acp|browser-)|fake-agent)/,
+      /@otheater\/(?:adapter-(?:platform-|vault-keyring|service-credential|sandbox-|vcs-git|session-acp|browser-)|fake-agent)/,
   },
 ];
 
@@ -137,7 +137,7 @@ export const SYSTEM_PATHS: readonly PathRule[] = [
   {
     name: 'adapter folder',
     pattern:
-      /^packages\/adapters\/(?:platform-[^/]+|vault-keyring|sandbox-srt|vcs-git|session-acp|browser-playwright)\//,
+      /^packages\/adapters\/(?:platform-[^/]+|vault-keyring|service-credential|sandbox-srt|vcs-git|session-acp|browser-playwright)\//,
   },
   { name: 'fake-agent', pattern: /^packages\/fake-agent\// },
   { name: 'daemon service', pattern: /^packages\/daemon\/src\/(?:service|sea|updates|shell)\// },
