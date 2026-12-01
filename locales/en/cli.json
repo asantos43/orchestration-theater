@@ -677,6 +677,7 @@
     "started": "The daemon was started by the service.",
     "startedNow": "The daemon was started by the service.",
     "startFailed": "The service is installed, but the daemon could not be started now: {{detail}}",
+    "autostartBootDaemon": "The daemon starts when this machine starts, with nobody logged in (a LaunchDaemon that runs as {{user}}). Loading it already started the daemon.",
     "uninstalled": "Service removed. The data of OTheater was not touched.",
     "wasNotInstalled": "The service was not installed. Nothing to remove.",
     "stopped": "The daemon was stopped.",

@@ -68,7 +68,10 @@ export interface ServiceSpec {
   readonly logon?: ServiceWindowsLogon | undefined;
   /** `service.console`: only the Windows task reads it. */
   readonly console: 'hidden' | 'visible';
-  /** `DOMAIN\user` of the person (the Windows task is theirs); unknown outside Windows. */
+  /**
+   * `DOMAIN\user` of the person on Windows (the task is theirs); the user name on macOS, for the
+   * `UserName` of a LaunchDaemon (Phase 10b, P2c); unknown on Linux.
+   */
   readonly userId?: string | undefined;
   /**
    * The `PATH` of the shell that ran `ot service install`. A user service starts with a minimal

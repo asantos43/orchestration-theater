@@ -27,8 +27,12 @@ export {
 } from './session-detect.js';
 export { daemonCommandOf, resolveServiceCommand, serviceIdOf } from './self-command.js';
 export { renderSystemdUnit, systemdUnitPath } from './systemd.js';
-export { launchAgentPath, renderLaunchdPlist } from './launchd.js';
-export { ServiceElevationError, type ElevationOutcome } from './elevation-error.js';
+export { launchAgentPath, launchDaemonPath, renderLaunchdPlist } from './launchd.js';
+export {
+  requestElevated,
+  ServiceElevationError,
+  type ElevationOutcome,
+} from './elevation-error.js';
 export {
   encodeTaskXml,
   quoteWindowsArg,
