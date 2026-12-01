@@ -33,7 +33,8 @@ export interface FidelityConfig {
 }
 
 export const DEFAULT_FIDELITY_CONFIG: FidelityConfig = {
-  mode: 'fail',
+  // `report` until P7 and P9 bring the chat and the side bar; those steps set it back to `fail` (N401).
+  mode: 'report',
   threshold: 0.002,
   widths: [1440, 1024, 760],
   pixelTolerance: 0.1,
