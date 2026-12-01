@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { FakeClock, InMemorySecretVault, InMemoryStore } from '@otheater/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { publishDiscovery, readDiscovery } from '../api/files.js';
@@ -208,7 +208,7 @@ describe('ot service', () => {
     const sealed = await ot(['service', 'install', '--no-start'], after);
     expect(after.spec?.credential).toEqual({
       name: 'otheater-vault-password',
-      path: join(data, 'vault-password.cred'),
+      path: posix.join(data, 'vault-password.cred'),
     });
     expect(sealed.out.join('\n')).not.toMatch(/ot vault seal/);
 
