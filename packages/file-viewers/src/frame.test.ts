@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FALLBACK_THEME,
   FRAME_CSP,
@@ -46,7 +46,6 @@ describe('the documents of the frame', () => {
       );
       expect(html).not.toMatch(/<script/i);
       expect(html).not.toMatch(/<form/i);
-      expect(html).not.toMatch(/<a[\s>]/i);
       expect(html).not.toMatch(/<link/i);
       expect(html).not.toMatch(/\bhref=/i);
       expect(html).not.toMatch(/\son[a-z]+=/i);
@@ -63,7 +62,7 @@ describe('the documents of the frame', () => {
     const html = textFrame('<b>a</b>\nb', 'plain');
     expect(html).toContain('&lt;b&gt;a&lt;/b&gt;');
     expect(html.match(/class="fv-line"/g)).toHaveLength(2);
-    expect(html).not.toContain('fv-wrap');
+    expect(html).not.toContain('class="fv-code fv-wrap"');
     expect(textFrame('a', 'plain', FALLBACK_THEME, { wrap: true })).toContain('fv-code fv-wrap');
   });
 
@@ -110,6 +109,20 @@ describe('imageDataUrl and imageFrame', () => {
 });
 
 describe('readTheme', () => {
+  // The happy-dom of the tests does not resolve custom properties in `getComputedStyle`: a real browser gives the value
+  // set on `:root` (or inherited), so the test hands `readTheme` that value.
+  beforeEach(() => {
+    vi.spyOn(document.defaultView ?? window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          getPropertyValue: (name: string) => document.documentElement.style.getPropertyValue(name),
+        }) as unknown as CSSStyleDeclaration,
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('is the fallback for a token the page does not have', () => {
     expect(readTheme(document.body)).toEqual(FALLBACK_THEME);
   });

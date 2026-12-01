@@ -53,19 +53,13 @@ function openTask(pages: number): unknown {
 
 type Ask = (submit: (password: string) => void, reason: number) => void;
 
-/** A loading task that asks for a password (reason 1) and opens only with `accept` (any other: reason 2). */
+/** A loading task that asks for a password (reason 1) as soon as the viewer sets `onPassword`, and opens only with `accept` (any other: reason 2). */
 function passwordTask(accept: string, pages = 1): { task: unknown; tried: string[] } {
   const tried: string[] = [];
   let open: (doc: unknown) => void = () => undefined;
-  const task = {
-    promise: new Promise<unknown>((resolve) => {
-      open = resolve;
-    }),
-    onPassword: undefined as Ask | undefined,
-    destroy: vi.fn(() => Promise.resolve()),
-  };
+  let handler: Ask | undefined;
   const ask = (reason: number): void => {
-    task.onPassword?.((password) => {
+    handler?.((password) => {
       tried.push(password);
       if (password === accept) open(fakeDoc(pages));
       else
@@ -74,12 +68,26 @@ function passwordTask(accept: string, pages = 1): { task: unknown; tried: string
         });
     }, reason);
   };
-  queueMicrotask(() => {
-    ask(1);
-  });
+  const task = {
+    promise: new Promise<unknown>((resolve) => {
+      open = resolve;
+    }),
+    get onPassword(): Ask | undefined {
+      return handler;
+    },
+    set onPassword(value: Ask | undefined) {
+      const first = handler === undefined;
+      handler = value;
+      if (first && value !== undefined) {
+        queueMicrotask(() => {
+          ask(1);
+        });
+      }
+    },
+    destroy: vi.fn(() => Promise.resolve()),
+  };
   return { task, tried };
 }
-
 const view = (props: { passwords?: 'session' | 'never'; pdf?: PdfConfig | undefined } = {}) =>
   render(
     <PdfViewer
