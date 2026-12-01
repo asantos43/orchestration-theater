@@ -530,13 +530,15 @@ describe('the web interface of the daemon (P4)', () => {
       for (const reader of readers.splice(0)) await reader.close();
     });
 
-    /** `GET /v1/events` with `headers`; the first frame (`retry`) has been read, so the stream is open. */
+    /** `GET /v1/events` with `headers`; the two first frames (`retry`, then the cursor) have been read. */
     async function stream(api: ApiServer, headers: Record<string, string>): Promise<SseReader> {
       const answer = await fetch(`${api.url}/v1/events`, { headers });
       expect(answer.status).toBe(200);
       const reader = new SseReader(answer.body ?? new ReadableStream());
       readers.push(reader);
       expect((await reader.next())?.retry).toBeGreaterThan(0);
+      // A stream with no `Last-Event-ID` says where the log is: a frame with an `id` and nothing else.
+      expect((await reader.next())?.id).toBeDefined();
       return reader;
     }
 

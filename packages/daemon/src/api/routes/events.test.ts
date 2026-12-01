@@ -164,8 +164,11 @@ describe('streamEvents handler', () => {
     const session = new AbortController();
     const hung = readerOf(await call({}, {}, session.signal));
     const free = readerOf(await call());
-    await hung.next();
-    await free.next();
+    // The retry frame, then the cursor frame: both streams have said all they have to say.
+    for (const reader of [hung, free]) {
+      await reader.next();
+      await reader.next();
+    }
     session.abort('logout');
     expect(await hung.endsWithin()).toBe(true);
     expect(streams.openCount()).toBe(1);
