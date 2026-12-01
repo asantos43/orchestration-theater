@@ -49,6 +49,13 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    // Phase 12, P22a: the fidelity check of the TUI. `tsc -b` type-checks it (tsconfig.fidelity.json);
+    // linting it with types would load one more program with the sources of the TUI, the client and the
+    // test supports, and `eslint .` already runs near the heap limit of the `static` job.
+    files: ['packages/tui/fidelity/**/*.{ts,tsx}'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  {
     // N50: the screen text of the TUI comes from the catalog, never written in a component.
     files: ['packages/tui/src/**/*.tsx'],
     ignores: ['**/*.test.tsx', '**/*.test-support.tsx'],
