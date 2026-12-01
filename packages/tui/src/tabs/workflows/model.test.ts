@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import { ApiRequestError, createEditor } from '@otheater/client';
 import type { ApiWorkflowVersion } from '@otheater/protocol';
 import { describe, expect, it } from 'vitest';
-import { createEditor } from '../../input/editor.js';
 import {
   activeOf,
   checkYaml,

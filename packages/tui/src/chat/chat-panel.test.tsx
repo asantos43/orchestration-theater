@@ -8,7 +8,7 @@ import {
   waitFor,
   type RenderedApp,
 } from '../ink.test-support.js';
-import type { UiSettings } from '../settings.js';
+import type { UiSettings } from '@otheater/client';
 import { fakeOnline, seedStores, type FakeOnline } from '../layout.test-support.js';
 import type { FakeChatSocket } from './fake-socket.test-support.js';
 

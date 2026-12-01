@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { clockOf, messageOf, messagesOf, waitReason, type Translate } from './lines.js';
-import type { ChatEntry } from './model.js';
+import type { ChatEntry } from '@otheater/client';
 import type { ShellCommandFinishedPayload } from '@otheater/protocol';
 
 /** A catalog that shows the key and the values it was given. */

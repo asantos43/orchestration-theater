@@ -4,9 +4,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
 import { Section, type SectionControl } from '../../layout/section.js';
-import { fit } from '../../layout/text.js';
+import { fit, formatDuration, formatFraction, formatMaybeDuration } from '@otheater/client';
 import { TOKEN } from '../../layout/theme.js';
-import { formatDuration, formatFraction, formatMaybeDuration } from './panels-model.js';
 import { shownOf, SourceNotice } from './source-notice.js';
 import type { SourceLoad } from './use-panels.js';
 

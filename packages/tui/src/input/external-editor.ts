@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { errorMessage } from './clipboard-image.js';
 import { normalizeNewlines, splitShellWords } from './paste.js';
-import type { EditorMode } from './settings.js';
+import type { EditorMode } from '@otheater/client';
 
 /**
  * Ctrl+G (N35): the message goes to a temporary file, the editor of `$VISUAL` (or `$EDITOR`) opens

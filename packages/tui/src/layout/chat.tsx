@@ -7,7 +7,7 @@ import { useMouseTarget, type DragInfo } from '../mouse/index.js';
 import { edgeMargin, frameInner, useDensity } from './density-context.js';
 import { Frame } from './frame.js';
 import { ScrollList, type ListLine } from './scroll-list.js';
-import { breakLine, wrapText } from './text.js';
+import { breakLine, wrapText } from '@otheater/client';
 import { TOKEN } from './theme.js';
 
 /** A line under the output of a command: how it ended, what was left out, what became of it. */

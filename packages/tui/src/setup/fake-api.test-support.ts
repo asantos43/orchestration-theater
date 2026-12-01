@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Shared by the tests of the setup screen only (excluded from the build of the package).
-import { ApiRequestError } from '@otheater/client';
+import {
+  ApiRequestError,
+  type SetupAccounts,
+  type SetupApi,
+  type SetupFlow,
+} from '@otheater/client';
 import type {
   AddProfileBody,
   AddProfileResult,
@@ -22,7 +27,6 @@ import type {
   SetupStepSubmission,
   StartProfileLoginResult,
 } from '@otheater/protocol';
-import type { SetupAccounts, SetupApi, SetupFlow } from './api.js';
 
 /**
  * A setup API in memory that behaves as the daemon of P4 does where the screen can tell: one run in

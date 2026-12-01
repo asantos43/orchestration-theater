@@ -5,6 +5,8 @@ import {
   LayoutStore,
   LocalLayoutPersistence,
   type LayoutFileStore,
+  DEFAULT_UI_SETTINGS,
+  type UiSettings,
 } from '@otheater/client';
 import {
   API_VERSION,
@@ -16,7 +18,6 @@ import {
 } from '@otheater/protocol';
 import { FakeChatServer } from './chat/fake-socket.test-support.js';
 import type { ConnectResult, DaemonConnector, LiveDaemon } from './daemon-connection.js';
-import { DEFAULT_UI_SETTINGS, type UiSettings } from './settings.js';
 
 /**
  * What the tests of the layout need to put the TUI online without a daemon (N57): stores that

@@ -7,6 +7,12 @@ import {
   type DemandRow,
   type EventRow,
   type PipelineView,
+  type QuotaRow,
+  fillBar,
+  noReadingKey,
+  cellWidth,
+  fit,
+  wrapText,
 } from '@otheater/client';
 import { Box } from 'ink';
 import { useState, type ReactNode } from 'react';
@@ -16,11 +22,8 @@ import { keyLabel } from '../../keys/labels.js';
 import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
 import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
-import type { QuotaRow } from '../../layout/scenario-rows.js';
-import { fillBar, noReadingKey } from '../../layout/scenario-rows.js';
 import { useDensity } from '../../layout/density-context.js';
 import { Section } from '../../layout/section.js';
-import { cellWidth, fit, wrapText } from '../../layout/text.js';
 import { TOKEN, paint } from '../../layout/theme.js';
 import { useStoreValue } from '../../use-store-value.js';
 import { formatClock, useNow } from '../use-now.js';

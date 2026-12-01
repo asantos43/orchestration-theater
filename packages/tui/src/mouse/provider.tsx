@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { useApp, useStdin } from 'ink';
 import { useCallback, useEffect, useMemo, useContext, type ReactNode } from 'react';
-import type { ClipboardCopyMode, MouseMode, UiTuiMouseSettings } from '../settings.js';
+import type { ClipboardCopyMode, MouseMode, UiTuiMouseSettings } from '@otheater/client';
 import { copyText, runClipboardTool, type ClipboardPorts, type CopyOutcome } from './clipboard.js';
 import {
   CopyContext,

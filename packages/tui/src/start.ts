@@ -20,7 +20,7 @@ import {
 import { applyInkPatches, type InkPatchDeps, type InkPatchOutcome } from './ink-patch.js';
 import type { SystemLocaleEnv } from './locale.js';
 import type { RunningTui } from './run.js';
-import { parseUiSettings, type UiSettings } from './settings.js';
+import { parseUiSettings, type UiSettings } from '@otheater/client';
 import type { ProcessHost } from './terminal.js';
 
 export interface StartTuiOptions {

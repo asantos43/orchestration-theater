@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { sliceCells } from '../layout/text.js';
+import { sliceCells } from '@otheater/client';
 import { isEmptySelection, rowSpan, selectedText, selectionRange } from './selection.js';
 
 describe('selection', () => {

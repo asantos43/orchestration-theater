@@ -4,7 +4,7 @@ import { Box } from 'ink';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from './themed-text.js';
-import { clipStart } from './text.js';
+import { clipStart } from '@otheater/client';
 import { TOKEN } from './theme.js';
 
 /**

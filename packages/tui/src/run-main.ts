@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { EDITION_ENV, parseEditionEnv } from './edition.js';
 import { UI_ENV } from './launcher.js';
-import { parseUiSettings } from './settings.js';
+import { parseUiSettings } from '@otheater/client';
 import { startTui } from './start.js';
 import { endProcess } from './terminal.js';
 

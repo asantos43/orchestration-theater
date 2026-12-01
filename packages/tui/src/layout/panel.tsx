@@ -8,7 +8,7 @@ import { Frame } from './frame.js';
 import { Hints, type Hint } from './shortcut-bar.js';
 import { layoutTabBar, type TabLabel } from './tab-bar.js';
 import { panelBarRight, tabBarHit, type TabBarHit } from './tab-bar-hit.js';
-import { cellWidth } from './text.js';
+import { cellWidth } from '@otheater/client';
 import { TOKEN, paint } from './theme.js';
 
 /**

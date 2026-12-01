@@ -31,7 +31,7 @@ function imported(text: string): string[] {
 describe('the sources of the tab Bundles', () => {
   it('are there to be read', () => {
     expect(sources.map((source) => source.name)).toEqual(
-      expect.arrayContaining(['api.ts', 'model.ts', 'bundles-tab.tsx', 'index.ts']),
+      expect.arrayContaining(['bundles-tab.tsx', 'index.ts']),
     );
   });
 

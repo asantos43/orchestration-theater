@@ -23,3 +23,4 @@ export * from './stores/index.js';
 export * from './layout/index.js';
 export * from './ui/index.js';
 export * from './views/index.js';
+export * from './models/index.js';

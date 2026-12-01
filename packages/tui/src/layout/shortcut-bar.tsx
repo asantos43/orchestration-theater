@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { translateUiText, type UiBarItem } from '@otheater/client';
+import { translateUiText, type UiBarItem, cellWidth } from '@otheater/client';
 import { Box } from 'ink';
 import type { ReactNode } from 'react';
 import { Text } from './themed-text.js';
 import { useUiTranslate } from './use-ui-translate.js';
-import { cellWidth } from './text.js';
 import { TOKEN } from './theme.js';
 
 /** A key and what it does, already translated. */

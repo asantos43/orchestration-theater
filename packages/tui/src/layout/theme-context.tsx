@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ThemeMode } from '../settings.js';
+import type { ThemeMode } from '@otheater/client';
 import { paletteOf, TERMINAL_PALETTE, type Palette } from './palette.js';
 
 /**

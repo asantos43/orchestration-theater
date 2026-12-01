@@ -74,10 +74,10 @@ Lido no código em 2026-12-01 [V]:
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
 | P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
 | P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
-| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
+| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
-| P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | a fazer |
+| P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
 | P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
@@ -245,6 +245,17 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Os componentes repetem a estrutura do DOM do mockup (as mesmas classes e a mesma hierarquia), para a comparação do P3 bater.
 - As dependências novas, todas com licença permitida: `vite`, `@vitejs/plugin-react`, `react-dom` e Radix primitives. Cada uma é conferida pela `tools/verify/policy.json`.
 
+**Feito no P2** (branch `fase12/p2-esqueleto-web`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web` (privado): Vite 8, React 19 DOM e `@vitejs/plugin-react`, todos MIT; `pnpm verify:docs` passa, com o `THIRD_PARTY_NOTICES.md` regenerado. `pnpm --filter @otheater/web build` gera `dist/` (fora do git), e `tsc -b`, o eslint, o prettier e `pnpm deps` passam. Radix não foi preciso.
+- [V] O CSS do mockup está copiado sem mudança em `src/styles/mockup.css` (fora do prettier). Sem Tailwind e sem biblioteca de componentes. Os componentes repetem as classes, os ids e a hierarquia do `app.html`: lateral, chat, resizer, abas, menu "abrir aba", cartões e o seletor de tema.
+- [V] A largura do chat, a lateral recolhida, as abas abertas e os cartões recolhidos vão para o `LayoutStore` da interface `web`, com `LocalLayoutPersistence` sobre o `localStorage` até o P4 ligar o daemon.
+- [V] i18n: namespace `web` em `locales/en/web.json` e `locales/pt-BR/web.json`, com a regra `otheater/no-literal-jsx-text` também em `packages/web`. O texto de exemplo (cenários, pipeline, DAG, consumo e assim por diante) também está no catálogo, em `sample.*`.
+- [V] `src/registry.ts` (`TabRegistry`) e `src/tabs.tsx` são o ponto de registro das abas. Cada pane do P2 é um corpo de exemplo reduzido; P7 a P9 registram os reais.
+- [V] Testes novos (`App.test.tsx`, `units.test.ts` e `catalog.test.ts`, em happy-dom), que rodam na CI.
+- [N] Os testes não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI. A semelhança visual com o mockup não foi medida: é o P3. O corte de 760 px é só o CSS copiado, sem um teste de tela estreita.
+- [proposta] O que o P2 escolheu e o dono pode mudar: o tema padrão `system` e o botão que alterna sistema, claro e escuro; o estado do painel de trabalho (aberto ou fechado), a aba ativa e o tema ficam no `localStorage` (prefixo `otheater.web.`), porque não estão no schema do layout; só as abas abertas entram no DOM; as ids das abas (`overview`, `trajectories`, `usage`, `settings`, `plugins`) são minhas, não as do mockup; a largura do chat é recalculada contra a janela a cada mudança de tamanho; `navigator.userAgent` decide Ctrl ou Cmd. Cada valor padrão do shell (480, 340, 320, 6, as três abas iniciais) está em `src/defaults.ts` e vira chave `web.*` com o P4, que é dono delas.
+- Não feito, de propósito: os eventos de protocolo para os avisos do `LayoutStore` (hoje só vão ao `console`), por depender do cliente de API do P4 e do P5.
+
 ### P3. Comparação de fidelidade (D2)
 
 **Arquivos:** `packages/web/fidelity/` e um job novo `web-fidelity` no `ci.yml`, só quando `packages/web/` ou o mockup mudam.
@@ -270,6 +281,19 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 **Arquivos:** `packages/client/src/models/` (novo) e os imports da TUI.
 
 **O que faz:** move a lógica pura (os modelos de Agenda, Bundles, Setup, Plugins, Configurações, Trajetórias, Workflows e Consumo; o modelo e a sessão do chat; as diretivas; o estado da caixa de texto; a paleta; os wrappers de API) para o client, sem `node:` (`crypto.randomUUID` no lugar de `node:crypto`). A TUI passa a importar do client, e os testes dela continuam passando sem mudança de comportamento.
+
+**Feito no P5** (2026-12-01):
+- **O que mudou [V: `tsc -b` do client e da TUI, src e test, eslint e prettier nos arquivos tocados e `deps` sem violação nova].** 38 módulos e 26 testes foram para `packages/client/src/models/` (`git mv`, mesma árvore de pastas): `settings`, `input/{settings,attachments,editor,layout}`, `layout/{text,scenario-rows}`, `agenda`, `bundles`, `chat/{model,session,shell,new-project,suggest}`, `setup/*` (conta, API, esforço, executores, primeira execução, modelo, papel), `tabs/direct`, `tabs/directives`, `tabs/plugins`, `tabs/settings`, `tabs/trajectories/model`, `tabs/usage/panels-model` e `tabs/workflows/api`. O `models/index.ts` os reexporta e o `index.ts` do client reexporta o `models/index.ts`. A TUI importa de `@otheater/client` com o mesmo comportamento.
+- **`node:crypto`:** `tabs/direct/api`, `tabs/settings/api` e `tabs/plugins/api` passaram de `randomUUID` do `node:crypto` para `globalThis.crypto.randomUUID()`; nenhum módulo de `models/` importa `node:` **[V: busca em `models/`]**.
+- **Escolhas [proposta]:**
+  - o subcaminho `@otheater/client/models` entrou em `exports`, mas a TUI importa pela raiz `@otheater/client`, porque o alias do `vitest.config.ts` (que não se mexe aqui) só tem a raiz e `/node`;
+  - nomes que colidiam no `export *` ganharam prefixo da área (a TUI os importa com `as` para o nome antigo);
+  - o i18n: os modelos recebem o `UiTranslate` que o client já tem, não o `TFunction`; a TUI usa `uiTranslateOf(t)` (em `layout/use-ui-translate.ts`) nos pontos de chamada, sem mudar o catálogo;
+  - o `settings.ts` foi inteiro, e o `ChatQueueMode` do `chat/session.ts` vem dele;
+  - quatro testes ficaram na TUI porque usam os `test-support` dela: `chat/session`, `setup/first-run`, `setup/model` e `tabs/trajectories/model`.
+- **Ficou na TUI, com o motivo:** `input/state.ts`, `paste.ts` (`node:path`, `node:url`), `history.ts` (`node:fs`), `clipboard-image.ts`, `external-editor.ts`, `ports.ts`, `keys.ts` e `keys/*` (Ink e bytes do terminal), `layout/palette.ts` e `theme.ts` (cores do Ink), `chat/{card,lines,director-picker}.ts` e `setup/lines.ts` (desenho com o tema), e `tabs/workflows/model.ts` (depende de `@otheater/workflows`, vetado no client pela regra `client-only-protocol-and-zod`). O modelo da paleta de comandos já estava em `client/ui`.
+- **Guarda no client [proposta]:** `models/no-bundle-plugin-code.test.ts` lê os modelos e os wrappers de Bundles e Plugins que se mudaram e falha com `child_process`, `eval`, `new Function`, `import(`, `require(`, `process.env` ou `node:`; ele cobre o que os guardas da TUI (`no-bundle-code`, `no-plugin-code`) deixaram de ler.
+- **Não testado [N]:** o vitest não rodou aqui (só a CI); o `pnpm run deps` local acusa só `not-to-unresolvable` para `@otheater/sdk`, que não está compilado no worktree.
 
 ### P6. Medição do Tailscale
 

@@ -38,6 +38,11 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    // Phase 12, P2: the web app runs in a browser, not in Node (its vite.config.ts is the only Node file).
+    files: ['packages/web/src/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Fase 9b P13: the scripts of the example tasks are plain Node scripts, outside any tsconfig.
     // Fase 10b P2c: so is the script of the CI job macos-boot.
     files: ['examples/tasks/**/*.mjs', '.github/scripts/**/*.mjs'],
@@ -49,6 +54,46 @@ export default tseslint.config(
     ignores: ['**/*.test.tsx', '**/*.test-support.tsx'],
     plugins: { otheater: otheaterRules },
     rules: { 'otheater/no-literal-jsx-text': 'error' },
+  },
+  {
+    // Phase 12, P2: the same rule for the web app (N50). It watches the HTML elements that carry
+    // text, and the components of the app that take a text as a child.
+    files: ['packages/web/src/**/*.tsx'],
+    ignores: ['**/*.test.tsx', '**/*.test-support.tsx'],
+    plugins: { otheater: otheaterRules },
+    rules: {
+      'otheater/no-literal-jsx-text': [
+        'error',
+        {
+          components: [
+            'a',
+            'b',
+            'button',
+            'code',
+            'div',
+            'h1',
+            'h2',
+            'h3',
+            'h4',
+            'i',
+            'label',
+            'li',
+            'nav',
+            'option',
+            'p',
+            'pre',
+            'small',
+            'span',
+            'strong',
+            'summary',
+            'td',
+            'th',
+            'time',
+            'Text',
+          ],
+        },
+      ],
+    },
   },
   prettier,
 );

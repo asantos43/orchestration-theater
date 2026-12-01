@@ -7,10 +7,10 @@ import {
   type ApiClient,
   type BudgetView,
   type UsageView,
+  type UsageGroup,
 } from '@otheater/client';
 import { API_ROUTES } from '@otheater/protocol';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { UsageGroup } from '../settings.js';
 
 export type UsageLoad =
   | { readonly status: 'loading' }

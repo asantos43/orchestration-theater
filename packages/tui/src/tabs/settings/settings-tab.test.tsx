@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import {
+  ApiRequestError,
+  type UiSettings,
+  type SettingsApi,
+  type SettingsSetup,
+} from '@otheater/client';
 import type {
   AddProfileBody,
   AddProfileResult,
@@ -32,8 +37,6 @@ import { fakeOnline, seedStores, type FakeOnline } from '../../layout.test-suppo
 import type { TabContentMap } from '../../layout/tab-content.js';
 import { MOUSE_DISABLE_SEQUENCE, mouseEnableSequence } from '../../mouse/modes.js';
 import type { OpenCommand, OpenPorts } from '../../open-url.js';
-import type { UiSettings } from '../../settings.js';
-import type { SettingsApi, SettingsSetup } from './api.js';
 import { createSettingsTab, errorText } from './settings-tab.js';
 
 /**
