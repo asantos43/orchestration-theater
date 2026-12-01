@@ -62,7 +62,7 @@ Lido no código em 2026-11-29 [V]:
 | P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | a fazer |
 | P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
 | P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
-| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | a fazer |
+| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
 | P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | a fazer |
 | P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | a fazer |
 | P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | a fazer |
@@ -88,6 +88,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `service.unattended_subscriptions` | `allow`, `require_ack`, `api_only` | P2 | N373 (padrão do dono, 2026-11-30) |
 | `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3, P3a a P3c | N368, §12 item 17 (dono, 2026-11-30) |
 | `vault.seal_key` | `auto` (padrão), `user`, `host` **[proposta]** | P3a | qual chave o `systemd-creds` usa para selar a senha: `auto` usa a do host com `service.autostart: boot` e `service.linux_scope: system`, senão a do usuário |
+| `vault.blob_acl` | `user_only` (padrão), `inherit` **[proposta]** | P3b | quem lê o arquivo do blob DPAPI no Windows: `user_only` tira os direitos herdados com `icacls` e deixa só o usuário; `inherit` mantém os da pasta de dados (a saída se o `icacls` falhar) |
 | `notices.client_login_expiring` | `event`, `off` | P2d | [proposta] (o padrão `event` segue a ordem de que o que só vai ao log vira evento) |
 
 ## Eventos
@@ -241,6 +242,15 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 **O que faz:** o `seal` cifra a senha com o DPAPI do usuário (`ProtectedData`, `CurrentUser`) num blob na pasta de dados. O daemon, na tarefa S4U, decifra o blob. Com `password`, o mecanismo é o mesmo.
 
 **Aceite:** um teste real na CI. O blob é gravado na sessão do runner e aberto na tarefa S4U, o que o P1 mediu [V].
+
+**Feito neste PR (P3b)** **[V: `tsc`, eslint e prettier; os testes de unidade (PowerShell e `icacls` falsos) e o real rodam só na CI]**:
+- `DpapiSource` (`src/windows.ts`, mecanismo `dpapi`) e o `case 'win32'` da fábrica `createServiceCredentialSource`. O `composeCredentialSource` o devolve no Windows com `vault.unlock: service_credential`; o override dos testes segue com prioridade.
+- **DPAPI pelo `powershell.exe`** (`ProtectedData.Protect/Unprotect`, `CurrentUser`), sem dependência nativa nova **[proposta]**: um módulo nativo pediria um binário por arquitetura para duas chamadas. O custo é um processo por chamada. O script vai por `-EncodedCommand` e a senha só pela entrada padrão, como a base64 dos bytes UTF-8 (ASCII puro, então a página de código do console não a estraga); a saída volta do mesmo modo. Nunca argv, log, evento ou erro (o texto de um erro do PowerShell passa por `[REDACTED]`).
+- **Entropia fixa** (`otheater-vault-password`) na chamada do DPAPI **[proposta]**: não é segredo; só amarra o blob a este uso.
+- **Blob** `vault-password.dpapi` na pasta de dados, escrito ao lado e renomeado (uma falha deixa o blob antigo). **ACL só do usuário** com `icacls <arquivo> /inheritance:r /grant:r *<SID>:F` (o SID vem do próprio PowerShell), pela chave `vault.blob_acl` (`user_only`, `inherit`) **[proposta]**. Se o `icacls` falhar, o `seal` falha e diz para usar `inherit`; nenhum caminho silencioso.
+- Nenhum evento novo: as falhas viram `daemon.notice` (`vault_credential_missing`, `vault_credential_failed`), que o P3 já definiu.
+- O teste real (`src/windows.integration.test.ts`) só roda na CI (`CI=true`) ou com `OT_TEST_REAL_DPAPI=1` **[proposta]** (`0` desliga; sob o vitest do daemon, o `composeCredentialSource` só devolve o adaptador real com essa variável). Ele sela e abre na sessão do runner, confere que o arquivo não guarda a senha nem a base64 dela e mede os direitos do blob (`user_only` e `inherit`). Depois **sela na sessão do runner e abre dentro de uma tarefa agendada `LogonType S4U`** (`Register-ScheduledTask`, disparada por `schtasks /run`, com id `otheater-test-dpapi-<hex>`, apagada no fim), que roda o `dist` do adaptador; a tarefa sela um segundo blob e a sessão o abre. Mede e escreve no resumo do job a sessão da tarefa e os direitos do blob. **[N: o resultado no runner ainda não foi visto; o Windows só roda na CI completa.]**
+- **Não cobre:** o boot real (a tarefa de teste é disparada por `schtasks /run`, não por um `BootTrigger`, como no P2b), o `LogonType Password`, um usuário comum que não seja administrador do runner, e o caminho completo (selar, subir o daemon pela tarefa de boot do P2b e abrir o cofre de teste).
 
 ### P3c. Credencial no macOS
 

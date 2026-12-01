@@ -1289,12 +1289,14 @@ describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
     ).toBe(source);
   });
 
-  it('gives the systemd-creds adapter on Linux (P3a), and none where no adapter exists yet', () => {
+  it('gives the systemd-creds adapter on Linux (P3a), the DPAPI one on Windows (P3b), and none where no adapter exists yet', () => {
     const settings = { config: parseConfig(''), dataDir: '/data', env: {} };
     expect(composeCredentialSource({}, { ...settings, platform: 'linux' })?.mechanism).toBe(
       'systemd-creds',
     );
-    expect(composeCredentialSource({}, { ...settings, platform: 'win32' })).toBeUndefined();
+    expect(composeCredentialSource({}, { ...settings, platform: 'win32' })?.mechanism).toBe(
+      'dpapi',
+    );
     expect(composeCredentialSource({}, { ...settings, platform: 'darwin' })).toBeUndefined();
   });
 
@@ -1307,6 +1309,19 @@ describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
         { ...settings, env: { VITEST: 'true', OT_TEST_REAL_SYSTEMD_CREDS: '1' } },
       )?.mechanism,
     ).toBe('systemd-creds');
+    // Each platform has its own flag: the one of Linux does not open the DPAPI, and the other way round.
+    const windows = { ...settings, platform: 'win32' } as const;
+    expect(composeCredentialSource({}, { ...windows, env: { VITEST: 'true' } })).toBeUndefined();
+    expect(
+      composeCredentialSource(
+        {},
+        { ...windows, env: { VITEST: 'true', OT_TEST_REAL_SYSTEMD_CREDS: '1' } },
+      ),
+    ).toBeUndefined();
+    expect(
+      composeCredentialSource({}, { ...windows, env: { VITEST: 'true', OT_TEST_REAL_DPAPI: '1' } })
+        ?.mechanism,
+    ).toBe('dpapi');
   });
 });
 

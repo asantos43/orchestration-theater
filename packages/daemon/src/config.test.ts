@@ -32,6 +32,7 @@ import {
   SLASH_ACCESS_MODES,
   SLASH_COMMAND_MODES,
   SLASH_CONFIRM_MODES,
+  VAULT_BLOB_ACL_MODES,
   VAULT_SEAL_KEY_MODES,
   VAULT_UNLOCK_MODES,
   VERIFY_MODES,
@@ -2851,6 +2852,20 @@ describe('vault.seal_key (Phase 10b, P3a) [proposta]', () => {
   });
 });
 
+describe('vault.blob_acl (Phase 10b, P3b) [proposta]', () => {
+  it('is user_only by default and reads each mode', () => {
+    expect(parseConfig('').vault.blob_acl).toBe('user_only');
+    expect([...VAULT_BLOB_ACL_MODES]).toEqual(['user_only', 'inherit']);
+    for (const mode of VAULT_BLOB_ACL_MODES) {
+      expect(parseConfig(`vault:\n  blob_acl: ${mode}\n`).vault.blob_acl).toBe(mode);
+    }
+  });
+
+  it('rejects a mode that does not exist', () => {
+    expect(() => parseConfig('vault:\n  blob_acl: everyone\n')).toThrow(InvalidInput);
+  });
+});
+
 describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
   it('is service_credential by default, with or without the vault section', () => {
     expect(parseConfig('').vault.unlock).toBe('service_credential');
@@ -2864,6 +2879,7 @@ describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
     expect(config.vault).toEqual({
       unlock: 'service_credential',
       seal_key: 'auto',
+      blob_acl: 'user_only',
       path: 'secrets.enc',
     });
   });

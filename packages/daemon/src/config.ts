@@ -372,6 +372,15 @@ export type VaultUnlockMode = (typeof VAULT_UNLOCK_MODES)[number];
  */
 export const VAULT_SEAL_KEY_MODES = ['auto', 'user', 'host'] as const;
 export type VaultSealKeyMode = (typeof VAULT_SEAL_KEY_MODES)[number];
+
+/**
+ * `vault.blob_acl` (Phase 10b, P3b; [proposta]): who may read the file of the sealed password on
+ * Windows (the DPAPI blob). `user_only` (default) takes the inherited rights away with `icacls` and
+ * leaves the user alone; `inherit` keeps the rights of the data folder (the way out if `icacls`
+ * fails). The DPAPI ties the content to the user either way. Only the Windows adapter reads it.
+ */
+export const VAULT_BLOB_ACL_MODES = ['user_only', 'inherit'] as const;
+export type VaultBlobAclMode = (typeof VAULT_BLOB_ACL_MODES)[number];
 export const CLOCK_ADAPTER_IDS = ['system'] as const;
 export const PROMPT_ADAPTER_IDS = ['files'] as const;
 /**
@@ -2304,13 +2313,15 @@ export const DaemonConfigSchema = z
     /**
      * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
      * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
-     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a) is the daemon's too: see
-     * {@link VAULT_SEAL_KEY_MODES}. The composition takes both out before the adapter reads the rest.
+     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a) and `blob_acl` (P3b) are the daemon's too: see
+     * {@link VAULT_SEAL_KEY_MODES} and {@link VAULT_BLOB_ACL_MODES}. The composition takes them out
+     * before the adapter reads the rest.
      */
     vault: z
       .looseObject({
         unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential'),
         seal_key: z.enum(VAULT_SEAL_KEY_MODES).default('auto'),
+        blob_acl: z.enum(VAULT_BLOB_ACL_MODES).default('user_only'),
       })
       .prefault({}),
     /**

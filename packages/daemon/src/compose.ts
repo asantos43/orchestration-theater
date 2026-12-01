@@ -1186,6 +1186,15 @@ export function serviceCredentialUnitOf(
   return { name: SYSTEMD_CREDENTIAL_NAME, path: systemdCredentialBlobPath(dataDir) };
 }
 
+/**
+ * The environment variable that lets a real test of each platform reach the real adapter under the
+ * test runner ([proposta]): `OT_TEST_REAL_SYSTEMD_CREDS` (P3a) and `OT_TEST_REAL_DPAPI` (P3b).
+ */
+const REAL_CREDENTIAL_FLAGS: Partial<Record<NodeJS.Platform, string>> = {
+  linux: 'OT_TEST_REAL_SYSTEMD_CREDS',
+  win32: 'OT_TEST_REAL_DPAPI',
+};
+
 /** What {@link composeCredentialSource} needs to build the adapter of the system. */
 export interface CredentialSourceSettings {
   readonly config: DaemonConfig;
@@ -1207,8 +1216,9 @@ export interface CredentialSourceSettings {
  * to the prompt with no notice that a credential is missing.
  *
  * Under the test runner (`VITEST` is set) the real adapter is refused, like the real keyring (see
- * {@link assertRealKeyringAllowed}): a test of the daemon must not run `systemd-creds` of whoever
- * runs the suite. Only a run with `OT_TEST_REAL_SYSTEMD_CREDS=1` reaches it.
+ * {@link assertRealKeyringAllowed}): a test of the daemon must not run `systemd-creds` or the DPAPI
+ * of whoever runs the suite. Only a run with the flag of the platform
+ * ({@link REAL_CREDENTIAL_FLAGS}) set to `1` reaches it.
  */
 export function composeCredentialSource(
   overrides: ComposeOverrides = {},
@@ -1217,13 +1227,16 @@ export function composeCredentialSource(
   if (overrides.credentialSource !== undefined) return overrides.credentialSource;
   if (settings === undefined) return undefined;
   const env = settings.env ?? process.env;
-  if (env.VITEST !== undefined && env.VITEST !== '' && env.OT_TEST_REAL_SYSTEMD_CREDS !== '1') {
+  const platform = settings.platform ?? process.platform;
+  const flag = REAL_CREDENTIAL_FLAGS[platform];
+  if (env.VITEST !== undefined && env.VITEST !== '' && (flag === undefined || env[flag] !== '1')) {
     return undefined;
   }
-  return createServiceCredentialSource(settings.platform ?? process.platform, {
+  return createServiceCredentialSource(platform, {
     dataDir: settings.dataDir,
     run: settings.run,
     linuxKey: sealKeyOf(settings.config),
+    windowsBlobAcl: settings.config.vault.blob_acl,
   });
 }
 
@@ -1240,7 +1253,7 @@ export interface ComposedVault {
 const KEYRING_VAULT_KEYS = ['service', 'linuxStore'] as const;
 const FILE_VAULT_KEYS = ['path', 'scrypt'] as const;
 /** The keys of the `vault` section that are the daemon's (P3), taken out before an adapter reads the rest. */
-const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key'];
+const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key', 'blob_acl'];
 
 function pickKeys(raw: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
@@ -1298,8 +1311,8 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  // `unlock` and `seal_key` are the daemon's keys (`vault.*`), not the adapter's: the adapters
-  // refuse unknown keys.
+  // `unlock`, `seal_key` and `blob_acl` are the daemon's keys (`vault.*`), not the adapter's: the
+  // adapters refuse unknown keys.
   const raw = Object.fromEntries(
     Object.entries(config.vault).filter(([key]) => !DAEMON_VAULT_KEYS.includes(key)),
   );
