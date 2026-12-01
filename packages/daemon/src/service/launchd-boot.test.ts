@@ -106,7 +106,7 @@ function make(
 }
 
 const daemonFile = (): string => launchDaemonPath(ID, daemons);
-const stagedFile = (): string => posix.join(root, 'data', 'service', `${ID}.plist`);
+const stagedFile = (): string => posix.join(join(root, 'data'), 'service', `${ID}.plist`);
 const exists = (file: string): Promise<boolean> =>
   stat(file).then(
     () => true,
