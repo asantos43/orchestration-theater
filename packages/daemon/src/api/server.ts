@@ -164,6 +164,8 @@ export class ApiServer {
    */
   #epoch = 0;
   readonly #requestEpochs = new WeakMap<Request, number>();
+  /** The signal of the web session a request was let in with (only a request with the cookie has one). */
+  readonly #requestSessions = new WeakMap<Request, AbortSignal>();
   #rotating: Promise<void> = Promise.resolve();
   #metrics: (() => Promise<string>) | undefined;
   #scheduleFire: ScheduleFireHandler | undefined;
@@ -517,9 +519,11 @@ export class ApiServer {
       web.recordRejected('bad_origin');
       return this.#reject('origin', 403, 'forbidden', 'The Origin is not allowed', request);
     }
-    if (!web.sessions.valid(cookie)) {
+    const session = web.sessions.signalOf(cookie);
+    if (session === undefined) {
       return this.#reject('token', 401, 'unauthorized', 'A valid session is required', request);
     }
+    this.#requestSessions.set(request, session);
     this.#requestEpochs.set(request, this.#epoch);
     return undefined;
   }
@@ -680,6 +684,15 @@ export class ApiServer {
         headers: { 'cache-control': 'no-store', 'www-authenticate': 'Bearer realm="otheater"' },
       });
     }
+    // The same for the web session of a request with the cookie: one that ended while the body was
+    // read (a logout, the expiry, a replacement) does not carry the request through either.
+    const sessionSignal = this.#requestSessions.get(request);
+    if (sessionSignal?.aborted === true) {
+      this.#record('token', request.method);
+      throw new ApiFailure('unauthorized', 'The web session ended', {
+        headers: { 'cache-control': 'no-store' },
+      });
+    }
     const signal = AbortSignal.any([request.signal, this.#stopController.signal]);
     // The route that upgrades the connection takes this to open the socket (P7).
     const upgrade =
@@ -701,6 +714,7 @@ export class ApiServer {
       request,
       signal,
       ...(tokenEpoch === undefined ? {} : { tokenEpoch }),
+      ...(sessionSignal === undefined ? {} : { sessionSignal }),
       ...upgrade,
     });
     return this.#answer(entry, result);

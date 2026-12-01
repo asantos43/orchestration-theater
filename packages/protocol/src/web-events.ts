@@ -8,23 +8,23 @@ import { z } from 'zod';
  * by the daemon only as a hash.
  */
 
-/** `web.session.created`: a code was traded for a cookie. `active` counts the sessions after it. */
-export const WebSessionCreatedPayloadSchema = z.strictObject({
+/** `web.session.opened`: a code was traded for a cookie. `active` counts the sessions after it. */
+export const WebSessionOpenedPayloadSchema = z.strictObject({
   ttlMs: z.int().min(1),
   active: z.int().min(1),
 });
 
 /**
- * Why a web session ended: `logout` (`DELETE /v1/web/session`), `expired` (its time ran out, found
- * when the cookie came back), `rotated` (`ot api rotate-token` closes the web sessions that the old
+ * Why a web session ended: `logout` (`DELETE /v1/web/session`), `expired` (its time ran out: the
+ * daemon sweeps at the time, and the connections opened with the cookie close with it), `rotated` (`ot api rotate-token` closes the web sessions that the old
  * token opened), `replaced` (the oldest session left room for a new one, `web.session.max`). A
  * daemon that stops ends no session by event: they live in memory and die with it.
  */
 export const WEB_SESSION_END_REASONS = ['logout', 'expired', 'rotated', 'replaced'] as const;
 export type WebSessionEndReason = (typeof WEB_SESSION_END_REASONS)[number];
 
-/** `web.session.ended`: `count` sessions ended for `reason`. */
-export const WebSessionEndedPayloadSchema = z.strictObject({
+/** `web.session.closed`: `count` sessions ended for `reason`. */
+export const WebSessionClosedPayloadSchema = z.strictObject({
   reason: z.enum(WEB_SESSION_END_REASONS),
   count: z.int().min(1),
 });

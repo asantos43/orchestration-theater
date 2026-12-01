@@ -58,7 +58,7 @@ export class WebGateway {
       now: options.now,
       ...(options.random === undefined ? {} : { random: options.random }),
       onEnded: (reason, count) => {
-        options.situations?.record('web.session.ended', { reason, count });
+        options.situations?.record('web.session.closed', { reason, count });
         options.logger.info({ reason, count }, 'web sessions ended');
       },
     });
@@ -162,7 +162,7 @@ export class WebGateway {
             details: { reason: result.reason },
           });
         }
-        situations?.record('web.session.created', { ttlMs: result.ttlMs, active: result.active });
+        situations?.record('web.session.opened', { ttlMs: result.ttlMs, active: result.active });
         this.#options.logger.info({ active: result.active }, 'a web session was opened');
         return new Response(JSON.stringify({ created: true, expiresInMs: result.ttlMs }), {
           status: 200,

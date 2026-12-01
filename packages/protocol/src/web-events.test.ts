@@ -3,33 +3,35 @@ import { describe, expect, it } from 'vitest';
 import { validateEventPayload } from './events.js';
 import { WEB_SESSION_END_REASONS, WEB_SESSION_REJECT_REASONS } from './web-events.js';
 
-describe('web.session.created', () => {
+describe('web.session.opened', () => {
   it('takes the life of the cookie and the sessions that are open', () => {
     const payload = { ttlMs: 28_800_000, active: 1 };
-    expect(validateEventPayload('web.session.created', 1, payload)).toEqual(payload);
+    expect(validateEventPayload('web.session.opened', 1, payload)).toEqual(payload);
   });
 
   it('refuses a payload that carries a cookie, a code or an extra field', () => {
     expect(() =>
-      validateEventPayload('web.session.created', 1, { ttlMs: 1, active: 1, cookie: 'x' }),
+      validateEventPayload('web.session.opened', 1, { ttlMs: 1, active: 1, cookie: 'x' }),
     ).toThrow();
-    expect(() => validateEventPayload('web.session.created', 1, { ttlMs: 0, active: 1 })).toThrow();
-    expect(() => validateEventPayload('web.session.created', 1, { ttlMs: 1, active: 0 })).toThrow();
+    expect(() => validateEventPayload('web.session.opened', 1, { ttlMs: 0, active: 1 })).toThrow();
+    expect(() => validateEventPayload('web.session.opened', 1, { ttlMs: 1, active: 0 })).toThrow();
   });
 });
 
-describe('web.session.ended', () => {
+describe('web.session.closed', () => {
   it('accepts every reason', () => {
     for (const reason of WEB_SESSION_END_REASONS) {
       const payload = { reason, count: 2 };
-      expect(validateEventPayload('web.session.ended', 1, payload)).toEqual(payload);
+      expect(validateEventPayload('web.session.closed', 1, payload)).toEqual(payload);
     }
   });
 
   it('refuses an unknown reason and a count of zero', () => {
-    expect(() => validateEventPayload('web.session.ended', 1, { reason: 'x', count: 1 })).toThrow();
     expect(() =>
-      validateEventPayload('web.session.ended', 1, { reason: 'logout', count: 0 }),
+      validateEventPayload('web.session.closed', 1, { reason: 'x', count: 1 }),
+    ).toThrow();
+    expect(() =>
+      validateEventPayload('web.session.closed', 1, { reason: 'logout', count: 0 }),
     ).toThrow();
   });
 });

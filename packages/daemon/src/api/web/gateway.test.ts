@@ -2,12 +2,17 @@
 import { request } from 'node:http';
 import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { FakeClock, InMemoryStore } from '@otheater/core/testing';
 import type { DaemonId } from '@otheater/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseConfig } from '../../config.js';
+import { createEventHub } from '../../events/event-hub.js';
 import { createSilentLogger } from '../../logger.js';
 import { makeTempDataDir, RecordingSituations } from '../../test-helpers.js';
 import { generateApiToken } from '../files.js';
+import { registerEventRoutes } from '../routes/events.js';
 import { ApiServer } from '../server.js';
+import { SseReader } from '../sse-reader-fixture.js';
 import { WebGateway } from './index.js';
 import { resolveWebDist } from './dist.js';
 
@@ -91,14 +96,17 @@ describe('the web interface of the daemon (P4)', () => {
   });
 
   /** `null` is a gateway with no build folder (an explicit `undefined` would take the default). */
-  function gateway(distDir: string | null = dist): WebGateway {
+  function gateway(
+    distDir: string | null = dist,
+    own: { sessionTtlMs?: number; maxSessions?: number; now?: () => number } = {},
+  ): WebGateway {
     return new WebGateway({
-      sessionTtlMs: SESSION_TTL,
+      sessionTtlMs: own.sessionTtlMs ?? SESSION_TTL,
       codeTtlMs: CODE_TTL,
-      maxSessions: 8,
+      maxSessions: own.maxSessions ?? 8,
       distDir: distDir ?? undefined,
       rejectionWindowMs: 10_000,
-      now: () => clock,
+      now: own.now ?? (() => clock),
       logger: createSilentLogger(),
       situations,
     });
@@ -297,7 +305,7 @@ describe('the web interface of the daemon (P4)', () => {
       const status = await call(`${api.url}/v1/status`, { headers: { cookie, origin: api.url } });
       expect(status.status).toBe(200);
       expect((await call(`${api.url}/v1/status`, { headers: { cookie } })).status).toBe(200);
-      expect(situations.of('web.session.created')).toEqual([{ ttlMs: SESSION_TTL, active: 1 }]);
+      expect(situations.of('web.session.opened')).toEqual([{ ttlMs: SESSION_TTL, active: 1 }]);
       // Neither the code nor the cookie is in any event.
       const all = JSON.stringify(situations.recorded);
       expect(all).not.toContain(code);
@@ -324,7 +332,7 @@ describe('the web interface of the daemon (P4)', () => {
       expect(situations.of('web.session.rejected')).toEqual([
         { reason: 'code_expired', suppressed: 0 },
       ]);
-      expect(situations.of('web.session.created')).toEqual([]);
+      expect(situations.of('web.session.opened')).toEqual([]);
     });
 
     it('refuses a code that is used twice, and a code the daemon never issued', async () => {
@@ -436,7 +444,7 @@ describe('the web interface of the daemon (P4)', () => {
       expect(String([ended.headers['set-cookie']].flat()[0])).toContain('Max-Age=0');
       const after = await call(`${api.url}/v1/status`, { headers: { cookie, origin: api.url } });
       expect(after.status).toBe(401);
-      expect(situations.of('web.session.ended')).toEqual([{ reason: 'logout', count: 1 }]);
+      expect(situations.of('web.session.closed')).toEqual([{ reason: 'logout', count: 1 }]);
     });
 
     it('ends only its own session on `DELETE` with the cookie, and every one with the token alone', async () => {
@@ -463,7 +471,7 @@ describe('the web interface of the daemon (P4)', () => {
       expect((await call(`${api.url}/v1/status`, { headers: { cookie } })).status).toBe(200);
       clock += 1;
       expect((await call(`${api.url}/v1/status`, { headers: { cookie } })).status).toBe(401);
-      expect(situations.of('web.session.ended')).toEqual([{ reason: 'expired', count: 1 }]);
+      expect(situations.of('web.session.closed')).toEqual([{ reason: 'expired', count: 1 }]);
     });
 
     it('is cut by a new token: the old cookies stop working', async () => {
@@ -475,7 +483,7 @@ describe('the web interface of the daemon (P4)', () => {
       });
       expect(rotated.status).toBe(200);
       expect((await call(`${api.url}/v1/status`, { headers: { cookie } })).status).toBe(401);
-      expect(situations.of('web.session.ended')).toEqual([{ reason: 'rotated', count: 1 }]);
+      expect(situations.of('web.session.closed')).toEqual([{ reason: 'rotated', count: 1 }]);
     });
 
     it('leaves the token as it was: Bearer works with or without a session and with no `Origin`', async () => {
@@ -491,6 +499,118 @@ describe('the web interface of the daemon (P4)', () => {
         headers: { ...bearer(), cookie: 'ot_session=whatever' },
       });
       expect(both.status).toBe(200);
+    });
+  });
+
+  describe('an event stream opened with the cookie hangs from its session', () => {
+    /** The daemon with the real `streamEvents` over an in-memory log. */
+    async function startWithEvents(web: WebGateway): Promise<ApiServer> {
+      const api = await start(web);
+      const memory = new InMemoryStore({ clock: new FakeClock() });
+      const config = parseConfig('backup:\n  when: manual\n').api.sse;
+      const hub = createEventHub(memory, {
+        bufferEvents: config.buffer_events,
+        logger: createSilentLogger(),
+      });
+      registerEventRoutes({
+        handlers: api.handlers,
+        onTokenRotated: (listener) => api.onTokenRotated(listener),
+        daemonId: DAEMON_ID,
+        hub,
+        lastId: () => hub.store.events.lastId(),
+        clock: new FakeClock(),
+        config,
+        logger: createSilentLogger(),
+      });
+      return api;
+    }
+
+    const readers: SseReader[] = [];
+    afterEach(async () => {
+      for (const reader of readers.splice(0)) await reader.close();
+    });
+
+    /** `GET /v1/events` with `headers`; the first frame (`retry`) has been read, so the stream is open. */
+    async function stream(api: ApiServer, headers: Record<string, string>): Promise<SseReader> {
+      const answer = await fetch(`${api.url}/v1/events`, { headers });
+      expect(answer.status).toBe(200);
+      const reader = new SseReader(answer.body ?? new ReadableStream());
+      readers.push(reader);
+      expect((await reader.next())?.retry).toBeGreaterThan(0);
+      return reader;
+    }
+
+    /** A stream that nothing closes says nothing: no frame comes (no event, and the heartbeat is the fake clock's). */
+    async function staysOpen(reader: SseReader): Promise<boolean> {
+      try {
+        await reader.next(150);
+        return false;
+      } catch (error) {
+        return error instanceof Error && error.message.startsWith('no frame');
+      }
+    }
+
+    it('closes at the `DELETE` of its session, and leaves the others alone', async () => {
+      const api = await startWithEvents(gateway());
+      const mine = await signedIn(api);
+      const other = await signedIn(api);
+      const viaMine = await stream(api, { cookie: mine });
+      const viaOther = await stream(api, { cookie: other });
+      const viaToken = await stream(api, bearer());
+
+      const ended = await call(`${api.url}/v1/web/session`, {
+        method: 'DELETE',
+        headers: { cookie: mine, origin: api.url },
+      });
+      expect(ended.status).toBe(200);
+
+      expect(await viaMine.endsWithin()).toBe(true);
+      expect(await staysOpen(viaOther)).toBe(true);
+      expect(await staysOpen(viaToken)).toBe(true);
+      // And the cookie opens no new stream.
+      const again = await fetch(`${api.url}/v1/events`, { headers: { cookie: mine } });
+      expect(again.status).toBe(401);
+      await again.body?.cancel();
+    });
+
+    it('closes when a new session replaces it (`web.session.max`)', async () => {
+      const api = await startWithEvents(gateway(dist, { maxSessions: 1 }));
+      const first = await signedIn(api);
+      const viaFirst = await stream(api, { cookie: first });
+      const viaToken = await stream(api, bearer());
+
+      const second = await signedIn(api);
+      expect(second).not.toBe(first);
+
+      expect(await viaFirst.endsWithin()).toBe(true);
+      expect(await staysOpen(viaToken)).toBe(true);
+      // The new session streams.
+      const viaSecond = await stream(api, { cookie: second });
+      expect(await staysOpen(viaSecond)).toBe(true);
+      expect(situations.of('web.session.closed')).toEqual([{ reason: 'replaced', count: 1 }]);
+    });
+
+    it('closes when the session expires (`web.session.ttl`), with nobody asking for it', async () => {
+      // The expiry is the real time here (the timer of the sessions is a real one).
+      const api = await startWithEvents(gateway(dist, { sessionTtlMs: 300, now: Date.now }));
+      const cookie = await signedIn(api);
+      const viaCookie = await stream(api, { cookie });
+      const viaToken = await stream(api, bearer());
+
+      expect(await viaCookie.endsWithin(5000)).toBe(true);
+      expect(situations.of('web.session.closed')).toEqual([{ reason: 'expired', count: 1 }]);
+      expect(await staysOpen(viaToken)).toBe(true);
+    });
+
+    it('closes when the token is rotated, as before', async () => {
+      const api = await startWithEvents(gateway());
+      const viaCookie = await stream(api, { cookie: await signedIn(api) });
+      const rotated = await call(`${api.url}/v1/api-token/rotate`, {
+        method: 'POST',
+        headers: bearer(),
+      });
+      expect(rotated.status).toBe(200);
+      expect(await viaCookie.endsWithin()).toBe(true);
     });
   });
 });

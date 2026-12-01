@@ -337,8 +337,8 @@ import {
   ScheduleKeepAwakeStartedPayloadSchema,
 } from './keep-awake-events.js';
 import {
-  WebSessionCreatedPayloadSchema,
-  WebSessionEndedPayloadSchema,
+  WebSessionOpenedPayloadSchema,
+  WebSessionClosedPayloadSchema,
   WebSessionRejectedPayloadSchema,
 } from './web-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
@@ -1585,14 +1585,14 @@ export const DAEMON_EVENT_DEFINITIONS = [
   }),
   // The sign-in of the web interface: code, cookie, refusals (plan of Phase 12, P4).
   defineEventType({
-    type: 'web.session.created',
+    type: 'web.session.opened',
     schemaVersion: 1,
-    payload: WebSessionCreatedPayloadSchema,
+    payload: WebSessionOpenedPayloadSchema,
   }),
   defineEventType({
-    type: 'web.session.ended',
+    type: 'web.session.closed',
     schemaVersion: 1,
-    payload: WebSessionEndedPayloadSchema,
+    payload: WebSessionClosedPayloadSchema,
   }),
   defineEventType({
     type: 'web.session.rejected',
@@ -2021,8 +2021,8 @@ export type EditionPreinstallFailedPayload = DaemonEventPayloads['edition.preins
 export type ScheduleKeepAwakeStartedPayload = DaemonEventPayloads['schedule.keep_awake_started'];
 export type ScheduleKeepAwakeReleasedPayload = DaemonEventPayloads['schedule.keep_awake_released'];
 export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_awake_failed'];
-export type WebSessionCreatedPayload = DaemonEventPayloads['web.session.created'];
-export type WebSessionEndedPayload = DaemonEventPayloads['web.session.ended'];
+export type WebSessionOpenedPayload = DaemonEventPayloads['web.session.opened'];
+export type WebSessionClosedPayload = DaemonEventPayloads['web.session.closed'];
 export type WebSessionRejectedPayload = DaemonEventPayloads['web.session.rejected'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];

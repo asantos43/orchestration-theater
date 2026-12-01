@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSessions } from './sessions.js';
 
 function make(overrides: { ttlMs?: number; codeTtlMs?: number; max?: number } = {}) {
@@ -116,5 +116,127 @@ describe('WebSessions: the session', () => {
     const { sessions } = make();
     expect(sessions.valid('nothing')).toBe(false);
     expect(sessions.end('nothing')).toBe(false);
+  });
+});
+
+describe('WebSessions: the signal of the session', () => {
+  const signalOf = (sessions: WebSessions, cookie: string): AbortSignal => {
+    const signal = sessions.signalOf(cookie);
+    if (signal === undefined) throw new Error('the session must be open');
+    return signal;
+  };
+  const open = (sessions: WebSessions): string => {
+    const result = sessions.redeem(sessions.issueCode());
+    if (!result.ok) throw new Error('the code must be good');
+    return result.cookie;
+  };
+
+  it('is open while the session lives and is the same signal at every look', () => {
+    const { sessions } = make();
+    const cookie = open(sessions);
+    const signal = signalOf(sessions, cookie);
+    expect(signal.aborted).toBe(false);
+    expect(signalOf(sessions, cookie)).toBe(signal);
+    expect(sessions.signalOf('nothing')).toBeUndefined();
+  });
+
+  it('aborts with `logout` when the session ends, and leaves the others alone', () => {
+    const { sessions } = make();
+    const mine = open(sessions);
+    const other = open(sessions);
+    const signal = signalOf(sessions, mine);
+    sessions.end(mine);
+    expect(signal.aborted).toBe(true);
+    expect(signal.reason).toBe('logout');
+    expect(signalOf(sessions, other).aborted).toBe(false);
+    expect(sessions.signalOf(mine)).toBeUndefined();
+  });
+
+  it('aborts with `expired` when the ttl passes', () => {
+    const { sessions, advance } = make({ ttlMs: 1000 });
+    const cookie = open(sessions);
+    const signal = signalOf(sessions, cookie);
+    advance(1000);
+    expect(sessions.signalOf(cookie)).toBeUndefined();
+    expect(signal.aborted).toBe(true);
+    expect(signal.reason).toBe('expired');
+  });
+
+  it('aborts with `replaced` for the oldest session when `max` is passed', () => {
+    const { sessions } = make({ max: 1 });
+    const first = open(sessions);
+    const signal = signalOf(sessions, first);
+    const second = open(sessions);
+    expect(signal.aborted).toBe(true);
+    expect(signal.reason).toBe('replaced');
+    expect(signalOf(sessions, second).aborted).toBe(false);
+  });
+
+  it('aborts every one with the reason of `endAll`', () => {
+    const { sessions } = make();
+    const signals = [open(sessions), open(sessions)].map((cookie) => signalOf(sessions, cookie));
+    sessions.endAll('rotated');
+    expect(signals.map((signal) => signal.reason as unknown)).toEqual(['rotated', 'rotated']);
+  });
+});
+
+describe('WebSessions: the timer of the expiry', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function timed(ttlMs: number, max = 8) {
+    vi.useFakeTimers();
+    const ended: { reason: string; count: number }[] = [];
+    const sessions = new WebSessions({
+      ttlMs,
+      codeTtlMs: 10_000,
+      max,
+      now: () => Date.now(),
+      onEnded: (reason, count) => ended.push({ reason, count }),
+    });
+    const cookie = (): string => {
+      const result = sessions.redeem(sessions.issueCode());
+      if (!result.ok) throw new Error('the code must be good');
+      return result.cookie;
+    };
+    return { sessions, ended, cookie };
+  }
+
+  it('ends the session at the time, with nobody looking, and says so', () => {
+    const { sessions, ended, cookie } = timed(1000);
+    const signal = sessions.signalOf(cookie());
+    if (signal === undefined) throw new Error('the session must be open');
+    vi.advanceTimersByTime(999);
+    expect(signal.aborted).toBe(false);
+    vi.advanceTimersByTime(2);
+    expect(signal.aborted).toBe(true);
+    expect(signal.reason).toBe('expired');
+    expect(ended).toEqual([{ reason: 'expired', count: 1 }]);
+  });
+
+  it('arms the next session after the first one, and stops when none is left', () => {
+    const { sessions, ended, cookie } = timed(1000);
+    cookie();
+    vi.advanceTimersByTime(600);
+    const later = sessions.signalOf(cookie());
+    vi.advanceTimersByTime(500);
+    expect(ended).toEqual([{ reason: 'expired', count: 1 }]);
+    expect(later?.aborted).toBe(false);
+    vi.advanceTimersByTime(600);
+    expect(later?.aborted).toBe(true);
+    expect(ended).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves no timer behind after a logout or a replacement', () => {
+    const { sessions, cookie } = timed(60_000, 1);
+    const first = cookie();
+    expect(vi.getTimerCount()).toBe(1);
+    const second = cookie();
+    expect(vi.getTimerCount()).toBe(1);
+    expect(sessions.signalOf(first)).toBeUndefined();
+    sessions.end(second);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -43,6 +43,7 @@ function setup(yaml = '') {
   const call = async (
     query: Record<string, unknown> = {},
     headers: Record<string, string> = {},
+    sessionSignal?: AbortSignal,
   ): Promise<Response> => {
     const controller = new AbortController();
     controllers.push(controller);
@@ -55,6 +56,7 @@ function setup(yaml = '') {
       body: undefined,
       request: new Request('http://127.0.0.1/v1/events'),
       signal: controller.signal,
+      ...(sessionSignal === undefined ? {} : { sessionSignal }),
     });
     if (!(result instanceof Response)) throw new Error('not a Response');
     return result;
@@ -155,6 +157,26 @@ describe('streamEvents handler', () => {
     expect(await a.endsWithin()).toBe(true);
     expect(await b.endsWithin()).toBe(true);
     expect(streams.openCount()).toBe(0);
+  });
+
+  it('ends the stream when the web session it hangs from ends, and only that one', async () => {
+    const { call, readerOf, streams } = setup();
+    const session = new AbortController();
+    const hung = readerOf(await call({}, {}, session.signal));
+    const free = readerOf(await call());
+    await hung.next();
+    await free.next();
+    session.abort('logout');
+    expect(await hung.endsWithin()).toBe(true);
+    expect(streams.openCount()).toBe(1);
+    await expect(free.next(100)).rejects.toThrow('no frame');
+  });
+
+  it('does not even start for a session that already ended: the stream closes at once', async () => {
+    const { call, readerOf } = setup();
+    const session = new AbortController();
+    session.abort('expired');
+    expect(await readerOf(await call({}, {}, session.signal)).endsWithin()).toBe(true);
   });
 
   it('ends the stream when the hub closes', async () => {

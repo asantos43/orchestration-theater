@@ -125,4 +125,43 @@ describe('the tickets of the chat socket (P7)', () => {
       expect(tickets.redeem(fresh, 's1')).toBe(true);
     });
   });
+
+  describe('the web session (Phase 12, P4)', () => {
+    const asked = () => {
+      const { tickets } = make();
+      const session = new AbortController();
+      return { tickets, session };
+    };
+
+    it('is good while the session that asked for it is open, and hands the signal back', () => {
+      const { tickets, session } = asked();
+      const { ticket } = tickets.issue('s1', undefined, session.signal);
+      expect(tickets.take(ticket, 's1')).toEqual({ session: session.signal });
+    });
+
+    it('is no good once that session ended, and is gone', () => {
+      const { tickets, session } = asked();
+      const { ticket } = tickets.issue('s1', undefined, session.signal);
+      session.abort('logout');
+      expect(tickets.take(ticket, 's1')).toBeUndefined();
+      expect(tickets.size).toBe(0);
+      const another = tickets.issue('s1', undefined, new AbortController().signal).ticket;
+      expect(tickets.redeem(another, 's1')).toBe(true);
+    });
+
+    it('is not issued for a session that ended while the call ran', () => {
+      const { tickets, session } = asked();
+      session.abort('expired');
+      expect(() => tickets.issue('s1', undefined, session.signal)).toThrow(
+        expect.objectContaining({ code: 'unauthorized' }) as Error,
+      );
+      expect(tickets.size).toBe(0);
+    });
+
+    it('a ticket of the token hangs from no session', () => {
+      const { tickets } = asked();
+      const { ticket } = tickets.issue('s1');
+      expect(tickets.take(ticket, 's1')).toEqual({});
+    });
+  });
 });
