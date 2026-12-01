@@ -4,6 +4,14 @@ name: Dist install.sh
 # executable (P1), serves a release signed by a key made in the job from a loopback server, runs the
 # script, checks the files and the real logon service, runs it again with a bad signature and checks
 # that it is refused, then uninstalls. It publishes nothing: no release, no tag, no upload.
+#
+# Phase 10b, P5 [proposta]: a second real test (install-sh-real.test.ts) installs with
+# OT_INSTALL_SERVICE=boot, the service with no login: a test data folder (OT_DATA_DIR), a test password
+# in a file (OT_INSTALL_VAULT_PASSWORD_FILE) and the elevation of `service.elevate` (`sudo`, which is
+# passwordless on the hosted Linux and macOS runners; where it is not, the install says so and ends
+# with 4, and the test checks the rest). The service id is the one of the product (`ot service
+# install` has no override of it): the runner is disposable and the test refuses to run on a machine
+# that already has an install.
 on:
   push:
     branches: [main]
@@ -14,6 +22,7 @@ on:
       - 'packages/daemon/src/updates/install-sh*.ts'
       - 'packages/daemon/src/updates/release-fixture.ts'
       - 'packages/daemon/src/commands/service.ts'
+      - 'packages/daemon/src/commands/vault.ts'
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/sea/**'
   pull_request:
@@ -44,7 +53,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/service\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/(service|vault)\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/)'; then
             touched=true
           else
             touched=false

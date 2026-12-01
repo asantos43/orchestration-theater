@@ -17,7 +17,7 @@ O que ele faz (tudo por usuário, sem `sudo`, sem escrever fora do HOME):
 3. instala o executável em `~/.local/share/otheater/bin/otheater` [proposta: a subpasta `bin/` separa o executável dos dados do daemon, que no Linux ficam na mesma pasta] e cria o link `~/.local/bin/ot`;
 4. grava o cofre escolhido com `ot vault use <modo>` (a menos que seja `keep`) (N322);
 5. baixa os adaptadores ACP com `ot adapters install` (a menos que `OT_INSTALL_PREFETCH=off`); uma falha só avisa (N321, N322);
-6. registra o serviço de logon com `ot service install` (a menos que `OT_INSTALL_SERVICE=off`);
+6. registra o serviço de logon com `ot service install` (a menos que `OT_INSTALL_SERVICE=off`); com `--service boot`, o serviço sem login (ver "O serviço sem login");
 7. diz o que falta: o `PATH`, os adaptadores ACP que não vieram e o `loginctl enable-linger` no Linux.
 
 ### As escolhas (N322)
@@ -37,7 +37,8 @@ Ele falha fechado: o que não confere é apagado, nada é instalado e o código 
 | Variável                     | Valores                  | Padrão                                | Efeito                                                                                          |
 | ---------------------------- | ------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `OT_INSTALL_CHANNEL`         | `stable`, `beta`         | `stable`                              | Canal. O manifesto assinado precisa ser desse canal.                                            |
-| `OT_INSTALL_SERVICE`         | `auto`, `off`            | `auto`                                | `auto` registra o serviço de logon; `off` só instala os arquivos. `--no-service` é o mesmo que `off`. |
+| `OT_INSTALL_SERVICE`         | `auto`, `logon`, `boot`, `off` | `auto`                          | `auto` registra o serviço de logon (mantém o `service.autostart` da configuração); `logon` também grava `service.autostart: logon`; `boot` [proposta] é o serviço sem login (abaixo); `off` só instala os arquivos. `--service <modo>` ganha da variável; `--no-service` é o mesmo que `off`. |
+| `OT_INSTALL_VAULT_PASSWORD_FILE` | arquivo               | nenhum                                | Só com `boot` [proposta]: a primeira linha é a senha mestra do cofre `encrypted-file`, que o instalador sela. Nunca vai em argumento. Sem ele, a senha vem da entrada (`OT_INSTALL_ASK=stdin`) ou de uma pergunta no terminal, sem eco. |
 | `OT_INSTALL_VAULT`           | `keep`, `keyring`, `encrypted-file`, `auto` | `keep`             | O cofre dos segredos (`adapters.vault`, por `ot vault use`); `keep` não muda nada. `--vault <modo>` ganha da variável. |
 | `OT_INSTALL_PREFETCH`        | `auto`, `off`            | `auto`                                | `auto` baixa os adaptadores ACP (`ot adapters install`, do registro npm); `off` não. `--no-prefetch` é o mesmo que `off`. |
 | `OT_INSTALL_ASK`             | `auto`, `off`, `stdin`   | `auto`                                | `auto` pergunta as escolhas quando há terminal; `off` não pergunta; `stdin` lê as respostas da entrada padrão (scripts e testes). |
@@ -54,9 +55,21 @@ Todas são chaves de configuração do instalador com modos e padrão documentad
 
 - `--uninstall`: para e remove o serviço (`ot uninstall`), apaga o executável e o link `ot` (só se for dele) e o que as atualizações deixaram ao lado dele em `bin/` (N303): `update-state.json` (e o `update-state.json.<pid>.tmp` de um escritor que morreu), `update-apply.log`, `previous/<exe>` e `staging/<exe>`, `staging/manifest.json` e `staging/manifest.json.sig`, um por um, pelo nome, nunca por curinga de pasta. Depois tira com `rmdir` as pastas que ficaram vazias (`previous/`, `staging/`, `bin/` e a pasta do app); uma pasta com um arquivo que não é do OTheater fica, com o arquivo, e o script avisa na saída. Os dados (store, configuração, arquivos do usuário) ficam.
 - `--uninstall --purge-data`: apaga também a pasta de dados. Pergunta antes (`[y/N]`); sem terminal, exige `--yes`. Só apaga uma pasta que tenha `config.yaml`, `store.sqlite` ou `daemon-id`, e nunca a raiz nem o HOME. O chaveiro do sistema não é tocado.
-- `--vault <modo>` (ou `--vault=<modo>`), `--no-service`, `--no-prefetch`: as escolhas da instalação sem perguntar (N322). Não valem com `--uninstall` (código 2).
+- `--vault <modo>` (ou `--vault=<modo>`), `--service <auto|logon|boot|off>`, `--no-service`, `--no-prefetch`: as escolhas da instalação sem perguntar (N322). Não valem com `--uninstall` (código 2).
 - `--yes`: na instalação, não pergunta e fica com os padrões.
 - `--help`.
+
+### O serviço sem login (Fase 10b, P5) [proposta]
+
+`sh install.sh --service boot --vault encrypted-file` (ou `OT_INSTALL_SERVICE=boot`) faz o daemon subir quando o computador liga, sem ninguém conectado. A ordem:
+
+1. `ot service install --autostart boot --config-only`: grava `service.autostart: boot` e para aí (sem elevar). Se falhar, o serviço não é registrado (código 4).
+2. `ot vault seal --password-stdin`: sela a senha mestra do cofre `encrypted-file` pelo sistema (D13; `systemd-creds` no Linux, o Keychain do sistema no macOS). A senha vem de `OT_INSTALL_VAULT_PASSWORD_FILE`, da entrada padrão (`OT_INSTALL_ASK=stdin`) ou de uma pergunta no terminal, sem eco, e vai por um pipe: nunca em argumento nem em log. Com o cofre `keyring` não há o que selar.
+3. `ot service install`: registra o serviço. É aqui que o administrador é pedido, pela porta de elevação do `ot` (`service.elevate`); o instalador não roda `sudo` por conta própria.
+
+A ordem difere da do briefing (configurar, instalar, selar) porque o daemon precisa estar parado para o selo e porque, no Linux com o escopo de sistema, a unidade só leva a credencial se ela já existe.
+
+Sem a senha (nenhuma das três fontes), o instalador **avisa e segue** com o código 0, e acrescenta ao "falta" no fim a linha do `ot vault seal`: o serviço sobe no boot, mas o cofre fica trancado até o selo. Se o serviço não foi registrado, o código é 4. As mensagens saem em português e em inglês, como as demais.
 
 ### Códigos de saída
 
@@ -66,7 +79,7 @@ Todas são chaves de configuração do instalador com modos e padrão documentad
 | 1      | Falhou: rede, sistema sem suporte, o executável não roda.                               |
 | 2      | Uso errado (argumento, variável ou HOME inválidos; `--purge-data` sem confirmação).     |
 | 3      | A release não conferiu (assinatura, nenhum verificador disponível, manifesto vencido, SHA-256, tamanho ou canal). Nada foi instalado. |
-| 4      | Instalado, mas o passo do serviço falhou (o executável e o link ficam).                 |
+| 4      | Instalado, mas o passo do serviço falhou (o executável e o link ficam). Vale também para o `boot` quando `ot service install` não conseguiu registrar o serviço (por exemplo, sem `sudo`). |
 
 ### Modelo de confiança
 
@@ -84,4 +97,4 @@ Todas são chaves de configuração do instalador com modos e padrão documentad
 ### Testes
 
 - `packages/daemon/src/updates/install-sh.test.ts`: roda o script de verdade com HOME temporário, um servidor de releases em loopback e arquivos assinados por uma chave feita no teste. O `ot` é um falso que só registra as chamadas, então nenhum serviço é tocado. Cobre instalar, recusar assinatura ruim (e SHA, tamanho, canal), desinstalar e `--purge-data`.
-- `packages/daemon/src/updates/install-sh-real.test.ts` e `.github/workflows/dist-install-sh.yml`: o mesmo com o executável único real e o serviço real, só na CI (`OT_TEST_REAL_SERVICE=1`, `CI=true`) em ubuntu e macOS.
+- `packages/daemon/src/updates/install-sh-real.test.ts` e `.github/workflows/dist-install-sh.yml`: o mesmo com o executável único real e o serviço real, só na CI (`OT_TEST_REAL_SERVICE=1`, `CI=true`) em ubuntu e macOS. Um segundo teste cobre o `--service boot`: pasta de dados de teste (`OT_DATA_DIR`), uma senha de teste num arquivo e o `sudo` sem senha do runner. O id do serviço é o do produto (`ot service install` não tem como trocá-lo), então esse teste exige um runner descartável e se recusa a rodar onde já há uma instalação. [N] Ainda não rodou na CI.

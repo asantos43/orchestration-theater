@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MPL-2.0
+// The deferred script of the service with no login (Phase 10b, P5; installer/wix/Product.wxs, action
+// OtServiceInstallBoot). JScript for the Windows Script Host, run by Windows Installer as the user.
+// CustomActionData is <ot.exe>|<data folder>|<password>. The password goes to the standard input of
+// `ot vault seal --password-stdin`, never in an argument. The result goes to HKCU (0: all went well).
+var data = Session.Property("CustomActionData");
+var i = data.indexOf("|");
+var j = data.indexOf("|", i + 1);
+var exe = data.substring(0, i);
+var dir = data.substring(i + 1, j);
+var pw = data.substring(j + 1);
+var sh = new ActiveXObject("WScript.Shell");
+var key = "HKCU\\Software\\OTheater\\Installer\\BootServiceExit";
+var last = "";
+function say(text) {
+  try {
+    var r = Session.Installer.CreateRecord(1);
+    r.StringData(0) = String.fromCharCode(91) + "1" + String.fromCharCode(93);
+    r.StringData(1) = "OTheater service with no login: " + text;
+    Session.Message(0x04000000, r);
+  } catch (e) {}
+}
+function run(args, input) {
+  var p = sh.Exec('"' + exe + '" --data-dir "' + dir + '" ' + args);
+  if (input !== null) { p.StdIn.Write(input + "\r\n"); }
+  p.StdIn.Close();
+  last = p.StdOut.ReadAll();
+  var err = p.StdErr.ReadAll();
+  while (p.Status === 0) {}
+  if (p.ExitCode !== 0 && err.length > 0) { say(err.substring(0, 300)); }
+  return p.ExitCode;
+}
+var code = 0;
+var c1 = run("service install --autostart boot --config-only", null);
+if (c1 !== 0) {
+  say("the key service.autostart: boot was not written (exit " + c1 + ")");
+  code = 4;
+} else {
+  run("vault status --json", null);
+  if (last.indexOf('"keyring"') === -1) {
+    if (pw === "") {
+      say("no vault password: the service is registered, but the vault stays locked until ot vault seal");
+      code = 5;
+    } else if (run("vault seal --password-stdin", pw) !== 0) {
+      say("the vault password was not sealed (ot vault seal)");
+      code = 6;
+    }
+  }
+  var c3 = run("service install --no-start", null);
+  if (c3 !== 0) {
+    say("the service was not registered (exit " + c3 + ")");
+    code = 4;
+  }
+}
+sh.RegWrite(key, code, "REG_DWORD");

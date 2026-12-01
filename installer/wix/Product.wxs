@@ -11,7 +11,13 @@
     secrets, the logon service, the download of the ACP adapters) and an Install button; there is no
     wizard, no folder choice and no EULA page. A silent install (`/qn`) takes them as properties:
       VAULT              keep (default), keyring, encrypted-file or auto (`ot vault use`; keep writes nothing)
-      LOGON_SERVICE      1 (default) or 0: `ot service install` (OtServiceInstall below)
+      LOGON_SERVICE      1 (default) or 0: `ot service install` (OtServiceInstall below); 0 turns the service off
+      SERVICE_MODE       logon (default) or boot (Phase 10b, P5 [proposta]): boot is the service with no login
+                         (service.autostart: boot, `ot service install` with the elevation of ot, and the seal
+                         of the vault password, VAULT_PASSWORD, by the system: OtServiceInstallBoot below)
+      VAULT_PASSWORD     the master password of the encrypted-file vault, only for SERVICE_MODE=boot; hidden
+                         in the log (Hidden). In /qn, boot without it installs, warns in the
+                         log and ends with 1603 (OtServiceInstallBootExit) [proposta]
       PREFETCH_ADAPTERS  all (default), claude-code, codex or 0 (N324): `ot adapters install <client>`
                          for claude-agent-acp, codex-acp or both, from npm; 1 is kept as all and an
                          empty value as 0, for the command lines of before [proposta]
@@ -52,7 +58,23 @@
     <!-- The choices of the install (N322). Secure: a silent install passes them to the execution. -->
     <Property Id="VAULT" Value="keep" Secure="yes" />
     <Property Id="LOGON_SERVICE" Value="1" Secure="yes" />
+    <!-- Phase 10b, P5 [proposta]: logon (default) or boot, the mode of the service (see OtServiceInstallBoot). -->
+    <Property Id="SERVICE_MODE" Value="logon" Secure="yes" />
+    <!--
+      The master password of the vault, for the mode boot: it is sealed by the system (DPAPI) so the
+      service opens the vault with no one to type it. Secure, so a silent install passes it on; hidden
+      (Hidden="yes", which WiX turns into MsiHiddenProperties) so that neither the command line nor the
+      property is written in the log. OtServiceInstallBoot is the property that carries it to the deferred
+      action (CustomActionData), so it is hidden too. It never goes in an argument of ot.exe: the script writes it to the standard
+      input of the command `ot vault seal` (option password-stdin).
+    -->
+    <Property Id="VAULT_PASSWORD" Secure="yes" Hidden="yes" />
+    <Property Id="OtServiceInstallBoot" Hidden="yes" />
     <Property Id="PREFETCH_ADAPTERS" Value="all" Secure="yes" />
+    <Launch
+      Condition="Installed OR SERVICE_MODE=&quot;logon&quot; OR SERVICE_MODE=&quot;boot&quot;"
+      Message="SERVICE_MODE=[SERVICE_MODE]: use logon or boot (LOGON_SERVICE=0 turns the service off)."
+    />
     <Launch
       Condition="Installed OR VAULT=&quot;keep&quot; OR VAULT=&quot;keyring&quot; OR VAULT=&quot;encrypted-file&quot; OR VAULT=&quot;auto&quot;"
       Message="VAULT=[VAULT]: use keep, keyring, encrypted-file or auto."
@@ -189,10 +211,59 @@
     <CustomAction
       Id="OtServiceInstall"
       Directory="INSTALLFOLDER"
-      ExeCommand="&quot;[INSTALLFOLDER]ot.exe&quot; --data-dir &quot;[LocalAppDataFolder]OTheater&quot; service install --no-start"
+      ExeCommand="&quot;[INSTALLFOLDER]ot.exe&quot; --data-dir &quot;[LocalAppDataFolder]OTheater&quot; service install --no-start --autostart logon"
       Execute="deferred"
       Impersonate="yes"
       Return="ignore"
+    />
+    <!--
+      The service with no login (Phase 10b, P5; docs/22; [proposta]): SERVICE_MODE=boot. One script
+      (JScript, deferred, as the user: the core WiX needs no extension for it) does the three steps of
+      the mode in order, because the seal has to come between the key and the service (the unit or
+      the task embeds the sealed credential only when it is installed):
+        1. `ot service install` with the options autostart boot and config-only, writes service.autostart: boot;
+        2. `ot vault seal` with the option password-stdin seals the master password (the script writes it to the
+           standard input of the process, never in an argument or in the environment); skipped with
+           the vault in the keyring, and with no password it only warns;
+        3. `ot service install` with the option no-start registers the service (the elevation, with the UAC prompt
+           of Windows, is the one of `service.elevate` of ot, as in a terminal).
+      It cannot fail the install (a package that cannot be installed is worse than a service that is
+      not registered, as with OtServiceInstall): it writes the result in HKCU\Software\OTheater\Installer
+      (BootServiceExit, 0 when all went well) and says what happened in the log of the installer
+      (Session.Message, with no password). OtServiceInstallBootExit, below, turns that into the exit
+      code of a silent install. The scripts are the files service-boot.jscript and service-boot-exit.jscript
+      next to this file (ScriptSourceFile; WiX 5 takes no script as inner text). CustomActionData is
+      `<ot.exe>|<data folder>|<password>`; the password is the rest after the second bar.
+    -->
+    <CustomAction
+      Id="OtServiceInstallBoot"
+      Script="jscript"
+      ScriptSourceFile="$(sys.SOURCEFILEDIR)service-boot.jscript"
+      Execute="deferred"
+      Impersonate="yes"
+      Return="ignore"
+    />
+    <!--
+      After InstallFinalize (the files and the service are done, so nothing is rolled back) and only in
+      a silent install (UILevel under 3: nobody sees a page): a result other than 0 of the script above
+      ends msiexec with 1603, which is how /qn tells the automation that the service is not ready (no
+      password, the seal or the service failed). The package stays installed [N: not verified on
+      Windows before the CI of the PR]. The value is removed after it is read.
+    -->
+    <CustomAction
+      Id="OtServiceInstallBootExit"
+      Script="jscript"
+      ScriptSourceFile="$(sys.SOURCEFILEDIR)service-boot-exit.jscript"
+      Execute="immediate"
+      Return="check"
+    />
+    <!-- The data of the script: the executable, the data folder and the password (see above). -->
+    <SetProperty
+      Id="OtServiceInstallBoot"
+      Value="[INSTALLFOLDER]ot.exe|[LocalAppDataFolder]OTheater|[VAULT_PASSWORD]"
+      Before="OtServiceInstallBoot"
+      Sequence="execute"
+      Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE=&quot;boot&quot;"
     />
     <CustomAction
       Id="OtServiceUninstall"
@@ -209,7 +280,9 @@
       <Custom Action="OtVaultUse" After="InstallFiles" Condition="NOT REMOVE AND VAULT AND VAULT&lt;&gt;&quot;keep&quot;" />
       <Custom Action="OtAdaptersInstallClaude" After="OtVaultUse" Condition="NOT REMOVE AND (PREFETCH_ADAPTERS=&quot;all&quot; OR PREFETCH_ADAPTERS=&quot;1&quot; OR PREFETCH_ADAPTERS=&quot;claude-code&quot;)" />
       <Custom Action="OtAdaptersInstallCodex" After="OtAdaptersInstallClaude" Condition="NOT REMOVE AND (PREFETCH_ADAPTERS=&quot;all&quot; OR PREFETCH_ADAPTERS=&quot;1&quot; OR PREFETCH_ADAPTERS=&quot;codex&quot;)" />
-      <Custom Action="OtServiceInstall" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot;" />
+      <Custom Action="OtServiceInstall" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE&lt;&gt;&quot;boot&quot;" />
+      <Custom Action="OtServiceInstallBoot" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE=&quot;boot&quot;" />
+      <Custom Action="OtServiceInstallBootExit" After="InstallFinalize" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE=&quot;boot&quot; AND UILevel&lt;3" />
     </InstallExecuteSequence>
 
     <!--
@@ -234,25 +307,33 @@
         <RadioButton Value="auto" X="0" Y="48" Width="320" Height="15" Text="Auto: the Credential Manager, or the file when it cannot be used" />
       </RadioButtonGroup>
 
-      <Dialog Id="OtOptionsDlg" Width="370" Height="288" Title="[ProductName] [ProductVersion]">
+      <RadioButtonGroup Property="SERVICE_MODE">
+        <RadioButton Value="logon" X="0" Y="0" Width="320" Height="15" Text="Start it when I log on (a Scheduled Task of my user; no administrator)" />
+        <RadioButton Value="boot" X="0" Y="16" Width="320" Height="15" Text="Start it when the computer starts, with no one logged on (needs administrator)" />
+      </RadioButtonGroup>
+
+      <Dialog Id="OtOptionsDlg" Width="370" Height="360" Title="[ProductName] [ProductVersion]">
         <Control Id="Title" Type="Text" X="20" Y="12" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\OtTitle}Install [ProductName] [ProductVersion]" />
         <Control Id="Where" Type="Text" X="20" Y="34" Width="330" Height="26" NoPrefix="yes" Text="For your user only, in [INSTALLFOLDER]. Your data folder (%LOCALAPPDATA%\OTheater) is never touched." />
         <Control Id="VaultLabel" Type="Text" X="20" Y="64" Width="330" Height="12" NoPrefix="yes" Text="Where to keep the secrets of the accounts:" />
         <Control Id="Vault" Type="RadioButtonGroup" Property="VAULT" X="28" Y="78" Width="322" Height="64" />
-        <Control Id="Service" Type="CheckBox" Property="LOGON_SERVICE" CheckBoxValue="1" X="20" Y="148" Width="330" Height="16" Text="Start the OTheater daemon when I log on (a Scheduled Task of my user)" />
-        <Control Id="PrefetchLabel" Type="Text" X="20" Y="168" Width="330" Height="12" NoPrefix="yes" Text="Download the ACP adapters now (from the npm registry; it needs the internet):" />
-        <Control Id="PrefetchClaude" Type="CheckBox" Property="OtPrefetchClaude" CheckBoxValue="1" X="28" Y="182" Width="322" Height="15" Text="Claude Code (claude-agent-acp)" />
-        <Control Id="PrefetchCodex" Type="CheckBox" Property="OtPrefetchCodex" CheckBoxValue="1" X="28" Y="198" Width="322" Height="15" Text="Codex (codex-acp)" />
-        <Control Id="Elevation" Type="Text" X="20" Y="218" Width="330" Height="26" NoPrefix="yes" Text="None of these choices needs an administrator. A choice that did would show the shield of Windows and say &quot;needs administrator&quot;." />
-        <Control Id="Line" Type="Line" X="0" Y="252" Width="370" Height="0" />
-        <Control Id="Install" Type="PushButton" X="226" Y="261" Width="66" Height="17" Default="yes" ElevationShield="yes" Text="&amp;Install">
+        <Control Id="Service" Type="CheckBox" Property="LOGON_SERVICE" CheckBoxValue="1" X="20" Y="148" Width="330" Height="16" Text="Register the OTheater daemon as a service (it starts by itself)" />
+        <Control Id="ServiceMode" Type="RadioButtonGroup" Property="SERVICE_MODE" X="28" Y="166" Width="322" Height="34" DisableCondition="NOT LOGON_SERVICE" />
+        <Control Id="VaultPasswordLabel" Type="Text" X="28" Y="204" Width="322" Height="12" NoPrefix="yes" Text="Master password of the encrypted file (only for no login; it is sealed by Windows):" />
+        <Control Id="VaultPassword" Type="Edit" Property="VAULT_PASSWORD" Password="yes" X="28" Y="218" Width="200" Height="15" DisableCondition="NOT LOGON_SERVICE OR SERVICE_MODE&lt;&gt;&quot;boot&quot; OR VAULT=&quot;keyring&quot;" />
+        <Control Id="PrefetchLabel" Type="Text" X="20" Y="240" Width="330" Height="12" NoPrefix="yes" Text="Download the ACP adapters now (from the npm registry; it needs the internet):" />
+        <Control Id="PrefetchClaude" Type="CheckBox" Property="OtPrefetchClaude" CheckBoxValue="1" X="28" Y="254" Width="322" Height="15" Text="Claude Code (claude-agent-acp)" />
+        <Control Id="PrefetchCodex" Type="CheckBox" Property="OtPrefetchCodex" CheckBoxValue="1" X="28" Y="270" Width="322" Height="15" Text="Codex (codex-acp)" />
+        <Control Id="Elevation" Type="Text" X="20" Y="290" Width="330" Height="26" NoPrefix="yes" Text="Only the mode with no login needs an administrator: Windows asks for it (UAC) when the service is registered. The other choices do not." />
+        <Control Id="Line" Type="Line" X="0" Y="324" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" X="226" Y="333" Width="66" Height="17" Default="yes" ElevationShield="yes" Text="&amp;Install">
           <Publish Property="PREFETCH_ADAPTERS" Value="all" Order="1" Condition="OtPrefetchClaude AND OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="claude-code" Order="2" Condition="OtPrefetchClaude AND NOT OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="codex" Order="3" Condition="NOT OtPrefetchClaude AND OtPrefetchCodex" />
           <Publish Property="PREFETCH_ADAPTERS" Value="0" Order="4" Condition="NOT OtPrefetchClaude AND NOT OtPrefetchCodex" />
           <Publish Event="EndDialog" Value="Return" Order="5" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="300" Y="261" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="300" Y="333" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
       </Dialog>

@@ -145,6 +145,68 @@ describe('ot service', () => {
     expect(result.out.join('\n')).toMatch(/installed[\s\S]*logon[\s\S]*linger[\s\S]*started/i);
   });
 
+  it('install --autostart writes service.autostart before installing and keeps the rest of the file (Phase 10b, P5) [proposta]', async () => {
+    await writeFile(
+      join(data, 'config.yaml'),
+      '# mine\nservice:\n  restart: always # by hand\n  autostart: logon\n',
+    );
+    const manager = new FakeServiceManager();
+    const result = await ot(['service', 'install', '--autostart', 'boot'], manager);
+    expect(result.code, result.err.join('\n')).toBe(0);
+    const text = await readFile(join(data, 'config.yaml'), 'utf8');
+    expect(text).toContain('# mine');
+    expect(text).toContain('restart: always # by hand');
+    expect(text).toContain('autostart: boot');
+    expect(manager.spec).toMatchObject({ autostart: 'boot', restart: 'always' });
+    expect(result.out.join('\n')).toContain('service.autostart is now boot');
+  });
+
+  it('install --autostart creates the config file and the data folder when there are none', async () => {
+    await rm(data, { recursive: true, force: true });
+    const manager = new FakeServiceManager();
+    const result = await ot(['service', 'install', '--autostart', 'manual'], manager);
+    expect(result.code, result.err.join('\n')).toBe(0);
+    expect(await readFile(join(data, 'config.yaml'), 'utf8')).toContain('autostart: manual');
+    expect(manager.spec).toMatchObject({ autostart: 'manual' });
+  });
+
+  it('install --autostart --config-only writes the configuration and installs nothing', async () => {
+    const manager = new FakeServiceManager();
+    const result = await ot(
+      ['service', 'install', '--autostart', 'boot', '--config-only'],
+      manager,
+    );
+    expect(result.code, result.err.join('\n')).toBe(0);
+    expect(await readFile(join(data, 'config.yaml'), 'utf8')).toContain('autostart: boot');
+    expect(manager.calls).toEqual([]);
+    expect(result.out.join('\n')).toContain('--config-only');
+  });
+
+  it('install --autostart leaves a config that is not valid YAML as it is and fails before installing', async () => {
+    await writeFile(join(data, 'config.yaml'), 'service: [\n');
+    const manager = new FakeServiceManager();
+    const result = await ot(['service', 'install', '--autostart', 'boot'], manager);
+    expect(result.code).toBe(1);
+    expect(await readFile(join(data, 'config.yaml'), 'utf8')).toBe('service: [\n');
+    expect(manager.calls).toEqual([]);
+    expect(result.err.join('\n')).toContain('Could not write service.autostart');
+  });
+
+  it('--autostart and --config-only are usage errors out of place or with a bad value', async () => {
+    for (const argv of [
+      ['service', 'install', '--autostart', 'sometimes'],
+      ['service', 'install', '--config-only'],
+      ['service', 'status', '--autostart', 'boot'],
+      ['service', 'stop', '--config-only'],
+    ]) {
+      const manager = new FakeServiceManager();
+      const result = await ot(argv, manager);
+      expect(result.code, argv.join(' ')).toBe(2);
+      expect(manager.calls).toEqual([]);
+    }
+    await expect(readFile(join(data, 'config.yaml'), 'utf8')).rejects.toThrow();
+  });
+
   it('install --no-start, autostart: manual and a daemon already running do not start it', async () => {
     const noStart = new FakeServiceManager();
     await ot(['service', 'install', '--no-start'], noStart);

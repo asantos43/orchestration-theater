@@ -65,7 +65,7 @@ Lido no código em 2026-11-29 [V]:
 | P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
 | P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (este PR) |
 | P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (este PR) |
-| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | a fazer |
+| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (este PR) |
 | P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
 
 **Ondas.** A: P2 e P2d. B: P2a, P2b, P2c e P3, que partem da main depois do P2. C: P3a, P3b, P3c e P4. D: P5. E: P6. Cada passo parte da main, com arquivos próprios. Os passos de um sistema só não mexem nos arquivos dos outros: o serviço fica em `systemd.ts`, `windows-task.ts` e `launchd.ts`, e a credencial em um arquivo por sistema.
@@ -301,6 +301,15 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 - **[docs/22](22-INSTALACAO.md).** Ganha a seção do modo sem login.
 
 **Aceite:** os workflows do instalador verdes nos dois modos, com id de teste.
+
+**Feito neste PR (P5)** **[V: `tsc`, eslint e prettier nos arquivos tocados e a leitura dos testes; os testes de unidade, os testes reais e os workflows rodam só na CI; o MSI não foi construído nem rodado (sem WiX, dotnet nem PowerShell aqui)]**:
+- **`ot`: duas lacunas, por [proposta].** `ot service install --autostart logon|boot|manual` (grava `service.autostart` e instala; o `--config-only` só grava) e `ot vault seal --password-stdin` (lê a senha mestra da entrada padrão, sem terminal). Sem elas o instalador não tinha como escolher o modo nem selar sem uma pessoa para digitar. Em `commands/service.ts`, `commands/vault.ts`, `cli.ts`, `help.ts` e os dois `locales/*/cli.json`, com testes em `service.test.ts` e `vault.test.ts`.
+- **`install.sh`.** `--service auto|logon|boot|off` e `OT_INSTALL_SERVICE=boot`; `auto` mantém o de hoje. Em `boot` (`install_boot_service`): grava a chave (`--autostart boot --config-only`), sela e só então roda `ot service install`, que pede o administrador pela `service.elevate`. **A ordem é a do selo antes da instalação [proposta]**, e não a do briefing (configurar, instalar, selar): o daemon precisa estar parado para o `ot vault seal`, e a unidade de sistema do Linux só leva a credencial se ela já existe quando é instalada. A senha vem de `OT_INSTALL_VAULT_PASSWORD_FILE`, da entrada (`OT_INSTALL_ASK=stdin`) ou do terminal sem eco **[proposta]**, e vai por um pipe do shell. Sem senha: aviso, segue, código 0 e a linha do `ot vault seal` no "falta" **[proposta]**; serviço não registrado: código 4. Mensagens em pt-BR e en. Teste de unidade em `install-sh.test.ts` (com o `ot` falso).
+- **MSI (`Product.wxs`).** `SERVICE_MODE=logon|boot` (outro valor para a instalação) e `VAULT_PASSWORD` com `Hidden="yes"` (o WiX 5 recusa `MsiHiddenProperties` escrito à mão); a página ganha a escolha do modo e o campo da senha. O pipe da senha exigiu uma ação de script (JScript em `installer/wix/service-boot.jscript`, por `ScriptSourceFile`, adiada, como o usuário), `OtServiceInstallBoot`; em `/qn`, `boot` sem senha instala, avisa e sai com **1603** por uma ação imediata depois do `InstallFinalize` (`OtServiceInstallBootExit`) **[proposta]**. `msi-sources.test.ts` e `test-install.ps1` foram atualizados.
+- **Workflows.** `dist-install-sh.yml` (os gatilhos do push passam a incluir `commands/vault.ts`) roda o segundo teste real, com `OT_DATA_DIR` de teste, senha de teste num arquivo e o `sudo` sem senha do runner. `dist-msi.yml` não mudou: o `test-install.ps1` já cobre os dois casos, no runner de administrador.
+- **Sem id de teste do serviço [N].** O `ot service install` não tem como trocar o id do serviço (é o do produto), então o teste real do `boot` roda só em runner descartável e se recusa a rodar onde já há uma instalação. O briefing pedia "id de teste"; para ter um, seria preciso uma chave nova (`service.id`?), que fica como pergunta ao dono **[proposta]**.
+- **Docs.** A seção 2.3 de [docs/22](22-INSTALACAO.md), `installer/README.md` e `installer/wix/README.md`.
+- **[N] Não verificado:** o `boot` real (a elevação, o selo e o serviço nos três runners), a sintaxe `Script` com `ScriptSourceFile` do WiX 5, o mascaramento das propriedades `Hidden` no log, o prompt do UAC a partir de uma ação adiada e o 1603 depois do `InstallFinalize`. A CI dos dois workflows `dist-*` é que mostra.
 
 ### P6. Aceite da fase
 
