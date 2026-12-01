@@ -520,6 +520,15 @@ export type DirectorFailoverMode = (typeof DIRECTOR_FAILOVER_MODES)[number];
  */
 export const DIRECTOR_SWITCH_IN_TURN_MODES = ['wait', 'interrupt'] as const;
 export type DirectorSwitchInTurnMode = (typeof DIRECTOR_SWITCH_IN_TURN_MODES)[number];
+/**
+ * `scenarios.open.director` (issue #533, [proposta]): whether opening a scenario waits for its
+ * Director. `background` (default): the opening answers when the scenario exists, and the Director
+ * opens by itself (its failure or its wait for an Executor reach the chat as events); `wait`: the
+ * answer comes only when the Director session is open (the behaviour before #533), which can pass
+ * the 30 s the HTTP client waits when the client starts slowly.
+ */
+export const SCENARIO_OPEN_DIRECTOR_MODES = ['background', 'wait'] as const;
+export type ScenarioOpenDirectorMode = (typeof SCENARIO_OPEN_DIRECTOR_MODES)[number];
 
 /**
  * [proposta] `quota.minimax.mode` (P8): `off` (default) makes no call; `token_plan` reads the
@@ -3922,6 +3931,9 @@ export const DaemonConfigSchema = z
      * only; `off` keeps the old behaviour (the queue stops until the next prompt tries again).
      * [proposta] `director_switch.in_turn` (P14, N242) is what a manual switch of the Director
      * (`/director`, the TUI footer) does when the Director is in a turn: `wait` (default) or `interrupt`.
+     * [proposta] `open.director` (issue #533) is whether opening a scenario waits for the session of
+     * its Director: `background` (default) answers as soon as the scenario exists, `wait` answers
+     * when the Director is open (see {@link SCENARIO_OPEN_DIRECTOR_MODES}).
      * [proposta] `templates.roles` (Phase 11c, P8) is what creating a scenario from a template does
      * when a role it cites is not in the role registry (the bundle may have been installed before
      * the role was, or the role was removed): `strict` (default) refuses the creation, `ignore`
@@ -3938,6 +3950,11 @@ export const DaemonConfigSchema = z
         director_switch: z
           .strictObject({
             in_turn: z.enum(DIRECTOR_SWITCH_IN_TURN_MODES).prefault('wait'),
+          })
+          .prefault({}),
+        open: z
+          .strictObject({
+            director: z.enum(SCENARIO_OPEN_DIRECTOR_MODES).prefault('background'),
           })
           .prefault({}),
         templates: z
