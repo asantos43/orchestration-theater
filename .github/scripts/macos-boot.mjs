@@ -164,7 +164,12 @@ try {
   }
   // O que sobrar de um passo que falhou é limpo à força: só o id de teste, só neste runner.
   sh('sudo', ['launchctl', 'bootout', `system/${id}`]);
-  const after = sh('sudo', ['launchctl', 'print', `system/${id}`]);
+  // O bootout termina em segundo plano: espera até 10 s o job sair do domínio.
+  let after = sh('sudo', ['launchctl', 'print', `system/${id}`]);
+  for (let i = 0; i < 20 && after.code === 0; i += 1) {
+    await sleep(500);
+    after = sh('sudo', ['launchctl', 'print', `system/${id}`]);
+  }
   check(after.code !== 0, 'depois do uninstall o job não está mais no domínio system');
   check(!existsSync(plist), 'depois do uninstall o plist foi apagado');
   sh('sudo', ['rm', '-f', plist]);

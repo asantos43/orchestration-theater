@@ -41,6 +41,7 @@
     "@otheater/adapter-prompts-files": "workspace:*",
     "@otheater/adapter-sandbox-srt": "workspace:*",
     "@otheater/adapter-session-acp": "workspace:*",
+    "@otheater/adapter-service-credential": "workspace:*",
     "@otheater/adapter-store-sqlite": "workspace:*",
     "@otheater/adapter-telemetry-sqlite": "workspace:*",
     "@otheater/adapter-usage-ccusage": "workspace:*",

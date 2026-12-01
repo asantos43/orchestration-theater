@@ -1051,7 +1051,12 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       logger,
       composition.situations,
       config.vault.unlock === 'service_credential'
-        ? { source: composeCredentialSource(options.overrides) }
+        ? {
+            source: composeCredentialSource(options.overrides, {
+              config,
+              dataDir: paths.dataDir,
+            }),
+          }
         : undefined,
     );
   }

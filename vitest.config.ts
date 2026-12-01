@@ -22,6 +22,7 @@ export const alias = {
   '@otheater/adapter-telemetry-sqlite': `${import.meta.dirname}/packages/adapters/telemetry-sqlite/src/index.ts`,
   '@otheater/adapter-vault-file': `${import.meta.dirname}/packages/adapters/vault-file/src/index.ts`,
   '@otheater/adapter-vault-keyring': `${import.meta.dirname}/packages/adapters/vault-keyring/src/index.ts`,
+  '@otheater/adapter-service-credential': `${import.meta.dirname}/packages/adapters/service-credential/src/index.ts`,
   '@otheater/adapter-clock-system': `${import.meta.dirname}/packages/adapters/clock-system/src/index.ts`,
   '@otheater/adapter-prompts-files': `${import.meta.dirname}/packages/adapters/prompts-files/src/index.ts`,
   '@otheater/adapter-vcs-git': `${import.meta.dirname}/packages/adapters/vcs-git/src/index.ts`,

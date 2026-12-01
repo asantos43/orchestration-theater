@@ -77,6 +77,12 @@ export function renderSystemdUnit(spec: ServiceSpec, account?: SystemdAccount): 
   if (spec.scope === 'system' && account !== undefined) {
     lines.push(`User=${systemdQuote(account.user)}`);
     if (account.group !== undefined) lines.push(`Group=${systemdQuote(account.group)}`);
+    // The password of the vault, sealed with the host key: systemd opens it for the daemon (P3a).
+    if (spec.credential !== undefined) {
+      lines.push(
+        `LoadCredentialEncrypted=${systemdQuote(`${spec.credential.name}:${spec.credential.path}`)}`,
+      );
+    }
   }
   lines.push(
     `ExecStart=${exec}`,

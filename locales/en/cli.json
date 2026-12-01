@@ -672,6 +672,7 @@
     "autostartLogon": "The daemon starts at every logon of this user.",
     "autostartBoot": "The daemon starts when the computer starts, with nobody logged in (service.autostart: boot).",
     "autostartManual": "The daemon does not start at logon (service.autostart: manual). \"ot service start\" or \"ot tui\" starts it.",
+    "credentialNotSealed": "The unit of the system will not load a sealed vault password: none is sealed yet. After \"ot vault seal\", run \"ot service install\" again so the unit carries it (LoadCredentialEncrypted=); until then the daemon asks for the password on the terminal.",
     "lingerNote": "The service runs only while you are logged in. To keep the daemon after you log out, run \"loginctl enable-linger\" yourself: OTheater does not do it.",
     "alreadyRunning": "The daemon is already running.",
     "started": "The daemon was started by the service.",
