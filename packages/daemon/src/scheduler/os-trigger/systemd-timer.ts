@@ -68,11 +68,43 @@ export interface SystemdTimerDeps {
   readonly run: CommandRunner;
   /** Default {@link SYSTEMD_TRIGGER_PREFIX}; the real tests give their own, never the product's. */
   readonly prefix?: string | undefined;
+  /**
+   * The environment of the daemon and the numeric id of its user (Phase 10b, P4). A daemon that the
+   * manager of the user started at boot (`service.linux_scope: user_linger`) has `XDG_RUNTIME_DIR`
+   * already; one started some other way with no login may not, and `systemctl --user` needs it to
+   * find the manager. With both, the variable is filled in (`/run/user/<uid>`, where the manager
+   * of a user lives) only when it is missing. Never a session is asked for.
+   */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly uid?: number | undefined;
+}
+
+/**
+ * The variables `systemctl --user` needs when the environment has none (no login session set them).
+ * Pure. Empty when the environment has `XDG_RUNTIME_DIR` or when the user id is not known.
+ */
+export function userManagerEnv(
+  env: Readonly<Record<string, string | undefined>> | undefined,
+  uid: number | undefined,
+): Readonly<Record<string, string>> | undefined {
+  if (env === undefined || uid === undefined) return undefined;
+  const added: Record<string, string> = {};
+  const runtime = env.XDG_RUNTIME_DIR;
+  const dir = runtime === undefined || runtime === '' ? `/run/user/${String(uid)}` : runtime;
+  if (runtime === undefined || runtime === '') added.XDG_RUNTIME_DIR = dir;
+  const bus = env.DBUS_SESSION_BUS_ADDRESS;
+  if (bus === undefined || bus === '') added.DBUS_SESSION_BUS_ADDRESS = `unix:path=${dir}/bus`;
+  return Object.keys(added).length === 0 ? undefined : added;
 }
 
 const NO_SESSION = /Failed to connect to (user )?bus|No medium found|XDG_RUNTIME_DIR/i;
 
-/** A trigger as a timer of `systemd --user` with its oneshot service. Never `loginctl enable-linger`: it rings with a session. */
+/**
+ * A trigger as a timer of `systemd --user` with its oneshot service. It never runs `loginctl
+ * enable-linger` itself (the install of the service does, `service.linux_scope: user_linger`):
+ * with linger the manager of the user is up from the boot, so the timer rings with no session
+ * (Phase 10b, P4). Without linger it rings only while the user is logged on, as in Phase 9b.
+ */
 export class SystemdTimerTrigger implements OsTrigger {
   readonly kind = 'systemd' as const;
   readonly #deps: SystemdTimerDeps;
@@ -136,7 +168,12 @@ export class SystemdTimerTrigger implements OsTrigger {
   }
 
   #ctl(args: readonly string[]): Promise<CommandResult> {
-    return this.#deps.run('systemctl', ['--user', ...args]);
+    const env = userManagerEnv(this.#deps.env, this.#deps.uid);
+    return this.#deps.run(
+      'systemctl',
+      ['--user', ...args],
+      env === undefined ? undefined : { env },
+    );
   }
 
   #must(result: CommandResult, what: string): void {

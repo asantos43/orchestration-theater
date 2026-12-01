@@ -7,8 +7,11 @@
  * even if the daemon is down. One port, three adapters (a timer of `systemd --user`, a task of the
  * Windows Task Scheduler, a LaunchAgent of launchd) and a fake for tests. [proposta] The shape.
  *
- * The trigger is the USER's: it runs only while the user is logged on (the logon service is the
- * same: without a login is Phase 10b).
+ * The trigger is the USER's: it runs while the user is logged on (the logon service is the same).
+ * Without a login (Phase 10b, P4; docs/31, D11): on Linux with `user_linger` the manager of the
+ * user is up at boot, so the timer rings; on Windows the task logs on by itself (`logon`, S4U); on
+ * Linux `system` and on macOS `launch_daemon` there is no trigger (`off`, with `daemon.notice`
+ * `os_trigger_off`) and the scheduler of the daemon fires. [proposta]
  */
 
 export const OS_TRIGGER_KINDS = ['systemd', 'task', 'launchd', 'fake'] as const;
@@ -36,6 +39,22 @@ export interface OsTriggerSpec {
    * `ot run` may start the daemon, which finds `claude` and `codex` through it.
    */
   readonly path?: string | undefined;
+  /**
+   * Who the trigger logs on as when nobody is logged on (Phase 10b, P4). Absent: the user's own
+   * session, as in Phase 9b. Only the adapter of Windows reads it (the other two need no logon: the
+   * manager of the user is already up) [proposta].
+   */
+  readonly logon?: OsTriggerLogon | undefined;
+}
+
+/**
+ * The logon of a trigger that rings with no session. `s4u` is the Windows "service for user": the
+ * task logs the user on with no password and no interactive session (it has no network credentials).
+ * `userId` is `DOMAIN\user`.
+ */
+export interface OsTriggerLogon {
+  readonly type: 's4u';
+  readonly userId: string;
 }
 
 /** A trigger of the product found in the system. */
@@ -51,7 +70,8 @@ export interface OsTriggerSetResult {
   readonly location: string;
 }
 
-export type OsTriggerErrorCode = 'command_failed' | 'unavailable';
+/** `denied`: the system refused for lack of rights (Windows: creating the task as this user needs the administrator). */
+export type OsTriggerErrorCode = 'command_failed' | 'unavailable' | 'denied';
 
 /** A failure of the system scheduler; `detail` is what it printed (never a secret). */
 export class OsTriggerError extends Error {

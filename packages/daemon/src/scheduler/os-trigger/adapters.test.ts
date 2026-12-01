@@ -8,8 +8,8 @@ import { FakeCommandRunner } from '../../service/service-fixture.js';
 import { makeTempDataDir } from '../../test-helpers.js';
 import { createOsTrigger } from './index.js';
 import { LaunchdTrigger } from './launchd-trigger.js';
-import { SystemdTimerTrigger } from './systemd-timer.js';
-import { WindowsTaskTrigger, renderTaskTriggerXml } from './windows-task-trigger.js';
+import { SystemdTimerTrigger, userManagerEnv } from './systemd-timer.js';
+import { WindowsTaskTrigger, isDenied, renderTaskTriggerXml } from './windows-task-trigger.js';
 
 // Every command here goes to a FakeCommandRunner: no test reaches systemctl, schtasks or launchctl,
 // and every file lands in a temporary folder (never in the profile of whoever runs the tests).
@@ -207,7 +207,8 @@ describe('WindowsTaskTrigger', () => {
       .set(SPEC)
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(OsTriggerError);
-    expect(failure).toMatchObject({ code: 'command_failed', detail: 'ERROR: Access is denied.' });
+    // Phase 10b, P4: a refusal for lack of rights has its own code (the service turns the trigger off).
+    expect(failure).toMatchObject({ code: 'denied', detail: 'ERROR: Access is denied.' });
     expect(await readdir(join(temp.dir, 'tmp'))).toEqual([]);
 
     const missing = new FakeCommandRunner().on('schtasks', { code: 127, spawnFailed: true });
@@ -218,6 +219,144 @@ describe('WindowsTaskTrigger', () => {
     ).toMatchObject({
       code: 'unavailable',
     });
+  });
+});
+
+describe('WindowsTaskTrigger without a login (Phase 10b, P4)', () => {
+  const S4U_SPEC: OsTriggerSpec = { ...SPEC, logon: { type: 's4u', userId: 'HOST\\user' } };
+
+  it('logs the user on by itself (S4U, no password) and keeps WakeToRun', () => {
+    const xml = renderTaskTriggerXml(S4U_SPEC, 'otheater-run-next');
+    expect(xml).toContain('<UserId>HOST\\user</UserId>');
+    expect(xml).toContain('<LogonType>S4U</LogonType>');
+    expect(xml).not.toContain('InteractiveToken');
+    expect(xml).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+    expect(xml).toContain('<WakeToRun>true</WakeToRun>');
+    expect(xml).not.toMatch(/<Password>/i);
+  });
+
+  it('keeps the logon of the user session with no logon on the spec, and the definitions differ', () => {
+    const own = renderTaskTriggerXml(SPEC, 'otheater-run-next');
+    expect(own).toContain('<LogonType>InteractiveToken</LogonType>');
+    expect(own).not.toContain('<UserId>');
+    const mark = (xml: string): string | undefined => /\[def:([0-9a-f]{16})\]/.exec(xml)?.[1];
+    const s4u = renderTaskTriggerXml(S4U_SPEC, 'otheater-run-next');
+    expect(mark(own)).toBeDefined();
+    expect(mark(own)).not.toBe(mark(s4u));
+  });
+
+  it('creates the S4U task through schtasks with the XML, with no /RU and no /RP', async () => {
+    const run = new FakeCommandRunner().on('/Query', { code: 1 });
+    await new WindowsTaskTrigger({ run: run.run, tmpDir: join(temp.dir, 'tmp') }).set(S4U_SPEC);
+    const create = run.calls.find((call) => call.args.includes('/Create'));
+    expect(create?.args).toEqual([
+      '/Create',
+      '/TN',
+      'otheater-run-next',
+      '/XML',
+      expect.any(String),
+      '/F',
+    ]);
+  });
+
+  it('tells a refusal for lack of rights (denied) from any other failure of schtasks', async () => {
+    const make = (run: FakeCommandRunner): WindowsTaskTrigger =>
+      new WindowsTaskTrigger({ run: run.run, tmpDir: join(temp.dir, 'tmp') });
+    const denied = new FakeCommandRunner()
+      .on('/Create', { code: 1, stderr: 'ERRO: Acesso negado.' })
+      .on('/Query', { code: 1 });
+    expect(
+      await make(denied)
+        .set(S4U_SPEC)
+        .catch((error: unknown) => error),
+    ).toMatchObject({
+      code: 'denied',
+    });
+    const broken = new FakeCommandRunner()
+      .on('/Create', { code: 1, stderr: 'ERROR: The task XML is malformed.' })
+      .on('/Query', { code: 1 });
+    expect(
+      await make(broken)
+        .set(S4U_SPEC)
+        .catch((error: unknown) => error),
+    ).toMatchObject({
+      code: 'command_failed',
+    });
+    expect(isDenied('Access is denied')).toBe(true);
+    expect(isDenied('0x80070005')).toBe(true);
+    expect(isDenied('The system cannot find the file specified.')).toBe(false);
+  });
+});
+
+describe('SystemdTimerTrigger with no login session (Phase 10b, P4)', () => {
+  const capture = (
+    seen: (Readonly<Record<string, string>> | undefined)[],
+  ): { inner: FakeCommandRunner; spy: CommandRunner } => {
+    const inner = new FakeCommandRunner();
+    const spy: CommandRunner = (command, args, options) => {
+      seen.push(options?.env);
+      return inner.run(command, args, options);
+    };
+    return { inner, spy };
+  };
+
+  it('fills in the runtime folder of the user manager only when the environment has none', () => {
+    expect(userManagerEnv({}, 1000)).toEqual({
+      XDG_RUNTIME_DIR: '/run/user/1000',
+      DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+    });
+    expect(userManagerEnv({ XDG_RUNTIME_DIR: '/run/user/7' }, 1000)).toEqual({
+      DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/7/bus',
+    });
+    expect(
+      userManagerEnv(
+        { XDG_RUNTIME_DIR: '/run/user/7', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/x' },
+        1000,
+      ),
+    ).toBeUndefined();
+    expect(userManagerEnv({}, undefined)).toBeUndefined();
+    expect(userManagerEnv(undefined, 1000)).toBeUndefined();
+  });
+
+  it('gives systemctl --user that environment, and never asks for a session or for linger', async () => {
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    const { inner, spy } = capture(seen);
+    await new SystemdTimerTrigger({ configHome: temp.dir, run: spy, env: {}, uid: 1000 }).set(SPEC);
+    expect(inner.lines).toEqual([
+      'systemctl --user daemon-reload',
+      'systemctl --user enable otheater-run-next.timer',
+      'systemctl --user restart otheater-run-next.timer',
+    ]);
+    expect(seen).toHaveLength(3);
+    for (const env of seen) expect(env?.XDG_RUNTIME_DIR).toBe('/run/user/1000');
+    expect(inner.lines.join('\n')).not.toMatch(/linger|loginctl|--machine/);
+  });
+
+  it('passes no environment when the user manager started the daemon (the variables are there)', async () => {
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    const { spy } = capture(seen);
+    await new SystemdTimerTrigger({
+      configHome: temp.dir,
+      run: spy,
+      env: { XDG_RUNTIME_DIR: '/run/user/1000', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/b' },
+      uid: 1000,
+    }).set(SPEC);
+    expect(seen).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('createOsTrigger hands the environment and the user to the Linux adapter', async () => {
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    const { spy } = capture(seen);
+    const trigger = createOsTrigger({
+      platform: 'linux',
+      env: { XDG_CONFIG_HOME: temp.dir },
+      homedir: '/h',
+      uid: 1234,
+      tmpDir: '/t',
+      run: spy,
+    });
+    await trigger?.set(SPEC);
+    expect(seen[0]?.XDG_RUNTIME_DIR).toBe('/run/user/1234');
   });
 });
 

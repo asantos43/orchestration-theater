@@ -24,7 +24,10 @@ const MARK = '[def:]';
  * The XML of the task of a trigger (schema 1.4). Pure. A single `TimeTrigger` at an absolute
  * moment (`StartBoundary`, in UTC with the `Z`), `WakeToRun` so the computer leaves sleep for it,
  * `StartWhenAvailable` so a moment that passed with the machine off runs at the next start. It
- * runs as the user, at the token of the logon, with no elevation. The fingerprint of the definition
+ * runs as the user, at the token of the logon, with no elevation; with `spec.logon` (Phase 10b, P4:
+ * the daemon is the boot service) it logs the user on by itself, `LogonType` `S4U`: no password and
+ * no interactive session, so the task rings with nobody logged on (and it has no network
+ * credentials, as every S4U task). The fingerprint of the definition
  * is in the description (see `definitionFingerprint`): the task is rewritten only when it changes.
  * [N] `StartBoundary` with a `Z` and `conhost.exe --headless` are not confirmed on a real Windows.
  */
@@ -50,7 +53,8 @@ function taskTriggerXmlBody(spec: OsTriggerSpec, name: string): string {
     '  </Triggers>',
     '  <Principals>',
     '    <Principal id="Author">',
-    '      <LogonType>InteractiveToken</LogonType>',
+    ...(spec.logon === undefined ? [] : [`      <UserId>${escapeXml(spec.logon.userId)}</UserId>`]),
+    `      <LogonType>${spec.logon === undefined ? 'InteractiveToken' : 'S4U'}</LogonType>`,
     '      <RunLevel>LeastPrivilege</RunLevel>',
     '    </Principal>',
     '  </Principals>',
@@ -77,6 +81,14 @@ function taskTriggerXmlBody(spec: OsTriggerSpec, name: string): string {
     '</Task>',
     '',
   ].join('\n');
+}
+
+/**
+ * Whether what `schtasks.exe` printed says the user may not do it. [N] The text is in the language
+ * of Windows: the English and Portuguese forms and the code `0x80070005` are what is known.
+ */
+export function isDenied(text: string): boolean {
+  return /access is denied|acesso negado|0x80070005|requires elevation|requer eleva/i.test(text);
 }
 
 export interface WindowsTaskTriggerDeps {
@@ -146,10 +158,9 @@ export class WindowsTaskTrigger implements OsTrigger {
 
   #must(result: CommandResult, what: string): void {
     if (result.code === 0) return;
-    throw new OsTriggerError(
-      result.spawnFailed === true ? 'unavailable' : 'command_failed',
-      `${what} failed`,
-      (result.stderr || result.stdout).trim(),
-    );
+    const detail = (result.stderr || result.stdout).trim();
+    const code =
+      result.spawnFailed === true ? 'unavailable' : isDenied(detail) ? 'denied' : 'command_failed';
+    throw new OsTriggerError(code, `${what} failed`, detail);
   }
 }
