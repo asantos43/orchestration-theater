@@ -1,0 +1,120 @@
+name: DCO
+
+# The check of the Developer Certificate of Origin (owner, 2026-11-30, N379). Every commit of a pull
+# request must carry a `Signed-off-by: Name <email>` line (`git commit -s`; `git merge --signoff`)
+# whose name or e-mail matches the author of the commit. It applies to all commits, the owner's and
+# the ones Claude makes on the owner's behalf included. The rules are in CONTRIBUTING.md.
+# - It runs on `pull_request` only (never `pull_request_target`): it reads the history and writes
+#   nothing, with `contents: read` and no secret.
+# - Commits of bots (author name or e-mail with `[bot]`) are skipped.
+# - [proposta] Commits whose commit date is before DCO_SINCE pass, so the branches already in flight
+#   when the rule started do not break.
+# - [proposta] The repository variable OT_DCO_CHECK sets the mode: `enforce` (default, also when the
+#   variable does not exist or has another value: the job fails), `warn` (annotations and a summary,
+#   the job passes) or `off` (the job does nothing).
+# The commits without sign-off are listed in the job summary.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dco-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # [proposta] The cutoff: a commit dated before it is not checked.
+      DCO_SINCE: '2026-11-30T18:00:00-03:00'
+      OT_DCO_CHECK: ${{ vars.OT_DCO_CHECK }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the Signed-off-by of every commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="${OT_DCO_CHECK:-enforce}"
+          summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+          case "$mode" in
+            enforce | warn | off) ;;
+            *)
+              echo "::warning::OT_DCO_CHECK='$mode' is not enforce, warn or off; using enforce."
+              mode=enforce
+              ;;
+          esac
+          if [ "$mode" = off ]; then
+            echo "DCO check is off (OT_DCO_CHECK=off)." | tee -a "$summary"
+            exit 0
+          fi
+          since="$(date -d "$DCO_SINCE" +%s)"
+          checked=0
+          skipped=0
+          bad=()
+          while read -r sha; do
+            [ -n "$sha" ] || continue
+            IFS=$'\x1f' read -r an ae ct < <(git show -s --format='%an%x1f%ae%x1f%ct' "$sha")
+            short="${sha:0:10}"
+            case "$an$ae" in
+              *'[bot]'*) skipped=$((skipped + 1)); continue ;;
+            esac
+            if [ "$ct" -lt "$since" ]; then
+              skipped=$((skipped + 1))
+              continue
+            fi
+            checked=$((checked + 1))
+            ok=0
+            while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              case "$line" in
+                *' <'*'>') ;;
+                *) continue ;;
+              esac
+              name="${line% <*}"
+              email="${line##*<}"
+              email="${email%>}"
+              if [ -z "$name" ] || [ -z "$email" ]; then continue; fi
+              if [ "${name,,}" = "${an,,}" ] || [ "${email,,}" = "${ae,,}" ]; then
+                ok=1
+                break
+              fi
+            done < <(git show -s --format='%(trailers:key=Signed-off-by,valueonly,unfold)' "$sha")
+            if [ "$ok" -eq 0 ]; then
+              subject="$(git show -s --format='%s' "$sha" | tr -d '`\r')"
+              bad+=("$short ${subject:0:80}")
+            fi
+          done < <(git rev-list "$BASE_SHA..$HEAD_SHA")
+          {
+            echo "### DCO"
+            echo ""
+            echo "Mode: \`$mode\`. Checked: $checked commit(s); skipped (bots or before the cutoff $DCO_SINCE): $skipped."
+          } >> "$summary"
+          if [ "${#bad[@]}" -eq 0 ]; then
+            echo "Every checked commit has a matching Signed-off-by." | tee -a "$summary"
+            exit 0
+          fi
+          {
+            echo ""
+            echo "${#bad[@]} commit(s) without a Signed-off-by that matches the author:"
+            echo ""
+            for b in "${bad[@]}"; do echo "- \`${b%% *}\` ${b#* }"; done
+            echo ""
+            echo "Fix: \`git commit -s --amend\` for the last commit, or \`git rebase --signoff <base>\` for several, then push again. See CONTRIBUTING.md."
+          } >> "$summary"
+          for b in "${bad[@]}"; do
+            echo "::warning title=DCO::no matching Signed-off-by in commit ${b%% *}"
+          done
+          if [ "$mode" = enforce ]; then
+            echo "::error title=DCO::${#bad[@]} commit(s) without a matching Signed-off-by (see the job summary)."
+            exit 1
+          fi
+          echo "OT_DCO_CHECK=warn: the job passes."

@@ -16,6 +16,7 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - Nunca use `git add -A`: adicione os arquivos por nome. Não faça force push nem rebase, e não crie repositório remoto.
 - **Só um PR roda a CI por vez.** Disparar um workflow por `workflow_dispatch` também ocupa a vez. Os outros PRs fazem commit e esperam antes do push.
 - **CI leve dos agentes** (dono, 2026-11-28; workflow `Agent CI`, `.github/workflows/agent-ci.yml`): roda no push de uma branch sem PR aberto, só no Linux e só com os testes afetados (sem cross, Chaos e Dist). Com PR aberto ela pula, porque a CI completa já cobre. O agente faz push da branch (sem PR) e lê o resultado: `gh run list --branch <branch> --workflow "Agent CI"`. Ela **não ocupa a vez** da CI completa. A variável `OT_AGENT_CI` (`affected`, `full` ou `off`) e `OT_AGENT_CI_SHARDS` (padrão 2) a ajustam (dono, 2026-11-28).
+- **DCO em todos os commits** (dono, 2026-11-30, N379): todo commit leva `Signed-off-by` (`git commit -s`; num merge, `git merge --signoff`), inclusive os do Claude e dos agentes em nome do dono. A checagem `dco.yml` roda nos PRs. Só membros contribuem; PRs de fora são limitados pelo ajuste do GitHub, que o dono liga.
 - A checagem da fila da CI completa ignora o `Agent CI`: `gh run list --json status,workflowName -q '[.[]|select(.workflowName!="Agent CI" and (.status=="in_progress" or .status=="queued"))]|length'` deve dar 0 antes do push de um PR.
 - **Com a CI verde, o merge é feito sem pedir** (Fases 11, 11b e 11c, N319; desde 2026-11-29, as próximas fases, da 9b e da 10b em diante: "Pode seguir com as proximas fases com a dispensa de OK para merge.", N354), sempre por squash, e a branch é apagada depois.
 - O repositório não tem proteção de branch, então `gh pr merge --auto` mescla na hora: confira antes `gh pr checks N`.
@@ -53,4 +54,4 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - Responda em português do Brasil, no horário de São Paulo (UTC-3), em mensagens curtas.
 - Marque cada informação: [V] verificada localmente, [S] fonte secundária, [N] não confirmada.
 - Termos de uso dos provedores: sempre cite a fonte e a data.
-- Commits terminam com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. O corpo dos PRs termina com `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- Commits terminam com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` e levam o `Signed-off-by` (N379). O corpo dos PRs termina com `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.

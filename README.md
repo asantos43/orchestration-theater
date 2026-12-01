@@ -90,6 +90,8 @@ O resumo por componente está em [docs/02-NUCLEO-COMUM.md](docs/02-NUCLEO-COMUM.
 | [30-PLANO-DA-FASE-9B.md](docs/30-PLANO-DA-FASE-9B.md) | Plano da Fase 9b: 17 passos (P0 a P16) em 4 ondas para o agendador e as tarefas (a agenda no store com o croner, os passos `code`, `model` e `delivery` no motor de workflows, a porta `Notifier`, manter acordada, os limites da definição, as regras de janela, sobreposição, cota e decisão sem ninguém olhando, um despertador só no sistema operacional, `ot schedule` e `ot run`, as ferramentas MCP, a aba Agenda na F9 e os dois exemplos) (2026-11-29) |
 | [31-PLANO-DA-FASE-10B.md](docs/31-PLANO-DA-FASE-10B.md) | Plano parcial da Fase 10b, o daemon sem login: as decisões (N354, N355), a medição (P1), que corre junto com a 9b, e os passos P2 a P6, reescritos quando a 9b fechar (2026-11-29) |
 | [reference/phoenix.md](docs/reference/phoenix.md) | Receita do Arize Phoenix opcional (ELv2, só uso local): importar o ATIF exportado e, por um Collector, o OTLP; revisada contra a documentação pública em 2026-11-21, com [S], [V] e [N] |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Como contribuir (N379, 2026-11-30): só membros enviam código, com a DCO em todo commit (`git commit -s`) e o termo de membro; issues abertas a todos, só membros as resolvem |
+| [legal/TERMO-DE-MEMBRO.md](docs/legal/TERMO-DE-MEMBRO.md) | Termo de membro, versão 1: DCO, licença ao titular do projeto com o direito de relicenciar, concessão de patentes e o aceite registrado; rascunho [proposta], não é parecer jurídico |
 | [FONTES.md](docs/FONTES.md) | Links consultados e grau de confirmação |
 | [adr/](docs/adr/) | Registros das decisões de arquitetura (ADRs): 0001, projeto próprio sem fork (N1); 0002, TUI em Ink (N11) |
 
