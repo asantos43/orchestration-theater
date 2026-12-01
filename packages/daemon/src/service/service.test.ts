@@ -57,6 +57,24 @@ describe('the definitions, as pure functions, against the reference files', () =
     );
   });
 
+  it('the systemd unit of the system loads the sealed vault password (P3a) [proposta]', async () => {
+    const spec = {
+      ...POSIX_SPEC,
+      autostart: 'boot',
+      scope: 'system',
+      credential: {
+        name: 'otheater-vault-password',
+        path: '/data/ot dir/vault-password.cred',
+      },
+    } as const;
+    expect(renderSystemdUnit(spec, { user: 'tester', group: 'testers' })).toBe(
+      await reference('otheater-daemon.system-credential.service'),
+    );
+    // The unit of the user opens its own blob with no line: the credential is only for the system's.
+    expect(renderSystemdUnit({ ...spec, scope: 'user' })).not.toContain('LoadCredentialEncrypted');
+    expect(renderSystemdUnit(spec)).not.toContain('LoadCredentialEncrypted');
+  });
+
   it('the launchd plist', async () => {
     expect(renderLaunchdPlist({ ...POSIX_SPEC, id: 'com.otheater.daemon' })).toBe(
       await reference('com.otheater.daemon.plist'),

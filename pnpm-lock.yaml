@@ -285,6 +285,16 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
 
+  packages/adapters/service-credential:
+    dependencies:
+      '@otheater/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
+
   packages/adapters/session-acp:
     dependencies:
       '@agentclientprotocol/sdk':
@@ -477,6 +487,9 @@ importers:
       '@otheater/adapter-sandbox-srt':
         specifier: workspace:*
         version: link:../adapters/sandbox-srt
+      '@otheater/adapter-service-credential':
+        specifier: workspace:*
+        version: link:../adapters/service-credential
       '@otheater/adapter-session-acp':
         specifier: workspace:*
         version: link:../adapters/session-acp

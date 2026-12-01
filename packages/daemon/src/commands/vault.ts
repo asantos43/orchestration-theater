@@ -115,7 +115,12 @@ export async function runVaultCommand(
 /** `ot vault seal [--remove]`. */
 async function runSeal(context: CommandContext, options: VaultOptions): Promise<number> {
   const { t } = context;
-  const source = composeCredentialSource(context.overrides);
+  // A configuration that cannot be read gives the defaults here: `--remove` needs no more than that.
+  const { config, problem } = await currentConfig(context.dataDir);
+  const source = composeCredentialSource(context.overrides, {
+    config,
+    dataDir: context.dataDir,
+  });
   if (source === undefined) {
     context.err(t('vault.sealNoSource'));
     return EXIT_NO_CREDENTIAL_SOURCE;
@@ -132,7 +137,6 @@ async function runSeal(context: CommandContext, options: VaultOptions): Promise<
     }
   }
 
-  const { config, problem } = await currentConfig(context.dataDir);
   if (problem !== undefined) {
     context.err(t('vault.configProblem', { reason: problem }));
     return EXIT_FAILED;

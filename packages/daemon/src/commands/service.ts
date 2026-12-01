@@ -8,6 +8,7 @@ import { isProcessAlive, readApiToken, readDiscovery } from '../api/files.js';
 import type { FindExecutable } from '../clients.js';
 import type { ApiFetch } from '../commands-api.js';
 import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
+import { serviceCredentialUnitOf } from '../compose.js';
 import { DaemonConfigSchema, loadConfig, type DaemonConfig } from '../config.js';
 import { InstanceLock, readLockInfo } from '../instance-lock.js';
 import { dataPaths, type DataPaths } from '../paths.js';
@@ -41,6 +42,13 @@ function scopeOf(config: DaemonConfig, platform: NodeJS.Platform): ServiceScope 
     return config.service.macos_scope === 'launch_daemon' ? 'system' : 'user';
   }
   return 'user';
+}
+
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
 }
 
 export function isServiceAction(name: string): name is ServiceAction {
@@ -189,13 +197,24 @@ export async function runServiceCommand(
           context.err(t('service.bootUnavailable'));
           return SERVICE_EXIT.boot_unavailable;
         }
+        const scope = scopeOf(config, deps.platform);
+        // [proposta] The unit of the system loads the sealed password only if it is sealed now.
+        const credentialUnit =
+          scope === 'system'
+            ? serviceCredentialUnitOf(config, context.dataDir, deps.platform)
+            : undefined;
+        const credential =
+          credentialUnit !== undefined && (await exists(credentialUnit.path))
+            ? credentialUnit
+            : undefined;
         const spec: ServiceSpec = {
           id: service.id,
           command: daemonCommandOf(deps.self, context.dataDir),
           dataDir: context.dataDir,
           restart: config.service.restart,
           autostart: config.service.autostart,
-          scope: scopeOf(config, deps.platform),
+          scope,
+          credential,
           logon: deps.platform === 'win32' ? config.service.windows_logon : undefined,
           console: config.service.console,
           userId: userIdOf(deps),
@@ -215,6 +234,9 @@ export async function runServiceCommand(
             ? t('service.autostartBootDaemon', { user: spec.userId ?? '' })
             : t(AUTOSTART_MESSAGES[loginOnly ? 'logon' : spec.autostart]),
         );
+        if (credentialUnit !== undefined && credential === undefined) {
+          context.out(t('service.credentialNotSealed'));
+        }
         if (deps.platform === 'linux' && spec.autostart !== 'boot') {
           context.out(t('service.lingerNote'));
         }
