@@ -83,10 +83,11 @@ beforeEach(async () => {
   tmp = await makeTempDataDir();
   const clock = new FakeClock();
   config = parseConfig('backup:\n  when: manual\nsandbox:\n  mode: off\n');
+  // No process: the sessions open over a fake transport.
+  const launcher = new FakeProcessLauncher();
   const clients: ClientFactory = () => {
     adapter = new FakeClientAdapter({
-      // No process: the sessions open over a fake transport.
-      launcher: new FakeProcessLauncher(),
+      launcher,
       baseEnv: { PATH: '/bin' },
       adapterVersion: '1.0.0',
       command: { cmd: 'fake-client', args: ['--acp'] },
@@ -103,6 +104,8 @@ beforeEach(async () => {
       clock,
       vault: new InMemorySecretVault(),
       store: new InMemoryStore({ clock }),
+      // Windows without the Job Object file has no launcher, and then no client is built.
+      launcher,
     },
     logger: captureLogger().logger,
     version: '0.0.0-test',
