@@ -374,6 +374,15 @@ export const VAULT_SEAL_KEY_MODES = ['auto', 'user', 'host'] as const;
 export type VaultSealKeyMode = (typeof VAULT_SEAL_KEY_MODES)[number];
 
 /**
+ * `vault.blob_acl` (Phase 10b, P3b; [proposta]): who may read the file of the sealed password on
+ * Windows (the DPAPI blob). `user_only` (default) replaces the whole DACL of the file by one entry, the
+ * user with full control and no inheritance; `inherit` keeps the rights of the data folder (the way
+ * out if the replacement fails). The DPAPI ties the content to the user either way. Only the Windows adapter reads it.
+ */
+export const VAULT_BLOB_ACL_MODES = ['user_only', 'inherit'] as const;
+export type VaultBlobAclMode = (typeof VAULT_BLOB_ACL_MODES)[number];
+
+/**
  * `vault.keychain_access` (Phase 10b, P3c; [proposta]): who may read the password that `ot vault
  * seal` puts in the System Keychain of macOS without a prompt. `security_tool` (default) trusts
  * only `/usr/bin/security`, the program the daemon runs to read it; `any` trusts any program. Only
@@ -2313,14 +2322,17 @@ export const DaemonConfigSchema = z
     /**
      * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
      * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
-     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a) and `keychain_access` (P3c) are the daemon's too: see
-     * {@link VAULT_SEAL_KEY_MODES} and {@link VAULT_KEYCHAIN_ACCESS_MODES}. The composition takes both out before the adapter reads the rest.
+     * {@link VAULT_UNLOCK_MODES}. `seal_key` (P3a), `blob_acl` (P3b) and `keychain_access` (P3c) are
+     * the daemon's too: see {@link VAULT_SEAL_KEY_MODES}, {@link VAULT_BLOB_ACL_MODES} and
+     * {@link VAULT_KEYCHAIN_ACCESS_MODES}. The composition takes them out before the adapter reads the
+     * rest.
      */
     vault: z
       .looseObject({
         unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential'),
         seal_key: z.enum(VAULT_SEAL_KEY_MODES).default('auto'),
         keychain_access: z.enum(VAULT_KEYCHAIN_ACCESS_MODES).default('security_tool'),
+        blob_acl: z.enum(VAULT_BLOB_ACL_MODES).default('user_only'),
       })
       .prefault({}),
     /**

@@ -12,6 +12,7 @@ import {
   type SystemKeychainOptions,
 } from './macos.js';
 import type { CredentialRunner } from './runner.js';
+import { DpapiSource, dpapiCredentialBlobPath, type DpapiBlobAcl } from './windows.js';
 
 export {
   SYSTEMD_CREDENTIAL_BLOB_FILE,
@@ -30,6 +31,14 @@ export {
   type SystemKeychainAccess,
   type SystemKeychainOptions,
 } from './macos.js';
+export {
+  DPAPI_CREDENTIAL_BLOB_FILE,
+  DPAPI_ENTROPY,
+  DpapiSource,
+  dpapiCredentialBlobPath,
+  type DpapiBlobAcl,
+  type DpapiOptions,
+} from './windows.js';
 export { spawnRunner, type CredentialRunner, type RunOptions, type RunResult } from './runner.js';
 
 /** What a platform adapter needs to place and reach the sealed password. */
@@ -44,6 +53,8 @@ export interface ServiceCredentialSettings {
   readonly credentialsDirectory?: string | undefined;
   /** macOS only: which programs may read the item without a prompt (default `security_tool`). */
   readonly macosAccess?: SystemKeychainAccess | undefined;
+  /** Windows only: who may read the file of the blob (default `user_only`). */
+  readonly windowsBlobAcl?: DpapiBlobAcl | undefined;
 }
 
 /**
@@ -76,7 +87,12 @@ export function createServiceCredentialSource(
       };
       return new SystemKeychainSource(options);
     }
-    // P3b: case 'win32'.
+    case 'win32':
+      return new DpapiSource({
+        blobPath: dpapiCredentialBlobPath(settings.dataDir),
+        acl: settings.windowsBlobAcl,
+        run: settings.run,
+      });
     default:
       return undefined;
   }

@@ -19,7 +19,8 @@ export class FakeOsTrigger implements OsTrigger {
   readonly calls: { readonly op: FakeTriggerOp; readonly id?: string }[] = [];
   /** An operation that fails (`unavailable` when `code` says so) until it is set to `undefined`. */
   failing:
-    { readonly op: FakeTriggerOp; readonly code?: 'command_failed' | 'unavailable' } | undefined;
+    | { readonly op: FakeTriggerOp; readonly code?: 'command_failed' | 'unavailable' | 'denied' }
+    | undefined;
 
   set(spec: OsTriggerSpec): Promise<OsTriggerSetResult> {
     this.calls.push({ op: 'set', id: spec.id });

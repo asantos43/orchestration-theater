@@ -10,6 +10,10 @@ name: Dist service
 # the daemon as a LaunchDaemon with a test id, through the real elevator (`sudo`; the runner has it
 # without a password), proves it comes up (`api.json`) and uninstalls it. Only on this disposable
 # runner; it never touches the id of the product.
+#
+# The job `os-trigger` (Phase 10b, P4; docs/31) is the OS trigger of the scheduler with nobody logged
+# in: a real `systemd --user` timer (linger on, the other sessions ended) and a real S4U task of the
+# Task Scheduler, both with a test prefix and removed at the end. macOS has nothing to try (D11: off).
 
 on:
   pull_request:
@@ -18,6 +22,7 @@ on:
       - 'packages/daemon/src/commands/service*'
       - 'packages/daemon/src/cli.ts'
       - 'packages/daemon/src/config.ts'
+      - 'packages/daemon/src/scheduler/os-trigger/**'
       - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
       - '.github/scripts/macos-boot.mjs'
@@ -26,6 +31,7 @@ on:
     paths:
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/commands/service*'
+      - 'packages/daemon/src/scheduler/os-trigger/**'
       - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
       - '.github/scripts/macos-boot.mjs'
@@ -146,3 +152,53 @@ jobs:
       # at the install, with the message of the elevator, where it does not.
       - name: LaunchDaemon without a login (test id)
         run: node .github/scripts/macos-boot.mjs
+
+  # Phase 10b, P4 (docs/31): the OS trigger of the scheduler rings with no login session. The file
+  # os-trigger-real.test.ts runs only with OT_TEST_REAL_OS_TRIGGER=1 (set here and nowhere else).
+  os-trigger:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # Linger starts the user manager at once and keeps it with no session; then the sessions of the
+      # user that are not ancestors of this job end (as tools/acceptance/service-boot-linux.sh).
+      - name: No login session (ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          ancestors=" "; p=$$
+          while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+            ancestors="$ancestors$p "
+            p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+          done
+          for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+            leader="$(loginctl show-session "$s" -p Leader --value 2>/dev/null)"
+            case "$ancestors" in
+              *" $leader "*) echo "session $s is the one of the job: it stays" ;;
+              *) echo "ending session $s"; sudo loginctl terminate-session "$s" || true ;;
+            esac
+          done
+      - name: The trigger rings (real systemd --user timer / S4U task)
+        shell: bash
+        run: pnpm --filter @otheater/daemon exec vitest run src/scheduler/os-trigger/os-trigger-real.test.ts
+        env:
+          OT_TEST_REAL_OS_TRIGGER: '1'
+      - name: Linger off again (ubuntu)
+        if: always() && runner.os == 'Linux'
+        run: sudo loginctl disable-linger "$USER" || true

@@ -1003,8 +1003,13 @@ describe('the boot task of Windows (Phase 10b, P2b): the calls, with a fake runn
       if (args[0] === '/Delete') return Promise.resolve({ code: 1, stdout: '', stderr: 'denied' });
       if (args[0] === '/Query') {
         queries += 1;
-        // The task exists for the first two reads and is gone after the elevated delete.
-        return Promise.resolve({ code: queries <= 2 ? 0 : 1, stdout: '', stderr: '' });
+        // The task exists for the first two reads (the second one is its XML, of a boot task) and
+        // is gone after the elevated delete.
+        return Promise.resolve({
+          code: queries <= 2 ? 0 : 1,
+          stdout: queries === 2 ? renderTaskXml(BOOT_SPEC) : '',
+          stderr: '',
+        });
       }
       return Promise.resolve({ code: 0, stdout: '', stderr: '' });
     };
@@ -1021,6 +1026,29 @@ describe('the boot task of Windows (Phase 10b, P2b): the calls, with a fake runn
     expect(calls.filter((line) => line.includes('/Delete'))).toHaveLength(1);
   });
 
+  it('uninstall of a logon task whose /Delete fails never asks for the administrator', async () => {
+    const run = new FakeCommandRunner()
+      .on('/Delete', { code: 1, stderr: 'Access is denied.' })
+      .on('/XML', { stdout: renderTaskXml(WINDOWS_SPEC) });
+    const elevator = fakeElevator(DONE);
+    await expect(make(run).uninstall({ elevator })).rejects.toMatchObject({
+      code: 'command_failed',
+      detail: 'Access is denied.',
+    });
+    expect(elevator.requests).toEqual([]);
+  });
+
+  it('uninstall whose trigger cannot be read does not ask for the administrator either', async () => {
+    const run = new FakeCommandRunner()
+      .on('/Delete', { code: 1, stderr: 'Access is denied.' })
+      .on('/XML', { stdout: 'not the XML of a task' });
+    const elevator = fakeElevator(DONE);
+    await expect(make(run).uninstall({ elevator })).rejects.toMatchObject({
+      code: 'command_failed',
+    });
+    expect(elevator.requests).toEqual([]);
+  });
+
   it('uninstall refused with no elevator is a failure of the /Delete', async () => {
     const run = new FakeCommandRunner().on('/Delete', { code: 1, stderr: 'Access is denied.' });
     await expect(make(run).uninstall()).rejects.toMatchObject({
@@ -1030,7 +1058,9 @@ describe('the boot task of Windows (Phase 10b, P2b): the calls, with a fake runn
   });
 
   it('uninstall with the elevation denied ends with the outcome', async () => {
-    const run = new FakeCommandRunner().on('/Delete', { code: 1 });
+    const run = new FakeCommandRunner()
+      .on('/Delete', { code: 1 })
+      .on('/XML', { stdout: renderTaskXml(BOOT_SPEC) });
     await expect(make(run).uninstall({ elevator: fakeElevator(DENIED) })).rejects.toBeInstanceOf(
       ServiceElevationError,
     );
