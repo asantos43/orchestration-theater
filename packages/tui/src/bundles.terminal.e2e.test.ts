@@ -105,6 +105,11 @@ describe.each(backends)('the tab Bundles in a real terminal (%s)', (backend) => 
           await term.type('i');
           await term.getByText('Install a bundle. Origin').expect();
           await term.type(folder);
+          // Enter only after the line shows what was typed. Ink does not split "text\r" read in one
+          // chunk (a `\r` may be part of a paste), so on a slow runner the text and the Enter, written
+          // one after the other, can reach the TUI as a single read: the Enter would be taken as
+          // text and nothing would be asked.
+          await term.getByText(folder).expect();
           await term.press('Enter');
           await term.getByText(`Install ${ID} 1.0.0? This is what it brings:`).expect();
           await term.getByText('It has no verified signature').expect();
