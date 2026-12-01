@@ -13,6 +13,8 @@ function mounted(): MountedApp {
 }
 
 beforeEach(async () => {
+  // The work panel, the tab and the theme are kept in the browser storage, not in the layout.
+  localStorage.clear();
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.style.removeProperty('--chat-w');
   app = await mountApp();
@@ -205,14 +207,14 @@ describe('the cards', () => {
 
 describe('the theme', () => {
   it('cycles system, light and dark, and sets data-theme on the page', () => {
-    const { container, storage } = mounted();
+    const { container } = mounted();
     const button = query(container, '#theme');
     expect(document.documentElement.dataset.theme).toBeUndefined();
     click(button);
     expect(document.documentElement.dataset.theme).toBe('light');
     click(button);
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(storage.getItem('otheater.web.theme')).toBe('dark');
+    expect(localStorage.getItem('otheater.web.theme')).toBe('dark');
     click(button);
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
