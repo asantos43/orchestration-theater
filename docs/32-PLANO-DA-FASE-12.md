@@ -182,6 +182,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Verificação headless (Chromium, playwright-core; o script e as capturas ficam fora do git): sem erro de console, as 11 abas abrem em claro e escuro a 1280 e a 700 px, sem rolagem horizontal da página, e os fluxos clicados funcionam (digitar no shell, indicar no navegador e mandar ao chat, comentar no diff, editor bloqueado e liberado, permissão, layouts, paleta) [V]. O pixel a pixel com a web fica para o P3.
 - [proposta] do P1, para o dono aceitar ou trocar na revisão: o Terminal mostra o estado `sandbox`/`host` e o texto do que isso muda; a indicação do Navegador é por clique no elemento da página de exemplo; o editor de Arquivos só edita com o Ator ocioso (`app.files.edit: idle_only`); só o preset `claude` do mapa de teclas está desenhado (os outros mostram um aviso); a tela dividida mostra outro cenário no segundo chat, sem os cartões de decisão; o pareamento mostra um código de seis dígitos com contagem de expiração; a ordem das abas nos grupos do menu "+".
 - Não testado [N]: toque de verdade em celular (só a emulação de 700 px), Safari e Firefox, leitor de tela, e a conferência visual do dono (ela vale como a revisão do D1).
+- **Revisão do dono (N392, 2026-12-01):** o mockup foi aprovado e todas as [proposta] acima foram aceitas; a onda 3 está liberada.
 
 ### P2. Esqueleto de `packages/web`
 
