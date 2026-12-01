@@ -80,7 +80,7 @@ Por padrão o daemon sobe quando **você** entra (o serviço de logon, por usuá
 msiexec /i OTheater-<versão>-win32-x64.msi /qn SERVICE_MODE=boot VAULT=encrypted-file VAULT_PASSWORD=<a senha>
 ```
 
-A senha vai numa propriedade oculta (`MsiHiddenProperties`), então não deve aparecer no log do `msiexec` **[N: confirmar no log de um runner]**. Em `/qn`, `SERVICE_MODE=boot` **sem** `VAULT_PASSWORD` instala o pacote e registra o serviço, avisa no log e termina com o código 1603 (um sinal que o script de implantação possa ver; o pacote fica instalado) **[proposta; N: o comportamento do 1603 depois do `InstallFinalize`]**. Quem não quer o 1603 passa a senha, ou usa `SERVICE_MODE=logon`.
+A senha vai numa propriedade oculta (`Hidden="yes"`, que o WiX 5 converte em `MsiHiddenProperties`), então não deve aparecer no log do `msiexec` **[N: confirmar no log de um runner]**. Em `/qn`, `SERVICE_MODE=boot` **sem** `VAULT_PASSWORD` instala o pacote e registra o serviço, avisa no log e termina com o código 1603 (um sinal que o script de implantação possa ver; o pacote fica instalado) **[proposta; N: o comportamento do 1603 depois do `InstallFinalize`]**. Quem não quer o 1603 passa a senha, ou usa `SERVICE_MODE=logon`.
 
 **Os limites.**
 - Quem lê o arquivo da credencial selada como administrador (`root`) lê a senha. O selo protege contra outros usuários e contra o disco desligado, não contra o dono da máquina **[N: modelo de ameaça ainda por revisar; docs/31, R6]**.

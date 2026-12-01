@@ -69,7 +69,9 @@ describe('the sources of the .msi', () => {
 
   it('runs `ot service install` after the files and `ot service uninstall` before they go, as the user', () => {
     // The five that start `ot` (self-closing); the two script ones of the boot mode are checked below.
-    const actions = [...product.matchAll(/<CustomAction\s[^>]*\/>/g)].map((m) => m[0]);
+    const actions = [...product.matchAll(/<CustomAction\s[^>]*\/>/g)]
+      .map((m) => m[0])
+      .filter((action) => !/\sScript="/.test(action));
     expect(actions).toHaveLength(5);
     for (const action of actions) {
       expect(action).toMatch(/Execute="deferred"/);
@@ -88,30 +90,41 @@ describe('the sources of the .msi', () => {
 
   it('has the service with no login (Phase 10b, P5): SERVICE_MODE, a hidden password, 1603 with none in /qn', () => {
     expect(product).toContain('<Property Id="SERVICE_MODE" Value="logon" Secure="yes" />');
-    expect(product).toMatch(/<Property Id="VAULT_PASSWORD" Secure="yes" \/>/);
-    // The password is never logged: both the property and the data of the action are hidden.
-    expect(product).toMatch(
-      /<Property Id="MsiHiddenProperties" Value="[^"]*VAULT_PASSWORD[^"]*" \/>/,
-    );
-    expect(product).toMatch(
-      /<Property Id="MsiHiddenProperties" Value="[^"]*OtServiceInstallBoot[^"]*" \/>/,
-    );
+    // The password is never logged: both the property and the data of the action are Hidden (WiX 5
+    // writes MsiHiddenProperties itself; authoring that property is the error WIX0070).
+    expect(product).toContain('<Property Id="VAULT_PASSWORD" Secure="yes" Hidden="yes" />');
+    expect(product).toContain('<Property Id="OtServiceInstallBoot" Hidden="yes" />');
+    expect(product).not.toContain('Id="MsiHiddenProperties"');
     expect(product).toMatch(/<Launch\s+Condition="Installed OR SERVICE_MODE=/);
     // The two script actions: the one that runs `ot` as the user, after the others, and the exit code.
-    expect(product).toMatch(
-      /<CustomAction Id="OtServiceInstallBoot" Script="jscript" Execute="deferred" Impersonate="yes" Return="ignore">/,
-    );
-    expect(product).toMatch(
-      /<CustomAction Id="OtServiceInstallBootExit" Script="jscript" Execute="immediate" Return="check">/,
-    );
+    // WiX 5 takes the script from a file (ScriptSourceFile), never as the inner text of the element.
+    const boot = /<CustomAction\s+Id="OtServiceInstallBoot"[^>]*\/>/.exec(product)?.[0] ?? '';
+    expect(boot).toContain('Script="jscript"');
+    expect(boot).toContain('ScriptSourceFile="$(sys.SOURCEFILEDIR)service-boot.jscript"');
+    expect(boot).toMatch(/Execute="deferred"/);
+    expect(boot).toMatch(/Impersonate="yes"/);
+    expect(boot).toMatch(/Return="ignore"/);
+    const exit = /<CustomAction\s+Id="OtServiceInstallBootExit"[^>]*\/>/.exec(product)?.[0] ?? '';
+    expect(exit).toContain('Script="jscript"');
+    expect(exit).toContain('ScriptSourceFile="$(sys.SOURCEFILEDIR)service-boot-exit.jscript"');
+    expect(exit).toMatch(/Execute="immediate"/);
+    expect(exit).toMatch(/Return="check"/);
+    expect(product).not.toMatch(/<CustomAction[^>]*>\s*[^<\s]/);
+    // The control conditions are attributes in WiX 5 (a <Condition> child is the error WIX0005).
+    expect(product).not.toMatch(/<Condition\b/);
+    expect(product).toMatch(/<Control Id="ServiceMode"[^>]*DisableCondition="NOT LOGON_SERVICE"/);
+    expect(product).toMatch(/<Control Id="VaultPassword"[^>]*DisableCondition="[^"]*SERVICE_MODE/);
     expect(product).toMatch(
       /Action="OtServiceInstallBoot" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE=&quot;boot&quot;"/,
     );
     expect(product).toMatch(
       /Action="OtServiceInstallBootExit" After="InstallFinalize" Condition="[^"]*UILevel&lt;3"/,
     );
-    // The password goes by stdin to `ot vault seal`, never as an argument.
-    expect(product).toContain('vault seal --password-stdin');
+    // The password goes by stdin to `ot vault seal`, never as an argument (it is in the script file).
+    const bootScript = read('installer', 'wix', 'service-boot.jscript');
+    expect(bootScript).toContain('vault seal --password-stdin');
+    expect(bootScript).toContain('BootServiceExit');
+    expect(read('installer', 'wix', 'service-boot-exit.jscript')).toContain('BootServiceExit');
     expect(testScript).toContain("'SERVICE_MODE=weekly'");
     expect(testScript).toContain("'SERVICE_MODE=boot'");
   });
