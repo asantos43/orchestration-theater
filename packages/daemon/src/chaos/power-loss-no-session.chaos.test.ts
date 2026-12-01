@@ -120,7 +120,7 @@ describe.skipIf(process.platform !== 'linux')(
       it.each(slicer.take(POINTS))('killed at %s', async (point) => {
         const rig = await newRig();
         try {
-          await credential.seal(rig);
+          credential.seal(rig);
           const killed = await crashDaemon(rig, { mode: 'first', point, wholeTree: true });
           expect(killed.crash?.point).toBe(point.split(/[:#]/)[0]);
           const before = unlockedBefore(rig);
@@ -136,7 +136,7 @@ describe.skipIf(process.platform !== 'linux')(
         const delayMs = new SeededRandom(SEED).int(0, RANGE_MS);
         const rig = await newRig();
         try {
-          await credential.seal(rig);
+          credential.seal(rig);
           const killed = await crashDaemon(rig, { mode: 'first', delayMs, wholeTree: true });
           const before = unlockedBefore(rig);
           const report = (await restartDaemon(rig)) as Report;
@@ -161,7 +161,7 @@ describe.skipIf(process.platform !== 'linux')(
         const clock = { OT_CHILD_REAL_CLOCK: '1', OT_CHILD_INSTALL_NOTE: '1' };
         const keepGoing = { ...clock, OT_CHILD_NO_WAIT: '1' };
         try {
-          await credential.seal(rig);
+          credential.seal(rig);
           // The first daemon only opens a chat: it gives the schedule a scenario to run in.
           const first = startDaemon(rig, 'chat', undefined, clock);
           const { scenarioId } = (await first.line(SCENARIO_LINE, STEP_MS)) as {
@@ -261,7 +261,7 @@ describe.skipIf(process.platform !== 'linux')(
           const rig = await newRig();
           try {
             // A boot with the right credential makes the vault; then the credential is spoiled.
-            await credential.seal(rig);
+            credential.seal(rig);
             const good = (await restartDaemon(rig)) as Report;
             expect(good.vaultLocked).toBe(false);
             expect(vaultEvents(rig.storePath).unlocked).toEqual([MECHANISM[credential.path]]);

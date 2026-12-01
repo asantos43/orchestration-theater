@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Part of the chaos tests of Phase 10b, P6a (excluded from the build of the package).
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  SYSTEMD_CREDENTIAL_NAME,
-  SystemdCredsSource,
-  systemdCredentialBlobPath,
-} from '@otheater/adapter-service-credential';
-import { Secret } from '@otheater/core';
 import { noSessionEnv, SESSION_VARIABLES, type ChaosRig } from './harness.js';
 import { SCENARIO_A_CHILD_SCRIPT } from './scenario-a-fixture.js';
 
@@ -123,9 +117,39 @@ export interface Credential {
   /** The `env` for the rig: tells the child which source it has. */
   readonly env: Readonly<Record<string, string>>;
   /** Seals the right password (what `ot vault seal` does, run by the user in a session). */
-  seal(rig: ChaosRig): Promise<void>;
+  seal(rig: ChaosRig): void;
   /** Leaves a credential that does not open the vault (a blob that is not one, a wrong password). */
   corrupt(rig: ChaosRig): void;
+}
+
+// The daemon imports no adapter outside `compose.ts` (the rule `daemon-adapters-only-in-compose`), so
+// the case seals the way `ot vault seal` does (`SystemdCredsSource.seal`, P3a) with the program of
+// the system itself and these two names, which must stay the same as `adapter-service-credential`.
+const SYSTEMD_CREDENTIAL_NAME = 'otheater-vault-password';
+const SYSTEMD_CREDENTIAL_BLOB_FILE = 'vault-password.cred';
+
+function blobPath(rig: ChaosRig): string {
+  return join(rig.dataDir, SYSTEMD_CREDENTIAL_BLOB_FILE);
+}
+
+/** Seals the password with `systemd-creds encrypt --user` (no root), in a file beside the blob and renamed. */
+function sealWithSystemdCreds(rig: ChaosRig): void {
+  mkdirSync(rig.dataDir, { recursive: true, mode: 0o700 });
+  const dir = mkdtempSync(join(rig.dataDir, '.seal-'));
+  try {
+    const out = join(dir, 'blob');
+    const sealed = spawnSync(
+      'systemd-creds',
+      ['encrypt', '--user', `--name=${SYSTEMD_CREDENTIAL_NAME}`, '-', out],
+      { input: TEST_VAULT_PASSWORD, encoding: 'utf8', timeout: 30_000 },
+    );
+    if (sealed.status !== 0) {
+      throw new Error(`systemd-creds encrypt --user failed: ${sealed.stderr.split('\n')[0] ?? ''}`);
+    }
+    renameSync(out, blobPath(rig));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function fakeCredential(rig: ChaosRig): string {
@@ -195,22 +219,18 @@ export function chooseCredential(
     path,
     why,
     env: { OT_CHILD_CREDENTIAL: path },
-    async seal(rig) {
+    seal(rig) {
       if (path === 'fake') {
         writeFileSync(fakeCredential(rig), TEST_VAULT_PASSWORD, { mode: 0o600 });
-        return;
+      } else {
+        sealWithSystemdCreds(rig);
       }
-      await new SystemdCredsSource({
-        blobPath: systemdCredentialBlobPath(rig.dataDir),
-        key: 'user',
-        credentialsDirectory: undefined,
-      }).seal(new Secret(TEST_VAULT_PASSWORD));
     },
     corrupt(rig) {
       if (path === 'fake') {
         writeFileSync(fakeCredential(rig), `${TEST_VAULT_PASSWORD} (wrong)`, { mode: 0o600 });
       } else {
-        writeFileSync(systemdCredentialBlobPath(rig.dataDir), 'not a systemd credential', {
+        writeFileSync(blobPath(rig), 'not a systemd credential', {
           mode: 0o600,
         });
       }
