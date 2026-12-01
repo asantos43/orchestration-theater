@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: MPL-2.0
+import { useState, type MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLayoutStore, useLayout, useShell } from '../context.js';
+import type { ThemeMode } from '../defaults.js';
+import {
+  SAMPLE_DAEMON_ADDRESS,
+  SAMPLE_FILTERS,
+  SAMPLE_SCENARIOS,
+  SAMPLE_SUBSCRIPTIONS,
+  WARN_PERCENT,
+  type SampleSubscription,
+} from '../sample.js';
+import { SideToggleIcon } from './icons.js';
+
+export const SIDEBAR_SECTIONS = { scenarios: 'sidebar.scenarios', subscriptions: 'sidebar.subs' };
+
+function DotSpan(props: { readonly kind: string }) {
+  return <span className={props.kind === '' ? 'dot' : `dot ${props.kind}`}></span>;
+}
+
+function SubscriptionRow(props: { readonly sub: SampleSubscription }) {
+  const { t } = useTranslation();
+  const { sub } = props;
+  const week =
+    sub.resetWeek === undefined ? '' : `${t(`days.${sub.resetWeek.day}`)} ${sub.resetWeek.time}`;
+  if (sub.kind === 'plan') {
+    const title = t('sidebar.planTitle', {
+      id: sub.id,
+      five: sub.five,
+      resetFive: sub.resetFive,
+      week: sub.week,
+      resetWeek: week,
+    });
+    return (
+      <div className="sub" title={title}>
+        <div className="row">
+          <span>{sub.id}</span>
+          <span>
+            {sub.five}%<span className="wv">{t('sidebar.weekValue', { week: sub.week })}</span>
+          </span>
+        </div>
+        <div className="bar">
+          <i
+            className={sub.five >= WARN_PERCENT ? 'w' : undefined}
+            style={{ width: String(sub.five) + '%' }}
+          ></i>
+        </div>
+        <div className="bar wk">
+          <i style={{ width: String(sub.week ?? 0) + '%' }}></i>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="sub">
+      <div className="row">
+        <span>{sub.id}</span>
+        <span>{t(`sample.subs.${sub.key}.side`)}</span>
+      </div>
+      <div className="bar">
+        <i className="a" style={{ width: String(sub.five) + '%' }}></i>
+      </div>
+    </div>
+  );
+}
+
+function RailQuota(props: { readonly sub: SampleSubscription }) {
+  const { t } = useTranslation();
+  const { sub } = props;
+  if (sub.kind === 'plan') {
+    return (
+      <div
+        className="q"
+        title={t('sidebar.railPlan', { id: sub.id, five: sub.five, week: sub.week })}
+      >
+        <div className="bar">
+          <i
+            className={sub.five >= WARN_PERCENT ? 'w' : undefined}
+            style={{ width: String(sub.five) + '%' }}
+          ></i>
+        </div>
+        <div className="bar wk">
+          <i style={{ width: String(sub.week ?? 0) + '%' }}></i>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      className="q"
+      title={t('sidebar.railOther', { id: sub.id, usage: t(`sample.subs.${sub.key}.side`) })}
+    >
+      <div className="bar">
+        <i className="a" style={{ width: String(sub.five) + '%' }}></i>
+      </div>
+    </div>
+  );
+}
+
+export interface SidebarProps {
+  readonly themeMode: ThemeMode;
+  readonly onToggleTheme: () => void;
+  readonly onToggleSide: () => void;
+}
+
+/** The side bar of the mockup (`aside.side`): scenarios and subscriptions, or the rail when it is retracted. */
+export function Sidebar(props: SidebarProps) {
+  const { t } = useTranslation();
+  const layout = useLayout();
+  const store = useLayoutStore();
+  const shell = useShell();
+  const collapsed = layout.sidebarCollapsed;
+  const [filter, setFilter] = useState<string>('all');
+  const [selected, setSelected] = useState<string>('loja-api');
+
+  const toggleSection = (id: string) => (event: MouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest('.add') !== null) return;
+    store.setSectionCollapsed(id);
+  };
+  const scenariosClosed = layout.collapsedSections.includes(SIDEBAR_SECTIONS.scenarios);
+  const subsClosed = layout.collapsedSections.includes(SIDEBAR_SECTIONS.subscriptions);
+
+  return (
+    <aside className="side">
+      <div className="side-top">
+        <div className="logo">{t('brand.logo')}</div>
+        <div className="brand">{t('brand.name')}</div>
+        <button
+          className="ib"
+          id="side-toggle"
+          title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          onClick={props.onToggleSide}
+        >
+          <SideToggleIcon collapsed={collapsed} />
+        </button>
+      </div>
+
+      <div className="side-scroll">
+        <div className={scenariosClosed ? 'sec closed' : 'sec'} data-sec="cen">
+          <div className="sec-h" onClick={toggleSection(SIDEBAR_SECTIONS.scenarios)}>
+            <span className="chev">▾</span>
+            {t('sidebar.scenarios')}
+            <button className="add" title={t('sidebar.newScenario')}>
+              +
+            </button>
+          </div>
+          <div className="sec-b">
+            <div className="filters">
+              {SAMPLE_FILTERS.map((id) => (
+                <span
+                  key={id}
+                  className={filter === id ? 'chip on' : 'chip'}
+                  onClick={() => {
+                    setFilter(id);
+                  }}
+                >
+                  {t(`sidebar.filters.${id}`)}
+                </span>
+              ))}
+            </div>
+            {SAMPLE_SCENARIOS.map((s) => (
+              <div
+                key={s.id}
+                className={selected === s.id ? 'item on' : 'item'}
+                onClick={() => {
+                  setSelected(s.id);
+                }}
+              >
+                <span className={`ic ${s.kind}`}>{t(`sidebar.kinds.${s.kind}`)}</span>
+                <div className="nm">
+                  <div>{s.id}</div>
+                  <small>{t(`sample.scenarios.${s.id}`)}</small>
+                </div>
+                <DotSpan kind={s.dot} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={subsClosed ? 'sec closed' : 'sec'} data-sec="ass">
+          <div className="sec-h" onClick={toggleSection(SIDEBAR_SECTIONS.subscriptions)}>
+            <span className="chev">▾</span>
+            {t('sidebar.subscriptions')}
+            <span className="leg" title={t('sidebar.legendTitle')}>
+              <i style={{ height: '4px' }}></i>
+              {t('sidebar.legendFive')} <i style={{ height: '2px' }}></i>
+              {t('sidebar.legendWeek')}
+            </span>
+            <button
+              className="add"
+              title={t('sidebar.addSubscription')}
+              data-open="settings"
+              data-sub="subscriptions"
+              onClick={() => {
+                shell.openTab('settings', 'subscriptions');
+              }}
+            >
+              +
+            </button>
+          </div>
+          <div className="sec-b">
+            {SAMPLE_SUBSCRIPTIONS.map((sub) => (
+              <SubscriptionRow key={sub.key} sub={sub} />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="rail">
+        {SAMPLE_SCENARIOS.map((s) => (
+          <div
+            key={s.id}
+            className={selected === s.id ? 'item on' : 'item'}
+            title={t('sidebar.railTitle', { name: s.id, status: t(`sample.scenarios.${s.id}`) })}
+            onClick={() => {
+              setSelected(s.id);
+            }}
+          >
+            <span className={`ic ${s.kind}`}>{s.initial}</span>
+            <DotSpan kind={s.dot} />
+          </div>
+        ))}
+        <button className="ib" title={t('sidebar.newScenario')}>
+          +
+        </button>
+        <hr />
+        {SAMPLE_SUBSCRIPTIONS.map((sub) => (
+          <RailQuota key={sub.key} sub={sub} />
+        ))}
+      </div>
+
+      <div className="side-foot">
+        <button
+          className="nav"
+          data-open="plugins"
+          title={t('sidebar.plugins')}
+          onClick={() => {
+            shell.openTab('plugins');
+          }}
+        >
+          <span className="gl">◫</span>
+          <span className="lbl">{t('sidebar.plugins')}</span>
+          <span className="cnt">{SAMPLE_PLUGIN_COUNT}</span>
+        </button>
+        <button
+          className="nav"
+          data-open="settings"
+          title={t('sidebar.settings')}
+          onClick={() => {
+            shell.openTab('settings');
+          }}
+        >
+          <span className="gl">⚙</span>
+          <span className="lbl">{t('sidebar.settings')}</span>
+        </button>
+        <div
+          className="daemon"
+          title={t('sidebar.daemonTitle', { address: SAMPLE_DAEMON_ADDRESS })}
+        >
+          <span className="dot ok"></span>
+          <span className="lbl">{t('sidebar.daemon', { address: SAMPLE_DAEMON_ADDRESS })}</span>
+        </div>
+        <button
+          className="nav"
+          id="theme"
+          title={t('sidebar.themeTitle', { mode: t(`theme.${props.themeMode}`) })}
+          onClick={props.onToggleTheme}
+        >
+          <span className="gl">◐</span>
+          <span className="lbl">{t('sidebar.theme')}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/** The count the mockup shows next to Plugins. */
+const SAMPLE_PLUGIN_COUNT = 3;
