@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { access, rm, stat } from 'node:fs/promises';
-import { homedir as osHomedir } from 'node:os';
+import { homedir as osHomedir, userInfo } from 'node:os';
 import { isAbsolute, parse, relative, resolve } from 'node:path';
 import { hasErrorCode } from '@otheater/core';
 import { API_ROUTES } from '@otheater/protocol';
@@ -69,6 +69,8 @@ export interface ServiceCommandDeps {
   readonly fetch?: ApiFetch | undefined;
   /** How a daemon that did not stop is ended, as a last resort (default: `process.kill`). */
   readonly kill?: ((pid: number, signal: NodeJS.Signals) => void) | undefined;
+  /** Phase 10b, P2c: the name of the user, for the `UserName` of a LaunchDaemon (default: the system's). */
+  readonly userName?: string | undefined;
 }
 
 export interface ServiceOptions {
@@ -85,8 +87,21 @@ const KILL_WAIT_MS = 5_000;
 const STOP_REQUEST_MS = 5_000;
 const POLL_MS = 100;
 
-/** Windows has no `PATH` of the service of its own; the others get the one of the shell that installs. */
-function userIdOf(platform: NodeJS.Platform, env: Env): string | undefined {
+/**
+ * `DOMAIN\user` on Windows; on macOS the name of the user, for the `UserName` of a LaunchDaemon
+ * (Phase 10b, P2c); unknown on Linux.
+ */
+function userIdOf(deps: ServiceCommandDeps): string | undefined {
+  const { platform, env } = deps;
+  if (platform === 'darwin') {
+    const name = deps.userName ?? env.USER ?? env.LOGNAME;
+    if (name !== undefined && name !== '') return name;
+    try {
+      return userInfo().username;
+    } catch {
+      return undefined;
+    }
+  }
   if (platform !== 'win32') return undefined;
   const user = env.USERNAME;
   if (user === undefined || user === '') return undefined;
@@ -164,11 +179,12 @@ export async function runServiceCommand(
         // choice of the profile in the daemon with no session (`api_only` skips the subscription
         // profiles and writes `daemon.notice`). Both come with the steps above; with `allow`, the
         // default, nothing changes.
-        // P2a brought `boot` to Linux and P2b to Windows; P2c (macOS) removes it for its system.
+        // P2a brought `boot` to Linux, P2b to Windows and P2c to macOS: any other system refuses it.
         if (
           config.service.autostart === 'boot' &&
           deps.platform !== 'linux' &&
-          deps.platform !== 'win32'
+          deps.platform !== 'win32' &&
+          deps.platform !== 'darwin'
         ) {
           context.err(t('service.bootUnavailable'));
           return SERVICE_EXIT.boot_unavailable;
@@ -182,18 +198,27 @@ export async function runServiceCommand(
           scope: scopeOf(config, deps.platform),
           logon: deps.platform === 'win32' ? config.service.windows_logon : undefined,
           console: config.service.console,
-          userId: userIdOf(deps.platform, deps.env),
+          userId: userIdOf(deps),
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,
         };
         const callContext = installContextOf(deps, config.service);
         const result = await service.install(spec, callContext);
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
-        context.out(t(AUTOSTART_MESSAGES[spec.autostart]));
+        // A LaunchDaemon (`boot`, scope `system`) is started by loading it: `RunAtLoad`. On macOS
+        // `boot` with the LaunchAgent (`macos_scope: launch_agent`) is the login mode, and says so.
+        const isDarwin = deps.platform === 'darwin';
+        const startedByLoading = isDarwin && spec.autostart === 'boot' && spec.scope === 'system';
+        const loginOnly = isDarwin && spec.autostart === 'boot' && spec.scope !== 'system';
+        context.out(
+          startedByLoading
+            ? t('service.autostartBootDaemon', { user: spec.userId ?? '' })
+            : t(AUTOSTART_MESSAGES[loginOnly ? 'logon' : spec.autostart]),
+        );
         if (deps.platform === 'linux' && spec.autostart !== 'boot') {
           context.out(t('service.lingerNote'));
         }
-        if (spec.autostart !== 'manual' && !options.noStart) {
+        if (spec.autostart !== 'manual' && !startedByLoading && !options.noStart) {
           if (await isLive()) {
             context.out(t('service.alreadyRunning'));
           } else {

@@ -4,7 +4,7 @@ import { userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { ElevationPurpose } from '@otheater/protocol';
 import type { CommandRunner, CommandResult } from './command-runner.js';
-import { ServiceElevationError } from './elevation-error.js';
+import { requestElevated, ServiceElevationError } from './elevation-error.js';
 import { shellQuote, type ElevatorPort } from './elevator-port.js';
 import { readOrUndefined } from './launchd.js';
 import {
@@ -385,19 +385,13 @@ export class SystemdServiceManager implements ServiceManager {
     });
   }
 
-  /**
-   * One request to the elevator. Without an elevator, `noElevator` is thrown; a request that was
-   * only printed or that failed is thrown as {@link ServiceElevationError}, which the command turns
-   * into its message and exit code.
-   */
+  /** One request to the elevator (see {@link requestElevated}); `step.noElevator` is thrown without one. */
   async #elevate(elevator: ElevatorPort | undefined, step: ElevatedStep): Promise<void> {
-    if (elevator === undefined) throw step.noElevator;
-    const result = await elevator.request({
-      command: step.command,
-      args: step.args,
-      purpose: step.purpose,
-    });
-    if (result.kind !== 'done') throw new ServiceElevationError(result);
+    await requestElevated(
+      elevator,
+      { command: step.command, args: step.args, purpose: step.purpose },
+      step.noElevator,
+    );
   }
 
   // --- the calls to systemctl and the files ---
