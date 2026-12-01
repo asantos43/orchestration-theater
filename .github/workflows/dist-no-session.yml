@@ -1,0 +1,81 @@
+name: Dist no-session
+
+# The acceptance of Phase 10b (P6b; docs/31, D6; docs/reference/phase10b-acceptance.md): the daemon
+# comes back with nobody logged on. A simulated boot on each of the three systems, with the product's
+# own service (a TEST id, never `otheater-daemon`), the fake agent as the Executor and a fake
+# notification plugin. Per runner the script tools/acceptance/no-session/no-session.mjs:
+#
+#   1. makes a play that stops at its push (the piece to be resumed) and a chat for the plugin;
+#   2. seals the master password of the vault (an obvious test one) with `ot vault seal`;
+#   3. installs the service with `autostart: boot` and stops it, and writes a schedule that falls due
+#      while it is stopped;
+#   4. ends the other sessions of the user (Linux) and "boots": `systemctl restart user@<uid>.service`
+#      (Linux, user_linger), `systemctl start <id>.service` (Linux, system), `schtasks /Run` (Windows)
+#      or `launchctl kickstart system/<id>` (macOS);
+#   5. fails the job unless ALL FOUR happened: `vault.unlocked` by the credential of the service
+#      (systemd-creds, dpapi or system-keychain), the schedule fired, `daemon.recovered` resumed the
+#      interrupted play, and the notification reached the fake plugin;
+#   6. uninstalls, and writes `$GITHUB_STEP_SUMMARY` and a JSON artifact (1 day).
+#
+# [proposta] Only by hand (`workflow_dispatch`): it installs a real service and ends the sessions, so
+# it never runs on its own. The script refuses to run without CI=true. It publishes nothing: no
+# release, no tag; the permissions are read-only. A runner does not reboot, so what is proven is the
+# path of the service at boot, not the power button (that is the roteiro of spikes/no-session/, with
+# the owner) [N].
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dist-no-session-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  no-session:
+    name: no-session (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-user_linger, os: ubuntu-latest, scope: user_linger }
+          - { name: linux-system, os: ubuntu-latest, scope: system }
+          - { name: windows, os: windows-latest, scope: user_linger }
+          - { name: macos, os: macos-latest, scope: user_linger }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+      - run: pnpm build
+        timeout-minutes: 15
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # The scope key matters only on Linux; the other systems ignore it.
+      - name: The simulated boot, with nobody logged on
+        shell: bash
+        timeout-minutes: 12
+        run: node tools/acceptance/no-session/no-session.mjs run --linux-scope "${{ matrix.scope }}"
+      # Whatever the run left (the service, the sealed password, linger, the run folder): the same
+      # idempotent cleanup the script does at its end.
+      - name: Cleanup
+        if: always()
+        shell: bash
+        timeout-minutes: 5
+        run: node tools/acceptance/no-session/no-session.mjs cleanup
+      - name: Result (1 day)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-session-${{ matrix.name }}
+          path: ${{ runner.temp }}/otheater-no-session/result.json
+          retention-days: 1
+          if-no-files-found: warn

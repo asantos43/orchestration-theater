@@ -48,25 +48,23 @@ Lido no código em 2026-11-29 [V]:
 
 ## Passos
 
-| Passo | Título | Depende de | Pode correr junto com | Estado |
-|---|---|---|---|---|
 | Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|---|
-| P0 | Plano e decisões (versão 1; esta versão 2 é o P0b) | — | nada | P1 | feito (#476) |
-| P0b | Plano versão 2 (este documento) | — | 9b, P1 | nada | feito (este PR) |
-| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | — | P0 | a 9b inteira | feito (o roteiro do Windows espera o dono) |
-| P2 | Núcleo do serviço sem login: chaves, tipos, a porta de elevação, os eventos e a detecção de "sem sessão" | A | P0b | P2d | a fazer |
-| P2a | Linux: `user_linger` e `system` | B | P2 | P2b, P2c, P2d, P3 | a fazer |
-| P2b | Windows: a tarefa de boot com `s4u` ou `password` | B | P2 | P2a, P2c, P2d, P3 | a fazer |
-| P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | a fazer |
-| P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | a fazer |
-| P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
-| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
-| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
-| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (este PR) |
-| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (este PR) |
-| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (este PR) |
-| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
+| P0 | Plano e decisões (versão 1) | — | nada | P1 | feito (#476) |
+| P0b | Plano versão 2 (este documento) | — | 9b, P1 | nada | feito (#496) |
+| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | — | P0 | a 9b inteira | feito (#486; o roteiro do Windows espera o dono) |
+| P2 | Núcleo do serviço sem login: chaves, tipos, a porta de elevação, os eventos e a detecção de "sem sessão" | A | P0b | P2d | feito (#497) |
+| P2a | Linux: `user_linger` e `system` | B | P2 | P2b, P2c, P2d, P3 | feito (#505) |
+| P2b | Windows: a tarefa de boot com `s4u` ou `password` | B | P2 | P2a, P2c, P2d, P3 | feito (#500) |
+| P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | feito (#508) |
+| P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | feito (#498) |
+| P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | feito (#501) |
+| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (#510) |
+| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (#513) |
+| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (#514) |
+| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (#512) |
+| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (#515) |
+| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos (P6a) e o roteiro opcional do reinício real | E | P1 a P5 | nada | feito (este PR é o P6b; o P6a é o caso do caos) |
 
 **Ondas.** A: P2 e P2d. B: P2a, P2b, P2c e P3, que partem da main depois do P2. C: P3a, P3b, P3c e P4. D: P5. E: P6. Cada passo parte da main, com arquivos próprios. Os passos de um sistema só não mexem nos arquivos dos outros: o serviço fica em `systemd.ts`, `windows-task.ts` e `launchd.ts`, e a credencial em um arquivo por sistema.
 

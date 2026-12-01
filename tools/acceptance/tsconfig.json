@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "allowJs": true, "checkJs": false, "noEmit": true, "composite": false },
-  "include": ["*.mjs"]
+  "include": ["*.mjs", "no-session/*.mjs"]
 }
