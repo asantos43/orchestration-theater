@@ -6,7 +6,7 @@ A Fase 11c terminou: os passos P0 a P18 do docs/28 estão na main, e o fechament
 
 Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde e por squash, sem o ok do dono em cada PR. O PR deste plano também.
 
-**Fase fechada em 2026-12-01.** Os passos P1 a P6c estão na main (#476 a #518). O aceite real (`dist-no-session.yml`, run 46647318181) passou nos três sistemas, e as propostas foram aceitas pelo dono (N382 e N383) [V].
+**Fase fechada em 2026-12-01.** Os passos P1 a P6c estão na main (#476 a #518). O aceite real (`dist-no-session.yml`, run 46647318181) passou nos três sistemas, e as propostas foram aceitas pelo dono (N382 a N384) [V].
 
 **Regra central da fase:** desligar e religar a máquina sem ninguém fazer login não muda o que o OTheater faz. O daemon sobe, destranca os segredos sem ninguém digitar nada, reconcilia, roda o que estava na janela e notifica.
 - Nunca se guarda segredo em texto claro (critério da §5.21, decidido em 2026-11-14, N21).
@@ -14,7 +14,7 @@ Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com
 
 ## Decisões do plano (2026-11-29 a 2026-12-01)
 
-Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354, N355, N368 a N370, N372 a N375, N382 e N383) e na §12 da arquitetura (itens 17 e 40).
+Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N354, N355, N368 a N370, N372 a N375 e N382 a N384) e na §12 da arquitetura (itens 17 e 40).
 
 | D | N | Decisão |
 |---|---|---|
@@ -34,6 +34,7 @@ Foram tomadas pelo dono por múltipla escolha. Estão registradas no [docs/13](1
 | D14 | N375 | **Divisão:** um núcleo e um passo por sistema. O serviço (P2, depois P2a a P2c) e o cofre (P3, depois P3a a P3c) andam em paralelo por sistema. |
 | D15 | N382 | **As escolhas [proposta] dos passos foram aceitas** (2026-12-01), em três lotes: as do P2 ao P3c, as do P4 e do P5 e as do P6a e do P6b. |
 | D16 | N383 | **O id do serviço não vira chave** (2026-12-01): o produto usa `otheater-daemon` (§5.1), e o id de teste fica só no driver do aceite. |
+| D17 | N384 | **As propostas do P6c aceitas** (2026-12-01): `project` no aviso da agenda, a desinstalação conferida no escopo da instalação, saída com código 2 sem launcher, `notifications` e `limits` no `result.json` e o launcher compilado só no job do Windows. |
 
 ## Ponto de partida
 
