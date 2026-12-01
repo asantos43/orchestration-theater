@@ -3935,7 +3935,7 @@ Decidida em 2026-11-14 (N21): fase própria, logo depois da Fase 11 (5.21). Desd
 
 ### Fase 12 — Interface web (depois da Fase 10b; base do app Android)
 
-O plano é o [docs/32](../32-PLANO-DA-FASE-12.md) (2026-12-01, N385 a N391): 24 passos em seis ondas, começando pela base e pela fidelidade ao mockup (N391).
+O plano é o [docs/32](../32-PLANO-DA-FASE-12.md) (2026-12-01, N385 a N391 e N393): 26 passos em seis ondas, começando pela base e pela fidelidade ao mockup (N391).
 
 Fica fora do caminho crítico e do total. Deixou de ser opcional em 2026-11-14, porque o app Android (Fase 14) a reaproveita. Começa depois da Fase 10b (decisão do dono, 2026-11-14, v0.29, item 12 da seção 12), e não mais a qualquer momento depois da Fase 6.
 
@@ -3953,7 +3953,7 @@ Fica fora do caminho crítico e do total. Deixou de ser opcional em 2026-11-14, 
 - O daemon serve o build da web na própria porta, e `ot web` abre o navegador com um código de uso único que vira um cookie HttpOnly (`web.serve: daemon | off`, N388).
 - Os visualizadores do Folder Browser são copiados para `packages/file-viewers`, com uma interface `FileSource` no lugar da ponte do Electron (N389).
 - A aprovação assíncrona de permissão (uma porta no core) e a sandbox na sessão direta em `readonly`, os itens (1) e (4) da N206 (N390).
-- O que a web acrescenta à TUI: DAG desenhado, arrastar para reordenar papéis, desenho gráfico dos painéis declarativos dos plugins (o mouse a TUI já tem desde a Fase 7, N34).
+- O que a web acrescenta à TUI: o editor visual dos workflows em grafo, sincronizado nas duas vias com o YAML e sobre a API da N297 (`web.workflows.editor: sync | graph | yaml`, N393); DAG desenhado, arrastar para reordenar papéis, desenho gráfico dos painéis declarativos dos plugins (o mouse a TUI já tem desde a Fase 7, N34).
 - Navegador compartilhado na tela (5.19): transmissão da sessão, controle pelo Produtor e modo **indicar**, genérico, com as indicações `web_element` anexadas à mensagem do chat.
 - Extensão Manifest V3 no navegador do Produtor (5.19, N40), o Opera primeiro: pareamento com o daemon por WebSocket, controle pela `chrome.debugger` (ou pela alternativa com content script), grupo de abas por cenário, botão de parar e espelho da aba no painel do navegador.
 - Mapa de teclas e capacidades do Claude Desktop (5.13, N39), na parte que roda no navegador:

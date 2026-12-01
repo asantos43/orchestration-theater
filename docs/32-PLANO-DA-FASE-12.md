@@ -72,6 +72,7 @@ Lido no código em 2026-12-01 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
+| P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | a fazer |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
@@ -88,17 +89,18 @@ Lido no código em 2026-12-01 [V]:
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | a fazer |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P7 | P11 a P13, P15 | a fazer |
 | P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | a fazer |
+| P15b | Aba Workflows com o editor em grafo, sincronizado com o YAML (N393) | 3 | P1b, P2, P3, P5 | P11 a P15 | a fazer |
 | P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | a fazer |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
 | P18 | `api.remote: vpn`, TLS com impressão digital fixada, `ot pair` e tokens por aparelho | 5 | P4 | P19, P20 | a fazer |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | a fazer |
-| P21 | Aceite da fase | 6 | P1 a P20 | nada | a fazer |
+| P21 | Aceite da fase | 6 | P1 a P20, com o P1b e o P15b | nada | a fazer |
 
 **Ondas.**
-- **1:** P1 a P6.
+- **1:** P1 a P6, mais o P1b (N393).
 - **2:** P7 a P10.
-- **3:** P11 a P15, só depois do ok do dono no P1.
+- **3:** P11 a P15, só depois do ok do dono no P1, e o P15b, só depois do ok do dono no P1b.
 - **4:** P16 e P17.
 - **5:** P18 e P19.
 - **6:** P20 e P21. O P20 não depende da web e pode correr junto com qualquer onda; fica na 6 para não disputar a vez com a base.
@@ -134,6 +136,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `actors.show_file` | `auto`, `ask`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `app.terminal` | `sandbox`, `host`, `off` (já existe) | P13 | §5.13 |
 | `app.dictation.engine` | escolhido pela medição do P14 | P14 | §5.13 |
+| `web.workflows.editor` | `sync` (o grafo e o YAML editam o mesmo workflow, nas duas vias), `graph` (só o grafo; o YAML só para ler), `yaml` (só o YAML; o grafo só para ler) | P15b | N393 (os modos foram decididos pelo dono) |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |
@@ -151,6 +154,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - `browser.screencast.started`, `browser.screencast.stopped`, `browser.control.taken`, `browser.control.released` e `browser.annotation.added` (`web_element`);
 - `extension.paired`, `extension.unpaired` e `extension.stop_pressed`;
 - `pairing.started`, `pairing.completed` e `pairing.failed`;
+- nenhum evento novo para o editor de workflows: salvar e ativar já emitem `workflow.library.changed`; o aviso de conversão com perda (P15b) aparece no editor e vai junto no pedido de salvar **[proposta]**;
 - `discovery.found` e `discovery.lost` (já citados na §5.12), e `daemon.notice` com o `kind` `discovery_unavailable` quando o Tailscale local não responde.
 
 ## Detalhe dos passos
@@ -183,6 +187,17 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - [proposta] do P1, para o dono aceitar ou trocar na revisão: o Terminal mostra o estado `sandbox`/`host` e o texto do que isso muda; a indicação do Navegador é por clique no elemento da página de exemplo; o editor de Arquivos só edita com o Ator ocioso (`app.files.edit: idle_only`); só o preset `claude` do mapa de teclas está desenhado (os outros mostram um aviso); a tela dividida mostra outro cenário no segundo chat, sem os cartões de decisão; o pareamento mostra um código de seis dígitos com contagem de expiração; a ordem das abas nos grupos do menu "+".
 - Não testado [N]: toque de verdade em celular (só a emulação de 700 px), Safari e Firefox, leitor de tela, e a conferência visual do dono (ela vale como a revisão do D1).
 - **Revisão do dono (N392, 2026-12-01):** o mockup foi aprovado e todas as [proposta] acima foram aceitas; a onda 3 está liberada.
+
+### P1b. Tela do editor de workflows em grafo no mockup (N393)
+
+**Arquivos:** `docs/framework-ideas/mockup/app.html` (a aba Workflows que o P1 criou).
+
+**O que faz:**
+- Acrescenta à aba Workflows o editor em grafo, no estilo do DAG da Visão geral, ao lado do editor de YAML que já está lá.
+- Os nós são os passos do workflow e as arestas, as dependências. Há uma paleta de tipos de passo para arrastar, um painel com as propriedades do nó escolhido e os erros do validador marcados no nó.
+- O seletor dos três modos de `web.workflows.editor` (`sync`, `graph` e `yaml`) e a simulação com o agente falso, que pinta o estado de cada nó.
+- Os dados de exemplo entram no `MOCK`.
+- **Revisão do dono:** o P15b só começa depois do ok do dono nesta tela, por múltipla escolha, como no P1.
 
 ### P2. Esqueleto de `packages/web`
 
@@ -276,6 +291,15 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **P15:**
   - Uma porta assíncrona de permissão no core: a sessão pausa, o cartão aparece na web e na TUI, e a resposta (ou o prazo) a retoma.
   - A sandbox do launcher na sessão direta em `readonly`.
+
+### P15b. Aba Workflows com o editor em grafo (N393)
+
+- A aba Workflows inteira, como no mockup do P1 e do P1b: a lista das versões com a ativa, o editor de YAML (CodeMirror 6) com o validador e o editor em grafo (@xyflow/react, estilizado pelo mockup).
+- Usa só a API que já existe (N297): validar, simular com o agente falso, salvar e ativar. O modelo de Workflows vem do `packages/client` (P5).
+- No modo `sync`, editar o grafo reescreve o YAML e editar o YAML redesenha o grafo. O validador roda nos dois lados.
+- A conversão do grafo para o YAML mantém os comentários e a ordem das chaves do YAML **[proposta]**. Quando isso não for possível, o editor avisa antes de salvar.
+- A posição dos nós é calculada por um layout automático e não é gravada no YAML **[proposta]**. A biblioteca de layout passa pela conferência de licença.
+- Testes: a ida e volta entre o grafo e o YAML com os workflows prontos (docs/27), e um e2e do Playwright que monta um workflow pelo grafo, simula e salva.
 
 ### P16 e P17. O navegador
 
