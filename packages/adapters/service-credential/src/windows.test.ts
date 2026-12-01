@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The adapter with a fake PowerShell and a fake icacls: no real DPAPI, so it runs on any system
+// The adapter with a fake PowerShell and a fake DACL step: no real DPAPI, so it runs on any system
 // (the real one is `windows.integration.test.ts`).
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -30,11 +30,11 @@ interface Call {
 interface Overrides {
   readonly protect?: RunResult;
   readonly unprotect?: RunResult;
-  readonly icacls?: RunResult;
+  readonly restrict?: RunResult;
 }
 
 /**
- * A fake `powershell.exe` and `icacls`. `Protect` prints `<base64 of sealed(<password>)>,<SID>` for
+ * A fake `powershell.exe`. `Protect` prints `<base64 of sealed(<password>)>,<SID>` for
  * the base64 it got on stdin, and `Unprotect` prints back the base64 inside `sealed(...)`. The
  * calls are recorded.
  */
@@ -50,8 +50,10 @@ function fakeRunner(overrides: Overrides = {}): {
         ? Buffer.from(encoded, 'base64').toString('utf16le')
         : undefined;
     calls.push({ command, args, options, script });
-    if (command === 'icacls') return overrides.icacls ?? { code: 0, stdout: '', stderr: '' };
     const input = options?.stdin ?? '';
+    if (script?.includes('SetAccessControl(') === true) {
+      return overrides.restrict ?? { code: 0, stdout: '', stderr: '' };
+    }
     if (script?.includes('::Unprotect(') === true) {
       if (overrides.unprotect !== undefined) return overrides.unprotect;
       const blob = Buffer.from(input, 'base64').toString('utf8');
@@ -107,7 +109,7 @@ describe('DpapiSource', () => {
     const creds = source(run);
     await creds.seal(new Secret(PASSWORD));
 
-    const [protect, icacls] = calls;
+    const [protect, acl] = calls;
     expect(protect?.command).toBe('powershell.exe');
     expect(protect?.args.slice(0, 4)).toEqual([
       '-NoProfile',
@@ -122,8 +124,8 @@ describe('DpapiSource', () => {
     expect(protect?.options?.stdin).toBe(Buffer.from(PASSWORD, 'utf8').toString('base64'));
     expect(JSON.stringify(protect?.args)).not.toContain(PASSWORD);
     expect(protect?.script).not.toContain(PASSWORD);
-    // The blob is the one the DPAPI gave, by bytes.
-    expect(icacls?.command).toBe('icacls');
+    expect(acl?.command).toBe('powershell.exe');
+    expect(acl?.script).toContain('SetAccessControl(');
 
     const read = await creds.read();
     expect(read?.reveal()).toBe(PASSWORD);
@@ -141,24 +143,37 @@ describe('DpapiSource', () => {
     expect((await creds.read())?.reveal()).toBe(hard);
   });
 
-  it('restricts the blob to the user by SID, with the inherited rights taken away', async () => {
+  it('replaces the whole DACL by one entry for the user, by SID, with the path and the SID on stdin', async () => {
     const { run, calls } = fakeRunner();
     await source(run).seal(new Secret(PASSWORD));
-    const icacls = calls.find((call) => call.command === 'icacls');
-    expect(icacls?.args.slice(1)).toEqual(['/inheritance:r', '/grant:r', `*${SID}:F`]);
+    const step = calls.find((call) => call.script?.includes('SetAccessControl(') === true);
+    // A new FileSecurity, protected from inheritance, with the one rule: no list of accounts to remove.
+    expect(step?.script).toContain('New-Object System.Security.AccessControl.FileSecurity');
+    expect(step?.script).toContain('SetAccessRuleProtection($true, $false)');
+    expect(step?.script).toContain("'FullControl', 'Allow'");
+    expect(step?.script).not.toMatch(/SYSTEM|Administrators|S-1-5-18|S-1-5-32/);
+    const [path = '', sid = ''] = (step?.options?.stdin ?? '').split(',');
+    expect(sid).toBe(SID);
     // It restricts the file before it is put in place, not the one that is there.
-    expect(icacls?.args[0]).not.toBe(blobPath);
-    expect(icacls?.args[0]).toContain('.seal-');
+    const target = Buffer.from(path, 'base64').toString('utf8');
+    expect(target).not.toBe(blobPath);
+    expect(target).toContain('.seal-');
+    // Neither the path nor the SID are in argv or in the script.
+    expect(JSON.stringify(step?.args.slice(0, 4))).not.toContain('.seal-');
+    expect(step?.script).not.toContain(SID);
   });
 
   it('with blob_acl inherit does not touch the rights', async () => {
     const { run, calls } = fakeRunner();
     await source(run, { acl: 'inherit' }).seal(new Secret(PASSWORD));
-    expect(calls.map((call) => call.command)).toEqual(['powershell.exe']);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.script).toContain('::Protect(');
   });
 
-  it('fails the seal, leaving no blob, when icacls fails, and names the way out', async () => {
-    const { run } = fakeRunner({ icacls: { code: 5, stdout: '', stderr: 'Access is denied.' } });
+  it('fails the seal, leaving no blob, when the DACL step fails, and names the way out', async () => {
+    const { run } = fakeRunner({
+      restrict: { code: 1, stdout: '', stderr: 'DPAPI failed: Access is denied.' },
+    });
     const failure = await source(run)
       .seal(new Secret(PASSWORD))
       .then(
@@ -277,7 +292,7 @@ describe('createServiceCredentialSource on Windows', () => {
       expect(made?.mechanism).toBe('dpapi');
       await made?.seal(new Secret(PASSWORD));
       expect((await readdir(dir)).sort()).toEqual(['vault-password.dpapi']);
-      expect(calls.some((call) => call.command === 'icacls')).toBe(false);
+      expect(calls.some((call) => call.script?.includes('SetAccessControl(') === true)).toBe(false);
       expect((await made?.read())?.reveal()).toBe(PASSWORD);
     } finally {
       await rm(dir, { recursive: true, force: true });

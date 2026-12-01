@@ -375,9 +375,9 @@ export type VaultSealKeyMode = (typeof VAULT_SEAL_KEY_MODES)[number];
 
 /**
  * `vault.blob_acl` (Phase 10b, P3b; [proposta]): who may read the file of the sealed password on
- * Windows (the DPAPI blob). `user_only` (default) takes the inherited rights away with `icacls` and
- * leaves the user alone; `inherit` keeps the rights of the data folder (the way out if `icacls`
- * fails). The DPAPI ties the content to the user either way. Only the Windows adapter reads it.
+ * Windows (the DPAPI blob). `user_only` (default) replaces the whole DACL of the file by one entry, the
+ * user with full control and no inheritance; `inherit` keeps the rights of the data folder (the way
+ * out if the replacement fails). The DPAPI ties the content to the user either way. Only the Windows adapter reads it.
  */
 export const VAULT_BLOB_ACL_MODES = ['user_only', 'inherit'] as const;
 export type VaultBlobAclMode = (typeof VAULT_BLOB_ACL_MODES)[number];

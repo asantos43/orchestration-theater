@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Runs against the REAL DPAPI of Windows, through the real `powershell.exe` and `icacls`. [proposta]
+// Runs against the REAL DPAPI of Windows, through the real `powershell.exe` (`icacls` only reads the rights). [proposta]
 // It runs only on Windows and only on a CI runner (`CI=true`), or where `OT_TEST_REAL_DPAPI=1` says
 // so; `OT_TEST_REAL_DPAPI=0` switches it off. It uses a temporary data folder and a test password.
 //
@@ -58,13 +58,14 @@ async function powershell(script: string): ReturnType<typeof spawnRunner> {
 
 describe.skipIf(!enabled)('DpapiSource on the real DPAPI', () => {
   let dir: string;
+  let who: string;
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'ot-svc-cred-dpapi-'));
     const version = await powershell('$PSVersionTable.PSVersion.ToString()');
-    const who = await spawnRunner('whoami', []);
+    who = (await spawnRunner('whoami', [])).stdout.trim();
     report(
-      `DPAPI: Windows PowerShell ${version.stdout.trim()}, user ${who.stdout.trim()} (the session of the runner)`,
+      `DPAPI: Windows PowerShell ${version.stdout.trim()}, user ${who} (the session of the runner)`,
     );
   });
 
@@ -89,16 +90,19 @@ describe.skipIf(!enabled)('DpapiSource on the real DPAPI', () => {
     // Even a password with quotes, `$`, accents and CJK comes back whole.
     expect((await creds.read())?.reveal()).toBe(PASSWORD);
 
-    // The rights of the blob: with `user_only`, no `BUILTIN\...` (`Administrators`, `Users`) and no `SYSTEM` (measured).
+    // The rights of the blob: with `user_only`, ONE entry, the user with full control and nothing
+    // inherited. Not `SYSTEM`, not `Administrators`, not the SID of the logon session (measured).
     const acl = await spawnRunner('icacls', [blob]);
-    const entries = acl.stdout
+    const lines = acl.stdout
       .split('\n')
       .map((line) => line.replace(blob, '').trim())
-      .filter((line) => line.includes(':('))
-      .join(' | ');
-    report(`the rights of the blob with blob_acl user_only: ${entries}`);
+      .filter((line) => line.includes(':('));
+    report(`the rights of the blob with blob_acl user_only: ${lines.join(' | ')}`);
     expect(acl.code).toBe(0);
-    expect(entries).not.toMatch(/BUILTIN\\|NT AUTHORITY\\|Everyone/i);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.toLowerCase()).toContain(who.toLowerCase());
+    expect(lines[0]).toContain('(F)');
+    expect(lines[0]).not.toContain('(I)');
 
     // A second seal replaces the first, with nothing left beside it.
     await creds.seal(new Secret('another test password'));

@@ -28,9 +28,11 @@ export function dpapiCredentialBlobPath(dataDir: string): string {
 /**
  * Who may read the file of the blob (`vault.blob_acl`, [proposta]). The DPAPI already ties the
  * content to the user, so this is a second fence:
- * - `user_only` (default): `icacls` takes the inherited rights away and leaves the user alone (the
- *   data folder is in the profile of the user, which `Administrators` and `SYSTEM` also read);
- * - `inherit`: the file keeps the rights of the data folder. It is the way out if `icacls` fails.
+ * - `user_only` (default): the whole DACL of the file is replaced by one entry, the user (by SID)
+ *   with full control, protected from inheritance. It does not remove entries by name: the default
+ *   DACL of a token (`SYSTEM`, `Administrators`, the logon SID) is explicit, so `icacls
+ *   /inheritance:r` would leave it;
+ * - `inherit`: the file keeps the rights of the data folder. It is the way out if the replacement fails.
  */
 export type DpapiBlobAcl = 'user_only' | 'inherit';
 
@@ -54,14 +56,17 @@ const POWERSHELL_ARGS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'B
  * the same way. Never argv. An error writes the message of the exception (it carries no password)
  * and ends with 1; the PowerShell that goes to a redirected pipe would otherwise print CLIXML.
  */
-const SCRIPT_PRELUDE = [
+const SCRIPT_PRELUDE: string[] = [
   "$ErrorActionPreference = 'Stop'",
   "$ProgressPreference = 'SilentlyContinue'",
   'try {',
   '  Add-Type -AssemblyName System.Security',
   '  $text = [Console]::In.ReadToEnd()',
   '  if ([string]::IsNullOrWhiteSpace($text)) { $text = ($input | Out-String) }',
-  '  $bytes = [Convert]::FromBase64String($text.Trim())',
+  '  $text = $text.Trim()',
+];
+const SCRIPT_BYTES = [
+  '  $bytes = [Convert]::FromBase64String($text)',
   `  $entropy = [System.Text.Encoding]::UTF8.GetBytes('${DPAPI_ENTROPY}')`,
   '  $scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser',
 ];
@@ -75,6 +80,7 @@ const SCRIPT_EPILOGUE = [
 /** Seals the bytes on the input; prints `<base64 of the blob>,<SID of the user>`. */
 const PROTECT_SCRIPT = [
   ...SCRIPT_PRELUDE,
+  ...SCRIPT_BYTES,
   '  $blob = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $entropy, $scope)',
   '  [Array]::Clear($bytes, 0, $bytes.Length)',
   '  $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
@@ -85,9 +91,28 @@ const PROTECT_SCRIPT = [
 /** Opens the blob on the input; prints the base64 of the bytes inside. */
 const UNPROTECT_SCRIPT = [
   ...SCRIPT_PRELUDE,
+  ...SCRIPT_BYTES,
   '  $plain = [System.Security.Cryptography.ProtectedData]::Unprotect($bytes, $entropy, $scope)',
   '  [Console]::Out.Write([Convert]::ToBase64String($plain))',
   '  [Array]::Clear($plain, 0, $plain.Length)',
+  ...SCRIPT_EPILOGUE,
+].join('\n');
+
+/**
+ * Replaces the whole DACL of a file by ONE entry: the user (by SID), full control, protected from
+ * inheritance. The input is `<base64 of the UTF-8 path>,<SID>`; nothing else is touched (the owner
+ * stays). [proposta]
+ */
+const RESTRICT_SCRIPT = [
+  ...SCRIPT_PRELUDE,
+  "  $parts = $text.Split(',')",
+  '  $path = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($parts[0]))',
+  '  $sid = New-Object System.Security.Principal.SecurityIdentifier($parts[1])',
+  '  $acl = New-Object System.Security.AccessControl.FileSecurity',
+  '  $acl.SetAccessRuleProtection($true, $false)',
+  "  $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'Allow')",
+  '  $acl.AddAccessRule($rule)',
+  '  [System.IO.File]::SetAccessControl($path, $acl)',
   ...SCRIPT_EPILOGUE,
 ].join('\n');
 
@@ -211,12 +236,13 @@ export class DpapiSource implements ServiceCredentialSource {
     });
   }
 
-  /** `icacls`: no inherited rights, and full control to the user (by SID) only. */
+  /** The DACL of the file is replaced by one entry: full control to the user (by SID), no inheritance. */
   async #restrict(file: string, sid: string): Promise<void> {
-    const result = await this.#run('icacls', [file, '/inheritance:r', '/grant:r', `*${sid}:F`]);
+    const input = `${Buffer.from(file, 'utf8').toString('base64')},${sid}`;
+    const result = await this.#ps(RESTRICT_SCRIPT, input);
     if (result.spawnFailed !== true && result.code === 0) return;
     throw new AdapterUnavailable(
-      `icacls could not restrict the sealed password to the user (${brief(result.stderr || result.stdout) || 'no answer'}); set vault.blob_acl: inherit to keep the rights of the data folder`,
+      `The rights of the sealed password could not be restricted to the user (${brief(result.stderr) || 'no answer'}); set vault.blob_acl: inherit to keep the rights of the data folder`,
     );
   }
 }
