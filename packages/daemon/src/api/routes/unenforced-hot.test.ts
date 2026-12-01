@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import {
   FakeClientAdapter,
   FakeClock,
+  FakeProcessLauncher,
   FakeSessionTransport,
   InMemorySecretVault,
   InMemoryStore,
@@ -82,9 +83,10 @@ beforeEach(async () => {
   tmp = await makeTempDataDir();
   const clock = new FakeClock();
   config = parseConfig('backup:\n  when: manual\nsandbox:\n  mode: off\n');
-  const clients: ClientFactory = (parts) => {
+  const clients: ClientFactory = () => {
     adapter = new FakeClientAdapter({
-      launcher: parts.launcher,
+      // No process: the sessions open over a fake transport.
+      launcher: new FakeProcessLauncher(),
       baseEnv: { PATH: '/bin' },
       adapterVersion: '1.0.0',
       command: { cmd: 'fake-client', args: ['--acp'] },
