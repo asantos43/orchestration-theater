@@ -3948,7 +3948,7 @@ Fica fora do caminho crítico e do total. Deixou de ser opcional em 2026-11-14, 
 - Layout responsivo e preparado para toque desde o início, para o tablet e o celular da Fase 14.
 - **O mockup à risca** (ordem do dono, 2026-12-01; N385 a N387):
   - o mockup é estendido antes, no próprio `app.html`, com as telas que faltam, entre elas o Terminal (o shell) e o Navegador; o dono olha uma vez antes de os painéis novos serem implementados (N385);
-  - a CI compara capturas do mockup e da web com os mesmos dados, em claro e escuro e em três larguras, e reprova o PR acima do limite (N386);
+  - a CI compara capturas do mockup e da web com os mesmos dados, em claro e escuro e em três larguras, e reprova o PR acima do limite (N386; em `report` até o P7 e o P9, N401);
   - os componentes são próprios, com o CSS e os tokens do mockup; só entram bibliotecas sem visual próprio: Radix primitives, @xyflow/react, CodeMirror 6 e xterm.js, estilizados pelo mockup (N387).
 - O daemon serve o build da web na própria porta, e `ot web` abre o navegador com um código de uso único que vira um cookie HttpOnly (`web.serve: daemon | off`, N388).
 - Os visualizadores do Folder Browser são copiados para `packages/file-viewers`, com uma interface `FileSource` no lugar da ponte do Electron (N389).
