@@ -90,12 +90,13 @@ describe('the web interface of the daemon (P4)', () => {
     await dispose();
   });
 
-  function gateway(distDir: string | undefined = dist): WebGateway {
+  /** `null` is a gateway with no build folder (an explicit `undefined` would take the default). */
+  function gateway(distDir: string | null = dist): WebGateway {
     return new WebGateway({
       sessionTtlMs: SESSION_TTL,
       codeTtlMs: CODE_TTL,
       maxSessions: 8,
-      distDir,
+      distDir: distDir ?? undefined,
       rejectionWindowMs: 10_000,
       now: () => clock,
       logger: createSilentLogger(),
@@ -245,7 +246,7 @@ describe('the web interface of the daemon (P4)', () => {
     });
 
     it('says the web is not built when there is no folder, with the headers', async () => {
-      const api = await start(gateway(undefined));
+      const api = await start(gateway(null));
       const answer = await call(`${api.url}/`);
       expect(answer.status).toBe(503);
       expect(answer.text).toContain('not built');

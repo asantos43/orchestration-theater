@@ -3,7 +3,7 @@ import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DaemonId } from '@otheater/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateApiToken } from './api/files.js';
+import { generateApiToken, writePrivateFile } from './api/files.js';
 import { ApiServer } from './api/server.js';
 import { WebGateway } from './api/web/index.js';
 import { openerFor } from './api/web/open-browser.js';
@@ -66,9 +66,12 @@ describe('ot web', () => {
       logger: createSilentLogger(),
       situations,
     });
+    // The daemon proper writes the token file at start; `ot web` reads it from there.
+    const token = generateApiToken();
+    await writePrivateFile(paths.apiToken, token);
     const server = await ApiServer.start({
       port: 'auto',
-      token: generateApiToken(),
+      token,
       tokenMode: 'persistent',
       tokenFile: paths.apiToken,
       discoveryFile: paths.apiDiscovery,

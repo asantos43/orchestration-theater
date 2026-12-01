@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Shared by the tests only (excluded from the build of the package).
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   Transient,
@@ -16,6 +16,7 @@ import {
 } from '@otheater/core';
 import pino, { type Logger } from 'pino';
 import type { DaemonEventPayloads, DaemonEventType } from '@otheater/protocol';
+import { resolveWebDist } from './api/web/dist.js';
 import { chooseLauncher, probeSandbox } from './compose.js';
 import { READY_WORKFLOWS } from './workflows/definitions/ready-workflows.js';
 import type { SituationCorrelation, SituationSink } from './situations.js';
@@ -38,13 +39,18 @@ export async function startNotices(): Promise<
     chooseLauncher({ windows_launcher: 'auto', windows_shims: 'resolve' }).fallback === undefined
       ? []
       : (['daemon.notice'] as const);
+  // Phase 12, P4: with no build of the web where the daemon looks for it (a checkout where
+  // `packages/web` is not built), the `web_dist_missing` notice comes right before `api.started`.
+  const web: 'daemon.notice'[] =
+    (await resolveWebDist({ home: homedir() })) === undefined ? ['daemon.notice'] : [];
   return layer3.ok
-    ? [...launcher, 'telemetry.receiver_started', 'api.started', 'daemon.notice']
+    ? [...launcher, 'telemetry.receiver_started', ...web, 'api.started', 'daemon.notice']
     : [
         ...launcher,
         'daemon.notice',
         'daemon.notice',
         'telemetry.receiver_started',
+        ...web,
         'api.started',
         'daemon.notice',
       ];
