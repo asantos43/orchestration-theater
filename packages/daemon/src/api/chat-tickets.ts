@@ -26,6 +26,13 @@ interface Entry {
   readonly scenarioId: string;
   readonly expiresAt: number;
   readonly epoch: number;
+  readonly session?: AbortSignal;
+}
+
+/** What `take` hands back for a ticket that is good: the web session it hangs from, if any. */
+export interface TakenTicket {
+  /** Aborts when the web session that asked for the ticket ends. Absent for a ticket the token asked for. */
+  readonly session?: AbortSignal;
 }
 
 /**
@@ -58,12 +65,23 @@ export class ChatTickets {
 
   /**
    * A ticket for `scenarioId`. `epoch` is the epoch of the token of the call that asks (the default,
-   * the current one, is for the tests); a call whose token was rotated while it ran is `401`.
+   * the current one, is for the tests); a call whose token was rotated while it ran is `401`. `session`
+   * is the signal of the web session of a call made with the cookie: the ticket is good only while it
+   * has not aborted, and a call whose session ended while it ran is `401` too.
    */
-  issue(scenarioId: string, epoch: number = this.#currentEpoch()): IssuedTicket {
+  issue(
+    scenarioId: string,
+    epoch: number = this.#currentEpoch(),
+    session?: AbortSignal,
+  ): IssuedTicket {
     if (epoch !== this.#currentEpoch()) {
       throw new ApiFailure('unauthorized', 'The API token was rotated', {
         headers: { 'www-authenticate': 'Bearer realm="otheater"' },
+      });
+    }
+    if (session?.aborted === true) {
+      throw new ApiFailure('unauthorized', 'The web session ended', {
+        headers: { 'cache-control': 'no-store' },
       });
     }
     this.#purge();
@@ -79,23 +97,34 @@ export class ChatTickets {
       scenarioId,
       expiresAt: this.#options.now() + this.#options.ttlMs,
       epoch,
+      ...(session === undefined ? {} : { session }),
     });
     return { ticket, expiresInMs: this.#options.ttlMs };
   }
 
   /**
-   * True once for a ticket that was issued for `scenarioId`, has not expired and was asked for with
-   * the token that is current; the ticket is gone either way.
+   * True once for a ticket that was issued for `scenarioId`, has not expired, was asked for with the
+   * token that is current and, if a web session asked for it, while that session is open; the ticket
+   * is gone either way.
    */
   redeem(ticket: string, scenarioId: string): boolean {
+    return this.take(ticket, scenarioId) !== undefined;
+  }
+
+  /** `redeem` that also says which web session the ticket hangs from (the socket closes with it). */
+  take(ticket: string, scenarioId: string): TakenTicket | undefined {
     this.#purge();
     const entry = this.#entries.get(ticket);
     this.#entries.delete(ticket);
-    return (
-      entry?.scenarioId === scenarioId &&
-      entry.expiresAt > this.#options.now() &&
-      entry.epoch === this.#currentEpoch()
-    );
+    if (
+      entry?.scenarioId !== scenarioId ||
+      entry.expiresAt <= this.#options.now() ||
+      entry.epoch !== this.#currentEpoch() ||
+      entry.session?.aborted === true
+    ) {
+      return undefined;
+    }
+    return entry.session === undefined ? {} : { session: entry.session };
   }
 
   /** Drops every ticket (the token was rotated: what it vouched for is no longer vouched for). */

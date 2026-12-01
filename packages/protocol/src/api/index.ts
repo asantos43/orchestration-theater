@@ -9,6 +9,7 @@ export * from './sse.js';
 export * from './chat.js';
 export * from './layout.js';
 export * from './admin.js';
+export * from './web.js';
 export * from './attachments.js';
 export * from './attempts.js';
 export * from './blackboard.js';

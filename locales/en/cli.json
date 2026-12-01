@@ -156,6 +156,18 @@
     "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
     "failed": "The daemon could not swap the token (HTTP {{status}})."
   },
+  "web": {
+    "off": "\"ot web\" is turned off (web.open: off). Set it to auto or print to use it.",
+    "noApi": "No daemon is running on this data directory, or its API is off or its api.json is stale. Start it with \"ot daemon\" (or \"ot tui\") and try again.",
+    "noToken": "The api-token file is missing or cannot be read, so the daemon cannot be asked for a code.",
+    "unreachable": "Could not reach the daemon API at {{url}}.",
+    "serveOff": "The daemon does not serve the web interface (web.serve: off). Set it to daemon and restart the daemon.",
+    "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
+    "failed": "The daemon could not give a code (HTTP {{status}}).",
+    "opened": "Opening the web interface in your browser. The code works once and expires in {{seconds}} s.",
+    "openFailed": "Could not open a browser. Open this address yourself; the code in it works once and expires in {{seconds}} s:\n{{url}}",
+    "printed": "Open this address in your browser; the code in it works once and expires in {{seconds}} s:\n{{url}}"
+  },
   "trajectory": {
     "exported": "ATIF trajectory written: {{path}} ({{bytes}} bytes, {{steps}} steps).",
     "failed": "The ATIF export failed ({{reason}}{{detail}}).",
@@ -865,6 +877,11 @@
         "summary": "Open the terminal interface",
         "description": "Open the terminal interface. It starts the daemon when none is running (tui.start_daemon).",
         "usage": "ot tui"
+      },
+      "web": {
+        "summary": "Open the web interface in the browser",
+        "description": "Ask the running daemon for a one-use code and open the web interface with it. The page trades the code for a session cookie; the API token never goes in the address. web.open chooses between opening the browser (auto), only showing the address (print) and turning the command off (off).",
+        "usage": "ot web"
       },
       "run": {
         "usage": "ot run [<task>]",
