@@ -5,6 +5,11 @@ name: Dist service
 # nothing: no release, no tag, no upload. [proposta] OT_TEST_REAL_SERVICE=1 is set only here; the
 # test (packages/daemon/src/service/service-real.test.ts) also needs CI=true, so it never installs
 # anything on a developer machine.
+#
+# The job `macos-boot` (Phase 10b, P2c; docs/31) is the service without a login on macOS: it installs
+# the daemon as a LaunchDaemon with a test id, through the real elevator (`sudo`; the runner has it
+# without a password), proves it comes up (`api.json`) and uninstalls it. Only on this disposable
+# runner; it never touches the id of the product.
 
 on:
   pull_request:
@@ -15,6 +20,7 @@ on:
       - 'packages/daemon/src/config.ts'
       - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
+      - '.github/scripts/macos-boot.mjs'
   push:
     branches: [main]
     paths:
@@ -22,6 +28,7 @@ on:
       - 'packages/daemon/src/commands/service*'
       - 'tools/acceptance/service-boot-linux.*'
       - '.github/workflows/dist-service.yml'
+      - '.github/scripts/macos-boot.mjs'
   workflow_dispatch:
 
 permissions:
@@ -118,3 +125,24 @@ jobs:
         run: pnpm --filter @otheater/daemon exec vitest run src/service/service-real-windows-boot.test.ts
         env:
           OT_TEST_REAL_BOOT: '1'
+
+  # Phase 10b, P2c (docs/31): the LaunchDaemon on macOS, loaded in the domain `system` through the
+  # elevator, with nobody logged in. Test id only.
+  macos-boot:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # [N] The runner user has `sudo` without a password (a hosted macOS runner); the script fails
+      # at the install, with the message of the elevator, where it does not.
+      - name: LaunchDaemon without a login (test id)
+        run: node .github/scripts/macos-boot.mjs

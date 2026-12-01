@@ -678,6 +678,7 @@
     "started": "O daemon foi iniciado pelo serviço.",
     "startedNow": "O daemon foi iniciado pelo serviço.",
     "startFailed": "O serviço está instalado, mas o daemon não pôde ser iniciado agora: {{detail}}",
+    "autostartBootDaemon": "O daemon sobe quando esta máquina liga, sem ninguém conectado (um LaunchDaemon que roda como {{user}}). Carregá-lo já subiu o daemon.",
     "uninstalled": "Serviço removido. Os dados do OTheater não foram tocados.",
     "wasNotInstalled": "O serviço não estava instalado. Nada a remover.",
     "stopped": "O daemon foi parado.",

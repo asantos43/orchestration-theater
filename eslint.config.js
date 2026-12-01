@@ -39,7 +39,8 @@ export default tseslint.config(
   },
   {
     // Fase 9b P13: the scripts of the example tasks are plain Node scripts, outside any tsconfig.
-    files: ['examples/tasks/**/*.mjs'],
+    // Fase 10b P2c: so is the script of the CI job macos-boot.
+    files: ['examples/tasks/**/*.mjs', '.github/scripts/**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
   {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ElevatorResult } from './elevator-port.js';
+import type { ElevationRequest, ElevatorPort, ElevatorResult } from './elevator-port.js';
 import { ServiceError } from './types.js';
 
 /** What an elevation that did not end with the step done is. */
@@ -26,4 +26,20 @@ export class ServiceElevationError extends ServiceError {
     );
     this.outcome = outcome;
   }
+}
+
+/**
+ * One request to the elevator, the same for the managers of the three systems. Without an elevator,
+ * `noElevator` is thrown (the administrator is never asked for by surprise); a request that was
+ * only printed or that failed is thrown as {@link ServiceElevationError}, which the command turns
+ * into its message and exit code.
+ */
+export async function requestElevated(
+  elevator: ElevatorPort | undefined,
+  request: ElevationRequest,
+  noElevator: ServiceError,
+): Promise<void> {
+  if (elevator === undefined) throw noElevator;
+  const result = await elevator.request(request);
+  if (result.kind !== 'done') throw new ServiceElevationError(result);
 }

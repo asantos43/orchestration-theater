@@ -213,6 +213,12 @@ shell:
 limits:
   submit_retries: 1
 ${options.limits ?? ''}
+# Since N378 the default admission reads the free RAM of the machine; a busy CI runner (macOS) then
+# held the sessions back until the plays timed out. The tests count slots, as before N378.
+pool:
+  max_sessions: 4
+  admission:
+    mode: slots
 project:
   conventions: ${options.conventions ?? 'detect'}
 ${options.codeHostMode === undefined ? '' : `adapters:\n  code_host: ${options.codeHostMode}`}
