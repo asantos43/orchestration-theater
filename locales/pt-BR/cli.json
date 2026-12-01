@@ -672,6 +672,7 @@
     "autostartLogon": "O daemon sobe a cada logon deste usuário.",
     "autostartBoot": "O daemon sobe quando o computador liga, sem ninguém logado (service.autostart: boot).",
     "autostartManual": "O daemon não sobe no logon (service.autostart: manual). \"ot service start\" ou \"ot tui\" o sobe.",
+    "credentialNotSealed": "A unit do sistema não vai carregar a senha selada do cofre: ainda não há nenhuma selada. Depois do \"ot vault seal\", rode \"ot service install\" de novo para a unit levá-la (LoadCredentialEncrypted=); até lá o daemon pede a senha no terminal.",
     "lingerNote": "O serviço só roda enquanto você está conectado. Para manter o daemon depois do logout, rode \"loginctl enable-linger\" por conta própria: o OTheater não faz isso.",
     "alreadyRunning": "O daemon já está no ar.",
     "started": "O daemon foi iniciado pelo serviço.",

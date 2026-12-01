@@ -72,6 +72,13 @@ import {
   encryptedFileVaultAdapter,
 } from '@otheater/adapter-vault-file';
 import {
+  SYSTEMD_CREDENTIAL_NAME,
+  createServiceCredentialSource,
+  systemdCredentialBlobPath,
+  type CredentialRunner,
+  type SystemdCredsKey,
+} from '@otheater/adapter-service-credential';
+import {
   KeyringVault,
   KeyringVaultConfigSchema,
   keyringVaultAdapter,
@@ -1149,16 +1156,75 @@ export function assertRealKeyringAllowed(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /**
+ * Which key seals the password with `systemd-creds` (`vault.credential_key`, Phase 10b, P3a;
+ * [proposta]): `auto` follows the service, the host key for the unit of the system
+ * (`service.autostart: boot` with `service.linux_scope: system`) and the key of the user otherwise.
+ */
+export function credentialKeyOf(config: DaemonConfig): SystemdCredsKey {
+  const mode = config.vault.credential_key;
+  if (mode !== 'auto') return mode;
+  return config.service.autostart === 'boot' && config.service.linux_scope === 'system'
+    ? 'host'
+    : 'user';
+}
+
+/**
+ * What the unit of the system loads with `LoadCredentialEncrypted=` (Phase 10b, P3a; [proposta]):
+ * the name and the blob of the sealed password, or `undefined` when the unit has nothing to load
+ * (not Linux, `vault.unlock: prompt`, the keyring vault, or a key that the unit of the user opens by itself). The
+ * command that installs the service adds the line only if the blob exists then.
+ */
+export function serviceCredentialUnitOf(
+  config: DaemonConfig,
+  dataDir: string,
+  platform: NodeJS.Platform,
+): { readonly name: string; readonly path: string } | undefined {
+  if (platform !== 'linux' || config.vault.unlock !== 'service_credential') return undefined;
+  // Only the vault with a master password has something to unlock (the keyring needs no password).
+  if (config.adapters.vault === 'keyring') return undefined;
+  if (credentialKeyOf(config) !== 'host') return undefined;
+  return { name: SYSTEMD_CREDENTIAL_NAME, path: systemdCredentialBlobPath(dataDir) };
+}
+
+/** What {@link composeCredentialSource} needs to build the adapter of the system. */
+export interface CredentialSourceSettings {
+  readonly config: DaemonConfig;
+  readonly dataDir: string;
+  /** Default `process.platform`; tests give another. */
+  readonly platform?: NodeJS.Platform;
+  /** Default `process.env`; tests give another. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** The process port of the adapter (tests give a fake); default the real programs. */
+  readonly run?: CredentialRunner;
+}
+
+/**
  * The source of the vault password that the system keeps for the service, or `undefined` when this
  * system has none (Phase 10b, P3; docs/31, D8). The one composition point for it: the adapters of
- * `systemd-creds` (P3a), DPAPI (P3b) and the system Keychain (P3c) are chosen here by platform.
- * [proposta] Until they come there is none, and the daemon goes straight to the prompt with no
- * notice that a credential is missing.
+ * `systemd-creds` (P3a), DPAPI (P3b) and the system Keychain (P3c) are chosen here by platform
+ * (`createServiceCredentialSource`). [proposta] The override of the tests has priority. Without
+ * `settings`, or where the platform has no adapter yet, there is none, and the daemon goes straight
+ * to the prompt with no notice that a credential is missing.
+ *
+ * Under the test runner (`VITEST` is set) the real adapter is refused, like the real keyring (see
+ * {@link assertRealKeyringAllowed}): a test of the daemon must not run `systemd-creds` of whoever
+ * runs the suite. Only a run with `OT_TEST_REAL_SYSTEMD_CREDS=1` reaches it.
  */
 export function composeCredentialSource(
   overrides: ComposeOverrides = {},
+  settings?: CredentialSourceSettings,
 ): ServiceCredentialSource | undefined {
-  return overrides.credentialSource;
+  if (overrides.credentialSource !== undefined) return overrides.credentialSource;
+  if (settings === undefined) return undefined;
+  const env = settings.env ?? process.env;
+  if (env.VITEST !== undefined && env.VITEST !== '' && env.OT_TEST_REAL_SYSTEMD_CREDS !== '1') {
+    return undefined;
+  }
+  return createServiceCredentialSource(settings.platform ?? process.platform, {
+    dataDir: settings.dataDir,
+    run: settings.run,
+    linuxKey: credentialKeyOf(settings.config),
+  });
 }
 
 /** What {@link composeVault} hands back. */
@@ -1173,6 +1239,8 @@ export interface ComposedVault {
 /** The keys of the `vault` section that each adapter reads (`auto` reads both). */
 const KEYRING_VAULT_KEYS = ['service', 'linuxStore'] as const;
 const FILE_VAULT_KEYS = ['path', 'scrypt'] as const;
+/** The keys of the `vault` section that are the daemon's (P3), taken out before an adapter reads the rest. */
+const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'credential_key'];
 
 function pickKeys(raw: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
@@ -1230,8 +1298,11 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  // `unlock` is the daemon's key (`vault.unlock`), not the adapter's: the adapters refuse unknown keys.
-  const raw = Object.fromEntries(Object.entries(config.vault).filter(([key]) => key !== 'unlock'));
+  // `unlock` and `credential_key` are the daemon's keys (`vault.*`), not the adapter's: the adapters
+  // refuse unknown keys.
+  const raw = Object.fromEntries(
+    Object.entries(config.vault).filter(([key]) => !DAEMON_VAULT_KEYS.includes(key)),
+  );
   switch (config.adapters.vault) {
     case 'keyring':
       return keyringVaultOf(raw, overrides);

@@ -194,6 +194,31 @@ describe('ot service', () => {
     expect(system.spec).toMatchObject({ autostart: 'boot', scope: 'system' });
   });
 
+  it('install of the unit of the system carries the sealed vault password only when it is sealed (P3a) [proposta]', async () => {
+    const config =
+      'adapters:\n  vault: encrypted-file\nservice:\n  autostart: boot\n  linux_scope: system\n';
+    await writeFile(join(data, 'config.yaml'), config);
+    const before = new FakeServiceManager();
+    const unsealed = await ot(['service', 'install', '--no-start'], before);
+    expect(before.spec?.credential).toBeUndefined();
+    expect(unsealed.out.join('\n')).toMatch(/ot vault seal/);
+
+    await writeFile(join(data, 'vault-password.cred'), 'blob');
+    const after = new FakeServiceManager();
+    const sealed = await ot(['service', 'install', '--no-start'], after);
+    expect(after.spec?.credential).toEqual({
+      name: 'otheater-vault-password',
+      path: join(data, 'vault-password.cred'),
+    });
+    expect(sealed.out.join('\n')).not.toMatch(/ot vault seal/);
+
+    // The unit of the user, and the keyring vault, carry nothing.
+    await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');
+    const user = new FakeServiceManager();
+    await ot(['service', 'install', '--no-start'], user);
+    expect(user.spec?.credential).toBeUndefined();
+  });
+
   it('install with autostart: boot starts the daemon right after, as in logon mode', async () => {
     const manager = new FakeServiceManager();
     await writeFile(join(data, 'config.yaml'), 'service:\n  autostart: boot\n');

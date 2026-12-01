@@ -27,6 +27,8 @@ import {
   compose,
   composeClock,
   composeCredentialSource,
+  credentialKeyOf,
+  serviceCredentialUnitOf,
   composeVault,
   type ComposeOverrides,
   type LauncherChoiceDeps,
@@ -145,6 +147,18 @@ class FakeKeyring implements KeyringBackend {
     );
   }
 }
+
+describe('the daemon keys of the vault section (P3, P3a)', () => {
+  it('unlock and credential_key are not passed to the adapter, which refuses unknown keys', async () => {
+    const dir = await makeTempDataDir();
+    const config = parseConfig(
+      'adapters:\n  vault: encrypted-file\nvault:\n  unlock: prompt\n  credential_key: host\n',
+    );
+    const composed = await composeVault(config, dir.dir);
+    expect(composed.record.id).toBe('encrypted-file');
+    await dir.dispose();
+  });
+});
 
 describe('adapters.vault: auto (N323)', () => {
   const auto = (vault = ''): ReturnType<typeof parseConfig> =>
@@ -1259,13 +1273,76 @@ describe('compose: the code host (Phase 11, P13, N289)', () => {
 });
 
 describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
-  it('has no source until the adapters of the systems come: the daemon goes to the prompt', () => {
+  it('has no source without settings: the daemon goes to the prompt', () => {
     expect(composeCredentialSource()).toBeUndefined();
     expect(composeCredentialSource({})).toBeUndefined();
   });
 
-  it('hands back the source of the overrides (the tests)', () => {
+  it('hands back the source of the overrides (the tests), before any adapter', () => {
     const source = new InMemoryServiceCredentialSource();
     expect(composeCredentialSource({ credentialSource: source })).toBe(source);
+    expect(
+      composeCredentialSource(
+        { credentialSource: source },
+        { config: parseConfig(''), dataDir: '/data', platform: 'linux', env: {} },
+      ),
+    ).toBe(source);
+  });
+
+  it('gives the systemd-creds adapter on Linux (P3a), and none where no adapter exists yet', () => {
+    const settings = { config: parseConfig(''), dataDir: '/data', env: {} };
+    expect(composeCredentialSource({}, { ...settings, platform: 'linux' })?.mechanism).toBe(
+      'systemd-creds',
+    );
+    expect(composeCredentialSource({}, { ...settings, platform: 'win32' })).toBeUndefined();
+    expect(composeCredentialSource({}, { ...settings, platform: 'darwin' })).toBeUndefined();
+  });
+
+  it('refuses the real adapter under the test runner, unless the real test asks for it', () => {
+    const settings = { config: parseConfig(''), dataDir: '/data', platform: 'linux' } as const;
+    expect(composeCredentialSource({}, { ...settings, env: { VITEST: 'true' } })).toBeUndefined();
+    expect(
+      composeCredentialSource(
+        {},
+        { ...settings, env: { VITEST: 'true', OT_TEST_REAL_SYSTEMD_CREDS: '1' } },
+      )?.mechanism,
+    ).toBe('systemd-creds');
+  });
+});
+
+describe('credentialKeyOf and serviceCredentialUnitOf (Phase 10b, P3a) [proposta]', () => {
+  const system = 'service:\n  autostart: boot\n  linux_scope: system\n';
+
+  it('follows the service with auto: the host key for the unit of the system, else the user key', () => {
+    expect(credentialKeyOf(parseConfig(''))).toBe('user');
+    expect(credentialKeyOf(parseConfig('service:\n  autostart: boot\n'))).toBe('user');
+    expect(credentialKeyOf(parseConfig(system))).toBe('host');
+    // linux_scope alone changes nothing outside the boot mode.
+    expect(credentialKeyOf(parseConfig('service:\n  linux_scope: system\n'))).toBe('user');
+  });
+
+  it('is forced by vault.credential_key', () => {
+    expect(credentialKeyOf(parseConfig(`${system}vault:\n  credential_key: user\n`))).toBe('user');
+    expect(credentialKeyOf(parseConfig('vault:\n  credential_key: host\n'))).toBe('host');
+  });
+
+  it('names the credential of the unit only for the host key, on Linux, with a vault that has a password', () => {
+    const file = `adapters:\n  vault: encrypted-file\n${system}`;
+    expect(serviceCredentialUnitOf(parseConfig(file), '/data', 'linux')).toEqual({
+      name: 'otheater-vault-password',
+      path: '/data/vault-password.cred',
+    });
+    expect(serviceCredentialUnitOf(parseConfig(file), '/data', 'darwin')).toBeUndefined();
+    expect(serviceCredentialUnitOf(parseConfig(system), '/data', 'linux')).toBeUndefined();
+    expect(
+      serviceCredentialUnitOf(parseConfig(`${file}vault:\n  unlock: prompt\n`), '/data', 'linux'),
+    ).toBeUndefined();
+    expect(
+      serviceCredentialUnitOf(
+        parseConfig('adapters:\n  vault: encrypted-file\n'),
+        '/data',
+        'linux',
+      ),
+    ).toBeUndefined();
   });
 });

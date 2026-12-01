@@ -362,6 +362,16 @@ export const VAULT_ADAPTER_IDS = ['keyring', 'encrypted-file', 'auto'] as const;
  */
 export const VAULT_UNLOCK_MODES = ['service_credential', 'prompt'] as const;
 export type VaultUnlockMode = (typeof VAULT_UNLOCK_MODES)[number];
+
+/**
+ * `vault.credential_key` (Phase 10b, P3a; [proposta]): which key `systemd-creds` seals the password
+ * with on Linux. `auto` (default) follows the service: `host` (the host key; the unit of
+ * `service.linux_scope: system` opens it with `LoadCredentialEncrypted=`) when the service is the
+ * system's, `user` (`systemd-creds encrypt --user`, systemd 256 or newer) otherwise; the other
+ * two force one. Only the Linux adapter reads it.
+ */
+export const VAULT_CREDENTIAL_KEY_MODES = ['auto', 'user', 'host'] as const;
+export type VaultCredentialKeyMode = (typeof VAULT_CREDENTIAL_KEY_MODES)[number];
 export const CLOCK_ADAPTER_IDS = ['system'] as const;
 export const PROMPT_ADAPTER_IDS = ['files'] as const;
 /**
@@ -2294,10 +2304,14 @@ export const DaemonConfigSchema = z
     /**
      * Config of the chosen vault adapter (keyring: service, linuxStore; encrypted-file: path, scrypt)
      * and `unlock` (Phase 10b, P3), which is the daemon's and not the adapter's: see
-     * {@link VAULT_UNLOCK_MODES}. The composition takes `unlock` out before the adapter reads the rest.
+     * {@link VAULT_UNLOCK_MODES}. `credential_key` (P3a) is the daemon's too: see
+     * {@link VAULT_CREDENTIAL_KEY_MODES}. The composition takes both out before the adapter reads the rest.
      */
     vault: z
-      .looseObject({ unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential') })
+      .looseObject({
+        unlock: z.enum(VAULT_UNLOCK_MODES).default('service_credential'),
+        credential_key: z.enum(VAULT_CREDENTIAL_KEY_MODES).default('auto'),
+      })
       .prefault({}),
     /**
      * Config of the chosen prompt source (files: `directory`, a folder with one `<role>.md` per role;
