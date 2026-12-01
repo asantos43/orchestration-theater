@@ -188,7 +188,7 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
       expect(result.code).toBe(0);
       expect(result.stdout).toContain('Signature of the manifest checked (openssl).');
       expect(result.stdout).toContain(`SHA-256 checked: ${sha256(exe)}`);
-      expect(result.stdout).toContain('Logon service: not registered (OT_INSTALL_SERVICE=off).');
+      expect(result.stdout).toContain('Service: not registered (OT_INSTALL_SERVICE=off).');
       expect(await readFile(installed())).toEqual(exe);
       expect((await stat(installed())).mode & 0o111).not.toBe(0);
       expect(await readlink(link())).toBe(installed());
@@ -284,7 +284,9 @@ exit 0
         const everything = `${result.stdout}${result.stderr}${await calls()}${await readFile(join(home, 'fake-ot-runs.log'), 'utf8')}`;
         expect(everything).not.toContain(SECRET);
         expect(result.stdout).toContain('No-login service (boot)');
-        expect(result.stderr).not.toContain('WARNING');
+        // (The only warning allowed is the one of the test key, which every run here has.)
+        expect(result.stderr).not.toContain('WARNING: no vault password');
+        expect(result.stderr).not.toContain('WARNING: the service');
       });
 
       it('--service boot is the same, and OT_INSTALL_ASK=stdin reads the password from the input', async () => {

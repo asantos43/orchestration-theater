@@ -214,7 +214,8 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
       expect(config).toMatch(/vault:\s*encrypted-file/);
       if (result.code === 0) {
         expect(result.stdout).toContain('The master password is sealed with');
-        expect(result.stderr).not.toContain('WARNING');
+        // (The warning of the test key is always there.)
+        expect(result.stderr).not.toContain('WARNING: no vault password');
         const status = run(bin, ['service', 'status', '--json'], env);
         expect(status.code, status.stderr).toBe(0);
         const parsed = JSON.parse(status.stdout) as { service: { installed: boolean } };
