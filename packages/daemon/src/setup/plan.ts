@@ -94,7 +94,7 @@ export interface PlanApply {
   readonly executors: readonly SetupExecutor[];
   /** The caps to write; a `null` field takes the key out. */
   readonly budgets: readonly SetupBudget[];
-  /** `security.unenforced` to write (N334), or `null`. It is read at the start: a restart takes it in. */
+  /** `security.unenforced` to write (N334), or `null`. It is a hot key (N405): the next session already reads it. */
   readonly unenforced: 'warn' | null;
 }
 
@@ -414,7 +414,7 @@ export function buildPlan(input: PlanInput): PlanResult {
         code: 'unenforced_warn',
         role: null,
         message:
-          'security.unenforced: warn is written: without layer 3 (the sandbox) the write scope and the network have no guarantee; the daemon takes it in after a restart',
+          'security.unenforced: warn is written: without layer 3 (the sandbox) the write scope and the network have no guarantee; the sessions that open from now on already use it (the ones open keep the mode they had)',
       });
     } else if (security.unenforced === 'refuse') {
       notes.push({
