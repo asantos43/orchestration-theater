@@ -199,8 +199,24 @@ Set-Content -Path $stranger -Value 'a file of someone else'
 Check (Test-Path $stranger) 'a file that is not the OTheater''s is in the install folder'
 
 Step 'Uninstall: msiexec /x /qn'
+# Stop the daemon first and wait for the installed ot.exe to end (60 s at most), so that the removal
+# finds no file in use and the runner is not restarted. Only the processes that run the installed
+# executable are looked at: a process of the same name from another path is not the test's.
+$installedExe = Join-Path $InstallDir 'ot.exe'
+Write-Host 'stopping the service before the removal: ot service stop'
+& $installedExe service stop 2>&1 | ForEach-Object { Write-Host "  $_" }
+$alive = @()
+for ($i = 0; $i -lt 60; $i++) {
+  $alive = @(Get-Process -Name 'ot' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe })
+  if ($alive.Count -eq 0) { break }
+  Start-Sleep -Seconds 1
+}
+if ($alive.Count -eq 0) { Write-Host "ok   no installed ot.exe is alive (waited $i s)" }
+else { Write-Host "::warning::the installed ot.exe was still alive after 60 s (pid $(($alive | ForEach-Object { $_.Id }) -join ', ')); the removal goes on and may find it in use" }
 Write-OtProcesses
-$code = Invoke-Msi @('/x', "`"$Msi`"") 'msi-uninstall.log'
+# REBOOT=ReallySuppress and MSIRESTARTMANAGERCONTROL=Disable: the removal never restarts the machine
+# nor asks the Restart Manager to close applications (what lost the runner in the runs of 2026-11-30 [N]).
+$code = Invoke-Msi @('/x', "`"$Msi`"", 'REBOOT=ReallySuppress', 'MSIRESTARTMANAGERCONTROL=Disable') 'msi-uninstall.log'
 Write-OtProcesses
 Check ($code -eq 0) "msiexec /x exited with 0 (got $code)"
 Check (-not (Test-Path (Join-Path $InstallDir 'ot.exe'))) 'ot.exe is gone'

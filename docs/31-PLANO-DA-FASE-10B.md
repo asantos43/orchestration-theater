@@ -64,7 +64,7 @@ Lido no código em 2026-11-29 [V]:
 | P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
 | P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
 | P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | a fazer |
-| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | a fazer |
+| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (este PR) |
 | P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | a fazer |
 | P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
 

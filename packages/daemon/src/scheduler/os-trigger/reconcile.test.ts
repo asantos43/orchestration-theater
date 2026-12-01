@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScheduleOsTriggerMode } from '../../config.js';
 import type { SituationSink } from '../../situations.js';
 import { FakeOsTrigger } from './fake-trigger.js';
+import type { OsTriggerNoLogin } from './no-login.js';
 import {
   desiredTriggers,
   effectiveOsTriggerMode,
@@ -41,7 +42,12 @@ interface Recorded {
 }
 
 function setup(initial: ScheduleRecord[], mode: ScheduleOsTriggerMode = 'next_due') {
-  const state = { schedules: initial, mode, now: NOW };
+  const state = {
+    schedules: initial,
+    mode,
+    now: NOW,
+    noLogin: undefined as OsTriggerNoLogin | undefined,
+  };
   const trigger = new FakeOsTrigger();
   const events: Recorded[] = [];
   const situations: SituationSink = {
@@ -61,6 +67,7 @@ function setup(initial: ScheduleRecord[], mode: ScheduleOsTriggerMode = 'next_du
     },
     clock: { now: () => state.now },
     mode: () => state.mode,
+    noLogin: () => state.noLogin,
     commandFor: (task) =>
       runCommandOf({ command: '/opt/ot/node', args: ['/opt/ot/cli.js'] }, '/data', task),
     path: '/usr/bin',
@@ -361,5 +368,89 @@ describe('runCommandOf', () => {
       '/data',
       '--non-interactive',
     ]);
+  });
+});
+
+describe('without a login (Phase 10b, P4; D11)', () => {
+  const OFF: OsTriggerNoLogin = {
+    kind: 'off',
+    subject: 'service.macos_scope',
+    detail: 'launch_daemon: the scheduler of the daemon fires the schedules while it is up',
+  };
+  const S4U: OsTriggerNoLogin = { kind: 'logon', logon: { type: 's4u', userId: 'HOST\\user' } };
+  const notice = (subject = OFF.subject, detail = OFF.detail): Recorded => ({
+    type: 'daemon.notice',
+    payload: { kind: 'os_trigger_off', subject, detail },
+  });
+
+  it('off: writes no trigger, tells it once as daemon.notice and leaves no failure', async () => {
+    const { service, trigger, events, state } = setup([schedule()]);
+    state.noLogin = OFF;
+    expect(await service.reconcile()).toEqual({ set: [], removed: [], failed: 0 });
+    expect(trigger.calls.filter((call) => call.op === 'set')).toEqual([]);
+    expect(events).toEqual([notice()]);
+    await service.reconcile();
+    expect(events).toHaveLength(1);
+  });
+
+  it('off: says nothing when no schedule would have a trigger (or the mode is already off)', async () => {
+    const quiet = setup([schedule({ nextFireAt: null })]);
+    quiet.state.noLogin = OFF;
+    await quiet.service.reconcile();
+    const mode = setup([schedule()], 'off');
+    mode.state.noLogin = OFF;
+    await mode.service.reconcile();
+    expect([...quiet.events, ...mode.events]).toEqual([]);
+  });
+
+  it('off: takes out the trigger the user mode had left, and the notice comes with it', async () => {
+    const { service, trigger, events, state } = setup([schedule()]);
+    await service.reconcile();
+    expect(trigger.specs.size).toBe(1);
+    events.length = 0;
+    state.noLogin = OFF;
+    expect((await service.reconcile()).removed).toEqual(['next']);
+    expect(trigger.specs.size).toBe(0);
+    expect(events).toEqual([notice()]);
+  });
+
+  it('logon: the specs carry the logon of the S4U task and nothing else changes', async () => {
+    const { service, trigger, events, state } = setup([schedule()]);
+    state.noLogin = S4U;
+    expect((await service.reconcile()).set).toEqual(['next']);
+    expect(trigger.specs.get('next')?.logon).toEqual({ type: 's4u', userId: 'HOST\\user' });
+    expect(events.map((event) => event.type)).toEqual(['schedule.os_trigger_set']);
+  });
+
+  it('user: no no-login policy leaves the spec without a logon, as in Phase 9b', async () => {
+    const { service, trigger } = setup([schedule()]);
+    await service.reconcile();
+    expect(trigger.specs.get('next')?.logon).toBeUndefined();
+  });
+
+  it('logon denied: the trigger goes off for the run, tells it once and tries no more', async () => {
+    const { service, trigger, events, state } = setup([schedule()]);
+    state.noLogin = S4U;
+    trigger.failing = { op: 'set', code: 'denied' };
+    const first = await service.reconcile();
+    expect(first.set).toEqual([]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'daemon.notice',
+      payload: { kind: 'os_trigger_off', subject: 'service.windows_logon' },
+    });
+    expect(JSON.stringify(events[0]?.payload)).toContain('needs the administrator');
+    trigger.calls.length = 0;
+    trigger.failing = undefined;
+    expect(await service.reconcile()).toEqual({ set: [], removed: [], failed: 0 });
+    expect(trigger.calls.filter((call) => call.op === 'set')).toEqual([]);
+    expect(events).toHaveLength(1);
+  });
+
+  it('denied without the no-session logon stays an ordinary failure (the user mode of 9b)', async () => {
+    const { service, trigger, events } = setup([schedule()]);
+    trigger.failing = { op: 'set', code: 'denied' };
+    await service.reconcile();
+    expect(events.map((event) => event.type)).toEqual(['schedule.os_trigger_failed']);
   });
 });

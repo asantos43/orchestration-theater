@@ -9,6 +9,7 @@ import {
 } from '@otheater/core';
 import { SCHEDULE_OS_TRIGGER_MODES, type ScheduleOsTriggerMode } from '../../config.js';
 import { situationText, type SituationSink } from '../../situations.js';
+import { FIRES, type OsTriggerNoLogin } from './no-login.js';
 import { ringMinute } from './time.js';
 
 /** The id of the one trigger of `next_due`. */
@@ -85,6 +86,13 @@ export interface OsTriggerServiceDeps {
   readonly commandFor: (task?: string) => OsTriggerCommand;
   /** The `PATH` of the shell that started the daemon, for the job (a user job has a minimal one). */
   readonly path?: string | undefined;
+  /**
+   * What the trigger does with no login (Phase 10b, P4; see `osTriggerNoLogin`), read on every
+   * reconcile: `off` leaves the system with no trigger and writes `daemon.notice`
+   * `os_trigger_off`; `logon` makes the triggers ring with nobody logged on; `undefined` is the
+   * user's own trigger of Phase 9b.
+   */
+  readonly noLogin?: (() => OsTriggerNoLogin | undefined) | undefined;
   readonly situations?: SituationSink | undefined;
   /** Default {@link DEFAULT_OS_TRIGGER_LEAD_MS}. */
   readonly leadMs?: number | undefined;
@@ -115,6 +123,10 @@ type FailAction = 'set' | 'remove' | 'list';
 export class OsTriggerService {
   readonly #deps: OsTriggerServiceDeps;
   readonly #lastFailure = new Map<string, string>();
+  /** Why the trigger is off (the `detail` of the notice), when the system refused for lack of rights. */
+  #denied: { readonly subject: string; readonly detail: string } | undefined;
+  /** The notice of the last `off` told, so the same reason is told once. */
+  #offTold: string | undefined;
   #chain: Promise<unknown> = Promise.resolve();
 
   constructor(deps: OsTriggerServiceDeps) {
@@ -131,7 +143,15 @@ export class OsTriggerService {
     const { trigger } = this.#deps;
     const global = this.#deps.mode();
     const schedules = await this.#deps.schedules.list({ states: ['active'] });
-    const desired = desiredTriggers(schedules, global);
+    const wanted0 = desiredTriggers(schedules, global);
+    const noLogin = this.#deps.noLogin?.();
+    const off: { readonly subject: string; readonly detail: string } | undefined =
+      noLogin?.kind === 'off' ? noLogin : this.#denied;
+    // `off`: nothing is wanted of the system (what it holds from before is still taken out), and the
+    // daemon says why once; its own scheduler fires the schedules (D11).
+    if (off !== undefined && wanted0.length > 0) this.#tellOff(off);
+    const desired = off === undefined ? wanted0 : [];
+    const logon = noLogin?.kind === 'logon' ? noLogin.logon : undefined;
     const system = trigger?.kind ?? 'none';
     if (trigger === undefined) {
       if (desired.length > 0) {
@@ -176,6 +196,7 @@ export class OsTriggerService {
           at,
           command: this.#deps.commandFor(item.task),
           path: this.#deps.path,
+          ...(logon === undefined ? {} : { logon }),
         });
         this.#ok(`set:${item.id}`);
         if (!result.changed) continue;
@@ -188,10 +209,31 @@ export class OsTriggerService {
         });
       } catch (error) {
         failed += 1;
+        // With the logon of no session, a refusal for lack of rights is not going to pass at the
+        // next try: the trigger goes off for this run, with the notice, and the rest is not tried.
+        if (logon !== undefined && error instanceof OsTriggerError && error.code === 'denied') {
+          this.#denied = {
+            subject: 'service.windows_logon',
+            detail: `the task of the ${logon.type} logon needs the administrator; ${FIRES} (${failureText(error)})`,
+          };
+          this.#tellOff(this.#denied);
+          break;
+        }
         this.#fail(system, 'set', item.id, error);
       }
     }
     return { set, removed, failed };
+  }
+
+  #tellOff(off: { readonly subject: string; readonly detail: string }): void {
+    const key = `${off.subject}|${off.detail}`;
+    if (this.#offTold === key) return;
+    this.#offTold = key;
+    this.#deps.situations?.record('daemon.notice', {
+      kind: 'os_trigger_off',
+      subject: off.subject,
+      detail: situationText(off.detail, 400) ?? null,
+    });
   }
 
   #ok(key: string): void {

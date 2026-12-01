@@ -151,6 +151,14 @@ const detail = z.string().min(1).max(512).nullable();
  *   `subject` is the mechanism (`systemd-creds`, `dpapi`, `system-keychain`) and `detail` the
  *   reason, never the password. The daemon goes on to the prompt, which with no terminal ends in
  *   `vault_locked`; `ot vault seal` writes the credential.
+ * - `os_trigger_off` (Phase 10b, P4; docs/31, D11; [proposta]): the wake-up trigger of the operating
+ *   system (`schedule.os_trigger`) is off because the daemon runs as a service with no login and
+ *   the system cannot hold it there: `service.linux_scope: system` and `service.macos_scope:
+ *   launch_daemon` (a timer or LaunchAgent of the user needs the user's own manager),
+ *   `service.windows_logon: password` (the daemon has no password to give the Task Scheduler), or
+ *   the Task Scheduler refused the task of the S4U logon for lack of rights. `subject` is the key
+ *   that decided it, `detail` says what happens (the scheduler of the daemon fires the schedules
+ *   while it is up; a sleeping computer is not woken). Told once per reason.
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -207,6 +215,7 @@ export const DAEMON_NOTICE_KINDS = [
   'admission_unbounded',
   'vault_credential_missing',
   'vault_credential_failed',
+  'os_trigger_off',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 
