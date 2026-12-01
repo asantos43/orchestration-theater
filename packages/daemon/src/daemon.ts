@@ -70,6 +70,7 @@ import {
   composeCredentialSource,
   composeOwnSchemas,
   productionClients,
+  recordProtectionReduced,
   simulationEnvironment,
   type ComposeOverrides,
   type Composition,
@@ -1044,8 +1045,6 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     language: () => resolveLocale(config.ui.locale, detectSystemLocale(process.env)),
   });
   const startedAt = clock.now();
-  // N334: `security.unenforced` is copied into the adapters at the start, so this is what runs.
-  const startedUnenforced = config.security.unenforced;
   let state: DaemonState = 'starting';
 
   const status = (): DaemonStatus =>
@@ -1151,10 +1150,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     ...status(),
     daemonId,
     apiVersion: API_VERSION,
-    // N334: the layers of guarantee the daemon runs with (`security.unenforced` is read at the start).
+    // N334: the layers of guarantee the daemon runs with. N405: `security.unenforced` is hot, so
+    // this is the value of now (the adapters read it the same way), not the one of the start.
     security: {
       layer3: composition.sandbox !== undefined,
-      unenforced: startedUnenforced,
+      unenforced: config.security.unenforced,
     },
   }));
   // P8 (Phase 10): what the applier asks of a daemon that has just replaced another. A 200 says the
@@ -2279,6 +2279,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // of an Executor. The spending caps are copied at the start, so they are read again when a hot
   // path touches `profiles` or `executors`.
   const layerAnnouncer = new ConfigLayerAnnouncer(store.events, logger);
+  let announcedUnenforced = config.security.unenforced;
   const configReloader = createConfigReloader({
     config,
     events: store.events,
@@ -2292,6 +2293,18 @@ async function run(input: RunInput): Promise<DaemonHandle> {
             announce: (assembled) => layerAnnouncer.announce(assembled),
           },
     onHot: async (hot) => {
+      // N405: `security.unenforced` changed with the daemon running. The adapters already read the
+      // new value for the next session; without layer 3 the notice makes the interfaces read the
+      // status again (the banner of the TUI), and the log says it too.
+      if (
+        hot.includes('security.unenforced') &&
+        config.security.unenforced !== announcedUnenforced
+      ) {
+        announcedUnenforced = config.security.unenforced;
+        if (composition.sandbox === undefined) {
+          recordProtectionReduced(config, logger, composition.situations);
+        }
+      }
       if (hot.some((path) => path.startsWith('profiles.') || path.startsWith('executors.'))) {
         await budget.applySettings(budgetSettingsOf(config));
       }

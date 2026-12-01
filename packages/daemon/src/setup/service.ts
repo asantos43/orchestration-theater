@@ -1018,13 +1018,17 @@ export class SetupService {
     }
 
     // The running daemon takes in what was written: the hot keys now, the others at the next start.
-    await this.#o.reload?.({ next, paths: plan.writes });
+    const reloaded = await this.#o.reload?.({ next, paths: plan.writes });
 
     const result: SetupResult = {
       preset: apply.preset,
       executors: apply.executors.map((executor) => executor.id),
       written: plan.writes,
-      ...(apply.unenforced === null ? {} : { restart: ['security.unenforced'] }),
+      // N405: `security.unenforced` is hot now, so nothing the assistant writes waits for a restart
+      // today; the list is what the reload says it left for the start (future keys of the start).
+      ...(reloaded === undefined || reloaded.restart.length === 0
+        ? {}
+        : { restart: [...reloaded.restart] }),
     };
     const updated = await store.setupRuns.update(run.id, {
       state: 'confirmed',

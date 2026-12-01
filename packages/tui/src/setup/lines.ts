@@ -931,7 +931,7 @@ function finishedLines(input: SetupLinesInput): SetupLine[] {
     });
   }
   if (result?.restart !== undefined && result.restart.length > 0) {
-    // N334: `security.unenforced` is copied into the adapters when the daemon starts.
+    // N405: a key the daemon reads only at its start (`security.unenforced` was one until N405).
     lines.push({
       key: 'restart',
       text: `⚠ ${t('setup.done.restart', { keys: result.restart.join(', ') })}`,
