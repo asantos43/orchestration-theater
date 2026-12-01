@@ -36,6 +36,7 @@ import { PROMETHEUS_CONTENT_TYPE } from '../telemetry/prometheus.js';
 import { redactDetails, redactPaths } from './error-paths.js';
 import { ApiFailure, ApiHandlers, type HandlerEntry } from './handlers.js';
 import { jsonDepthExceeds } from './json-depth.js';
+import type { WebGateway } from './web/index.js';
 
 /** Where the API listens: the loopback only, like the MCP server and the Producer channel. */
 export const API_HOST = '127.0.0.1';
@@ -98,6 +99,11 @@ export interface ApiServerOptions {
   readonly gate?: Pick<RecoveryGate, 'wait'>;
   /** The WebSocket routes (P7): the limits of `api.chat`. Default: 1 MiB, 60 pongs, 2 s. */
   readonly websocket?: ApiWebSocketOptions;
+  /**
+   * The web interface (Phase 12, P4): the files of the build on this port and the sign-in by a one-use
+   * code and a cookie (`web.serve: daemon`). Default: none, and the API is exactly what it was.
+   */
+  readonly web?: WebGateway;
 }
 
 /** What the server asks of the sockets of the routes that upgrade the connection (P7). */
@@ -230,6 +236,14 @@ export class ApiServer {
         { command: false },
       );
     }
+    if (options.web !== undefined) {
+      options.web.attach(port);
+      options.web.register(api.handlers);
+      // A new token closes the web sessions too: the cookie is a way in that the rotation must cut.
+      api.onTokenRotated(() => {
+        options.web?.sessions.endAll('rotated');
+      });
+    }
     try {
       await api.#publish();
     } catch (error) {
@@ -282,7 +296,14 @@ export class ApiServer {
    * means the request may go on; otherwise this is the answer to send.
    */
   guard(request: Request): Response | undefined {
-    return this.#checkHost(request) ?? this.#checkOrigin(request) ?? this.#checkToken(request);
+    const web = this.#options.web;
+    if (web !== undefined) {
+      // A file of the interface carries no secret: only `Host` is checked (DNS rebinding).
+      if (web.isStaticRequest(request)) return this.#checkHost(request);
+      // The sign-in is let in by the code in its body; the origin must still be one that may call.
+      if (web.isSignIn(request)) return this.#checkHost(request) ?? this.#checkOrigin(request);
+    }
+    return this.#checkHost(request) ?? this.#checkOrigin(request) ?? this.#checkCredential(request);
   }
 
   /**
@@ -459,8 +480,48 @@ export class ApiServer {
 
   #checkOrigin(request: Request): Response | undefined {
     const origin = request.headers.get('origin');
-    if (origin === null || this.#origins.has(origin)) return undefined;
+    const web = this.#options.web;
+    // The page the daemon serves calls from its own origin: it needs no entry in `api.cors.origins`.
+    if (origin === null || this.#origins.has(origin) || web?.isOwnOrigin(origin) === true) {
+      return undefined;
+    }
+    if (web !== undefined && (web.isSignIn(request) || web.cookieOf(request) !== undefined)) {
+      web.recordRejected('bad_origin');
+    }
     return this.#reject('origin', 403, 'forbidden', 'The Origin is not allowed', request);
+  }
+
+  /**
+   * The credential of a request: the `Authorization` header when there is one (a wrong token never
+   * falls back to a cookie), else the session cookie of the web interface, else it is missing.
+   */
+  #checkCredential(request: Request): Response | undefined {
+    const web = this.#options.web;
+    if (web !== undefined && !request.headers.has('authorization')) {
+      const cookie = web.cookieOf(request);
+      if (cookie !== undefined) return this.#checkCookie(request, web, cookie);
+    }
+    return this.#checkToken(request);
+  }
+
+  /**
+   * A request that comes with the cookie and no token (Phase 12, P4). `SameSite=Strict` is not enough
+   * on the loopback (a page of another port is the same site), so the `Origin` is checked: with one it
+   * must be the daemon's own, and a request that changes something must carry it. Then the session
+   * must be open.
+   */
+  #checkCookie(request: Request, web: WebGateway, cookie: string): Response | undefined {
+    const origin = request.headers.get('origin');
+    const changes = request.method !== 'GET' && request.method !== 'HEAD';
+    if (origin === null ? changes : !web.isOwnOrigin(origin)) {
+      web.recordRejected('bad_origin');
+      return this.#reject('origin', 403, 'forbidden', 'The Origin is not allowed', request);
+    }
+    if (!web.sessions.valid(cookie)) {
+      return this.#reject('token', 401, 'unauthorized', 'A valid session is required', request);
+    }
+    this.#requestEpochs.set(request, this.#epoch);
+    return undefined;
   }
 
   #checkToken(request: Request): Response | undefined {
@@ -539,6 +600,10 @@ export class ApiServer {
       const refused =
         upgrade === undefined ? self.guard(request) : self.#guardSocket(request, upgrade);
       if (refused !== undefined) return refused;
+      // A file of the web interface: answered here, with its own headers, and no CORS headers.
+      if (options.web?.isStaticRequest(request) === true) {
+        return options.web.serve(request);
+      }
       const declared = Number(request.headers.get('content-length') ?? '0');
       if (declared > options.maxBodyBytes) {
         return failure(

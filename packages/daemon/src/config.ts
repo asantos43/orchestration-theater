@@ -724,6 +724,19 @@ export const CATALOG_PROBE_LOG_MODES = ['once', 'every', 'off'] as const;
  * event is not written and the log line stays.
  */
 export const NOTICE_MODES = ['event', 'off'] as const;
+/**
+ * `web.serve` (Phase 12, P4, N388, owner, 2026-12-01): `daemon` (default) serves the build of the web
+ * interface on the port of the API (same origin, no CORS); `off` serves nothing and the API is exactly
+ * what it was (no cookie, no `/v1/web/*` route).
+ */
+export const WEB_SERVE_MODES = ['daemon', 'off'] as const;
+/**
+ * `web.open` (Phase 12, P4) [proposta]: what `ot web` does with the address that carries the one-use
+ * code. `auto` (default) opens the browser of the system (and prints the address only if it cannot);
+ * `print` only prints it; `off` turns the command off: it asks for no code and says so (a machine
+ * where no one should get into the web interface from the terminal).
+ */
+export const WEB_OPEN_MODES = ['auto', 'print', 'off'] as const;
 export const CONFORMANCE_MODES = ['on_version_change', 'every_start', 'off'] as const;
 /**
  * `sandbox.mode` (architecture 5.8, layer 3): `runtime` confines the clients and the commands of
@@ -3589,6 +3602,36 @@ export const DaemonConfigSchema = z
     notices: z
       .strictObject({
         client_login_expiring: z.enum(NOTICE_MODES).default('event'),
+      })
+      .prefault({}),
+    /**
+     * `web` (Phase 12, P4, D4/N388): the daemon serves the web interface and signs it in with a
+     * one-use code and a cookie. `serve` is the decision of the owner (`daemon` | `off`); the rest is
+     * [proposta]: `open` is what `ot web` does with the address (`auto` | `print` | `off`);
+     * `dist_dir` is the folder of the build of the interface (absolute or `~/...`; unset: the
+     * `dist` of `packages/web` found from the checkout, or the `web` folder beside the binary);
+     * `session.ttl` is the life of the cookie (default `12h`), `session.code_ttl` the life of the
+     * one-use code (default `60s`) and `session.max` how many sessions are open at once (default 8;
+     * the oldest ends when a new one would pass it). `web` is in `bundles.presets.deny`.
+     */
+    web: z
+      .strictObject({
+        serve: z.enum(WEB_SERVE_MODES).default('daemon'),
+        open: z.enum(WEB_OPEN_MODES).default('auto'),
+        dist_dir: z
+          .string()
+          .regex(
+            ABSOLUTE_OR_HOME_PATH,
+            'must be an absolute path (/..., C:\\..., \\\\server\\share) or start with ~',
+          )
+          .optional(),
+        session: z
+          .strictObject({
+            ttl: DurationSchema.prefault('12h'),
+            code_ttl: DurationSchema.prefault('60s'),
+            max: z.number().int().min(1).max(256).default(8),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**

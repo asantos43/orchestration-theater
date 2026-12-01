@@ -156,6 +156,18 @@
     "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode ser antigo: confira se é deste daemon.",
     "failed": "O daemon não conseguiu trocar o token (HTTP {{status}})."
   },
+  "web": {
+    "off": "\"ot web\" está desligado (web.open: off). Troque para auto ou print para usá-lo.",
+    "noApi": "Não há daemon em execução neste diretório de dados, ou a API dele está desligada ou o api.json está velho. Suba-o com \"ot daemon\" (ou \"ot tui\") e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pode ser lido, então não dá para pedir um código ao daemon.",
+    "unreachable": "Não deu para falar com a API do daemon em {{url}}.",
+    "serveOff": "O daemon não serve a interface web (web.serve: off). Troque para daemon e reinicie o daemon.",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode estar velho: confira se é deste daemon.",
+    "failed": "O daemon não conseguiu dar um código (HTTP {{status}}).",
+    "opened": "Abrindo a interface web no navegador. O código vale uma vez e expira em {{seconds}} s.",
+    "openFailed": "Não deu para abrir um navegador. Abra este endereço você mesmo; o código dele vale uma vez e expira em {{seconds}} s:\n{{url}}",
+    "printed": "Abra este endereço no navegador; o código dele vale uma vez e expira em {{seconds}} s:\n{{url}}"
+  },
   "trajectory": {
     "exported": "Trajetória ATIF gravada: {{path}} ({{bytes}} bytes, {{steps}} passos).",
     "failed": "A exportação ATIF falhou ({{reason}}{{detail}}).",
@@ -865,6 +877,11 @@
         "summary": "Abre a interface de terminal",
         "description": "Abre a interface de terminal. Sobe o daemon quando nenhum está no ar (tui.start_daemon).",
         "usage": "ot tui"
+      },
+      "web": {
+        "summary": "Abre a interface web no navegador",
+        "description": "Pede ao daemon em execução um código de uso único e abre a interface web com ele. A página troca o código por um cookie de sessão; o token da API nunca vai no endereço. A chave web.open escolhe entre abrir o navegador (auto), só mostrar o endereço (print) e desligar o comando (off).",
+        "usage": "ot web"
       },
       "run": {
         "usage": "ot run [<tarefa>]",
