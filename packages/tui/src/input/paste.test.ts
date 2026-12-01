@@ -10,7 +10,7 @@ import {
   sanitizeForBox,
   splitShellWords,
 } from './paste.js';
-import { DEFAULT_INPUT_SETTINGS } from './settings.js';
+import { DEFAULT_INPUT_SETTINGS } from '@otheater/client';
 
 const rules = DEFAULT_INPUT_SETTINGS.paste;
 const lines = (count: number): string =>

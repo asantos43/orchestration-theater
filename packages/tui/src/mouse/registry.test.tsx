@@ -3,7 +3,7 @@ import { Box, Text, useInput, type DOMElement } from 'ink';
 import { useRef } from 'react';
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_UI_SETTINGS } from '../settings.js';
+import { DEFAULT_UI_SETTINGS } from '@otheater/client';
 import { MouseLayer } from './provider.js';
 import { sgrReport } from './sgr.js';
 import { ClickTarget, MouseModalScope, useMouseTarget, type ClickTargetProps } from './target.js';

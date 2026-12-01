@@ -3,7 +3,7 @@ import { FakeClock, InMemorySecretVault, InMemoryStore } from '@otheater/core/te
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanupApps, renderApp, type RenderedApp } from '../../ink.test-support.js';
 import { startTuiTestDaemon, type TuiTestDaemon } from '../../test-daemon.test-support.js';
-import { apiOf } from './api.js';
+import { workflowsApiOf as apiOf } from '@otheater/client';
 import { newWorkflowYaml } from './model.js';
 
 /**

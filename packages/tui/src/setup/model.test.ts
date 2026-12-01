@@ -33,8 +33,8 @@ import {
   withRowEffort,
   withRowRoles,
   type Draft,
-} from './model.js';
-import type { ExecutorRow } from './executor-list.js';
+  type ExecutorRow,
+} from '@otheater/client';
 
 const DETECT: SetupPrompt = {
   step: 'detect',

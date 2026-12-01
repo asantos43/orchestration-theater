@@ -17,14 +17,28 @@ import { useTranslation } from 'react-i18next';
 import { useDensity } from '../layout/density-context.js';
 import { TOKEN } from '../layout/theme.js';
 import { Text } from '../layout/themed-text.js';
-import { bindAttachments, TextBox, type HistoryStore, type InputSettings } from '../input/index.js';
+import {
+  bindAttachments,
+  type InputSettings,
+  clip,
+  type UiChatSettings,
+  createChatState,
+  newProjectLine,
+  isShellLine,
+  oneLine,
+  SHELL_COMMAND_SHOWN,
+  ChatSession,
+  type ChatSocketLike,
+  completionOf,
+  suggestionsFor,
+  typingCommandName,
+} from '@otheater/client';
+import { TextBox, type HistoryStore } from '../input/index.js';
 import type { KeyEvent, TuiKeymap } from '../keys/use-keymap.js';
 import { keyLabel } from '../keys/labels.js';
 import type { ChatMessage } from '../layout/chat.js';
 import { resolveRepo } from '../layout/new-project.js';
-import { clip } from '../layout/text.js';
 import { ClickTarget } from '../mouse/index.js';
-import type { UiChatSettings } from '../settings.js';
 import { useStoreValue } from '../use-store-value.js';
 import {
   buildCard,
@@ -47,11 +61,6 @@ import {
   type DirectorPickView,
 } from './director-picker.js';
 import { messagesOf, waitReason, type Translate } from './lines.js';
-import { createChatState } from './model.js';
-import { newProjectLine } from './new-project.js';
-import { isShellLine, oneLine, SHELL_COMMAND_SHOWN } from './shell.js';
-import { ChatSession, type ChatSocketLike } from './session.js';
-import { completionOf, suggestionsFor, typingCommandName } from './suggest.js';
 
 /** What the shell hands to the chat: the connection and the settings. */
 export interface ChatPanelConfig {

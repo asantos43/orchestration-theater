@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores } from '@otheater/client';
+import type { ApiClient, DaemonStores, UiSettings, SetupFlow } from '@otheater/client';
 import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import type { TuiKeymap } from '../keys/use-keymap.js';
-import type { UiSettings } from '../settings.js';
-import type { SetupFlow } from '../setup/api.js';
 
 /**
  * What a tab needs from the screen and that `TabContentProps` does not carry (P13): the stores,

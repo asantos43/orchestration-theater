@@ -14,7 +14,7 @@ import {
   type CardState,
   type CardTexts,
 } from './card.js';
-import type { PendingAsk } from './model.js';
+import type { PendingAsk } from '@otheater/client';
 
 const texts: CardTexts = {
   title: 'Decision',

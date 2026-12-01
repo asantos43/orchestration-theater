@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
-import { fit } from '../../layout/text.js';
+import { fit } from '@otheater/client';
 import { TOKEN } from '../../layout/theme.js';
 import type { SourceLoad } from './use-panels.js';
 

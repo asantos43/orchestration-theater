@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError, type ActorActivity, type DaemonStores } from '@otheater/client';
+import {
+  ApiRequestError,
+  type ActorActivity,
+  type DaemonStores,
+  type UiSettings,
+} from '@otheater/client';
 import {
   LAYOUT_VERSION,
   type ApiEventEnvelope,
@@ -16,7 +21,6 @@ import {
   scenario as scenarioOf,
   type FakeOnline,
 } from '../../layout.test-support.js';
-import { type UiSettings } from '../../settings.js';
 import { TEST_UI_SETTINGS } from '../../ink.test-support.js';
 
 /**

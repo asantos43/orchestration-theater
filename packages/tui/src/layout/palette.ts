@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ThemeMode } from '../settings.js';
+import type { ThemeMode } from '@otheater/client';
 
 /**
  * The colours of the screen, by what they mean. The components name a role (`TOKEN.warn`) and the

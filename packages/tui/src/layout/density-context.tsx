@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createContext, useContext, type ReactNode } from 'react';
-import type { Density } from '../settings.js';
+import type { Density } from '@otheater/client';
 
 /**
  * The density of the screen (`ui.tuiLayout.density`, N258). `comfortable` has the margins and the

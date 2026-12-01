@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ApiRequestError } from '@otheater/client';
+import { ApiRequestError, type DirectApi } from '@otheater/client';
 import type {
   ApiDirectItem,
   ApiDirectSession,
@@ -10,7 +10,6 @@ import type {
   OpenDirectResult,
 } from '@otheater/protocol';
 import { KEYS, type RenderedApp } from '../../ink.test-support.js';
-import type { DirectApi } from './api.js';
 
 /** What the tests of the tab Direct session share: a fake daemon of sessions and the way to open the tab. */
 

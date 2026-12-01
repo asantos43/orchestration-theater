@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { InputSettings } from './settings.js';
+import type { InputSettings } from '@otheater/client';
 
 /**
  * What the box does with a paste (N35): bracketed paste arrives as one string; a long one becomes a

@@ -6,6 +6,13 @@ import {
   type CapRow,
   type UsageRow,
   type UsageView,
+  fillBar,
+  cellWidth,
+  fit,
+  DEFAULT_USAGE_SETTINGS,
+  type UsageSectionName,
+  followedSubject,
+  trendWindow,
 } from '@otheater/client';
 import { Box } from 'ink';
 import { Fragment, type ReactNode } from 'react';
@@ -13,18 +20,13 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '../../layout/themed-text.js';
 import { keyLabel } from '../../keys/labels.js';
 import { useRawKeys, type KeyEvent } from '../../keys/use-keymap.js';
-import { fillBar } from '../../layout/scenario-rows.js';
 import { Section } from '../../layout/section.js';
 import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
 import { useTabHost } from '../../layout/tab-host.js';
-import { cellWidth, fit } from '../../layout/text.js';
 import { TOKEN } from '../../layout/theme.js';
 import { useStoreValue } from '../../use-store-value.js';
-import { DEFAULT_USAGE_SETTINGS, type UsageSectionName } from '../settings.js';
-import { followedSubject } from '../trajectories/model.js';
 import { formatClock } from '../use-now.js';
 import { BottlenecksSection } from './bottlenecks.js';
-import { trendWindow } from './panels-model.js';
 import { PlaySection, type PlayPanelSubject } from './play-panel.js';
 import { TelemetrySection } from './telemetry-panel.js';
 import { TrendSection } from './trend.js';

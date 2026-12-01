@@ -10,9 +10,8 @@ import { plain, waitFor } from '../ink.test-support.js';
 import { buildTuiKeymap } from '../keys/use-keymap.js';
 import { createTuiI18n, loadTuiCatalogs } from '../locale.js';
 import { startTuiTestDaemon, type TuiTestDaemon } from '../test-daemon.test-support.js';
-import { setupApiOf } from './api.js';
+import { setupApiOf, type RoleOption } from '@otheater/client';
 import { FakeSetupApi, profileOf } from './fake-api.test-support.js';
-import type { RoleOption } from './role-pick.js';
 import { SetupScreen } from './setup-screen.js';
 
 /**

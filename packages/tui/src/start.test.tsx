@@ -2,7 +2,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import type { InkPatchDeps } from './ink-patch.js';
-import type { InkPatchName } from './settings.js';
+import type { InkPatchName } from '@otheater/client';
 import {
   FakeStdin,
   FakeTty,

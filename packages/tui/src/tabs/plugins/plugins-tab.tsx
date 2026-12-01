@@ -19,13 +19,12 @@ import { useDensity } from '../../layout/density-context.js';
 import { Section } from '../../layout/section.js';
 import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps } from '../../layout/tab-types.js';
-import { fit, wrapText } from '../../layout/text.js';
-import { TOKEN, paint } from '../../layout/theme.js';
-import { useRenderControl } from '../../render-control.js';
-import { errorText } from '../settings/settings-tab.js';
-import { apiOf, type PluginsApi } from './api.js';
 import {
-  SECTION_IDS,
+  fit,
+  wrapText,
+  pluginsApiOf as apiOf,
+  type PluginsApi,
+  PLUGINS_SECTION_IDS as SECTION_IDS,
   actionResultLines,
   activationRows,
   missingSecretsOf,
@@ -37,7 +36,10 @@ import {
   type PanelTone,
   type PluginViewState,
   type Translate,
-} from './model.js';
+} from '@otheater/client';
+import { TOKEN, paint } from '../../layout/theme.js';
+import { useRenderControl } from '../../render-control.js';
+import { errorText } from '../settings/settings-tab.js';
 
 /**
  * The tab Plugins (§5.13 and 5.14; P11 of Phase 9): the plugins installed, what the selected one

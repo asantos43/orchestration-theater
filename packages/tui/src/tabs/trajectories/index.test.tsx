@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-import { reduceTrajectories, settleDiff } from '@otheater/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanupApps, renderApp, type RenderedApp } from '../../ink.test-support.js';
-import { saveActiveTab } from '../../layout/use-layout.js';
-import { fakeOnline, play, scenario, type FakeOnline } from '../../layout.test-support.js';
 import {
+  reduceTrajectories,
+  settleDiff,
   DEFAULT_UI_SETTINGS,
   type TrajectoryFollowMode,
   type TrajectoryOpenMode,
   type UiSettings,
-} from '../../settings.js';
+} from '@otheater/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanupApps, renderApp, type RenderedApp } from '../../ink.test-support.js';
+import { saveActiveTab } from '../../layout/use-layout.js';
+import { fakeOnline, play, scenario, type FakeOnline } from '../../layout.test-support.js';
 import { DEMAND_DIFF, fakePlayEvents, trajectoryEvent } from './trajectory.test-support.js';
 
 /**

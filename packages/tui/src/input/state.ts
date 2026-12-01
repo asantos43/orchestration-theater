@@ -6,9 +6,6 @@ import {
   nextMarkerNumber,
   type AttachmentDraft,
   type ProducerMessage,
-} from './attachments.js';
-import type { ClipboardImageResult } from './clipboard-image.js';
-import {
   atomRanges,
   createEditor,
   deleteBackward,
@@ -31,7 +28,9 @@ import {
   previousBoundary,
   yank,
   type EditorState,
-} from './editor.js';
+  type InputSettings,
+} from '@otheater/client';
+import type { ClipboardImageResult } from './clipboard-image.js';
 import {
   createHistoryNav,
   historyNewer,
@@ -49,7 +48,6 @@ import {
   parsePastedPaths,
   sanitizeForBox,
 } from './paste.js';
-import type { InputSettings } from './settings.js';
 
 /**
  * The state of the text box and what it does with each event, as a pure function: the component

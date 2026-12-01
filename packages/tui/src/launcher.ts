@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { SEA_INTERNAL_PREFIX, isSeaProcess } from '@otheater/client/node';
 import { EDITION_ENV } from './edition.js';
 import { SIGNAL_EXIT_CODES, EXIT_SIGNALS } from './terminal.js';
-import { parseUiSettings, type UiRuntimeSettings } from './settings.js';
+import { parseUiSettings, type UiRuntimeSettings } from '@otheater/client';
 
 /**
  * Starts the TUI in its own Node process, with the V8 flags of `ui.runtime` (decision N37). The

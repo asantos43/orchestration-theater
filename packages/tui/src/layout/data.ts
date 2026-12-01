@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { DaemonStores } from '@otheater/client';
 import { useMemo } from 'react';
-import type { QuotaShowMode } from '../settings.js';
-import { useStoreValue } from '../use-store-value.js';
 import {
+  type QuotaShowMode,
   finishedRows,
   quotaRows,
   scenarioRows,
   type FinishedRow,
   type QuotaRow,
   type ScenarioRow,
-} from './scenario-rows.js';
+} from '@otheater/client';
+import { useStoreValue } from '../use-store-value.js';
 
 /** The scenarios of the side bar, each with its marker, from the stores of the client. */
 export function useScenarioRows(stores: DaemonStores): ScenarioRow[] {

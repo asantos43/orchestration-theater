@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TUI_LAYOUT } from '../settings.js';
+import { DEFAULT_TUI_LAYOUT } from '@otheater/client';
 import {
   computeGeometry,
   steppedChatWidth,

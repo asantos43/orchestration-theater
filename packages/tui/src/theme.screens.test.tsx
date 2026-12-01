@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { useChalkLevel } from './color.test-support.js';
 import { cleanupApps, renderApp, TEST_UI_SETTINGS, type RenderedApp } from './ink.test-support.js';
 import { fakeOnline, seedStores } from './layout.test-support.js';
-import type { ThemeMode } from './settings.js';
+import type { ThemeMode } from '@otheater/client';
 
 /**
  * `ui.theme` on the whole screen: the colours that reach the terminal (as Ink writes them, with

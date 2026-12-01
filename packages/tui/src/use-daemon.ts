@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores, LayoutStore } from '@otheater/client';
+import type { ApiClient, DaemonStores, LayoutStore, UiSettings } from '@otheater/client';
 import type { ApiStatus } from '@otheater/protocol';
 import { useEffect, useState } from 'react';
 import type { DaemonConnector, LiveDaemon } from './daemon-connection.js';
-import type { UiSettings } from './settings.js';
 
 export type DaemonView =
   | { readonly kind: 'connecting' }

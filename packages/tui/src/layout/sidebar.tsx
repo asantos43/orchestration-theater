@@ -13,8 +13,10 @@ import {
   type QuotaRow,
   type ScenarioMark,
   type ScenarioRow,
-} from './scenario-rows.js';
-import { cellWidth, fit, fitRight } from './text.js';
+  cellWidth,
+  fit,
+  fitRight,
+} from '@otheater/client';
 import { TOKEN, paint } from './theme.js';
 
 /**

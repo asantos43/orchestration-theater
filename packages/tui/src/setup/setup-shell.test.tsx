@@ -5,8 +5,7 @@ import { cleanupApps, renderApp, TEST_UI_SETTINGS, type RenderedApp } from '../i
 import { fakeOnline, seedStores } from '../layout.test-support.js';
 import { MOUSE_DISABLE_SEQUENCE, mouseEnableSequence } from '../mouse/modes.js';
 import type { TabContentMap } from '../layout/tab-content.js';
-import { parseUiSettings, type UiSettings } from '../settings.js';
-import type { SettingsApi } from '../tabs/settings/api.js';
+import { parseUiSettings, type UiSettings, type SettingsApi } from '@otheater/client';
 import { createSettingsTab } from '../tabs/settings/settings-tab.js';
 import { FakeSetupApi, profileOf, requestError } from './fake-api.test-support.js';
 

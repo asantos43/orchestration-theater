@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { MouseMode } from '../settings.js';
+import type { MouseMode } from '@otheater/client';
 
 /**
  * The terminal modes of the mouse (N34): `?1000` reports presses, releases and the wheel, `?1002`

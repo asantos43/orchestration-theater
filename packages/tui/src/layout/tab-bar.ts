@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { cellWidth, fit } from './text.js';
+import { cellWidth, fit } from '@otheater/client';
 
 export interface TabLabel {
   readonly id: string;
