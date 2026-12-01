@@ -7,7 +7,17 @@
 // P1) with a real clock and a folder the owner drives. Nothing here is the product: the product code is
 // the compiled `dist` of the packages, loaded as it is.
 //
-//   node chaos-daemon.mjs <run dir>
+//   node chaos-daemon.mjs <run dir> [--real-vault] [--after-start <module>]
+//
+// Two opt-in flags, for the acceptance of Phase 10b (`tools/acceptance/no-session/`, P6b); `chaos.sh`
+// passes neither, so its daemon is the same as before:
+// - `--real-vault`: no memory vault. The vault is the one the config asks for (`adapters.vault`,
+//   `vault.unlock`), which is what a service started by the system with nobody logged on has to open
+//   by the credential of the service. A service has no environment variables, so the identity that git
+//   needs for the commits of the plays is given here when the environment has none (a fixed test name,
+//   never the one of a person);
+// - `--after-start <module>`: after `STARTED`, imports the module and calls its default export with
+//   `{daemon, runDir, testing, repo, stateDir}` (the seed of the acceptance uses it to open a chat).
 //
 // What it reads from `<run dir>` (all made by `chaos.sh`):
 // - `config.yaml`: the config of the daemon (`faults.inject: plan` and the fake Executor are in it);
@@ -44,8 +54,27 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const runDir = process.argv[2];
 if (runDir === undefined || !existsSync(join(runDir, 'config.yaml'))) {
-  process.stderr.write('usage: chaos-daemon.mjs <run dir> (made by chaos.sh)\n');
+  process.stderr.write(
+    'usage: chaos-daemon.mjs <run dir> [--real-vault] [--after-start <module>] (made by chaos.sh)\n',
+  );
   process.exit(2);
+}
+const realVault = process.argv.includes('--real-vault');
+const afterStartAt = process.argv.indexOf('--after-start');
+const afterStart = afterStartAt === -1 ? undefined : process.argv[afterStartAt + 1];
+if (afterStartAt !== -1 && afterStart === undefined) {
+  process.stderr.write('--after-start needs the path of a module\n');
+  process.exit(2);
+}
+if (realVault) {
+  for (const [name, value] of [
+    ['GIT_AUTHOR_NAME', 'OTheater acceptance'],
+    ['GIT_AUTHOR_EMAIL', 'acceptance@otheater.invalid'],
+    ['GIT_COMMITTER_NAME', 'OTheater acceptance'],
+    ['GIT_COMMITTER_EMAIL', 'acceptance@otheater.invalid'],
+  ]) {
+    process.env[name] ??= value;
+  }
 }
 const repoRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const dist = join(repoRoot, 'packages', 'daemon', 'dist');
@@ -156,9 +185,9 @@ const daemon = await startDaemon({
   dataDir,
   config,
   overrides: {
-    // The clock is the real one (the roteiro waits real seconds); the vault is memory only, so the
-    // keyring of the machine is never touched.
-    vault: new testing.InMemorySecretVault(),
+    // The clock is the real one (the roteiro waits real seconds); the vault is memory only (unless
+    // `--real-vault`), so the keyring of the machine is never touched.
+    ...(realVault ? {} : { vault: new testing.InMemorySecretVault() }),
     launcher: withProviderSwitch(defaultLauncher()),
     codeHost,
   },
@@ -282,6 +311,10 @@ void daemon.stopped.then(() => {
   process.exit(0);
 });
 process.stdout.write('STARTED\n');
+if (afterStart !== undefined) {
+  const module = await import(pathToFileURL(resolve(afterStart)).href);
+  await module.default({ daemon, runDir, testing, repo, stateDir });
+}
 
 // A forgotten run ends by itself.
 const maxMinutes = Number(process.env.OT_CHAOS_MAX_MINUTES ?? '120');

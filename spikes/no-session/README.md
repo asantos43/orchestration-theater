@@ -136,6 +136,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\windows-roteiro.ps1
 
 Resultado: **[N]** até o dono rodar.
 
+O modo `boot` do mesmo script (P6b) e o roteiro do reinício de verdade nos três sistemas estão em [`reinicio-real.md`](reinicio-real.md) (opcional, só o dono; a simulação de boot da CI é o `dist-no-session.yml`).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows-roteiro.ps1 -Modo boot       # cria a tarefa de inicialização; reinicie sem entrar
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows-roteiro.ps1 -Modo verificar  # depois de entrar
+```
+
 ## Fontes (acesso em 2026-11-29)
 
 - https://code.claude.com/docs/en/legal-and-compliance

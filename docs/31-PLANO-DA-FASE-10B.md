@@ -48,25 +48,23 @@ Lido no código em 2026-11-29 [V]:
 
 ## Passos
 
-| Passo | Título | Depende de | Pode correr junto com | Estado |
-|---|---|---|---|---|
 | Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|---|
-| P0 | Plano e decisões (versão 1; esta versão 2 é o P0b) | — | nada | P1 | feito (#476) |
-| P0b | Plano versão 2 (este documento) | — | 9b, P1 | nada | feito (este PR) |
-| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | — | P0 | a 9b inteira | feito (o roteiro do Windows espera o dono) |
-| P2 | Núcleo do serviço sem login: chaves, tipos, a porta de elevação, os eventos e a detecção de "sem sessão" | A | P0b | P2d | a fazer |
-| P2a | Linux: `user_linger` e `system` | B | P2 | P2b, P2c, P2d, P3 | a fazer |
-| P2b | Windows: a tarefa de boot com `s4u` ou `password` | B | P2 | P2a, P2c, P2d, P3 | a fazer |
-| P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | a fazer |
-| P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | a fazer |
-| P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
-| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
-| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
-| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (este PR) |
-| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (este PR) |
-| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (este PR) |
-| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
+| P0 | Plano e decisões (versão 1) | — | nada | P1 | feito (#476) |
+| P0b | Plano versão 2 (este documento) | — | 9b, P1 | nada | feito (#496) |
+| P1 | Medição (D3, D4): os clientes e os cofres sem sessão, no Linux do dono, na CI dos três sistemas e no roteiro do Windows | — | P0 | a 9b inteira | feito (#486; o roteiro do Windows espera o dono) |
+| P2 | Núcleo do serviço sem login: chaves, tipos, a porta de elevação, os eventos e a detecção de "sem sessão" | A | P0b | P2d | feito (#497) |
+| P2a | Linux: `user_linger` e `system` | B | P2 | P2b, P2c, P2d, P3 | feito (#505) |
+| P2b | Windows: a tarefa de boot com `s4u` ou `password` | B | P2 | P2a, P2c, P2d, P3 | feito (#500) |
+| P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | feito (#508) |
+| P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | feito (#498) |
+| P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | feito (#501) |
+| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (#510) |
+| P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (#513) |
+| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (#514) |
+| P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (#512) |
+| P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | feito (#515) |
+| P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos (P6a) e o roteiro opcional do reinício real | E | P1 a P5 | nada | feito (P6a #516, P6b neste PR) |
 
 **Ondas.** A: P2 e P2d. B: P2a, P2b, P2c e P3, que partem da main depois do P2. C: P3a, P3b, P3c e P4. D: P5. E: P6. Cada passo parte da main, com arquivos próprios. Os passos de um sistema só não mexem nos arquivos dos outros: o serviço fica em `systemd.ts`, `windows-task.ts` e `launchd.ts`, e a credencial em um arquivo por sistema.
 
@@ -324,10 +322,15 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
   - sobe o serviço pelo caminho de boot (`user@<uid>.service`, `schtasks /run` da tarefa de boot, `launchctl kickstart system/<id>`).
   - O job falha de verdade se: o cofre não abrir pela credencial (`vault.unlocked`), a tarefa não disparar, a reconciliação não retomar a peça ou a notificação não chegar.
 - **Caso do caos.** O `power-loss` com o ambiente mínimo do P1 (`env -i` e `setsid`), em que a subida acha a credencial e reconcilia.
-  - **P6a (escrito, branch `fase10b/p6a-caos-sem-sessao`, [N] até a CI do caos rodar):** `packages/daemon/src/chaos/power-loss-no-session.chaos.test.ts` (com `no-session-fixture.ts`). Perda de energia no nível i e subida com o ambiente do P1 (`HOME`, `PATH`, `USER` e `LANG`, `setsid`, stdin em `/dev/null`); o cofre abre pela credencial do serviço (`vault.unlocked`), a reconciliação retoma a peça (I1 a I8) e a agenda vencida roda uma vez; sem credencial ou com credencial estragada, `vault_credential_missing` ou `vault_credential_failed` e `vault_locked`, sem travar. Só Linux; `OT_CHAOS_CREDENTIAL=auto|real|fake` escolhe entre o `systemd-creds` real e a fonte falsa **[proposta]**.
+  - **P6a (#516, os 8 casos passaram na CI do caos, run 46627487284, com o `systemd-creds` real [V]):** `packages/daemon/src/chaos/power-loss-no-session.chaos.test.ts` (com `no-session-fixture.ts`). Perda de energia no nível i e subida com o ambiente do P1 (`HOME`, `PATH`, `USER` e `LANG`, `setsid`, stdin em `/dev/null`); o cofre abre pela credencial do serviço (`vault.unlocked`), a reconciliação retoma a peça (I1 a I8) e a agenda vencida roda uma vez; sem credencial ou com credencial estragada, `vault_credential_missing` ou `vault_credential_failed` e `vault_locked`, sem travar. Só Linux; `OT_CHAOS_CREDENTIAL=auto|real|fake` escolhe entre o `systemd-creds` real e a fonte falsa **[proposta]**.
 - **Roteiro opcional do reinício real**, no Linux do dono ou numa VM, sem download agora (N304), e o roteiro do Windows atualizado com o modo `boot`.
 
 **Aceite:** a tabela critério × teste × run, como a da 9b.
+
+**Feito no P6b** (2026-12-01; a tabela está em [reference/phase10b-acceptance.md](reference/phase10b-acceptance.md)):
+- **Subida simulada [V escrita, [N] rodada].** `.github/workflows/dist-no-session.yml` (só `workflow_dispatch`, quatro jobs: Linux `user_linger` e `system`, Windows e macOS) e `tools/acceptance/no-session/` (`no-session.mjs`, `seed.mjs`, `fake-notify-server.mjs`). O serviço é o do produto com um id de teste, o daemon é o `chaos-daemon.mjs` (com `--real-vault` e `--after-start`), e os quatro sinais são falhas duras. Conferidos aqui: `node --check`, tsc, eslint e prettier, e a semente e o plugin falso (`--stop-after plugin`, com o cliente MCP real) **[V]**. O resto (instalar, selar, subir e olhar, nos três sistemas) só roda num runner descartável: o workflow **não foi disparado** neste passo **[N]**.
+- **Roteiro do reinício real [N].** `spikes/no-session/reinicio-real.md` e o `windows-roteiro.ps1` com `-Modo boot` e `-Modo verificar`. Do dono e opcional; nada foi executado, e o PowerShell nem foi interpretado aqui (sem `pwsh`).
+- **Limites [N]:** um runner não reinicia (o job prova o caminho do serviço no boot, não o botão); no Windows e no macOS o job não encerra a sessão do runner; o DPAPI sob a S4U (R2) e o Keychain do sistema sob o LaunchDaemon (R6) só valem no runner.
 
 ## Riscos
 
