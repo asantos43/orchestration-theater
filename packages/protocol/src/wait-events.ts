@@ -28,10 +28,12 @@ export const WAIT_EVENT_KINDS = ['prompt_queue', 'pool_admission'] as const;
 export type WaitEventKind = (typeof WAIT_EVENT_KINDS)[number];
 
 /**
- * Why it waited. Pool: `max_sessions` (`pool.max_sessions` reached), `local_slot` (the local instance
- * has no vacancy), `quota`, `ram`, `ram_unknown` (the free RAM could not be read). Prompt: `director_busy`
- * (a turn of the Director was going on), `no_director` (nobody to receive it), `queued` (nothing in the
- * way but the store), `restart` (found in the queue after a restart). A wait may have several.
+ * Why it waited. Pool: `max_sessions` (the ceiling reached: `pool.max_sessions` when it is a number, or,
+ * when it is `unlimited`, the safety net `pool.admission.fallback_max_sessions`; N378), `local_slot` (the
+ * local instance has no vacancy), `quota`, `ram`, `ram_unknown` (the free RAM could not be read). Prompt:
+ * `director_busy` (a turn of the Director was going on), `no_director` (nobody to receive it), `queued`
+ * (nothing in the way but the store), `restart` (found in the queue after a restart). A wait may have
+ * several.
  */
 export const WAIT_EVENT_REASONS = [
   'max_sessions',

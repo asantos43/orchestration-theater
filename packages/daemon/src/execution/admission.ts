@@ -7,9 +7,11 @@ import type { LocalConfig } from '@otheater/protocol';
  * P4). [proposta] Every mode and default below is a configuration key (`pool.admission.*`).
  *
  * - `slots`: the vacancies alone (`pool.max_sessions` and the slots of a local instance). This is
- *   the behaviour from before P4, and the default.
+ *   the behaviour from before P4. With `pool.max_sessions: unlimited` it would have no limit at all,
+ *   so `pool.admission.fallback_max_sessions` stands in (N378).
  * - `ram`: the vacancies, and the free RAM must hold the estimated cost of the session on top of
- *   `pool.admission.min_free_mb`.
+ *   `pool.admission.min_free_mb`. The default since N378 (owner's decision, 2026-11-30): "o limite
+ *   é a memória do computador"; `pool.max_sessions` only limits when the user sets a number.
  * - `ram_and_quota`: `ram`, and the quota hook `canAdmit(profile)` must say yes.
  */
 export const ADMISSION_MODES = ['slots', 'ram', 'ram_and_quota'] as const;
@@ -30,15 +32,75 @@ export interface AdmissionSettings {
   readonly recheckMs: number;
   /** `pool.admission.unknown_ram`. */
   readonly unknownRam: UnknownRamMode;
+  /**
+   * `pool.admission.fallback_max_sessions` (N378; [proposta]): the ceiling of sessions at once when
+   * `pool.max_sessions` is `unlimited` and nothing else limits the pool: mode `slots`, or the free
+   * RAM cannot be read and `unknown_ram` is `admit`.
+   */
+  readonly fallbackMaxSessions: number;
 }
 
-/** [proposta] The defaults of `pool.admission`: the behaviour of before P4, with a cautious floor. */
+/**
+ * [proposta] The defaults of `pool.admission`. N378 (owner's decision, 2026-11-30): the mode is
+ * `ram`, so a session is admitted while the machine has free memory for it; the other keys keep the
+ * values of P4, and the safety net is 4 sessions.
+ */
 export const DEFAULT_ADMISSION: AdmissionSettings = {
-  mode: 'slots',
+  mode: 'ram',
   minFreeMb: 2048,
   recheckMs: 5000,
   unknownRam: 'admit',
+  fallbackMaxSessions: 4,
 };
+
+/**
+ * What a pool built with no `admission` settings does: the behaviour from before P4 (`slots`, which
+ * needs no `MemoryProbe`). The daemon always passes the settings of the configuration, so this is
+ * for the code that builds a pool by hand.
+ */
+export const SLOTS_ADMISSION: AdmissionSettings = { ...DEFAULT_ADMISSION, mode: 'slots' };
+
+/** `pool.max_sessions`: a ceiling, or `unlimited` (N378: the memory is the limit). */
+export type MaxSessions = number | 'unlimited';
+
+/** Why the ceiling of sessions is what it is (for the notices and the tests). */
+export type SessionCapSource = 'configured' | 'ram' | 'fallback_slots' | 'fallback_ram_unknown';
+
+/**
+ * The ceiling of sessions at once (N378; [proposta]). A number in `pool.max_sessions` is the
+ * ceiling, as always. `unlimited` leaves the limit to the RAM (and to the quota, in `ram_and_quota`),
+ * except where there is nothing to limit it: in `slots`, or when the RAM cannot be read and
+ * `unknown_ram` is `admit`; there `pool.admission.fallback_max_sessions` is the ceiling. With
+ * `unknown_ram: wait` no session is admitted while the RAM is unknown, so no ceiling is needed.
+ * `Infinity` means no ceiling.
+ */
+export function sessionCap(
+  maxSessions: MaxSessions,
+  admission: AdmissionSettings,
+  ramUnknown: boolean,
+): { readonly cap: number; readonly source: SessionCapSource } {
+  if (maxSessions !== 'unlimited') return { cap: maxSessions, source: 'configured' };
+  if (admission.mode === 'slots') {
+    return { cap: admission.fallbackMaxSessions, source: 'fallback_slots' };
+  }
+  if (ramUnknown && admission.unknownRam === 'admit') {
+    return { cap: admission.fallbackMaxSessions, source: 'fallback_ram_unknown' };
+  }
+  return { cap: Number.POSITIVE_INFINITY, source: 'ram' };
+}
+
+/**
+ * A warning for a configuration that the loading should tell (N378; [proposta]): `mode: slots` with
+ * `max_sessions: unlimited` has no limit but the safety net, which is probably not what was meant.
+ * `undefined` when the pair is fine.
+ */
+export function unboundedPoolWarning(
+  maxSessions: MaxSessions,
+  admission: Pick<AdmissionSettings, 'mode' | 'fallbackMaxSessions'>,
+): string | undefined {
+  if (maxSessions !== 'unlimited' || admission.mode !== 'slots') return undefined;
+  return `pool.admission.mode is slots and pool.max_sessions is unlimited: nothing limits the sessions but pool.admission.fallback_max_sessions (${String(admission.fallbackMaxSessions)}); set a number in pool.max_sessions or use mode ram`;
+}
 
 /**
  * [proposta] The cost of one session, by client, in MB. Measured on 2026-11-16 (N74, one round,

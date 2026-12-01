@@ -1,0 +1,6 @@
+# [proposta] Issues open to everyone, but only through the two forms (N379, 2026-11-30).
+blank_issues_enabled: false
+contact_links:
+  - name: Como contribuir (CONTRIBUTING.md)
+    url: https://github.com/asantos43/orchestration-theater/blob/main/CONTRIBUTING.md
+    about: Só membros do repositório resolvem issues e enviam código. Leia as regras antes de abrir uma issue.

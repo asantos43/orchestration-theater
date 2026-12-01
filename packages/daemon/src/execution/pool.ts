@@ -23,8 +23,9 @@ import {
 } from '@otheater/core';
 import {
   ALWAYS_ADMIT,
-  DEFAULT_ADMISSION,
+  SLOTS_ADMISSION,
   defaultSessionMb,
+  sessionCap,
   slotFree,
   type AdmissionSettings,
   type CanAdmit,
@@ -39,10 +40,12 @@ import type {
 import { type PoolSettings, sessionsPerProcessFor } from './settings.js';
 import { WAIT_KIND } from '../telemetry/span-conventions.js';
 import type { WaitCorrelation, WaitHandle, WaitTracker } from '../telemetry/wait-events.js';
+import { situationSubject, situationText, type SituationSink } from '../situations.js';
+import type { Logger } from '../logger.js';
 
 /** Why a session waited in the queue of the pool (`otheater.wait.reason` of the spans). */
 export const POOL_WAIT_REASON = {
-  /** `pool.max_sessions` is reached. */
+  /** The ceiling of sessions is reached: `pool.max_sessions` as a number, or the N378 safety net. */
   maxSessions: 'max_sessions',
   /** The local instance behind the profile has no vacancy for it. */
   localSlot: 'local_slot',
@@ -167,6 +170,14 @@ export interface SessionPoolOptions {
    * throws and never waits.
    */
   readonly waits?: WaitTracker;
+  /**
+   * N378 (the rule "situations become events"): where the pool tells that the RAM could not be read
+   * and the safety net `pool.admission.fallback_max_sessions` stood in for `max_sessions:
+   * unlimited` (`daemon.notice`, kind `admission_ram_unknown`). Absent: only the log line.
+   */
+  readonly situations?: SituationSink;
+  /** N378: where that same situation is written as a warning. Absent: nothing is logged. */
+  readonly logger?: Pick<Logger, 'warn'>;
 }
 
 /** A session waiting for admission, and what it costs. */
@@ -290,6 +301,10 @@ export class SessionPool {
   readonly #localInstance: LocalInstanceResolver | undefined;
   readonly #telemetry: SessionTelemetry | undefined;
   readonly #waits: WaitTracker | undefined;
+  readonly #situations: SituationSink | undefined;
+  readonly #logger: Pick<Logger, 'warn'> | undefined;
+  /** N378: the notice of the unknown RAM was told for the episode that is going on. */
+  #ramUnknownTold = false;
   #waitSeq = 0;
   /** Sessions holding a slot of their local instance, by profile id. */
   readonly #load = new Map<string, ProfileLoad>();
@@ -320,6 +335,8 @@ export class SessionPool {
     this.#localInstance = options.localInstance;
     this.#telemetry = options.telemetry;
     this.#waits = options.waits;
+    this.#situations = options.situations;
+    this.#logger = options.logger;
     if (this.#admission.mode !== 'slots' && this.#memory === undefined) {
       throw new InvalidInput(
         `pool.admission.mode ${this.#admission.mode} needs a MemoryProbe to read the free RAM`,
@@ -328,7 +345,7 @@ export class SessionPool {
   }
 
   get #admission(): AdmissionSettings {
-    return this.#settings.admission ?? DEFAULT_ADMISSION;
+    return this.#settings.admission ?? SLOTS_ADMISSION;
   }
 
   /** Whether the pool has an adapter for the client id. */
@@ -575,8 +592,11 @@ export class SessionPool {
     const { mode, minFreeMb, unknownRam } = this.#admission;
     let headroom = available === undefined ? 0 : available - this.#startingMb - minFreeMb;
     let ramBlocked = false;
+    const { cap, source } = sessionCap(this.#settings.maxSessions, this.#admission, ramUnknown);
+    if (source === 'fallback_ram_unknown') this.#noteRamUnknown(cap);
+    else if (!ramUnknown) this.#ramUnknownTold = false;
     for (let index = 0; index < this.#waiters.length;) {
-      if (this.#sessions >= this.#settings.maxSessions) {
+      if (this.#sessions >= cap) {
         for (const held of this.#waiters.slice(index)) {
           this.#hold(held, POOL_WAIT_REASON.maxSessions);
         }
@@ -636,6 +656,23 @@ export class SessionPool {
         freed: false,
       });
     }
+  }
+
+  /**
+   * N378: the free RAM could not be read, `max_sessions` is `unlimited` and `unknown_ram` is
+   * `admit`, so `fallback_max_sessions` is the ceiling. Told once per episode (a log line and a
+   * `daemon.notice`); the episode ends when the RAM is read again.
+   */
+  #noteRamUnknown(cap: number): void {
+    if (this.#ramUnknownTold) return;
+    this.#ramUnknownTold = true;
+    const message = `the free RAM could not be read and pool.max_sessions is unlimited: pool.admission.fallback_max_sessions (${String(cap)}) is the ceiling of sessions until it can`;
+    this.#logger?.warn({ fallbackMaxSessions: cap }, message);
+    this.#situations?.record('daemon.notice', {
+      kind: 'admission_ram_unknown',
+      subject: situationSubject('pool.admission.fallback_max_sessions'),
+      detail: situationText(message),
+    });
   }
 
   /**

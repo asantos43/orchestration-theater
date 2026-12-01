@@ -1,0 +1,38 @@
+name: Pedir um recurso (Feature request)
+description: Uma ideia ou necessidade nova. Só membros resolvem issues.
+title: '[Recurso] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pela ideia. Só membros do repositório resolvem issues e enviam código (veja o CONTRIBUTING.md na raiz do repositório).
+        Um pedido não garante que o recurso entre: a arquitetura e as decisões em aberto são do dono do projeto.
+  - type: textarea
+    id: problem
+    attributes:
+      label: O problema (The problem)
+      description: O que você não consegue fazer hoje, ou faz com dificuldade.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: A proposta (The proposal)
+      description: Como você imagina a solução. Se houver mais de uma saída, diga qual prefere.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas (Alternatives)
+      description: O que você já tentou ou considerou.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Antes de enviar (Before you submit)
+      options:
+        - label: Procurei uma issue ou um documento em `docs/` que já trate disso.
+          required: true
+        - label: Não coloquei segredos, e-mails nem caminhos com o meu nome de usuário no texto.
+          required: true
