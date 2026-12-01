@@ -286,8 +286,12 @@ export class WindowsTaskServiceManager implements ServiceManager {
     const deleted = await this.#schtasks(args);
     if (deleted.code === 0) return;
     // A boot task may be out of the reach of the user's own token [N]: ask for the administrator,
-    // and only then.
-    if (context?.elevator === undefined || !(await this.#installed())) {
+    // and only for a task that is of boot (as the install decides). A logon task needs no
+    // administrator, and the elevator (`Start-Process -Verb RunAs -Wait`) may hang with no desktop,
+    // as in the custom action of the MSI. When the trigger cannot be read (the task is gone, or
+    // its XML is not one) it is not elevated either: the failure of the /Delete goes to the caller,
+    // which is the error (no event: the caller already gets it).
+    if (context?.elevator === undefined || !(await this.#isBootTask())) {
       this.#must(deleted, 'schtasks /Delete');
       return;
     }
@@ -342,6 +346,12 @@ export class WindowsTaskServiceManager implements ServiceManager {
       `${what} failed`,
       (result.stderr || result.stdout).trim(),
     );
+  }
+
+  /** Whether the installed task starts at boot; `false` when it is not or cannot be read. */
+  async #isBootTask(): Promise<boolean> {
+    const query = await this.#schtasks(['/Query', '/TN', this.#deps.id, '/XML']);
+    return query.code === 0 && taskTrigger(query.stdout) === 'boot';
   }
 
   async #installed(): Promise<boolean> {
