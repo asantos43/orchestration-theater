@@ -285,7 +285,7 @@ describe('the edition layer (P11: empty here, P12 fills it)', () => {
       edition: { pool: { max_sessions: 'many' } },
     });
     expect(assembled.edition.status).toBe('rejected');
-    expect(assembled.config.pool.max_sessions).toBe(4);
+    expect(assembled.config.pool.max_sessions).toBe('unlimited');
     expect(assembled.config.limits.preset).toBe('economical');
   });
 });

@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../config.js';
 import { TEST_POLICY, TEST_PROFILE } from '../test-helpers.js';
+import type { SituationSink } from '../situations.js';
 import { Semaphore } from '../tools/semaphore.js';
 import {
   ALWAYS_ADMIT,
@@ -17,7 +18,9 @@ import {
   defaultSessionMb,
   localInstanceOf,
   reservedSlots,
+  sessionCap,
   slotFree,
+  unboundedPoolWarning,
   type AdmissionSettings,
   type CanAdmit,
   type LocalInstance,
@@ -34,13 +37,15 @@ interface SetupOptions {
   admission?: Partial<AdmissionSettings>;
   /** `pool.fake.session_mb`. */
   sessionMb?: number | 'auto';
-  max?: number;
+  max?: number | 'unlimited';
   shared?: boolean;
   ram?: number | undefined;
   withoutProbe?: boolean;
   canAdmit?: CanAdmit;
   local?: Readonly<Record<string, LocalInstance>>;
   directorProfiles?: readonly string[];
+  /** Where the pool tells the notices (N378). */
+  situations?: SituationSink;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -77,6 +82,7 @@ function setup(options: SetupOptions = {}) {
     settings,
     ...(options.withoutProbe === true ? {} : { memory }),
     ...(options.canAdmit === undefined ? {} : { canAdmit: options.canAdmit }),
+    ...(options.situations === undefined ? {} : { situations: options.situations }),
     ...(local === undefined ? {} : { localInstance: (profile) => local[profile.id] }),
   });
   const request = (extra: Partial<PoolRequest> = {}): PoolRequest => ({
@@ -90,8 +96,37 @@ function setup(options: SetupOptions = {}) {
 }
 
 describe('admission helpers', () => {
-  it('defaults to the behaviour from before P4', () => {
-    expect(DEFAULT_ADMISSION.mode).toBe('slots');
+  it('defaults to the RAM, with a safety net of 4 sessions (N378)', () => {
+    expect(DEFAULT_ADMISSION.mode).toBe('ram');
+    expect(DEFAULT_ADMISSION.fallbackMaxSessions).toBe(4);
+  });
+
+  it('takes a number of max_sessions as the ceiling, in any mode', () => {
+    for (const mode of ['slots', 'ram', 'ram_and_quota'] as const) {
+      const admission = { ...DEFAULT_ADMISSION, mode };
+      expect(sessionCap(7, admission, false)).toEqual({ cap: 7, source: 'configured' });
+      expect(sessionCap(7, admission, true)).toEqual({ cap: 7, source: 'configured' });
+    }
+  });
+
+  it('leaves unlimited to the RAM, and falls to the safety net where nothing else limits', () => {
+    const ram = { ...DEFAULT_ADMISSION, mode: 'ram', fallbackMaxSessions: 3 } as const;
+    expect(sessionCap('unlimited', ram, false)).toEqual({ cap: Infinity, source: 'ram' });
+    expect(sessionCap('unlimited', { ...ram, mode: 'ram_and_quota' }, false).cap).toBe(Infinity);
+    expect(sessionCap('unlimited', ram, true)).toEqual({ cap: 3, source: 'fallback_ram_unknown' });
+    expect(sessionCap('unlimited', { ...ram, unknownRam: 'wait' }, true).cap).toBe(Infinity);
+    expect(sessionCap('unlimited', { ...ram, mode: 'slots' }, false)).toEqual({
+      cap: 3,
+      source: 'fallback_slots',
+    });
+  });
+
+  it('warns only for slots with unlimited', () => {
+    const slots = { mode: 'slots', fallbackMaxSessions: 4 } as const;
+    expect(unboundedPoolWarning('unlimited', slots)).toMatch(/fallback_max_sessions \(4\)/);
+    expect(unboundedPoolWarning(4, slots)).toBeUndefined();
+    expect(unboundedPoolWarning('unlimited', { ...slots, mode: 'ram' })).toBeUndefined();
+    expect(unboundedPoolWarning('unlimited', { ...slots, mode: 'ram_and_quota' })).toBeUndefined();
   });
 
   it('takes the cost of a session from the N74 measurement, and 512 for an unknown client', () => {
@@ -541,7 +576,168 @@ describe('SessionPool admission, mode ram_and_quota', () => {
   });
 });
 
+describe('SessionPool admission, max_sessions unlimited (N378)', () => {
+  const ram = { mode: 'ram', minFreeMb: 0 } as const;
+
+  /** Records the notices the pool tells. */
+  function notices(): { sink: SituationSink; told: { type: string; payload: unknown }[] } {
+    const told: { type: string; payload: unknown }[] = [];
+    return { told, sink: { record: (type, payload) => void told.push({ type, payload }) } };
+  }
+
+  it('admits every session the RAM holds, with no count', async () => {
+    const { pool, request } = setup({ admission: ram, max: 'unlimited', sessionMb: 100, ram: 1e6 });
+    const leases = [];
+    for (let i = 0; i < 9; i += 1) leases.push(await pool.acquire(request()));
+    expect(pool.stats().queued).toBe(0);
+    expect(pool.stats().sessions).toBe(9);
+    for (const lease of leases) await lease.release();
+  });
+
+  it('is limited by the RAM alone: the session that does not fit waits', async () => {
+    const { pool, request } = setup({ admission: ram, max: 'unlimited', sessionMb: 400, ram: 900 });
+    const leases = [pool.acquire(request()), pool.acquire(request()), pool.acquire(request())];
+    await settle();
+    // 900 MB with no minimum: two sessions of 400 MB fit, the third does not.
+    expect(pool.stats().queued).toBe(1);
+    const open = await Promise.all(leases.slice(0, 2));
+    await Promise.all(open.map((lease) => lease.release()));
+    await settle();
+    expect(pool.stats().queued).toBe(0);
+    const [, , third] = leases;
+    if (third === undefined) throw new Error('no third lease');
+    await (await third).release();
+  });
+
+  it('still takes a number as the ceiling, with RAM to spare', async () => {
+    const { pool, request } = setup({ admission: ram, max: 2, sessionMb: 100, ram: 1e6 });
+    const first = await pool.acquire(request());
+    const second = await pool.acquire(request());
+    const third = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    await first.release();
+    await second.release();
+    await (await third).release();
+  });
+
+  it('falls to fallback_max_sessions when the RAM cannot be read, and tells it once', async () => {
+    const { sink, told } = notices();
+    const { pool, memory, request } = setup({
+      admission: { ...ram, fallbackMaxSessions: 2 },
+      max: 'unlimited',
+      ram: undefined,
+      situations: sink,
+    });
+    const first = await pool.acquire(request());
+    const second = await pool.acquire(request());
+    const third = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    expect(told.map((notice) => notice.type)).toEqual(['daemon.notice']);
+    expect(told[0]?.payload).toMatchObject({
+      kind: 'admission_ram_unknown',
+      subject: 'pool.admission.fallback_max_sessions',
+    });
+    // The RAM is back: the ceiling goes away, the waiting session enters and the episode ends.
+    memory.set(1e6);
+    pool.wake();
+    await settle();
+    expect(pool.stats().queued).toBe(0);
+    expect(told).toHaveLength(1);
+    // Lost again: a new episode, a new notice.
+    memory.set(undefined);
+    const fourth = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    expect(told).toHaveLength(2);
+    await first.release();
+    await settle();
+    await second.release();
+    await (await third).release();
+    await (await fourth).release();
+  });
+
+  it('does not use the safety net when max_sessions is a number, nor tell anything', async () => {
+    const { sink, told } = notices();
+    const { pool, request } = setup({
+      admission: { ...ram, fallbackMaxSessions: 1 },
+      max: 3,
+      ram: undefined,
+      situations: sink,
+    });
+    const leases = [];
+    for (let i = 0; i < 3; i += 1) leases.push(await pool.acquire(request()));
+    expect(pool.stats().queued).toBe(0);
+    expect(told).toEqual([]);
+    for (const lease of leases) await lease.release();
+  });
+
+  it('with unknown_ram: wait, waits for the RAM instead of using the safety net', async () => {
+    const { sink, told } = notices();
+    const { pool, memory, request } = setup({
+      admission: { ...ram, unknownRam: 'wait' },
+      max: 'unlimited',
+      ram: undefined,
+      situations: sink,
+    });
+    const waiting = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    expect(told).toEqual([]);
+    memory.set(1e6);
+    pool.wake();
+    await settle();
+    await (await waiting).release();
+  });
+
+  it('in slots mode, the safety net is the ceiling', async () => {
+    const { pool, memory, request } = setup({
+      admission: { mode: 'slots', fallbackMaxSessions: 2 },
+      max: 'unlimited',
+    });
+    const first = await pool.acquire(request());
+    const second = await pool.acquire(request());
+    const third = pool.acquire(request());
+    await Promise.resolve();
+    expect(pool.stats().queued).toBe(1);
+    expect(memory.reads).toBe(0);
+    await first.release();
+    await second.release();
+    await (await third).release();
+  });
+
+  it('keeps the slots of a local instance, with unlimited', async () => {
+    const { pool, request } = setup({
+      admission: ram,
+      max: 'unlimited',
+      sessionMb: 100,
+      ram: 1e6,
+      local: { [TEST_PROFILE.id]: { slots: 1, reserveForDirector: 0, reserveWhen: 'never' } },
+    });
+    const first = await pool.acquire(request());
+    const second = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    await first.release();
+    await settle();
+    await (await second).release();
+  });
+});
+
 describe('executionSettingsOf, admission', () => {
+  it('has the N378 defaults: RAM admission and no ceiling of sessions', () => {
+    const { pool } = executionSettingsOf(parseConfig(''));
+    expect(pool.maxSessions).toBe('unlimited');
+    expect(pool.admission).toEqual({
+      mode: 'ram',
+      minFreeMb: 2048,
+      recheckMs: 5000,
+      unknownRam: 'admit',
+      fallbackMaxSessions: 4,
+    });
+  });
+
   it('carries pool.admission and session_mb to the pool in the units the pool uses', () => {
     const settings = executionSettingsOf(
       parseConfig(
@@ -553,6 +749,7 @@ describe('executionSettingsOf, admission', () => {
       minFreeMb: 3000,
       recheckMs: 2000,
       unknownRam: 'admit',
+      fallbackMaxSessions: 4,
     });
     expect(settings.sessionMbByClient).toEqual({
       'claude-code': 320,

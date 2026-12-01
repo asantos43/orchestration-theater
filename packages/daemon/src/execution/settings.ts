@@ -18,7 +18,7 @@ import {
   sessionsPerProcessOf,
 } from '../config.js';
 import type { ClientCrashCounts, TransientExhausted } from './interruption-policy.js';
-import type { AdmissionSettings, SessionMb } from './admission.js';
+import type { AdmissionSettings, MaxSessions, SessionMb } from './admission.js';
 
 /** Pool constants (architecture 5.2). */
 export interface PoolSettings {
@@ -30,13 +30,16 @@ export interface PoolSettings {
    * {@link sessionsPerProcessFor}.
    */
   readonly sessionsPerProcessByClient?: Readonly<Record<string, number>>;
-  /** Sessions admitted at once (the admission semaphore counts sessions, not processes). */
-  readonly maxSessions: number;
+  /**
+   * Sessions admitted at once (the admission semaphore counts sessions, not processes). N378: a
+   * number is a ceiling; `unlimited` (the default) leaves the limit to the RAM (see `sessionCap`).
+   */
+  readonly maxSessions: MaxSessions;
   /** A process with no session for this long is closed (`idleMs`). */
   readonly idleMs: number;
   /** `pool.shared_cancel`: what a cancel does to a process shared by several sessions. */
   readonly sharedCancel: SharedCancelMode;
-  /** `pool.admission`; absent: `slots` (the behaviour from before P4). */
+  /** `pool.admission`; absent: `slots` (the behaviour from before P4; N378 made `ram` the config default). */
   readonly admission?: AdmissionSettings;
   /** `pool.<client>.session_mb` by adapter id; absent: the measured default of the client. */
   readonly sessionMbByClient?: Readonly<Record<string, SessionMb>>;
@@ -148,6 +151,7 @@ export function executionSettingsOf(config: DaemonConfig): ExecutionSettings {
         minFreeMb: config.pool.admission.min_free_mb,
         recheckMs: config.pool.admission.recheck,
         unknownRam: config.pool.admission.unknown_ram,
+        fallbackMaxSessions: config.pool.admission.fallback_max_sessions,
       },
       sessionMbByClient: Object.fromEntries(
         CLIENT_IDS.map((client) => [client, sessionMbOf(config.pool, client)]),

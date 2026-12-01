@@ -1,0 +1,60 @@
+name: Relatar um erro (Bug report)
+description: Algo não funciona como a documentação diz. Só membros resolvem issues.
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar. Só membros do repositório resolvem issues e enviam código (veja o CONTRIBUTING.md na raiz do repositório).
+        **Não cole segredos, chaves, tokens, e-mails nem caminhos com o seu nome de usuário.** Apague-os dos logs antes de enviar.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: O que aconteceu (What happened)
+      description: Descreva o erro e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir (Steps to reproduce)
+      description: Os passos, do mais simples ao erro. Se puder, use o executor falso (fake-agent), sem conta real.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão (Version)
+      description: A versão do OTheater, ou o commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operacional (Operating system)
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Outro (Other)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou saída (Logs or output)
+      description: Só o trecho que importa, já sem dados pessoais.
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Antes de enviar (Before you submit)
+      options:
+        - label: Procurei uma issue igual e não achei.
+          required: true
+        - label: Tirei do texto segredos, e-mails e caminhos com o meu nome de usuário.
+          required: true

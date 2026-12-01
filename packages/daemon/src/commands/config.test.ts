@@ -107,9 +107,9 @@ describe('ot config (P11)', () => {
     it('prints every value under a path, the defaults too, and says when there is none', async () => {
       const run = await config('get', ['pool']);
       expect(run.code).toBe(EXIT_OK);
-      expect(run.out.some((line) => line.startsWith('pool.max_sessions = 4  [defaults]'))).toBe(
-        true,
-      );
+      expect(
+        run.out.some((line) => line.startsWith('pool.max_sessions = "unlimited"  [defaults]')),
+      ).toBe(true);
       const none = await config('get', ['no.such.key']);
       expect(none.code).toBe(EXIT_FAILED);
       expect(none.err).toHaveLength(1);
