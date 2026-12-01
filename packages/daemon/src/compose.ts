@@ -1188,11 +1188,13 @@ export function serviceCredentialUnitOf(
 
 /**
  * The environment variable that lets a real test of each platform reach the real adapter under the
- * test runner ([proposta]): `OT_TEST_REAL_SYSTEMD_CREDS` (P3a) and `OT_TEST_REAL_DPAPI` (P3b).
+ * test runner ([proposta]): `OT_TEST_REAL_SYSTEMD_CREDS` (P3a), `OT_TEST_REAL_DPAPI` (P3b) and
+ * `OT_TEST_REAL_SYSTEM_KEYCHAIN` (P3c).
  */
 const REAL_CREDENTIAL_FLAGS: Partial<Record<NodeJS.Platform, string>> = {
   linux: 'OT_TEST_REAL_SYSTEMD_CREDS',
   win32: 'OT_TEST_REAL_DPAPI',
+  darwin: 'OT_TEST_REAL_SYSTEM_KEYCHAIN',
 };
 
 /** What {@link composeCredentialSource} needs to build the adapter of the system. */
@@ -1236,6 +1238,7 @@ export function composeCredentialSource(
     dataDir: settings.dataDir,
     run: settings.run,
     linuxKey: sealKeyOf(settings.config),
+    macosAccess: settings.config.vault.keychain_access,
     windowsBlobAcl: settings.config.vault.blob_acl,
   });
 }
@@ -1253,7 +1256,7 @@ export interface ComposedVault {
 const KEYRING_VAULT_KEYS = ['service', 'linuxStore'] as const;
 const FILE_VAULT_KEYS = ['path', 'scrypt'] as const;
 /** The keys of the `vault` section that are the daemon's (P3), taken out before an adapter reads the rest. */
-const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key', 'blob_acl'];
+const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key', 'blob_acl', 'keychain_access'];
 
 function pickKeys(raw: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
@@ -1311,8 +1314,8 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  // `unlock`, `seal_key` and `blob_acl` are the daemon's keys (`vault.*`), not the adapter's: the
-  // adapters refuse unknown keys.
+  // `unlock`, `seal_key`, `blob_acl` and `keychain_access` are the daemon's keys (`vault.*`), not
+  // the adapter's: the adapters refuse unknown keys.
   const raw = Object.fromEntries(
     Object.entries(config.vault).filter(([key]) => !DAEMON_VAULT_KEYS.includes(key)),
   );

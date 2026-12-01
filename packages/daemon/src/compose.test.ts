@@ -152,7 +152,7 @@ describe('the daemon keys of the vault section (P3, P3a)', () => {
   it('unlock and seal_key are not passed to the adapter, which refuses unknown keys', async () => {
     const dir = await makeTempDataDir();
     const config = parseConfig(
-      'adapters:\n  vault: encrypted-file\nvault:\n  unlock: prompt\n  seal_key: host\n',
+      'adapters:\n  vault: encrypted-file\nvault:\n  unlock: prompt\n  seal_key: host\n  keychain_access: any\n',
     );
     const composed = await composeVault(config, dir.dir);
     expect(composed.record.id).toBe('encrypted-file');
@@ -1297,7 +1297,40 @@ describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
     expect(composeCredentialSource({}, { ...settings, platform: 'win32' })?.mechanism).toBe(
       'dpapi',
     );
-    expect(composeCredentialSource({}, { ...settings, platform: 'darwin' })).toBeUndefined();
+  });
+
+  it('gives the System Keychain adapter on macOS (P3c), with vault.keychain_access', async () => {
+    const calls: string[][] = [];
+    const run = (command: string, args: readonly string[]) => {
+      calls.push([command, ...args]);
+      return Promise.resolve({
+        code: 44,
+        stdout: '',
+        stderr: 'The specified item could not be found in the keychain.',
+      });
+    };
+    const settings = {
+      config: parseConfig(''),
+      dataDir: '/data',
+      env: {},
+      run,
+      platform: 'darwin',
+    } as const;
+    const source = composeCredentialSource({}, settings);
+    expect(source?.mechanism).toBe('system-keychain');
+    expect(await source?.read()).toBeNull();
+    expect(calls[0]?.slice(0, 2)).toEqual(['/usr/bin/security', 'find-generic-password']);
+  });
+
+  it('refuses the real Keychain adapter under the test runner, unless the real test asks', () => {
+    const settings = { config: parseConfig(''), dataDir: '/data', platform: 'darwin' } as const;
+    expect(composeCredentialSource({}, { ...settings, env: { VITEST: 'true' } })).toBeUndefined();
+    expect(
+      composeCredentialSource(
+        {},
+        { ...settings, env: { VITEST: 'true', OT_TEST_REAL_SYSTEM_KEYCHAIN: '1' } },
+      )?.mechanism,
+    ).toBe('system-keychain');
   });
 
   it('refuses the real adapter under the test runner, unless the real test asks for it', () => {

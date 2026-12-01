@@ -63,7 +63,7 @@ Lido no código em 2026-11-29 [V]:
 | P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
 | P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
 | P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | feito (este PR) |
-| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | a fazer |
+| P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | feito (este PR) |
 | P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | feito (este PR) |
 | P5 | Instalador: `install.sh`, a propriedade do MSI e o [docs/22](22-INSTALACAO.md) | D | P3a a P3c, P4 | nada | a fazer |
 | P6 | Aceite da fase (D6): a subida simulada na CI nos três sistemas, o caso do caos e o roteiro opcional do reinício real | E | P1 a P5 | nada | a fazer |
@@ -89,6 +89,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3, P3a a P3c | N368, §12 item 17 (dono, 2026-11-30) |
 | `vault.seal_key` | `auto` (padrão), `user`, `host` **[proposta]** | P3a | qual chave o `systemd-creds` usa para selar a senha: `auto` usa a do host com `service.autostart: boot` e `service.linux_scope: system`, senão a do usuário |
 | `vault.blob_acl` | `user_only` (padrão), `inherit` **[proposta]** | P3b | quem lê o arquivo do blob DPAPI no Windows: `user_only` troca o DACL inteiro do arquivo por uma única entrada, a do usuário (pelo SID) com controle total e sem herança; `inherit` mantém os da pasta de dados (a saída se a troca falhar) |
+| `vault.keychain_access` | `security_tool` (padrão), `any` **[proposta]** | P3c | quem lê a senha do Keychain do sistema sem aviso: só o `/usr/bin/security` (`-T`) ou qualquer programa (`-A`) |
 | `notices.client_login_expiring` | `event`, `off` | P2d | [proposta] (o padrão `event` segue a ordem de que o que só vai ao log vira evento) |
 
 ## Eventos
@@ -258,6 +259,21 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 
 **O que faz:** o `seal` grava a senha no Keychain do sistema (`security add-generic-password` em `/Library/Keychains/System.keychain`, pela porta de elevação), com acesso liberado só ao executável do `ot`. O daemon, no LaunchDaemon com `UserName`, a lê.
 
+**Feito neste PR (P3c)** **[V: testes de unidade e `tsc`; o teste real roda na CI completa no runner macOS]**:
+- `packages/adapters/service-credential/src/macos.ts` (`SystemKeychainSource`, mecanismo `system-keychain`) e o `case 'darwin'` em `createServiceCredentialSource`.
+- **Selar sem a senha em argv** **[proposta]**: o `security add-generic-password -w <senha>` a exporia no `ps`, e o `-w` sem valor pergunta no terminal (`/dev/tty`), não na entrada padrão **[S: o manual do `security`; não medido]**. O adaptador então roda `sudo -- /usr/bin/security -i` e manda o comando `add-generic-password -U ... -w "v1:<base64>" -T /usr/bin/security /Library/Keychains/System.keychain` pela entrada padrão (o modo interativo lê os comandos dela). A senha vai em base64 entre aspas, para qualquer caractere passar pelo analisador e para o `find-generic-password -w` devolver texto, não hexadecimal. O nome do serviço do item (`com.otheater.vault-password.<16 hex do SHA-256 da pasta de dados>`) usa só `[A-Za-z0-9.-]`, e a conta é `vault-password`.
+- **Elevação:** como no P3a, o `sudo` é chamado dentro do adaptador, com a senha na entrada padrão **[proposta]**. A `ElevatorPort` do daemon não leva entrada padrão e o pacote do adaptador não pode importar o daemon (seria um ciclo), então o `ot vault seal` (que já tem terminal para a senha mestra) usa o `sudo` direto. Sem terminal (`osascript`), o selo não é suportado.
+- **Prova no selo:** depois de gravar, o adaptador lê o item de volta como o usuário do processo, que é o do LaunchDaemon (`UserName`). Se não consegue, o `seal` falha com a mensagem do R6, em vez de o daemon falhar no próximo boot.
+- **Acesso:** `-T /usr/bin/security` (só esse programa lê sem aviso; o `-A` com `vault.keychain_access: any`). **[N]** Isso limita qual programa pergunta, não qual usuário: o que segura os outros é o usuário do daemon e o modo da pasta de dados.
+- **Eventos:** nenhum novo. As falhas viram `daemon.notice` (`vault_credential_missing`, `vault_credential_failed`), do P3. A senha não vai em log, evento nem erro (o texto de erro tem o redator da senha e da forma gravada).
+- **Teste real** (`src/macos.integration.test.ts`): só no macOS e só na CI (`CI=true`) ou com `OT_TEST_REAL_SYSTEM_KEYCHAIN=1` **[proposta]**; sela com `sudo`, lê como o usuário comum, substitui, apaga, e lê o item de dentro de um LaunchDaemon de teste com `UserName`, que responde com o digest. Grava a medida do R6 no log e no resumo do job. O `compose` recusa o adaptador real sob o vitest, salvo com `OT_TEST_REAL_SYSTEM_KEYCHAIN=1`.
+- **R6, medida [V, 2026-12-01, runner `macos-latest` do GitHub, macOS 26.7.2, usuário `runner` uid 501, `cross` do PR #514]:**
+  - o usuário comum lê o item que o `root` gravou: **sim**;
+  - um LaunchDaemon com `UserName=runner` lê o item sem diálogo: **sim**.
+
+  Então a alternativa do blob não é necessária.
+- **Troca da senha:** a primeira rodada mostrou que o `add-generic-password -U` sobre um item que já existe fica esperando, sem resposta [V; a causa, um diálogo de autorização, é **[N]**]. O `seal` agora apaga e recria o item na mesma sessão `security -i` do `root`, e a troca passou [V].
+
 **Aceite:** um teste real no runner macOS. **Risco R6:** um usuário sem root pode não conseguir ler o Keychain do sistema **[N]**. Se o P3c provar isso, o passo para e leva ao dono a alternativa **[proposta]**: um blob cifrado com uma chave do Keychain do sistema que só o `root` lê, entregue ao daemon por um auxiliar.
 
 ### P4. Gatilhos do SO sem o usuário conectado
@@ -310,6 +326,6 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 - **R3. O Keychain do macOS não abre sem sessão gráfica.** O P1 mediu: o Keychain do usuário não abre num LaunchDaemon [V]. Mitigação: o Keychain do sistema (D8, P3c) e o R6.
 - **R4. O pedido de administrador sem terminal** (polkit ou `sudo` sem TTY) trava ou falha **[N]**. Mitigação: `service.elevate: print` como saída, e o evento `service.elevation_failed`.
 - **R5. Os termos de uso dos provedores** podem não permitir o uso sem ninguém olhando **[N]**. O P1 (§4 do spike, fontes de 2026-11-29) não achou texto que permita ou proíba [S]. O dono decidiu sem restrição (D12, `service.unattended_subscriptions: allow`). Os modos `require_ack` e `api_only` ficam para quem quiser.
-- **R6. Um usuário sem root pode não ler o Keychain do sistema** no LaunchDaemon com `UserName` **[N]**. Mitigação: o P3c mede, e a alternativa vai ao dono.
+- **R6. Um usuário sem root pode não ler o Keychain do sistema** no LaunchDaemon com `UserName` **[N]**. Mitigação: o P3c mede (o teste real lê o item como usuário comum e de dentro de um LaunchDaemon com `UserName`; o resultado vai ao resumo do job), e a alternativa vai ao dono. **Medido no P3c [V, 2026-12-01, runner macOS 26.7.2]:** o usuário comum e o LaunchDaemon com `UserName` leem o item. O risco não se confirmou.
 - **R7. O `systemd-creds --user` exige um systemd recente** **[N]**. Mitigação: o P3a mede a versão no runner e, se faltar, usa a chave do host por um auxiliar com a porta de elevação, como [proposta] ao dono. **Medido no P3a [V, 2026-12-01, `Agent CI` do runner Ubuntu do GitHub]:** o runner tem systemd 259 (`259.9-0ubuntu0.1`), então `systemd-creds encrypt --user` funciona e o P3a usa a chave do usuário sem a alternativa. O Ubuntu 24.04 traz o systemd 255 **[S: não medido aqui]**, que não aceita `--user` (ele chegou no 256 **[S]**): quem rodar assim recebe o erro que manda usar a chave do host (`vault.seal_key: host`). Medido também: o `sudo` roda sem senha no runner, e o blob da chave do host não abre fora de uma unit (`InteractiveAuthenticationRequired`), mas abre dentro de uma unit transitória com `LoadCredentialEncrypted=`.
 - **R8. Criar a tarefa S4U de boot pede administrador** **[S]**, e o MSI silencioso não mostra UAC. Mitigação: o `service.elevate: print` e o código de saída do serviço (P5).

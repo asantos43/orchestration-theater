@@ -277,7 +277,7 @@ describe('createServiceCredentialSource', () => {
     }
   });
 
-  it('has none for the platforms whose step is not here yet', () => {
-    expect(createServiceCredentialSource('darwin', { dataDir: '/x' })).toBeUndefined();
+  it('has none for a system without a step of its own', () => {
+    expect(createServiceCredentialSource('freebsd', { dataDir: '/x' })).toBeUndefined();
   });
 });

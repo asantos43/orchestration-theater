@@ -6,6 +6,11 @@ import {
   type SystemdCredsKey,
   type SystemdCredsOptions,
 } from './linux.js';
+import {
+  SystemKeychainSource,
+  type SystemKeychainAccess,
+  type SystemKeychainOptions,
+} from './macos.js';
 import type { CredentialRunner } from './runner.js';
 import { DpapiSource, dpapiCredentialBlobPath, type DpapiBlobAcl } from './windows.js';
 
@@ -17,6 +22,15 @@ export {
   type SystemdCredsKey,
   type SystemdCredsOptions,
 } from './linux.js';
+export {
+  SECURITY_TOOL,
+  SYSTEM_KEYCHAIN_ACCOUNT,
+  SYSTEM_KEYCHAIN_PATH,
+  SystemKeychainSource,
+  systemKeychainServiceName,
+  type SystemKeychainAccess,
+  type SystemKeychainOptions,
+} from './macos.js';
 export {
   DPAPI_CREDENTIAL_BLOB_FILE,
   DPAPI_ENTROPY,
@@ -37,6 +51,8 @@ export interface ServiceCredentialSettings {
   readonly linuxKey?: SystemdCredsKey | undefined;
   /** Linux only: the folder the unit delivers its credentials in (default `$CREDENTIALS_DIRECTORY`). */
   readonly credentialsDirectory?: string | undefined;
+  /** macOS only: which programs may read the item without a prompt (default `security_tool`). */
+  readonly macosAccess?: SystemKeychainAccess | undefined;
   /** Windows only: who may read the file of the blob (default `user_only`). */
   readonly windowsBlobAcl?: DpapiBlobAcl | undefined;
 }
@@ -63,13 +79,20 @@ export function createServiceCredentialSource(
       };
       return new SystemdCredsSource(options);
     }
+    case 'darwin': {
+      const options: SystemKeychainOptions = {
+        dataDir: settings.dataDir,
+        access: settings.macosAccess,
+        run: settings.run,
+      };
+      return new SystemKeychainSource(options);
+    }
     case 'win32':
       return new DpapiSource({
         blobPath: dpapiCredentialBlobPath(settings.dataDir),
         acl: settings.windowsBlobAcl,
         run: settings.run,
       });
-    // P3c: case 'darwin'.
     default:
       return undefined;
   }
