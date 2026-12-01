@@ -13,6 +13,7 @@ import {
   PLAY_CONDUCTOR_WORKFLOW_ID,
   PlayConductors,
   conductorDefinition,
+  conductorInputs,
   conductorRunIdOf,
   outputOfTransition,
   playIdOfConductor,
@@ -44,6 +45,20 @@ class RecordingLogger implements ConductorLogger {
 const POLL_MS = 10;
 
 type Call = Parameters<PlayStageHost['runStage']>[0];
+
+describe('the inputs of a conductor', () => {
+  it('gives only what the definition declares, in the shape it declares it', () => {
+    const skipList = { inputs: { skip: { type: 'list' } } };
+    const booleans = { inputs: { skip_plan_review: {}, skip_critique: {} } };
+    expect(conductorInputs(skipList, ['critique'])).toEqual({ skip: ['critique'] });
+    expect(conductorInputs(booleans, ['critique'])).toEqual({
+      skip_plan_review: false,
+      skip_critique: true,
+    });
+    expect(conductorInputs({}, ['critique'])).toEqual({});
+    expect(conductorInputs(undefined, [])).toEqual({});
+  });
+});
 
 describe('the ids of a conductor', () => {
   it('are the play id under a prefix, and back', () => {

@@ -137,6 +137,24 @@ export function outputOfTransition(from: PlayState, to: PlayState): JsonObject |
   }
 }
 
+/**
+ * The inputs of a conductor from the optional steps the real play leaves out (`flows.<id>`, N243).
+ * Only what the definition declares is given: the `play` of the YAML has `skip` (a list), the one of
+ * `@otheater/workflows` has `skip_plan_review` and `skip_critique` (booleans).
+ */
+export function conductorInputs(definition: unknown, skip: readonly string[]): JsonObject {
+  const declared =
+    definition !== null && typeof definition === 'object' && 'inputs' in definition
+      ? ((definition as { inputs?: unknown }).inputs ?? {})
+      : {};
+  const names = typeof declared === 'object' && declared !== null ? Object.keys(declared) : [];
+  const inputs: JsonObject = {};
+  if (names.includes('skip')) inputs['skip'] = [...skip];
+  if (names.includes('skip_plan_review')) inputs['skip_plan_review'] = skip.includes('plan_review');
+  if (names.includes('skip_critique')) inputs['skip_critique'] = skip.includes('critique');
+  return inputs;
+}
+
 interface Transition {
   readonly from: PlayState;
   readonly to: PlayState;
@@ -355,7 +373,7 @@ export class PlayConductors {
         runId: conductor,
         scenarioId: play.scenarioId,
         definition,
-        inputs: { skip: [...skip] },
+        inputs: conductorInputs(definition, skip),
         need: play.need,
       });
       if (!result.ok) await this.#lost(play, conductor, `${result.refusal}: ${result.detail}`);

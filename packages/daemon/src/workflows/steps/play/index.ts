@@ -14,6 +14,7 @@ export {
   PLAY_WORKFLOW_ID,
   PlayConductors,
   conductorDefinition,
+  conductorInputs,
   conductorRunIdOf,
   createConductorHost,
   outputOfTransition,
