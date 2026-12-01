@@ -410,6 +410,7 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
     confirmer,
     selection,
     conventionsMode: () => config.project.conventions,
+    openDirector: () => config.scenarios.open.director,
     ...(templates === undefined ? {} : { templates }),
   });
   if (input.handoff !== undefined && input.home !== undefined) {

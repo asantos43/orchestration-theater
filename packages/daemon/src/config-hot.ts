@@ -23,6 +23,11 @@ import type { DaemonConfig } from './config.js';
  * values that a layer brings are as hot as their own paths: a preset that sets `limits.preset`
  * changes it at once, one that sets `pool.max_sessions` waits for the restart.
  *
+ * N405 (2026-12-01): `security.unenforced` is the one key of `security` that is hot. The adapters
+ * read it through a getter at each session open, so a write of the file (the setup assistant, the
+ * edition of the configuration) reaches the next session at once; a session already open keeps
+ * what it got. The rest of `security` shapes the adapters at the start and waits for a restart.
+ *
  * The reload replaces the sections IN PLACE, so every service that holds the `config` object sees
  * the new values without being told. A play already open keeps the limits it opened with (the play
  * copies `limits.*` when it opens), which is how `limits` always worked.
@@ -37,7 +42,7 @@ const HOT_PROFILE_BLOCKS: readonly string[] = ['budget', 'local'];
 
 /**
  * Whether the dotted key path applies without a restart: the sections of {@link HOT_CONFIG_SECTIONS},
- * `executors.*`, `bundles.presets.*`, and the `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
+ * `executors.*`, `bundles.presets.*`, `security.unenforced` (N405), and the `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
  * with a dot cannot be told from a deeper key, so its path is the conservative answer (restart).
  */
 export function isHotPath(path: string): boolean {
@@ -47,6 +52,8 @@ export function isHotPath(path: string): boolean {
   if (head === 'roles' && (second === 'custom' || second === 'unknown_in_config')) return false;
   if ((HOT_CONFIG_SECTIONS as readonly string[]).includes(head)) return true;
   if (head === 'executors') return true;
+  // N405: only this key of `security`; the layers and the rest are built at the start.
+  if (head === 'security' && second === 'unenforced' && third === undefined) return true;
   if (head === 'bundles' && second === 'presets') return true;
   if (head === 'profiles' && second?.includes('/') === true) {
     return third === undefined || HOT_PROFILE_BLOCKS.includes(third);
@@ -139,6 +146,10 @@ export function applyHotSections(
     const current = target.bundles;
     const value = source.bundles;
     if (isPlainObject(current) && isPlainObject(value)) syncSection(current, value, 'presets');
+  }
+  if (touches('security')) {
+    // N405: the mode is copied alone; the other keys of `security` stay as the start built them.
+    live.security.unenforced = next.security.unenforced;
   }
   if (touches('profiles')) syncProfileEntries(live, next);
 }
