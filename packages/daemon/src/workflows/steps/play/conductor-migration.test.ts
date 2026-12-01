@@ -9,7 +9,7 @@ import type { PlayEffects } from '../../../pipeline/effects.js';
 import { limitsOf } from '../../../pipeline/model-fixture.js';
 import { PlayRunner } from '../../../pipeline/runner.js';
 import type { PluginAggregator } from '../../../plugins/aggregate.js';
-import { composeWorkflows, installBuiltinPlay, type ComposedWorkflows } from '../../compose.js';
+import { composeWorkflows, type ComposedWorkflows } from '../../compose.js';
 import { load, play21Text } from '../../play-migration.test-support.js';
 import { FakeAsk } from '../../runtime.test-support.js';
 import { FakePlugins } from '../../triggers/triggers.test-support.js';
@@ -70,7 +70,9 @@ describe('a play on the engine, when a new version of the play is activated', ()
       folder: 'work/s1',
       baseBranch: 'main',
     });
-    await installBuiltinPlay(composed.library);
+    // The `play` that carries 2.0.0 here is the one of the fixtures (input `skip`), the base the
+    // fixture 2.1.0 migrates from; the one the daemon installs declares other inputs.
+    await composed.library.install(load(), { source: 'user', activate: true });
     runner = new PlayRunner({ store, clock, effects: new NoEffects() });
     runner.onCreated((play, createdEventId) => {
       composed.conductors.follow(play, createdEventId);

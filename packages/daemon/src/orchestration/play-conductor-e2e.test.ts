@@ -84,6 +84,22 @@ async function conductorPath(harness: PlayHarness, conductor: string): Promise<s
   return ['PLANNING', ...nodes];
 }
 
+/** What the log says about the engine and the conductor, to read a failure without a debugger. */
+async function logOf(harness: PlayHarness, conductor: string): Promise<string> {
+  const all = await harness.daemon.store.events.readFrom(0, 100_000);
+  return all
+    .filter(
+      (event) =>
+        (event.type.startsWith('workflow.') && event.type !== 'workflow.library.changed') ||
+        event.playId === conductor,
+    )
+    .map(
+      (event) =>
+        `${event.type} ${event.playId ?? ''} ${JSON.stringify(event.payload).slice(0, 300)}`,
+    )
+    .join('\n');
+}
+
 /** Waits for the end of the conductor; a timeout carries what the log says about it. */
 async function conductorFinished(harness: PlayHarness, conductor: string) {
   try {
@@ -91,14 +107,7 @@ async function conductorFinished(harness: PlayHarness, conductor: string) {
       (await harness.eventsOf(conductor)).find((event) => event.type === 'workflow.run.finished'),
     );
   } catch (error) {
-    const all = await harness.daemon.store.events.readFrom(0, 100_000);
-    const rows = all
-      .filter((event) => event.type.startsWith('workflow.') || event.playId === conductor)
-      .map(
-        (event) =>
-          `${event.type} ${event.playId ?? ''} ${JSON.stringify(event.payload).slice(0, 300)}`,
-      );
-    throw new Error(`${String(error)}\n${rows.join('\n')}`, { cause: error });
+    throw new Error(`${String(error)}\n${await logOf(harness, conductor)}`, { cause: error });
   }
 }
 
@@ -118,7 +127,7 @@ describeWithLauncher('the conductor of a play on the engine (P20)', { timeout: 1
         async () => (await harness.daemon.store.plays.get(playId))?.state === 'DONE',
       );
       const finished = await conductorFinished(harness, conductor);
-      expect(finished.payload).toMatchObject({ outcome: 'done' });
+      expect(finished.payload, await logOf(harness, conductor)).toMatchObject({ outcome: 'done' });
 
       const real = distinct(await harness.pathOf(playId));
       expect(real.at(-1)).toBe('DONE');
