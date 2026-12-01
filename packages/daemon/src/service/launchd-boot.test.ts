@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServiceElevator, type ElevateMode } from './elevate.js';
 import { ServiceElevationError } from './elevation-error.js';
+import { shellQuote } from './elevator-port.js';
 import {
   LAUNCH_DAEMONS_DIR,
   LaunchdServiceManager,
@@ -170,8 +171,8 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     // Only the elevated script: nothing else asked for the system domain.
     expect(run.lines).toEqual([
       `sudo /bin/sh -c set -e; /bin/launchctl bootout system/${ID} >/dev/null 2>&1 || true; ` +
-        `/usr/bin/install -m 644 -o root -g wheel ${stagedFile()} ${daemonFile()}; ` +
-        `/bin/launchctl print system/${ID} >/dev/null 2>&1 || /bin/launchctl bootstrap system ${daemonFile()}`,
+        `/usr/bin/install -m 644 -o root -g wheel ${shellQuote(stagedFile())} ${shellQuote(daemonFile())}; ` +
+        `/bin/launchctl print system/${ID} >/dev/null 2>&1 || /bin/launchctl bootstrap system ${shellQuote(daemonFile())}`,
     ]);
     // The staged copy is gone once the administrator has it.
     expect(await exists(stagedFile())).toBe(false);
@@ -221,7 +222,7 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     await make(run).install(bootSpec());
     expect(run.lines).toHaveLength(2);
     expect(run.lines[1]).toContain('sudo /bin/sh -c');
-    expect(run.lines[1]).toContain(`/bin/launchctl bootstrap system ${daemonFile()}`);
+    expect(run.lines[1]).toContain(`/bin/launchctl bootstrap system ${shellQuote(daemonFile())}`);
     expect(run.lines[1]).not.toContain('/usr/bin/install');
     expect(await exists(stagedFile())).toBe(false);
   });
@@ -290,7 +291,7 @@ describe('install as a LaunchDaemon (one request for the administrator)', () => 
     const run = new FakeCommandRunner();
     await make(run).install(bootSpec({ scope: 'user', userId: undefined }));
     expect(run.lines[0]).toContain('sudo /bin/sh -c');
-    expect(run.lines[0]).toContain(`/bin/rm -f ${daemonFile()}`);
+    expect(run.lines[0]).toContain(`/bin/rm -f ${shellQuote(daemonFile())}`);
     expect(run.lines).toContain(`launchctl bootstrap gui/501 ${launchAgentPath(home, ID)}`);
   });
 
@@ -359,7 +360,7 @@ describe('status, start, stop and uninstall of a LaunchDaemon', () => {
     await manager.start();
     expect(run.lines).toEqual([
       `sudo /bin/sh -c set -e; /bin/launchctl print system/${ID} >/dev/null 2>&1 || ` +
-        `/bin/launchctl bootstrap system ${daemonFile()}; /bin/launchctl kickstart system/${ID}`,
+        `/bin/launchctl bootstrap system ${shellQuote(daemonFile())}; /bin/launchctl kickstart system/${ID}`,
     ]);
   });
 
@@ -392,7 +393,7 @@ describe('status, start, stop and uninstall of a LaunchDaemon', () => {
     expect(run.lines[0]).toBe(`launchctl bootout gui/501/${ID}`);
     expect(run.lines[1]).toContain('sudo /bin/sh -c');
     expect(run.lines[1]).toContain(`/bin/launchctl bootout system/${ID}`);
-    expect(run.lines[1]).toContain(`/bin/rm -f ${daemonFile()}`);
+    expect(run.lines[1]).toContain(`/bin/rm -f ${shellQuote(daemonFile())}`);
   });
 
   it('uninstall with no LaunchDaemon asks for no administrator', async () => {

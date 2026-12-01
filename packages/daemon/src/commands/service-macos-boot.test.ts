@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTranslator } from '../i18n.js';
 import { createServiceElevator } from '../service/elevate.js';
-import { LaunchdServiceManager, launchDaemonPath } from '../service/launchd.js';
+import { shellQuote } from '../service/elevator-port.js';
+import { LaunchdServiceManager, launchAgentPath, launchDaemonPath } from '../service/launchd.js';
 import { FakeCommandRunner } from '../service/service-fixture.js';
 import { SERVICE_EXIT } from '../service/types.js';
 import type { CommandContext } from '../commands.js';
@@ -113,7 +114,9 @@ describe('ot service install with autostart: boot on macOS', () => {
     expect(err).toEqual([]);
     expect(fake.lines).toHaveLength(1);
     expect(fake.lines[0]).toMatch(/^sudo \/bin\/sh -c set -e; /);
-    expect(fake.lines[0]).toContain(`bootstrap system ${launchDaemonPath(ID, daemons)}`);
+    expect(fake.lines[0]).toContain(
+      `bootstrap system ${shellQuote(launchDaemonPath(ID, daemons))}`,
+    );
     const text = out.join('\n');
     expect(text).toContain(launchDaemonPath(ID, daemons));
     expect(text).toMatch(/with nobody logged in/);
@@ -166,9 +169,7 @@ describe('ot service install with autostart: boot on macOS', () => {
     expect(fake.lines.some((line) => line.startsWith('sudo') || line.startsWith('osascript'))).toBe(
       false,
     );
-    expect(fake.lines).toContain(
-      `launchctl bootstrap gui/501 ${join(home, 'Library', 'LaunchAgents', `${ID}.plist`)}`,
-    );
+    expect(fake.lines).toContain(`launchctl bootstrap gui/501 ${launchAgentPath(home, ID)}`);
     expect(out.join('\n')).not.toMatch(/with nobody logged in/);
   });
 
