@@ -181,6 +181,11 @@ export interface PlayHarnessOptions {
    * folders); the test of the roots itself says `list`.
    */
   readonly attachmentRoots?: 'any' | 'list';
+  /**
+   * `scenarios.open.director` (issue #533). The fixture says `wait`: the tests that open a scenario
+   * go on with the Director already open. The tests of the background opening say `background`.
+   */
+  readonly openDirector?: 'background' | 'wait';
 }
 
 /**
@@ -229,6 +234,7 @@ orchestration:
     model: fake-model
 ${options.extra ?? ''}
 `);
+  config.scenarios.open.director = options.openDirector ?? 'wait';
   const { codeHost } = fakes;
   const realHead = new RealHeadCodeHost(codeHost);
   const daemon = await startDaemon({
