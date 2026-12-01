@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// ot-ci: no-cross (the adapter is for macOS: the System Keychain, `sudo` and `launchctl`)
+// ot-ci: cross (the real System Keychain, `sudo` and `launchctl` of a macOS runner)
 // Runs against the REAL System Keychain of the machine. [proposta] It runs only on macOS and only on
 // a CI runner (`CI=true`), or where `OT_TEST_REAL_SYSTEM_KEYCHAIN=1` says so;
 // `OT_TEST_REAL_SYSTEM_KEYCHAIN=0` switches it off. On a developer machine it never runs by itself:
