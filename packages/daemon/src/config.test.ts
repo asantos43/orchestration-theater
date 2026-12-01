@@ -1353,6 +1353,17 @@ describe('parseConfig, scenarios (architecture 5.20)', () => {
     expect(() => parseConfig('scenarios:\n  director_switch:\n    other: 1\n')).toThrow(/other/);
   });
 
+  it('scenarios.open.director: background by default, wait on request (issue #533)', () => {
+    expect(parseConfig('').scenarios.open.director).toBe('background');
+    for (const mode of ['background', 'wait'] as const) {
+      expect(
+        parseConfig(`scenarios:\n  open:\n    director: ${mode}\n`).scenarios.open.director,
+      ).toBe(mode);
+    }
+    expect(() => parseConfig('scenarios:\n  open:\n    director: never\n')).toThrow(/director/);
+    expect(() => parseConfig('scenarios:\n  open:\n    other: 1\n')).toThrow(/other/);
+  });
+
   it('rejects a bad duration, a bad size and an unknown key', () => {
     expect(() => parseConfig('scenarios:\n  director_idle_after: soon\n')).toThrow(
       /director_idle_after/,
