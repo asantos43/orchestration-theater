@@ -71,6 +71,7 @@ import {
   type CodeStepDeps,
 } from './steps/index.js';
 import { registerCodeHostEffects } from './steps/codehost/index.js';
+import type { StepRunner } from './steps/types.js';
 import {
   createConductorHost,
   createPlayStepRunners,
@@ -287,6 +288,19 @@ export async function installBuiltinPlay(
   return (await library.installBuiltin(PLAY_WORKFLOW)) === 'installed';
 }
 
+/**
+ * The `deliver` step type of the daemon: the delivery of an applied change (`mode: applied_change`),
+ * or, when the conductors are on, the delivery stage of the play for any other mode (P20).
+ */
+function deliverStepOf(applied: StepRunner, play: StepRunner | undefined): StepRunner {
+  if (play === undefined) return applied;
+  return {
+    type: 'deliver',
+    run: async (ctx) =>
+      ctx.params.mode === 'applied_change' ? await applied.run(ctx) : await play.run(ctx),
+  };
+}
+
 export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflows {
   const { store, clock, logger } = input;
   // `workflows.security.require_approval`, read at every validation: a reload of the configuration
@@ -367,8 +381,12 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
     pollMs: () => workflowRuntimeSettings(input.config()).waitEventPollMs,
     logger,
   });
-  const playSteps =
+  const allPlaySteps =
     input.config().play.engine === 'workflow_runtime' ? createPlayStepRunners(conductorHost) : [];
+  // `deliver` is also the step of the applied changes (mode `applied_change`): one runner for both,
+  // told apart by `params.mode`, so the conductor of a play never takes the delivery of another run.
+  const playDeliver = allPlaySteps.find((runner) => runner.type === 'deliver');
+  const playSteps = allPlaySteps.filter((runner) => runner.type !== 'deliver');
   const runtime = new WorkflowRuntime({
     store,
     clock,
@@ -392,7 +410,7 @@ export function composeWorkflows(input: ComposeWorkflowsInput): ComposedWorkflow
             : join(input.dataDir, 'workflows', workflowId),
         runFolder: input.tasks?.runFolder,
       }),
-      createDeliverStep(appliedChange.port),
+      deliverStepOf(createDeliverStep(appliedChange.port), playDeliver),
       ...createBundleAuthorSteps({
         settings: input.bundleAuthor ?? (() => DEFAULT_BUNDLE_AUTHOR_SETTINGS),
         dataDir: input.dataDir,
