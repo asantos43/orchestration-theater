@@ -61,7 +61,7 @@ Lido no código em 2026-11-29 [V]:
 | P2c | macOS: o LaunchDaemon com `UserName` | B | P2 | P2a, P2b, P2d, P3 | a fazer |
 | P2d | O aviso de login expirando do Claude Code vira `daemon.notice` | A | P0b | P2, P2a a P2c, P3 | a fazer |
 | P3 | Núcleo do cofre sem senha: `vault.unlock`, a fonte da senha, `ot vault seal` e `vault.unlocked` | B | P2 | P2a a P2d | a fazer |
-| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | a fazer |
+| P3a | Credencial do serviço no Linux (`systemd-creds`) | C | P2a, P3 | P3b, P3c, P4 | feito (este PR) |
 | P3b | Credencial do serviço no Windows (DPAPI na S4U) | C | P2b, P3 | P3a, P3c, P4 | a fazer |
 | P3c | Credencial do serviço no macOS (Keychain do sistema) | C | P2c, P3 | P3a, P3b, P4 | a fazer |
 | P4 | Os gatilhos do SO da 9b sem o usuário conectado (e o `off` do D11) | C | P2a a P2c | P3a a P3c | a fazer |
@@ -87,6 +87,7 @@ Todas **[proposta]**, salvo as que as decisões já fixaram. O padrão vem prime
 | `service.macos_scope` | `launch_daemon` (com `UserName`), `launch_agent` | P2, P2c | N370 (dono, 2026-11-30) |
 | `service.unattended_subscriptions` | `allow`, `require_ack`, `api_only` | P2 | N373 (padrão do dono, 2026-11-30) |
 | `vault.unlock` | `service_credential` (`systemd-creds`, DPAPI na S4U, Keychain do sistema), `prompt` | P3, P3a a P3c | N368, §12 item 17 (dono, 2026-11-30) |
+| `vault.seal_key` | `auto` (padrão), `user`, `host` **[proposta]** | P3a | qual chave o `systemd-creds` usa para selar a senha: `auto` usa a do host com `service.autostart: boot` e `service.linux_scope: system`, senão a do usuário |
 | `notices.client_login_expiring` | `event`, `off` | P2d | [proposta] (o padrão `event` segue a ordem de que o que só vai ao log vira evento) |
 
 ## Eventos
@@ -223,6 +224,13 @@ Esta versão. Lê o código em 2026-11-30 [V] e escreve P2 a P6 com o resultado 
 **O que faz:**
 - **Selar.** `systemd-creds encrypt` grava o blob na pasta de dados com permissão `0600`. Com `user_linger`, a cifra é `--user` **[N: a versão do systemd que aceita `--user`, a medir]**. Com `system`, é a chave do host, com a unit lendo `LoadCredentialEncrypted=`.
 - **Abrir.** O daemon chama `systemd-creds decrypt`, ou lê `$CREDENTIALS_DIRECTORY`.
+
+**Feito neste PR (P3a)** **[V: testes de unidade e `tsc`; o teste real roda na CI]**:
+- Pacote `packages/adapters/service-credential` **[proposta]** (`SystemdCredsSource`, `createServiceCredentialSource(plataforma, ...)` com um `case` por sistema para o P3b e o P3c, e a porta de processos `CredentialRunner`, injetável).
+- A senha vai pela entrada padrão do `systemd-creds`, nunca em argv, log, evento ou erro. A chave do host é selada por `sudo` dentro do adaptador, com a senha também na entrada padrão **[proposta]**.
+- A chave `vault.seal_key` (`auto`, `user`, `host`) **[proposta]**. Nenhum evento novo: as falhas viram `daemon.notice` (`vault_credential_missing`, `vault_credential_failed`), que o P3 já definiu.
+- A unit do escopo `system` ganha `LoadCredentialEncrypted=` só se o blob existir; senão o `ot service install` avisa (`service.credentialNotSealed`).
+- Teste real (`src/linux.integration.test.ts`): só na CI (`CI=true`) ou com `OT_TEST_REAL_SYSTEMD_CREDS=1` **[proposta]**; sela e abre com a chave do usuário (se o systemd aceitar `--user`) e com a do host, e abre o blob do host dentro de uma unit transitória com `LoadCredentialEncrypted=`. Não cobre ainda o caminho completo (selar, encerrar as sessões, subir o serviço do daemon).
 
 **Aceite:** um teste real no Ubuntu da CI, que sela, encerra as sessões, sobe o serviço e abre o cofre de teste sem senha.
 

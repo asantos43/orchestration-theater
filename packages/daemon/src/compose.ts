@@ -1156,12 +1156,12 @@ export function assertRealKeyringAllowed(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /**
- * Which key seals the password with `systemd-creds` (`vault.credential_key`, Phase 10b, P3a;
+ * Which key seals the password with `systemd-creds` (`vault.seal_key`, Phase 10b, P3a;
  * [proposta]): `auto` follows the service, the host key for the unit of the system
  * (`service.autostart: boot` with `service.linux_scope: system`) and the key of the user otherwise.
  */
-export function credentialKeyOf(config: DaemonConfig): SystemdCredsKey {
-  const mode = config.vault.credential_key;
+export function sealKeyOf(config: DaemonConfig): SystemdCredsKey {
+  const mode = config.vault.seal_key;
   if (mode !== 'auto') return mode;
   return config.service.autostart === 'boot' && config.service.linux_scope === 'system'
     ? 'host'
@@ -1182,7 +1182,7 @@ export function serviceCredentialUnitOf(
   if (platform !== 'linux' || config.vault.unlock !== 'service_credential') return undefined;
   // Only the vault with a master password has something to unlock (the keyring needs no password).
   if (config.adapters.vault === 'keyring') return undefined;
-  if (credentialKeyOf(config) !== 'host') return undefined;
+  if (sealKeyOf(config) !== 'host') return undefined;
   return { name: SYSTEMD_CREDENTIAL_NAME, path: systemdCredentialBlobPath(dataDir) };
 }
 
@@ -1223,7 +1223,7 @@ export function composeCredentialSource(
   return createServiceCredentialSource(settings.platform ?? process.platform, {
     dataDir: settings.dataDir,
     run: settings.run,
-    linuxKey: credentialKeyOf(settings.config),
+    linuxKey: sealKeyOf(settings.config),
   });
 }
 
@@ -1240,7 +1240,7 @@ export interface ComposedVault {
 const KEYRING_VAULT_KEYS = ['service', 'linuxStore'] as const;
 const FILE_VAULT_KEYS = ['path', 'scrypt'] as const;
 /** The keys of the `vault` section that are the daemon's (P3), taken out before an adapter reads the rest. */
-const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'credential_key'];
+const DAEMON_VAULT_KEYS: readonly string[] = ['unlock', 'seal_key'];
 
 function pickKeys(raw: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => keys.includes(key)));
@@ -1298,7 +1298,7 @@ export async function composeVault(
       record: overrideRecord('SecretVault', SECRET_VAULT_PORT_VERSION),
     };
   }
-  // `unlock` and `credential_key` are the daemon's keys (`vault.*`), not the adapter's: the adapters
+  // `unlock` and `seal_key` are the daemon's keys (`vault.*`), not the adapter's: the adapters
   // refuse unknown keys.
   const raw = Object.fromEntries(
     Object.entries(config.vault).filter(([key]) => !DAEMON_VAULT_KEYS.includes(key)),

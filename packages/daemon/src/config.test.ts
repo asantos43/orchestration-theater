@@ -32,7 +32,7 @@ import {
   SLASH_ACCESS_MODES,
   SLASH_COMMAND_MODES,
   SLASH_CONFIRM_MODES,
-  VAULT_CREDENTIAL_KEY_MODES,
+  VAULT_SEAL_KEY_MODES,
   VAULT_UNLOCK_MODES,
   VERIFY_MODES,
 } from './config.js';
@@ -2837,17 +2837,17 @@ describe('schedule.preset, missed, overlap, quota and check_every (Phase 9b, P6)
   });
 });
 
-describe('vault.credential_key (Phase 10b, P3a) [proposta]', () => {
+describe('vault.seal_key (Phase 10b, P3a) [proposta]', () => {
   it('is auto by default and reads each mode', () => {
-    expect(parseConfig('').vault.credential_key).toBe('auto');
-    expect([...VAULT_CREDENTIAL_KEY_MODES]).toEqual(['auto', 'user', 'host']);
-    for (const mode of VAULT_CREDENTIAL_KEY_MODES) {
-      expect(parseConfig(`vault:\n  credential_key: ${mode}\n`).vault.credential_key).toBe(mode);
+    expect(parseConfig('').vault.seal_key).toBe('auto');
+    expect([...VAULT_SEAL_KEY_MODES]).toEqual(['auto', 'user', 'host']);
+    for (const mode of VAULT_SEAL_KEY_MODES) {
+      expect(parseConfig(`vault:\n  seal_key: ${mode}\n`).vault.seal_key).toBe(mode);
     }
   });
 
   it('rejects a mode that does not exist', () => {
-    expect(() => parseConfig('vault:\n  credential_key: machine\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('vault:\n  seal_key: machine\n')).toThrow(InvalidInput);
   });
 });
 
@@ -2863,7 +2863,7 @@ describe('vault.unlock (Phase 10b, P3) [proposta]', () => {
     const config = parseConfig('vault:\n  unlock: service_credential\n  path: secrets.enc\n');
     expect(config.vault).toEqual({
       unlock: 'service_credential',
-      credential_key: 'auto',
+      seal_key: 'auto',
       path: 'secrets.enc',
     });
   });

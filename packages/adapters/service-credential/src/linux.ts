@@ -26,7 +26,7 @@ export function systemdCredentialBlobPath(dataDir: string): string {
 }
 
 /**
- * Which key seals the blob (`vault.credential_key`, [proposta]):
+ * Which key seals the blob (`vault.seal_key`, [proposta]):
  * - `user`: `systemd-creds encrypt --user` (systemd 256 or newer). The key is derived from the
  *   machine and the user, so the user seals and opens it with no administrator; it goes with the
  *   `systemd --user` unit of `service.linux_scope: user_linger`;

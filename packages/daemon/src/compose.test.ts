@@ -27,7 +27,7 @@ import {
   compose,
   composeClock,
   composeCredentialSource,
-  credentialKeyOf,
+  sealKeyOf,
   serviceCredentialUnitOf,
   composeVault,
   type ComposeOverrides,
@@ -149,10 +149,10 @@ class FakeKeyring implements KeyringBackend {
 }
 
 describe('the daemon keys of the vault section (P3, P3a)', () => {
-  it('unlock and credential_key are not passed to the adapter, which refuses unknown keys', async () => {
+  it('unlock and seal_key are not passed to the adapter, which refuses unknown keys', async () => {
     const dir = await makeTempDataDir();
     const config = parseConfig(
-      'adapters:\n  vault: encrypted-file\nvault:\n  unlock: prompt\n  credential_key: host\n',
+      'adapters:\n  vault: encrypted-file\nvault:\n  unlock: prompt\n  seal_key: host\n',
     );
     const composed = await composeVault(config, dir.dir);
     expect(composed.record.id).toBe('encrypted-file');
@@ -1310,20 +1310,20 @@ describe('composeCredentialSource (Phase 10b, P3) [proposta]', () => {
   });
 });
 
-describe('credentialKeyOf and serviceCredentialUnitOf (Phase 10b, P3a) [proposta]', () => {
+describe('sealKeyOf and serviceCredentialUnitOf (Phase 10b, P3a) [proposta]', () => {
   const system = 'service:\n  autostart: boot\n  linux_scope: system\n';
 
   it('follows the service with auto: the host key for the unit of the system, else the user key', () => {
-    expect(credentialKeyOf(parseConfig(''))).toBe('user');
-    expect(credentialKeyOf(parseConfig('service:\n  autostart: boot\n'))).toBe('user');
-    expect(credentialKeyOf(parseConfig(system))).toBe('host');
+    expect(sealKeyOf(parseConfig(''))).toBe('user');
+    expect(sealKeyOf(parseConfig('service:\n  autostart: boot\n'))).toBe('user');
+    expect(sealKeyOf(parseConfig(system))).toBe('host');
     // linux_scope alone changes nothing outside the boot mode.
-    expect(credentialKeyOf(parseConfig('service:\n  linux_scope: system\n'))).toBe('user');
+    expect(sealKeyOf(parseConfig('service:\n  linux_scope: system\n'))).toBe('user');
   });
 
-  it('is forced by vault.credential_key', () => {
-    expect(credentialKeyOf(parseConfig(`${system}vault:\n  credential_key: user\n`))).toBe('user');
-    expect(credentialKeyOf(parseConfig('vault:\n  credential_key: host\n'))).toBe('host');
+  it('is forced by vault.seal_key', () => {
+    expect(sealKeyOf(parseConfig(`${system}vault:\n  seal_key: user\n`))).toBe('user');
+    expect(sealKeyOf(parseConfig('vault:\n  seal_key: host\n'))).toBe('host');
   });
 
   it('names the credential of the unit only for the host key, on Linux, with a vault that has a password', () => {
