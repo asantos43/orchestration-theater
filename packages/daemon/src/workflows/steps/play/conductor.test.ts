@@ -411,7 +411,7 @@ describe('the conductors of the new plays', () => {
       host: { expect: expectation },
       runtime: { start } as never,
       library: {
-        resolve: () => Promise.resolve(definition === undefined ? undefined : { definition }),
+        resolve: () => Promise.resolve(definition === null ? undefined : { definition }),
       } as never,
       store,
       engine: () => engine,
@@ -487,7 +487,7 @@ describe('the conductors of the new plays', () => {
 
   it('tell the event not_started when the library has no active play', async () => {
     const start = vi.fn();
-    const follower = conductors('workflow_runtime', start, undefined);
+    const follower = conductors('workflow_runtime', start, null);
     follower.follow(record, 7);
     await follower.idle();
     expect(start).not.toHaveBeenCalled();

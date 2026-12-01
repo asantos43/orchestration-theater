@@ -93,7 +93,20 @@ describe('a play on the engine, when a new version of the play is activated', ()
         setImmediate(resolve);
       });
     }
-    throw new Error(`Timed out waiting for ${what}`);
+    throw new Error(`Timed out waiting for ${what}\n${await diagnosis()}`);
+  };
+
+  /** What the log and the store say, to read a timeout without a debugger. */
+  const diagnosis = async (): Promise<string> => {
+    const rows = (await store.events.readFrom(0, 100_000)).map(
+      (event) =>
+        `${event.type} ${event.playId ?? ''} ${JSON.stringify(event.payload).slice(0, 300)}`,
+    );
+    const plays = await store.plays.list({});
+    return [
+      `plays: ${plays.map((row) => `${row.id}/${row.flowId}/${row.state}`).join(', ')}`,
+      ...rows,
+    ].join('\n');
   };
 
   const eventsOf = async (type: string, runId: string): Promise<EventEnvelope[]> =>

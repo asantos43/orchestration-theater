@@ -84,6 +84,24 @@ async function conductorPath(harness: PlayHarness, conductor: string): Promise<s
   return ['PLANNING', ...nodes];
 }
 
+/** Waits for the end of the conductor; a timeout carries what the log says about it. */
+async function conductorFinished(harness: PlayHarness, conductor: string) {
+  try {
+    return await waitFor('the conductor to finish', async () =>
+      (await harness.eventsOf(conductor)).find((event) => event.type === 'workflow.run.finished'),
+    );
+  } catch (error) {
+    const all = await harness.daemon.store.events.readFrom(0, 100_000);
+    const rows = all
+      .filter((event) => event.type.startsWith('workflow.') || event.playId === conductor)
+      .map(
+        (event) =>
+          `${event.type} ${event.playId ?? ''} ${JSON.stringify(event.payload).slice(0, 300)}`,
+      );
+    throw new Error(`${String(error)}\n${rows.join('\n')}`, { cause: error });
+  }
+}
+
 async function lostEvents(harness: PlayHarness): Promise<unknown[]> {
   return (await harness.daemon.store.events.readFrom(0, 100_000)).filter(
     (event) => event.type === 'workflow.play.conductor_lost',
@@ -99,9 +117,7 @@ describeWithLauncher('the conductor of a play on the engine (P20)', { timeout: 1
         'the play to be DONE',
         async () => (await harness.daemon.store.plays.get(playId))?.state === 'DONE',
       );
-      const finished = await waitFor('the conductor to finish', async () =>
-        (await harness.eventsOf(conductor)).find((event) => event.type === 'workflow.run.finished'),
-      );
+      const finished = await conductorFinished(harness, conductor);
       expect(finished.payload).toMatchObject({ outcome: 'done' });
 
       const real = distinct(await harness.pathOf(playId));
@@ -123,9 +139,7 @@ describeWithLauncher('the conductor of a play on the engine (P20)', { timeout: 1
         'the play to be DONE',
         async () => (await harness.daemon.store.plays.get(playId))?.state === 'DONE',
       );
-      await waitFor('the conductor to finish', async () =>
-        (await harness.eventsOf(conductor)).find((event) => event.type === 'workflow.run.finished'),
-      );
+      await conductorFinished(harness, conductor);
       const real = distinct(await harness.pathOf(playId));
       expect(real.filter((state) => state === 'EXECUTING').length).toBeGreaterThan(1);
       expect(await conductorPath(harness, conductor)).toEqual(real.slice(0, -1));
