@@ -1453,9 +1453,11 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     // Down to gpt-sol (row 3): high goes to xhigh and back to medium with two Left presses from high.
     await screen.press(DOWN);
     const sol = await screen.press(RIGHT);
-    expect(sol).toContain('[x] gpt-sol  ‹xhigh›');
+    // The roles stay beside the row at any effort (the owner on 2026-12-01).
+    expect(sol).toContain('[x] gpt-sol  ‹xhigh›  → author, reviewer');
     await screen.press(LEFT);
-    await screen.press(LEFT);
+    const medium = await screen.press(LEFT);
+    expect(medium).toContain('[x] gpt-sol  ‹medium›  → author, reviewer');
     // Down to gpt-mini, check it.
     await screen.press(DOWN);
     await screen.press(' ');
@@ -1471,6 +1473,8 @@ describe('the setup screen: the list of Executors and the roles of the review (N
         ],
         budgets: [],
         exclude: [SOL_HIGH],
+        // gpt-sol keeps the roles of the preset at its new effort.
+        roles: [{ request: 1, mode: 'exact', roles: ['author', 'reviewer'] }],
       },
     });
   });
