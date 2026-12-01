@@ -88,6 +88,8 @@ import { LayoutPreferencesStore } from './layout/preferences.js';
 import type { Logger } from './logger.js';
 import type { McpAccess } from './mcp/access.js';
 import { DirectiveService, registerDirectiveTools } from './directives/index.js';
+import { WorktreeFiles } from './files/service.js';
+import { hiddenShowFileTools, registerShowFileTool } from './files/show-file.js';
 import {
   TaskService,
   TaskStore,
@@ -609,6 +611,17 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       clock: composition.clock,
       logger: composition.logger,
     });
+    // Phase 12, P12b: the files of the worktree of a demand (the Arquivos panel and `show_file`).
+    // `app.files` is read at each call, so an edit of the keys applies without a restart.
+    const worktreeFiles = new WorktreeFiles({
+      store: composition.store,
+      situations: composition.situations,
+      settings: () => ({
+        edit: config.app.files.edit,
+        maxSize: config.app.files.max_size,
+        hidden: config.app.files.hidden,
+      }),
+    });
     // The framework MCP server (5.3) lives and dies with the daemon: a port that cannot be taken
     // (`mcp.port` fixed and busy) stops the start-up like any other adapter that is not there.
     // The orders (5.17): the tools of the Director come from here, unless the caller already
@@ -827,15 +840,24 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           supervision.register(
             registerWorkTools(
               askDirector.register(
-                registerNoteTools(
-                  registerBundleDocsTools(registerReadTools(handlers, composition.store), {
-                    service: bundleDocsService,
-                    store: composition.store,
-                    settings: () => config.bundles.docs,
-                  }),
+                registerShowFileTool(
+                  registerNoteTools(
+                    registerBundleDocsTools(registerReadTools(handlers, composition.store), {
+                      service: bundleDocsService,
+                      store: composition.store,
+                      settings: () => config.bundles.docs,
+                    }),
+                    {
+                      store: composition.store,
+                      settings: () => config.collab.notes,
+                    },
+                  ),
                   {
                     store: composition.store,
-                    settings: () => config.collab.notes,
+                    files: worktreeFiles,
+                    mode: () => config.actors.show_file,
+                    ask: (scenarioId, question) =>
+                      orchestrationHandlers.openApproval(scenarioId, question),
                   },
                 ),
               ),
@@ -858,6 +880,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           ...hiddenSupervisionTools(config.supervision),
           ...hiddenAskDirectorTools(config.collab.ask_director),
           ...hiddenBundleDocsTools(config.bundles.docs),
+          ...hiddenShowFileTools(config.actors.show_file),
         ]),
       logger: composition.logger,
       version,
@@ -895,6 +918,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       scenarioHandlers,
       supervision,
       askDirector,
+      worktreeFiles,
       taskTools,
       scheduleTools,
       gate,
@@ -956,6 +980,8 @@ interface RunInput {
   readonly scenarioHandlers: ScenarioHandlers;
   readonly supervision: SupervisionService;
   readonly askDirector: AskDirectorService;
+  /** The files of the worktree of a demand (P12b of Phase 12). */
+  readonly worktreeFiles: WorktreeFiles;
   /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
   readonly taskTools: TaskTools;
   /** The handlers of `schedule`, `list_schedules` and `pause_schedule` (P11 of Phase 9b); `run` binds the manager. */
@@ -2347,6 +2373,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     attempts: execution?.runner,
     plugins: pluginPanel,
     appliedChanges,
+    files: input.worktreeFiles,
     updates: updatesChecker,
     config,
     quota,
@@ -2415,6 +2442,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     direct,
     plugins: pluginPanel,
     appliedChanges,
+    files: input.worktreeFiles,
     updates: updatesChecker,
     updateApply,
   });

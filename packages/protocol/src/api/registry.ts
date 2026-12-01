@@ -16,6 +16,7 @@ import { CONFIG_VIEW_ROUTES } from './config-view.js';
 import { DECISION_ROUTES } from './decisions.js';
 import { DIRECT_ROUTES } from './direct.js';
 import { EXECUTOR_ROUTES } from './executors.js';
+import { FILE_ROUTES } from './files.js';
 import { IDEA_ROUTES } from './ideas.js';
 import { ORDER_ROUTES } from './orders.js';
 import { PLAY_ROUTES } from './plays.js';
@@ -52,6 +53,7 @@ export const API_ROUTES = {
   ...DECISION_ROUTES,
   ...DIRECT_ROUTES,
   ...EXECUTOR_ROUTES,
+  ...FILE_ROUTES,
   ...IDEA_ROUTES,
   ...ORDER_ROUTES,
   ...PLAY_ROUTES,

@@ -30,6 +30,7 @@ export * from './keep-awake-events.js';
 export * from './scenario-template-events.js';
 export * from './update-events.js';
 export * from './browser-events.js';
+export * from './files-events.js';
 export * from './quota-events.js';
 export * from './usage-events.js';
 export * from './atif-events.js';

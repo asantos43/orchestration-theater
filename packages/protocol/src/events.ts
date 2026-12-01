@@ -259,6 +259,12 @@ import {
   BrowserApprovalPayloadSchema,
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
+import {
+  FilesEditRefusedPayloadSchema,
+  FilesOpenedPayloadSchema,
+  FilesSavedPayloadSchema,
+  FilesShownPayloadSchema,
+} from './files-events.js';
 import { TerminalOutputPayloadSchema } from './terminal-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
@@ -600,6 +606,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'browser.approval',
     schemaVersion: 1,
     payload: BrowserApprovalPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.opened',
+    schemaVersion: 1,
+    payload: FilesOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.saved',
+    schemaVersion: 1,
+    payload: FilesSavedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.shown',
+    schemaVersion: 1,
+    payload: FilesShownPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.edit_refused',
+    schemaVersion: 1,
+    payload: FilesEditRefusedPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1823,6 +1849,10 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
+export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
+export type FilesShownPayload = DaemonEventPayloads['files.shown'];
+export type FilesEditRefusedPayload = DaemonEventPayloads['files.edit_refused'];
 export type WorkspaceIntegratedPayload = DaemonEventPayloads['workspace.integrated'];
 export type WorkspaceIntegrationFailedPayload = DaemonEventPayloads['workspace.integration_failed'];
 export type DeliveryCompletedPayload = DaemonEventPayloads['delivery.completed'];
