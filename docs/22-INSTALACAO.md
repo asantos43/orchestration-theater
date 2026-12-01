@@ -21,7 +21,7 @@ Por isso, hoje, o Windows e o macOS mostram um aviso que o usuário vê porque o
 
 ## 2. Instalar
 
-Todas as instalações são **por usuário**: sem `sudo`, sem administrador, nada fora da sua pasta de usuário **[V]** (`installer/install.sh`, `installer/wix/Product.wxs`: `Scope="perUser"`).
+Todas as instalações são **por usuário**: sem `sudo`, sem administrador, nada fora da sua pasta de usuário, **exceto o serviço sem login** da [seção 2.3](#23-o-serviço-sem-login-fase-10b-p5), que é opcional e pede o administrador **[V]** (`installer/install.sh`, `installer/wix/Product.wxs`: `Scope="perUser"`).
 
 ### 2.1. Windows (`.msi`)
 
@@ -30,7 +30,7 @@ Todas as instalações são **por usuário**: sem `sudo`, sem administrador, nad
 3. Abra o `.msi`. Se o SmartScreen avisar, veja a [seção 4.1](#41-windows-smartscreen).
 4. Ou, no PowerShell: `msiexec /i OTheater-<versão>-win32-x64.msi`.
 
-Ao abrir, o `.msi` mostra uma página de opções (N322): onde guardar os segredos, se o daemon sobe no logon e quais adaptadores ACP são baixados já (uma caixa para o Claude Code e outra para o Codex, as duas marcadas; N324), com o botão Instalar **[V: `installer/wix/Product.wxs`; N: a tela num Windows real]**. Nenhuma das opções precisa de administrador. Sem tela: `msiexec /i ... /qn VAULT=encrypted-file LOGON_SERVICE=0 PREFETCH_ADAPTERS=0` (os padrões são `keep`, `1` e `all`; `PREFETCH_ADAPTERS` aceita `all`, `claude-code`, `codex` ou `0`, e outro valor para a instalação antes de qualquer mudança) **[V]** (`installer/wix/README.md`).
+Ao abrir, o `.msi` mostra uma página de opções (N322): onde guardar os segredos, se o daemon sobe no logon e quais adaptadores ACP são baixados já (uma caixa para o Claude Code e outra para o Codex, as duas marcadas; N324), com o botão Instalar **[V: `installer/wix/Product.wxs`; N: a tela num Windows real]**. Só o modo sem login (`SERVICE_MODE=boot`, [seção 2.3](#23-o-serviço-sem-login-fase-10b-p5)) precisa de administrador; as outras opções não. Sem tela: `msiexec /i ... /qn VAULT=encrypted-file LOGON_SERVICE=0 PREFETCH_ADAPTERS=0` (os padrões são `keep`, `1` e `all`; `PREFETCH_ADAPTERS` aceita `all`, `claude-code`, `codex` ou `0`, e outro valor para a instalação antes de qualquer mudança) **[V]** (`installer/wix/README.md`).
 
 O pacote instala o executável como `ot.exe` em `%LOCALAPPDATA%\Programs\OTheater`, põe essa pasta no `PATH` do usuário e registra o serviço de logon (uma Tarefa Agendada, por `ot service install --no-start`: o daemon começa no próximo logon) **[V]** (`installer/wix/README.md`, `Product.wxs`). Abra um terminal novo e rode `ot --version` **[V]** (`packages/daemon/src/cli.ts`).
 
@@ -52,9 +52,40 @@ O que o script faz **[V]** (`installer/install.sh`, `installer/README.md`):
 
 Com uma pessoa no terminal, antes de baixar, o script pergunta essas três escolhas (cofre, serviço, adaptadores), com o padrão marcado; `--vault <modo>`, `--no-service`, `--no-prefetch` e `--yes` respondem sem perguntar (N322) **[V]** (`installer/README.md`).
 
-Se `~/.local/bin` não está no seu `PATH`, o script avisa. As variáveis do script (todas opcionais): `OT_INSTALL_CHANNEL` (`stable`, o padrão, ou `beta`), `OT_INSTALL_SERVICE` (`auto`, o padrão, ou `off`: não registra o serviço), `OT_INSTALL_VAULT` (`keep`, o padrão, `keyring`, `encrypted-file` ou `auto`), `OT_INSTALL_PREFETCH` (`auto`, o padrão, ou `off`), `OT_INSTALL_ASK` (`auto`, o padrão, `off` ou `stdin`), `OT_INSTALL_VERIFIER` (`auto`, `openssl`, `ssh-keygen` ou `pinned`), `OT_INSTALL_BASE_URL` (um espelho seu) **[V]**. As demais (`OT_INSTALL_PUBLIC_KEY_FILE`, `OT_INSTALL_OPENSSL`, `OT_INSTALL_ALLOW_KEY_OVERRIDE`) são para testes e espelhos, e trocam quem assina: **não as use para "fazer passar"** uma release que foi recusada.
+Se `~/.local/bin` não está no seu `PATH`, o script avisa. As variáveis do script (todas opcionais): `OT_INSTALL_CHANNEL` (`stable`, o padrão, ou `beta`), `OT_INSTALL_SERVICE` (`auto`, o padrão, `logon`, `boot`, o [serviço sem login](#23-o-serviço-sem-login-fase-10b-p5), ou `off`: não registra o serviço; `--service <modo>` é o mesmo), `OT_INSTALL_VAULT` (`keep`, o padrão, `keyring`, `encrypted-file` ou `auto`), `OT_INSTALL_PREFETCH` (`auto`, o padrão, ou `off`), `OT_INSTALL_ASK` (`auto`, o padrão, `off` ou `stdin`), `OT_INSTALL_VAULT_PASSWORD_FILE` (só com `boot`: o arquivo com a senha do cofre a selar), `OT_INSTALL_VERIFIER` (`auto`, `openssl`, `ssh-keygen` ou `pinned`), `OT_INSTALL_BASE_URL` (um espelho seu) **[V]**. As demais (`OT_INSTALL_PUBLIC_KEY_FILE`, `OT_INSTALL_OPENSSL`, `OT_INSTALL_ALLOW_KEY_OVERRIDE`) são para testes e espelhos, e trocam quem assina: **não as use para "fazer passar"** uma release que foi recusada.
 
 Depois, `ot --version` mostra a versão, `ot service status` mostra o serviço e `ot init` abre a configuração inicial **[V]** (`packages/daemon/src/cli.ts`).
+
+### 2.3. O serviço sem login (Fase 10b, P5)
+
+Por padrão o daemon sobe quando **você** entra (o serviço de logon, por usuário, sem administrador). O **modo sem login** (`service.autostart: boot`) o faz subir quando o computador liga, sem ninguém conectado, para que as agendas e os gatilhos rodem com a máquina em repouso **[proposta, Fase 10b; docs/31]**. O que muda:
+
+- **A elevação.** Registrar o serviço de sistema pede o administrador, uma vez, pela porta de elevação do `ot` (`service.elevate`: `sudo` no Linux e no macOS, o UAC no Windows). É a única parte da instalação que o pede. O instalador em si nunca roda `sudo` **[V]** (`installer/install.sh`).
+- **A senha do cofre.** Sem ninguém para digitar, o cofre `encrypted-file` precisa abrir sozinho. Então a senha mestra é **selada** pelo sistema (`ot vault seal`, D13), cada sistema do seu jeito **[V: `packages/adapters/service-credential`, docs/31 P3a a P3c]**:
+
+  | Sistema | Onde a senha fica selada | Quem lê |
+  | --- | --- | --- |
+  | Linux | `systemd-creds` (credencial cifrada do sistema) | o serviço do systemd, que a recebe como credencial |
+  | Windows | DPAPI, ligada ao usuário da tarefa de boot | a tarefa agendada, como esse usuário |
+  | macOS | o Keychain do sistema (`/Library/Keychains/System.keychain`) | o LaunchDaemon, com `UserName` |
+
+  O selo vale para o cofre `encrypted-file`. Com o cofre `keyring` (o chaveiro do sistema) não há o que selar: o instalador diz isso e segue.
+- **A senha não vai em argumento nem em log.** O instalador a lê de um arquivo (`OT_INSTALL_VAULT_PASSWORD_FILE`, a primeira linha), da entrada padrão (`OT_INSTALL_ASK=stdin`) ou de uma pergunta no terminal sem eco, e a entrega ao `ot vault seal --password-stdin` por um pipe **[V: `installer/install.sh`; o teste de unidade confere]**.
+
+**macOS e Linux.** `sh install.sh --service boot --vault encrypted-file` (ou `OT_INSTALL_SERVICE=boot`). A ordem é: grava `service.autostart: boot` (`ot service install --autostart boot --config-only`, sem elevar), sela a senha (o daemon ainda não está de pé, e no Linux a unidade só leva a credencial se ela já existir) e só então registra o serviço (`ot service install`, que pede o administrador) **[proposta: a ordem do briefing era configurar, instalar, selar]**. Sem a senha, o instalador **avisa e segue** (código de saída 0, com a linha "falta" no fim): o serviço sobe no boot, mas o cofre fica trancado até você rodar `ot vault seal` **[proposta]**. Se o serviço não foi registrado, a saída é 4, como no modo de logon.
+
+**Windows.** O `.msi` ganha a propriedade `SERVICE_MODE=logon|boot` (padrão `logon`; `LOGON_SERVICE=0` ainda desliga o serviço) e `VAULT_PASSWORD`. A página de opções tem a escolha do modo e um campo de senha (oculto) que só vale em `boot` **[V: `installer/wix/Product.wxs`; N: a tela e a elevação num Windows real]**. Sem tela:
+
+```powershell
+msiexec /i OTheater-<versão>-win32-x64.msi /qn SERVICE_MODE=boot VAULT=encrypted-file VAULT_PASSWORD=<a senha>
+```
+
+A senha vai numa propriedade oculta (`MsiHiddenProperties`), então não deve aparecer no log do `msiexec` **[N: confirmar no log de um runner]**. Em `/qn`, `SERVICE_MODE=boot` **sem** `VAULT_PASSWORD` instala o pacote e registra o serviço, avisa no log e termina com o código 1603 (um sinal que o script de implantação possa ver; o pacote fica instalado) **[proposta; N: o comportamento do 1603 depois do `InstallFinalize`]**. Quem não quer o 1603 passa a senha, ou usa `SERVICE_MODE=logon`.
+
+**Os limites.**
+- Quem lê o arquivo da credencial selada como administrador (`root`) lê a senha. O selo protege contra outros usuários e contra o disco desligado, não contra o dono da máquina **[N: modelo de ameaça ainda por revisar; docs/31, R6]**.
+- O modo sem login não renova o login oficial de um cliente (Claude Code, Codex) que expira: o daemon avisa por `daemon.notice` quando ele vencer (P2d) e quem renova é você, num terminal.
+- Os testes de ponta a ponta (`dist-install-sh.yml`, `dist-msi.yml`) rodam só em runners descartáveis, porque o `ot service install` não tem como trocar o id do serviço: o id é o do produto. Num computador seu, o teste real não roda **[V]**.
 
 ## 3. Onde ficam as coisas
 

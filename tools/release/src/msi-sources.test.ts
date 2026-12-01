@@ -68,21 +68,52 @@ describe('the sources of the .msi', () => {
   });
 
   it('runs `ot service install` after the files and `ot service uninstall` before they go, as the user', () => {
-    const actions = [...product.matchAll(/<CustomAction[\s\S]*?\/>/g)].map((m) => m[0]);
+    // The five that start `ot` (self-closing); the two script ones of the boot mode are checked below.
+    const actions = [...product.matchAll(/<CustomAction\s[^>]*\/>/g)].map((m) => m[0]);
     expect(actions).toHaveLength(5);
     for (const action of actions) {
       expect(action).toMatch(/Execute="deferred"/);
       expect(action).toMatch(/Impersonate="yes"/);
       expect(action).toMatch(/Return="ignore"/);
     }
-    expect(product).toMatch(/service install --no-start"/);
+    expect(product).toMatch(/service install --no-start --autostart logon"/);
     expect(product).toMatch(/service uninstall"/);
     expect(product).toMatch(
-      /Action="OtServiceInstall" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot;"/,
+      /Action="OtServiceInstall" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE&lt;&gt;&quot;boot&quot;"/,
     );
     expect(product).toMatch(
       /Action="OtServiceUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot;"/,
     );
+  });
+
+  it('has the service with no login (Phase 10b, P5): SERVICE_MODE, a hidden password, 1603 with none in /qn', () => {
+    expect(product).toContain('<Property Id="SERVICE_MODE" Value="logon" Secure="yes" />');
+    expect(product).toMatch(/<Property Id="VAULT_PASSWORD" Secure="yes" \/>/);
+    // The password is never logged: both the property and the data of the action are hidden.
+    expect(product).toMatch(
+      /<Property Id="MsiHiddenProperties" Value="[^"]*VAULT_PASSWORD[^"]*" \/>/,
+    );
+    expect(product).toMatch(
+      /<Property Id="MsiHiddenProperties" Value="[^"]*OtServiceInstallBoot[^"]*" \/>/,
+    );
+    expect(product).toMatch(/<Launch\s+Condition="Installed OR SERVICE_MODE=/);
+    // The two script actions: the one that runs `ot` as the user, after the others, and the exit code.
+    expect(product).toMatch(
+      /<CustomAction Id="OtServiceInstallBoot" Script="jscript" Execute="deferred" Impersonate="yes" Return="ignore">/,
+    );
+    expect(product).toMatch(
+      /<CustomAction Id="OtServiceInstallBootExit" Script="jscript" Execute="immediate" Return="check">/,
+    );
+    expect(product).toMatch(
+      /Action="OtServiceInstallBoot" After="OtAdaptersInstallCodex" Condition="NOT REMOVE AND LOGON_SERVICE AND LOGON_SERVICE&lt;&gt;&quot;0&quot; AND SERVICE_MODE=&quot;boot&quot;"/,
+    );
+    expect(product).toMatch(
+      /Action="OtServiceInstallBootExit" After="InstallFinalize" Condition="[^"]*UILevel&lt;3"/,
+    );
+    // The password goes by stdin to `ot vault seal`, never as an argument.
+    expect(product).toContain('vault seal --password-stdin');
+    expect(testScript).toContain("'SERVICE_MODE=weekly'");
+    expect(testScript).toContain("'SERVICE_MODE=boot'");
   });
 
   it('asks the choices of the install on one page, and takes them as properties when silent (N322)', () => {

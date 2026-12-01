@@ -7,7 +7,8 @@
 .DESCRIPTION
   Meant for a disposable Windows machine (the runner of .github/workflows/dist-msi.yml). It really
   installs the package for the current user, creates the real Scheduled Task `otheater-daemon` and
-  removes both at the end; it refuses to run without CI=true (or -Force), and never on a machine where
+  removes both at the end (twice more for the service with no login, SERVICE_MODE=boot: the service
+  id and the data folder are fixed in the package, so the runner has to be the disposable one); it refuses to run without CI=true (or -Force), and never on a machine where
   OTheater is already installed. The data folder (%LOCALAPPDATA%\OTheater) is given a marker file
   before the uninstall and has to keep it.
 
@@ -109,6 +110,13 @@ Step 'An unknown PREFETCH_ADAPTERS stops the install before anything is done (N3
 # The launch condition refuses it: msiexec ends with 1603 (fatal error) and installs nothing.
 $code = Invoke-Msi @('/i', "`"$Msi`"", 'PREFETCH_ADAPTERS=gemini') 'msi-install-refused.log'
 Check ($code -eq 1603) "msiexec /i PREFETCH_ADAPTERS=gemini exited with 1603 (got $code)"
+Check (-not (Test-Path $InstallDir)) "still no $InstallDir"
+Check (-not (Test-TaskExists)) "still no task $TaskName"
+if ($failures.Count -gt 0) { throw 'The refused install left something behind: not installing over it.' }
+
+Step 'An unknown SERVICE_MODE stops the install before anything is done (Phase 10b, P5)'
+$code = Invoke-Msi @('/i', "`"$Msi`"", 'SERVICE_MODE=weekly') 'msi-install-refused-mode.log'
+Check ($code -eq 1603) "msiexec /i SERVICE_MODE=weekly exited with 1603 (got $code)"
 Check (-not (Test-Path $InstallDir)) "still no $InstallDir"
 Check (-not (Test-TaskExists)) "still no task $TaskName"
 if ($failures.Count -gt 0) { throw 'The refused install left something behind: not installing over it.' }
@@ -235,6 +243,48 @@ Check (Test-Path (Join-Path $DataDir 'marker.txt')) 'the data folder kept its fi
 Remove-Item -LiteralPath $stranger -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $InstallDir -Force -ErrorAction SilentlyContinue
 Check (-not (Test-Path $InstallDir)) 'the install folder is gone once the stranger file is removed'
+
+# The service with no login (Phase 10b, P5; docs/22; [proposta]). SERVICE_MODE=boot writes
+# service.autostart: boot, seals the password of the vault (VAULT_PASSWORD, a test value made here) and
+# registers the boot task, with the elevation of `ot` (the runner is an administrator). The package
+# fixes the service id and the data folder, so this runs on the disposable runner only (like the rest
+# of this script). Without a password, in /qn, the package is installed, the log says so and msiexec
+# ends with 1603 (OtServiceInstallBootExit) [N: the behavior of the script and of the code after
+# InstallFinalize is only known by this run].
+$bootSecret = 'otheater-test-boot-password'
+
+function Remove-BootInstall([string] $LogName) {
+  $removed = Invoke-Msi @('/x', "`"$Msi`"", 'REBOOT=ReallySuppress', 'MSIRESTARTMANAGERCONTROL=Disable') $LogName
+  Check ($removed -eq 0) "msiexec /x exited with 0 (got $removed)"
+  Check (-not (Test-Path (Join-Path $InstallDir 'ot.exe'))) 'ot.exe is gone'
+  Check (-not (Test-TaskExists)) "the Scheduled Task $TaskName is gone"
+}
+
+Step 'Boot service with no password: installs, says so in the log, ends with 1603 (/qn)'
+$bootLog = Join-Path $LogDir 'msi-install-boot-nopassword.log'
+$code = Invoke-Msi @('/i', "`"$Msi`"", 'SERVICE_MODE=boot', 'VAULT=encrypted-file', 'PREFETCH_ADAPTERS=0') 'msi-install-boot-nopassword.log'
+Check ($code -eq 1603) "msiexec /i SERVICE_MODE=boot with no VAULT_PASSWORD exited with 1603 (got $code)"
+Check (Test-Path (Join-Path $InstallDir 'ot.exe')) 'the package stayed installed (the exit code is only the signal)'
+Check (Test-TaskExists) "the service was registered anyway: the task $TaskName exists"
+if (Test-Path $configPath) {
+  Check ((Get-Content -Raw -Path $configPath) -match 'autostart:\s*boot') 'config.yaml has service.autostart: boot'
+}
+if ((Test-Path $bootLog) -and (Select-String -Path $bootLog -Pattern 'no vault password' -Quiet)) { Write-Host 'ok   the log says there was no vault password' }
+else { Write-Host '::warning::the log of the boot install without a password does not carry the warning (Session.Message)' }
+if (Test-Path (Join-Path $InstallDir 'ot.exe')) { Remove-BootInstall 'msi-uninstall-boot-nopassword.log' }
+
+Step 'Boot service with a password: exits 0, the password is nowhere in the log'
+$bootLog = Join-Path $LogDir 'msi-install-boot.log'
+$code = Invoke-Msi @('/i', "`"$Msi`"", 'SERVICE_MODE=boot', 'VAULT=encrypted-file', 'PREFETCH_ADAPTERS=0', "VAULT_PASSWORD=$bootSecret") 'msi-install-boot.log'
+Check ($code -eq 0) "msiexec /i SERVICE_MODE=boot VAULT_PASSWORD=... exited with 0 (got $code)"
+Check (Test-TaskExists) "the task $TaskName exists"
+$statusBoot = & (Join-Path $InstallDir 'ot.exe') service status --json | Out-String
+Write-Host $statusBoot.Trim()
+Check ($statusBoot -match '"installed":\s*true') 'ot service status says the service is installed'
+Check (-not (Test-Path $bootLog) -or -not (Select-String -Path $bootLog -SimpleMatch $bootSecret -Quiet)) 'the verbose log of the install has no trace of the password'
+if (Test-Path (Join-Path $InstallDir 'ot.exe')) { Remove-BootInstall 'msi-uninstall-boot.log' }
+Check (Test-Path (Join-Path $DataDir 'marker.txt')) 'the data folder kept its files'
+Remove-Item -LiteralPath $InstallDir -Force -Recurse -ErrorAction SilentlyContinue
 
 # Do not leave anything on the runner when a check failed in the middle.
 if ($failures.Count -gt 0) {
