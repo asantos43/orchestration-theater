@@ -3,13 +3,16 @@
 #
 # OTheater installer for macOS and Linux (Phase 10, step P5; docs/21, N248).
 #
-#   install:    sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--no-service] [--no-prefetch] [--yes]
+#   install:    sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes]
 #   uninstall:  sh install.sh --uninstall [--purge-data] [--yes]
 #
 # It downloads the release (manifest.json, its signatures and the executable of this platform),
 # checks the Ed25519 signature of the manifest BEFORE it reads it or runs anything it downloaded, then
 # the SHA-256 of the executable, installs both for the current user and registers the logon service
 # (`ot service install`). No sudo, nothing outside the HOME folder, no download beyond those files.
+# The one exception is the service in the no-login mode (`--service boot`, Phase 10b P5): it is
+# registered by `ot service install`, which asks the system administrator through its own elevation
+# door (`service.elevate`); the installer itself never runs sudo.
 # It fails closed: whatever does not check is deleted and the exit code is not zero. See
 # installer/README.md.
 #
@@ -21,7 +24,17 @@
 # Variables (documented in installer/README.md):
 #   OT_INSTALL_BASE_URL   where the release files are (default: GitHub Releases of the repository)
 #   OT_INSTALL_CHANNEL    stable (default) or beta
-#   OT_INSTALL_SERVICE    auto (default) or off: whether to register the logon service (--no-service: off)
+#   OT_INSTALL_SERVICE    auto (default), logon, boot or off: whether and how to register the service
+#                         (--service <mode>; --no-service: off). auto and logon register the logon
+#                         service (auto keeps the service.autostart of the configuration, logon writes
+#                         service.autostart: logon). boot [proposta] is the no-login mode: it writes
+#                         service.autostart: boot, seals the master password of the encrypted-file vault
+#                         (`ot vault seal`, D13) and registers the service, which asks the administrator.
+#   OT_INSTALL_VAULT_PASSWORD_FILE  boot only: a file whose first line is the master password of the
+#                         encrypted-file vault, to seal it without asking (never an argument or a
+#                         variable with the password itself). Without it the script asks on the terminal
+#                         (no echo) or, with OT_INSTALL_ASK=stdin, reads one line of the input; with
+#                         neither it warns, goes on, and the todo list says how to seal later.
 #   OT_INSTALL_VAULT      keep (default), keyring, encrypted-file or auto: the vault of the secrets
 #                         (adapters.vault, written by `ot vault use`; keep changes nothing) (--vault)
 #   OT_INSTALL_PREFETCH   auto (default) or off: whether to download the ACP adapters now
@@ -73,6 +86,8 @@ MAX_NOTICES_BYTES=4194304
 STAGE=''
 BIN_DIR=''
 APP_DIR=''
+ECHO_OFF=0
+SEALPW=''
 
 # ---------------------------------------------------------------------------------------------
 # Messages, in English and Brazilian Portuguese (by LC_ALL, LC_MESSAGES or LANG).
@@ -85,17 +100,18 @@ esac
 fmt() {
   if [ "$LANG_ID" = pt ]; then
     case $1 in
-      usage) echo 'Uso: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
+      usage) echo 'Uso: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
       bad_arg) echo 'argumento desconhecido: %s' ;;
       purge_needs_uninstall) echo '--purge-data só vale com --uninstall' ;;
       no_home) echo 'HOME não está definido como uma pasta absoluta' ;;
       is_root) echo 'não rode como root: a instalação é por usuário e não usa sudo' ;;
       bad_channel) echo 'OT_INSTALL_CHANNEL=%s: use stable ou beta' ;;
-      bad_service) echo 'OT_INSTALL_SERVICE=%s: use auto ou off' ;;
+      bad_service) echo 'OT_INSTALL_SERVICE=%s (ou --service): use auto, logon, boot ou off' ;;
       bad_vault) echo 'cofre %s: use keep, keyring, encrypted-file ou auto' ;;
       bad_prefetch) echo 'OT_INSTALL_PREFETCH=%s: use auto ou off' ;;
       bad_ask) echo 'OT_INSTALL_ASK=%s: use auto, off ou stdin' ;;
       vault_needs_value) echo '--vault precisa de um valor: keep, keyring, encrypted-file ou auto' ;;
+      service_needs_value) echo '--service precisa de um valor: auto, logon, boot ou off' ;;
       install_only) echo '%s só vale na instalação, não com --uninstall' ;;
       ask_title) echo 'Escolhas da instalação (Enter fica com o padrão; nenhuma precisa de sudo):' ;;
       ask_vault) echo 'Onde guardar os segredos? 1) manter o que está configurado (padrão; numa instalação nova, o chaveiro)  2) chaveiro do sistema  3) arquivo cifrado  4) auto (o chaveiro, ou o arquivo quando não houver chaveiro) [1-4] ' ;;
@@ -135,9 +151,17 @@ fmt() {
       installed_notices) echo 'Avisos de licenças de terceiros: %s' ;;
       link_ok) echo 'Atalho: %s' ;;
       link_foreign) echo 'AVISO: %s já existe e não é deste instalador; não mexi nele. Rode o ot por %s.' ;;
-      service_off) echo 'Serviço de logon: não registrado (OT_INSTALL_SERVICE=off).' ;;
+      service_off) echo 'Serviço: não registrado (OT_INSTALL_SERVICE=off).' ;;
       todo_adapters) echo '  - adaptadores ACP não baixados: "%s adapters install" os baixa (sem sudo).' ;;
-      service_failed) echo 'AVISO: o serviço de logon não foi registrado. Rode "%s service install" depois de ver o motivo acima.' ;;
+      service_failed) echo 'AVISO: o serviço não foi registrado. Rode "%s service install" depois de ver o motivo acima.' ;;
+      service_boot) echo 'Serviço sem login (boot): o "ot service install" pode pedir a senha do administrador (service.elevate).' ;;
+      service_boot_config_failed) echo 'AVISO: não consegui gravar service.autostart: boot; o serviço não foi registrado. Rode "%s service install --autostart boot" depois de ver o motivo acima.' ;;
+      seal_not_needed) echo 'Senha do cofre: nada a selar (o cofre é o chaveiro do sistema, sem senha mestra). Sem login o chaveiro pode não estar disponível: veja docs/22-INSTALACAO.md.' ;;
+      seal_no_password) echo 'AVISO: sem a senha do cofre (OT_INSTALL_VAULT_PASSWORD_FILE, terminal ou entrada): o serviço sobe no boot, mas não abre o cofre sozinho enquanto ela não for selada.' ;;
+      seal_file_bad) echo 'AVISO: não consegui ler o arquivo de OT_INSTALL_VAULT_PASSWORD_FILE (%s).' ;;
+      seal_failed) echo 'AVISO: a senha do cofre não foi selada ("%s vault seal" falhou); veja o motivo acima.' ;;
+      ask_vault_password) echo 'Senha mestra do cofre, para selar no sistema (sem eco; vazia: não selar agora): ' ;;
+      todo_seal) echo '  - senha do cofre não selada: "%s service stop", "%s vault seal" (pede a senha) e "%s service install".' ;;
       done_title) echo 'Pronto. O que falta:' ;;
       todo_path) echo "  - %s não está no PATH. Acrescente ao perfil do seu shell: export PATH=\"%s:\$PATH\"" ;;
       todo_acp) echo '  - adaptador ACP não encontrado no PATH: %s (a v1 não os leva; veja a documentação)' ;;
@@ -160,17 +184,18 @@ fmt() {
     esac
   else
     case $1 in
-      usage) echo 'Usage: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
+      usage) echo 'Usage: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
       bad_arg) echo 'unknown argument: %s' ;;
       purge_needs_uninstall) echo '--purge-data only works with --uninstall' ;;
       no_home) echo 'HOME is not set to an absolute folder' ;;
       is_root) echo 'do not run as root: the install is per user and uses no sudo' ;;
       bad_channel) echo 'OT_INSTALL_CHANNEL=%s: use stable or beta' ;;
-      bad_service) echo 'OT_INSTALL_SERVICE=%s: use auto or off' ;;
+      bad_service) echo 'OT_INSTALL_SERVICE=%s (or --service): use auto, logon, boot or off' ;;
       bad_vault) echo 'vault %s: use keep, keyring, encrypted-file or auto' ;;
       bad_prefetch) echo 'OT_INSTALL_PREFETCH=%s: use auto or off' ;;
       bad_ask) echo 'OT_INSTALL_ASK=%s: use auto, off or stdin' ;;
       vault_needs_value) echo '--vault needs a value: keep, keyring, encrypted-file or auto' ;;
+      service_needs_value) echo '--service needs a value: auto, logon, boot or off' ;;
       install_only) echo '%s only works for the install, not with --uninstall' ;;
       ask_title) echo 'Choices of the install (Enter keeps the default; none needs sudo):' ;;
       ask_vault) echo 'Where to keep the secrets? 1) keep what is configured (default; on a new install, the keyring)  2) the system keyring  3) an encrypted file  4) auto (the keyring, or the file when there is no keyring) [1-4] ' ;;
@@ -210,9 +235,17 @@ fmt() {
       installed_notices) echo 'Third-party license notices: %s' ;;
       link_ok) echo 'Shortcut: %s' ;;
       link_foreign) echo 'WARNING: %s already exists and is not from this installer; I left it alone. Run ot as %s.' ;;
-      service_off) echo 'Logon service: not registered (OT_INSTALL_SERVICE=off).' ;;
+      service_off) echo 'Service: not registered (OT_INSTALL_SERVICE=off).' ;;
       todo_adapters) echo '  - ACP adapters not downloaded: "%s adapters install" downloads them (no sudo).' ;;
-      service_failed) echo 'WARNING: the logon service was not registered. Run "%s service install" after you see why above.' ;;
+      service_failed) echo 'WARNING: the service was not registered. Run "%s service install" after you see why above.' ;;
+      service_boot) echo 'No-login service (boot): "ot service install" may ask for the administrator (service.elevate).' ;;
+      service_boot_config_failed) echo 'WARNING: could not write service.autostart: boot; the service was not registered. Run "%s service install --autostart boot" after you see why above.' ;;
+      seal_not_needed) echo 'Vault password: nothing to seal (the vault is the system keyring, with no master password). With no login the keyring may be unavailable: see docs/22-INSTALACAO.md.' ;;
+      seal_no_password) echo 'WARNING: no vault password (OT_INSTALL_VAULT_PASSWORD_FILE, terminal or input): the service starts at boot, but cannot open the vault by itself until it is sealed.' ;;
+      seal_file_bad) echo 'WARNING: could not read the file of OT_INSTALL_VAULT_PASSWORD_FILE (%s).' ;;
+      seal_failed) echo 'WARNING: the vault password was not sealed ("%s vault seal" failed); see why above.' ;;
+      ask_vault_password) echo 'Master password of the vault, to seal in the system (no echo; empty: do not seal now): ' ;;
+      todo_seal) echo '  - vault password not sealed: "%s service stop", "%s vault seal" (asks the password) and "%s service install".' ;;
       done_title) echo 'Done. What is left:' ;;
       todo_path) echo "  - %s is not in the PATH. Add to your shell profile: export PATH=\"%s:\$PATH\"" ;;
       todo_acp) echo '  - ACP adapter not found in the PATH: %s (v1 does not ship them; see the documentation)' ;;
@@ -263,6 +296,8 @@ die() {
 # is one rename, and nothing is written outside HOME).
 
 cleanup() {
+  # A password prompt that was cut (Ctrl-C) must not leave the terminal without echo.
+  if [ "$ECHO_OFF" = 1 ]; then stty echo </dev/tty 2>/dev/null || true; fi
   if [ -n "$STAGE" ] && [ -d "$STAGE" ]; then rm -rf "$STAGE"; fi
   # Removes the folders this run created when nothing was installed (rmdir only removes empty ones).
   if [ -n "$BIN_DIR" ]; then rmdir "$BIN_DIR" 2>/dev/null || true; fi
@@ -613,6 +648,85 @@ manifest_expired() {
 # ---------------------------------------------------------------------------------------------
 # Install.
 
+# ---------------------------------------------------------------------------------------------
+# The no-login service (Phase 10b, P5; docs/31, D13; [proposta] the whole flow).
+
+# vault_mode_of: the vault of the configuration (`ot vault status --json`), or nothing.
+vault_mode_of() {
+  "$EXE" vault status --json 2>/dev/null | sed -n 's/.*"vault" *: *"\([^"]*\)".*/\1/p' | head -n 1
+}
+
+# read_vault_password: puts the master password of the vault in SEALPW (empty: there is none). It
+# comes from the file OT_INSTALL_VAULT_PASSWORD_FILE (its first line), or from a line of the input
+# (OT_INSTALL_ASK=stdin), or from the terminal without echo. It is never an argument, a variable of
+# the environment or a line of a log.
+read_vault_password() {
+  SEALPW=''
+  if [ -n "${OT_INSTALL_VAULT_PASSWORD_FILE:-}" ]; then
+    if [ -f "$OT_INSTALL_VAULT_PASSWORD_FILE" ] && [ -r "$OT_INSTALL_VAULT_PASSWORD_FILE" ]; then
+      IFS= read -r SEALPW <"$OT_INSTALL_VAULT_PASSWORD_FILE" || true
+    else
+      warn seal_file_bad "$OT_INSTALL_VAULT_PASSWORD_FILE"
+    fi
+    return 0
+  fi
+  [ "$YES" = 0 ] || return 0
+  case $ASK in
+    off) return 0 ;;
+    stdin)
+      # shellcheck disable=SC2059 # the format is one of ours, from fmt
+      printf "$(fmt ask_vault_password)" >&2
+      IFS= read -r SEALPW || SEALPW=''
+      ;;
+    auto)
+      [ -t 2 ] || return 0
+      (: </dev/tty) 2>/dev/null || return 0
+      # shellcheck disable=SC2059 # the format is one of ours, from fmt
+      printf "$(fmt ask_vault_password)" >&2
+      stty -echo </dev/tty 2>/dev/null || return 0
+      ECHO_OFF=1
+      IFS= read -r SEALPW </dev/tty || SEALPW=''
+      stty echo </dev/tty 2>/dev/null || true
+      ECHO_OFF=0
+      printf '\n' >&2
+      ;;
+  esac
+}
+
+# install_boot_service: `--service boot`. The order matters: the key goes to the configuration
+# first (`--config-only`, no elevation), then the password is sealed (the daemon is not running yet,
+# and on Linux with the system scope the unit only embeds the sealed credential if it exists), and
+# only then `ot service install` registers the service, which asks the administrator itself.
+# Sets service_rc and seal_todo.
+install_boot_service() {
+  say service_boot
+  if ! "$EXE" service install --autostart boot --config-only; then
+    service_rc=$EXIT_FAILED
+    warn service_boot_config_failed "$EXE"
+    return 0
+  fi
+  ibs_mode=$(vault_mode_of)
+  if [ "$ibs_mode" = keyring ]; then
+    say seal_not_needed
+  else
+    read_vault_password
+    if [ -z "$SEALPW" ]; then
+      warn seal_no_password
+      seal_todo=1
+    else
+      # printf is a builtin of the shell: the password goes through a pipe, never in an argument.
+      if ! printf '%s\n' "$SEALPW" | "$EXE" vault seal --password-stdin; then
+        warn seal_failed "$EXE"
+        seal_todo=1
+      fi
+      SEALPW=''
+    fi
+  fi
+  "$EXE" service install || service_rc=$?
+  [ "$service_rc" = 0 ] || warn service_failed "$EXE"
+  return 0
+}
+
 do_install() {
   UNAME_S=$(uname -s)
   UNAME_M=$(uname -m)
@@ -716,7 +830,7 @@ do_install() {
   [ -n "$installed_version" ] || die "$EXIT_FAILED" exe_wont_run
 
   # 6. Install: one rename over the old file. A daemon from a previous install is asked to stop first.
-  if [ "$had_previous" = 1 ] && [ "$SERVICE" = auto ]; then
+  if [ "$had_previous" = 1 ] && [ "$SERVICE" != off ]; then
     "$EXE" service stop >/dev/null 2>&1 || true
   fi
   mv -f "$STAGE/otheater" "$EXE"
@@ -757,14 +871,21 @@ do_install() {
     warn prefetch_failed "$EXE"
   fi
 
-  # 10. The logon service (P3).
+  # 10. The service (P3; P5 for the no-login mode).
   service_rc=0
-  if [ "$SERVICE" = off ]; then
-    say service_off
-  else
-    "$EXE" service install || service_rc=$?
-    [ "$service_rc" = 0 ] || warn service_failed "$EXE"
-  fi
+  seal_todo=0
+  case $SERVICE in
+    off) say service_off ;;
+    boot) install_boot_service ;;
+    logon)
+      "$EXE" service install --autostart logon || service_rc=$?
+      [ "$service_rc" = 0 ] || warn service_failed "$EXE"
+      ;;
+    *)
+      "$EXE" service install || service_rc=$?
+      [ "$service_rc" = 0 ] || warn service_failed "$EXE"
+      ;;
+  esac
 
   # 11. What is left.
   say done_title
@@ -794,8 +915,12 @@ do_install() {
       todo=1
     fi
   done
-  if [ "$had_previous" = 1 ] && [ "$SERVICE" = auto ]; then
+  if [ "$had_previous" = 1 ] && [ "$SERVICE" != off ]; then
     say todo_restart
+    todo=1
+  fi
+  if [ "$seal_todo" = 1 ]; then
+    say todo_seal "$EXE" "$EXE" "$EXE"
     todo=1
   fi
   [ "$todo" = 1 ] || say todo_none
@@ -921,7 +1046,7 @@ do_uninstall() {
   [ "$found" = 1 ] || say uninstall_nothing "$APP_DIR"
 
   # The service first: `ot uninstall` stops the daemon and removes the definition, and keeps the data.
-  if [ -x "$EXE" ] && [ "$SERVICE" = auto ]; then
+  if [ -x "$EXE" ] && [ "$SERVICE" != off ]; then
     "$EXE" uninstall || service_rc=$?
     [ "$service_rc" = 0 ] || warn uninstall_service_failed
   fi
@@ -1045,6 +1170,16 @@ main() {
         VAULT=$1
         INSTALL_FLAG=--vault
         ;;
+      --service=*)
+        SERVICE=${1#--service=}
+        INSTALL_FLAG=--service
+        ;;
+      --service)
+        [ "$#" -gt 1 ] || die "$EXIT_USAGE" service_needs_value
+        shift
+        SERVICE=$1
+        INSTALL_FLAG=--service
+        ;;
       --no-service)
         SERVICE=off
         INSTALL_FLAG=--no-service
@@ -1070,7 +1205,7 @@ main() {
     *) die "$EXIT_USAGE" bad_channel "$CHANNEL" ;;
   esac
   case $SERVICE in
-    '' | auto | off) ;;
+    '' | auto | logon | boot | off) ;;
     *) die "$EXIT_USAGE" bad_service "$SERVICE" ;;
   esac
   case $VAULT in

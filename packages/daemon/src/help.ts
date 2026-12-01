@@ -96,7 +96,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     name: 'vault',
     group: 'accounts',
     actions: ['status', 'use', 'seal'],
-    options: ['json', 'remove'],
+    options: ['json', 'remove', 'password-stdin'],
     notes: true,
   },
   {
@@ -237,7 +237,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
     name: 'service',
     group: 'system',
     actions: ['install', 'uninstall', 'status', 'start', 'stop'],
-    options: ['no-start', 'json'],
+    options: ['no-start', 'autostart', 'config-only', 'json'],
     notes: true,
   },
   { name: 'uninstall', group: 'system', options: ['purge-data', 'yes'] },

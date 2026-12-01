@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { PermissionDenied, Secret, type SecretVault } from '@otheater/core';
 import { InMemorySecretVault, InMemoryServiceCredentialSource } from '@otheater/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -121,9 +122,14 @@ const RIGHT = 'correct horse';
 /** A vault with a master password, like the encrypted-file one, without scrypt. */
 class LockableVault implements SecretVault {
   readonly #inner = new InMemorySecretVault();
+  readonly #password: string;
   #locked = true;
   unlocks = 0;
   locks = 0;
+
+  constructor(password = RIGHT) {
+    this.#password = password;
+  }
 
   get isLocked(): boolean {
     return this.#locked;
@@ -131,7 +137,8 @@ class LockableVault implements SecretVault {
 
   unlock(password: Secret): Promise<void> {
     this.unlocks += 1;
-    if (password.reveal() !== RIGHT) return Promise.reject(new PermissionDenied('Wrong password'));
+    if (password.reveal() !== this.#password)
+      return Promise.reject(new PermissionDenied('Wrong password'));
     this.#locked = false;
     return Promise.resolve();
   }
@@ -307,6 +314,62 @@ describe('ot vault seal (Phase 10b, P3) [proposta]', () => {
     expect(wrong.code).toBe(1);
     expect(source.seals).toBe(1);
     expect((await source.read())?.reveal()).toBe('first password');
+  });
+
+  it('--password-stdin reads the password from the first line of the input, with no prompt (P5) [proposta]', async () => {
+    const source = new InMemoryServiceCredentialSource();
+    const run = await ot(['vault', 'seal', '--password-stdin'], 'en', {
+      overrides: { vault: new LockableVault(), credentialSource: source },
+      input: Readable.from([`${RIGHT}\r\nsecond line\n`]),
+    });
+    expect(run.code, run.err.join('\n')).toBe(0);
+    expect((await source.read())?.reveal()).toBe(RIGHT);
+    expect(run.out.join('\n') + run.err.join('\n')).not.toContain(RIGHT);
+  });
+
+  it('--password-stdin keeps the spaces of the password and takes the place of the prompt of the terminal', async () => {
+    const source = new InMemoryServiceCredentialSource();
+    const typed = answers('never asked');
+    const run = await ot(['vault', 'seal', '--password-stdin'], 'en', {
+      overrides: { vault: new LockableVault(' a b '), credentialSource: source },
+      input: Readable.from([' a b \n']),
+      passwordPrompt: typed.prompt,
+    });
+    expect(run.code, run.err.join('\n')).toBe(0);
+    expect((await source.read())?.reveal()).toBe(' a b ');
+    expect(typed.asked()).toBe(0);
+  });
+
+  it('--password-stdin with a wrong password asks nothing more: it exits 1 and seals nothing', async () => {
+    const source = new InMemoryServiceCredentialSource();
+    const run = await ot(['vault', 'seal', '--password-stdin'], 'en', {
+      overrides: { vault: new LockableVault(), credentialSource: source },
+      input: Readable.from(['nope\n']),
+    });
+    expect(run.code).toBe(1);
+    expect(source.seals).toBe(0);
+    expect(run.err.join('\n')).not.toContain('nope');
+  });
+
+  it('--password-stdin with an empty input seals nothing and says no password was given', async () => {
+    const source = new InMemoryServiceCredentialSource();
+    for (const lines of [[], ['\n']]) {
+      const run = await ot(['vault', 'seal', '--password-stdin'], 'en', {
+        overrides: { vault: new LockableVault(), credentialSource: source },
+        input: Readable.from(lines),
+      });
+      expect(run.code).toBe(1);
+      expect(run.err.join('\n')).toContain('No master password was given');
+    }
+    expect(source.seals).toBe(0);
+  });
+
+  it('--password-stdin is a usage error without an input, or on another action', async () => {
+    expect((await ot(['vault', 'seal', '--password-stdin'], 'en', { input: undefined })).code).toBe(
+      2,
+    );
+    expect((await ot(['vault', 'status', '--password-stdin'])).code).toBe(2);
+    expect((await ot(['vault', 'use', 'auto', '--password-stdin'])).code).toBe(2);
   });
 
   it('wrong usage exits with 2: seal takes no argument', async () => {

@@ -83,6 +83,11 @@
     "unknownAdaptersClient": "Unknown client \"{{client}}\" for \"ot adapters\". Use claude-code or codex.",
     "missingVaultAction": "Missing action for \"ot vault\". Use status, use or seal.",
     "unknownVaultAction": "Unknown action \"{{action}}\" for \"ot vault\". Use status, use or seal.",
+    "unknownServiceAutostart": "Unknown mode \"{{mode}}\" for \"ot service install --autostart\". Use logon, boot or manual.",
+    "serviceInstallOnly": "\"--autostart\" and \"--config-only\" only work with \"ot service install\".",
+    "configOnlyNeedsAutostart": "\"--config-only\" needs \"--autostart <logon|boot|manual>\".",
+    "vaultSealOnly": "\"--password-stdin\" only works with \"ot vault seal\".",
+    "vaultSealNoInput": "\"ot vault seal --password-stdin\" needs a place to read the password from.",
     "missingVaultMode": "Missing vault for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "unknownVaultMode": "Unknown vault \"{{mode}}\" for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "profileUnknownClient": "\"ot profile add\": unknown client \"{{client}}\"; the clients are {{known}}.",
@@ -669,6 +674,9 @@
     "elevationNoHelper": "The program that asks for the administrator ({{method}}) is not available on this system. Use service.elevate: print and run the command yourself.",
     "elevationUnsupported": "This system has no way to ask for the administrator. Use service.elevate: print and run the command yourself.",
     "elevationFailed": "The command that needed the administrator failed ({{method}}): {{detail}}",
+    "autostartWritten": "service.autostart is now {{mode}} in {{path}}.",
+    "autostartWriteFailed": "Could not write service.autostart to {{path}}: {{reason}}",
+    "configOnlyDone": "Only the configuration was written (--config-only); the service was not installed.",
     "autostartLogon": "The daemon starts at every logon of this user.",
     "autostartBoot": "The daemon starts when the computer starts, with nobody logged in (service.autostart: boot).",
     "autostartManual": "The daemon does not start at logon (service.autostart: manual). \"ot service start\" or \"ot tui\" starts it.",
@@ -1097,6 +1105,9 @@
           },
           "remove": {
             "summary": "seal: forget the sealed password instead of sealing one"
+          },
+          "password-stdin": {
+            "summary": "seal: read the master password from the first line of the standard input, with no prompt"
           }
         },
         "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret. seal asks the master password, checks it by opening the vault (the daemon must be stopped) and hands it to the system, so the daemon opens the vault with no one to type it (config key vault.unlock). Exit code 3: this system has no way to keep the password sealed."
@@ -1540,6 +1551,13 @@
         "options": {
           "no-start": {
             "summary": "install: do not start the daemon now"
+          },
+          "autostart": {
+            "summary": "install: write service.autostart (logon, boot or manual) to the configuration before installing",
+            "value": "<logon|boot|manual>"
+          },
+          "config-only": {
+            "summary": "install: with --autostart, only write the configuration; install nothing"
           },
           "json": {
             "summary": "status: print JSON instead of text"

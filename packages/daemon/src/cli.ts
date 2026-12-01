@@ -53,6 +53,7 @@ import {
 import { runAnalysisCommand, type AnalysisOptions } from './analysis/command.js';
 import {
   isServiceAction,
+  isServiceAutostart,
   runServiceCommand,
   runUninstallCommand,
   startDaemonForTui,
@@ -68,7 +69,12 @@ import { isManagedClient } from './adapters/manager.js';
 import { runInitCommand } from './commands/init.js';
 import { isFlowAction, runFlowCommand, type FlowOptions } from './commands/flow.js';
 import { isScheduleAction, runScheduleCommand, type ScheduleOptions } from './commands/schedule.js';
-import { isVaultAction, isVaultMode, runVaultCommand } from './commands/vault.js';
+import {
+  isVaultAction,
+  isVaultMode,
+  runVaultCommand,
+  stdinPasswordPrompt,
+} from './commands/vault.js';
 import { createOsTrigger } from './scheduler/os-trigger/index.js';
 import { execRunner } from './service/command-runner.js';
 import {
@@ -530,9 +536,19 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         if (!isServiceAction(action))
           return usageError(t('usage.unknownServiceAction', { action }));
         if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+        const autostart = values.autostart;
+        const configOnly = values['config-only'] === true;
+        if ((autostart !== undefined || configOnly) && action !== 'install')
+          return usageError(t('usage.serviceInstallOnly'));
+        if (autostart !== undefined && !isServiceAutostart(autostart))
+          return usageError(t('usage.unknownServiceAutostart', { mode: autostart }));
+        if (configOnly && autostart === undefined)
+          return usageError(t('usage.configOnlyNeedsAutostart'));
         return await runServiceCommand(context, serviceDeps(), action, {
           noStart: values['no-start'] === true,
           json: values.json === true,
+          autostart,
+          configOnly,
         });
       }
       case 'uninstall': {
@@ -587,12 +603,21 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
           return await runVaultCommand(context, action, { json: values.json === true });
         }
+        const passwordStdin = values['password-stdin'] === true;
+        if (passwordStdin && action !== 'seal') return usageError(t('usage.vaultSealOnly'));
         if (action === 'seal') {
           if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          // [proposta] `--password-stdin`: the installers hand the password over the standard input,
+          // never in an argument; it takes the place of the prompt of the terminal.
+          if (passwordStdin && deps.input === undefined)
+            return usageError(t('usage.vaultSealNoInput'));
           return await runVaultCommand(context, action, {
             json: false,
             remove: values.remove === true,
-            passwordPrompt: deps.passwordPrompt?.(t),
+            passwordPrompt:
+              passwordStdin && deps.input !== undefined
+                ? stdinPasswordPrompt(deps.input)
+                : deps.passwordPrompt?.(t),
           });
         }
         const [mode, ...extra] = args;
@@ -790,10 +815,13 @@ export const CLI_OPTIONS = {
   unit: { type: 'string' },
   content: { type: 'string' },
   out: { type: 'string' },
-  // The option of `ot vault seal`.
+  // The options of `ot vault seal`.
   remove: { type: 'boolean' },
+  'password-stdin': { type: 'boolean' },
   // The options of `ot service` and `ot uninstall` (`json`, `yes` are shared).
   'no-start': { type: 'boolean' },
+  autostart: { type: 'string' },
+  'config-only': { type: 'boolean' },
   'purge-data': { type: 'boolean' },
   // The option of `ot init`.
   'no-tui': { type: 'boolean' },

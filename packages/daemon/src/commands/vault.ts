@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import { hasErrorCode, isLockableSecretVault } from '@otheater/core';
+import { createInterface } from 'node:readline';
+import { hasErrorCode, isLockableSecretVault, Secret } from '@otheater/core';
 import { composeCredentialSource, composeVault } from '../compose.js';
 import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { editConfigFile } from '../config-edit.js';
@@ -48,6 +49,27 @@ export interface VaultOptions {
   readonly remove?: boolean | undefined;
   /** `seal`: asks the master password (the terminal; tests hand a function). */
   readonly passwordPrompt?: PasswordPrompt | undefined;
+}
+
+/**
+ * [proposta] `ot vault seal --password-stdin`: the master password is the first line of the input
+ * (the installers pipe it, never in an argument), with no prompt and no echo. One line only: a
+ * second ask (after a wrong password) gets none, so the command stops instead of waiting. The line
+ * is read as it is (a password may start or end with a space); only the end of line is dropped.
+ */
+export function stdinPasswordPrompt(input: NodeJS.ReadableStream): PasswordPrompt {
+  let asked = false;
+  return async () => {
+    if (asked) return undefined;
+    asked = true;
+    const lines = createInterface({ input, crlfDelay: Infinity });
+    try {
+      for await (const line of lines) return line === '' ? undefined : new Secret(line);
+      return undefined;
+    } finally {
+      lines.close();
+    }
+  };
 }
 
 async function currentConfig(dataDir: string): Promise<{ config: DaemonConfig; problem?: string }> {

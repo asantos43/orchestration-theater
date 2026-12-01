@@ -83,6 +83,11 @@
     "unknownAdaptersClient": "Cliente desconhecido \"{{client}}\" para \"ot adapters\". Use claude-code ou codex.",
     "missingVaultAction": "Falta a ação de \"ot vault\". Use status, use ou seal.",
     "unknownVaultAction": "Ação desconhecida \"{{action}}\" para \"ot vault\". Use status, use ou seal.",
+    "unknownServiceAutostart": "Modo desconhecido \"{{mode}}\" em \"ot service install --autostart\". Use logon, boot ou manual.",
+    "serviceInstallOnly": "\"--autostart\" e \"--config-only\" só valem com \"ot service install\".",
+    "configOnlyNeedsAutostart": "\"--config-only\" precisa de \"--autostart <logon|boot|manual>\".",
+    "vaultSealOnly": "\"--password-stdin\" só vale com \"ot vault seal\".",
+    "vaultSealNoInput": "\"ot vault seal --password-stdin\" precisa de um lugar de onde ler a senha.",
     "missingVaultMode": "Falta o cofre de \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "unknownVaultMode": "Cofre desconhecido \"{{mode}}\" para \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "profileUnknownClient": "\"ot profile add\": cliente desconhecido \"{{client}}\"; os clientes são {{known}}.",
@@ -669,6 +674,9 @@
     "elevationNoHelper": "O programa que pede o administrador ({{method}}) não está disponível neste sistema. Use service.elevate: print e rode o comando por conta própria.",
     "elevationUnsupported": "Este sistema não tem como pedir o administrador. Use service.elevate: print e rode o comando por conta própria.",
     "elevationFailed": "O comando que precisava do administrador falhou ({{method}}): {{detail}}",
+    "autostartWritten": "service.autostart agora é {{mode}} em {{path}}.",
+    "autostartWriteFailed": "Não consegui gravar service.autostart em {{path}}: {{reason}}",
+    "configOnlyDone": "Só a configuração foi gravada (--config-only); o serviço não foi instalado.",
     "autostartLogon": "O daemon sobe a cada logon deste usuário.",
     "autostartBoot": "O daemon sobe quando o computador liga, sem ninguém logado (service.autostart: boot).",
     "autostartManual": "O daemon não sobe no logon (service.autostart: manual). \"ot service start\" ou \"ot tui\" o sobe.",
@@ -1097,6 +1105,9 @@
           },
           "remove": {
             "summary": "seal: esquece a senha selada em vez de selar uma"
+          },
+          "password-stdin": {
+            "summary": "seal: lê a senha mestra da primeira linha da entrada padrão, sem perguntar"
           }
         },
         "notes": "O use muda só o adapters.vault do config.yaml (os comentários ficam) e não move nenhum segredo. O seal pede a senha mestra, confere abrindo o cofre (o daemon precisa estar parado) e a entrega ao sistema, para o daemon abrir o cofre sem ninguém digitar (chave vault.unlock). Código de saída 3: este sistema não tem como guardar a senha selada."
@@ -1540,6 +1551,13 @@
         "options": {
           "no-start": {
             "summary": "install: não sobe o daemon agora"
+          },
+          "autostart": {
+            "summary": "install: grava service.autostart (logon, boot ou manual) na configuração antes de instalar",
+            "value": "<logon|boot|manual>"
+          },
+          "config-only": {
+            "summary": "install: com --autostart, só grava a configuração; não instala nada"
           },
           "json": {
             "summary": "status: imprime JSON em vez de texto"

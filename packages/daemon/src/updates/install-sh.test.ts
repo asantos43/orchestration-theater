@@ -230,6 +230,194 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
       expect(await calls()).toBe('service install\n');
     });
 
+    describe('the service with no login (Phase 10b, P5; [proposta])', () => {
+      const SECRET = 'correct horse battery staple';
+      const stdinLog = (): string => join(home, 'fake-ot-stdin.log');
+
+      /** An `ot` that answers `vault status --json`, logs what `vault seal --password-stdin` reads and can fail a step. */
+      function bootExe(options: { vault?: string; failOn?: string } = {}): Buffer {
+        return Buffer.from(`#!/bin/sh
+echo "$*" >> "$HOME/fake-ot-runs.log"
+case "$1" in
+  --version) echo "otheater 1.2.3" ;;
+  service | uninstall | vault | adapters)
+    echo "$*" >> "$HOME/fake-ot-calls.log"
+    case "$*" in
+      "${options.failOn ?? 'nothing-fails'}") echo "failed on purpose" >&2; exit 1 ;;
+    esac
+    if [ "$1 $2" = "vault status" ]; then echo '{"vault":"${options.vault ?? 'encrypted-file'}"}'; fi
+    if [ "$1 $2" = "vault seal" ]; then
+      IFS= read -r pw
+      echo "stdin=$pw" >> "$HOME/fake-ot-stdin.log"
+    fi
+    ;;
+esac
+exit 0
+`);
+      }
+
+      const BOOT_CALLS = [
+        'service install --autostart boot --config-only',
+        'vault status --json',
+        'vault seal --password-stdin',
+        'service install',
+        '',
+      ].join('\n');
+
+      async function writePasswordFile(): Promise<string> {
+        const file = join(home, 'vault-password');
+        await writeFile(file, `${SECRET}\nsecond line\n`, { mode: 0o600 });
+        return file;
+      }
+
+      it('writes the key, seals the password from the file, then registers the service, in this order', async () => {
+        publish({ exe: bootExe() });
+        const file = await writePasswordFile();
+        const result = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: file,
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(await calls()).toBe(BOOT_CALLS);
+        // Only the first line, and only through the standard input of `vault seal`.
+        expect(await readFile(stdinLog(), 'utf8')).toBe(`stdin=${SECRET}\n`);
+        const everything = `${result.stdout}${result.stderr}${await calls()}${await readFile(join(home, 'fake-ot-runs.log'), 'utf8')}`;
+        expect(everything).not.toContain(SECRET);
+        expect(result.stdout).toContain('No-login service (boot)');
+        expect(result.stderr).not.toContain('WARNING');
+      });
+
+      it('--service boot is the same, and OT_INSTALL_ASK=stdin reads the password from the input', async () => {
+        publish({ exe: bootExe() });
+        const result = await runInstaller(
+          ['--service', 'boot'],
+          {
+            HOME: home,
+            OT_INSTALL_BASE_URL: server.base,
+            OT_INSTALL_PREFETCH: 'off',
+            OT_INSTALL_PUBLIC_KEY_FILE: keyFile,
+            OT_INSTALL_OPENSSL: OPENSSL,
+            OT_INSTALL_ALLOW_KEY_OVERRIDE: '1',
+            OT_INSTALL_ASK: 'stdin',
+            OT_INSTALL_VAULT: 'encrypted-file',
+          },
+          { input: `${SECRET}\n` },
+        );
+        expect(result.code, result.stderr).toBe(0);
+        expect(await calls()).toBe(`vault use encrypted-file\n${BOOT_CALLS}`);
+        expect(await readFile(stdinLog(), 'utf8')).toBe(`stdin=${SECRET}\n`);
+        expect(result.stderr).toContain('Master password of the vault');
+        expect(result.stderr).not.toContain(SECRET);
+        expect(result.stdout).not.toContain(SECRET);
+      });
+
+      it('without a password it warns, registers the service anyway and exits 0', async () => {
+        publish({ exe: bootExe() });
+        const result = await install({ OT_INSTALL_SERVICE: 'boot', OT_INSTALL_ASK: 'off' });
+        expect(result.code, result.stderr).toBe(0);
+        expect(await calls()).toBe(
+          'service install --autostart boot --config-only\nvault status --json\nservice install\n',
+        );
+        expect(result.stderr).toContain('WARNING: no vault password');
+        expect(result.stdout).toContain('vault password not sealed');
+        expect(result.stdout).toContain('vault seal');
+        expect(await exists(stdinLog())).toBe(false);
+      });
+
+      it('--yes asks no password either, and a file that cannot be read is told', async () => {
+        publish({ exe: bootExe() });
+        const yes = await install({ OT_INSTALL_SERVICE: 'boot', OT_INSTALL_ASK: 'stdin' }, [
+          '--yes',
+        ]);
+        expect(yes.code).toBe(0);
+        expect(yes.stderr).toContain('WARNING: no vault password');
+        const missing = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: join(home, 'no-such-file'),
+        });
+        expect(missing.code).toBe(0);
+        expect(missing.stderr).toContain(
+          'could not read the file of OT_INSTALL_VAULT_PASSWORD_FILE',
+        );
+        expect(missing.stderr).toContain('WARNING: no vault password');
+      });
+
+      it('with the vault in the system keyring there is no password to seal', async () => {
+        publish({ exe: bootExe({ vault: 'keyring' }) });
+        const file = await writePasswordFile();
+        const result = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: file,
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(await calls()).toBe(
+          'service install --autostart boot --config-only\nvault status --json\nservice install\n',
+        );
+        expect(result.stdout).toContain('Vault password: nothing to seal');
+      });
+
+      it('a seal that fails is told, the service is registered and the exit is 0', async () => {
+        publish({ exe: bootExe({ failOn: 'vault seal --password-stdin' }) });
+        const file = await writePasswordFile();
+        const result = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: file,
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).toContain('the vault password was not sealed');
+        expect(result.stdout).toContain('vault password not sealed');
+        expect((await calls()).endsWith('\nservice install\n')).toBe(true);
+      });
+
+      it('a key that cannot be written stops before the seal and the service, and exits 4', async () => {
+        publish({ exe: bootExe({ failOn: 'service install --autostart boot --config-only' }) });
+        const file = await writePasswordFile();
+        const result = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: file,
+        });
+        expect(result.code).toBe(4);
+        expect(result.stderr).toContain('could not write service.autostart: boot');
+        expect(await calls()).toBe('service install --autostart boot --config-only\n');
+        expect(await exists(installed())).toBe(true);
+      });
+
+      it('a service that fails to register exits 4, after the seal', async () => {
+        publish({ exe: bootExe({ failOn: 'service install' }) });
+        const file = await writePasswordFile();
+        const result = await install({
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_VAULT_PASSWORD_FILE: file,
+        });
+        expect(result.code).toBe(4);
+        expect(result.stderr).toContain('the service was not registered');
+        expect(await exists(stdinLog())).toBe(true);
+      });
+
+      it('logon writes the key and auto leaves the configuration alone', async () => {
+        publish();
+        expect((await install({ OT_INSTALL_SERVICE: 'logon' })).code).toBe(0);
+        expect(await calls()).toBe('service install --autostart logon\n');
+        expect((await install({}, ['--service=auto'])).code).toBe(0);
+        expect(await calls()).toBe(
+          'service install --autostart logon\nservice stop\nservice install\n',
+        );
+      });
+
+      it('speaks Portuguese', async () => {
+        publish({ exe: bootExe() });
+        const result = await install({
+          LANG: 'pt_BR.UTF-8',
+          OT_INSTALL_SERVICE: 'boot',
+          OT_INSTALL_ASK: 'off',
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain('Serviço sem login (boot)');
+        expect(result.stderr).toContain('AVISO: sem a senha do cofre');
+        expect(result.stdout).toContain('senha do cofre não selada');
+      });
+    });
+
     describe('the choices of the install (N322)', () => {
       /** No choice given by a variable: the script asks them, or takes the defaults. */
       const UNSET = { OT_INSTALL_SERVICE: undefined, OT_INSTALL_PREFETCH: undefined } as const;
@@ -371,7 +559,7 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
       publish({ exe: failing });
       const result = await install({ OT_INSTALL_SERVICE: 'auto' });
       expect(result.code).toBe(4);
-      expect(result.stderr).toContain('the logon service was not registered');
+      expect(result.stderr).toContain('the service was not registered');
       expect(await exists(installed())).toBe(true);
     });
 
@@ -907,9 +1095,22 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
       expect(result.stderr).toContain('use stable or beta');
     });
 
-    it('a service mode that is not auto or off', async () => {
+    it('a service mode that is not auto, logon, boot or off', async () => {
       const result = await install({ OT_INSTALL_SERVICE: 'maybe' });
       expect(result.code).toBe(2);
+      expect(result.stderr).toContain('use auto, logon, boot or off');
+      const flag = await install({}, ['--service', 'weekly']);
+      expect(flag.code).toBe(2);
+      expect(flag.stderr).toContain('use auto, logon, boot or off');
+    });
+
+    it('--service without a value, and --service with --uninstall (P5)', async () => {
+      const bare = await install({}, ['--service']);
+      expect(bare.code).toBe(2);
+      expect(bare.stderr).toContain('--service needs a value');
+      const uninstall = await install({}, ['--uninstall', '--service', 'boot']);
+      expect(uninstall.code).toBe(2);
+      expect(uninstall.stderr).toContain('--service');
     });
 
     it('a vault, a prefetch or an ask mode it does not know (N322)', async () => {

@@ -9,9 +9,15 @@ import type { FindExecutable } from '../clients.js';
 import type { ApiFetch } from '../commands-api.js';
 import { EXIT_FAILED, EXIT_OK, type CommandContext } from '../commands.js';
 import { serviceCredentialUnitOf } from '../compose.js';
-import { DaemonConfigSchema, loadConfig, type DaemonConfig } from '../config.js';
+import { editConfigFile } from '../config-edit.js';
+import {
+  DaemonConfigSchema,
+  loadConfig,
+  SERVICE_AUTOSTART_MODES,
+  type DaemonConfig,
+} from '../config.js';
 import { InstanceLock, readLockInfo } from '../instance-lock.js';
-import { dataPaths, type DataPaths } from '../paths.js';
+import { dataPaths, ensureDataDir, type DataPaths } from '../paths.js';
 import type { ServiceElevator } from '../service/elevator-port.js';
 import { ServiceElevationError } from '../service/elevation-error.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
@@ -29,6 +35,11 @@ import type { Env } from '../paths.js';
 
 export const SERVICE_ACTIONS = ['install', 'uninstall', 'status', 'start', 'stop'] as const;
 export type ServiceAction = (typeof SERVICE_ACTIONS)[number];
+export type ServiceAutostart = DaemonConfig['service']['autostart'];
+
+export function isServiceAutostart(name: string): name is ServiceAutostart {
+  return (SERVICE_AUTOSTART_MODES as readonly string[]).includes(name);
+}
 
 /**
  * Where the service lives (Phase 10b, P2): `system` only in `boot` mode, on Linux with
@@ -85,6 +96,14 @@ export interface ServiceOptions {
   /** `install`: do not start the daemon now. */
   readonly noStart: boolean;
   readonly json: boolean;
+  /**
+   * `install`: writes `service.autostart` to the `config.yaml` of the user before installing, and
+   * keeps the rest of the file (`editConfigFile`, like `ot vault use`). [proposta] Phase 10b, P5:
+   * the installers (install.sh, the MSI) choose the mode without editing the YAML themselves.
+   */
+  readonly autostart?: ServiceAutostart | undefined;
+  /** `install`, with `autostart`: writes the configuration and installs nothing (no elevation). */
+  readonly configOnly?: boolean | undefined;
 }
 
 /** How long `stop` waits for the daemon to go away (a clean stop closes the store and the sessions). */
@@ -174,6 +193,14 @@ export async function runServiceCommand(
   try {
     switch (action) {
       case 'install': {
+        if (options.autostart !== undefined) {
+          const written = await writeAutostart(context, options.autostart);
+          if (written !== EXIT_OK) return written;
+          if (options.configOnly === true) {
+            context.out(t('service.configOnlyDone'));
+            return EXIT_OK;
+          }
+        }
         if (deps.self === undefined) {
           context.err(t('service.noEntry'));
           return EXIT_FAILED;
@@ -343,6 +370,29 @@ export async function runServiceCommand(
     }
     return EXIT_FAILED;
   }
+}
+
+/** Writes `service.autostart` of the config of this data folder; the rest of the file stays. */
+async function writeAutostart(context: CommandContext, mode: ServiceAutostart): Promise<number> {
+  const { t } = context;
+  const path = dataPaths(context.dataDir).config;
+  try {
+    // A first install writes the choice before the daemon ever ran: the folder may not exist yet.
+    await ensureDataDir(context.dataDir);
+    await editConfigFile(path, (editor) => {
+      editor.set(['service', 'autostart'], mode);
+    });
+  } catch (error) {
+    context.err(
+      t('service.autostartWriteFailed', {
+        path,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return EXIT_FAILED;
+  }
+  context.out(t('service.autostartWritten', { mode, path }));
+  return EXIT_OK;
 }
 
 const AUTOSTART_MESSAGES = {
