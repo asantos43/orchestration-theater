@@ -32,6 +32,7 @@ import { HEALTH_ROUTES } from './health.js';
 import { UPDATE_ROUTES } from './updates.js';
 import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
+import { WEB_ROUTES } from './web.js';
 
 /**
  * Every route of the daemon API, keyed by `id`. A resource keeps its routes in its own file of
@@ -72,6 +73,7 @@ export const API_ROUTES = {
   ...BUNDLE_ROUTES,
   ...WORKFLOW_ROUTES,
   ...HEALTH_ROUTES,
+  ...WEB_ROUTES,
 } as const;
 
 export type ApiRouteId = keyof typeof API_ROUTES;
