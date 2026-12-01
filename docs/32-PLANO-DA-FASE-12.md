@@ -143,6 +143,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `tui.fidelity.reportRows` | linhas de diferença de texto por tela no relatório; padrão `12` | P22a | [proposta] |
 | `tui.about.splash` | `off`, `first_run`, `always` | P22b | N404 [proposta] |
 | `tui.about.art` | `full`, `compact`, `auto` | P22b | N404 [proposta] |
+| `tui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22b | N404; os modos são [proposta] |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
@@ -470,7 +471,7 @@ O automático já cobriu: a estrutura dos quadros, a paleta, o fundo, a cor e o 
 
 **O que faz:** desenha no `tui.html` as telas novas da Fase 12 que a TUI vai ter, com a revisão do dono antes de qualquer código na TUI. Só quando ele aprovar, cada tela ganha uma fixture em `packages/tui/fidelity/fixtures.ts` e passa a ser comparada.
 - As variantes dos padrões das TUIs de referência (N403, seção AI Agents do awesome-tuis, indicada pelo dono em 2026-12-01), como **[proposta]**: layout (três colunas com abas Terminal, Mudanças e Arquivos; paleta com seções e rodapé sensível ao contexto; borda do foco e tema ao vivo), estado (símbolos com duração e contador, fila de atenção, Atores do turno e direcionar), permissão e diff (cartão com diff e uma vez, sessão ou negar; diff recolhível no chat; unificado e lado a lado) e cotas (linha do compositor, tabela de contas com % e reset por janela, previsão e explicação da rota). Só ideias de interface: crush (FSL), SpurCode (GPL) e Toad (AGPL) não têm código nem texto reaproveitados.
-- A janela "Sobre" com ASCII art (N404): o letreiro OTHEATER com as máscaras de teatro, a versão compacta para terminal estreito, e o conteúdo (versão, build, daemon, licença, créditos e links), aberta pela paleta Ctrl+P, por um link no rodapé da Ajuda e por um splash na partida (`tui.about.splash` e `tui.about.art`). A implementação na TUI vem depois da revisão do dono; o P22b não mexe no `overlays.tsx`.
+- A janela "Sobre" com ASCII art (N404): a cortina de palco com o letreiro OTHEATER em meios-blocos e gradiente (escolha do dono em 2026-12-01, no lugar da primeira arte em ASCII), a versão compacta para terminal estreito, e o conteúdo (versão, build, daemon, licença, créditos e links), aberta pela paleta Ctrl+P, por um link no rodapé da Ajuda e por um splash na partida (`tui.about.splash`, `tui.about.art` e `tui.about.color`). A implementação na TUI vem depois da revisão do dono; o P22b não mexe no `overlays.tsx`.
 - As quatro telas atuais continuam a referência do job `tui-fidelity` até o dono aprovar as variantes.
 
 ## Fora desta fase
