@@ -76,7 +76,7 @@ Lido no código em 2026-12-01 [V]:
 | P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
-| P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
+| P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
 | P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
@@ -143,7 +143,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `tui.fidelity.reportRows` | linhas de diferença de texto por tela no relatório; padrão `12` | P22a | [proposta] |
 | `tui.about.splash` | `off`, `first_run`, `always` | P22b | N404 [proposta] |
 | `tui.about.art` | `full`, `compact`, `auto` | P22b | N404 [proposta] |
-| `tui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22b | N404; os modos são [proposta] |
+| `tui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22b | N404; modos aceitos pelo dono em 2026-12-01 |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
@@ -287,6 +287,18 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - A guarda aceita o cookie além do Bearer, só na mesma origem, e confere o `Origin` nas rotas que mudam estado.
 - Testes: código vencido, código usado duas vezes, Origin de fora e cookie sem o daemon.
 
+**Feito no P4** (2026-12-01, branch `fase12/p4-servir-autenticar`; os testes rodam na CI, não rodaram localmente [N]):
+- **Arquivos.** `packages/daemon/src/api/web/` (`index.ts` com o `WebGateway`, `sessions.ts`, `static.ts`, `headers.ts`, `dist.ts`, `start.ts`, `open-browser.ts`), `commands-web.ts` (o `ot web`), o guarda em `api/server.ts`, o bloco `web` em `config.ts` e `locales/*/cli.json`. No protocolo: `api/web.ts` (as rotas `POST /v1/web/codes`, `POST /v1/web/session` e `DELETE /v1/web/session`; o catálogo `docs/reference/api-routes.json` foi regerado), `web-events.ts` e o `kind` `web_dist_missing` do `daemon.notice`.
+- **Chaves.** `web.serve` (`daemon` | `off`), `web.open` (`auto` | `print` | `off`), `web.dist_dir`, `web.session.ttl` (`12h`), `web.session.code_ttl` (`60s`) e `web.session.max` (8). `web` entra em `bundles.presets.deny`.
+- **Servir.** Os arquivos saem da mesma porta, só `GET` e `HEAD` fora de `/v1` e `/metrics`, com CSP de mesma origem (sem `unsafe-inline` em script), `nosniff` e `Referrer-Policy: no-referrer`. Caminho sem extensão cai no `index.html`; `..`, `%2e%2e`, nomes ocultos e links simbólicos para fora do build dão 404. Sem build, `/` responde uma página "a web não foi construída" (503) e o daemon emite `daemon.notice` `web_dist_missing`. Os arquivos só passam pela checagem do `Host`.
+- **Autenticar.** O código vale uma vez e vence em `web.session.code_ttl`; a troca (`POST /v1/web/session`, sem Bearer) devolve o cookie `ot_session` (`HttpOnly; SameSite=Strict; Path=/`). A guarda aceita o cookie quando não há cabeçalho `Authorization` (um Bearer errado nunca cai no cookie); com o cookie, o `Origin` tem de ser o do próprio daemon, e é obrigatório nas rotas que mudam estado. O WebSocket continua com o bilhete de `POST /v1/chat-tickets`, que o cookie também pode pedir. A troca do token (`ot api rotate-token`) encerra as sessões web. Código e cookie ficam só como SHA-256 na memória e nunca vão a evento ou log.
+- **Eventos.** `web.session.opened`, `web.session.closed` (`logout`, `expired`, `rotated`, `replaced`) e `web.session.rejected` (`code_expired`, `code_reused`, `code_unknown`, `bad_origin`, com limite de taxa e `suppressed`, como o `api.client_rejected`). Os nomes são os da seção "Eventos" deste plano (ajuste de 2026-12-01; a primeira versão do P4 usava `created` e `ended`).
+- **Conexões presas à sessão** (ajuste de segurança de 2026-12-01). Cada sessão web tem um `AbortSignal` que aborta, com o motivo (`logout`, `expired`, `rotated`, `replaced`), em todo caminho que a encerra. A guarda entrega esse sinal ao handler (`sessionSignal`, só em requisição com cookie). O fluxo SSE de `GET /v1/events` fecha quando o sinal aborta. O bilhete de `POST /v1/chat-tickets` pedido com o cookie guarda o sinal: só vale enquanto a sessão existe (senão 401) e o WebSocket aberto com ele fecha com o código 1008 e o motivo `session_ended` no `api.chat_closed`. Conexão aberta com o Bearer não depende de sessão nenhuma. A expiração é pontual: um temporizador (sem `ref`, um só, armado para a sessão que vence primeiro; sem sessão, sem temporizador) acorda a varredura, e `web.session.closed` com `expired` sai na hora, sem esperar alguém olhar.
+- **`ot web`.** Pede o código com o Bearer e abre `http://127.0.0.1:<porta>/?code=...` (`xdg-open`, `open` ou o `rundll32` do Windows); com `print` só imprime o endereço, com `off` recusa, e com `auto` imprime o endereço só se o navegador não abriu.
+- **[proposta]** `web.session.max`; `web.open: off`; o `auto` imprimir o endereço só na falha; `style-src 'unsafe-inline'`; o cookie sem `Secure` (HTTP em loopback); a página 503; o `DELETE` só com Bearer encerrar todas as sessões; `web` em `bundles.presets.deny`; os motivos `code_unknown` e `replaced`; os limites de 64 códigos pendentes e 10 min de memória do código usado; a ordem de busca do build (`web.dist_dir`, depois `packages/web/dist` a partir do módulo, depois `web/` e `web/dist/` ao lado do executável); o nome `ot_session`; os cabeçalhos extras COOP, CORP e `X-Frame-Options`; os campos dos eventos; o motivo `session_ended` (código 1008) no fechamento do chat; o campo `sessionSignal` do handler; o temporizador de expiração sem `ref`.
+- **Divergências a decidir.** A arquitetura e a N388 dizem `web.serve: daemon | off` (seguido), o enunciado do passo dizia `on | off`.
+- **Limites.** Nenhum navegador real foi aberto, e o build de `packages/web` ainda não existe (o P2), então os testes servem uma pasta temporária com um `index.html`.
+
 ### P5. A lógica da TUI no client
 
 **Arquivos:** `packages/client/src/models/` (novo) e os imports da TUI.
@@ -348,12 +360,35 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - Cria o `packages/file-viewers`, copiado do Folder Browser, com a nota de origem e a MPL-2.0 por arquivo.
   - A interface `FileSource` (ler, listar, gravar e saber o tipo) fica no lugar do `window.fb`.
   - O estilo usa os tokens do mockup.
-  - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia passam pela conferência de licença antes (R6) **[proposta]**.
+  - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia ficam fora da Fase 12 e voltam depois, com a conferência de licença (R6; N407, dono, 2026-12-01).
   - Os arquivos de fora do worktree abrem num quadro isolado, sem rede, com a CSP do P4.
 - **P12b:**
   - `GET /v1/scenarios/:id/files` e `GET` e `PUT` do conteúdo, presos ao worktree.
   - `app.files.edit: idle_only` recusa a gravação com um Ator ativo.
   - A ferramenta `show_file` dos agentes abre o arquivo no painel; na TUI, mostra um aviso e abre com `xdg-open`.
+
+**Feito no P12b** (2026-12-01, branch `fase12/p12b-arquivos-worktree`):
+- **Rotas [V: `tsc -b` limpo; o vitest não rodou aqui, só a CI].** Entraram no protocolo (`packages/protocol/src/api/files.ts`) e no catálogo `docs/reference/api-routes.json` (gerado a partir do build, sem o vitest):
+  - `GET /v1/scenarios/:scenarioId/files?path=&after=&limit=`: lista uma pasta, com as pastas primeiro, cursor por nome e `kind`, `size`, `mime`, `binary` e `modifiedAt` por item;
+  - `GET /v1/scenarios/:scenarioId/files/content?path=`: o conteúdo, com `kind` (`text`, `image` ou `binary`), `encoding` (`utf8` ou `base64`), `truncated`, `version`, `editable` e `readOnlyReason`;
+  - `PUT /v1/scenarios/:scenarioId/files/content`: grava um arquivo de texto (comando, com a idempotência dos outros).
+- **Qual worktree [proposta].** `playId` e `demandId` (opcionais, na query e no corpo) escolhem a demanda; sem eles vale a tentativa mais recente que ainda trabalha, ou a mais recente de todas. O worktree vem do registro de tentativas, então nenhuma rota recebe nem devolve caminho absoluto. Sem tentativa: 404 `not_found` com `details.reason: "no_worktree"`.
+- **Confinamento [V na leitura do código e nos testes escritos, sem rodar].** Caminho relativo ao worktree. `..`, `%2e%2e`, caminho absoluto e symlink que sai do worktree dão 403 `forbidden` com `details.reason: "outside_worktree"`; arquivo ausente, pasta no lugar de arquivo e nome escondido dão 404.
+- **Chaves de configuração (todas em `config.ts`, com validação e teste).**
+  - `app.files.edit`: `idle_only` (padrão do plano), `always`, `off`. `idle_only` recusa a gravação com uma tentativa ativa na mesma peça e demanda (409 `conflict`, `details.reason: "actor_active"`); `off` recusa tudo (403).
+  - `app.files.max_size` [proposta: `8MB`]: texto acima do limite vem cortado (`truncated`) e só leitura; binário acima dele dá 413 `payload_too_large`; a gravação acima dele também dá 413.
+  - `app.files.hidden` [proposta: `[".git"]`]: nomes que nunca são listados, lidos nem gravados, em qualquer nível.
+  - `actors.show_file`: `auto` (padrão do plano), `ask`, `off`.
+- **Tipos [proposta].** O MIME sai de um mapa curto por extensão; o que o nome não diz é decidido por um byte NUL nos primeiros 8 KiB (`binary`). SVG é texto com o tipo `image/svg+xml`. Os bytes mandam sobre o nome: um `.txt` que não é UTF-8 vira binário.
+- **Gravação [proposta].** A `version` é o hash dos bytes lidos; com `expectedVersion`, um arquivo mudado no disco dá 409 `changed_on_disk`, e `overwrite: true` grava mesmo assim. Só grava texto UTF-8 que cabe no limite; binário ou cortado dá 409 `not_text`.
+- **Eventos (em `packages/protocol/src/files-events.ts`; nenhum traz o conteúdo do arquivo, nem os logs).** `files.opened`, `files.saved`, `files.shown` (com `outcome`: `shown`, `denied` ou `disabled`) e `files.edit_refused` (com `reason`: `actor_active`, `off`, `not_text`, `too_large`, `changed_on_disk`, `outside_worktree`, `hidden` ou `not_a_file`). Toda recusa de gravação gera o evento.
+- **`show_file` [proposta nas formas].** Ferramenta do Ator (`path`, `line` opcional). `auto` emite `files.shown` na hora; `ask` pergunta ao Produtor (cartão Allow/Deny das ferramentas do navegador), e um "não" é resposta (`shown: false`), não erro; `off` esconde a ferramenta, e uma chamada que ainda chegue é recusada com `outcome: "disabled"`. O caminho passa pelo mesmo confinamento; um que sai do worktree, escondido ou ausente volta como erro da ferramenta (`path_escapes`, `hidden`, `not_found`).
+- **TUI [proposta].** `packages/tui/src/open-file.ts` e `layout/use-shown-files.ts`: no `files.shown` com `outcome: shown`, a linha de aviso diz qual arquivo o Ator mostrou, e o terminal abre uma **cópia** (pasta temporária privada) com `xdg-open` (macOS `open`; Windows `rundll32`, o mesmo comando do link de login), por uma porta que o teste substitui. Por SSH não abre (só o aviso), e texto cortado não abre. Os textos estão em `locales/*/tui.json` (`layout.showFile.*`).
+- **Painel web:** não existe ainda (P12c); no web, a ferramenta só emite o evento.
+- **Testado [V: escrito, rodado só pela CI]:** `config.test.ts`, `files-events.test.ts`, `api/routes/files.test.ts` (servidor real em porta efêmera, worktree temporário, symlinks, limite, binário, `idle_only`, `always`, `off`, conflito de versão e eventos sem conteúdo), `files/show-file.test.ts`, `files/mime.test.ts` e `tui/src/open-file.test.ts`. Só o fake-agent; nenhuma conta real.
+- **Não testado [N]:** o vitest local (regra do passo); a abertura real por `xdg-open`, `open` e `rundll32` (a porta é falsa); o `show_file` por uma sessão MCP de verdade com um Executor real; a TUI desenhando o aviso na tela (o gancho está ligado no `shell.tsx`, sem teste de tela); Windows e macOS; symlink no Windows (o `lstat` e o `realpath` dele não foram vistos aqui).
+- **Fora do escopo:** não há chave `ui` para ligar ou desligar a abertura da cópia no terminal (hoje ela acontece sempre que não há SSH); [proposta] uma chave `ui.showFile.open` com `open` e `notice` fica para o dono decidir, pois mexe no bloco `ui` do daemon e do client.
+- **Arquivos compartilhados com o P4, só no mínimo:** `packages/daemon/src/config.ts` (blocos `app.files` e `actors`, longe do bloco `web`), `packages/protocol/src/index.ts`, `api/index.ts`, `api/registry.ts` (uma linha cada) e `packages/daemon/src/api/routes/{deps,index}.ts`. O `server.ts`, `api/web/` e os arquivos `web*` do protocolo não foram tocados.
 - **P12c:** o painel Arquivos, com a árvore, os visualizadores e o editor.
 - **P13, Terminal:**
   - A porta `TerminalSession` no daemon: abrir, escrever, redimensionar e fechar, por WebSocket com ticket de uso único, como o `ChatSocket`.
@@ -483,7 +518,7 @@ O automático já cobriu: a estrutura dos quadros, a paleta, o fundo, a cor e o 
 
 - O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px **[proposta]**.
 - A fidelidade é conferida também com a interface em `en`, numa largura só **[proposta]**.
-- As licenças dos visualizadores de Office e de mídia vão ao dono antes do P12a (R6) **[proposta]**.
+- Os visualizadores de Office e de mídia ficam fora da Fase 12 (N407, dono, 2026-12-01): as licenças duplas voltam ao dono numa fase seguinte (R6).
 - Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 **[proposta]**.
 
 ## Riscos

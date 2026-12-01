@@ -106,6 +106,7 @@ export const ChatAskClosedPayloadSchema = z.strictObject({
 export const CHAT_CLOSE_REASONS = [
   'daemon_stop',
   'token_rotated',
+  'session_ended',
   'no_pong',
   'client_closed',
   'protocol_error',

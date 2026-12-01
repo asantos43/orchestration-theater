@@ -72,6 +72,7 @@ import {
 import { ShortcutBar, type Hint } from './shortcut-bar.js';
 import { TAB_CONTENT, type TabContentMap } from './tab-content.js';
 import { bannerOf, useSecurityStatus } from './use-security-status.js';
+import { useShownFiles } from './use-shown-files.js';
 import { useUpdateHint } from './use-update-status.js';
 import { useWatched } from './use-watched.js';
 import { TabHostProvider, type TabHost } from './tab-host.js';
@@ -195,6 +196,17 @@ function ShellBody(props: ShellProps): ReactNode {
   const update = useUpdateHint(props.client, stores, live);
   // N334 [proposta]: the fixed row about the protection (no layer 3), when `ui.security.banner` is `on`.
   const securityStatus = useSecurityStatus(props.client, stores, live);
+  // P12b [proposta]: an Actor offers a file (`show_file`): the notice says so and a copy is opened.
+  useShownFiles(props.client, stores, (file, outcome) => {
+    const path = file.path;
+    if (outcome === undefined) {
+      setNotice(t('layout.showFile.shown', { demand: file.demandId ?? '-', path }));
+    } else {
+      setNotice(
+        t(outcome.ok ? 'layout.showFile.opened' : `layout.showFile.${outcome.reason}`, { path }),
+      );
+    }
+  });
   const securityBanner = bannerOf(securityStatus, settings.security.banner);
   const bannerRoom = securityBanner !== undefined && rows >= 6;
   const plays = useStoreValue(stores.plays, (s) => s.byId);

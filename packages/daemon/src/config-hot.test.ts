@@ -18,6 +18,17 @@ describe('hot reload of the configuration (N188)', () => {
     });
   });
 
+  it('takes in security.unenforced alone, not the rest of security (N405)', () => {
+    expect(isHotPath('security.unenforced')).toBe(true);
+    expect(isHotPath('security.catalog_probe')).toBe(false);
+    expect(isHotPath('security.min_layers.write_scope')).toBe(false);
+    const live = parseConfig('security:\n  unenforced: refuse\n  catalog_probe: allow\n');
+    const next = parseConfig('security:\n  unenforced: warn\n  catalog_probe: refuse\n');
+    applyHotSections(live, next, ['security.unenforced']);
+    expect(live.security.unenforced).toBe('warn');
+    expect(live.security.catalog_probe).toBe('allow');
+  });
+
   it('takes in the executors and the budget and local blocks of a profile (P23), not the rest of profiles', () => {
     expect(isHotPath('executors.sonnet-high@claude-code/main')).toBe(true);
     expect(isHotPath('executors.on_register')).toBe(true);

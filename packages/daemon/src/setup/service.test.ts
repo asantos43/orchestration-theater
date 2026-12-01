@@ -867,7 +867,7 @@ describe('the security step: the question of security.unenforced (N334, [propost
     expect(asked.prompt).toEqual({ step: 'security', layer3: false, unenforced: 'refuse' });
   });
 
-  it('on a yes the review lists the key and the confirmation writes warn, saying a restart is needed', async () => {
+  it('on a yes the review lists the key and the confirmation writes warn, with nothing left for a restart (N405)', async () => {
     const rig = await rigOf();
     const service = rig.service(noLayer3);
     const asked = await toSecurity(rig, service);
@@ -881,7 +881,8 @@ describe('the security step: the question of security.unenforced (N334, [propost
     const done = await service.confirm(review.id);
     expect((await rig.config()).security.unenforced).toBe('warn');
     expect(done.result?.written).toContain('security.unenforced');
-    expect(done.result?.restart).toEqual(['security.unenforced']);
+    // N405: `security.unenforced` is a hot key, so the assistant asks for no restart.
+    expect(done.result?.restart).toBeUndefined();
     expect(await eventTypes(rig)).toContain('setup.confirmed');
   });
 

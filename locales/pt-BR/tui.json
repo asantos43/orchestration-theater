@@ -750,6 +750,14 @@
       "syncing": "sincronizando",
       "lost": "conexão perdida"
     },
+    "showFile": {
+      "shown": "O Ator de {{demand}} mostra o arquivo {{path}}.",
+      "opened": "Uma cópia de {{path}} foi aberta no programa do sistema.",
+      "remote": "Sessão remota: {{path}} não foi aberto aqui (veja no painel Arquivos).",
+      "unreadable": "Não foi possível ler {{path}} do worktree.",
+      "too_large": "{{path}} passa de app.files.max_size e não foi aberto.",
+      "failed": "O sistema não conseguiu abrir {{path}}."
+    },
     "mouse": {
       "copied": "{{chars}} caracteres copiados.",
       "copyFailed": {
