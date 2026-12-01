@@ -221,6 +221,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - o `settings.ts` foi inteiro, e o `ChatQueueMode` do `chat/session.ts` vem dele;
   - quatro testes ficaram na TUI porque usam os `test-support` dela: `chat/session`, `setup/first-run`, `setup/model` e `tabs/trajectories/model`.
 - **Ficou na TUI, com o motivo:** `input/state.ts`, `paste.ts` (`node:path`, `node:url`), `history.ts` (`node:fs`), `clipboard-image.ts`, `external-editor.ts`, `ports.ts`, `keys.ts` e `keys/*` (Ink e bytes do terminal), `layout/palette.ts` e `theme.ts` (cores do Ink), `chat/{card,lines,director-picker}.ts` e `setup/lines.ts` (desenho com o tema), e `tabs/workflows/model.ts` (depende de `@otheater/workflows`, vetado no client pela regra `client-only-protocol-and-zod`). O modelo da paleta de comandos já estava em `client/ui`.
+- **Guarda no client [proposta]:** `models/no-bundle-plugin-code.test.ts` lê os modelos e os wrappers de Bundles e Plugins que se mudaram e falha com `child_process`, `eval`, `new Function`, `import(`, `require(`, `process.env` ou `node:`; ele cobre o que os guardas da TUI (`no-bundle-code`, `no-plugin-code`) deixaram de ler.
 - **Não testado [N]:** o vitest não rodou aqui (só a CI); o `pnpm run deps` local acusa só `not-to-unresolvable` para `@otheater/sdk`, que não está compilado no worktree.
 
 ### P6. Medição do Tailscale
