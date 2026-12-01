@@ -13,7 +13,7 @@ Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com
 
 ## Decisões do plano (2026-12-01)
 
-Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N385 a N391) e na §12 da arquitetura (item 41). No mesmo dia vieram a revisão do P1 (N392), o editor em grafo (N393), as abas Bundles e Sessão direta (N394), as lacunas da auditoria (N395), o `api.remote: proxy` com a revisão de segurança (N396), a sandbox do SO fora da fase (N397) e os alinhamentos com a arquitetura (N398).
+Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N385 a N391) e na §12 da arquitetura (item 41). No mesmo dia vieram a revisão do P1 (N392), o editor em grafo (N393) e a revisão da tela dele (N399), as abas Bundles e Sessão direta (N394), as lacunas da auditoria (N395), o `api.remote: proxy` com a revisão de segurança (N396), a sandbox do SO fora da fase (N397) e os alinhamentos com a arquitetura (N398).
 
 | D | N | Decisão |
 |---|---|---|
@@ -72,7 +72,7 @@ Lido no código em 2026-12-01 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
-| P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`) |
+| P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
 | P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
@@ -102,7 +102,7 @@ Lido no código em 2026-12-01 [V]:
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393) e o P1c (N395).
 - **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c.
-- **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, só depois do ok do dono no P1b.
+- **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, que já tem o ok do dono no P1b (N399).
 - **4:** P16 e P17.
 - **5:** P18 e P19.
 - **6:** P20 e P21. O P20 não depende da web e pode correr junto com qualquer onda; fica na 6 para não disputar a vez com a base.
@@ -232,6 +232,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Verificação headless (Chromium, playwright-core; o script e as capturas ficam fora do git): sem erro de console; a aba abre em claro e escuro a 1280 e a 700 px, sem rolagem horizontal da página nem do painel; arrastar um tipo cria o nó e o YAML muda; ligar por arrasto cria a aresta no YAML; editar `when` e renomear o nó reescrevem o YAML; editar o YAML redesenha o grafo e o YAML quebrado trava o grafo com o aviso; `graph` e `yaml` travam o lado certo; o validador marca o nó de uma escrita pública sem aprovação; a simulação pinta rodando, ok e falha; o aviso de perda aparece, lista o comentário e o "Desfazer" restaura o YAML [V].
 - [proposta] do P1b, para o dono aceitar ou trocar na revisão: o YAML como fonte, com a reescrita só de `nodes` e `edges` (em vez de gerar o arquivo inteiro a partir do grafo); o grafo mostra só as etapas do formato real, com `done` e `cancelled` como nós terminais implícitos; a posição dos nós sempre automática, sem arrastar nó para reposicionar; o marcador amarelo nas arestas com `when`; a simulação percorre só o caminho principal (a primeira aresta de cada nó), sem ramificar; as duas escolhas da simulação ("tudo certo" e "falha no meio"); o aviso de perda, em vez de bloquear, deixa gravar e oferece desfazer; o validador do mockup é um subconjunto, o de verdade é o do motor (docs/24 seção 5); só `a -> b when cond` em `edges` e `nodes` como mapa, o resto dá erro de leitura claro.
 - Não testado [N]: toque de verdade em celular (só a emulação de 700 px e os pointer events do mouse), Safari e Firefox, leitor de tela, a tecla Delete no grafo, o arrastar por teclado, workflows grandes (dezenas de nós) e a conferência visual do dono.
+- **Revisão do dono (N399, 2026-12-01):** a tela está aprovada e as [proposta] acima valem para o P15b. Antes da revisão, o grafo passou a ficar acima do YAML quando o painel tem menos de 1100 px (era 780 px), porque ao lado do YAML ele ficava com 414 px para um desenho de 952 px.
 
 ### P2. Esqueleto de `packages/web`
 
