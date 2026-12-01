@@ -147,6 +147,7 @@ jobs:
       cross: ${{ steps.decide.outputs.cross }}
       full: ${{ steps.decide.outputs.full }}
       atif: ${{ steps.decide.outputs.atif }}
+      web: ${{ steps.decide.outputs.web }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -212,10 +213,17 @@ jobs:
           else
             atif=false
           fi
-          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif"
+          # The fidelity of the web against the mockup (Phase 12, P3): the app, its catalogs or the mockup.
+          if printf '%s\n' "$changed" | grep -qE '^(packages/web/|locales/|docs/framework-ideas/mockup/app\.html$)'; then
+            web=true
+          else
+            web=false
+          fi
+          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif web=$web"
           echo "cross=$cross" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "atif=$atif" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
 
   # The light path of a docs-only PR (OT_DOCS_CI=light): the checks of `pnpm verify` that read the
   # tree as text (licenses, notices, headers, credentials and catalogs), without building the
@@ -272,6 +280,44 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: bash tools/atif-validate/run.sh
+
+  # The fidelity of the web app against the mockup (Phase 12, P3, D2, N386): builds packages/web, takes
+  # the same screens of docs/framework-ideas/mockup/app.html and of the build in Chromium (light and
+  # dark, three widths) and counts the pixels that differ (packages/web/fidelity/). It runs on a pull
+  # request that touches packages/web/, locales/ or the mockup, and on a dispatch; only on Linux.
+  # [proposta] The mode is the repository variable OT_WEB_FIDELITY_MODE (fail, report or off), `report`
+  # when it is not set: the shell of P2 is far from the mockup of P1 in the chat and the side bar
+  # (steps P7 and P9), so `fail` would stop every PR until then. The limits are
+  # OT_WEB_FIDELITY_THRESHOLD and OT_WEB_FIDELITY_WIDTHS (fidelity.config.ts). The captures and the
+  # diff images are uploaded as an artifact, also when the run fails.
+  web-fidelity:
+    needs: [changes]
+    # `!cancelled()`: on a dispatch the job `changes` is skipped, and a skipped need would skip this one.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.web == 'true') }}
+    runs-on: ubuntu-latest
+    env:
+      OT_WEB_FIDELITY_MODE: ${{ vars.OT_WEB_FIDELITY_MODE || 'report' }}
+      OT_WEB_FIDELITY_THRESHOLD: ${{ vars.OT_WEB_FIDELITY_THRESHOLD }}
+      OT_WEB_FIDELITY_WIDTHS: ${{ vars.OT_WEB_FIDELITY_WIDTHS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @otheater/web build
+      # The Chromium revision is the one of the playwright-core pinned in packages/web (the browser is
+      # downloaded in this job only).
+      - run: pnpm --filter @otheater/web exec playwright-core install --with-deps chromium
+      - run: pnpm --filter @otheater/web fidelity
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-fidelity
+          path: packages/web/fidelity-out/
+          if-no-files-found: ignore
 
   cross:
     needs: [changes]
