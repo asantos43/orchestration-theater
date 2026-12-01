@@ -7,6 +7,7 @@ import {
   type SystemdCredsOptions,
 } from './linux.js';
 import type { CredentialRunner } from './runner.js';
+import { DpapiSource, dpapiCredentialBlobPath, type DpapiBlobAcl } from './windows.js';
 
 export {
   SYSTEMD_CREDENTIAL_BLOB_FILE,
@@ -16,6 +17,14 @@ export {
   type SystemdCredsKey,
   type SystemdCredsOptions,
 } from './linux.js';
+export {
+  DPAPI_CREDENTIAL_BLOB_FILE,
+  DPAPI_ENTROPY,
+  DpapiSource,
+  dpapiCredentialBlobPath,
+  type DpapiBlobAcl,
+  type DpapiOptions,
+} from './windows.js';
 export { spawnRunner, type CredentialRunner, type RunOptions, type RunResult } from './runner.js';
 
 /** What a platform adapter needs to place and reach the sealed password. */
@@ -28,6 +37,8 @@ export interface ServiceCredentialSettings {
   readonly linuxKey?: SystemdCredsKey | undefined;
   /** Linux only: the folder the unit delivers its credentials in (default `$CREDENTIALS_DIRECTORY`). */
   readonly credentialsDirectory?: string | undefined;
+  /** Windows only: who may read the file of the blob (default `user_only`). */
+  readonly windowsBlobAcl?: DpapiBlobAcl | undefined;
 }
 
 /**
@@ -52,7 +63,13 @@ export function createServiceCredentialSource(
       };
       return new SystemdCredsSource(options);
     }
-    // P3b: case 'win32'. P3c: case 'darwin'.
+    case 'win32':
+      return new DpapiSource({
+        blobPath: dpapiCredentialBlobPath(settings.dataDir),
+        acl: settings.windowsBlobAcl,
+        run: settings.run,
+      });
+    // P3c: case 'darwin'.
     default:
       return undefined;
   }

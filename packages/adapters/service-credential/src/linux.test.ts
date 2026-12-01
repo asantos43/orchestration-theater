@@ -278,7 +278,6 @@ describe('createServiceCredentialSource', () => {
   });
 
   it('has none for the platforms whose step is not here yet', () => {
-    expect(createServiceCredentialSource('win32', { dataDir: '/x' })).toBeUndefined();
     expect(createServiceCredentialSource('darwin', { dataDir: '/x' })).toBeUndefined();
   });
 });
