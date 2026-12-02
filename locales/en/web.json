@@ -404,7 +404,14 @@
       "shell_refused": "!",
       "shellStarted": "!",
       "shellFinished": "!",
-      "shellRefused": "!"
+      "shellRefused": "!",
+      "web_element": "web_element",
+      "code_snippet": "code_snippet",
+      "terminal_snippet": "terminal_snippet"
+    },
+    "indicationNote": {
+      "attached": "snippet attached",
+      "captured": "capture attached"
     }
   },
   "overview": {

@@ -68,6 +68,7 @@ import {
   UPDATE_SOURCES,
   FILES_EDIT_MODES,
   FILES_EXTERNAL_MODES,
+  WEB_TERMINAL_INPUT_MODES,
   FILES_LIMIT_MODES,
   FILES_MARKDOWN_MODES,
   FILES_PDF_PASSWORD_MODES,
@@ -3751,6 +3752,9 @@ export const DaemonConfigSchema = z
      * `session.ttl` is the life of the cookie (default `12h`), `session.code_ttl` the life of the
      * one-use code (default `60s`) and `session.max` how many sessions are open at once (default 8;
      * the oldest ends when a new one would pass it). `web` is in `bundles.presets.deny`.
+     * `terminal.input` (N414, owner, 2026-12-02) is how the keys of the Terminal tab reach the
+     * session (`auto` | `line` | `raw`, see `WEB_TERMINAL_INPUT_MODES`); the daemon only keeps it
+     * and serves it in `GET /v1/config`, and the web reads it.
      */
     web: z
       .strictObject({
@@ -3768,6 +3772,11 @@ export const DaemonConfigSchema = z
             ttl: DurationSchema.prefault('12h'),
             code_ttl: DurationSchema.prefault('60s'),
             max: z.number().int().min(1).max(256).default(8),
+          })
+          .prefault({}),
+        terminal: z
+          .strictObject({
+            input: z.enum(WEB_TERMINAL_INPUT_MODES).default('auto'),
           })
           .prefault({}),
       })

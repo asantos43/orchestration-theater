@@ -483,6 +483,11 @@ describe('the chat in the api data mode', () => {
     await settle(() => app.container.querySelectorAll('#tray .tchip').length === 1, 'the tray');
     expect(query(app.container, '#tray .tid').textContent).toBe('I1');
     expect(app.container.querySelector('#tray')?.hasAttribute('hidden')).toBe(false);
+    // The line of the system of the mockup (`chatSys`, N414): the kind, the label and the detail.
+    const note = query(app.container, '#msgs-in .sys[data-indication="I1"]');
+    expect(note.querySelector('.tag')?.textContent).toBe('code_snippet');
+    expect(note.querySelector('.mono')?.textContent).toBe('a.ts:3');
+    expect(note.textContent).toContain(' · “src/a.ts” · snippet attached');
 
     click(query(app.container, '#tray .tid'));
     await settle(() => area(app).value.includes('[I1]'), 'the marker in the box');
@@ -507,6 +512,11 @@ describe('the chat in the api data mode', () => {
       app.registry.add({ kind: 'terminal_snippet', label: 'pnpm test', content: 'FAIL' });
     });
     await settle(() => app.container.querySelectorAll('#tray .tchip').length === 2, 'two chips');
+    // A capture of the web says so; a line with no detail has no quotes.
+    expect(texts(app, '#msgs-in .sys[data-indication] > span:not(.tag)')).toEqual([
+      'button.save · capture attached',
+      'pnpm test · snippet attached',
+    ]);
     click(query(app.container, '#tray .tchip .x'));
     expect(app.container.querySelectorAll('#tray .tchip')).toHaveLength(1);
     click(query(app.container, '#tray .btn.ghost'));

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { TERMINAL_INPUT_MAX, type TerminalInfo } from '@otheater/protocol';
+import {
+  TERMINAL_INPUT_MAX,
+  WEB_TERMINAL_INPUT_MODES,
+  type TerminalInfo,
+} from '@otheater/protocol';
 
 /**
  * The pure parts of the Terminal tab of the web (P13b of docs/32): the configuration it reads, the
@@ -12,11 +16,12 @@ export const APP_TERMINAL_MODES = ['sandbox', 'host', 'off'] as const;
 export type AppTerminalMode = (typeof APP_TERMINAL_MODES)[number];
 
 /**
- * [proposta] `web.terminal.input`: how the keys reach the session. `auto` (default) sends each key
- * when the session has a pseudo-terminal and edits a line on the page when it has none (the `pipe`
- * adapter has no echo); `line` always edits a line on the page; `raw` always sends each key.
+ * `web.terminal.input` (N414, owner, 2026-12-02; the daemon's key, `WEB_TERMINAL_INPUT_MODES`): how
+ * the keys reach the session. `auto` (default) sends each key when the session has a pseudo-terminal
+ * and edits a line on the page when it has none (the `pipe` adapter has no echo); `line` always edits
+ * a line on the page; `raw` always sends each key.
  */
-export const TERMINAL_INPUT_MODES = ['auto', 'line', 'raw'] as const;
+export const TERMINAL_INPUT_MODES = WEB_TERMINAL_INPUT_MODES;
 export type TerminalInputMode = (typeof TERMINAL_INPUT_MODES)[number];
 
 /** `terminal.snippet.keep` (daemon): which lines stay when a snippet is longer than the limit. */

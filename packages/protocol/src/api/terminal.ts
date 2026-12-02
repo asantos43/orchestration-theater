@@ -26,6 +26,15 @@ import { defineRoute, defineRoutes } from './route.js';
 /** How long a terminal ticket lives, in milliseconds (the same as the chat's). */
 export const TERMINAL_TICKET_TTL_MS = 30_000;
 
+/**
+ * `web.terminal.input` (N414, owner, 2026-12-02): how the keys of the Terminal tab of the web reach
+ * the session. `auto` (default) sends each key when the session has a pseudo-terminal and edits a
+ * line on the page when it has none (the `pipe` adapter has no echo); `line` always edits a line on
+ * the page; `raw` always sends each key. The daemon keeps it and serves it in `GET /v1/config`.
+ */
+export const WEB_TERMINAL_INPUT_MODES = ['auto', 'line', 'raw'] as const;
+export type WebTerminalInputMode = (typeof WEB_TERMINAL_INPUT_MODES)[number];
+
 /** The longest `data` of one `input` frame, in characters. [proposta] */
 export const TERMINAL_INPUT_MAX = 64 * 1024;
 
