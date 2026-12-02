@@ -73,9 +73,9 @@ Lido no código em 2026-12-01 [V]:
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
 | P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
-| P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
+| P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | feito (branch `fase12/p1c-telas-sem-desenho`); falta a revisão do dono |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
-| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
+| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | feito (branch fase12/p3-fidelidade) |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
@@ -130,7 +130,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P3 | D2 (N386) com os modos [proposta] |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
@@ -141,6 +141,13 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `actors.terminal_tools` | `off`, `read`, `ask` (padrão: ler é livre, rodar pede aprovação), `auto` | P13 | §10 (N395) |
 | `app.dictation.engine` | escolhido pela medição do P14 | P14 | §5.13 |
 | `web.workflows.editor` | `sync` (o grafo e o YAML editam o mesmo workflow, nas duas vias), `graph` (só o grafo; o YAML só para ler), `yaml` (só o YAML; o grafo só para ler) | P15b | N393 (os modos foram decididos pelo dono) |
+| `web.dictation.partial` e `web.dictation.on_stop` | `show` (mostra o texto parcial ao ditar), `hide`; e `insert` (ao parar, a transcrição entra na caixa), `send`, `discard` | P14 | [proposta] (o motor de ditado é a medição do P14) |
+| `web.queue.on_stop` | `hold` (parar a resposta deixa a fila em pausa), `flush` (a fila segue), `clear` | P7 | [proposta] |
+| `web.fork.after` | `open` (abre o cenário bifurcado), `stay` (continua neste) | P7 | [proposta] |
+| `web.side_chat.dock` e `web.side_chat.context` | `auto` (acopla ao lado quando a largura deixa), `tab`, `off`; e `active_tab` (a conversa leva o contexto da aba ativa), `none` | P9b | [proposta] |
+| `web.setup.git_init` | `ask` (pergunta ao escolher uma pasta sem git), `always`, `never` | P9b | [proposta] |
+| `scenarios.director_switch.in_turn` | `wait` (a troca do Diretor durante o turno vale no fim dele), `interrupt` | P7 | [proposta] (a troca em si é a N242) |
+| `ui.chat.directorFooter` | `on` (a linha Diretor, modelo, esforço e Executor sob a caixa), `off` | P7 | [proposta] (o rodapé é da N242) |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |
@@ -209,6 +216,24 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Também a bandeja das indicações genéricas (`I<n>`), com `web_element`, `code_snippet` e `terminal_snippet`, e o seletor do Diretor (N242).
 - O dono revisa as telas antes do P7, do P9b e do P14.
 
+**Feito no P1c** (2026-12-01, branch `fase12/p1c-telas-sem-desenho`; só o `app.html` mudou, o `mobile.html` ficou como está):
+- Mesmos tokens, classes e componentes (`seg(...)`, `card(...)`, abas, `.note`, `.badge`, os chips); nenhum token novo e nenhuma biblioteca. Os dados de exemplo entram no `MOCK.caixa`, para o P3 reaproveitar. Cada estado abre direto por `app.html#demo=<nome>`: `ditado`, `ditado-erro`, `anexos`, `fila`, `bifurcar`, `modelo`, `esforco`, `diretor`, `lateral`, `bandeja`, `assistente`, `assistente-login`, `novo-projeto` [V].
+- **Ditado** (Ctrl+D): o botão do microfone na caixa liga a faixa "Gravando" com contador e o texto parcial; "Parar e inserir" põe a transcrição na caixa e "Cancelar" descarta; há o estado de erro (sem permissão de microfone). Texto simulado, sem microfone real [V na tela; fonte do comportamento: arquitetura §5.13, "Anexar arquivo; ditado"; o motor é do P14].
+- **Anexos** (Ctrl+U): menu com os arquivos do projeto e "Enviar do computador…"; os arquivos e as imagens viram chips com tamanho e botão de remover; colar imagem (Ctrl+V) adiciona um chip de imagem [V; fonte: arquitetura §5.13].
+- **Fila de mensagens** (Ctrl+Enter, ou Enter com o Diretor respondendo): a caixa troca "Enviar" por "Enfileirar" e "Parar"; a fila aparece acima da caixa, com ver, editar, subir, descer, arrastar, apagar e limpar; parar a resposta (Esc) deixa a fila em pausa, com "Retomar a fila"; "Simular fim da resposta" envia o primeiro item [V; fonte: arquitetura §5.13, "Enfileirar enquanto o Diretor trabalha; Parar a resposta"].
+- **Bifurcar, voltar e editar** (Ctrl+Alt+O, Esc Esc): "Bifurcar daqui" sob cada mensagem do usuário abre o diálogo (nome, o que vai junto, "depois de bifurcar"); o cenário novo entra na barra lateral e o chat mostra o aviso com "Voltar ao original". Antes de o Diretor agir, "Editar" muda a mensagem no lugar e "Voltar a esta mensagem" devolve o texto à caixa; depois disso vira "Corrigir", que entra como mensagem nova, porque o log de eventos não se reescreve [V; fonte: arquitetura §5.13, "Última mensagem" e "voltar ou editar a última mensagem"].
+- **Menus de modelo e de esforço** (Ctrl+Shift+. e Ctrl+Shift+E): a linha "Diretor" sob a caixa abre cada lista; a troca vale para o cenário (override) e fica marcada com "voltar ao padrão do papel". Com o Diretor respondendo, a troca fica agendada para o fim do turno [V; fonte: arquitetura §5.13, atalhos, e N242 em docs/13].
+- **Seletor do Diretor** (Alt+M, N242): lista os Executores do papel com a validade do login e a cota usada, os que estão sem cota ficam apagados, e o modelo e o esforço que o cliente anuncia; "Usar este Diretor" aplica, "Voltar ao padrão" desfaz [V; fonte: arquitetura §5.13, "Troca do Diretor" (N242)].
+- **Chat lateral**: aba nova "Chat lateral" (grupo Trabalhar do menu "+"), ou "Acoplar ao lado" para ficar ao lado de outra aba; a conversa é à parte e leva o contexto da aba ativa, e "Levar ao chat principal" é o único caminho para o chat do cenário. Abaixo de 760 px não acopla, vira só aba [V na tela; fonte: arquitetura §5.13, "chat lateral"].
+- **Bandeja das indicações** `I<n>` (arquitetura §5.20): acima da caixa, com `web_element` (do Navegador), `code_snippet` (do diff em Mudanças) e `terminal_snippet`; cada chip abre a origem, tem o "×" e vai junto com a próxima mensagem, que o chat mostra com as referências. No Terminal, o botão "Indicar seleção" habilita ao selecionar um trecho da tela e cria a indicação [V; fonte: arquitetura §5.20].
+- **Assistente de configuração** (primeira execução; rotas `/v1/setup` e `/v1/profiles/:cliente/:nome/login*`, arquitetura §5.7): cinco passos (detectar, contas, projeto, preset, confirmar). O login oficial mostra só a URL e o código ("Abrir (simulado)", campo do código, "Confirmar código", "Cancelar") e o estado da conta; o projeto novo tem o seletor de pasta (subir, entrar, "Nova pasta aqui", "Usar a pasta atual") e a escolha de iniciar o git; a confirmação resume tudo e avisa que nada vai para o `config.yaml` antes dela. Abre pelo "+" de Cenários e pela paleta [V na tela; fonte: arquitetura §5.7 e §5.13; a TUI já usa as mesmas seis rotas, PR #227].
+- A paleta (Ctrl+K) e a lista de Atalhos ganharam os comandos e as teclas novas [V].
+- Verificação headless (Chromium do playwright-core que já estava instalado; o script e as capturas ficam fora do git): sem erro de console nos 13 estados e na tela base, em claro e escuro, a 1280 e a 700 px, sem rolagem horizontal; interações clicadas e conferidas: ditar, parar, cancelar e Ctrl+D; anexar do projeto, colar uma imagem (evento de colar simulado) e remover; enviar, enfileirar (Enter e Ctrl+Enter), editar, subir, descer e apagar item da fila, parar e retomar; bifurcar e voltar ao original, editar e corrigir a mensagem; menus de modelo e de esforço (também pelo teclado), troca do Diretor e troca agendada durante o turno; bandeja pelo Navegador, pelas Mudanças e pela seleção no Terminal; chat lateral acoplado, solto, enviando e fechando, e a 700 px; o assistente de ponta a ponta (login por código, seletor de pasta, nova pasta, git, preset, confirmar); a paleta e o Esc nos diálogos [V].
+- [proposta] do P1c, para o dono aceitar ou trocar na revisão: o ditado ligado por botão na caixa e por Ctrl+D, com a faixa "Gravando" e o texto parcial (`web.dictation.partial: show`, `web.dictation.on_stop: insert`); os anexos como chips com remover por "×"; a fila acima da caixa, com ordem editável e a fila em pausa ao parar (`web.queue.on_stop: hold`); "Simular fim da resposta" só existe no mockup; o diálogo de bifurcar com "abrir o cenário novo" como padrão (`web.fork.after: open`) e a lista "o que vai junto", em que só o chat até a mensagem e as ordens do cenário são copiados e a peça em andamento não (o resto continua como decisão do dono, marcada "a definir" na tela); o chat lateral como aba e acoplável, com o contexto da aba ativa (`web.side_chat.dock: auto`, `web.side_chat.context: active_tab`); a bandeja `I<n>` acima da caixa e o botão "Indicar seleção" no Terminal; a linha do Diretor (`ui.chat.directorFooter: on`) e a troca agendada para o fim do turno (`scenarios.director_switch.in_turn: wait`); no assistente, a proposta de iniciar o git ao escolher uma pasta sem repositório (`web.setup.git_init: ask`) e o "Abrir (simulado)" no lugar do navegador. As chaves novas estão na tabela acima.
+- Fica como está, só marcado: ao bifurcar com "abrir o cenário novo", o mockup apenas oculta as mensagens depois do ponto de corte, em vez de recortar o chat; o P7 faz o corte de verdade.
+- Não testado [N]: microfone, colar imagem e soltar arquivo de verdade (só eventos simulados), arrastar para reordenar a fila (existe no código, não foi arrastado), toque em celular (só a emulação de 700 px), Safari e Firefox, leitor de tela, e a conferência visual do dono.
+- **Falta a revisão do dono** (por múltipla escolha, como no P1 e no P1b): o P7, o P9b e o P14 só começam depois dela.
+
 ### P1b. Tela do editor de workflows em grafo no mockup (N393)
 
 **Arquivos:** `docs/framework-ideas/mockup/app.html` (a aba Workflows que o P1 criou).
@@ -265,6 +290,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Compara as capturas por tela (pixelmatch ou o `toHaveScreenshot` do Playwright) e, acima de `web.fidelity.threshold`, reprova (`web.fidelity.mode: fail`).
 - As capturas e a imagem da diferença saem como artefato do PR.
 - O navegador é o Chromium do `playwright-core` que o projeto já usa, sem baixar outro na máquina do dono. Na CI, o `npx playwright install chromium` entra só no job novo.
+
+**Feito no P3** (2026-12-01, branch `fase12/p3-fidelidade`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web/fidelity/`: `fidelity.config.ts` (limites, telas e pendentes), `compare.ts` (pixelmatch sobre PNG), `serve.ts` (servidor estático em localhost) e `run.ts`. Roda com `pnpm --filter @otheater/web fidelity`, depois do `build`. Usa o Chromium do `playwright-core` 1.64.1 (a revisão 1248 já estava no cache da máquina; nada foi baixado). Um contexto novo por captura, `prefers-color-scheme` para o claro e o escuro (as duas páginas o seguem sem tema guardado), `pt-BR`, fuso de São Paulo, animações desligadas. Saída em `packages/web/fidelity-out/` (fora do git): `<tema>-<largura>-<tela>.{mockup,web,diff}.png`, `report.json` e `report.md`.
+- [V] Dependências novas de desenvolvimento, versões fixas e com mais de 2 semanas: `playwright-core` 1.64.1 (a mesma do adaptador de navegador), `pixelmatch` 7.2.0 (ISC, 2026-04-29), `pngjs` 7.0.0 (MIT) e `@types/pngjs` 6.0.5 (MIT). Sem `@playwright/test`. `pnpm verify:docs` passa; `tsc -b`, eslint e prettier passam nos arquivos tocados.
+- [V] O job `web-fidelity` do `ci.yml` roda só em PR que mexe em `packages/web/`, `locales/` ou no `app.html` (saída `web` do job `changes`) e no `workflow_dispatch`, só em Linux, com `playwright-core install --with-deps chromium` só nele e o diretório de saída como artefato (`web-fidelity`), também quando a comparação reprova. Os outros jobs não mudaram.
+- [V] Telas comparadas: o shell inicial, Trajetórias, Consumo, Configurações e Plugins (a Visão geral é o próprio shell). As 14 que a web ainda não tem estão em `PENDING_SCREENS` (Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows, Bundles, Sessão direta, Daemons, Atalhos, o cartão de permissão, a paleta e a tela dividida), cada uma com o passo que a liga, e não reprovam.
+- **Medido [V], 30 capturas (limite 0,2%):** só 4 passam (a 760 px: shell 0,145% e 0,126% e Plugins 0,052% e 0,031%, claro e escuro). A 1440 px a diferença vai de 2,69% a 4,35% e a 1024 px de 3,37% a 4,72%; a 760 px, nas outras telas, de 1,37% a 2,99%. A imagem da diferença mostra a causa [V, olhada em duas capturas]: o chat e a lateral do mockup (P1) trazem o que o P2 não tem (cartões de permissão e de decisão, linhas de eventos, botões do cabeçalho, a seção "Ferramentas" e "Atalhos") e os dados de exemplo do painel de Consumo e de Trajetórias do P2 diferem dos do `MOCK`. O limite não foi afrouxado.
+- **Decidido pelo dono (N401, 2026-12-01):** (1) as chaves `web.fidelity.*` (`mode`, `threshold`, `widths`, `pixelTolerance` 0,1, `height` 900 e `outDir`) ficam em `fidelity.config.ts`, com as variáveis `OT_WEB_FIDELITY_*` só para uso local, sem variável do repositório no GitHub; (2) o modo é `report` até o P7 e o P9 trazerem o chat e a lateral, e um desses passos volta o padrão para `fail` num commit; (3) a comparação é do viewport (altura de 900 px), não da página inteira.
+- [proposta] Ainda do P3: `locales/` também dispara o job, porque o catálogo da web mora lá.
+- [N] O fixture: a web do P2 ainda não lê dados de um cliente (os exemplos vêm do catálogo `sample.*`), e o `MOCK` está dentro de uma função do `app.html`, que não foi mexido; por isso as duas páginas ainda não recebem os mesmos dados por um cliente falso. O P7 e o P8 ligam isso quando as telas passarem a ler o cliente. Também [N]: o job `web-fidelity` na CI de verdade (só rodou localmente), e a estabilidade das capturas entre máquinas (fontes do runner podem diferir das locais).
 
 ### P4. Servir e autenticar (D4)
 
@@ -351,6 +386,25 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - O estilo usa os tokens do mockup.
   - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia passam pela conferência de licença antes (R6) **[proposta]**.
   - Os arquivos de fora do worktree abrem num quadro isolado, sem rede, com a CSP do P4.
+- **Feito no P12a** (2026-12-01, branch `fase12/p12a-file-viewers`; os testes só rodam na CI leve, não foram rodados na máquina):
+  - **O que entrou** [V: `tsc -b`, eslint e prettier limpos no pacote]:
+    - `packages/file-viewers`, pacote privado do workspace, copiado do Folder Browser (MPL-2.0, commit `6e239f43492ea5c8ab3e2a161f3e8407e056fb18`). Cada arquivo copiado leva `Copied-From:` e `SPDX-License-Identifier: MPL-2.0`; a entrada está em `tools/verify/copied-code.json`, o `NOTICE.md` do pacote conta a origem e o `THIRD_PARTY_NOTICES.md` foi refeito com `pnpm notices`.
+    - Conjunto inicial: texto e código (CodeMirror 6, só leitura), imagem, PDF (pdf.js) e Markdown (formatado ou fonte). `FileSource` (`stat`, `read`, `list`, `write`) no lugar do `window.fb`; o pacote não conhece o daemon nem a web (regra `file-viewers-never-daemon-or-web` no depcruise).
+    - Arquivo de fora do worktree abre num quadro isolado (`SandboxFrame`): `iframe` com `sandbox=""` (sem script, formulário, navegação nem popup), `srcdoc` estático (sem script e sem `href`), `referrerPolicy="no-referrer"` e CSP `default-src 'none'` (só `img-src blob: data:` e o estilo do próprio quadro). Imagem chega ao quadro como `data:`. PDF de fora **não** é desenhado (o pdf.js precisa de worker): o arquivo nem é lido, e a tela oferece só "Salvar como".
+    - Estilos com os tokens do mockup (`--bg`, `--panel`, `--text`...); textos em `locales/en/fileviewers.json` e `locales/pt-BR/fileviewers.json` (o `catalogs` passa).
+  - **Licenças (R6)** [V: `node tools/verify/dist/cli.js licenses` dá OK, 0 indecisas, 0 proibidas]:
+    - Entraram: pdf.js (`pdfjs-dist`, Apache-2.0), `marked` (MIT, sem dependências), CodeMirror 6 e lezer (MIT), React (MIT); em desenvolvimento, `happy-dom` e Testing Library (MIT).
+    - **Troca [proposta]:** o Folder Browser usa o `markdown-it`, mas o `argparse` 3.0.4 que ele puxa é **PSF-2.0**, fora da lista da política no nível B (a N223 aceitou a PSF-2.0 só no nível D). Em vez de decidir a política, o pacote usa o `marked` 18.2.1 (MIT, de 2026-11-16, com mais de duas semanas). Efeito [V: rodado em Node]: o texto bruto em HTML continua virando texto; link `javascript:`, `file:` e `data:` perde o `<a>`; imagem vira a descrição; o `marked` transforma URL solta em link (o `markdown-it` do Folder Browser não, `linkify: false`), e o clique segue indo ao hospedeiro.
+    - Ficaram de fora, por escopo e por dúvida (decisão do dono): visualizadores de Office (`odr-core`, cujo WASM embute o `uchardet`, MPL-1.1 OU GPL-2.0-or-later OU LGPL-2.1-or-later [S: licença declarada no pacote]; `jszip`, MIT OU GPL-3.0-or-later [S]) e de mídia; e, sem dúvida de licença conhecida mas fora do conjunto inicial, `js-beautify`, SCSS/Sass/Less, editor, hex, fonte, tabela, zip e diff **[N: licenças não conferidas pelo verificador]**.
+  - **Chaves de configuração que o daemon ainda não tem** (todas **[proposta]**; o `config.ts` do daemon não foi tocado; os nomes e os modos estão em `FILE_VIEWER_KEYS`, e `settingsFromConfig()` lê os valores):
+    - `app.files.external`: `frame` (padrão), `block`, `inline`;
+    - `app.files.limits`: `standard` (padrão), `strict`, `generous`;
+    - `app.files.pdf_passwords`: `session` (padrão), `never`;
+    - `app.files.markdown`: `formatted` (padrão), `source`;
+    - `app.files.wrap`: `off` (padrão), `on`;
+    - `app.files.zoom`: `auto` (padrão), `fit-width`, `actual`.
+  - **Eventos de protocolo que faltam** (**[proposta]**; hoje o pacote só chama `onNotice`, que o hospedeiro liga ao protocolo): `external-framed`, `external-blocked`, `external-pdf-blocked`, `too-large`, `unsupported`, `read-failed` (com `path`, `origin` e `detail`), e um evento por valor inválido de configuração (`settingsFromConfig().invalid`).
+  - **Não testado** [N]: nenhum teste foi rodado na máquina (regra da CI leve); CodeMirror, pdf.js (só com mock), `IntersectionObserver` e `getComputedStyle` de variáveis CSS no happy-dom só se confirmam na CI; nada foi aberto num navegador real (o quadro isolado, a CSP e o pdf.js com worker de verdade ficam para o P12c).
 - **P12b:**
   - `GET /v1/scenarios/:id/files` e `GET` e `PUT` do conteúdo, presos ao worktree.
   - `app.files.edit: idle_only` recusa a gravação com um Ator ativo.
@@ -436,6 +490,24 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 ### P20. A peça no `WorkflowRuntime` (N338)
 
 Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa a rodar no motor genérico e a migrar de verdade entre versões; os testes do `PlayRunner` continuam valendo até a troca.
+
+**Feito no P20** (2026-12-01):
+- **O que mudou [V: `tsc -b`, eslint e prettier nos arquivos tocados; o vitest não rodou aqui, só a CI leve].**
+  - **A chave `workflows.play.engine`** [proposta: nome e modos]: `play_runner` (padrão, o comportamento de antes) ou `workflow_runtime`. Fica em `daemon/src/config.ts` e `daemon/src/workflows/config.ts`.
+  - **O host real** (`workflows/steps/play/conductor.ts`) é registrado no `compose.ts`: com `workflow_runtime`, `createPlayStepRunners(conductorHost)` entra nos executores do motor. O `PlayStageHost.runStage` ganhou `scenarioId`, `node`, `ordinal` e `resumed`.
+  - **O evento `workflow.play.conductor_lost`** (`not_started`, `diverged` ou `failed`) no protocolo, além da linha no log, para cada aviso ou desvio do condutor.
+  - **`PlayRunner.onCreated`:** o `daemon.ts` entrega cada peça nova ao `PlayConductors`, que só age com `workflow_runtime`.
+- **Como funciona [proposta]:** o `PlayRunner` continua o único que escreve a peça real e roda os efeitos. Com `workflow_runtime`, cada peça nova ganha um **condutor**: uma corrida do motor genérico do workflow `play-conductor` (a `play` ativa com o `id` trocado), de id `conductor-<playId>`. Cada passo do condutor espera a peça real sair do estado do nó e responde com a saída tipada que as arestas leem (`outputOfTransition`, derivada do `play.transitioned`). O motor escolhe o próximo nó pelas arestas da definição, e o host confere, no nó seguinte, que a peça real foi para o mesmo lugar; se não foi, o condutor para com `workflow.play.conductor_lost` (`diverged`) e a peça não é tocada. Uma peça cancelada cancela o condutor.
+- **A migração entre versões é de verdade [V na CI leve: `conductor-migration.test.ts`; a confirmar na CI]:** a `onActivated` da biblioteca, ao ativar uma versão da `play`, também chama o `runtime.onActivated('play-conductor', versão)`, e o `source.resolve` do `compose.ts` traduz o `play-conductor` para a `play` da biblioteca. Com `running_on_change: migrate_at_safe_point` o condutor passa de 2.0.0 para 2.1.0 (fixture) entre dois nós e segue na versão nova. Migra o **condutor**, não a máquina real.
+- **Testes:** unitários em `conductor.test.ts` (a tabela de saídas, o host com o `PlayRunner` real, o gestor), `config.test.ts`, `runner.test.ts` (`onCreated`) e nos testes do protocolo; a migração em `conductor-migration.test.ts` (`composeWorkflows`, `PlayRunner` e `installBuiltinPlay` reais); o e2e com o `fake-agent` em `orchestration/play-conductor-e2e.test.ts` (aprovada, volta por `execution_failure` e o padrão sem condutor). Os testes do `PlayRunner` não mudaram. O e2e anda o relógio congelado 1 ms a cada 20 ms reais, só para o condutor ler o log.
+- **Limites da primeira versão [proposta]:**
+  - a peça real **não** roda no motor: a máquina de `pipeline/` ainda decide cada transição, e a decisão de trocar isso é do dono;
+  - uma transição que fica no mesmo estado (`from === to`) não é visita de nó, então um limite de aresta em laço (`script_validations`) conta menos visitas que o contador real;
+  - os limites das arestas são os da definição, não os `limits` da configuração da peça; uma peça com outros limites pode divergir ao chegar neles (por exemplo, o desfecho `exhausted`, que vai a AWAITING_PRODUCER por um caminho que o condutor mapeia pela saída mais próxima);
+  - a mudança de `workflows.play.engine` vale no próximo início do daemon (os executores se registram na montagem); a quente, o motor recusa a corrida e sai o `not_started`; peças criadas antes da troca não têm condutor;
+  - depois de um reinício o host lê o log desde o começo para refazer as transições (o log não tem índice por peça);
+  - as linhas `play-conductor` aparecem como corridas abertas nas listagens do cenário.
+- **Não testado [N]:** o vitest e o e2e só rodam na CI; a peça de verdade com agentes reais não foi usada (só o `fake-agent`).
 
 ### P21. Aceite da fase
 

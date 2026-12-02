@@ -172,6 +172,7 @@ export class PlayRunner {
   readonly #onDiskFull: ((playId: string) => void) | undefined;
   readonly #legacySnapshot: WorkflowLegacySnapshotMode;
   readonly #queues = new Map<string, Promise<void>>();
+  readonly #createdListeners = new Set<(play: PlayRecord, createdEventId: number) => void>();
   readonly #timers = new Map<string, Map<string, ArmedDeadline>>();
   readonly #fired = new Set<Promise<void>>();
   readonly #notices = new Set<Promise<void>>();
@@ -200,7 +201,7 @@ export class PlayRunner {
       limits: input.limits,
       flow: input.flow,
     });
-    return this.#store.transaction(async (tx) => {
+    const created = await this.#store.transaction(async (tx) => {
       const record = await tx.plays.create({
         id: input.playId,
         scenarioId: input.scenarioId,
@@ -212,7 +213,7 @@ export class PlayRunner {
         counters: {},
         parentPlayId: input.parentPlayId ?? null,
       });
-      await tx.events.append({
+      const event = await tx.events.append({
         type: PLAY_CREATED_EVENT.type,
         schemaVersion: PLAY_CREATED_EVENT.schemaVersion,
         payload: {
@@ -224,8 +225,34 @@ export class PlayRunner {
         scenarioId: input.scenarioId,
         playId: input.playId,
       });
-      return record;
+      return { record, eventId: event.id };
     });
+    this.#notifyCreated(created.record, created.eventId);
+    return created.record;
+  }
+
+  /**
+   * Hears every play this runner creates (P20, N338; [proposta]): the listener gets the record and
+   * the id of its `play.created` event, right after the transaction that saved them. The conductor
+   * of `workflows.play.engine: workflow_runtime` follows the play from there. The listener must not
+   * wait for long work and an error it throws is logged, never the caller's. Returns a function
+   * that removes it.
+   */
+  onCreated(listener: (play: PlayRecord, createdEventId: number) => void): () => void {
+    this.#createdListeners.add(listener);
+    return () => {
+      this.#createdListeners.delete(listener);
+    };
+  }
+
+  #notifyCreated(play: PlayRecord, createdEventId: number): void {
+    for (const listener of this.#createdListeners) {
+      try {
+        listener(play, createdEventId);
+      } catch (error) {
+        this.#logger.warn({ playId: play.id, err: error }, 'a listener of the new plays failed');
+      }
+    }
   }
 
   /**

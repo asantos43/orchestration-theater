@@ -1,6 +1,29 @@
 {
   "entries": [
     {
+      "project": "folder-browser",
+      "license": "MPL-2.0",
+      "sourcePath": "core/filekind.ts; src/views/{zoom,markdown,codeTheme,pdfPasswords,useViewport,Toolbar,CodeView,TextView,ImageView,PdfView,MarkdownView,FileView}.ts(x); src/views/pdf.css",
+      "commit": "6e239f43492ea5c8ab3e2a161f3e8407e056fb18",
+      "localFiles": [
+        "packages/file-viewers/src/kind.ts",
+        "packages/file-viewers/src/zoom.ts",
+        "packages/file-viewers/src/markdown.ts",
+        "packages/file-viewers/src/highlight.ts",
+        "packages/file-viewers/src/pdfPasswords.ts",
+        "packages/file-viewers/src/useSize.ts",
+        "packages/file-viewers/src/Toolbar.tsx",
+        "packages/file-viewers/src/CodeViewer.tsx",
+        "packages/file-viewers/src/TextViewer.tsx",
+        "packages/file-viewers/src/ImageViewer.tsx",
+        "packages/file-viewers/src/PdfViewer.tsx",
+        "packages/file-viewers/src/MarkdownViewer.tsx",
+        "packages/file-viewers/src/FileViewer.tsx",
+        "packages/file-viewers/src/styles.css"
+      ],
+      "copyrightNotice": "Folder Browser (sibling repository of the same owner), licensed under the Mozilla Public License 2.0, the same license as this repository. The upstream LICENSE file is the MPL-2.0 text with no copyright line (read on 2026-12-01). Origin and changes per file: packages/file-viewers/NOTICE.md."
+    },
+    {
       "project": "ink",
       "license": "MIT",
       "sourcePath": "build/output.js (tag v8.0.0)",

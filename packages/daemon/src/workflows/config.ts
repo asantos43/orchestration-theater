@@ -61,6 +61,20 @@ export const WORKFLOW_BUILTIN_ON_CHANGE_MODES = ['replace', 'keep'] as const;
 export type WorkflowBuiltinOnChange = (typeof WORKFLOW_BUILTIN_ON_CHANGE_MODES)[number];
 
 /**
+ * `workflows.play.engine` (Phase 12, P20, N338; [proposta] the key, the modes and the default): which
+ * engine stands for the `play`. `play_runner` (default) is the machine of `pipeline/` alone, as it
+ * has always run. `workflow_runtime` keeps the `PlayRunner` as the one that drives the play (it is
+ * the only writer of the real state) and starts, for each new play, a run of the generic engine (the
+ * "conductor", workflow `play-conductor`, the definition of the active `play`) that follows it node
+ * by node through the step runners of the play (`steps/play/conductor.ts`). That is what lets the
+ * run migrate between versions of the `play` for real (`running_on_change`). A conductor that
+ * cannot follow its play stops and writes `workflow.play.conductor_lost`; the play is never touched.
+ * Read when the daemon starts (the step runners are registered then); a change needs a restart.
+ */
+export const WORKFLOW_PLAY_ENGINES = ['play_runner', 'workflow_runtime'] as const;
+export type WorkflowPlayEngine = (typeof WORKFLOW_PLAY_ENGINES)[number];
+
+/**
  * `workflows.simulate.on_limit` (P10b, [proposta]): what `ot flow simulate` does when the walk
  * reaches `workflows.simulate.max_steps`. `truncate` (default) ends it there and says so; `fail`
  * makes it an error.
@@ -99,6 +113,10 @@ export interface WorkflowsSettings {
   readonly legacy_snapshot: WorkflowLegacySnapshotMode;
   /** P4 (N295): what becomes of an open run when a new version is activated. */
   readonly running_on_change: WorkflowRunningOnChange;
+  /** P20 (N338): which engine stands for the `play`. */
+  readonly play: {
+    readonly engine: WorkflowPlayEngine;
+  };
   /** P10e: what the start-up does with a ready workflow whose content changed in this build. */
   readonly builtin: {
     readonly on_change: WorkflowBuiltinOnChange;
@@ -122,6 +140,7 @@ export const DEFAULT_WORKFLOWS_SETTINGS: WorkflowsSettings = {
   binding: { concurrency: 1, on_busy: 'queue' },
   legacy_snapshot: 'reject',
   running_on_change: 'pin',
+  play: { engine: 'play_runner' },
   builtin: { on_change: 'replace' },
   simulate: { max_steps: 200, on_limit: 'truncate', mode: 'dry', approvals: 'approve_all' },
 };

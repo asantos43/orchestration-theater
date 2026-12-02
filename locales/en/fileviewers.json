@@ -1,0 +1,61 @@
+{
+  "loading": "Loading…",
+  "readFailed": "This file could not be read.",
+  "saveAs": "Save as…",
+  "zoom": {
+    "out": "Zoom out",
+    "in": "Zoom in",
+    "box": "Zoom",
+    "auto": "Fit",
+    "fitWidth": "Fit width",
+    "fitPage": "Fit page",
+    "actual": "Actual size"
+  },
+  "image": {
+    "info": "{{width}} × {{height}} px, {{size}}",
+    "broken": "This picture could not be drawn.",
+    "showSource": "Source",
+    "showImage": "Picture"
+  },
+  "text": {
+    "wrap": "Wrap",
+    "wrapTitle": "Wrap long lines"
+  },
+  "markdown": {
+    "formatted": "Formatted",
+    "formattedTitle": "Show the page as it reads",
+    "source": "Source",
+    "sourceTitle": "Show the text it is written in",
+    "wide": "Wide",
+    "wideTitle": "Use the whole width"
+  },
+  "pdf": {
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page",
+    "of": "of {{total}}",
+    "loading": "Loading the PDF…",
+    "broken": "This PDF could not be opened.",
+    "notConfigured": "PDFs cannot be drawn here: the host gave no PDF worker.",
+    "pageLabel": "Page {{n}}",
+    "password": "Password",
+    "passwordNeeded": "This PDF is protected by a password.",
+    "passwordOpen": "Open",
+    "passwordWrong": "That password is not right."
+  },
+  "unsupported": {
+    "tooLarge": "This file is too big to open here ({{size}}). Save it to look at it.",
+    "document": "Office documents are not shown here yet. Save the file to open it.",
+    "media": "Videos and sounds are not played here yet. Save the file to open it.",
+    "font": "Fonts are not shown here. Save the file to open it.",
+    "archive": "Archives are not opened here. Save the file to open it.",
+    "binary": "This is a binary file and is not shown here. Save it to open it.",
+    "unknown": "This kind of file is not shown here. Save it to open it."
+  },
+  "external": {
+    "framed": "This file is outside the worktree, so it is shown in an isolated frame.",
+    "blocked": "This file is outside the worktree and is not shown. Save it to look at it.",
+    "pdfBlocked": "A PDF outside the worktree is not drawn in the page. Save it to open it with a viewer of your own.",
+    "frameTitle": "File outside the worktree"
+  }
+}

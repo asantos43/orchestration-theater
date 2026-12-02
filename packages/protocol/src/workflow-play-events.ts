@@ -26,6 +26,37 @@ export const WorkflowPlayCancelledPayloadSchema = z.strictObject({
 });
 
 /**
+ * Why the conductor of a play stopped (`workflow.play.conductor_lost`, Phase 12, P20). [proposta]
+ *
+ * - `not_started`: with `workflows.play.engine: workflow_runtime` the play was born, but its
+ *   conductor could not be (no active `play` in the library, a definition or inputs the runtime
+ *   refused). The play goes on by the `PlayRunner`, as it always did;
+ * - `diverged`: the play and the conductor are not in the same state any more (the machine of the
+ *   `PlayRunner` took a path the definition does not take: a limit counted another way, a
+ *   transition the definition has no edge for). The play goes on by the `PlayRunner`;
+ * - `failed`: the run of the conductor ended `failed` for another reason.
+ */
+export const WORKFLOW_PLAY_CONDUCTOR_LOSSES = ['not_started', 'diverged', 'failed'] as const;
+export type WorkflowPlayConductorLoss = (typeof WORKFLOW_PLAY_CONDUCTOR_LOSSES)[number];
+
+/**
+ * `workflow.play.conductor_lost` (Phase 12, P20, N338): the run of the generic engine that follows a
+ * real play stopped following it. The play is in the envelope (`playId`); `conductor` is the run of
+ * the engine. Never ends or touches the play. [proposta] The name and the fields.
+ */
+export const WorkflowPlayConductorLostPayloadSchema = z.strictObject({
+  conductor: z.string().min(1),
+  reason: z.enum(WORKFLOW_PLAY_CONDUCTOR_LOSSES),
+  /** The node of the definition the conductor was in, when it was in one. */
+  node: z.string().min(1).optional(),
+  /** The state of the real play the conductor expected (`diverged`). */
+  expected: z.string().min(1).optional(),
+  /** The state the real play was in (`diverged`). */
+  actual: z.string().min(1).optional(),
+  detail: z.string().max(500).optional(),
+});
+
+/**
  * `delivery.held` (plan of Phase 11b, P10f-b): a play whose `run_play` node asked for the delivery
  * `hold` finished its work and stopped before the push. The branch stays on this machine
  * (`branch`, at `head`, on top of `base`), and nothing left it. A later `push_play` node pushes
