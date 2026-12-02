@@ -37,6 +37,7 @@ import {
   UiChatConfigSchema,
   UiInputConfigSchema,
   UiKeyboardConfigSchema,
+  AppKeymapConfigSchema,
   UiKeymapConfigSchema,
   UiLoginConfigSchema,
   UiMouseModeSchema,
@@ -3437,6 +3438,27 @@ export const DaemonConfigSchema = z
             zoom: z.enum(FILES_ZOOM_MODES).default('auto'),
           })
           .prefault({}),
+        /**
+         * The keymap of the web and of the desktop (architecture 5.13, N39; P10 of docs/32): the
+         * preset (`claude`, the default [proposta]; `agents`; `classic`) and the shortcuts the owner
+         * changes. As `ui.keymap`, the registry of `@otheater/client` checks the ids and refuses a
+         * repeated shortcut, so the daemon does not start with a keymap the web cannot use. An
+         * override a browser keeps for itself is not refused: the web warns about it.
+         */
+        keymap: AppKeymapConfigSchema.superRefine((keymap, ctx) => {
+          const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
+            surface: 'web',
+            preset: keymap.preset,
+            overrides: keymap.overrides,
+          });
+          if (result.ok) return;
+          for (const error of result.errors)
+            ctx.addIssue({
+              code: 'custom',
+              path: ['overrides', error.actionId],
+              message: error.message,
+            });
+        }).prefault({}),
       })
       .prefault({}),
     /**

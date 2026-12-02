@@ -6,3 +6,4 @@ export * from './default-registry.js';
 export * from './keymap.js';
 export * from './derive.js';
 export * from './catalog-keys.js';
+export * from './key-event.js';

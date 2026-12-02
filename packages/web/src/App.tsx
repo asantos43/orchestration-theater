@@ -13,6 +13,7 @@ import {
 } from './context.js';
 import { CHAT_DEFAULT_WIDTH, DEFAULT_OPEN_TABS, type SettingsSub } from './defaults.js';
 import { clampChatWidth } from './chat-width.js';
+import { KeymapProvider } from './keymap/KeymapProvider.js';
 import { SelectedScenarioProvider } from './selected-scenario.js';
 import { FilesShownWatcher } from './files/shown-watcher.js';
 import { readStored, writeStored } from './storage.js';
@@ -20,11 +21,6 @@ import { applyTheme, nextThemeMode, readThemeMode, saveThemeMode } from './theme
 
 const WORK_ON_KEY = 'work-on';
 const ACTIVE_TAB_KEY = 'tab';
-
-/** The mockup's shortcut map: Ctrl on Linux and Windows, Cmd on macOS. [proposta] `userAgent` reads the system. */
-function isMacSystem(): boolean {
-  return /Mac|iPhone|iPad/.test(navigator.userAgent);
-}
 
 /**
  * The shell of the web app: the structure and the behavior of `docs/framework-ideas/mockup/app.html`
@@ -42,7 +38,6 @@ export function App() {
   const [workOn, setWorkOn] = useState(() => readStored(WORK_ON_KEY) !== 'false');
   const [activeId, setActiveId] = useState<string | undefined>(() => readStored(ACTIVE_TAB_KEY));
   const [settingsSub, setSettingsSub] = useState<SettingsSub>('subscriptions');
-  const [selectedScenario, setSelectedScenario] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<number | undefined>(undefined);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
 
@@ -94,27 +89,9 @@ export function App() {
     setWorkOn((on) => !on);
   }, []);
 
-  useEffect(() => {
-    const mac = isMacSystem();
-    const onKeyDown = (event: KeyboardEvent) => {
-      const modifier = mac ? event.metaKey : event.ctrlKey;
-      if (!modifier || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        toggleSide();
-      } else if (event.key === '.') {
-        event.preventDefault();
-        toggleWork();
-      } else if (event.key === '\\' && workOn) {
-        event.preventDefault();
-        setWorkOn(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [toggleSide, toggleWork, workOn]);
+  const hideWork = useCallback(() => {
+    setWorkOn(false);
+  }, []);
 
   const shell = useMemo<ShellActions>(
     () => ({
@@ -136,6 +113,18 @@ export function App() {
     if (active === id) setActiveId(rest[Math.min(index, rest.length - 1)]);
     store.closeTab(id);
   };
+  const keyActions = useMemo(
+    () => ({
+      toggleSide,
+      toggleWork,
+      hideWork,
+      closeActiveTab() {
+        if (active !== undefined) closeTab(active);
+      },
+    }),
+    // `closeTab` is rebuilt each render; what it reads is `openIds`, `active` and `store`.
+    [toggleSide, toggleWork, hideWork, active, openIds, store],
+  );
 
   const classes = [
     'app',
@@ -149,47 +138,48 @@ export function App() {
     <ShellContext.Provider value={shell}>
       <FilesShownWatcher />
       <SelectedScenarioProvider>
-        <div className={classes} id="app" ref={appRef}>
-          <Sidebar
-            themeMode={themeMode}
-            onToggleTheme={() => {
-              setThemeMode(nextThemeMode(themeMode));
-            }}
-            onToggleSide={toggleSide}
-            onSelect={setSelectedScenario}
-          />
-          <Chat workOn={workOn} onToggleWork={toggleWork} scenarioId={selectedScenario} />
-          <ChatResizer
-            measureChat={() =>
-              appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??
-              layout.chatWidth
-            }
-            onPreview={setPreview}
-            onCommit={(width) => {
-              store.setChatWidth(clampChatWidth(width, window.innerWidth, sideWidth()));
-            }}
-            onReset={() => {
-              store.setChatWidth(
-                clampChatWidth(CHAT_DEFAULT_WIDTH, window.innerWidth, sideWidth()),
-              );
-            }}
-          />
-          <Workspace
-            active={active}
-            onActivate={setActiveId}
-            onClose={closeTab}
-            onOpen={(id) => {
-              shell.openTab(id);
-            }}
-            onRestoreDefaults={() => {
-              store.update({ openTabs: [...DEFAULT_OPEN_TABS] });
-              setActiveId(DEFAULT_OPEN_TABS[0]);
-            }}
-            onHide={() => {
-              setWorkOn(false);
-            }}
-          />
-        </div>
+        <KeymapProvider shell={keyActions}>
+          <div className={classes} id="app" ref={appRef}>
+            <Sidebar
+              themeMode={themeMode}
+              onToggleTheme={() => {
+                setThemeMode(nextThemeMode(themeMode));
+              }}
+              onToggleSide={toggleSide}
+            />
+            <Chat workOn={workOn} onToggleWork={toggleWork} />
+            <ChatResizer
+              measureChat={() =>
+                appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??
+                layout.chatWidth
+              }
+              onPreview={setPreview}
+              onCommit={(width) => {
+                store.setChatWidth(clampChatWidth(width, window.innerWidth, sideWidth()));
+              }}
+              onReset={() => {
+                store.setChatWidth(
+                  clampChatWidth(CHAT_DEFAULT_WIDTH, window.innerWidth, sideWidth()),
+                );
+              }}
+            />
+            <Workspace
+              active={active}
+              onActivate={setActiveId}
+              onClose={closeTab}
+              onOpen={(id) => {
+                shell.openTab(id);
+              }}
+              onRestoreDefaults={() => {
+                store.update({ openTabs: [...DEFAULT_OPEN_TABS] });
+                setActiveId(DEFAULT_OPEN_TABS[0]);
+              }}
+              onHide={() => {
+                setWorkOn(false);
+              }}
+            />
+          </div>
+        </KeymapProvider>
       </SelectedScenarioProvider>
     </ShellContext.Provider>
   );

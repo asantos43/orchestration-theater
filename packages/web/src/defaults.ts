@@ -27,6 +27,7 @@ export const TAB_IDS = [
   'bundles',
   'direct',
   'files',
+  'shortcuts',
   'settings',
   'plugins',
 ] as const;

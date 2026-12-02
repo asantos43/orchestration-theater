@@ -256,6 +256,10 @@ export class FakeDaemon {
   filesPageSize = 200;
   /** The body of `GET /v1/config` (its `config`). */
   config: Record<string, unknown> = {};
+  /** What `PUT /v1/config` took, in order (the body of each call). */
+  readonly configEdits: { set?: { path: string[]; value: unknown }[] }[] = [];
+  /** What `PATCH /v1/scenarios/:id` changed, in order (the id and the body of each call). */
+  readonly updates: { id: string; name?: string; state?: ApiScenario['state'] }[] = [];
   /** What `PUT .../files/content` saved, in order. */
   readonly saved: {
     path: string;
@@ -446,6 +450,14 @@ export class FakeDaemon {
       });
     }
     if (path === '/v1/events') return this.#openStream(init.signal ?? undefined);
+    if (path === '/v1/config' && method === 'PUT') {
+      const edit = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+        set?: { path: string[]; value: unknown }[];
+      };
+      this.configEdits.push(edit);
+      const set = (edit.set ?? []).map((item) => item.path.join('.'));
+      return Response.json({ appliesOn: 'restart', set, removed: [], hot: [], restart: set });
+    }
     if (path === '/v1/config') return Response.json({ config: this.config, redactedPaths: [] });
     const files = this.#files(method, url, init);
     if (files !== undefined) return files;
@@ -464,6 +476,22 @@ export class FakeDaemon {
     const decisions = /^\/v1\/scenarios\/([^/]+)\/decisions$/.exec(path);
     if (decisions !== null) return this.#page(this.decisions.get(decisions[1] ?? '') ?? []);
     const scenario = /^\/v1\/scenarios\/([^/]+)$/.exec(path);
+    if (scenario !== null && method === 'PATCH') {
+      const found = this.scenarios.find((item) => item.id === scenario[1]);
+      if (found === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
+      const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+        name?: string;
+        state?: ApiScenario['state'];
+      };
+      this.updates.push({ id: found.id, ...body });
+      const changed: ApiScenario = {
+        ...found,
+        ...(body.name === undefined ? {} : { name: body.name }),
+        ...(body.state === undefined ? {} : { state: body.state }),
+      };
+      this.scenarios = this.scenarios.map((item) => (item.id === found.id ? changed : item));
+      return Response.json({ scenario: changed });
+    }
     if (scenario !== null) {
       const found = this.scenarios.find((item) => item.id === scenario[1]);
       if (found === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });

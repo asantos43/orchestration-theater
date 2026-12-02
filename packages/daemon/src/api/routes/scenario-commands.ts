@@ -26,6 +26,20 @@ export function registerScenarioCommands(register: CommandRegistrar, deps: Comma
     return { scenario: scenarioOf(record), cursor, lastEventId };
   });
 
+  // Rename, archive and reopen (P10 of docs/32). [proposta] `scenarios.update` is the one writer, so
+  // the record feed announces `scenario.archived` as it does for every writer; a rename and a reopen
+  // write no event of their own, and a client reads the record again (the answer carries it).
+  register('updateScenario', async ({ params, body }) => {
+    if ((await store.scenarios.get(params.scenarioId)) === undefined) {
+      throw new NotFound(`There is no scenario "${params.scenarioId}"`);
+    }
+    const record = await store.scenarios.update(params.scenarioId, {
+      ...(body.name === undefined ? {} : { name: body.name }),
+      ...(body.state === undefined ? {} : { state: body.state }),
+    });
+    return { scenario: scenarioOf(record) };
+  });
+
   register('addAttachment', async ({ params, body }) => {
     const channel = available(deps.channel, 'attach to a scenario');
     return channel.attach(

@@ -3147,3 +3147,53 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
   });
 });
+
+describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
+  it('starts with the `claude` preset and no override [proposta]', () => {
+    expect(parseConfig('').app.keymap).toEqual({ preset: 'claude', overrides: {} });
+  });
+
+  it('takes the three presets and refuses one that does not exist', () => {
+    for (const preset of ['claude', 'agents', 'classic']) {
+      expect(parseConfig(`app:\n  keymap: { preset: ${preset} }\n`).app.keymap.preset).toBe(preset);
+    }
+    expect(() => parseConfig('app:\n  keymap: { preset: vim }\n')).toThrow(InvalidInput);
+  });
+
+  it('takes an override of an action of the web, a list and the empty list', () => {
+    const keymap = parseConfig(
+      'app:\n  keymap:\n    overrides:\n      scenarios.rename: Ctrl+Alt+E\n      scenarios.archive: [Ctrl+Alt+Z, Ctrl+Alt+X]\n      navigation.back: []\n',
+    ).app.keymap;
+    expect(keymap.overrides['scenarios.rename']).toBe('Ctrl+Alt+E');
+    expect(keymap.overrides['scenarios.archive']).toEqual(['Ctrl+Alt+Z', 'Ctrl+Alt+X']);
+    expect(keymap.overrides['navigation.back']).toEqual([]);
+  });
+
+  it('refuses an action the web does not have, a bad combination and a repeated shortcut', () => {
+    const bad = [
+      'app:\n  keymap:\n    overrides: { not.anAction: Ctrl+Alt+E }\n',
+      // An action of the terminal only.
+      'app:\n  keymap:\n    overrides: { app.quit: Ctrl+Alt+E }\n',
+      'app:\n  keymap:\n    overrides: { scenarios.rename: Banana+E }\n',
+      // Ctrl+K is the palette's in `claude`.
+      'app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n',
+    ];
+    for (const text of bad) expect(() => parseConfig(text), text).toThrow(InvalidInput);
+  });
+
+  it('checks the overrides against the chosen preset', () => {
+    // Ctrl+B is the sidebar in `claude` and in `classic`, and free in `agents` (there it is Alt+S).
+    const text = (preset: string) =>
+      `app:\n  keymap:\n    preset: ${preset}\n    overrides: { scenarios.rename: Ctrl+B }\n`;
+    expect(() => parseConfig(text('claude'))).toThrow(InvalidInput);
+    expect(() => parseConfig(text('classic'))).toThrow(InvalidInput);
+    expect(parseConfig(text('agents')).app.keymap.overrides['scenarios.rename']).toBe('Ctrl+B');
+  });
+
+  it('does not apply the checks of a terminal: Cmd and bare function keys are fine on the web', () => {
+    const keymap = parseConfig(
+      'app:\n  keymap:\n    overrides: { scenarios.rename: Cmd+Alt+E, scenarios.copyLink: F8 }\n',
+    ).app.keymap;
+    expect(keymap.overrides['scenarios.rename']).toBe('Cmd+Alt+E');
+  });
+});

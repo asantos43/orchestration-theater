@@ -95,6 +95,29 @@ export const UiKeymapConfigSchema = z.strictObject({
 export type UiKeymapConfig = z.output<typeof UiKeymapConfigSchema>;
 
 /**
+ * The presets of the keymap of the web (N39, P10 of docs/32): `claude` (new: the keys of the Claude
+ * app, with Cmd on macOS), and `agents` and `classic` (the terminal's, where they make sense in a
+ * browser; the actions only the web has stay in the palette there).
+ */
+export const APP_KEYMAP_PRESETS = ['claude', 'agents', 'classic'] as const;
+export type AppKeymapPreset = (typeof APP_KEYMAP_PRESETS)[number];
+
+/**
+ * `app.keymap` (N39, P10 of docs/32): the keymap of the web and of the desktop. `preset`
+ * [proposta: `claude` is the default of the web, since it is the one that follows the table of N39 to
+ * the letter]; `overrides` is the same as `ui.keymap.overrides` (an action id to a combination or a
+ * list, empty list takes the shortcut away), checked by the daemon against the registry of the
+ * interface with the same conflict check as the terminal's.
+ */
+export const AppKeymapConfigSchema = z.strictObject({
+  preset: z.enum(APP_KEYMAP_PRESETS).default('claude'),
+  overrides: z
+    .record(z.string().min(1), z.union([KeyComboTextSchema, z.array(KeyComboTextSchema)]))
+    .default({}),
+});
+export type AppKeymapConfig = z.output<typeof AppKeymapConfigSchema>;
+
+/**
  * `ui.clipboard.copy` (N36): `osc52` (default), `system` (pbcopy, wl-copy, clip.exe), `auto`
  * [proposta] (the system tool when the interface runs on this machine and finds one, OSC 52
  * otherwise, as over SSH) or `off`.

@@ -11,7 +11,8 @@
     "plugins": "Plugins",
     "workflows": "Workflows",
     "bundles": "Bundles",
-    "agenda": "Agenda"
+    "agenda": "Agenda",
+    "scenarios": "Scenarios"
   },
   "tabs": {
     "overview": "Overview",
@@ -32,12 +33,15 @@
       "narrowChat": "Make the chat narrower",
       "widenChat": "Make the chat wider",
       "focusNext": "Move the focus to the next area",
-      "focusPrev": "Move the focus to the previous area"
+      "focusPrev": "Move the focus to the previous area",
+      "closePanel": "Close the work panel"
     },
     "tabs": {
       "add": "Open a tab",
       "close": "Close the tab",
-      "open": "Go to the tab {{tab}}"
+      "open": "Go to the tab {{tab}}",
+      "openOrders": "Go to the tab Orders",
+      "openFiles": "Go to the tab Files"
     },
     "decision": {
       "answer": "Answer the pending decision",
@@ -228,6 +232,29 @@
     },
     "theme": {
       "open": "Change theme (dark, light, automatic)"
+    },
+    "scenarios": {
+      "new": "Start a new scenario",
+      "next": "Go to the next scenario",
+      "prev": "Go to the previous scenario",
+      "reopen": "Reopen the last archived scenario",
+      "rename": "Rename the scenario",
+      "archive": "Archive the scenario",
+      "copyLink": "Copy the link of the scenario",
+      "go1": "Go to scenario 1",
+      "go2": "Go to scenario 2",
+      "go3": "Go to scenario 3",
+      "go4": "Go to scenario 4",
+      "go5": "Go to scenario 5",
+      "go6": "Go to scenario 6",
+      "go7": "Go to scenario 7",
+      "go8": "Go to scenario 8",
+      "go9": "Go to scenario 9"
+    },
+    "navigation": {
+      "search": "Search scenarios",
+      "back": "Go back",
+      "forward": "Go forward"
     }
   },
   "bar": {
@@ -336,7 +363,8 @@
       "tmuxPrefix": "{{combo}} (\"{{action}}\") is the default prefix of tmux: press it twice or change the shortcut.",
       "vscodeCapture": "{{combo}} (\"{{action}}\") may be taken by VS Code before it reaches the terminal.",
       "macOption": "On macOS, the Alt shortcuts use the Option key: turn on \"Use Option as Meta\" in the terminal.",
-      "macFn": "On macOS, the function keys may need the Fn key."
+      "macFn": "On macOS, the function keys may need the Fn key.",
+      "browserReserved": "{{combo}} (\"{{action}}\") is a key the browser keeps for itself: the page may never see it."
     },
     "reasons": {
       "readline": "it is an editing key of the text box and of the shell",

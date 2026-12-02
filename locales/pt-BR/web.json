@@ -21,7 +21,8 @@
     "agenda": "Agenda",
     "orders": "Ordens",
     "bundles": "Bundles",
-    "direct": "Sessão direta"
+    "direct": "Sessão direta",
+    "shortcuts": "Atalhos"
   },
   "cards": {
     "expandAll": "Expandir tudo",
@@ -96,7 +97,9 @@
       "decision": "aguardando você",
       "done": "concluído",
       "idle": "parado"
-    }
+    },
+    "shortcuts": "Atalhos",
+    "shortcutsTitle": "Atalhos ({{key}})"
   },
   "session": {
     "title": "Esta página não tem sessão",
@@ -1414,5 +1417,45 @@
       "toDemand": "Resultado enviado à fila de demandas.",
       "toPiece": "Peça aberta com o resultado."
     }
+  },
+  "palette": {
+    "title": "Paleta de comandos",
+    "open": "Paleta de comandos",
+    "openWithKey": "Paleta de comandos ({{key}})",
+    "placeholder": "Digite um comando ou o nome de uma aba…",
+    "placeholderScenarios": "Digite o nome de um cenário…",
+    "searchLabel": "Buscar comando",
+    "empty": "Nada encontrado.",
+    "hintMove": "↑↓ escolher",
+    "hintRun": "Enter executa",
+    "hintClose": "Esc fecha",
+    "groupScreens": "Abrir",
+    "groupScenarios": "Cenários"
+  },
+  "rename": {
+    "title": "Renomear o cenário",
+    "close": "Fechar",
+    "closeLabel": "Fechar",
+    "label": "Nome do cenário",
+    "hint": "Só o nome muda; o identificador continua o mesmo.",
+    "cancel": "Cancelar",
+    "go": "Renomear",
+    "failed": "Não foi possível renomear o cenário ({{code}})."
+  },
+  "keys": {
+    "linkCopied": "Link do cenário copiado.",
+    "linkNotCopied": "O navegador não deixou copiar o link.",
+    "archiveFailed": "Não foi possível arquivar o cenário ({{code}}).",
+    "noneArchived": "Nenhum cenário arquivado para reabrir.",
+    "reopenFailed": "Não foi possível reabrir o cenário ({{code}})."
+  },
+  "shortcuts": {
+    "keymap": "Mapa de teclas",
+    "cmpBefore": "No macOS,",
+    "cmpBecomes": "vira",
+    "cmpAfter": ". Onde o navegador reserva a tecla, a web usa a variante do mapa.",
+    "noKey": "sem tecla",
+    "or": "ou",
+    "saveFailed": "Não foi possível salvar o mapa na configuração."
   }
 }

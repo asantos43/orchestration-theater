@@ -243,7 +243,7 @@ describe('what the page shows', () => {
     });
     click(query(container, '.side [data-open="settings"]'));
     const raw =
-      /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample)\.[A-Za-z0-9-]+/;
+      /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample|shortcuts|palette|rename)\.[A-Za-z0-9-]+/;
     const found: string[] = [];
     const scan = () => {
       const text = container.textContent;

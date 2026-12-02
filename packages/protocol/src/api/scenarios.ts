@@ -136,6 +136,37 @@ export const openScenario = defineRoute({
 });
 
 /**
+ * Renames, archives or reopens a scenario (P10 of docs/32; keymap actions `scenarios.rename`,
+ * `scenarios.archive` and `scenarios.reopen`). [proposta] At least one of the two fields. `state`
+ * `archived` archives an active scenario (the daemon writes `scenario.archived`, as it does for any
+ * writer) and `active` reopens an archived one; asking for the state the scenario already has
+ * changes nothing. Archiving does not stop a Director that is awake and does not touch the plays.
+ */
+export const UpdateScenarioBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(256).optional(),
+    state: z.enum(SCENARIO_STATES).optional(),
+  })
+  .refine((body) => body.name !== undefined || body.state !== undefined, {
+    message: 'Give at least one of `name` and `state`',
+  });
+export type UpdateScenarioBody = z.input<typeof UpdateScenarioBodySchema>;
+
+export const UpdateScenarioResultSchema = z.strictObject({ scenario: ApiScenarioSchema });
+
+export const updateScenario = defineRoute({
+  id: 'updateScenario',
+  method: 'PATCH',
+  path: '/v1/scenarios/:scenarioId',
+  summary: 'Renames a scenario, archives it or reopens it; idempotent by Idempotency-Key',
+  headers: IdempotencyHeadersSchema,
+  params: ScenarioParamsSchema,
+  body: UpdateScenarioBodySchema,
+  response: UpdateScenarioResultSchema,
+  errors: ['invalid_input', 'not_found'],
+});
+
+/**
  * The scenario types the daemon knows (architecture 5.20) and whether it can open a new scenario of
  * each one yet (2026-11-26, N329). [proposta] `creatable: false` is a type of the registry the daemon
  * cannot create yet (the task, until Phase 9b): an interface shows it turned off and turns it on by
@@ -208,6 +239,7 @@ export const SCENARIO_ROUTES = defineRoutes(
   listScenarios,
   getScenario,
   openScenario,
+  updateScenario,
   listScenarioTypes,
   listScenarioTemplates,
 );

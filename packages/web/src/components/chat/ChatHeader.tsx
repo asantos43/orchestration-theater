@@ -13,6 +13,7 @@ import { API_ROUTES, type ApiPlay } from '@otheater/protocol';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStoreState } from '../../api-context.js';
+import { PaletteButton } from '../../keymap/PaletteButton.js';
 import { WorkToggleIcon } from '../icons.js';
 import { newIdempotencyKey } from './use-director.js';
 import { entryTranslate, errorText, type ChatTranslate } from './texts.js';
@@ -158,6 +159,7 @@ export function ChatHeader(props: ChatHeaderProps) {
           >
             ■
           </button>
+          <PaletteButton />
           <button
             type="button"
             className={props.workOn ? 'ib on' : 'ib'}

@@ -2,6 +2,8 @@
 import { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiContext } from '../api-context.js';
+import { useSelectedScenario } from '../selected-scenario.js';
+import { PaletteButton } from '../keymap/PaletteButton.js';
 import { ChatLive } from './chat/ChatLive.js';
 import { WorkToggleIcon } from './icons.js';
 
@@ -39,12 +41,13 @@ export interface ChatProps {
  */
 export function Chat(props: ChatProps) {
   const session = useContext(ApiContext);
+  const { selected } = useSelectedScenario();
   if (session !== undefined) {
     return (
       <ChatLive
         client={session.client}
         stores={session.stores}
-        scenarioId={props.scenarioId}
+        scenarioId={props.scenarioId ?? selected}
         workOn={props.workOn}
         onToggleWork={props.onToggleWork}
       />
@@ -80,6 +83,7 @@ function SampleChat(props: Pick<ChatProps, 'workOn' | 'onToggleWork'>) {
             <button className="ib" title={t('chat.cancel')} style={{ color: 'var(--err)' }}>
               ■
             </button>
+            <PaletteButton />
             <button
               className={props.workOn ? 'ib on' : 'ib'}
               id="work-toggle"
