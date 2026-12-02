@@ -339,11 +339,17 @@ export class FakeDaemon {
     if (path === '/v1/orders') return this.#page([]);
     const detail = /^\/v1\/plays\/([^/]+)$/.exec(path);
     if (detail !== null) {
-      const found = this.details.get(detail[1] ?? '');
-      if (found === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
-      return Response.json(found);
+      const id = detail[1] ?? '';
+      const found = this.details.get(id);
+      if (found !== undefined) return Response.json(found);
+      // A play with no detail of its own: no stages and no demands yet.
+      const play = this.plays.find((item) => item.id === id);
+      if (play === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
+      return Response.json({ play, stages: [], demands: [] } satisfies ApiPlayDetail);
     }
     if (this.answers.has(path)) return Response.json(this.answers.get(path));
+    // The Actors of a play the hub reads for the activity store: none, unless `answers` says.
+    if (/^\/v1\/plays\/[^/]+\/attempts$/.test(path)) return this.#page([]);
     return Response.json(apiError('not_found', 'no such route'), { status: 404 });
   }
 

@@ -201,7 +201,7 @@ describe('the Overview in the api data mode', () => {
       fakeEvent(
         6,
         'demand.transitioned',
-        { demandId: 'D3', from: 'pending', to: 'running' },
+        { playId: 'P1', demandId: 'D3', from: 'pending', to: 'running' },
         { scenarioId: 'S1', playId: 'P1' },
       ),
     );
@@ -312,7 +312,11 @@ const DIFF: ApiDemandDiff = {
 
 function withTrajectory(): FakeDaemon {
   const daemon = populated();
-  daemon.answers.set('/v1/plays/P1/trajectory', { items: playEvents(), nextCursor: null });
+  // The route answers the whole envelope of each event, with its schema version.
+  daemon.answers.set('/v1/plays/P1/trajectory', {
+    items: playEvents().map((item) => ({ ...item, schemaVersion: 1 })),
+    nextCursor: null,
+  });
   daemon.answers.set('/v1/plays/P1/demands/D1/diff', DIFF);
   return daemon;
 }
@@ -325,6 +329,10 @@ describe('the Trajectories in the api data mode', () => {
     await settle(
       () => pane(container, 'trajectories').textContent.includes('Pick a scenario'),
       'the first note',
+    );
+    await settle(
+      () => container.querySelectorAll('[data-sec="cen"] .item').length === 2,
+      'the scenarios',
     );
     click(scenarioRow(container, 'Vazio'));
     await settle(
@@ -343,7 +351,7 @@ describe('the Trajectories in the api data mode', () => {
 
     const attempt = query(trajectories, '.att button:not(.btn)');
     expect(query(attempt, 'b').textContent).toBe('D1 · attempt 1');
-    expect(query(attempt, 'small').textContent).toBe('done · 2 turns');
+    expect(query(attempt, 'small').textContent).toBe('ended · 2 turns');
     expect(trajectories.textContent).toContain('Play P1');
 
     const titles = texts(trajectories, '.steps details.step > summary');
