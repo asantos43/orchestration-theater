@@ -464,6 +464,33 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - Plugins, com o desenho gráfico dos painéis declarativos;
   - Agenda, Ordens, Bundles e Sessão direta (N394);
   - arrastar para reordenar os papéis.
+
+**Feito no P9** (branch `fase12/p9-lateral-config-plugins`; [V] verificado localmente, [N] não confirmado):
+- [V] `tsc -b`, eslint e prettier passam nos arquivos tocados. Nada rodou num navegador.
+- Lateral (`Sidebar.tsx`, `sidebar-subs.ts`): em modo `api`, as assinaturas vêm de `GET /v1/profiles` e da cota real do store `quotas` (barra de 5 h, barra fina de 7 d, o texto "% do teto" nas contas de API e locais), e mexem com o evento de cota. Daemon e Tema seguem a conexão e o `ThemeMode`. O contador de Plugins vem de `GET /v1/plugins`. Em modo `sample` o DOM é o do mockup.
+- Configurações (`panes/settings/*`, `SettingsPane.tsx`): as páginas Assinaturas, Executores, Papéis e Limites sobre as rotas de configuração que já existem. O rascunho e a validação ficam em `packages/client/src/models/tabs/settings/draft.ts` (com `draft.test.ts`), o mesmo modelo da TUI. Salvar é tudo ou nada: se um campo não passa, nada é enviado. Papéis: arrastar para reordenar (HTML5 drag and drop) e a cota que o papel usaria agora.
+- Plugins (`panes/plugins/*`, `PluginsPane.tsx`): lista dos plugins, detalhe lido por cartão e o desenho gráfico dos painéis declarativos, sobre `pluginsApiOf`.
+- Agenda, Ordens, Bundles e Sessão direta (N394), com `AgendaPane.tsx`, `OrdersPane.tsx`, `BundlesPane.tsx` e `DirectPane.tsx` (e as pastas `panes/agenda`, `orders`, `bundles` e `direct`): cada uma tem a tabela do mockup compartilhada pelos dois modos e um `live.tsx` que usa os modelos do cliente (`agendaApiOf`, as ordens do store `orders`, `bundlesApiOf`, `directApiOf`). Recarregam nos eventos `schedule.`, `directive.`, `bundle.` e `direct.`. Pausar, rodar agora, remover, desligar e fechar a sessão pedem confirmação, como na TUI.
+- Abas novas: `agenda`, `orders`, `bundles` e `direct` em `defaults.ts` (`TAB_IDS`) e `tabs.tsx`, antes de `settings`. As quatro telas saíram de `PENDING_SCREENS` e entraram em `SCREENS` na comparação de fidelidade.
+- Comum: `panes/shared` (`use-load.ts`, `use-events.ts`, `pane-state.tsx`), `tui-translate.ts` (o namespace `tui` carregado na web, para reaproveitar os textos dos modelos) e `styles/work.css`.
+- Chaves de configuração novas: nenhuma. Eventos de protocolo novos: nenhum, porque nada passou a ir só ao log (os erros de comando aparecem na tela e no `CommandError`).
+- Catálogo: blocos de primeiro nível `agenda`, `orders`, `bundles`, `direct`, `work`, `settings`, `plugins` e `sidebar` em `locales/en/web.json` e `locales/pt-BR/web.json`.
+- [N] Os testes (`work-panes.test.tsx`, `draft.test.ts`, e os de `api-mode`/`App`) não rodaram na máquina (ordem do dono); o resultado vale o da Agent CI (ver o relatório do passo). Não testado: o desenho dos painéis de plugin com um daemon de verdade, o arrastar dos papéis com o mouse, o login e o saldo reais, e a comparação de fidelidade das quatro telas novas (roda no `web-fidelity`).
+- [proposta] O que o P9 escolheu e o dono pode mudar:
+  - o namespace `tui` na web e o bloco `work`;
+  - Drenar, Remover e Reentrar pedem confirmação;
+  - a web não tem cenário selecionado, então Sessão direta, Ordens e Bundles têm seletor próprio de cenário ou projeto;
+  - novas abas e a ordem no menu (Agenda, Ordens, Bundles e Sessão direta antes de Configurações);
+  - Agenda sem a coluna "Janela" e sem "+ Nova tarefa" em modo `api` (a rota só pausa, retoma e roda; criar e apagar ficam no terminal, e a tela diz isso);
+  - Ordens só cria instrução e regra, e a suspensão sai do botão de uma ordem global;
+  - Bundles: a coluna Escopo diz `global` (não há liga por projeto), com um botão Detalhes e uma caixa de confirmação ao instalar;
+  - Sessão direta: seletor de cenário, uma quarta opção de espaço ("o configurado", `direct_session.workspace`), um cartão de conversa e a confirmação ao fechar;
+  - as regras de validação dos limites e o Salvar tudo ou nada;
+  - executores só de leitura em modo `api`, com os nomes brutos das chaves de limite como rótulo;
+  - sem botão de instalar plugin em modo `api` (a instalação é por Bundles);
+  - os controles de teto, "ao exceder" e troca de chave não aparecem em modo `api` (sem rota), e a lista de modelos depois do login (N324 B2) não foi portada;
+  - o `web.fidelity.mode` continua `report` (a pergunta ao dono: voltar para `fail` agora que a lateral e as quatro telas existem?), e o `+` de cenário da lateral continua inerte (é do P7).
+
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
 - **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
 
