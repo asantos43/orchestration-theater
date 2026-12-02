@@ -259,6 +259,12 @@ import {
   BrowserApprovalPayloadSchema,
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
+import {
+  FilesEditRefusedPayloadSchema,
+  FilesOpenedPayloadSchema,
+  FilesSavedPayloadSchema,
+  FilesShownPayloadSchema,
+} from './files-events.js';
 import { TerminalOutputPayloadSchema } from './terminal-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
@@ -336,6 +342,11 @@ import {
   ScheduleKeepAwakeReleasedPayloadSchema,
   ScheduleKeepAwakeStartedPayloadSchema,
 } from './keep-awake-events.js';
+import {
+  WebSessionOpenedPayloadSchema,
+  WebSessionClosedPayloadSchema,
+  WebSessionRejectedPayloadSchema,
+} from './web-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -600,6 +611,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'browser.approval',
     schemaVersion: 1,
     payload: BrowserApprovalPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.opened',
+    schemaVersion: 1,
+    payload: FilesOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.saved',
+    schemaVersion: 1,
+    payload: FilesSavedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.shown',
+    schemaVersion: 1,
+    payload: FilesShownPayloadSchema,
+  }),
+  defineEventType({
+    type: 'files.edit_refused',
+    schemaVersion: 1,
+    payload: FilesEditRefusedPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1578,6 +1609,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ScheduleKeepAwakeFailedPayloadSchema,
   }),
+  // The sign-in of the web interface: code, cookie, refusals (plan of Phase 12, P4).
+  defineEventType({
+    type: 'web.session.opened',
+    schemaVersion: 1,
+    payload: WebSessionOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'web.session.closed',
+    schemaVersion: 1,
+    payload: WebSessionClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'web.session.rejected',
+    schemaVersion: 1,
+    payload: WebSessionRejectedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1823,6 +1870,10 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
+export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
+export type FilesShownPayload = DaemonEventPayloads['files.shown'];
+export type FilesEditRefusedPayload = DaemonEventPayloads['files.edit_refused'];
 export type WorkspaceIntegratedPayload = DaemonEventPayloads['workspace.integrated'];
 export type WorkspaceIntegrationFailedPayload = DaemonEventPayloads['workspace.integration_failed'];
 export type DeliveryCompletedPayload = DaemonEventPayloads['delivery.completed'];
@@ -2000,6 +2051,9 @@ export type EditionPreinstallFailedPayload = DaemonEventPayloads['edition.preins
 export type ScheduleKeepAwakeStartedPayload = DaemonEventPayloads['schedule.keep_awake_started'];
 export type ScheduleKeepAwakeReleasedPayload = DaemonEventPayloads['schedule.keep_awake_released'];
 export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_awake_failed'];
+export type WebSessionOpenedPayload = DaemonEventPayloads['web.session.opened'];
+export type WebSessionClosedPayload = DaemonEventPayloads['web.session.closed'];
+export type WebSessionRejectedPayload = DaemonEventPayloads['web.session.rejected'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

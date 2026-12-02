@@ -10,8 +10,9 @@ import { API_VERSION, defineRoute, defineRoutes } from './route.js';
  */
 /**
  * What the daemon runs with as to the layers of guarantee (N334, 2026-11-26; [proposta]): whether
- * layer 3 (the sandbox) is there, and the `security.unenforced` the daemon started with (it is read
- * at the start: a write of the file waits for a restart). The interface says "reduced protection"
+ * layer 3 (the sandbox) is there, and the `security.unenforced` the daemon runs with now (N405: a hot
+ * key, so a write of the file changes it for the next session, and the daemon says so with a
+ * `daemon.notice`). The interface says "reduced protection"
  * when `layer3` is `false` and `unenforced` is not `refuse`, and "the Director will not open" when
  * `layer3` is `false` and `unenforced` is `refuse`.
  */

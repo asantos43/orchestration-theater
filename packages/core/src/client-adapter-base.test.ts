@@ -447,6 +447,23 @@ describe('ClientAdapter security.unenforced', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('reads a getter at each open, so a change reaches the next session only (N405)', async () => {
+    let mode: 'refuse' | 'warn' | 'allow' = 'refuse';
+    const { adapter, warnings } = setup({ ...short, unenforced: () => mode });
+    await expect(
+      adapter.openSession(profile, policy, '/work', new FakeSessionTransport()),
+    ).rejects.toBeInstanceOf(PermissionDenied);
+    mode = 'warn';
+    const open = await adapter.openSession(profile, policy, '/work', new FakeSessionTransport());
+    expect(warnings).toEqual([{ kind: 'unenforced', clientId: 'fake', short: ['network'] }]);
+    // The session that is open stays open when the mode goes back.
+    mode = 'refuse';
+    await open.close();
+    await expect(
+      adapter.openSession(profile, policy, '/work', new FakeSessionTransport()),
+    ).rejects.toBeInstanceOf(PermissionDenied);
+  });
+
   it('a throwing hook does not break the open', async () => {
     const { adapter } = setup({
       ...short,

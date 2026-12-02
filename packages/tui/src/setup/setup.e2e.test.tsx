@@ -243,7 +243,7 @@ describe('the setup assistant of the TUI, with a daemon', () => {
       return app.waitForText('Choose whether the assistant writes security.unenforced: warn.');
     }
 
-    it('on a yes writes warn, says the daemon must restart, and the review lists the key first', async () => {
+    it('on a yes writes warn, asks for no restart (N405), and the review lists the key first', async () => {
       const { daemon } = await startDaemon({ layer3: 'missing' });
       const app = await openTui(daemon);
       expect(await app.waitForText('Add an account of a client')).toContain('Step 1 of 6');
@@ -265,7 +265,7 @@ describe('the setup assistant of the TUI, with a daemon', () => {
 
       await key(app, ENTER);
       const done = await app.waitForText('Done. The configuration was written.');
-      expect(done).toContain('Restart the daemon for it to apply: security.unenforced');
+      expect(done).not.toContain('Restart the daemon');
       expect(await configFile(daemon)).toMatch(/unenforced:\s*warn/);
     }, 30_000);
 

@@ -416,8 +416,10 @@ export const SetupResultSchema = z.strictObject({
   /** The keys of `config.yaml` written. */
   written: z.array(z.string().min(1)),
   /**
-   * The keys written that only a restart of the daemon takes in (N334: `security.unenforced` is
-   * read at the start). Absent from a daemon older than N334 and when there is none.
+   * The keys written that only a restart of the daemon takes in. N405: `security.unenforced` is
+   * hot (the next session reads it), so the assistant lists none today; the field stays for keys
+   * of the start that a flow may write later. Absent when there is none (and from a daemon older
+   * than N334).
    */
   restart: z.array(z.string().min(1)).optional(),
 });

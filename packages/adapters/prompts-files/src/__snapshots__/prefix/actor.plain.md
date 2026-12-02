@@ -53,6 +53,7 @@ These are the only framework tools you can call:
 - `post_note`
 - `read_notes`
 - `ask_director`
+- `show_file`
 - `git_commit` (changes your worktree)
 - `restricted_shell` (changes your worktree)
 - `http_get` (reaches the network)

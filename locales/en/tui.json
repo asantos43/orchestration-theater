@@ -749,6 +749,14 @@
       "syncing": "syncing",
       "lost": "connection lost"
     },
+    "showFile": {
+      "shown": "The Actor of {{demand}} shows you the file {{path}}.",
+      "opened": "Opened a copy of {{path}} in the program of the system.",
+      "remote": "Remote session: {{path}} was not opened here (see it in the Arquivos panel).",
+      "unreadable": "{{path}} could not be read from the worktree.",
+      "too_large": "{{path}} is over app.files.max_size and was not opened.",
+      "failed": "The system could not open {{path}}."
+    },
     "mouse": {
       "copied": "Copied {{chars}} characters.",
       "copyFailed": {

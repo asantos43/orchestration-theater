@@ -297,8 +297,12 @@ export interface ClientAdapterOptions {
   readonly launchWrapper?: LaunchWrapper;
   /** Default: one layer for every field. */
   readonly minLayers?: MinLayers;
-  /** Default `refuse`. */
-  readonly unenforced?: UnenforcedMode;
+  /**
+   * Default `refuse`. A function is read at each session open, so a daemon can change the mode while
+   * it runs (N405: `security.unenforced` is a hot key); a fixed value never changes. Sessions
+   * already open keep the answer they got.
+   */
+  readonly unenforced?: UnenforcedMode | (() => UnenforcedMode);
   /**
    * Default `allow`. Whether a session opened with `purpose: 'catalog-probe'` skips the
    * `unenforced` check (`security.catalog_probe`). Work sessions are never affected. [proposta]
@@ -391,7 +395,7 @@ export abstract class ClientAdapter implements ClientAdapterContract {
   readonly #sandbox: SandboxCapabilities;
   readonly #launchWrapper: LaunchWrapper | undefined;
   readonly #minLayers: MinLayers;
-  readonly #unenforced: UnenforcedMode;
+  readonly #unenforced: UnenforcedMode | (() => UnenforcedMode);
   readonly #catalogProbe: CatalogProbeMode;
   readonly #conformance: ConformanceMode;
   readonly #cache: ConformanceCache;
@@ -969,10 +973,13 @@ export abstract class ClientAdapter implements ClientAdapterContract {
   }
 
   #assertGuaranteed(policy: RolePolicy, via: TransportId, purpose: SessionPurpose): void {
-    if (this.#unenforced === 'allow') return;
+    // N405: read now, once per session, so a hot change of `security.unenforced` reaches the next one.
+    const unenforced =
+      typeof this.#unenforced === 'function' ? this.#unenforced() : this.#unenforced;
+    if (unenforced === 'allow') return;
     const report = this.guarantee(policy, this.#sandbox, via);
     if (report.ok) return;
-    if (this.#unenforced === 'warn') {
+    if (unenforced === 'warn') {
       this.#warn({ kind: 'unenforced', clientId: this.id, short: report.short });
       return;
     }
