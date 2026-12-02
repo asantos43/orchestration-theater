@@ -398,6 +398,12 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
               tone: reason === 'cancelled' ? 'warn' : 'error',
             };
       endedLogins.current.set(profileId, end);
+      // `mode: null`: the login never opened, and the request that asked for it fails too. Whichever
+      // of the two comes first, no list of models follows it (#543): the same as the catch of
+      // `startLogin`, so the screen does not depend on the order of the event and the answer.
+      if (type === 'profile.login.failed' && payload.mode === null) {
+        pickAfterLogin.current.delete(profileId);
+      }
       const current = modeRef.current;
       if (current.kind === 'login' && current.profileId === profileId) {
         setMode(IDLE);

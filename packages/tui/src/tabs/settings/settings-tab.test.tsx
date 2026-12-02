@@ -286,9 +286,11 @@ class FakeSettingsApi implements SettingsApi {
       restart: [],
     } as unknown as ConfigEditResult);
   }
+  /** When set, the answer of `startLogin`: a test settles it after the events it sends. */
+  loginGate: Promise<StartProfileLoginResult> | undefined;
   startLogin(profileId: string): Promise<StartProfileLoginResult> {
     this.loginsStarted.push(profileId);
-    return Promise.resolve(this.loginAnswer);
+    return this.loginGate ?? Promise.resolve(this.loginAnswer);
   }
   submitLoginCode(_profileId: string, code: string): Promise<void> {
     this.codes.push(code);
@@ -1303,6 +1305,29 @@ describe('the list of models after the login of A (N324, part B2)', () => {
     expect(flat(app.frame())).toContain(
       `codex/alt: 2 Executors written (${PRESET_ID}, gpt-5-mini@codex/alt).`,
     );
+  });
+
+  it('opens no list when the login never opened, even when its event comes before the answer (#543)', async () => {
+    const { app, online, api, setup } = await openWithSetup();
+    let refuse: (error: Error) => void = () => undefined;
+    api.loginGate = new Promise((_resolve, reject) => {
+      refuse = reject;
+    });
+    await addAccount(app);
+    await waitUntil(() => api.loginsStarted.length === 1);
+    // The daemon writes the event before it answers the request with the error.
+    emit(online, 'profile.login.failed', {
+      profileId: 'codex/alt',
+      mode: null,
+      reason: 'unavailable',
+      durationMs: 1,
+    });
+    await app.settle();
+    refuse(new Error('the fake client has no login'));
+    await app.waitForText('the fake client has no login');
+    await app.settle();
+    expect(setup.read).toEqual([]);
+    expect(flat(app.frame())).not.toContain(TITLE);
   });
 
   it('an unchecked model of the preset goes in exclude', async () => {
