@@ -3,7 +3,7 @@
     "hint": "Rode \"ot --help\" para ver o uso.",
     "unknownCommand": "Comando desconhecido: \"{{command}}\".",
     "missingCommand": "Nenhum comando informado.",
-    "missingApiAction": "\"ot api\" precisa de uma ação: rotate-token.",
+    "missingApiAction": "\"ot api\" precisa de uma ação: rotate-token ou fingerprint.",
     "unknownApiAction": "Ação desconhecida \"{{action}}\" para \"ot api\".",
     "missingBackupPath": "\"ot restore\" precisa da pasta do backup a restaurar.",
     "tooManyArguments": "Argumentos demais para \"ot {{command}}\".",
@@ -123,7 +123,9 @@
       "time": "use AAAA-MM-DD HH:MM (no --tz) ou um instante com deslocamento, como 2026-12-01T09:00:00-03:00",
       "zone": "não é um fuso que o sistema conhece (use um nome IANA, como America/Sao_Paulo)",
       "one": "dê exatamente um gatilho: --cron, --at, --every ou --after-reset"
-    }
+    },
+    "missingPairDevice": "\"ot pair revoke\" precisa do id de um aparelho (veja \"ot pair list\").",
+    "unknownPairAction": "Ação desconhecida \"{{action}}\" para \"ot pair\" (list ou revoke)."
   },
   "daemon": {
     "running": "Daemon do OTheater em execução (pid {{pid}}), dados em {{dataDir}}. Pressione Ctrl+C para parar.",
@@ -154,7 +156,8 @@
     "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para pedir a troca ao daemon.",
     "unreachable": "Não foi possível falar com a API do daemon em {{url}}.",
     "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode ser antigo: confira se é deste daemon.",
-    "failed": "O daemon não conseguiu trocar o token (HTTP {{status}})."
+    "failed": "O daemon não conseguiu trocar o token (HTTP {{status}}).",
+    "noCertificate": "Não há certificado na pasta de dados. O daemon cria um ao iniciar com api.remote: vpn."
   },
   "web": {
     "off": "\"ot web\" está desligado (web.open: off). Troque para auto ou print para usá-lo.",
@@ -1608,10 +1611,13 @@
       "api": {
         "summary": "O token da API local",
         "description": "O token da API local (com o daemon parado ou em execução).",
-        "usage": "ot api rotate-token",
+        "usage": "ot api rotate-token | fingerprint",
         "actions": {
           "rotate-token": {
             "summary": "Troca o token da API"
+          },
+          "fingerprint": {
+            "summary": "Mostrar a impressão digital do certificado do ouvinte da VPN"
           }
         }
       },
@@ -1728,6 +1734,19 @@
             "summary": "mostrar JSON; com add e sem --yes, só o rascunho"
           }
         }
+      },
+      "pair": {
+        "summary": "Parear um celular ou outro computador com este daemon",
+        "description": "Pede ao daemon em execução um código de pareamento de seis dígitos (vale uma vez e expira em poucos minutos) e o mostra com o endereço e a impressão digital do certificado. O aparelho troca o código pelo próprio token. \"list\" mostra os aparelhos pareados e \"revoke\" corta um deles. Exige api.remote em vpn ou proxy.",
+        "usage": "ot pair [list | revoke <id>]",
+        "actions": {
+          "list": {
+            "summary": "Listar os aparelhos pareados"
+          },
+          "revoke": {
+            "summary": "Revogar o token de um aparelho"
+          }
+        }
       }
     }
   },
@@ -1787,5 +1806,22 @@
       "started": "{{id}}: {{count}} execução iniciada.",
       "none": "{{id}}: nenhuma execução iniciada (o momento foi pulado, adiado ou falhou ao começar; veja os eventos)."
     }
+  },
+  "pair": {
+    "noApi": "Nenhum daemon roda nesta pasta de dados, ou a API dele está desligada ou o api.json está velho. Inicie com \"ot daemon\" e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para pedir o código ao daemon.",
+    "unreachable": "Não foi possível alcançar a API do daemon em {{url}}.",
+    "remoteOff": "O pareamento está desligado: o daemon não serve um endereço remoto. Ponha api.remote em vpn ou proxy e reinicie o daemon.",
+    "noSuchDevice": "Esse aparelho não existe, ou o pareamento está desligado (api.remote).",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode estar velho: confira se é deste daemon.",
+    "failed": "O daemon não pôde responder (HTTP {{status}}).",
+    "code": "Código de pareamento: {{code}}\nVale uma vez e expira em {{seconds}} s. Digite no aparelho; ele não é guardado em lugar nenhum.",
+    "address": "Endereço: {{url}}",
+    "fingerprint": "Impressão digital do certificado (SHA-256), para conferir no aparelho:\n{{fingerprint}}",
+    "proxyCertificate": "O certificado é o do proxy reverso; não há impressão digital para conferir.",
+    "revoked": "Aparelho revogado. O token dele não vale mais e os fluxos abertos foram fechados.",
+    "noDevices": "Nenhum aparelho pareado.",
+    "device": "{{id}}  {{name}}  pareado em {{createdAt}}  visto por último {{lastSeen}}",
+    "never": "nunca"
   }
 }

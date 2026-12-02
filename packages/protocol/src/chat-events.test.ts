@@ -134,6 +134,13 @@ describe('the events of the chat WebSocket (P7 of docs/17)', () => {
     expect(
       buildDaemonEvent('prompt.queued', { promptId: 'p1', source: 'producer', priority: 100 }).type,
     ).toBe('prompt.queued');
-    expect(API_REJECTION_REASONS).toEqual(['token', 'host', 'origin', 'ticket', 'message']);
+    expect(API_REJECTION_REASONS).toEqual([
+      'token',
+      'host',
+      'origin',
+      'ticket',
+      'message',
+      'transport',
+    ]);
   });
 });

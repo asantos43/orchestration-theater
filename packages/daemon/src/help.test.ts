@@ -41,7 +41,8 @@ const PARSER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   bundle: BUNDLE_ACTIONS,
   config: CONFIG_ACTIONS,
   trajectory: TRAJECTORY_ACTIONS,
-  api: ['rotate-token'],
+  api: ['rotate-token', 'fingerprint'],
+  pair: ['list', 'revoke'],
 };
 
 /** The lines of a section (`Options:`), up to the blank line that closes it. */

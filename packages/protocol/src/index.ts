@@ -28,6 +28,7 @@ export * from './prompt-events.js';
 export * from './role-events.js';
 export * from './keep-awake-events.js';
 export * from './web-events.js';
+export * from './remote-events.js';
 export * from './scenario-template-events.js';
 export * from './update-events.js';
 export * from './browser-events.js';

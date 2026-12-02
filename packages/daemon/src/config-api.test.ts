@@ -9,6 +9,11 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       port: 'auto',
       token: 'persistent',
       remote: 'off',
+      vpn_interface: 'auto',
+      vpn: { port: 7443, hosts: [], cert_validity: 315_360_000_000 },
+      proxy: { forwarded_proto: 'require' },
+      pair: { ttl: 120_000, max_attempts: 5, max_devices: 16 },
+      remote_owner_token: 'refuse',
       cors: { origins: [] },
       max_body_bytes: 1_048_576,
       rejection_events: { every: 10_000 },
@@ -54,13 +59,74 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
     expect(() => parseConfig('api:\n  token: forever\n')).toThrow(/api\.token/);
   });
 
-  it('accepts remote off and refuses vpn and proxy with the Phase 12 message', () => {
+  it('accepts the remote modes off, vpn and proxy, and rejects any other word', () => {
     expect(API_REMOTE_MODES).toEqual(['off', 'vpn', 'proxy']);
     expect(parseConfig('api:\n  remote: off\n').api.remote).toBe('off');
-    for (const mode of ['vpn', 'proxy']) {
-      expect(() => parseConfig(`api:\n  remote: ${mode}\n`)).toThrow(/Phase 12/);
-    }
+    expect(parseConfig('api:\n  remote: vpn\n').api.remote).toBe('vpn');
     expect(() => parseConfig('api:\n  remote: public\n')).toThrow(/api\.remote/);
+  });
+
+  it('asks for api.proxy.public_url when the mode is proxy, and takes only an https origin', () => {
+    expect(() => parseConfig('api:\n  remote: proxy\n')).toThrow(/public_url/);
+    const ok = parseConfig(
+      'api:\n  remote: proxy\n  proxy:\n    public_url: https://ot.example.com\n',
+    ).api;
+    expect(ok.proxy).toEqual({
+      public_url: 'https://ot.example.com',
+      forwarded_proto: 'require',
+    });
+    for (const bad of [
+      'http://ot.example.com',
+      'https://ot.example.com/path',
+      'ot.example.com',
+      '"https://ot.example.com/"',
+    ]) {
+      expect(() => parseConfig(`api:\n  proxy:\n    public_url: ${bad}\n`)).toThrow(/public_url/);
+    }
+    expect(
+      parseConfig('api:\n  proxy:\n    forwarded_proto: ignore\n').api.proxy.forwarded_proto,
+    ).toBe('ignore');
+    expect(() => parseConfig('api:\n  proxy:\n    forwarded_proto: maybe\n')).toThrow(
+      /forwarded_proto/,
+    );
+  });
+
+  it('takes api.vpn_interface as auto or a name, and refuses an empty or a path-like one', () => {
+    expect(parseConfig('api:\n  vpn_interface: tailscale0\n').api.vpn_interface).toBe('tailscale0');
+    expect(parseConfig('api:\n  vpn_interface: "Wi-Fi 2"\n').api.vpn_interface).toBe('Wi-Fi 2');
+    for (const bad of ['""', '"a/b"', '"a\\\\b"']) {
+      expect(() => parseConfig(`api:\n  vpn_interface: ${bad}\n`)).toThrow(/vpn_interface/);
+    }
+  });
+
+  it('takes the api.vpn keys: a fixed or auto port, extra hosts and the validity of the certificate', () => {
+    const vpn = parseConfig(
+      'api:\n  vpn:\n    port: auto\n    hosts: [host.tailnet.ts.net, 100.64.0.7]\n    cert_validity: 30d\n',
+    ).api.vpn;
+    expect(vpn).toEqual({
+      port: 'auto',
+      hosts: ['host.tailnet.ts.net', '100.64.0.7'],
+      cert_validity: 2_592_000_000,
+    });
+    expect(() => parseConfig('api:\n  vpn:\n    port: 80\n')).toThrow(/port/);
+    for (const bad of ['"host:7443"', '"https://host"', '"a b"', '""']) {
+      expect(() => parseConfig(`api:\n  vpn:\n    hosts: [${bad}]\n`)).toThrow(/hosts/);
+    }
+    expect(() => parseConfig('api:\n  vpn:\n    cert_validity: 0s\n')).toThrow(/cert_validity/);
+  });
+
+  it('takes the api.pair keys and api.remote_owner_token', () => {
+    expect(
+      parseConfig('api:\n  pair:\n    ttl: 30s\n    max_attempts: 3\n    max_devices: 2\n').api
+        .pair,
+    ).toEqual({ ttl: 30_000, max_attempts: 3, max_devices: 2 });
+    for (const bad of ['ttl: 0s', 'max_attempts: 0', 'max_attempts: 21', 'max_devices: 0']) {
+      expect(() => parseConfig(`api:\n  pair:\n    ${bad}\n`)).toThrow(/pair/);
+    }
+    expect(parseConfig('api:\n  remote_owner_token: accept\n').api.remote_owner_token).toBe(
+      'accept',
+    );
+    expect(() => parseConfig('api:\n  remote_owner_token: maybe\n')).toThrow(/remote_owner_token/);
   });
 
   it('takes a list of origins, and rejects a path, a wildcard or a bare host', () => {
