@@ -267,6 +267,14 @@ import {
   FilesShownPayloadSchema,
 } from './files-events.js';
 import { TerminalOutputPayloadSchema } from './terminal-events.js';
+import {
+  TerminalClosedPayloadSchema,
+  TerminalDegradedPayloadSchema,
+  TerminalDeniedPayloadSchema,
+  TerminalOpenedPayloadSchema,
+  TerminalSocketClosedPayloadSchema,
+  TerminalToolUsedPayloadSchema,
+} from './terminal-session-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
   PluginDisabledPayloadSchema,
@@ -348,6 +356,15 @@ import {
   WebSessionClosedPayloadSchema,
   WebSessionRejectedPayloadSchema,
 } from './web-events.js';
+import {
+  ApiDeviceRevokedPayloadSchema,
+  ApiPairCompletedPayloadSchema,
+  ApiPairIssuedPayloadSchema,
+  ApiPairRejectedPayloadSchema,
+  ApiRemoteDegradedPayloadSchema,
+  ApiRemoteStartedPayloadSchema,
+  ApiTlsGeneratedPayloadSchema,
+} from './remote-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -632,6 +649,36 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'files.edit_refused',
     schemaVersion: 1,
     payload: FilesEditRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.opened',
+    schemaVersion: 1,
+    payload: TerminalOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.closed',
+    schemaVersion: 1,
+    payload: TerminalClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.denied',
+    schemaVersion: 1,
+    payload: TerminalDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.tool_used',
+    schemaVersion: 1,
+    payload: TerminalToolUsedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.degraded',
+    schemaVersion: 1,
+    payload: TerminalDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.socket_closed',
+    schemaVersion: 1,
+    payload: TerminalSocketClosedPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1631,6 +1678,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WebSessionRejectedPayloadSchema,
   }),
+  // The remote API: the VPN and proxy modes, the certificate, the pairing and the devices (plan of Phase 12, P18a).
+  defineEventType({
+    type: 'api.remote.started',
+    schemaVersion: 1,
+    payload: ApiRemoteStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.remote.degraded',
+    schemaVersion: 1,
+    payload: ApiRemoteDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.tls.generated',
+    schemaVersion: 1,
+    payload: ApiTlsGeneratedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.issued',
+    schemaVersion: 1,
+    payload: ApiPairIssuedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.completed',
+    schemaVersion: 1,
+    payload: ApiPairCompletedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.rejected',
+    schemaVersion: 1,
+    payload: ApiPairRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.device.revoked',
+    schemaVersion: 1,
+    payload: ApiDeviceRevokedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1876,6 +1959,12 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
+export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
+export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
+export type TerminalToolUsedPayload = DaemonEventPayloads['terminal.tool_used'];
+export type TerminalDegradedPayload = DaemonEventPayloads['terminal.degraded'];
+export type TerminalSocketClosedPayload = DaemonEventPayloads['terminal.socket_closed'];
 export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
 export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
 export type FilesShownPayload = DaemonEventPayloads['files.shown'];
@@ -2061,6 +2150,13 @@ export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_
 export type WebSessionOpenedPayload = DaemonEventPayloads['web.session.opened'];
 export type WebSessionClosedPayload = DaemonEventPayloads['web.session.closed'];
 export type WebSessionRejectedPayload = DaemonEventPayloads['web.session.rejected'];
+export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];
+export type ApiRemoteDegradedPayload = DaemonEventPayloads['api.remote.degraded'];
+export type ApiTlsGeneratedPayload = DaemonEventPayloads['api.tls.generated'];
+export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
+export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
+export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
+export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

@@ -27,6 +27,7 @@ import { SCENARIO_ROUTES } from './scenarios.js';
 import { SCHEDULE_ROUTES } from './schedules.js';
 import { SETUP_ROUTES } from './setup.js';
 import { TELEMETRY_ROUTES } from './telemetry.js';
+import { TERMINAL_ROUTES } from './terminal.js';
 import { TRAJECTORY_ROUTES } from './trajectories.js';
 import { USAGE_ROUTES } from './usage.js';
 import { HEALTH_ROUTES } from './health.js';
@@ -34,6 +35,7 @@ import { UPDATE_ROUTES } from './updates.js';
 import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 import { WEB_ROUTES } from './web.js';
+import { PAIRING_ROUTES } from './pairing.js';
 
 /**
  * Every route of the daemon API, keyed by `id`. A resource keeps its routes in its own file of
@@ -45,6 +47,7 @@ export const API_ROUTES = {
   ...STATUS_ROUTES,
   ...EVENT_ROUTES,
   ...CHAT_ROUTES,
+  ...TERMINAL_ROUTES,
   ...LAYOUT_ROUTES,
   ...ADMIN_ROUTES,
   ...ATTACHMENT_ROUTES,
@@ -76,6 +79,7 @@ export const API_ROUTES = {
   ...WORKFLOW_ROUTES,
   ...HEALTH_ROUTES,
   ...WEB_ROUTES,
+  ...PAIRING_ROUTES,
 } as const;
 
 export type ApiRouteId = keyof typeof API_ROUTES;

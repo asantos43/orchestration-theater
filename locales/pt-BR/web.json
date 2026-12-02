@@ -108,7 +108,297 @@
     "file": "@ arquivo",
     "commands": "/ comandos",
     "send": "Enviar",
-    "resizer": "Arraste para ajustar a largura do chat · duplo clique restaura"
+    "resizer": "Arraste para ajustar a largura do chat · duplo clique restaura",
+    "title": "Chat",
+    "empty": "Nada dito ainda.",
+    "noConnection": "O chat não está ligado ao daemon.",
+    "shellNoAttachments": "Um comando ! não aceita anexos.",
+    "shellRunningOne": "rodando: ! {{command}}",
+    "shellRunningMany": "{{n}} comandos rodando",
+    "stage": "etapa: {{state}}",
+    "pendingOne": "{{n}} decisão pendente",
+    "pendingMany": "{{n}} decisões pendentes",
+    "director": {
+      "asleep": "Diretor adormecido",
+      "turn": "Diretor em turno",
+      "turnStop": "Diretor em turno ({{key}} para)",
+      "active": "Diretor ativo"
+    },
+    "directorFooter": {
+      "pending": ", troca na fila",
+      "source": {
+        "override": "sua escolha",
+        "default": "padrão"
+      }
+    },
+    "directorPicker": {
+      "title": "Diretor deste cenário",
+      "current": "agora",
+      "isDefault": "padrão",
+      "invalid": "inválido: {{reason}}",
+      "quota": "cota {{state}}",
+      "model": "modelo: {{model}}",
+      "effort": "esforço: {{effort}}",
+      "default": "voltar ao padrão"
+    },
+    "waits": "esperando: {{what}}",
+    "connection": {
+      "connecting": "conectando",
+      "open": "conectado",
+      "retrying": "reconectando",
+      "closed": "desconectado"
+    },
+    "card": {
+      "title": {
+        "default": "O Diretor precisa de uma decisão",
+        "producer_question": "O Diretor pergunta a você",
+        "producer_menu": "A peça precisa de você",
+        "ideas_group": "Um grupo de ideias espera a sua aprovação"
+      },
+      "other": "Outra (digite a resposta)",
+      "keepPrompt": "Quais ideias você mantém?",
+      "shell": {
+        "prompt": "Enviar a saída de ! {{command}} ao Diretor?",
+        "send": "Enviar",
+        "sendDescription": "O Diretor lê o resultado e a saída.",
+        "keep": "Manter aqui",
+        "keepDescription": "A saída fica só no chat e no log.",
+        "resultOne": "Terminou com o código {{code}}; {{n}} linha de saída.",
+        "resultMany": "Terminou com o código {{code}}; {{n}} linhas de saída."
+      },
+      "option": {
+        "redefine_need": "Redefinir a necessidade",
+        "raise_limit": "Aumentar o limite",
+        "deliver_ready": "Entregar o que está pronto",
+        "accept_as_is": "Aceitar como está",
+        "redo_on_new_base": "Refazer na nova base",
+        "deliver_with_conflict": "Entregar com os conflitos listados",
+        "deliver_pr": "Abrir um pull request",
+        "deliver_merge": "Mesclar na base",
+        "cancel": "Cancelar a peça",
+        "not_done": "Não concluído",
+        "done": "Concluído",
+        "approve": "Aprovar",
+        "refuse": "Recusar",
+        "edit": "Editar a necessidade",
+        "keep": "Manter só algumas ideias"
+      },
+      "idea": "{{id}}: {{text}}",
+      "leftOut": "Ficou de fora {{id}}: {{reason}}{{question}}",
+      "need": "Necessidade: {{need}}",
+      "typing": "Escreva a resposta",
+      "answering": "Enviando…",
+      "incomplete": "A resposta está incompleta.",
+      "pickOne": "Escolha uma opção.",
+      "progress": "{{n}} de {{total}}",
+      "submit": "OK",
+      "textOptional": "Escreva uma observação (opcional)",
+      "textRequired": "Escreva a resposta."
+    },
+    "entry": {
+      "sometime": "depois",
+      "waitReason": {
+        "quota": "cota de {{profiles}}",
+        "spend_cap": "teto de gasto de {{profiles}}",
+        "budget": "orçamento de {{profiles}}",
+        "rate_limit": "limite de taxa de {{profiles}}",
+        "unavailable": "{{profiles}} indisponível"
+      },
+      "workflowBudget": {
+        "pause": "O orçamento da ligação {{bindingId}} ({{workflowId}}) acabou ({{spent}} de {{budget}} USD): pausada.",
+        "stop": "O orçamento da ligação {{bindingId}} ({{workflowId}}) acabou ({{spent}} de {{budget}} USD): parada."
+      },
+      "notification": {
+        "finished": "Concluída: {{title}}",
+        "failed": "Falhou: {{title}}",
+        "paused": "Pausada: {{title}}",
+        "decision_needed": "Precisa da sua decisão: {{title}}",
+        "info": "{{title}}"
+      },
+      "handoff": "A tentativa {{attemptId}} passou de {{from}} para {{to}} ({{cause}}).",
+      "selectionWait": "O papel {{role}} espera um Executor: {{on}}. Próxima olhada às {{until}}.",
+      "resetWait": "A tentativa {{attemptId}} espera {{executor}} até {{until}}.",
+      "failover": {
+        "switched": "O Diretor passou de {{from}} para {{to}} ({{cause}}); o trabalho segue.",
+        "waiting": "O Diretor de {{from}} está esperando ({{cause}}) até {{until}}.",
+        "unavailable": "O Diretor está indisponível ({{cause}}); a fila para até o próximo prompt.",
+        "detail": "Motivo: {{detail}}",
+        "permissionHint": "Para abrir o Diretor aqui, ative a camada de proteção que falta (como o sandbox) ou mude `security.unenforced`.",
+        "cause": {
+          "quota_exhausted": "cota esgotada",
+          "spend_cap": "teto de gasto",
+          "transient": "erro do provedor",
+          "client_crash": "cliente caiu",
+          "daemon_restart": "reinício do daemon",
+          "timeout": "tempo esgotado",
+          "stuck": "travado",
+          "refusal": "recusa do modelo",
+          "permission": "recusado pela política de segurança",
+          "profile_removed": "perfil removido",
+          "paused": "pausado"
+        }
+      },
+      "directorSwitch": {
+        "live": "O Diretor passou a rodar {{what}} ({{source}}).",
+        "new_session": "O Diretor passou de {{from}} para {{what}} ({{source}}): sessão nova.",
+        "baton": "O Diretor seguiu com {{what}} ({{source}}) numa sessão nova.",
+        "stored": "O Diretor vai usar {{what}} ({{source}}) quando a sessão abrir.",
+        "unchanged": "O Diretor já rodava {{what}} ({{source}}).",
+        "override": "sua escolha",
+        "default": "o padrão",
+        "defaultExecutor": "o Executor padrão do papel"
+      },
+      "recovery": "Depois da reinicialização: {{resumed}} retomadas, {{settled}} resolvidas, {{waiting}} esperando.",
+      "generatedNone": "O Diretor respondeu sem nenhuma ação.",
+      "generatedTools": "O Diretor agiu: {{tools}}.{{play}}",
+      "generatedPlay": "Peça {{id}}.",
+      "toolFailed": "{{name}} (falhou)",
+      "held": "A fila de ideias parou: {{what}} ({{reason}}).",
+      "heldWhat": {
+        "author_failed": "o autor falhou",
+        "author_left_all_out": "o autor deixou todas as ideias de fora",
+        "group_refused": "o grupo foi recusado",
+        "play_not_opened": "a peça não abriu",
+        "play_ended": "a peça {{playId}} terminou"
+      },
+      "play": "A peça {{id}} está agora em {{state}}.",
+      "shellStarted": "Rodando em {{place}}…",
+      "shell": {
+        "exited": "Terminou com o código {{code}} em {{seconds}} s.",
+        "timeout": "Parado após {{seconds}} s (limite de tempo).",
+        "failed": "Falhou: {{error}}"
+      },
+      "shellCut": {
+        "head": "(primeiras {{shown}} de {{total}} linhas)",
+        "tail": "(últimas {{shown}} de {{total}} linhas)"
+      },
+      "shellAskedInput": "O comando pediu uma entrada; ela não foi dada.",
+      "shellContext": {
+        "sent": "O Diretor recebeu o resultado e a saída.",
+        "asked": "O Diretor ainda não viu: a sua resposta decide.",
+        "never": "Fica fora do que o Diretor lê."
+      },
+      "shellRefusedFor": "! {{command}}: {{reason}}",
+      "shellRefused": {
+        "forbidden": "O comando ! está desligado (chaves chat.shell_command e app.terminal).",
+        "conflict": "Há comandos ! demais rodando; espere um terminar.",
+        "unavailable": "O comando ! não pode rodar agora: {{message}}",
+        "invalid_input": "O comando ! está vazio.",
+        "not_found": "O cenário não foi encontrado.",
+        "other": "O comando ! foi recusado: {{message}}"
+      },
+      "error": "Erro: {{message}}",
+      "local": {
+        "reconnected": "Reconectado ao daemon.",
+        "connectionLost": "A conexão com o daemon caiu; tentando de novo.",
+        "sendFailed": "Não foi possível enviar: {{message}}"
+      },
+      "queued": "(na fila)"
+    },
+    "stageName": {
+      "NEED": "necessidade",
+      "PLANNING": "planejando",
+      "CLARIFYING": "esclarecendo",
+      "REVIEWING_PLAN": "revisando o plano",
+      "SCRIPTING": "roteirizando",
+      "REVIEWING_SCRIPT": "revisando o roteiro",
+      "EXECUTING": "executando",
+      "INTEGRATING": "integrando",
+      "CRITIQUING": "criticando",
+      "DECIDING": "decidindo",
+      "DELIVERING": "entregando",
+      "AWAITING_PRODUCER": "esperando você",
+      "DONE": "concluída",
+      "CANCELLED": "cancelada"
+    },
+    "security": {
+      "reduced": "Proteção reduzida: sem a camada 3 (sandbox), security.unenforced={{value}}",
+      "refuse": "O Diretor não abre: sem a camada 3 (sandbox), security.unenforced=refuse. Corrija: {{key}} em Configurações (assistente) ou edite a chave."
+    },
+    "update": {
+      "found": "↑ {{version}} encontrada",
+      "ready": "↑ {{version}} pronta",
+      "apply": "aplicar"
+    },
+    "avatar": "D",
+    "who": "Orquestrador (Diretor)",
+    "whoNone": "Diretor ainda não escolhido",
+    "resume": "Retomar a peça",
+    "cancelAsk": "Clique de novo para cancelar a peça",
+    "controlFailed": "A peça não atendeu: {{code}}",
+    "attachment": {
+      "remove": "Remover {{marker}}"
+    },
+    "confirm": {
+      "title": "Confirmar o comando",
+      "yes": "Confirmar",
+      "no": "Cancelar"
+    },
+    "dwrap": {
+      "director": "Diretor",
+      "none": "ainda não escolhido",
+      "pick": "escolher",
+      "unset": "sem valor",
+      "close": "Fechar",
+      "model": "modelo",
+      "effort": "esforço",
+      "modelMenu": "Modelo do Diretor",
+      "effortMenu": "Esforço do Diretor",
+      "pending": "troca na fila"
+    },
+    "enqueue": "Enfileirar",
+    "messageLabel": "Mensagem ao Orquestrador",
+    "noScenario": "Nenhum cenário aberto. Escolha um na barra lateral.",
+    "noScenarioPlaceholder": "Escolha um cenário para conversar",
+    "noScenarioTarget": "sem cenário",
+    "pathAdd": "Adicionar",
+    "pathCancel": "Cancelar",
+    "pathPrompt": "Caminho do arquivo (na pasta do cenário)",
+    "queue": {
+      "count": "{{n}} na fila",
+      "title": "Fila",
+      "holdHint": "Ficam retidas até o Diretor terminar o turno; seguem nesta ordem.",
+      "sentHint": "Enviadas já; o Diretor as lê nesta ordem."
+    },
+    "stopReply": "Parar a resposta (Esc)",
+    "targetLive": "↳ {{name}}",
+    "tray": {
+      "title": "Indicações",
+      "hint": "Vão com a próxima mensagem. Clique no id para pôr a marca no texto.",
+      "clear": "Limpar tudo",
+      "insert": "Pôr [{{id}}] no texto",
+      "remove": "Remover {{id}}",
+      "kind": {
+        "web_element": "elemento da web",
+        "code_snippet": "código",
+        "terminal_snippet": "terminal"
+      }
+    },
+    "kind": {
+      "project": "projeto",
+      "task": "tarefa",
+      "chat": "chat"
+    },
+    "tag": {
+      "handoff": "passagem",
+      "selection_wait": "espera",
+      "reset_wait": "espera",
+      "director_failover": "diretor",
+      "director_switch": "diretor",
+      "workflow_budget": "orçamento",
+      "notification": "aviso",
+      "recovery": "retomada",
+      "held": "fila",
+      "play": "peça",
+      "command": "comando",
+      "error": "erro",
+      "local": "chat",
+      "generated": "diretor",
+      "shell_refused": "!",
+      "shellStarted": "!",
+      "shellFinished": "!",
+      "shellRefused": "!"
+    }
   },
   "overview": {
     "pipeline": {

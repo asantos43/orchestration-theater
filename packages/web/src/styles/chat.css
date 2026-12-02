@@ -1,0 +1,482 @@
+/* The chat of the web (P7 of docs/32). The P1c block of the mockup (`docs/framework-ideas/mockup/app.html`):
+   the text box with attachments, the tray of indications, the queue, the menus and the dialog. It
+   only uses the tokens of `:root`. The classes that start with `chat-` are the web's own. [proposta] */
+.composer .box {
+  position: relative;
+}
+.cx {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cx:empty {
+  display: none;
+}
+.cx.a {
+  margin: 0 0 6px;
+}
+.tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 2px 4px 2px 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+.tchip .tid {
+  font: 700 10.5px var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: 0 5px;
+  flex: none;
+}
+.tchip .tn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tchip small {
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.tchip .x {
+  border: 0;
+  background: none;
+  color: var(--faint);
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  line-height: 1;
+  padding: 0;
+  flex: none;
+}
+.tchip .x:hover {
+  background: var(--line);
+  color: var(--text);
+}
+.tchip.t-web .tid {
+  color: var(--info);
+  background: var(--info-soft);
+}
+.tchip.t-code .tid {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.tchip.t-term .tid {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.tray {
+  max-width: 860px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 6px 8px;
+}
+.tray[hidden] {
+  display: none;
+}
+.tray-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.tray-h .sp {
+  flex: 1;
+}
+.composer .tools {
+  flex-wrap: wrap;
+}
+.composer .tools .ib {
+  width: 26px;
+  height: 26px;
+}
+.composer .tools .btn.stop {
+  margin-left: auto;
+  color: var(--err);
+}
+.composer .tools .btn.stop + .btn {
+  margin-left: 0;
+}
+.queue {
+  max-width: 860px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.queue[hidden] {
+  display: none;
+}
+.queue-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.queue-h .sp {
+  flex: 1;
+}
+.queue .ord {
+  padding: 0 8px 8px;
+}
+.queue .ord li .qt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dwrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.dwrap .menu {
+  align-self: center;
+}
+.composer .menu-pop {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  min-width: 230px;
+  max-width: min(320px, 86vw);
+}
+.composer .menu-pop button small {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.composer .menu-pop .ft {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.dwrap .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dwrap .sp {
+  flex: 1;
+}
+
+/* The overlay and the dialog (the Director selector). */
+.chat-ovl {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim, rgba(16, 24, 40, 0.45));
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+.chat-ovl .dlg {
+  width: min(680px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--pop);
+}
+.dlg-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.dlg-h h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  flex: 1;
+  min-width: 0;
+}
+.dlg-b {
+  padding: 14px;
+}
+.dlg-f {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+}
+.dopt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: var(--panel);
+}
+.dopt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dopt .d {
+  grid-column: 1/-1;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.dopt button {
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+}
+
+/* The chat of the web on the daemon's data. */
+.chat-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  background: var(--panel-2);
+}
+.chat-note.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.chat-note.err {
+  background: var(--err-soft);
+  color: var(--err);
+}
+.chat-note .sp {
+  flex: 1;
+}
+.chat-empty {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+  padding: 24px 16px;
+  font-size: 13px;
+}
+.m .term {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font: 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.m .term .hd {
+  font-weight: 700;
+  color: var(--accent);
+}
+.m .term .n-ok {
+  color: var(--ok);
+}
+.m .term .n-warn {
+  color: var(--warn);
+}
+.m .term .n-error {
+  color: var(--err);
+}
+.m .term .n-dim {
+  color: var(--faint);
+}
+.m.orq,
+.m.you {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m.q {
+  opacity: 0.75;
+}
+.decision .chat-ctx {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.decision .chat-ctx div {
+  margin: 0 0 2px;
+}
+.decision .chat-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  text-align: left;
+}
+.decision .chat-opt small {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: normal;
+}
+.decision .chat-opt.on {
+  outline: 2px solid var(--accent);
+}
+.decision .opts.col {
+  flex-direction: column;
+  align-items: stretch;
+}
+.decision .chat-in {
+  width: 100%;
+  margin: 8px 0 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.decision .chat-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.decision .chat-foot .sp {
+  flex: 1;
+}
+.decision .chat-prog {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.chat-sugg {
+  max-width: 860px;
+  margin: 0 auto 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 4px;
+  box-shadow: var(--pop);
+}
+.chat-sugg button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: baseline;
+  border: 0;
+  background: none;
+  padding: 5px 8px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.chat-sugg button.on,
+.chat-sugg button:hover {
+  background: var(--panel-2);
+}
+.chat-sugg .nm {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.chat-sugg .ds {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.chat-path {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+.chat-path input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.chat-confirm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  font-size: 12.5px;
+}
+.chat-confirm .sp {
+  flex: 1;
+  min-width: 120px;
+}
+.chat-err {
+  color: var(--err);
+  font-size: 12px;
+}
+.composer .tools .chat-err {
+  flex: 1;
+  min-width: 0;
+}
+.ctx-acts .ib.on-stop {
+  color: var(--err);
+}
+.pill.chat-conn {
+  background: var(--err-soft);
+  color: var(--err);
+}
+@media (max-width: 760px) {
+  .composer .tools {
+    gap: 6px;
+  }
+  .queue .ord li .qt {
+    white-space: normal;
+  }
+  .dwrap .sp {
+    display: none;
+  }
+  .tchip .tn {
+    max-width: 46vw;
+  }
+}

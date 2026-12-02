@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiContext } from '../api-context.js';
+import { ChatLive } from './chat/ChatLive.js';
 import { WorkToggleIcon } from './icons.js';
 
 type SystemTone = '' | 'ok' | 'warn';
@@ -11,7 +13,7 @@ interface SystemLine {
   readonly time: string;
 }
 
-/** The example thread of the mockup; the texts are `sample.chat.*`. P8 replaces it with the real chat. */
+/** The example thread of the mockup (`sample` data mode); the texts are `sample.chat.*`. */
 const SYSTEM_LINES: readonly SystemLine[] = [
   { id: 'author', tone: 'ok', time: '09:19' },
   { id: 'reviewer', tone: 'ok', time: '09:23' },
@@ -26,13 +28,32 @@ const SAMPLE_BRANCH = 'peca/14';
 export interface ChatProps {
   readonly workOn: boolean;
   readonly onToggleWork: () => void;
+  /** The scenario chosen in the sidebar (`api` data mode); none: the chat waits for one. */
+  readonly scenarioId?: string | undefined;
 }
 
 /**
- * The chat of the mockup (`section.chat`), full height: header, who answers, the thread and the
- * composer. [proposta] In P2 it is a still picture: the decision block and the send button are P8's.
+ * The chat (`section.chat`), full height. On the data of the daemon (`api` data mode) it is the real
+ * chat of `./chat` (P7 of docs/32); in the `sample` data mode (no session) it is the still picture of
+ * the mockup, with the same DOM the fidelity comparison reads.
  */
 export function Chat(props: ChatProps) {
+  const session = useContext(ApiContext);
+  if (session !== undefined) {
+    return (
+      <ChatLive
+        client={session.client}
+        stores={session.stores}
+        scenarioId={props.scenarioId}
+        workOn={props.workOn}
+        onToggleWork={props.onToggleWork}
+      />
+    );
+  }
+  return <SampleChat workOn={props.workOn} onToggleWork={props.onToggleWork} />;
+}
+
+function SampleChat(props: Pick<ChatProps, 'workOn' | 'onToggleWork'>) {
   const { t } = useTranslation();
   const messages = useRef<HTMLDivElement>(null);
 

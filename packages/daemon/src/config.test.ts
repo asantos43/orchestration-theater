@@ -1739,6 +1739,16 @@ describe('the ! command (N43, N187)', () => {
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
       log_max_size: 16 * 1024 * 1024,
+      session: {
+        adapter: 'pipe',
+        max_sessions: 4,
+        buffer_size: 256 * 1024,
+        keep_exited: 8,
+        shell: [],
+        run_wait: 30_000,
+        run_timeout: 600_000,
+        output_max: 32 * 1024,
+      },
     });
   });
 
@@ -1782,7 +1792,8 @@ describe('the ! command (N43, N187)', () => {
     const terminal = parseConfig(
       'terminal:\n  snippet: { max_lines: 5, keep: head }\n  log_max_size: 1MB\n',
     ).terminal;
-    expect(terminal).toEqual({ snippet: { max_lines: 5, keep: 'head' }, log_max_size: 1_048_576 });
+    expect(terminal.snippet).toEqual({ max_lines: 5, keep: 'head' });
+    expect(terminal.log_max_size).toBe(1_048_576);
   });
 });
 
@@ -3007,7 +3018,7 @@ describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
       wrap: 'off',
       zoom: 'auto',
     });
-    expect(config.actors).toEqual({ show_file: 'auto' });
+    expect(config.actors).toEqual({ show_file: 'auto', terminal_tools: 'ask' });
   });
 
   it('takes every mode of app.files.edit and actors.show_file, a size and a list of hidden names', () => {
@@ -3050,6 +3061,49 @@ describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
       'app:\n  files: { other: 1 }\n',
       'actors:\n  show_file: maybe\n',
       'actors:\n  other: 1\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('the interactive terminal and its tools (Phase 12, P13a) [proposta]', () => {
+  it('asks before an Actor runs a command, with the pipe adapter and four sessions', () => {
+    const config = parseConfig('');
+    expect(config.actors.terminal_tools).toBe('ask');
+    expect(config.terminal.session.adapter).toBe('pipe');
+    expect(config.terminal.session.max_sessions).toBe(4);
+  });
+
+  it('takes every mode of actors.terminal_tools and the keys of terminal.session', () => {
+    for (const mode of ['off', 'read', 'ask', 'auto']) {
+      expect(parseConfig(`actors:\n  terminal_tools: ${mode}\n`).actors.terminal_tools).toBe(mode);
+    }
+    const session = parseConfig(
+      'terminal:\n  session:\n    max_sessions: 2\n    buffer_size: 64KB\n    keep_exited: 0\n    shell: [/bin/bash, --norc]\n    run_wait: 5s\n    run_timeout: off\n    output_max: 4KB\n',
+    ).terminal.session;
+    expect(session).toEqual({
+      adapter: 'pipe',
+      max_sessions: 2,
+      buffer_size: 65_536,
+      keep_exited: 0,
+      shell: ['/bin/bash', '--norc'],
+      run_wait: 5000,
+      run_timeout: null,
+      output_max: 4096,
+    });
+  });
+
+  it('refuses a bad mode, a size of zero and an unknown key', () => {
+    for (const bad of [
+      'actors:\n  terminal_tools: maybe\n',
+      'terminal:\n  session: { adapter: pty }\n',
+      'terminal:\n  session: { max_sessions: 0 }\n',
+      'terminal:\n  session: { buffer_size: 0B }\n',
+      'terminal:\n  session: { output_max: 0B }\n',
+      'terminal:\n  session: { run_wait: soon }\n',
+      'terminal:\n  session: { shell: [""] }\n',
+      'terminal:\n  session: { other: 1 }\n',
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }

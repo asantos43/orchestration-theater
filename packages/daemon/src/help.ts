@@ -244,7 +244,8 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   { name: 'uninstall', group: 'system', options: ['purge-data', 'yes'] },
   { name: 'backup', group: 'system' },
   { name: 'restore', group: 'system' },
-  { name: 'api', group: 'system', actions: ['rotate-token'] },
+  { name: 'api', group: 'system', actions: ['rotate-token', 'fingerprint'] },
+  { name: 'pair', group: 'system', actions: ['list', 'revoke'] },
 ];
 
 /** The options of every command (`--data-dir`, `--help`...), in the order of the help. */

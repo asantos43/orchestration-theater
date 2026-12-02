@@ -1815,7 +1815,7 @@ No macOS, a tecla Ctrl da tabela vira Cmd, menos nos atalhos em que o Claude usa
   - **Edição pelo Produtor:** grava no worktree do cenário só quando nenhum Ator trabalha naquela demanda; senão o arquivo abre só para leitura, com aviso. Chave `app.files.edit`: `idle_only` (padrão), `always` (grava a qualquer momento e pergunta se o arquivo mudou no disco) ou `off` (só leitura). Cada gravação gera evento **[proposta: o nome do evento e a forma da trava ficam para o plano]**.
   - **Ferramenta dos agentes:** `show_file(path, line?)`, no MCP do framework (5.3), abre o arquivo no painel do Produtor, sem aprovação, e gera evento. Chave `actors.show_file`: `auto` (padrão), `ask` ou `off` **[proposta: os modos e o nome do evento]**. Na TUI, o pedido vira um aviso com o caminho, que abre pelo editor externo ou pelo `xdg-open`.
 - **Terminal:** porta nova `TerminalSession` (5.18). O shell é filho do daemon e roda sob o `ProcessLauncher` e o `Sandbox`, no worktree do cenário. A tela é transmitida por WebSocket (5.12), e por isso funciona igual na web e no desktop, como o navegador compartilhado.
-  - Adaptador: `node-pty`; na tela, xterm.js, os dois MIT **[a confirmar na 6.0]**.
+  - Adaptador: `pipe` (processo com pipes, sem PTY) na Fase 12; o `node-pty` fica para depois do P13b, medindo o build dele (N411, 2026-12-02). Na tela, xterm.js. Os dois são MIT **[a confirmar na 6.0]**.
   - Chave `app.terminal`: `sandbox` (padrão: a mesma contenção dos Atores, decisão do dono, 2026-11-15), `host` (shell comum do usuário, sem sandbox, como no Claude Desktop) ou `off`.
   - A saída selecionada vira a indicação `terminal_snippet` (5.19).
   - **Integração do Claude Desktop** (decisão do dono, 2026-11-15, N43). São três peças:
@@ -2354,7 +2354,7 @@ Decidido em 2026-11-13.
 | `Clock` | hora atual e espera (vigência das ordens, agenda, timeouts) | relógio do sistema | relógio falso, nos testes |
 | `PromptSource` | prompts dos papéis (5.10) | pasta `prompts/` versionada | prompts por projeto **[hipótese]** |
 | `BrowserSession` | navegador compartilhado entre o agente e o Produtor: sessão, ferramentas, transmissão da tela, indicar elemento (5.19) | extensão no navegador do Produtor (padrão, N40); Playwright sobre CDP (Chromium) | outros motores do Playwright; extensão para o Firefox **[hipótese]** |
-| `TerminalSession` | terminal do app no worktree do cenário: shell filho do daemon sob o `ProcessLauncher` e o `Sandbox`, transmitido por WebSocket (5.13, N39) | `node-pty` **[a confirmar na 6.0]** | — |
+| `TerminalSession` | terminal do app no worktree do cenário: shell filho do daemon sob o `ProcessLauncher` e o `Sandbox`, transmitido por WebSocket (5.13, N39) | `pipe` (Fase 12); `node-pty` depois do P13b (N411) **[a confirmar na 6.0]** | — |
 | `Dictation` | ditado na caixa de texto do app (5.13, N39) | escolhido por medição na Fase 12 **[a definir]** | modelo local pelo daemon (whisper.cpp); reconhecimento do sistema **[hipótese]** |
 
 A tabela é o ponto de partida. Uma porta nova entra pela regra 5.
