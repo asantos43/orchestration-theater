@@ -508,7 +508,8 @@
         "asleep": "Director asleep",
         "turn": "Director in a turn",
         "turnStop": "Director in a turn ({{key}} stops)",
-        "active": "Director active"
+        "active": "Director active",
+        "admission": "Director waiting"
       },
       "directorFooter": {
         "line": "Director: {{executor}}{{settings}} ({{source}}){{wait}}  {{key}}",
@@ -586,7 +587,20 @@
           "spend_cap": "spending cap of {{profiles}}",
           "budget": "budget of {{profiles}}",
           "rate_limit": "rate limit of {{profiles}}",
-          "unavailable": "{{profiles}} unavailable"
+          "unavailable": "{{profiles}} unavailable",
+          "ram": "free memory for {{profiles}}",
+          "ram_unknown": "reading the free memory ({{profiles}})",
+          "max_sessions": "session limit ({{profiles}})",
+          "local_slot": "a slot on the local instance of {{profiles}}"
+        },
+        "directorAdmission": {
+          "waiting": {
+            "ram": "The Director ({{executor}}) waits for free memory to open: {{free}} MB free, the session needs {{needed}} MB and {{floor}} MB stay reserved. Adjust pool.admission.min_free_mb or pool.admission.director.",
+            "ram_unknown": "The Director ({{executor}}) waits: the free memory could not be read and pool.admission.unknown_ram is wait.",
+            "other": "The Director ({{executor}}) waits for a vacancy in the session pool ({{reason}})."
+          },
+          "admitted": "The Director ({{executor}}) opened after a {{seconds}} s wait.",
+          "lowRam": "The Director ({{executor}}) opened with little free memory: {{free}} MB free, the session needs {{needed}} MB and the floor is {{floor}} MB."
         },
         "workflowBudget": {
           "pause": "The budget of the binding {{bindingId}} ({{workflowId}}) ran out ({{spent}} of {{budget}} USD): paused.",

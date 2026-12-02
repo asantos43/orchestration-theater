@@ -279,6 +279,11 @@
     "ideaGroupOptions": "Digite: approve | edit <nova necessidade> | keep <ids na ordem> | refuse [motivo].",
     "ideaGroupBad": "Essa não é uma das opções. Digite: approve, edit <nova necessidade>, keep <ids> ou refuse [motivo].",
     "system": {
+      "directorAdmission": {
+        "waiting": "Sistema: o Diretor ({{executor}}) espera a admissão do pool de sessões ({{reason}}): {{free}} MB livres, a sessão pede {{needed}} MB e {{floor}} MB ficam reservados. Ajuste pool.admission.min_free_mb ou pool.admission.director.",
+        "admitted": "Sistema: o Diretor ({{executor}}) abriu depois de {{seconds}} s de espera.",
+        "lowRam": "Sistema: o Diretor ({{executor}}) abriu com pouca memória livre: {{free}} MB livres, a sessão pede {{needed}} MB e o mínimo é {{floor}} MB."
+      },
       "workflowBudget": {
         "pause": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação fica pausada até o próximo período; você pode retomá-la.",
         "stop": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação foi parada."

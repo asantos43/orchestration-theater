@@ -1098,6 +1098,7 @@ O desenho de filtro por tags do **1MCP** (`@1mcp/agent`) é a referência. O agr
 - semáforo de Executores calculado por RAM livre, vagas e cota;
 - no Claude Code, o custo é por sessão (um `claude` por sessão).
 - desde 2026-11-30 (N378), o padrão é a admissão pela RAM (`pool.admission.mode: ram`; `slots` e `ram_and_quota` continuam como modos) e `pool.max_sessions` vale `unlimited` por padrão: perfis de assinatura e de chave de API convivem sem limite de quantidade, e o limite é a memória do computador. Com a RAM desconhecida, ou no modo `slots` sem teto, vale um teto de reserva configurável (`pool.admission.fallback_max_sessions`, padrão 4), com os eventos `daemon.notice` `admission_ram_unknown` e `admission_unbounded` **[proposta]**.
+- desde 2026-12-02 (N417, issue #562), o Diretor não espera a admissão pela RAM por padrão (`pool.admission.director: admit | wait`, padrão `admit`): ele ainda reserva a RAM da sessão, e o chat é avisado (`scenario.system_message`, tipo `director_admission`) quando ele espera ou abre com pouca memória livre. O padrão de `pool.admission.min_free_mb` passou de 2048 para 1024 MB.
 
 **Semáforo de comandos pesados** (build, suíte de testes, instalação de dependências), separado: `run_tests` e `install_deps` entram nessa fila.
 

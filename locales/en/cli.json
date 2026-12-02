@@ -279,6 +279,11 @@
     "ideaGroupOptions": "Type: approve | edit <new need> | keep <ids in order> | refuse [reason].",
     "ideaGroupBad": "That is not one of the options. Type: approve, edit <new need>, keep <ids> or refuse [reason].",
     "system": {
+      "directorAdmission": {
+        "waiting": "System: the Director ({{executor}}) waits for the admission of the session pool ({{reason}}): {{free}} MB free, the session needs {{needed}} MB and {{floor}} MB stay reserved. Adjust pool.admission.min_free_mb or pool.admission.director.",
+        "admitted": "System: the Director ({{executor}}) opened after a {{seconds}} s wait.",
+        "lowRam": "System: the Director ({{executor}}) opened with little free memory: {{free}} MB free, the session needs {{needed}} MB and the floor is {{floor}} MB."
+      },
       "workflowBudget": {
         "pause": "System: the budget of the binding {{bindingId}} ({{workflowId}}) ran out: {{spent}} of {{budget}} USD this {{period}}. The binding is paused until the next period; you may resume it.",
         "stop": "System: the budget of the binding {{bindingId}} ({{workflowId}}) ran out: {{spent}} of {{budget}} USD this {{period}}. The binding was stopped."

@@ -2031,6 +2031,10 @@ export type ScenarioDirectorSwitchNotice = Extract<
   ScenarioSystemMessagePayload,
   { kind: 'director_switch' }
 >;
+export type ScenarioDirectorAdmissionNotice = Extract<
+  ScenarioSystemMessagePayload,
+  { kind: 'director_admission' }
+>;
 export type ScenarioWorkflowBudgetNotice = Extract<
   ScenarioSystemMessagePayload,
   { kind: 'workflow_budget' }
