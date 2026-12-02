@@ -1,0 +1,378 @@
+/*
+ * SPDX-License-Identifier: MPL-2.0
+ * Copied-From: folder-browser src/views/pdf.css 6e239f43492ea5c8ab3e2a161f3e8407e056fb18
+ * Modified: the text layer of a PDF page is the same (its rules follow pdf.js's own viewer, pdfjs-dist/web/pdf_viewer.css,
+ * Apache-2.0); the rest (toolbar, picture, Markdown, `tok-*` colours) is new, written with the tokens of the app
+ * (--bg, --panel, --text, --muted, --faint, --line, --accent, --ok, --warn, --err, --info, --sys, --mono, --sans), each with
+ * the light value of the mockup as its fallback. A host that uses other names sets these on `:root`.
+ */
+
+.fv-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg, #ffffff);
+  color: var(--text, #1c2128);
+  font: 13px/1.5 var(--sans, system-ui, sans-serif);
+}
+
+.fv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 4px 8px;
+  background: var(--panel, #f6f7f9);
+  border-bottom: 1px solid var(--line, #d1d9e0);
+}
+.fv-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--line, #d1d9e0);
+}
+.fv-btn {
+  font: inherit;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--text, #1c2128);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.fv-btn:hover:not(:disabled) {
+  background: var(--line, #d1d9e0);
+}
+.fv-btn[aria-pressed='true'] {
+  border-color: var(--accent, #0b57d0);
+  color: var(--accent, #0b57d0);
+}
+.fv-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fv-btn:focus-visible,
+.fv-zoom:focus-visible,
+.fv-page-box:focus-visible,
+.fv-password input:focus-visible,
+.fv-pic-scroll:focus-visible,
+.fv-pdf-scroll:focus-visible {
+  outline: 2px solid var(--accent, #0b57d0);
+  outline-offset: -2px;
+}
+.fv-zoom,
+.fv-page-box,
+.fv-password input {
+  font: inherit;
+  height: 26px;
+  color: var(--text, #1c2128);
+  background: var(--bg, #ffffff);
+  border: 1px solid var(--line, #d1d9e0);
+  border-radius: 4px;
+}
+.fv-page-box {
+  width: 40px;
+  text-align: center;
+}
+.fv-meta {
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--muted, #59636e);
+  font-size: 12px;
+}
+.fv-meta-inline {
+  color: var(--muted, #59636e);
+}
+.fv-note {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted, #59636e);
+}
+.fv-banner {
+  flex: none;
+  padding: 6px 12px;
+  background: var(--panel, #f6f7f9);
+  border-bottom: 1px solid var(--line, #d1d9e0);
+  font-size: 12px;
+}
+.fv-center {
+  margin: auto;
+}
+.fv-status {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--muted, #59636e);
+  font-size: 12px;
+  background: var(--bg, #ffffff);
+  border-top: 1px solid var(--line, #d1d9e0);
+}
+
+/* The isolated frame: it fills its room, and has no border of its own. */
+.fv-frame-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.fv-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--bg, #ffffff);
+}
+
+/* Text and code (CodeMirror, read-only). */
+.fv-code-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fv-code-host .cm-editor {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg, #ffffff);
+  color: var(--text, #1c2128);
+}
+.fv-code-host .cm-scroller {
+  font: 12px/1.6 var(--mono, ui-monospace, monospace);
+  overflow: auto;
+}
+.fv-code-host .cm-gutters {
+  background: var(--bg, #ffffff);
+  color: var(--faint, #818b98);
+  border-right: 1px solid var(--line, #d1d9e0);
+}
+.fv-code-host .cm-editor.cm-focused {
+  outline: 2px solid var(--accent, #0b57d0);
+  outline-offset: -2px;
+}
+.fv-code-host .cm-content {
+  caret-color: transparent;
+}
+
+/* The colours of the tokens (lezer's `classHighlighter`). */
+.tok-keyword {
+  color: var(--accent, #0b57d0);
+}
+.tok-atom,
+.tok-bool,
+.tok-number,
+.tok-literal {
+  color: var(--warn, #9a6700);
+}
+.tok-string,
+.tok-url,
+.tok-inserted {
+  color: var(--ok, #1a7f37);
+}
+.tok-comment,
+.tok-meta {
+  color: var(--faint, #818b98);
+}
+.tok-comment {
+  font-style: italic;
+}
+.tok-typeName,
+.tok-className,
+.tok-namespace {
+  color: var(--sys, #8250df);
+}
+.tok-propertyName,
+.tok-macroName,
+.tok-labelName {
+  color: var(--info, #0969da);
+}
+.tok-operator,
+.tok-punctuation {
+  color: var(--muted, #59636e);
+}
+.tok-link {
+  color: var(--info, #0969da);
+  text-decoration: underline;
+}
+.tok-heading,
+.tok-strong {
+  font-weight: 700;
+}
+.tok-emphasis {
+  font-style: italic;
+}
+.tok-deleted,
+.tok-invalid {
+  color: var(--err, #cf222e);
+}
+
+/* Pictures. */
+.fv-pic-scroll {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: repeating-conic-gradient(var(--line, #d1d9e0) 0% 25%, transparent 0% 50%) 0 0 / 16px
+    16px;
+}
+.fv-pic-img {
+  display: block;
+  flex: none;
+  margin: auto;
+  max-width: none;
+}
+
+/* Markdown. */
+.fv-md-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  user-select: text;
+}
+.fv-doc {
+  max-width: 46em;
+  margin: 0 auto;
+  padding: 16px 20px;
+  line-height: 1.6;
+}
+.fv-doc.fv-wide {
+  max-width: none;
+}
+.fv-doc h1,
+.fv-doc h2 {
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--line, #d1d9e0);
+}
+.fv-doc pre {
+  padding: 10px;
+  overflow: auto;
+  background: var(--panel, #f6f7f9);
+  border: 1px solid var(--line, #d1d9e0);
+  border-radius: 6px;
+  font: 12px/1.5 var(--mono, ui-monospace, monospace);
+}
+.fv-doc code {
+  padding: 0.1em 0.3em;
+  background: var(--panel, #f6f7f9);
+  border-radius: 4px;
+  font: 12px var(--mono, ui-monospace, monospace);
+}
+.fv-doc pre code {
+  padding: 0;
+  background: none;
+}
+.fv-doc blockquote {
+  margin: 0;
+  padding: 0 1em;
+  color: var(--muted, #59636e);
+  border-left: 3px solid var(--line, #d1d9e0);
+}
+.fv-doc table {
+  border-collapse: collapse;
+}
+.fv-doc th,
+.fv-doc td {
+  padding: 4px 8px;
+  border: 1px solid var(--line, #d1d9e0);
+}
+.fv-doc a {
+  color: var(--info, #0969da);
+}
+.fv-md-image {
+  color: var(--muted, #59636e);
+  font-style: italic;
+}
+
+/* PDF. */
+.fv-pdf-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  background: var(--panel, #f6f7f9);
+}
+.fv-pdf-page {
+  position: relative;
+  margin-left: auto;
+  margin-right: auto;
+  background: #ffffff;
+  box-shadow: 0 0 4px rgb(0 0 0 / 30%);
+}
+.fv-pdf-canvas {
+  display: block;
+}
+.fv-password {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  margin: 16px;
+}
+.fv-password p {
+  margin: 0;
+}
+.fv-password p[role='alert'] {
+  color: var(--err, #cf222e);
+}
+.fv-password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fv-password-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+/* The text layer of a PDF page: invisible text over the picture of the page, so text can be selected and copied. */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--accent, #0b57d0) 35%, transparent);
+  color: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}

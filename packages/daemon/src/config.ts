@@ -62,6 +62,8 @@ import {
   UPDATE_MODES,
   UPDATE_ROLLBACK_MODES,
   UPDATE_SOURCES,
+  FILES_EDIT_MODES,
+  SHOW_FILE_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -519,6 +521,15 @@ export type DirectorFailoverMode = (typeof DIRECTOR_FAILOVER_MODES)[number];
  */
 export const DIRECTOR_SWITCH_IN_TURN_MODES = ['wait', 'interrupt'] as const;
 export type DirectorSwitchInTurnMode = (typeof DIRECTOR_SWITCH_IN_TURN_MODES)[number];
+/**
+ * `scenarios.open.director` (issue #533, [proposta]): whether opening a scenario waits for its
+ * Director. `background` (default): the opening answers when the scenario exists, and the Director
+ * opens by itself (its failure or its wait for an Executor reach the chat as events); `wait`: the
+ * answer comes only when the Director session is open (the behaviour before #533), which can pass
+ * the 30 s the HTTP client waits when the client starts slowly.
+ */
+export const SCENARIO_OPEN_DIRECTOR_MODES = ['background', 'wait'] as const;
+export type ScenarioOpenDirectorMode = (typeof SCENARIO_OPEN_DIRECTOR_MODES)[number];
 
 /**
  * [proposta] `quota.minimax.mode` (P8): `off` (default) makes no call; `token_plan` reads the
@@ -725,6 +736,19 @@ export const CATALOG_PROBE_LOG_MODES = ['once', 'every', 'off'] as const;
  * event is not written and the log line stays.
  */
 export const NOTICE_MODES = ['event', 'off'] as const;
+/**
+ * `web.serve` (Phase 12, P4, N388, owner, 2026-12-01): `daemon` (default) serves the build of the web
+ * interface on the port of the API (same origin, no CORS); `off` serves nothing and the API is exactly
+ * what it was (no cookie, no `/v1/web/*` route).
+ */
+export const WEB_SERVE_MODES = ['daemon', 'off'] as const;
+/**
+ * `web.open` (Phase 12, P4) [proposta]: what `ot web` does with the address that carries the one-use
+ * code. `auto` (default) opens the browser of the system (and prints the address only if it cannot);
+ * `print` only prints it; `off` turns the command off: it asks for no code and says so (a machine
+ * where no one should get into the web interface from the terminal).
+ */
+export const WEB_OPEN_MODES = ['auto', 'print', 'off'] as const;
 export const CONFORMANCE_MODES = ['on_version_change', 'every_start', 'off'] as const;
 /**
  * `sandbox.mode` (architecture 5.8, layer 3): `runtime` confines the clients and the commands of
@@ -3313,6 +3337,35 @@ export const DaemonConfigSchema = z
     app: z
       .strictObject({
         terminal: z.enum(APP_TERMINAL_MODES).default('sandbox'),
+        /**
+         * The Arquivos panel: the files of the worktree of a demand (architecture section 10, N376;
+         * plan of Phase 12, P12b).
+         * - `edit`: when the Producer may save a file. `idle_only` (default, the architecture's):
+         *   only while no Actor works on the demand; `always`: at any time, and the save says when
+         *   the file changed on disk; `off`: read-only. See `FILES_EDIT_MODES`.
+         * - `max_size` [proposta: 8MB]: the largest file the read sends whole. A text file over it
+         *   comes cut at it and read-only; a binary file over it is refused (413).
+         * - `hidden` [proposta: `.git`]: names (a file or a folder, at any depth) the routes do not
+         *   list, read or save: for the Producer they are not there.
+         */
+        files: z
+          .strictObject({
+            edit: z.enum(FILES_EDIT_MODES).default('idle_only'),
+            max_size: SizeSchema.prefault('8MB'),
+            hidden: z.array(z.string().min(1).max(255)).default(['.git']),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
+    /**
+     * What the Actors may do toward the Producer's interface (architecture section 10, N376; plan
+     * of Phase 12, P12b). `show_file`: what the `show_file` tool does. `auto` (default, the
+     * architecture's): shows the file with no question; `ask` [proposta]: asks the Producer first;
+     * `off` [proposta]: the tool is refused. See `SHOW_FILE_MODES`.
+     */
+    actors: z
+      .strictObject({
+        show_file: z.enum(SHOW_FILE_MODES).default('auto'),
       })
       .prefault({}),
     /** [proposta] The snippet and the log of a `!` command (architecture 5.19): see `shell-config.ts`. */
@@ -3601,6 +3654,36 @@ export const DaemonConfigSchema = z
       })
       .prefault({}),
     /**
+     * `web` (Phase 12, P4, D4/N388): the daemon serves the web interface and signs it in with a
+     * one-use code and a cookie. `serve` is the decision of the owner (`daemon` | `off`); the rest is
+     * [proposta]: `open` is what `ot web` does with the address (`auto` | `print` | `off`);
+     * `dist_dir` is the folder of the build of the interface (absolute or `~/...`; unset: the
+     * `dist` of `packages/web` found from the checkout, or the `web` folder beside the binary);
+     * `session.ttl` is the life of the cookie (default `12h`), `session.code_ttl` the life of the
+     * one-use code (default `60s`) and `session.max` how many sessions are open at once (default 8;
+     * the oldest ends when a new one would pass it). `web` is in `bundles.presets.deny`.
+     */
+    web: z
+      .strictObject({
+        serve: z.enum(WEB_SERVE_MODES).default('daemon'),
+        open: z.enum(WEB_OPEN_MODES).default('auto'),
+        dist_dir: z
+          .string()
+          .regex(
+            ABSOLUTE_OR_HOME_PATH,
+            'must be an absolute path (/..., C:\\..., \\\\server\\share) or start with ~',
+          )
+          .optional(),
+        session: z
+          .strictObject({
+            ttl: DurationSchema.prefault('12h'),
+            code_ttl: DurationSchema.prefault('60s'),
+            max: z.number().int().min(1).max(256).default(8),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
+    /**
      * The shell tools of the Actors (`run_command` and the like, `http_get`), global only: a scenario or
      * a project cannot widen these, so they are not under `tools` (which scenarios override).
      */
@@ -3857,6 +3940,9 @@ export const DaemonConfigSchema = z
      * only; `off` keeps the old behaviour (the queue stops until the next prompt tries again).
      * [proposta] `director_switch.in_turn` (P14, N242) is what a manual switch of the Director
      * (`/director`, the TUI footer) does when the Director is in a turn: `wait` (default) or `interrupt`.
+     * [proposta] `open.director` (issue #533) is whether opening a scenario waits for the session of
+     * its Director: `background` (default) answers as soon as the scenario exists, `wait` answers
+     * when the Director is open (see {@link SCENARIO_OPEN_DIRECTOR_MODES}).
      * [proposta] `templates.roles` (Phase 11c, P8) is what creating a scenario from a template does
      * when a role it cites is not in the role registry (the bundle may have been installed before
      * the role was, or the role was removed): `strict` (default) refuses the creation, `ignore`
@@ -3873,6 +3959,11 @@ export const DaemonConfigSchema = z
         director_switch: z
           .strictObject({
             in_turn: z.enum(DIRECTOR_SWITCH_IN_TURN_MODES).prefault('wait'),
+          })
+          .prefault({}),
+        open: z
+          .strictObject({
+            director: z.enum(SCENARIO_OPEN_DIRECTOR_MODES).prefault('background'),
           })
           .prefault({}),
         templates: z

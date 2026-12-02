@@ -10,6 +10,8 @@ import { Secret, type OsTrigger } from '@otheater/core';
 import { FOLDER_INIT_CHOICES, type FolderInitChoice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
+import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
+import { runWebCommand } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
 import {
   EXIT_FAILED,
@@ -152,6 +154,10 @@ export interface CliDeps {
   readonly sessionProbe?: SessionProbe | undefined;
   /** The seams of the managed ACP adapters (P13): the download, the platform, how the program runs itself. Tests only. */
   readonly adapters?: AdaptersSeam | undefined;
+  /** Opens the address of `ot web` in the browser (default: the opener of the platform). Tests give a fake. */
+  readonly openUrl?: OpenUrl | undefined;
+  /** The `fetch` `ot web` asks the daemon for the code with (default: the global one). Tests only. */
+  readonly webFetch?: typeof fetch | undefined;
 }
 
 /** What `ot tui` hands to the launcher: the data folder and the `ui` part of the configuration. */
@@ -198,6 +204,7 @@ export const COMMANDS = [
   'trajectory',
   'analysis',
   'tui',
+  'web',
   'run',
   'plugin',
   'service',
@@ -695,6 +702,15 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         if (deps.interactive !== true) return usageError(t('usage.tuiNeedsTerminal'));
         // A config that cannot be read is not an error here: the TUI reads the same defaults.
         return await runTui((await readConfig(dataDir))?.ui ?? {});
+      }
+      case 'web': {
+        if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+        // A config that cannot be read is not an error here: the daemon runs with the same defaults.
+        const open = (await readConfig(dataDir))?.web.open ?? 'auto';
+        return await runWebCommand(context, open, {
+          openUrl: deps.openUrl ?? systemOpenUrl(deps.platform),
+          ...(deps.webFetch === undefined ? {} : { fetch: deps.webFetch }),
+        });
       }
       case 'chat': {
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));

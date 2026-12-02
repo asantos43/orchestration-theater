@@ -39,6 +39,7 @@ import { ApiFailure } from './api/handlers.js';
 import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
+import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
 import { AtifAutoExport } from './atif/atif-follower.js';
@@ -69,6 +70,7 @@ import {
   composeCredentialSource,
   composeOwnSchemas,
   productionClients,
+  recordProtectionReduced,
   simulationEnvironment,
   type ComposeOverrides,
   type Composition,
@@ -88,6 +90,8 @@ import { LayoutPreferencesStore } from './layout/preferences.js';
 import type { Logger } from './logger.js';
 import type { McpAccess } from './mcp/access.js';
 import { DirectiveService, registerDirectiveTools } from './directives/index.js';
+import { WorktreeFiles } from './files/service.js';
+import { hiddenShowFileTools, registerShowFileTool } from './files/show-file.js';
 import {
   TaskService,
   TaskStore,
@@ -609,6 +613,17 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       clock: composition.clock,
       logger: composition.logger,
     });
+    // Phase 12, P12b: the files of the worktree of a demand (the Arquivos panel and `show_file`).
+    // `app.files` is read at each call, so an edit of the keys applies without a restart.
+    const worktreeFiles = new WorktreeFiles({
+      store: composition.store,
+      situations: composition.situations,
+      settings: () => ({
+        edit: config.app.files.edit,
+        maxSize: config.app.files.max_size,
+        hidden: config.app.files.hidden,
+      }),
+    });
     // The framework MCP server (5.3) lives and dies with the daemon: a port that cannot be taken
     // (`mcp.port` fixed and busy) stops the start-up like any other adapter that is not there.
     // The orders (5.17): the tools of the Director come from here, unless the caller already
@@ -827,15 +842,24 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           supervision.register(
             registerWorkTools(
               askDirector.register(
-                registerNoteTools(
-                  registerBundleDocsTools(registerReadTools(handlers, composition.store), {
-                    service: bundleDocsService,
-                    store: composition.store,
-                    settings: () => config.bundles.docs,
-                  }),
+                registerShowFileTool(
+                  registerNoteTools(
+                    registerBundleDocsTools(registerReadTools(handlers, composition.store), {
+                      service: bundleDocsService,
+                      store: composition.store,
+                      settings: () => config.bundles.docs,
+                    }),
+                    {
+                      store: composition.store,
+                      settings: () => config.collab.notes,
+                    },
+                  ),
                   {
                     store: composition.store,
-                    settings: () => config.collab.notes,
+                    files: worktreeFiles,
+                    mode: () => config.actors.show_file,
+                    ask: (scenarioId, question) =>
+                      orchestrationHandlers.openApproval(scenarioId, question),
                   },
                 ),
               ),
@@ -858,6 +882,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           ...hiddenSupervisionTools(config.supervision),
           ...hiddenAskDirectorTools(config.collab.ask_director),
           ...hiddenBundleDocsTools(config.bundles.docs),
+          ...hiddenShowFileTools(config.actors.show_file),
         ]),
       logger: composition.logger,
       version,
@@ -895,6 +920,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       scenarioHandlers,
       supervision,
       askDirector,
+      worktreeFiles,
       taskTools,
       scheduleTools,
       gate,
@@ -956,6 +982,8 @@ interface RunInput {
   readonly scenarioHandlers: ScenarioHandlers;
   readonly supervision: SupervisionService;
   readonly askDirector: AskDirectorService;
+  /** The files of the worktree of a demand (P12b of Phase 12). */
+  readonly worktreeFiles: WorktreeFiles;
   /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
   readonly taskTools: TaskTools;
   /** The handlers of `schedule`, `list_schedules` and `pause_schedule` (P11 of Phase 9b); `run` binds the manager. */
@@ -1017,8 +1045,6 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     language: () => resolveLocale(config.ui.locale, detectSystemLocale(process.env)),
   });
   const startedAt = clock.now();
-  // N334: `security.unenforced` is copied into the adapters at the start, so this is what runs.
-  const startedUnenforced = config.security.unenforced;
   let state: DaemonState = 'starting';
 
   const status = (): DaemonStatus =>
@@ -1095,6 +1121,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // N306 (continuation): the same for `config.yaml` and `plugins.json`; a failure goes to the sink of `compose`.
   await sweepDaemonFileTemporaries({ configPath: paths.config, dataDir: paths.dataDir });
   const daemonId = await loadOrCreateDaemonId(paths.daemonId, logger);
+  // Phase 12, P4 (D4/N388): the web interface on the port of the API; `web.serve: off` leaves the API as it was.
+  const web = await startWebGateway(config, logger, composition.situations, () => clock.now());
   const api = await ApiServer.start({
     port: config.api.port,
     token: await loadOrCreateApiToken(paths.apiToken, config.api.token, logger),
@@ -1110,6 +1138,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     logger,
     situations: composition.situations,
     gate,
+    ...(web === undefined ? {} : { web }),
     websocket: {
       maxPayloadBytes: config.api.chat.max_message_bytes,
       maxPendingPongs: config.api.chat.max_pending_pongs,
@@ -1121,10 +1150,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     ...status(),
     daemonId,
     apiVersion: API_VERSION,
-    // N334: the layers of guarantee the daemon runs with (`security.unenforced` is read at the start).
+    // N334: the layers of guarantee the daemon runs with. N405: `security.unenforced` is hot, so
+    // this is the value of now (the adapters read it the same way), not the one of the start.
     security: {
       layer3: composition.sandbox !== undefined,
-      unenforced: startedUnenforced,
+      unenforced: config.security.unenforced,
     },
   }));
   // P8 (Phase 10): what the applier asks of a daemon that has just replaced another. A 200 says the
@@ -2257,6 +2287,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // of an Executor. The spending caps are copied at the start, so they are read again when a hot
   // path touches `profiles` or `executors`.
   const layerAnnouncer = new ConfigLayerAnnouncer(store.events, logger);
+  let announcedUnenforced = config.security.unenforced;
   const configReloader = createConfigReloader({
     config,
     events: store.events,
@@ -2270,6 +2301,18 @@ async function run(input: RunInput): Promise<DaemonHandle> {
             announce: (assembled) => layerAnnouncer.announce(assembled),
           },
     onHot: async (hot) => {
+      // N405: `security.unenforced` changed with the daemon running. The adapters already read the
+      // new value for the next session; without layer 3 the notice makes the interfaces read the
+      // status again (the banner of the TUI), and the log says it too.
+      if (
+        hot.includes('security.unenforced') &&
+        config.security.unenforced !== announcedUnenforced
+      ) {
+        announcedUnenforced = config.security.unenforced;
+        if (composition.sandbox === undefined) {
+          recordProtectionReduced(config, logger, composition.situations);
+        }
+      }
       if (hot.some((path) => path.startsWith('profiles.') || path.startsWith('executors.'))) {
         await budget.applySettings(budgetSettingsOf(config));
       }
@@ -2355,6 +2398,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     attempts: execution?.runner,
     plugins: pluginPanel,
     appliedChanges,
+    files: input.worktreeFiles,
     updates: updatesChecker,
     config,
     quota,
@@ -2423,6 +2467,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     direct,
     plugins: pluginPanel,
     appliedChanges,
+    files: input.worktreeFiles,
     updates: updatesChecker,
     updateApply,
   });

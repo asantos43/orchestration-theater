@@ -525,6 +525,27 @@ export const askDirectorOutput = z.strictObject({
 const answerActorInput = z.strictObject({ questionId: id, text: z.string().min(1).max(20_000) });
 const relayQuestionInput = z.strictObject({ questionId: id, attemptId: id });
 
+/**
+ * [proposta] `show_file` (N376; plan of Phase 12, P12b): an Actor asks the Producer's interface to
+ * open a file of its worktree (the Arquivos panel of the web; a notice and the system opener in
+ * the terminal), at `line` when it gives one. It changes nothing: it only offers the file. The path
+ * is relative to the worktree; the daemon refuses one that leaves it or that `app.files.hidden`
+ * hides. `shown: false` is an answer, not an error: the Producer said no (`actors.show_file: ask`).
+ * The tool is hidden when `actors.show_file` is `off`.
+ */
+export const SHOW_FILE_PATH_MAX = 1024;
+export const showFileInput = z.strictObject({
+  path: z.string().min(1).max(SHOW_FILE_PATH_MAX),
+  line: z.int().min(1).optional(),
+});
+export const showFileOutput = z.strictObject({
+  shown: z.boolean(),
+  /** The path as the worktree knows it (relative, with `/`). */
+  path: z.string(),
+  /** What happened, in words the Actor can use. */
+  notice: z.string(),
+});
+
 const COMMON = EXECUTOR_ROLE_IDS;
 
 function tool(
@@ -690,6 +711,8 @@ export const OFFICIAL_TOOLS: readonly ToolDefinition[] = [
   tool('read_notes', ['actor'], readNotesInput, readNotesOutput),
   // The question to the Director (N308, option 2): hidden when `collab.ask_director.mode` is `off`.
   tool('ask_director', ['actor'], askDirectorInput, askDirectorOutput),
+  // Shows a file of the worktree to the Producer (N376): hidden when `actors.show_file` is `off`.
+  tool('show_file', ['actor'], showFileInput, showFileOutput),
   tool('git_commit', ['actor'], gitCommitInput, gitCommitOutput, {
     effect: 'local_write',
     idempotencyKey: 'attempt_step',

@@ -284,13 +284,33 @@ export function rowEffortSet(
   rows: readonly ExecutorRow[],
   index: number,
   effort: string | null,
+  seedRoles: readonly RowRole[] = [],
 ): ExecutorRow[] {
   const row = rows[index];
   if (row === undefined || row.registered) return [...rows];
   if (!effortOptions(row).includes(effort) || takenEfforts(rows, index).has(effort)) {
     return [...rows];
   }
-  return rows.map((other, at) => (at === index ? { ...other, effort } : other));
+  return rows.map((other, at) => (at === index ? withEffort(other, effort, seedRoles) : other));
+}
+
+/**
+ * The row at another effort with its roles kept (the owner on 2026-12-01): the roles belong to the
+ * model of the account, not to the effort. The preset names its Executor by `<alias>-<effort>`, so a
+ * row that leaves the seed's effort carries the roles it showed (`seedRoles`, the preset's for the
+ * seed) as its own; back at the seed's effort with the same roles, it keeps the preset's again.
+ */
+function withEffort(
+  row: ExecutorRow,
+  effort: string | null,
+  seedRoles: readonly RowRole[],
+): ExecutorRow {
+  const next: { -readonly [K in keyof ExecutorRow]: ExecutorRow[K] } = { ...row, effort };
+  const roles = roleOrder(row.roles ?? seedRoles);
+  const atSeed = row.seed !== null && effort === row.seed.effort;
+  if (atSeed && roles.join(',') === roleOrder(seedRoles).join(',')) delete next.roles;
+  else if (roles.length > 0 || row.roles !== undefined) next.roles = roles;
+  return next;
 }
 
 /**
@@ -302,6 +322,7 @@ export function rowEffortMoved(
   rows: readonly ExecutorRow[],
   index: number,
   delta: -1 | 1,
+  seedRoles: readonly RowRole[] = [],
 ): ExecutorRow[] {
   const row = rows[index];
   if (row === undefined || row.registered) return [...rows];
@@ -312,7 +333,9 @@ export function rowEffortMoved(
   for (let step = at + delta; step >= 0 && step < options.length; step += delta) {
     const effort = options[step];
     if (effort === undefined || taken.has(effort)) continue;
-    return rows.map((other, position) => (position === index ? { ...other, effort } : other));
+    return rows.map((other, position) =>
+      position === index ? withEffort(other, effort, seedRoles) : other,
+    );
   }
   return [...rows];
 }
@@ -428,6 +451,14 @@ export function rolesOfId(roles: readonly SetupRoleList[], id: string | undefine
 /** The roles the preset of the run gives a row (its Executor `<alias>-<effort>@<account>`). */
 export function presetRowRoles(run: SetupRunView | undefined, row: ExecutorRow): RowRole[] {
   return rolesOfId(presetRolesOf(run?.done ?? []), presetIdOf(row));
+}
+
+/**
+ * The roles the preset gives the seed of a row (its Executor at the seed's effort), whatever the
+ * effort of the row now: what the row keeps when its effort changes (the owner on 2026-12-01).
+ */
+export function seedRowRoles(run: SetupRunView | undefined, row: ExecutorRow): RowRole[] {
+  return rolesOfId(presetRolesOf(run?.done ?? []), row.seed?.id);
 }
 
 /** The roles beside a row: the ones the person chose (N335), or the preset's. */

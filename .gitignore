@@ -17,3 +17,6 @@ license-report.json
 
 # The uv environment of tools/atif-validate (P6)
 .venv/
+
+# The output of the web fidelity comparison (Phase 12, P3); the CI uploads it as an artifact
+fidelity-out/

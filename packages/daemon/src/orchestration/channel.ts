@@ -11,7 +11,7 @@ import {
 } from '@otheater/core';
 import type { FolderInitChoice } from '@otheater/protocol';
 import { z } from 'zod';
-import type { ConventionsMode } from '../config.js';
+import type { ConventionsMode, ScenarioOpenDirectorMode } from '../config.js';
 import type { DrainResult, IdeaQueueService } from '../ideas/index.js';
 import { IDEA_GROUP_DECISION } from '../ideas/index.js';
 import type { Logger } from '../logger.js';
@@ -47,6 +47,11 @@ export interface ProducerChannelOptions {
   readonly selection?: Pick<RoleSelection, 'waiting'>;
   /** `project.conventions`: only `ask` opens the question. Default `ask`. */
   readonly conventionsMode?: () => ConventionsMode;
+  /**
+   * [proposta] `scenarios.open.director` (issue #533): whether `openChat` waits for the session of
+   * the Director. Default `background`: it answers when the scenario exists.
+   */
+  readonly openDirector?: () => ScenarioOpenDirectorMode;
   /** Scenario templates of the bundles (Phase 11c, P8): `openChat` with `template` goes through it. */
   readonly templates?: ScenarioTemplateService;
 }
@@ -205,7 +210,7 @@ export class ProducerChannel {
   async openChat(
     input: OpenChatInput,
   ): Promise<{ scenarioId: string; cursor: number; lastEventId: number }> {
-    const { store, scenarios, directors, confirmer, conventionsMode } = this.#options;
+    const { store, scenarios, directors, confirmer, conventionsMode, openDirector } = this.#options;
     // N179, item 1: the position of the log before the daemon does anything for this call. The chat
     // socket resumes from it, so what the Director says while the client opens the socket is not lost.
     const lastEventId = await store.events.lastId();
@@ -243,6 +248,17 @@ export class ProducerChannel {
     // not hold the chat up (the question shows in the next poll).
     if (scenario.kind === 'project' && (conventionsMode?.() ?? 'ask') === 'ask') {
       await confirmer?.ask(scenarioId);
+    }
+    // [proposta] (issue #533) The Director opens in the background (default): the answer does not
+    // wait for the client to start nor for an Executor, which can pass the wait of the HTTP client
+    // for a scenario that already exists. A failure of the opening, or its wait for an Executor,
+    // reaches the chat as events (`scenario.system_message`, `scenario.director_waiting`). The
+    // cursor is read before the opening starts: whatever the Director says after it has a later
+    // `seq`, and `lastEventId` already covers the events.
+    if ((openDirector?.() ?? 'background') === 'background') {
+      const replies = directors.replies(scenarioId, 0);
+      directors.openInBackground(scenarioId);
+      return { scenarioId, cursor: replies[replies.length - 1]?.seq ?? 0, lastEventId };
     }
     await directors.ensure(scenarioId);
     const replies = directors.replies(scenarioId, 0);

@@ -3,7 +3,8 @@
 //   core    depends only on zod;
 //   adapter depends on core and its own libraries, never on the daemon or on another adapter;
 //   daemon  depends on core and imports adapters only at the composition point (compose.ts);
-//   client  depends on protocol and zod, runs in a browser too, and keeps Node only in src/node/.
+//   client  depends on protocol and zod, runs in a browser too, and keeps Node only in src/node/;
+//   web     depends on client and protocol (the API), never on the daemon or the core.
 // Test files (*.test.ts) are out of the "core only zod" rule because they import the test runner.
 // The fakes in core/src/testing/ may be imported only by tests (rule testing-only-from-tests).
 
@@ -133,6 +134,19 @@ export default {
       },
     },
     {
+      name: 'file-viewers-never-daemon-or-web',
+      comment:
+        'The file viewers (Phase 12, P12a) know only a FileSource, which the host provides: no file of packages/file-viewers imports the daemon, an adapter, the fake-agent, the web, the protocol, the client or the TUI.',
+      severity: 'error',
+      from: { path: '^packages/file-viewers/' },
+      to: {
+        path: [
+          '^packages/(daemon|adapters|fake-agent|web|protocol|client|tui)/',
+          '(^|/)node_modules/@otheater/(daemon|adapter-|fake-agent|web|protocol|client|tui)',
+        ],
+      },
+    },
+    {
       name: 'tui-never-daemon',
       comment:
         'The TUI (Phase 7, P8) talks to the daemon only by the API, through the client: outside its tests, no file of packages/tui imports the daemon, an adapter or the fake-agent.',
@@ -142,6 +156,26 @@ export default {
         path: [
           '^packages/(daemon|adapters|fake-agent)/',
           '(^|/)node_modules/@otheater/(daemon|adapter-|fake-agent)',
+        ],
+      },
+    },
+    {
+      name: 'web-only-client-protocol-and-ui-libs',
+      comment:
+        'The web app (Phase 12, P2) talks to the daemon only by the API, through @otheater/client (never its src/node/ folder) and @otheater/protocol: outside its tests, packages/web/src imports itself, those two, React, react-dom, i18next and react-i18next, and no Node built-in. Never the daemon, the core, an adapter or the fake-agent [proposta].',
+      severity: 'error',
+      from: { path: '^packages/web/src/', pathNot: '\\.(test|test-support)\\.tsx?$' },
+      to: {
+        pathNot: [
+          '^packages/web/src/',
+          '^packages/client/(src|dist)/(?!node/)',
+          '(^|/)node_modules/@otheater/client/(src|dist)/(?!node/)',
+          '^packages/protocol/(src|dist)/',
+          '(^|/)node_modules/@otheater/protocol/(src|dist)/',
+          '(^|/)node_modules/(react|react-dom|react-i18next|i18next)/',
+          '(^|/)node_modules/@types/(react|react-dom)/',
+          '(^|/)node_modules/vite/client',
+          '^vite/client$',
         ],
       },
     },

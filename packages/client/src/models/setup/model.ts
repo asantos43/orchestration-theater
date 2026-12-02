@@ -212,11 +212,15 @@ export function toggled(draft: Draft): Draft {
  * N333: the effort of the model under the cursor, moved by `delta` among the ones it accepts
  * (←→). Nothing happens off the rows of the list.
  */
-export function effortMoved(draft: Draft, delta: -1 | 1): Draft {
+export function effortMoved(draft: Draft, delta: -1 | 1, seedRoles: SeedRoles): Draft {
   if (draft.kind !== 'executors' || draft.rows === undefined || isTable(draft)) return draft;
-  if (draft.cursor >= draft.rows.length) return draft;
-  return edited(draft, { rows: rowEffortMoved(draft.rows, draft.cursor, delta) });
+  const row = draft.rows[draft.cursor];
+  if (row === undefined) return draft;
+  return edited(draft, { rows: rowEffortMoved(draft.rows, draft.cursor, delta, seedRoles(row)) });
 }
+
+/** The roles the preset gives the seed of a row ({@link seedRowRoles}): a row keeps them at any effort. */
+export type SeedRoles = (row: ExecutorRow) => readonly RowRole[];
 
 /** N335: the cell of the table the keys act on (the mark until one is chosen). */
 export function columnOf(draft: Draft): ExecutorColumn {
@@ -239,9 +243,16 @@ export function tableRowUnderCursor(draft: Draft): number | undefined {
 }
 
 /** N335: the effort chosen in the list for the row (the model's own, and no row's other). */
-export function withRowEffort(draft: Draft, index: number, effort: string | null): Draft {
+export function withRowEffort(
+  draft: Draft,
+  index: number,
+  effort: string | null,
+  seedRoles: SeedRoles,
+): Draft {
   if (draft.kind !== 'executors' || draft.rows === undefined) return draft;
-  return edited(draft, { rows: rowEffortSet(draft.rows, index, effort) });
+  const row = draft.rows[index];
+  if (row === undefined) return draft;
+  return edited(draft, { rows: rowEffortSet(draft.rows, index, effort, seedRoles(row)) });
 }
 
 /** N335: the roles chosen in the list for the row; the ones `base` has leave the row as the preset has it. */

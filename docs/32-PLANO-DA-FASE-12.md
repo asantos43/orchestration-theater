@@ -13,7 +13,7 @@ Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com
 
 ## Decisões do plano (2026-12-01)
 
-Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N385 a N391) e na §12 da arquitetura (item 41).
+Foram tomadas pelo dono por múltipla escolha, todas iguais à recomendação. Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N385 a N391) e na §12 da arquitetura (item 41). No mesmo dia vieram a revisão do P1 (N392), o editor em grafo (N393) e a revisão da tela dele (N399), as abas Bundles e Sessão direta (N394), as lacunas da auditoria (N395), o `api.remote: proxy` com a revisão de segurança (N396), a sandbox do SO fora da fase (N397) e os alinhamentos com a arquitetura (N398).
 
 | D | N | Decisão |
 |---|---|---|
@@ -72,33 +72,37 @@ Lido no código em 2026-12-01 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
-| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | a fazer |
-| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
-| P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | a fazer |
+| P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
+| P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
+| P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
+| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | feito (branch fase12/p3-fidelidade) |
+| P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
-| P7 | Chat | 2 | P2, P3, P5 | P8, P9 | a fazer |
+| P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
-| P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda e Ordens | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
+| P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | a fazer |
-| P11 | Painel Mudanças (diff com comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | a fazer |
+| P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
+| P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | a fazer |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | a fazer |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | a fazer |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | a fazer |
-| P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P7 | P11 a P13, P15 | a fazer |
+| P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
 | P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | a fazer |
+| P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | a fazer |
 | P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | a fazer |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
-| P18 | `api.remote: vpn`, TLS com impressão digital fixada, `ot pair` e tokens por aparelho | 5 | P4 | P19, P20 | a fazer |
+| P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | a fazer |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | a fazer |
-| P21 | Aceite da fase | 6 | P1 a P20 | nada | a fazer |
+| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
 
 **Ondas.**
-- **1:** P1 a P6.
-- **2:** P7 a P10.
-- **3:** P11 a P15, só depois do ok do dono no P1.
+- **1:** P1 a P6, mais o P1b (N393) e o P1c (N395).
+- **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c.
+- **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, que já tem o ok do dono no P1b (N399).
 - **4:** P16 e P17.
 - **5:** P18 e P19.
 - **6:** P20 e P21. O P20 não depende da web e pode correr junto com qualquer onda; fica na 6 para não disputar a vez com a base.
@@ -126,19 +130,30 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P3 | D2 (N386) com os modos [proposta] |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
+| `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `actors.show_file` | `auto`, `ask`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `app.terminal` | `sandbox`, `host`, `off` (já existe) | P13 | §5.13 |
+| `actors.terminal_tools` | `off`, `read`, `ask` (padrão: ler é livre, rodar pede aprovação), `auto` | P13 | §10 (N395) |
 | `app.dictation.engine` | escolhido pela medição do P14 | P14 | §5.13 |
+| `web.workflows.editor` | `sync` (o grafo e o YAML editam o mesmo workflow, nas duas vias), `graph` (só o grafo; o YAML só para ler), `yaml` (só o YAML; o grafo só para ler) | P15b | N393 (os modos foram decididos pelo dono) |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |
-| `api.remote` | `off`, `vpn`, `proxy` (passa a aceitar `vpn`) | P18 | §5.12 (N168) |
+| `browser.profile` | `extension` (padrão), `import`, `shared`, `per_scenario` (o `import` entra nesta fase) | P16, P17 | §5.19 (N395) |
+| `browser.tabs` | `group` (padrão), `any` | P17 | §5.19 (N395) |
+| `browser.fallback` | `shared` (padrão), `wait`, `fail` (o `wait` passa a esperar a extensão de verdade) | P17 | §5.19 (N395) |
+| `browser.write_approval` | `never` (padrão), `per_domain`, `always`; os dois últimos usam a porta assíncrona do P15 **[proposta]** | P15, P16 | §5.19 (N40) |
+| `api.remote` | `off`, `vpn`, `proxy` (passa a aceitar `vpn` e `proxy`) | P18 | §5.12 (N168 e N396) |
+| `api.vpn_interface` | `auto` (padrão) ou o nome da interface | P18 | §5.12 (N395) |
 | `discovery.mode` | `off`, `tailnet` | P19 | §5.12 (N381); o padrão é [proposta] na arquitetura |
+| `discovery.owner` | `same_user` (padrão), `any` | P19 | §5.12 (N381 e N395) |
+| `discovery.tags` | lista, vazia por padrão | P19 | §5.12 (N381 e N395) |
+| `discovery.interval` | padrão `60s` | P19 | §5.12 (N381 e N395) |
 
 ## Eventos
 
@@ -146,11 +161,15 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - `web.session.opened`, `web.session.closed` e `web.session.rejected` (código vencido, já usado ou de outra origem), sem o código nem o cookie;
 - `web.fidelity` não é evento: o resultado da comparação é artefato da CI;
 - `terminal.session.opened`, `terminal.session.closed` e `terminal.session.denied` (o `terminal.output` já existe);
-- `files.opened`, `files.saved` e `files.edit_refused` (com o motivo, por exemplo `actor_active`);
+- `files.opened`, `files.saved` e `files.edit_refused` (com o motivo, por exemplo `actor_active`), e `files.shown` quando a ferramenta `show_file` abre um arquivo (N395);
+- `terminal.tool.requested`, `terminal.tool.approved` e `terminal.tool.denied`, para as ferramentas `terminal_*` do Ator, sem o texto redigido dos segredos (N395);
+- `dictation.started`, `dictation.stopped` e `dictation.failed` (N395);
+- `scenario.forked`, `chat.message.edited` e `chat.side.promoted` (o chat lateral virou mensagem ou ordem) (N395);
 - `permission.requested`, `permission.granted`, `permission.denied` e `permission.expired` (D6);
 - `browser.screencast.started`, `browser.screencast.stopped`, `browser.control.taken`, `browser.control.released` e `browser.annotation.added` (`web_element`);
 - `extension.paired`, `extension.unpaired` e `extension.stop_pressed`;
 - `pairing.started`, `pairing.completed` e `pairing.failed`;
+- nenhum evento novo para o editor de workflows: salvar e ativar já emitem `workflow.library.changed`; o aviso de conversão com perda (P15b) aparece no editor e vai junto no pedido de salvar **[proposta]**;
 - `discovery.found` e `discovery.lost` (já citados na §5.12), e `daemon.notice` com o `kind` `discovery_unavailable` quando o Tailscale local não responde.
 
 ## Detalhe dos passos
@@ -184,6 +203,37 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Não testado [N]: toque de verdade em celular (só a emulação de 700 px), Safari e Firefox, leitor de tela, e a conferência visual do dono (ela vale como a revisão do D1).
 - **Revisão do dono (N392, 2026-12-01):** o mockup foi aprovado e todas as [proposta] acima foram aceitas; a onda 3 está liberada.
 
+### P1c. Telas sem desenho no mockup (N395)
+
+- Põe no `app.html`, no mesmo estilo e com os mesmos tokens, as telas que a auditoria de 2026-12-01 achou sem desenho: o ditado, os anexos na caixa de texto, a fila de mensagens (enfileirar), bifurcar, os menus de modelo e de esforço, a indicação `terminal_snippet` (seleção no Terminal), o chat lateral e o assistente de configuração com o novo projeto.
+- Também a bandeja das indicações genéricas (`I<n>`), com `web_element`, `code_snippet` e `terminal_snippet`, e o seletor do Diretor (N242).
+- O dono revisa as telas antes do P7, do P9b e do P14.
+
+### P1b. Tela do editor de workflows em grafo no mockup (N393)
+
+**Arquivos:** `docs/framework-ideas/mockup/app.html` (a aba Workflows que o P1 criou).
+
+**O que faz:**
+- Acrescenta à aba Workflows o editor em grafo, no estilo do DAG da Visão geral, ao lado do editor de YAML que já está lá.
+- Os nós são os passos do workflow e as arestas, as dependências. Há uma paleta de tipos de passo para arrastar, um painel com as propriedades do nó escolhido e os erros do validador marcados no nó.
+- O seletor dos três modos de `web.workflows.editor` (`sync`, `graph` e `yaml`) e a simulação com o agente falso, que pinta o estado de cada nó.
+- Os dados de exemplo entram no `MOCK`.
+- **Revisão do dono:** o P15b só começa depois do ok do dono nesta tela, por múltipla escolha, como no P1.
+
+**Feito no P1b** (2026-12-01, branch `fase12/p1b-editor-workflows`; só o `app.html` mudou, o `mobile.html` ficou como está):
+- A aba Workflows ganhou o editor em grafo ao lado do YAML, em SVG inline com os mesmos tokens e traços do "Grafo de demandas" (nenhuma biblioteca, nenhum token novo). Os tipos de passo da paleta são os reais (docs/24 e docs/27): plan, clarify, review, script, execute_dag, integrate, critique, decide, deliver, call_tool, wait_event, branch, approval, notify, fetch_issue, fetch_pr, fetch_ci_log, comment, label, agent, run_play e push_play [V].
+- Interações: arrastar um tipo da paleta até o grafo cria o nó (pointer events; o clique na paleta é a alternativa para toque e teclado); ligar arrastando da alça de saída até outro nó (ou clicar na alça e depois no destino), com rolagem automática da caixa perto da borda; selecionar nó ou aresta, apagar pelo botão (a tecla Delete existe, mas não foi testada [N]); o painel de propriedades edita id, tipo, papel e os campos principais do nó e a condição `when` da aresta [V].
+- Os modos de `web.workflows.editor` (`sync`, padrão, `graph` e `yaml`) usam o `seg(...)` com a chave em `.mono`. No `sync`, editar o grafo reescreve o YAML e editar o YAML redesenha o grafo; no `graph` o YAML fica só para leitura; no `yaml` a paleta, as alças e o painel travam e o grafo fica só para leitura (ainda dá para selecionar e simular) [V].
+- O validador lê o subconjunto real do formato (chaves obrigatórias, tipo de passo, `role` e `prompt` do `agent`, nó de origem e destino das arestas, nó inalcançável, nó sem saída, laço sem `limits` e escrita pública sem `approval` antes). Os erros e os avisos vão para a lista e para o nó (borda e selo), como o validador já listava [V].
+- "Simular (agente falso)": percorre o caminho principal pintando cada nó de pendente, rodando, ok ou falha (escolha "tudo certo" ou "falha no meio"), com os selos dos badges e a aresta percorrida em verde. Não gasta cota, é só desenho [V].
+- Conversão com perda: o YAML é a fonte e o grafo reescreve só `nodes` e `edges`; o resto do arquivo e os itens que você não mexeu ficam como estão, comentários inclusive. O aviso aparece antes de gravar quando há comentários dentro de `nodes` ou `edges`, lista os que saíram quando algum se perde (item apagado, comentário no meio de um nó) e oferece "Desfazer a conversão"; "Gravar" também diz no chat quantos comentários ficaram de fora [V].
+- O layout em camadas é calculado no script (nunca vai para o YAML); arestas de retorno e as que pulam camadas correm por faixas abaixo do grafo, para não se sobrepor. O SVG tem tamanho fixo e rola dentro do cartão; abaixo de 780 px do painel o grafo e o YAML viram uma coluna [V].
+- Os dados de exemplo entram no `MOCK.workflows` (biblioteca, papéis, grupos e catálogo de tipos, e os YAMLs dos exemplos), para o P3 reaproveitar. O exemplo inicial é o `pr-review` de docs/27, no formato real (com um comentário a mais, para mostrar o aviso de perda); `ci-fix` e `revisao-rapida` também estão lá [V]. Um parser e um serializador mínimos do subconjunto usado (mapa `nodes`, linhas `a -> b when cond`) vivem no script; o P15b troca o parser pelo do `packages/client` [N: a troca ainda não existe].
+- Verificação headless (Chromium, playwright-core; o script e as capturas ficam fora do git): sem erro de console; a aba abre em claro e escuro a 1280 e a 700 px, sem rolagem horizontal da página nem do painel; arrastar um tipo cria o nó e o YAML muda; ligar por arrasto cria a aresta no YAML; editar `when` e renomear o nó reescrevem o YAML; editar o YAML redesenha o grafo e o YAML quebrado trava o grafo com o aviso; `graph` e `yaml` travam o lado certo; o validador marca o nó de uma escrita pública sem aprovação; a simulação pinta rodando, ok e falha; o aviso de perda aparece, lista o comentário e o "Desfazer" restaura o YAML [V].
+- [proposta] do P1b, para o dono aceitar ou trocar na revisão: o YAML como fonte, com a reescrita só de `nodes` e `edges` (em vez de gerar o arquivo inteiro a partir do grafo); o grafo mostra só as etapas do formato real, com `done` e `cancelled` como nós terminais implícitos; a posição dos nós sempre automática, sem arrastar nó para reposicionar; o marcador amarelo nas arestas com `when`; a simulação percorre só o caminho principal (a primeira aresta de cada nó), sem ramificar; as duas escolhas da simulação ("tudo certo" e "falha no meio"); o aviso de perda, em vez de bloquear, deixa gravar e oferece desfazer; o validador do mockup é um subconjunto, o de verdade é o do motor (docs/24 seção 5); só `a -> b when cond` em `edges` e `nodes` como mapa, o resto dá erro de leitura claro.
+- Não testado [N]: toque de verdade em celular (só a emulação de 700 px e os pointer events do mouse), Safari e Firefox, leitor de tela, a tecla Delete no grafo, o arrastar por teclado, workflows grandes (dezenas de nós) e a conferência visual do dono.
+- **Revisão do dono (N399, 2026-12-01):** a tela está aprovada e as [proposta] acima valem para o P15b. Antes da revisão, o grafo passou a ficar acima do YAML quando o painel tem menos de 1100 px (era 780 px), porque ao lado do YAML ele ficava com 414 px para um desenho de 952 px.
+
 ### P2. Esqueleto de `packages/web`
 
 **Arquivos:** `packages/web/` (novo), mais a entrada no alias do vitest, nas references do tsconfig, no eslint (`globals.browser` e a regra de texto literal em JSX) e no depcruise.
@@ -195,6 +245,17 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Os componentes repetem a estrutura do DOM do mockup (as mesmas classes e a mesma hierarquia), para a comparação do P3 bater.
 - As dependências novas, todas com licença permitida: `vite`, `@vitejs/plugin-react`, `react-dom` e Radix primitives. Cada uma é conferida pela `tools/verify/policy.json`.
 
+**Feito no P2** (branch `fase12/p2-esqueleto-web`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web` (privado): Vite 8, React 19 DOM e `@vitejs/plugin-react`, todos MIT; `pnpm verify:docs` passa, com o `THIRD_PARTY_NOTICES.md` regenerado. `pnpm --filter @otheater/web build` gera `dist/` (fora do git), e `tsc -b`, o eslint, o prettier e `pnpm deps` passam. Radix não foi preciso.
+- [V] O CSS do mockup está copiado sem mudança em `src/styles/mockup.css` (fora do prettier). Sem Tailwind e sem biblioteca de componentes. Os componentes repetem as classes, os ids e a hierarquia do `app.html`: lateral, chat, resizer, abas, menu "abrir aba", cartões e o seletor de tema.
+- [V] A largura do chat, a lateral recolhida, as abas abertas e os cartões recolhidos vão para o `LayoutStore` da interface `web`, com `LocalLayoutPersistence` sobre o `localStorage` até o P4 ligar o daemon.
+- [V] i18n: namespace `web` em `locales/en/web.json` e `locales/pt-BR/web.json`, com a regra `otheater/no-literal-jsx-text` também em `packages/web`. O texto de exemplo (cenários, pipeline, DAG, consumo e assim por diante) também está no catálogo, em `sample.*`.
+- [V] `src/registry.ts` (`TabRegistry`) e `src/tabs.tsx` são o ponto de registro das abas. Cada pane do P2 é um corpo de exemplo reduzido; P7 a P9 registram os reais.
+- [V] Testes novos (`App.test.tsx`, `units.test.ts` e `catalog.test.ts`, em happy-dom), que rodam na CI.
+- [N] Os testes não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI. A semelhança visual com o mockup não foi medida: é o P3. O corte de 760 px é só o CSS copiado, sem um teste de tela estreita.
+- [proposta] O que o P2 escolheu e o dono pode mudar: o tema padrão `system` e o botão que alterna sistema, claro e escuro; o estado do painel de trabalho (aberto ou fechado), a aba ativa e o tema ficam no `localStorage` (prefixo `otheater.web.`), porque não estão no schema do layout; só as abas abertas entram no DOM; as ids das abas (`overview`, `trajectories`, `usage`, `settings`, `plugins`) são minhas, não as do mockup; a largura do chat é recalculada contra a janela a cada mudança de tamanho; `navigator.userAgent` decide Ctrl ou Cmd. Cada valor padrão do shell (480, 340, 320, 6, as três abas iniciais) está em `src/defaults.ts` e vira chave `web.*` com o P4, que é dono delas.
+- Não feito, de propósito: os eventos de protocolo para os avisos do `LayoutStore` (hoje só vão ao `console`), por depender do cliente de API do P4 e do P5.
+
 ### P3. Comparação de fidelidade (D2)
 
 **Arquivos:** `packages/web/fidelity/` e um job novo `web-fidelity` no `ci.yml`, só quando `packages/web/` ou o mockup mudam.
@@ -205,6 +266,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - As capturas e a imagem da diferença saem como artefato do PR.
 - O navegador é o Chromium do `playwright-core` que o projeto já usa, sem baixar outro na máquina do dono. Na CI, o `npx playwright install chromium` entra só no job novo.
 
+**Feito no P3** (2026-12-01, branch `fase12/p3-fidelidade`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web/fidelity/`: `fidelity.config.ts` (limites, telas e pendentes), `compare.ts` (pixelmatch sobre PNG), `serve.ts` (servidor estático em localhost) e `run.ts`. Roda com `pnpm --filter @otheater/web fidelity`, depois do `build`. Usa o Chromium do `playwright-core` 1.64.1 (a revisão 1248 já estava no cache da máquina; nada foi baixado). Um contexto novo por captura, `prefers-color-scheme` para o claro e o escuro (as duas páginas o seguem sem tema guardado), `pt-BR`, fuso de São Paulo, animações desligadas. Saída em `packages/web/fidelity-out/` (fora do git): `<tema>-<largura>-<tela>.{mockup,web,diff}.png`, `report.json` e `report.md`.
+- [V] Dependências novas de desenvolvimento, versões fixas e com mais de 2 semanas: `playwright-core` 1.64.1 (a mesma do adaptador de navegador), `pixelmatch` 7.2.0 (ISC, 2026-04-29), `pngjs` 7.0.0 (MIT) e `@types/pngjs` 6.0.5 (MIT). Sem `@playwright/test`. `pnpm verify:docs` passa; `tsc -b`, eslint e prettier passam nos arquivos tocados.
+- [V] O job `web-fidelity` do `ci.yml` roda só em PR que mexe em `packages/web/`, `locales/` ou no `app.html` (saída `web` do job `changes`) e no `workflow_dispatch`, só em Linux, com `playwright-core install --with-deps chromium` só nele e o diretório de saída como artefato (`web-fidelity`), também quando a comparação reprova. Os outros jobs não mudaram.
+- [V] Telas comparadas: o shell inicial, Trajetórias, Consumo, Configurações e Plugins (a Visão geral é o próprio shell). As 14 que a web ainda não tem estão em `PENDING_SCREENS` (Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows, Bundles, Sessão direta, Daemons, Atalhos, o cartão de permissão, a paleta e a tela dividida), cada uma com o passo que a liga, e não reprovam.
+- **Medido [V], 30 capturas (limite 0,2%):** só 4 passam (a 760 px: shell 0,145% e 0,126% e Plugins 0,052% e 0,031%, claro e escuro). A 1440 px a diferença vai de 2,69% a 4,35% e a 1024 px de 3,37% a 4,72%; a 760 px, nas outras telas, de 1,37% a 2,99%. A imagem da diferença mostra a causa [V, olhada em duas capturas]: o chat e a lateral do mockup (P1) trazem o que o P2 não tem (cartões de permissão e de decisão, linhas de eventos, botões do cabeçalho, a seção "Ferramentas" e "Atalhos") e os dados de exemplo do painel de Consumo e de Trajetórias do P2 diferem dos do `MOCK`. O limite não foi afrouxado.
+- **Decidido pelo dono (N401, 2026-12-01):** (1) as chaves `web.fidelity.*` (`mode`, `threshold`, `widths`, `pixelTolerance` 0,1, `height` 900 e `outDir`) ficam em `fidelity.config.ts`, com as variáveis `OT_WEB_FIDELITY_*` só para uso local, sem variável do repositório no GitHub; (2) o modo é `report` até o P7 e o P9 trazerem o chat e a lateral, e um desses passos volta o padrão para `fail` num commit; (3) a comparação é do viewport (altura de 900 px), não da página inteira.
+- [proposta] Ainda do P3: `locales/` também dispara o job, porque o catálogo da web mora lá.
+- [N] O fixture: a web do P2 ainda não lê dados de um cliente (os exemplos vêm do catálogo `sample.*`), e o `MOCK` está dentro de uma função do `app.html`, que não foi mexido; por isso as duas páginas ainda não recebem os mesmos dados por um cliente falso. O P7 e o P8 ligam isso quando as telas passarem a ler o cliente. Também [N]: o job `web-fidelity` na CI de verdade (só rodou localmente), e a estabilidade das capturas entre máquinas (fontes do runner podem diferir das locais).
+
 ### P4. Servir e autenticar (D4)
 
 **Arquivos:** `packages/daemon/src/api/web/` (novo), o comando `ot web` na CLI, as chaves `web.*` e os eventos `web.session.*`.
@@ -214,6 +285,18 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - `ot web` pede ao daemon um código de uso único (`POST /v1/web/codes`, com o Bearer) e abre `http://127.0.0.1:<porta>/?code=...`. A página troca o código por um cookie `HttpOnly`, `SameSite=Strict`, e tira o código do endereço.
 - A guarda aceita o cookie além do Bearer, só na mesma origem, e confere o `Origin` nas rotas que mudam estado.
 - Testes: código vencido, código usado duas vezes, Origin de fora e cookie sem o daemon.
+
+**Feito no P4** (2026-12-01, branch `fase12/p4-servir-autenticar`; os testes rodam na CI, não rodaram localmente [N]):
+- **Arquivos.** `packages/daemon/src/api/web/` (`index.ts` com o `WebGateway`, `sessions.ts`, `static.ts`, `headers.ts`, `dist.ts`, `start.ts`, `open-browser.ts`), `commands-web.ts` (o `ot web`), o guarda em `api/server.ts`, o bloco `web` em `config.ts` e `locales/*/cli.json`. No protocolo: `api/web.ts` (as rotas `POST /v1/web/codes`, `POST /v1/web/session` e `DELETE /v1/web/session`; o catálogo `docs/reference/api-routes.json` foi regerado), `web-events.ts` e o `kind` `web_dist_missing` do `daemon.notice`.
+- **Chaves.** `web.serve` (`daemon` | `off`), `web.open` (`auto` | `print` | `off`), `web.dist_dir`, `web.session.ttl` (`12h`), `web.session.code_ttl` (`60s`) e `web.session.max` (8). `web` entra em `bundles.presets.deny`.
+- **Servir.** Os arquivos saem da mesma porta, só `GET` e `HEAD` fora de `/v1` e `/metrics`, com CSP de mesma origem (sem `unsafe-inline` em script), `nosniff` e `Referrer-Policy: no-referrer`. Caminho sem extensão cai no `index.html`; `..`, `%2e%2e`, nomes ocultos e links simbólicos para fora do build dão 404. Sem build, `/` responde uma página "a web não foi construída" (503) e o daemon emite `daemon.notice` `web_dist_missing`. Os arquivos só passam pela checagem do `Host`.
+- **Autenticar.** O código vale uma vez e vence em `web.session.code_ttl`; a troca (`POST /v1/web/session`, sem Bearer) devolve o cookie `ot_session` (`HttpOnly; SameSite=Strict; Path=/`). A guarda aceita o cookie quando não há cabeçalho `Authorization` (um Bearer errado nunca cai no cookie); com o cookie, o `Origin` tem de ser o do próprio daemon, e é obrigatório nas rotas que mudam estado. O WebSocket continua com o bilhete de `POST /v1/chat-tickets`, que o cookie também pode pedir. A troca do token (`ot api rotate-token`) encerra as sessões web. Código e cookie ficam só como SHA-256 na memória e nunca vão a evento ou log.
+- **Eventos.** `web.session.opened`, `web.session.closed` (`logout`, `expired`, `rotated`, `replaced`) e `web.session.rejected` (`code_expired`, `code_reused`, `code_unknown`, `bad_origin`, com limite de taxa e `suppressed`, como o `api.client_rejected`). Os nomes são os da seção "Eventos" deste plano (ajuste de 2026-12-01; a primeira versão do P4 usava `created` e `ended`).
+- **Conexões presas à sessão** (ajuste de segurança de 2026-12-01). Cada sessão web tem um `AbortSignal` que aborta, com o motivo (`logout`, `expired`, `rotated`, `replaced`), em todo caminho que a encerra. A guarda entrega esse sinal ao handler (`sessionSignal`, só em requisição com cookie). O fluxo SSE de `GET /v1/events` fecha quando o sinal aborta. O bilhete de `POST /v1/chat-tickets` pedido com o cookie guarda o sinal: só vale enquanto a sessão existe (senão 401) e o WebSocket aberto com ele fecha com o código 1008 e o motivo `session_ended` no `api.chat_closed`. Conexão aberta com o Bearer não depende de sessão nenhuma. A expiração é pontual: um temporizador (sem `ref`, um só, armado para a sessão que vence primeiro; sem sessão, sem temporizador) acorda a varredura, e `web.session.closed` com `expired` sai na hora, sem esperar alguém olhar.
+- **`ot web`.** Pede o código com o Bearer e abre `http://127.0.0.1:<porta>/?code=...` (`xdg-open`, `open` ou o `rundll32` do Windows); com `print` só imprime o endereço, com `off` recusa, e com `auto` imprime o endereço só se o navegador não abriu.
+- **[proposta]** `web.session.max`; `web.open: off`; o `auto` imprimir o endereço só na falha; `style-src 'unsafe-inline'`; o cookie sem `Secure` (HTTP em loopback); a página 503; o `DELETE` só com Bearer encerrar todas as sessões; `web` em `bundles.presets.deny`; os motivos `code_unknown` e `replaced`; os limites de 64 códigos pendentes e 10 min de memória do código usado; a ordem de busca do build (`web.dist_dir`, depois `packages/web/dist` a partir do módulo, depois `web/` e `web/dist/` ao lado do executável); o nome `ot_session`; os cabeçalhos extras COOP, CORP e `X-Frame-Options`; os campos dos eventos; o motivo `session_ended` (código 1008) no fechamento do chat; o campo `sessionSignal` do handler; o temporizador de expiração sem `ref`.
+- **Divergências a decidir.** A arquitetura e a N388 dizem `web.serve: daemon | off` (seguido), o enunciado do passo dizia `on | off`.
+- **Limites.** Nenhum navegador real foi aberto, e o build de `packages/web` ainda não existe (o P2), então os testes servem uma pasta temporária com um `index.html`.
 
 ### P5. A lógica da TUI no client
 
@@ -251,7 +334,10 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **P7, Chat:**
   - o cabeçalho da peça (pausar e parar), as mensagens, as linhas de autor, revisor e roteiro, e os cartões de decisão;
   - a caixa de texto com anexos, `/` e `@`;
-  - enfileirar, parar a resposta, editar ou voltar a última mensagem e bifurcar;
+  - enfileirar, parar a resposta, editar ou voltar a última mensagem e bifurcar; bifurcar e voltar precisam de rotas novas no daemon, e o que se copia em cada tipo de cenário fica **[a definir]** com o dono;
+  - a tela dividida e o chat lateral: uma conversa paralela com o Diretor, que pode virar mensagem ou ordem; precisa de rota no daemon;
+  - o `!` no chat da web, as indicações genéricas (`I<n>`, a bandeja) e a seleção em Arquivos com Ctrl+Shift+L;
+  - o aviso de segurança (N334), o aviso de atualização (`/v1/updates`) e o seletor do Diretor (N242);
   - os menus de modelo e de esforço.
 - **P8:**
   - a Visão geral: Pipeline, Demandas (o DAG com @xyflow/react, no estilo do mockup), Eventos, Atores ativos e Cota por assinatura;
@@ -261,44 +347,104 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - a lateral, com os cenários e os filtros, as assinaturas, Daemon e Tema;
   - Configurações;
   - Plugins, com o desenho gráfico dos painéis declarativos;
-  - Agenda e Ordens.
-- **P10:** o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
+  - Agenda, Ordens, Bundles e Sessão direta (N394);
+  - arrastar para reordenar os papéis.
+- **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
+- **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
 
 ### P11 a P15. Os painéis novos (depois do ok do dono no P1)
 
-- **P11, Mudanças:** o diff da demanda (a rota já existe) e o comentário numa linha, que vira `code_snippet` no chat.
+- **P11, Mudanças:** o diff da demanda e o da integração (as rotas já existem), com navegação entre arquivos e trechos, e o comentário numa linha, que vira `code_snippet` no chat.
 - **P12a:**
   - Cria o `packages/file-viewers`, copiado do Folder Browser, com a nota de origem e a MPL-2.0 por arquivo.
   - A interface `FileSource` (ler, listar, gravar e saber o tipo) fica no lugar do `window.fb`.
   - O estilo usa os tokens do mockup.
-  - Uma dependência com licença proibida fica de fora e vai ao dono.
+  - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia passam pela conferência de licença antes (R6) **[proposta]**.
+  - Os arquivos de fora do worktree abrem num quadro isolado, sem rede, com a CSP do P4.
+- **Feito no P12a** (2026-12-01, branch `fase12/p12a-file-viewers`; os testes só rodam na CI leve, não foram rodados na máquina):
+  - **O que entrou** [V: `tsc -b`, eslint e prettier limpos no pacote]:
+    - `packages/file-viewers`, pacote privado do workspace, copiado do Folder Browser (MPL-2.0, commit `6e239f43492ea5c8ab3e2a161f3e8407e056fb18`). Cada arquivo copiado leva `Copied-From:` e `SPDX-License-Identifier: MPL-2.0`; a entrada está em `tools/verify/copied-code.json`, o `NOTICE.md` do pacote conta a origem e o `THIRD_PARTY_NOTICES.md` foi refeito com `pnpm notices`.
+    - Conjunto inicial: texto e código (CodeMirror 6, só leitura), imagem, PDF (pdf.js) e Markdown (formatado ou fonte). `FileSource` (`stat`, `read`, `list`, `write`) no lugar do `window.fb`; o pacote não conhece o daemon nem a web (regra `file-viewers-never-daemon-or-web` no depcruise).
+    - Arquivo de fora do worktree abre num quadro isolado (`SandboxFrame`): `iframe` com `sandbox=""` (sem script, formulário, navegação nem popup), `srcdoc` estático (sem script e sem `href`), `referrerPolicy="no-referrer"` e CSP `default-src 'none'` (só `img-src blob: data:` e o estilo do próprio quadro). Imagem chega ao quadro como `data:`. PDF de fora **não** é desenhado (o pdf.js precisa de worker): o arquivo nem é lido, e a tela oferece só "Salvar como".
+    - Estilos com os tokens do mockup (`--bg`, `--panel`, `--text`...); textos em `locales/en/fileviewers.json` e `locales/pt-BR/fileviewers.json` (o `catalogs` passa).
+  - **Licenças (R6)** [V: `node tools/verify/dist/cli.js licenses` dá OK, 0 indecisas, 0 proibidas]:
+    - Entraram: pdf.js (`pdfjs-dist`, Apache-2.0), `marked` (MIT, sem dependências), CodeMirror 6 e lezer (MIT), React (MIT); em desenvolvimento, `happy-dom` e Testing Library (MIT).
+    - **Troca [proposta]:** o Folder Browser usa o `markdown-it`, mas o `argparse` 3.0.4 que ele puxa é **PSF-2.0**, fora da lista da política no nível B (a N223 aceitou a PSF-2.0 só no nível D). Em vez de decidir a política, o pacote usa o `marked` 18.2.1 (MIT, de 2026-11-16, com mais de duas semanas). Efeito [V: rodado em Node]: o texto bruto em HTML continua virando texto; link `javascript:`, `file:` e `data:` perde o `<a>`; imagem vira a descrição; o `marked` transforma URL solta em link (o `markdown-it` do Folder Browser não, `linkify: false`), e o clique segue indo ao hospedeiro.
+    - Ficaram de fora, por escopo e por dúvida (decisão do dono): visualizadores de Office (`odr-core`, cujo WASM embute o `uchardet`, MPL-1.1 OU GPL-2.0-or-later OU LGPL-2.1-or-later [S: licença declarada no pacote]; `jszip`, MIT OU GPL-3.0-or-later [S]) e de mídia; e, sem dúvida de licença conhecida mas fora do conjunto inicial, `js-beautify`, SCSS/Sass/Less, editor, hex, fonte, tabela, zip e diff **[N: licenças não conferidas pelo verificador]**.
+  - **Chaves de configuração que o daemon ainda não tem** (todas **[proposta]**; o `config.ts` do daemon não foi tocado; os nomes e os modos estão em `FILE_VIEWER_KEYS`, e `settingsFromConfig()` lê os valores):
+    - `app.files.external`: `frame` (padrão), `block`, `inline`;
+    - `app.files.limits`: `standard` (padrão), `strict`, `generous`;
+    - `app.files.pdf_passwords`: `session` (padrão), `never`;
+    - `app.files.markdown`: `formatted` (padrão), `source`;
+    - `app.files.wrap`: `off` (padrão), `on`;
+    - `app.files.zoom`: `auto` (padrão), `fit-width`, `actual`.
+  - **Eventos de protocolo que faltam** (**[proposta]**; hoje o pacote só chama `onNotice`, que o hospedeiro liga ao protocolo): `external-framed`, `external-blocked`, `external-pdf-blocked`, `too-large`, `unsupported`, `read-failed` (com `path`, `origin` e `detail`), e um evento por valor inválido de configuração (`settingsFromConfig().invalid`).
+  - **Não testado** [N]: nenhum teste foi rodado na máquina (regra da CI leve); CodeMirror, pdf.js (só com mock), `IntersectionObserver` e `getComputedStyle` de variáveis CSS no happy-dom só se confirmam na CI; nada foi aberto num navegador real (o quadro isolado, a CSP e o pdf.js com worker de verdade ficam para o P12c).
 - **P12b:**
   - `GET /v1/scenarios/:id/files` e `GET` e `PUT` do conteúdo, presos ao worktree.
   - `app.files.edit: idle_only` recusa a gravação com um Ator ativo.
-  - A ferramenta `show_file` dos agentes abre o arquivo no painel.
+  - A ferramenta `show_file` dos agentes abre o arquivo no painel; na TUI, mostra um aviso e abre com `xdg-open`.
+
+**Feito no P12b** (2026-12-01, branch `fase12/p12b-arquivos-worktree`):
+- **Rotas [V: `tsc -b` limpo; o vitest não rodou aqui, só a CI].** Entraram no protocolo (`packages/protocol/src/api/files.ts`) e no catálogo `docs/reference/api-routes.json` (gerado a partir do build, sem o vitest):
+  - `GET /v1/scenarios/:scenarioId/files?path=&after=&limit=`: lista uma pasta, com as pastas primeiro, cursor por nome e `kind`, `size`, `mime`, `binary` e `modifiedAt` por item;
+  - `GET /v1/scenarios/:scenarioId/files/content?path=`: o conteúdo, com `kind` (`text`, `image` ou `binary`), `encoding` (`utf8` ou `base64`), `truncated`, `version`, `editable` e `readOnlyReason`;
+  - `PUT /v1/scenarios/:scenarioId/files/content`: grava um arquivo de texto (comando, com a idempotência dos outros).
+- **Qual worktree [proposta].** `playId` e `demandId` (opcionais, na query e no corpo) escolhem a demanda; sem eles vale a tentativa mais recente que ainda trabalha, ou a mais recente de todas. O worktree vem do registro de tentativas, então nenhuma rota recebe nem devolve caminho absoluto. Sem tentativa: 404 `not_found` com `details.reason: "no_worktree"`.
+- **Confinamento [V na leitura do código e nos testes escritos, sem rodar].** Caminho relativo ao worktree. `..`, `%2e%2e`, caminho absoluto e symlink que sai do worktree dão 403 `forbidden` com `details.reason: "outside_worktree"`; arquivo ausente, pasta no lugar de arquivo e nome escondido dão 404.
+- **Chaves de configuração (todas em `config.ts`, com validação e teste).**
+  - `app.files.edit`: `idle_only` (padrão do plano), `always`, `off`. `idle_only` recusa a gravação com uma tentativa ativa na mesma peça e demanda (409 `conflict`, `details.reason: "actor_active"`); `off` recusa tudo (403).
+  - `app.files.max_size` [proposta: `8MB`]: texto acima do limite vem cortado (`truncated`) e só leitura; binário acima dele dá 413 `payload_too_large`; a gravação acima dele também dá 413.
+  - `app.files.hidden` [proposta: `[".git"]`]: nomes que nunca são listados, lidos nem gravados, em qualquer nível.
+  - `actors.show_file`: `auto` (padrão do plano), `ask`, `off`.
+- **Tipos [proposta].** O MIME sai de um mapa curto por extensão; o que o nome não diz é decidido por um byte NUL nos primeiros 8 KiB (`binary`). SVG é texto com o tipo `image/svg+xml`. Os bytes mandam sobre o nome: um `.txt` que não é UTF-8 vira binário.
+- **Gravação [proposta].** A `version` é o hash dos bytes lidos; com `expectedVersion`, um arquivo mudado no disco dá 409 `changed_on_disk`, e `overwrite: true` grava mesmo assim. Só grava texto UTF-8 que cabe no limite; binário ou cortado dá 409 `not_text`.
+- **Eventos (em `packages/protocol/src/files-events.ts`; nenhum traz o conteúdo do arquivo, nem os logs).** `files.opened`, `files.saved`, `files.shown` (com `outcome`: `shown`, `denied` ou `disabled`) e `files.edit_refused` (com `reason`: `actor_active`, `off`, `not_text`, `too_large`, `changed_on_disk`, `outside_worktree`, `hidden` ou `not_a_file`). Toda recusa de gravação gera o evento.
+- **`show_file` [proposta nas formas].** Ferramenta do Ator (`path`, `line` opcional). `auto` emite `files.shown` na hora; `ask` pergunta ao Produtor (cartão Allow/Deny das ferramentas do navegador), e um "não" é resposta (`shown: false`), não erro; `off` esconde a ferramenta, e uma chamada que ainda chegue é recusada com `outcome: "disabled"`. O caminho passa pelo mesmo confinamento; um que sai do worktree, escondido ou ausente volta como erro da ferramenta (`path_escapes`, `hidden`, `not_found`).
+- **TUI [proposta].** `packages/tui/src/open-file.ts` e `layout/use-shown-files.ts`: no `files.shown` com `outcome: shown`, a linha de aviso diz qual arquivo o Ator mostrou, e o terminal abre uma **cópia** (pasta temporária privada) com `xdg-open` (macOS `open`; Windows `rundll32`, o mesmo comando do link de login), por uma porta que o teste substitui. Por SSH não abre (só o aviso), e texto cortado não abre. Os textos estão em `locales/*/tui.json` (`layout.showFile.*`).
+- **Painel web:** não existe ainda (P12c); no web, a ferramenta só emite o evento.
+- **Testado [V: escrito, rodado só pela CI]:** `config.test.ts`, `files-events.test.ts`, `api/routes/files.test.ts` (servidor real em porta efêmera, worktree temporário, symlinks, limite, binário, `idle_only`, `always`, `off`, conflito de versão e eventos sem conteúdo), `files/show-file.test.ts`, `files/mime.test.ts` e `tui/src/open-file.test.ts`. Só o fake-agent; nenhuma conta real.
+- **Não testado [N]:** o vitest local (regra do passo); a abertura real por `xdg-open`, `open` e `rundll32` (a porta é falsa); o `show_file` por uma sessão MCP de verdade com um Executor real; a TUI desenhando o aviso na tela (o gancho está ligado no `shell.tsx`, sem teste de tela); Windows e macOS; symlink no Windows (o `lstat` e o `realpath` dele não foram vistos aqui).
+- **Fora do escopo:** não há chave `ui` para ligar ou desligar a abertura da cópia no terminal (hoje ela acontece sempre que não há SSH); [proposta] uma chave `ui.showFile.open` com `open` e `notice` fica para o dono decidir, pois mexe no bloco `ui` do daemon e do client.
+- **Arquivos compartilhados com o P4, só no mínimo:** `packages/daemon/src/config.ts` (blocos `app.files` e `actors`, longe do bloco `web`), `packages/protocol/src/index.ts`, `api/index.ts`, `api/registry.ts` (uma linha cada) e `packages/daemon/src/api/routes/{deps,index}.ts`. O `server.ts`, `api/web/` e os arquivos `web*` do protocolo não foram tocados.
 - **P12c:** o painel Arquivos, com a árvore, os visualizadores e o editor.
 - **P13, Terminal:**
   - A porta `TerminalSession` no daemon: abrir, escrever, redimensionar e fechar, por WebSocket com ticket de uso único, como o `ChatSocket`.
   - Roda sob a sandbox (`app.terminal: sandbox`).
   - xterm.js com o tema do mockup.
+  - As ferramentas do Ator `terminal_list`, `terminal_read` e `terminal_run`, com `actors.terminal_tools` (padrão `ask`) e os segredos redigidos na saída.
+  - O `!` interativo da TUI com PTY (N187), sobre a mesma porta.
+  - A seleção no Terminal vira a indicação `terminal_snippet`.
   - O `node-pty` vai à conferência de licença e de build nos três sistemas antes de entrar; a alternativa é o launcher do projeto.
 - **P14, Ditado:**
   - A porta `Dictation`.
   - O motor é escolhido por medição: a Web Speech API do navegador ou um motor local.
   - O resultado da medição vai ao dono antes de virar padrão.
 - **P15:**
-  - Uma porta assíncrona de permissão no core: a sessão pausa, o cartão aparece na web e na TUI, e a resposta (ou o prazo) a retoma.
+  - Uma porta assíncrona de permissão no core: a sessão pausa, o cartão aparece na web e na TUI, e a resposta (ou o prazo) a retoma. Os modos `per_domain` e `always` do `browser.write_approval` usam a mesma porta **[proposta]**.
   - A sandbox do launcher na sessão direta em `readonly`.
+
+### P15b. Aba Workflows com o editor em grafo (N393)
+
+- A aba Workflows inteira (N398), como no mockup do P1 e do P1b: a lista das versões com a ativa, o editor de YAML (CodeMirror 6) com o validador e o editor em grafo (@xyflow/react, estilizado pelo mockup).
+- Usa só a API que já existe (N297): validar, simular com o agente falso, salvar e ativar. O modelo de Workflows vem do `packages/client` (P5).
+- No modo `sync`, editar o grafo reescreve o YAML e editar o YAML redesenha o grafo. O validador roda nos dois lados.
+- A conversão do grafo para o YAML mantém os comentários e a ordem das chaves do YAML **[proposta]**. Quando isso não for possível, o editor avisa antes de salvar.
+- A posição dos nós é calculada por um layout automático e não é gravada no YAML **[proposta]**. A biblioteca de layout passa pela conferência de licença.
+- Testes: a ida e volta entre o grafo e o YAML com os workflows prontos (docs/27), e um e2e do Playwright que monta um workflow pelo grafo, simula e salva.
 
 ### P16 e P17. O navegador
 
 - **P16:**
   - O screencast do CDP pela API (WebSocket).
   - O controle pelo Produtor: mouse e teclado repassados.
-  - O modo **indicar**: sobreposição, escolha do elemento e a indicação `web_element` anexada à mensagem.
+  - O modo **indicar**: sobreposição, escolha do elemento e a indicação `web_element` anexada à mensagem, no registro genérico das indicações do P7.
+  - O `browser.profile: import` (importar os logins de um navegador do Produtor para o perfil do cenário).
   - Mede o desempenho em telas grandes (§5.19, [a confirmar]).
 - **P17:**
-  - A extensão MV3: pareamento por WebSocket, controle pela `chrome.debugger`, grupo de abas por cenário, o botão de parar e o espelho da aba no painel.
+  - A extensão MV3: pareamento por WebSocket, com o código mostrado também na TUI, controle pela `chrome.debugger`, grupo de abas por cenário (`browser.tabs: group | any`), o botão de parar e o espelho da aba no painel.
+  - O modo indicar também no Opera, pela extensão.
+  - O `browser.fallback: wait` passa a esperar a extensão de verdade.
   - O teste automático roda no Chromium da CI, com a extensão carregada.
   - O Opera real fica no roteiro do dono.
 
@@ -306,11 +452,13 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 
 - **P18:**
   - `api.remote: vpn` com TLS de certificado próprio e impressão digital fixada no client (`DaemonDirectory.fingerprint`).
-  - `ot pair` com código curto e tokens por aparelho, revogáveis.
+  - `api.remote: proxy` (N396), atrás de um proxy reverso, com as mesmas regras de autenticação; e `api.vpn_interface`.
+  - `ot pair` com código de 6 dígitos e tokens por aparelho, revogáveis (N398). O QR e a tela Aparelhos no celular ficam na Fase 14.
+  - A aba Daemons na web: a lista, o pareamento e a troca de daemon.
   - Segue a N168.
 - **P19:**
   - `GET /v1/discovery` e o adaptador da LocalAPI do Tailscale, com o resultado do P6.
-  - Por padrão mostra só os daemons do mesmo usuário (`whois`).
+  - Por padrão mostra só os daemons do mesmo usuário (`whois`, `discovery.owner: same_user`), com `discovery.tags` e `discovery.interval`.
   - Os eventos `discovery.*`.
   - O teste usa dois daemons e uma LocalAPI falsa, sem rede externa.
 
@@ -341,6 +489,19 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - **Automático:** o Playwright de ponta a ponta com o daemon real em processo e o `fake-agent`, cobrindo cada item do critério de aceite que não exige o Opera real nem login. Inclui a fidelidade de todas as telas.
 - **Roteiro manual mínimo (dono):** a extensão no Opera real com uma página logada dele e o olhar visual final. O roteiro diz o que o automático já cobriu.
 - A tabela critério × teste × run, como a da 10b.
+- Uma revisão de segurança da API remota (N396): autenticação, TLS, tokens por aparelho e o que fica exposto em cada modo (`vpn` e `proxy`), com o resultado ao dono.
+
+## Fora desta fase
+
+- A sandbox do sistema operacional para os plugins e as ferramentas de rede fica numa fase própria, depois desta (N397). Até lá vale o modelo da Fase 9.
+- O pareamento por QR e a tela Aparelhos no celular ficam na Fase 14 (N398).
+
+## Dúvidas da auditoria (N395) **[proposta]**
+
+- O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px **[proposta]**.
+- A fidelidade é conferida também com a interface em `en`, numa largura só **[proposta]**.
+- As licenças dos visualizadores de Office e de mídia vão ao dono antes do P12a (R6) **[proposta]**.
+- Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 **[proposta]**.
 
 ## Riscos
 

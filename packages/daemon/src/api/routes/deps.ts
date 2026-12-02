@@ -6,6 +6,7 @@ import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
 import type { DirectSessionService } from '../../direct/service.js';
 import type { DirectiveService } from '../../directives/index.js';
+import type { WorktreeFiles } from '../../files/service.js';
 import type { AttemptRunner } from '../../execution/attempt-runner.js';
 import type { IdeaQueueService } from '../../ideas/index.js';
 import type { LayoutPreferencesStore } from '../../layout/preferences.js';
@@ -105,6 +106,8 @@ export interface ReadRouteDeps {
   readonly workflows?: WorkflowRouteServices | undefined;
   /** The management of the schedules (P10 of Phase 9b); absent: its routes answer 503 `unavailable`. */
   readonly schedules?: ScheduleManager | undefined;
+  /** The files of the worktree of a demand (P12b of Phase 12); absent: its routes answer 503. */
+  readonly files?: WorktreeFiles | undefined;
 }
 
 /**
@@ -165,4 +168,6 @@ export interface CommandRouteDeps {
   readonly workflows?: WorkflowRouteServices | undefined;
   /** The management of the schedules (P10 of Phase 9b); absent: its routes answer 503 `unavailable`. */
   readonly schedules?: ScheduleManager | undefined;
+  /** The files of the worktree of a demand (P12b of Phase 12); absent: its routes answer 503. */
+  readonly files?: WorktreeFiles | undefined;
 }

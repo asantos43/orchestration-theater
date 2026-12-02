@@ -122,6 +122,7 @@ describe('the events of the chat WebSocket (P7 of docs/17)', () => {
     expect(CHAT_CLOSE_REASONS).toEqual([
       'daemon_stop',
       'token_rotated',
+      'session_ended',
       'no_pong',
       'client_closed',
       'protocol_error',
