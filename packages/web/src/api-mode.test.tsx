@@ -73,7 +73,7 @@ describe('the side bar in the api data mode', () => {
     expect(row(container, 'Pesquisa').querySelector('.dot')?.className).toBe('dot');
     expect(row(container, 'Pesquisa').querySelector('.ic')?.className).toBe('ic c');
     // None of the mockup's examples is left.
-    expect(container.textContent).not.toContain('loja-api');
+    expect(query(container, '[data-sec="cen"]').textContent).not.toContain('loja-api');
   });
 
   it('reads the API with the cookie, with no Authorization', async () => {

@@ -64,7 +64,9 @@ describe('ApiClient with no token (cookie mode)', () => {
   it('reads the event stream with no Authorization and with same-origin credentials', async () => {
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode(frameOf(envelopeOf(1), 'D')));
+        controller.enqueue(
+          new TextEncoder().encode(frameOf(envelopeOf(1), '4b9f6f64-5f0b-4e5e-9a43-3a1f2b0c9d11')),
+        );
       },
     });
     const { fetch, seen } = recorder(
