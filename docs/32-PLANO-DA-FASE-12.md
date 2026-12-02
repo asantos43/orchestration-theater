@@ -89,7 +89,7 @@ Lido no código em 2026-12-01 [V]:
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
-| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | a fazer |
+| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (branch `fase12/p13a-terminal-daemon`); P13b (painel com xterm.js) a fazer |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
 | P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | a fazer |
 | P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | a fazer |
@@ -509,7 +509,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **Chaves de configuração (todas em `config.ts`, com validação e teste).** `terminal.session.adapter` (`pipe`), `max_sessions` [proposta: 4 por cenário], `buffer_size` [proposta: 256 KiB], `keep_exited` [proposta: 8], `shell` (argv, vazio = o do sistema), `run_wait` [proposta: 30 s], `run_timeout` [proposta: 10 min, `off` para nenhum], `output_max` [proposta: 32 KiB]; `actors.terminal_tools`.
 - **Eventos (em `packages/protocol/src/terminal-session-events.ts`; nenhum traz o conteúdo do terminal, nem os logs).** `terminal.opened`, `terminal.closed` (com `reason`), `terminal.denied` (com `reason`: `app_terminal_off`, `no_launcher`, `no_sandbox`, `too_many`, `tools_off`, `producer_denied`, `no_demand`, `no_worktree`, `not_found`, `exited`, `bad_input`), `terminal.degraded` (`resize_ignored`, `buffer_cut`, `slow_client`), `terminal.tool_used` (com `outcome`: `done`, `denied`, `disabled`, `cancelled`, `failed`) e `terminal.socket_closed`. Toda recusa e toda degradação gera o evento.
 - **`node-pty` [S: `npm view`, somente leitura, 2026-12-02; nada foi instalado].** Versão 1.1.0 (publicada em 2026-12-01), licença MIT, repositório `microsoft/node-pty`, `node-addon-api` como única dependência, 64 MB desempacotado. O `install` roda `node scripts/prebuild.js || node-gyp rebuild`: quando não há binário pré-compilado para o sistema, compila com `node-gyp`, o que exige Python e um compilador C++ (no Windows, as ferramentas do Visual Studio). Isso é a R3 do plano, e **não foi conferido nos três sistemas [N]**. O P13a não depende dele: o PTY entra por um segundo adaptador.
-- **Perguntas ao dono (propostas, nenhuma decidida aqui):**
+- **Perguntas ao dono — decididas em 2026-12-02 (N411), todas como a proposta:**
   - PTY: (a) o `node-pty`, como dependência nativa com o risco de build; (b) um *launcher* do projeto, com sandbox, que abre o pseudoterminal por um helper próprio; (c) ficar só com o `pipe`, sem eco e sem programas de tela cheia. [proposta: (c) agora, (a) como adaptador opcional depois da conferência nos três sistemas.]
   - `app.terminal` com `sandbox` sem sandbox disponível: hoje recusa. [proposta: manter; o dono troca por `host` se quiser.]
   - Os padrões das chaves acima (4 sessões, 256 KiB, 8 encerradas guardadas, 30 s, 10 min, 32 KiB).
