@@ -145,11 +145,11 @@ const SHORTCUTS: readonly Shortcut[] = [
       const first = await page.locator('#pal-l .pal-i').count();
       assert.ok(first > 0, 'the palette lists the commands and the scenarios');
       await page.keyboard.press(keys);
-      await page.waitForSelector('#ovl:not(.on)');
+      await page.waitForSelector('#ovl.on', { state: 'detached' });
       await page.keyboard.press(keys);
       await page.waitForSelector('#ovl.on');
       await page.keyboard.press('Escape');
-      await page.waitForSelector('#ovl:not(.on)');
+      await page.waitForSelector('#ovl.on', { state: 'detached' });
     },
   },
   {
@@ -235,7 +235,7 @@ const SHORTCUTS: readonly Shortcut[] = [
         (name) => document.querySelector('.side .item.on .nm > div')?.textContent === name,
         'relatorio-mensal',
       );
-      await page.waitForSelector('#ovl:not(.on)');
+      await page.waitForSelector('#ovl.on', { state: 'detached' });
     },
   },
   {
