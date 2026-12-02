@@ -1,27 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores, SecurityBannerMode } from '@otheater/client';
+import { bannerOf, type ApiClient, type DaemonStores, type SecurityBanner } from '@otheater/client';
 import { API_ROUTES, type ApiSecurityStatus } from '@otheater/protocol';
 import { useEffect, useEffectEvent, useState } from 'react';
 
-/**
- * The fixed row about the protection (N334, 2026-11-26; [proposta]). It says one of two things, and
- * only when layer 3 (the sandbox) is missing:
- * - `refuse`: `security.unenforced` is `refuse`, so the Director does not open here;
- * - `reduced`: it is `warn` or `allow`, so the Director opens with the protection reduced.
- * With layer 3 there is no row. `ui.security.banner: off` turns the row off.
- */
-export interface SecurityBanner {
-  readonly kind: 'refuse' | 'reduced';
-  readonly value: string;
-}
-
-export function bannerOf(
-  status: ApiSecurityStatus | undefined,
-  mode: SecurityBannerMode,
-): SecurityBanner | undefined {
-  if (mode === 'off' || status === undefined || status.layer3) return undefined;
-  return { kind: status.unenforced === 'refuse' ? 'refuse' : 'reduced', value: status.unenforced };
-}
+export { bannerOf };
+export type { SecurityBanner };
 
 /**
  * Reads what the daemon says of layer 3 and of `security.unenforced` when the link comes up and at

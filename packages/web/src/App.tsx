@@ -40,6 +40,7 @@ export function App() {
   const [workOn, setWorkOn] = useState(() => readStored(WORK_ON_KEY) !== 'false');
   const [activeId, setActiveId] = useState<string | undefined>(() => readStored(ACTIVE_TAB_KEY));
   const [settingsSub, setSettingsSub] = useState<SettingsSub>('subscriptions');
+  const [selectedScenario, setSelectedScenario] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<number | undefined>(undefined);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
 
@@ -151,8 +152,9 @@ export function App() {
             setThemeMode(nextThemeMode(themeMode));
           }}
           onToggleSide={toggleSide}
+          onSelect={setSelectedScenario}
         />
-        <Chat workOn={workOn} onToggleWork={toggleWork} />
+        <Chat workOn={workOn} onToggleWork={toggleWork} scenarioId={selectedScenario} />
         <ChatResizer
           measureChat={() =>
             appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??

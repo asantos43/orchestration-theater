@@ -107,7 +107,297 @@
     "file": "@ file",
     "commands": "/ commands",
     "send": "Send",
-    "resizer": "Drag to resize the chat · double click restores"
+    "resizer": "Drag to resize the chat · double click restores",
+    "title": "Chat",
+    "empty": "Nothing said yet.",
+    "noConnection": "The chat is not connected to the daemon.",
+    "shellNoAttachments": "A ! command takes no attachments.",
+    "shellRunningOne": "running: ! {{command}}",
+    "shellRunningMany": "{{n}} commands running",
+    "stage": "stage: {{state}}",
+    "pendingOne": "{{n}} decision pending",
+    "pendingMany": "{{n}} decisions pending",
+    "director": {
+      "asleep": "Director asleep",
+      "turn": "Director in a turn",
+      "turnStop": "Director in a turn ({{key}} stops)",
+      "active": "Director active"
+    },
+    "directorFooter": {
+      "pending": ", switch queued",
+      "source": {
+        "override": "your choice",
+        "default": "default"
+      }
+    },
+    "directorPicker": {
+      "title": "Director of this scenario",
+      "current": "now",
+      "isDefault": "default",
+      "invalid": "invalid: {{reason}}",
+      "quota": "quota {{state}}",
+      "model": "model: {{model}}",
+      "effort": "effort: {{effort}}",
+      "default": "back to the default"
+    },
+    "waits": "waiting: {{what}}",
+    "connection": {
+      "connecting": "connecting",
+      "open": "connected",
+      "retrying": "reconnecting",
+      "closed": "disconnected"
+    },
+    "card": {
+      "title": {
+        "default": "The Director needs a decision",
+        "producer_question": "The Director asks you",
+        "producer_menu": "The play needs you",
+        "ideas_group": "A group of ideas waits for your approval"
+      },
+      "other": "Other (type the answer)",
+      "keepPrompt": "Which ideas do you keep?",
+      "shell": {
+        "prompt": "Send the output of ! {{command}} to the Director?",
+        "send": "Send",
+        "sendDescription": "The Director reads the result and the output.",
+        "keep": "Keep here",
+        "keepDescription": "The output stays in the chat and the log only.",
+        "resultOne": "Ended with code {{code}}; {{n}} line of output.",
+        "resultMany": "Ended with code {{code}}; {{n}} lines of output."
+      },
+      "option": {
+        "redefine_need": "Redefine the need",
+        "raise_limit": "Raise the limit",
+        "deliver_ready": "Deliver what is ready",
+        "accept_as_is": "Accept as it is",
+        "redo_on_new_base": "Redo on the new base",
+        "deliver_with_conflict": "Deliver with the conflicts listed",
+        "deliver_pr": "Open a pull request",
+        "deliver_merge": "Merge into the base",
+        "cancel": "Cancel the play",
+        "not_done": "Not done",
+        "done": "Done",
+        "approve": "Approve",
+        "refuse": "Refuse",
+        "edit": "Edit the need",
+        "keep": "Keep only some ideas"
+      },
+      "idea": "{{id}}: {{text}}",
+      "leftOut": "Left out {{id}}: {{reason}}{{question}}",
+      "need": "Need: {{need}}",
+      "typing": "Type the answer",
+      "answering": "Sending…",
+      "incomplete": "The answer is incomplete.",
+      "pickOne": "Pick an option.",
+      "progress": "{{n}} of {{total}}",
+      "submit": "OK",
+      "textOptional": "Type a note (optional)",
+      "textRequired": "Type the answer."
+    },
+    "entry": {
+      "sometime": "later",
+      "waitReason": {
+        "quota": "quota of {{profiles}}",
+        "spend_cap": "spending cap of {{profiles}}",
+        "budget": "budget of {{profiles}}",
+        "rate_limit": "rate limit of {{profiles}}",
+        "unavailable": "{{profiles}} unavailable"
+      },
+      "workflowBudget": {
+        "pause": "The budget of the binding {{bindingId}} ({{workflowId}}) ran out ({{spent}} of {{budget}} USD): paused.",
+        "stop": "The budget of the binding {{bindingId}} ({{workflowId}}) ran out ({{spent}} of {{budget}} USD): stopped."
+      },
+      "notification": {
+        "finished": "Finished: {{title}}",
+        "failed": "Failed: {{title}}",
+        "paused": "Paused: {{title}}",
+        "decision_needed": "Needs your decision: {{title}}",
+        "info": "{{title}}"
+      },
+      "handoff": "Attempt {{attemptId}} passed from {{from}} to {{to}} ({{cause}}).",
+      "selectionWait": "The role {{role}} waits for an Executor: {{on}}. Next look at {{until}}.",
+      "resetWait": "Attempt {{attemptId}} waits for {{executor}} until {{until}}.",
+      "failover": {
+        "switched": "The Director moved from {{from}} to {{to}} ({{cause}}); the work goes on.",
+        "waiting": "The Director of {{from}} is waiting ({{cause}}) until {{until}}.",
+        "unavailable": "The Director is unavailable ({{cause}}); the queue stops until the next prompt.",
+        "detail": "Why: {{detail}}",
+        "permissionHint": "To open the Director here, enable the missing protection layer (such as the sandbox) or change `security.unenforced`.",
+        "cause": {
+          "quota_exhausted": "quota exhausted",
+          "spend_cap": "spending cap",
+          "transient": "provider error",
+          "client_crash": "client crashed",
+          "daemon_restart": "daemon restart",
+          "timeout": "timed out",
+          "stuck": "stuck",
+          "refusal": "refused by the model",
+          "permission": "refused by the security policy",
+          "profile_removed": "profile removed",
+          "paused": "paused"
+        }
+      },
+      "directorSwitch": {
+        "live": "The Director now runs {{what}} ({{source}}).",
+        "new_session": "The Director moved from {{from}} to {{what}} ({{source}}): new session.",
+        "baton": "The Director went on with {{what}} ({{source}}) in a new session.",
+        "stored": "The Director will use {{what}} ({{source}}) when its session opens.",
+        "unchanged": "The Director already ran {{what}} ({{source}}).",
+        "override": "your choice",
+        "default": "the default",
+        "defaultExecutor": "the role's default Executor"
+      },
+      "recovery": "After the restart: {{resumed}} resumed, {{settled}} settled, {{waiting}} waiting.",
+      "generatedNone": "The Director answered with no action.",
+      "generatedTools": "The Director acted: {{tools}}.{{play}}",
+      "generatedPlay": "Play {{id}}.",
+      "toolFailed": "{{name}} (failed)",
+      "held": "The queue of ideas stopped: {{what}} ({{reason}}).",
+      "heldWhat": {
+        "author_failed": "the author failed",
+        "author_left_all_out": "the author left every idea out",
+        "group_refused": "the group was refused",
+        "play_not_opened": "the play did not open",
+        "play_ended": "the play {{playId}} ended"
+      },
+      "play": "Play {{id}} is now {{state}}.",
+      "shellStarted": "Running in {{place}}…",
+      "shell": {
+        "exited": "Finished with code {{code}} in {{seconds}} s.",
+        "timeout": "Stopped after {{seconds}} s (time limit).",
+        "failed": "Failed: {{error}}"
+      },
+      "shellCut": {
+        "head": "(first {{shown}} of {{total}} lines)",
+        "tail": "(last {{shown}} of {{total}} lines)"
+      },
+      "shellAskedInput": "The command asked for input; it was not given.",
+      "shellContext": {
+        "sent": "The Director got the result and the output.",
+        "asked": "The Director has not seen it yet: your answer decides.",
+        "never": "Kept out of what the Director reads."
+      },
+      "shellRefusedFor": "! {{command}}: {{reason}}",
+      "shellRefused": {
+        "forbidden": "The ! command is off (settings chat.shell_command and app.terminal).",
+        "conflict": "Too many ! commands are running; wait for one to end.",
+        "unavailable": "The ! command cannot run now: {{message}}",
+        "invalid_input": "The ! command is empty.",
+        "not_found": "This scenario was not found.",
+        "other": "The ! command was refused: {{message}}"
+      },
+      "error": "Error: {{message}}",
+      "local": {
+        "reconnected": "Reconnected to the daemon.",
+        "connectionLost": "Lost the connection to the daemon; trying again.",
+        "sendFailed": "Could not send: {{message}}"
+      },
+      "queued": "(queued)"
+    },
+    "stageName": {
+      "NEED": "need",
+      "PLANNING": "planning",
+      "CLARIFYING": "clarifying",
+      "REVIEWING_PLAN": "reviewing the plan",
+      "SCRIPTING": "scripting",
+      "REVIEWING_SCRIPT": "reviewing the script",
+      "EXECUTING": "executing",
+      "INTEGRATING": "integrating",
+      "CRITIQUING": "critiquing",
+      "DECIDING": "deciding",
+      "DELIVERING": "delivering",
+      "AWAITING_PRODUCER": "waiting for you",
+      "DONE": "done",
+      "CANCELLED": "cancelled"
+    },
+    "security": {
+      "reduced": "Protection reduced: no layer 3 (sandbox), security.unenforced={{value}}",
+      "refuse": "The Director will not open: no layer 3 (sandbox), security.unenforced=refuse. Fix: {{key}} in Settings (assistant) or edit the key."
+    },
+    "update": {
+      "found": "↑ {{version}} found",
+      "ready": "↑ {{version}} ready",
+      "apply": "apply"
+    },
+    "avatar": "D",
+    "who": "Orchestrator (Director)",
+    "whoNone": "no Director chosen yet",
+    "resume": "Resume the piece",
+    "cancelAsk": "Click again to cancel the piece",
+    "controlFailed": "The piece did not answer: {{code}}",
+    "attachment": {
+      "remove": "Remove {{marker}}"
+    },
+    "confirm": {
+      "title": "Confirm the command",
+      "yes": "Confirm",
+      "no": "Cancel"
+    },
+    "dwrap": {
+      "director": "Director",
+      "none": "not chosen yet",
+      "pick": "pick",
+      "unset": "unset",
+      "close": "Close",
+      "model": "model",
+      "effort": "effort",
+      "modelMenu": "Model of the Director",
+      "effortMenu": "Effort of the Director",
+      "pending": "switch queued"
+    },
+    "enqueue": "Queue",
+    "messageLabel": "Message to the Orchestrator",
+    "noScenario": "No scenario open. Pick one in the side bar.",
+    "noScenarioPlaceholder": "Pick a scenario to talk",
+    "noScenarioTarget": "no scenario",
+    "pathAdd": "Add",
+    "pathCancel": "Cancel",
+    "pathPrompt": "File path (in the scenario folder)",
+    "queue": {
+      "count": "{{n}} queued",
+      "title": "Queue",
+      "holdHint": "Held until the Director ends the turn; sent in this order.",
+      "sentHint": "Sent now; the Director reads them in this order."
+    },
+    "stopReply": "Stop the reply (Esc)",
+    "targetLive": "↳ {{name}}",
+    "tray": {
+      "title": "Indications",
+      "hint": "They go with the next message. Click an id to put its mark in the text.",
+      "clear": "Clear all",
+      "insert": "Put [{{id}}] in the text",
+      "remove": "Remove {{id}}",
+      "kind": {
+        "web_element": "web element",
+        "code_snippet": "code",
+        "terminal_snippet": "terminal"
+      }
+    },
+    "kind": {
+      "project": "project",
+      "task": "task",
+      "chat": "chat"
+    },
+    "tag": {
+      "handoff": "handoff",
+      "selection_wait": "wait",
+      "reset_wait": "wait",
+      "director_failover": "director",
+      "director_switch": "director",
+      "workflow_budget": "budget",
+      "notification": "notice",
+      "recovery": "recovery",
+      "held": "queue",
+      "play": "piece",
+      "command": "command",
+      "error": "error",
+      "local": "chat",
+      "generated": "director",
+      "shell_refused": "!",
+      "shellStarted": "!",
+      "shellFinished": "!",
+      "shellRefused": "!"
+    }
   },
   "overview": {
     "pipeline": {

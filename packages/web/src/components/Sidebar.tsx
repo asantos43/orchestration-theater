@@ -103,6 +103,8 @@ export interface SidebarProps {
   readonly themeMode: ThemeMode;
   readonly onToggleTheme: () => void;
   readonly onToggleSide: () => void;
+  /** The scenario the Producer chose (the chat opens it); called with the id of the item clicked. */
+  readonly onSelect?: ((scenarioId: string) => void) | undefined;
 }
 
 /** The side bar of the mockup (`aside.side`): scenarios and subscriptions, or the rail when it is retracted. */
@@ -182,6 +184,7 @@ export function Sidebar(props: SidebarProps) {
                 className={selected === s.id ? 'item on' : 'item'}
                 onClick={() => {
                   setSelected(s.id);
+                  props.onSelect?.(s.id);
                 }}
               >
                 <span className={`ic ${s.kind}`}>{t(`sidebar.kinds.${s.kind}`)}</span>
@@ -238,6 +241,7 @@ export function Sidebar(props: SidebarProps) {
             title={t('sidebar.railTitle', { name: s.name, status: s.status })}
             onClick={() => {
               setSelected(s.id);
+              props.onSelect?.(s.id);
             }}
           >
             <span className={`ic ${s.kind}`}>{s.initial}</span>
