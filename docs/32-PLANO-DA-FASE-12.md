@@ -491,6 +491,24 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 
 Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa a rodar no motor genérico e a migrar de verdade entre versões; os testes do `PlayRunner` continuam valendo até a troca.
 
+**Feito no P20** (2026-12-01):
+- **O que mudou [V: `tsc -b`, eslint e prettier nos arquivos tocados; o vitest não rodou aqui, só a CI leve].**
+  - **A chave `workflows.play.engine`** [proposta: nome e modos]: `play_runner` (padrão, o comportamento de antes) ou `workflow_runtime`. Fica em `daemon/src/config.ts` e `daemon/src/workflows/config.ts`.
+  - **O host real** (`workflows/steps/play/conductor.ts`) é registrado no `compose.ts`: com `workflow_runtime`, `createPlayStepRunners(conductorHost)` entra nos executores do motor. O `PlayStageHost.runStage` ganhou `scenarioId`, `node`, `ordinal` e `resumed`.
+  - **O evento `workflow.play.conductor_lost`** (`not_started`, `diverged` ou `failed`) no protocolo, além da linha no log, para cada aviso ou desvio do condutor.
+  - **`PlayRunner.onCreated`:** o `daemon.ts` entrega cada peça nova ao `PlayConductors`, que só age com `workflow_runtime`.
+- **Como funciona [proposta]:** o `PlayRunner` continua o único que escreve a peça real e roda os efeitos. Com `workflow_runtime`, cada peça nova ganha um **condutor**: uma corrida do motor genérico do workflow `play-conductor` (a `play` ativa com o `id` trocado), de id `conductor-<playId>`. Cada passo do condutor espera a peça real sair do estado do nó e responde com a saída tipada que as arestas leem (`outputOfTransition`, derivada do `play.transitioned`). O motor escolhe o próximo nó pelas arestas da definição, e o host confere, no nó seguinte, que a peça real foi para o mesmo lugar; se não foi, o condutor para com `workflow.play.conductor_lost` (`diverged`) e a peça não é tocada. Uma peça cancelada cancela o condutor.
+- **A migração entre versões é de verdade [V na CI leve: `conductor-migration.test.ts`; a confirmar na CI]:** a `onActivated` da biblioteca, ao ativar uma versão da `play`, também chama o `runtime.onActivated('play-conductor', versão)`, e o `source.resolve` do `compose.ts` traduz o `play-conductor` para a `play` da biblioteca. Com `running_on_change: migrate_at_safe_point` o condutor passa de 2.0.0 para 2.1.0 (fixture) entre dois nós e segue na versão nova. Migra o **condutor**, não a máquina real.
+- **Testes:** unitários em `conductor.test.ts` (a tabela de saídas, o host com o `PlayRunner` real, o gestor), `config.test.ts`, `runner.test.ts` (`onCreated`) e nos testes do protocolo; a migração em `conductor-migration.test.ts` (`composeWorkflows`, `PlayRunner` e `installBuiltinPlay` reais); o e2e com o `fake-agent` em `orchestration/play-conductor-e2e.test.ts` (aprovada, volta por `execution_failure` e o padrão sem condutor). Os testes do `PlayRunner` não mudaram. O e2e anda o relógio congelado 1 ms a cada 20 ms reais, só para o condutor ler o log.
+- **Limites da primeira versão [proposta]:**
+  - a peça real **não** roda no motor: a máquina de `pipeline/` ainda decide cada transição, e a decisão de trocar isso é do dono;
+  - uma transição que fica no mesmo estado (`from === to`) não é visita de nó, então um limite de aresta em laço (`script_validations`) conta menos visitas que o contador real;
+  - os limites das arestas são os da definição, não os `limits` da configuração da peça; uma peça com outros limites pode divergir ao chegar neles (por exemplo, o desfecho `exhausted`, que vai a AWAITING_PRODUCER por um caminho que o condutor mapeia pela saída mais próxima);
+  - a mudança de `workflows.play.engine` vale no próximo início do daemon (os executores se registram na montagem); a quente, o motor recusa a corrida e sai o `not_started`; peças criadas antes da troca não têm condutor;
+  - depois de um reinício o host lê o log desde o começo para refazer as transições (o log não tem índice por peça);
+  - as linhas `play-conductor` aparecem como corridas abertas nas listagens do cenário.
+- **Não testado [N]:** o vitest e o e2e só rodam na CI; a peça de verdade com agentes reais não foi usada (só o `fake-agent`).
+
 ### P21. Aceite da fase
 
 - **Automático:** o Playwright de ponta a ponta com o daemon real em processo e o `fake-agent`, cobrindo cada item do critério de aceite que não exige o Opera real nem login. Inclui a fidelidade de todas as telas.
