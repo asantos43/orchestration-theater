@@ -122,6 +122,10 @@ export const SCREENS: readonly Screen[] = [
   { id: 'usage', mockupTab: 'consumo', webTab: 'usage' },
   { id: 'settings', mockupTab: 'config', webTab: 'settings' },
   { id: 'plugins', mockupTab: 'plugins', webTab: 'plugins' },
+  { id: 'schedule', mockupTab: 'agenda', webTab: 'agenda' },
+  { id: 'orders', mockupTab: 'ordens', webTab: 'orders' },
+  { id: 'bundles', mockupTab: 'bundles', webTab: 'bundles' },
+  { id: 'direct', mockupTab: 'direta', webTab: 'direct' },
 ];
 
 /**
@@ -140,11 +144,7 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
   { id: 'browser', mockupTab: 'navegador', step: 'P16' },
   { id: 'changes', mockupTab: 'mudancas', step: 'P11' },
   { id: 'files', mockupTab: 'arquivos', step: 'P12c' },
-  { id: 'schedule', mockupTab: 'agenda', step: 'P9' },
-  { id: 'orders', mockupTab: 'ordens', step: 'P9' },
   { id: 'workflows', mockupTab: 'workflows', step: 'a definir' },
-  { id: 'bundles', mockupTab: 'bundles', step: 'a definir' },
-  { id: 'direct', mockupTab: 'direta', step: 'a definir' },
   { id: 'daemons', mockupTab: 'daemons', step: 'P18' },
   { id: 'shortcuts', mockupTab: 'atalhos', step: 'P10' },
   { id: 'chat-permission-card', mockupTab: undefined, step: 'P15' },

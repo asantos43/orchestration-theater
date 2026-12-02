@@ -5,13 +5,8 @@ import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
 import { FILTER_KIND, useSidebarScenarios } from '../scenario-items.js';
-import {
-  SAMPLE_DAEMON_ADDRESS,
-  SAMPLE_FILTERS,
-  SAMPLE_SUBSCRIPTIONS,
-  WARN_PERCENT,
-  type SampleSubscription,
-} from '../sample.js';
+import { SAMPLE_DAEMON_ADDRESS, SAMPLE_FILTERS, WARN_PERCENT } from '../sample.js';
+import { useSidebarPluginCount, useSidebarSubscriptions, type SubRow } from '../sidebar-subs.js';
 import { SideToggleIcon } from './icons.js';
 
 export const SIDEBAR_SECTIONS = { scenarios: 'sidebar.scenarios', subscriptions: 'sidebar.subs' };
@@ -20,25 +15,28 @@ function DotSpan(props: { readonly kind: string }) {
   return <span className={props.kind === '' ? 'dot' : `dot ${props.kind}`}></span>;
 }
 
-function SubscriptionRow(props: { readonly sub: SampleSubscription }) {
+const NONE = '—';
+
+function SubscriptionRow(props: { readonly sub: SubRow }) {
   const { t } = useTranslation();
   const { sub } = props;
-  const week =
-    sub.resetWeek === undefined ? '' : `${t(`days.${sub.resetWeek.day}`)} ${sub.resetWeek.time}`;
   if (sub.kind === 'plan') {
     const title = t('sidebar.planTitle', {
       id: sub.id,
       five: sub.five,
-      resetFive: sub.resetFive,
-      week: sub.week,
-      resetWeek: week,
+      resetFive: sub.resetFive ?? NONE,
+      week: sub.week ?? NONE,
+      resetWeek: sub.resetWeek ?? NONE,
     });
     return (
       <div className="sub" title={title}>
         <div className="row">
           <span>{sub.id}</span>
           <span>
-            {sub.five}%<span className="wv">{t('sidebar.weekValue', { week: sub.week })}</span>
+            {sub.five}%
+            {sub.week === undefined ? null : (
+              <span className="wv">{t('sidebar.weekValue', { week: sub.week })}</span>
+            )}
           </span>
         </div>
         <div className="bar">
@@ -57,7 +55,7 @@ function SubscriptionRow(props: { readonly sub: SampleSubscription }) {
     <div className="sub">
       <div className="row">
         <span>{sub.id}</span>
-        <span>{t(`sample.subs.${sub.key}.side`)}</span>
+        <span>{sub.side}</span>
       </div>
       <div className="bar">
         <i className="a" style={{ width: String(sub.five) + '%' }}></i>
@@ -66,14 +64,14 @@ function SubscriptionRow(props: { readonly sub: SampleSubscription }) {
   );
 }
 
-function RailQuota(props: { readonly sub: SampleSubscription }) {
+function RailQuota(props: { readonly sub: SubRow }) {
   const { t } = useTranslation();
   const { sub } = props;
   if (sub.kind === 'plan') {
     return (
       <div
         className="q"
-        title={t('sidebar.railPlan', { id: sub.id, five: sub.five, week: sub.week })}
+        title={t('sidebar.railPlan', { id: sub.id, five: sub.five, week: sub.week ?? NONE })}
       >
         <div className="bar">
           <i
@@ -88,10 +86,7 @@ function RailQuota(props: { readonly sub: SampleSubscription }) {
     );
   }
   return (
-    <div
-      className="q"
-      title={t('sidebar.railOther', { id: sub.id, usage: t(`sample.subs.${sub.key}.side`) })}
-    >
+    <div className="q" title={t('sidebar.railOther', { id: sub.id, usage: sub.side ?? NONE })}>
       <div className="bar">
         <i className="a" style={{ width: String(sub.five) + '%' }}></i>
       </div>
@@ -114,6 +109,8 @@ export function Sidebar(props: SidebarProps) {
   const collapsed = layout.sidebarCollapsed;
   const [filter, setFilter] = useState<string>('all');
   const scenarios = useSidebarScenarios();
+  const subscriptions = useSidebarSubscriptions();
+  const pluginCount = useSidebarPluginCount();
   // The mockup opens with its first example selected; with the daemon, nothing is selected yet.
   const [selected, setSelected] = useState<string | undefined>(
     scenarios.live ? undefined : 'loja-api',
@@ -223,9 +220,16 @@ export function Sidebar(props: SidebarProps) {
             </button>
           </div>
           <div className="sec-b">
-            {SAMPLE_SUBSCRIPTIONS.map((sub) => (
+            {subscriptions.rows.map((sub) => (
               <SubscriptionRow key={sub.key} sub={sub} />
             ))}
+            {subscriptions.live && subscriptions.rows.length === 0 ? (
+              <div className="sub">
+                <div className="row">
+                  <span>{t('sidebar.noSubscriptions')}</span>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
@@ -248,7 +252,7 @@ export function Sidebar(props: SidebarProps) {
           +
         </button>
         <hr />
-        {SAMPLE_SUBSCRIPTIONS.map((sub) => (
+        {subscriptions.rows.map((sub) => (
           <RailQuota key={sub.key} sub={sub} />
         ))}
       </div>
@@ -264,7 +268,7 @@ export function Sidebar(props: SidebarProps) {
         >
           <span className="gl">◫</span>
           <span className="lbl">{t('sidebar.plugins')}</span>
-          <span className="cnt">{SAMPLE_PLUGIN_COUNT}</span>
+          <span className="cnt">{pluginCount}</span>
         </button>
         <button
           className="nav"
@@ -294,6 +298,3 @@ export function Sidebar(props: SidebarProps) {
     </aside>
   );
 }
-
-/** The count the mockup shows next to Plugins. */
-const SAMPLE_PLUGIN_COUNT = 3;

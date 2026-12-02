@@ -18,7 +18,17 @@ export const WORK_MIN_WIDTH = 320;
 export const RESIZER_WIDTH = 6;
 
 /** The ids of the tabs of the work panel, in the order of the menu (the mockup's `TABS`). */
-export const TAB_IDS = ['overview', 'trajectories', 'usage', 'settings', 'plugins'] as const;
+export const TAB_IDS = [
+  'overview',
+  'trajectories',
+  'usage',
+  'agenda',
+  'orders',
+  'bundles',
+  'direct',
+  'settings',
+  'plugins',
+] as const;
 export type TabId = (typeof TAB_IDS)[number];
 
 /** The tabs open at the start and after "restore the default tabs" (the mockup opens three). */

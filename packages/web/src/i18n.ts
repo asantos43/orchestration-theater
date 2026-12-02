@@ -9,6 +9,13 @@ export const DEFAULT_LOCALE: Locale = 'en';
 /** The namespace of the web catalog (`locales/<lang>/web.json`). */
 export const WEB_NAMESPACE = 'web';
 
+/**
+ * [proposta] The namespace of the TUI catalog (`locales/<lang>/tui.json`). The models of the client
+ * (agenda, bundles, plugins, settings...) ask their texts by the keys of that catalog; the web loads
+ * it beside its own so a panel draws the same texts as the TUI, with no copy and no key collision.
+ */
+export const TUI_NAMESPACE = 'tui';
+
 /** `pt`, `pt-BR`, `pt_PT`... become `pt-BR`; anything else is `en` (architecture 5.22). */
 export function localeFromTag(tag: string | undefined): Locale {
   if (tag === undefined) return DEFAULT_LOCALE;
@@ -37,12 +44,22 @@ const files = import.meta.glob<Catalog>('../../../locales/*/web.json', {
   import: 'default',
 });
 
+const tuiFiles = import.meta.glob<Catalog>('../../../locales/*/tui.json', {
+  eager: true,
+  import: 'default',
+});
+
 export function webResources(): Resource {
   const resources: Resource = {};
   for (const [path, catalog] of Object.entries(files)) {
     const language = /\/locales\/([^/]+)\/web\.json$/.exec(path)?.[1];
     if (language === undefined) continue;
     resources[language] = { [WEB_NAMESPACE]: catalog };
+  }
+  for (const [path, catalog] of Object.entries(tuiFiles)) {
+    const language = /\/locales\/([^/]+)\/tui\.json$/.exec(path)?.[1];
+    if (language === undefined) continue;
+    resources[language] = { ...resources[language], [TUI_NAMESPACE]: catalog };
   }
   return resources;
 }
@@ -54,7 +71,7 @@ export async function createWebI18n(locale: Locale = DEFAULT_LOCALE): Promise<I1
     lng: locale,
     fallbackLng: DEFAULT_LOCALE,
     supportedLngs: [...LOCALES],
-    ns: [WEB_NAMESPACE],
+    ns: [WEB_NAMESPACE, TUI_NAMESPACE],
     defaultNS: WEB_NAMESPACE,
     resources: webResources(),
     interpolation: { escapeValue: false },

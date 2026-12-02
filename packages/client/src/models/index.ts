@@ -32,6 +32,7 @@ export * from './tabs/directives/view.js';
 export * from './tabs/plugins/api.js';
 export * from './tabs/plugins/model.js';
 export * from './tabs/settings/api.js';
+export * from './tabs/settings/draft.js';
 export * from './tabs/settings/field.js';
 export * from './tabs/settings/model.js';
 export * from './tabs/trajectories/model.js';
