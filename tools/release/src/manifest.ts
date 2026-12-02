@@ -65,14 +65,14 @@ export function noticesAssetName(platform: TargetId): string {
   return `THIRD_PARTY_NOTICES-${platform}.md`;
 }
 
-/** `OTheater-<semver>-win32-x64.msi` (the semver without build metadata, as installer/wix/build.ps1 names it). */
-export function msiAssetName(version: string): string {
-  return `OTheater-${version.split('+')[0] ?? version}-win32-x64.msi`;
+/** `OTheater-<semver>-win32-x64-setup.exe` (the semver without build metadata, as installer/inno/build.ps1 names it). */
+export function setupAssetName(version: string): string {
+  return `OTheater-${version.split('+')[0] ?? version}-win32-x64-setup.exe`;
 }
 
 /**
  * Finds the files of a release in `dir` by the names above: an executable and the notices of each
- * platform, and the `.msi` of `version`. A name that is not one of these is ignored (the folder also
+ * platform, and the setup.exe of `version`. A name that is not one of these is ignored (the folder also
  * holds the manifest, the signature and `install.sh`).
  */
 export async function discoverAssets(dir: string, version: string): Promise<AssetFile[]> {
@@ -90,7 +90,8 @@ export async function discoverAssets(dir: string, version: string): Promise<Asse
       found.push({ platform: notices, kind: 'notices', file });
       continue;
     }
-    if (name === msiAssetName(version)) found.push({ platform: 'win32-x64', kind: 'msi', file });
+    if (name === setupAssetName(version))
+      found.push({ platform: 'win32-x64', kind: 'setup', file });
   }
   return found;
 }

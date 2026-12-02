@@ -23,13 +23,20 @@ export const EXIT_NO_CREDENTIAL_SOURCE = 3;
 
 /**
  * `ot vault status|use <keyring|encrypted-file|auto>` (Phase 11b, N322; [proposta] the name): the
- * vault of the secrets, the key `adapters.vault` of `<data>/config.yaml`. The installers (MSI and
+ * vault of the secrets, the key `adapters.vault` of `<data>/config.yaml`. The installers (setup.exe and
  * install.sh) ask the choice and write it through `use`, so they never edit the YAML themselves.
  * `use` keeps the comments and the rest of the file (`editConfigFile`) and moves no secret: one
  * saved in the other vault stays there.
  */
 
-export const VAULT_ACTIONS = ['status', 'use', 'seal'] as const;
+/**
+ * `ot vault init [--password-stdin]` (Phase 12, P23; [proposta] the name): creates the
+ * `encrypted-file` vault with a master password, so the Windows setup can create it at install
+ * time (decision of the owner, 2026-12-02). It opens the vault with the password, which creates the
+ * file when it does not exist, and locks it again. On a vault that already exists it only checks the
+ * password: the same password succeeds with nothing changed, another one fails.
+ */
+export const VAULT_ACTIONS = ['status', 'use', 'seal', 'init'] as const;
 export type VaultAction = (typeof VAULT_ACTIONS)[number];
 export type VaultMode = (typeof VAULT_ADAPTER_IDS)[number];
 
@@ -47,7 +54,7 @@ export interface VaultOptions {
   readonly mode?: VaultMode | undefined;
   /** `seal`: forget the sealed password instead of sealing one. */
   readonly remove?: boolean | undefined;
-  /** `seal`: asks the master password (the terminal; tests hand a function). */
+  /** `seal` and `init`: asks the master password (the terminal; tests hand a function). */
   readonly passwordPrompt?: PasswordPrompt | undefined;
 }
 
@@ -90,6 +97,7 @@ export async function runVaultCommand(
 ): Promise<number> {
   const { t } = context;
   if (action === 'seal') return await runSeal(context, options);
+  if (action === 'init') return await runInit(context, options);
   if (action === 'status') {
     const { config, problem } = await currentConfig(context.dataDir);
     if (problem !== undefined) {
@@ -217,6 +225,67 @@ async function runSeal(context: CommandContext, options: VaultOptions): Promise<
   }
   context.out(t('vault.sealed', { mechanism }));
   return EXIT_OK;
+}
+
+/** `ot vault init`: creates the encrypted file with the master password, or checks it. */
+async function runInit(context: CommandContext, options: VaultOptions): Promise<number> {
+  const { t } = context;
+  const { config, problem } = await currentConfig(context.dataDir);
+  if (problem !== undefined) {
+    context.err(t('vault.configProblem', { reason: problem }));
+    return EXIT_FAILED;
+  }
+  const prompt = options.passwordPrompt;
+  if (prompt === undefined) {
+    context.err(t('vault.initNoPassword'));
+    return EXIT_FAILED;
+  }
+  const paths = dataPaths(context.dataDir);
+  await ensureDataDir(paths.dataDir);
+  const { vault } = await composeVault(config, paths.dataDir, context.overrides);
+  if (!isLockableSecretVault(vault)) {
+    context.err(t('vault.initNotLockable'));
+    return EXIT_FAILED;
+  }
+  let lock: InstanceLock | undefined;
+  if (context.overrides?.vault === undefined) {
+    try {
+      lock = await InstanceLock.acquire(paths.lock, paths.lockInfo);
+    } catch (error) {
+      if (!hasErrorCode(error, 'CONFLICT')) throw error;
+      context.err(t('vault.initDaemonRunning'));
+      return EXIT_FAILED;
+    }
+  }
+  try {
+    for (let attempt = 1; attempt <= MAX_PASSWORD_ATTEMPTS; attempt += 1) {
+      const password = await prompt({ attempt, maxAttempts: MAX_PASSWORD_ATTEMPTS });
+      if (password === undefined) {
+        context.err(t('vault.initNoPassword'));
+        return EXIT_FAILED;
+      }
+      try {
+        await vault.unlock(password);
+      } catch (error) {
+        if (hasErrorCode(error, 'PERMISSION_DENIED')) {
+          context.err(t('vault.initWrongPassword', { attempt, max: MAX_PASSWORD_ATTEMPTS }));
+          continue;
+        }
+        if (hasErrorCode(error, 'INVALID_INPUT')) {
+          context.err(t('vault.initNoPassword'));
+          return EXIT_FAILED;
+        }
+        context.err(t('vault.initFailed', { reason: reasonOf(error) }));
+        return EXIT_FAILED;
+      }
+      context.out(t('vault.initReady'));
+      return EXIT_OK;
+    }
+    return EXIT_FAILED;
+  } finally {
+    await vault.lock();
+    await lock?.release();
+  }
 }
 
 /** The masked, cut message of an error: the source's texts carry no password, this is a second guard. */

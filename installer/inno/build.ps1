@@ -1,0 +1,226 @@
+# SPDX-License-Identifier: MPL-2.0
+#requires -Version 5.1
+<#
+.SYNOPSIS
+  Builds the setup.exe of OTheater for Windows (Phase 12, P23; N412) with Inno Setup.
+
+.DESCRIPTION
+  Runs the compiler of Inno Setup (ISCC.exe) over installer/inno/otheater.iss, with the single
+  executable of P1 (dist/sea), the launcher of P2 (native/job-launcher) and the notices. It publishes
+  nothing and signs nothing (N247): the setup.exe is a file in dist/setup.
+
+  THE INNO SETUP THIS SCRIPT USES (N412; decision of the owner, 2026-12-01)
+  - Version: 7.1.1 (series 7). Pinned below ($InnoVersion, with the URL, the size and the SHA-256 of
+    its installer) and in .github/workflows/dist-setup.yml; tools/release/src/setup-sources.test.ts
+    checks that the two agree. The runner of GitHub ships an Inno Setup of series 6, which is not used.
+  - License [S: jrsoftware.org/files/is/license.txt and jrsoftware.org/isorder.php, read on
+    2026-12-02; N412]: a permissive license in the style of zlib, with no EULA to accept and no fee
+    (the site asks commercial users, without requiring it, to buy a license, and asks nothing of
+    projects that are not commercial). It enters section 6.0 of the architecture as a named exception,
+    only for the stub of the installer: the setup.exe carries that stub, so the notice of Inno Setup
+    goes with the notices of win32-x64 (installer/inno/THIRD_PARTY_NOTICES.md).
+  - Level D: a build tool. The setup.exe carries the stub of Inno Setup (the wizard and the uninstaller,
+    Pascal Script included), and nothing else of it.
+  - Installed only on the Windows runner of the CI, when this script is given -InstallInno: the
+    installer of 7.1.1 is downloaded from the release of jrsoftware/issrc on GitHub, its size and
+    SHA-256 are checked, and it is run silently, for the current user, into a folder of its own. Nothing
+    of Inno Setup is downloaded on a Linux or macOS machine, and the script does not run there.
+
+  THE VERSION
+  The version comes from tools/release/release.config.json (`versionOverride`, the one P1 embeds in
+  the executable) and, when it is null, from packages/daemon/package.json, as P1 does. The version of
+  the file (VersionInfoVersion) is major.minor.build (each up to 65535); the pre-release tag of a
+  semver goes only to AppVersion, to the file name and to the registry.
+
+.PARAMETER Exe
+  The single executable (Node SEA) of the win32-x64 target. Default: dist/sea/win32-x64/otheater.exe.
+  It is installed as ot.exe. [proposta]
+.PARAMETER Launcher
+  ot-job-launcher.exe. Default: native/job-launcher/target/release/ot-job-launcher.exe.
+.PARAMETER NoticesFile
+  The third-party notices of the package (installed as THIRD_PARTY_NOTICES.md). Default: the
+  THIRD_PARTY_NOTICES.md of the repository; the release passes THIRD_PARTY_NOTICES-win32-x64.md.
+.PARAMETER LauncherNoticesFile
+  The notices of the launcher. Default: native/job-launcher/THIRD_PARTY_NOTICES.md. An empty string
+  leaves it out (for when the notices of the platform already cover the launcher).
+.PARAMETER LicenseFile
+  The license of the product. Default: LICENSE.
+.PARAMETER ConfigFile
+  Default: tools/release/release.config.json.
+.PARAMETER Version
+  A semver that replaces the one of the config and of the package (for a test).
+.PARAMETER OutDir
+  Default: dist/setup. The file is OTheater-<semver>-win32-x64-setup.exe.
+.PARAMETER Iscc
+  The path of ISCC.exe. Default: the folder where -InstallInno puts it, then the PATH.
+.PARAMETER InstallInno
+  Downloads and installs the pinned Inno Setup when ISCC.exe of that version is not there.
+.PARAMETER PrintVersionOnly
+  Prints the derived versions as JSON and exits, without Inno Setup. For checking the derivation.
+#>
+[CmdletBinding()]
+param(
+  [string] $Exe,
+  [string] $Launcher,
+  [string] $NoticesFile,
+  [string] $LauncherNoticesFile,
+  [string] $LicenseFile,
+  [string] $ConfigFile,
+  [string] $Version,
+  [string] $OutDir,
+  [string] $Iscc,
+  [switch] $InstallInno,
+  [switch] $PrintVersionOnly
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# The one Inno Setup this script builds with. Keep it equal to the one of .github/workflows/dist-setup.yml.
+$InnoVersion = '7.1.1'
+$InnoUrl = 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+$InnoSize = 14336568
+$InnoSha256 = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$Target = 'win32-x64'
+
+function Resolve-Input([string] $Value, [string] $Default) {
+  $path = if ([string]::IsNullOrEmpty($Value)) { Join-Path $Root $Default } else { $Value }
+  return $path
+}
+
+if (-not $PSBoundParameters.ContainsKey('LauncherNoticesFile')) {
+  $LauncherNoticesFile = Join-Path $Root 'native\job-launcher\THIRD_PARTY_NOTICES.md'
+}
+$Exe = Resolve-Input $Exe "dist\sea\$Target\otheater.exe"
+$Launcher = Resolve-Input $Launcher 'native\job-launcher\target\release\ot-job-launcher.exe'
+$NoticesFile = Resolve-Input $NoticesFile 'THIRD_PARTY_NOTICES.md'
+$LicenseFile = Resolve-Input $LicenseFile 'LICENSE'
+$ConfigFile = Resolve-Input $ConfigFile 'tools\release\release.config.json'
+$OutDir = Resolve-Input $OutDir 'dist\setup'
+
+# The semver of the build: the argument, else versionOverride, else the version of the daemon package.
+function Get-SemVer {
+  if (-not [string]::IsNullOrEmpty($Version)) { return $Version }
+  $config = Get-Content -Raw -Path $ConfigFile | ConvertFrom-Json
+  $override = $config.PSObject.Properties['versionOverride']
+  if ($null -ne $override -and $null -ne $override.Value -and $override.Value -ne '') {
+    return [string] $override.Value
+  }
+  $manifest = Get-Content -Raw -Path (Join-Path $Root 'packages\daemon\package.json') | ConvertFrom-Json
+  return [string] $manifest.version
+}
+
+# The pattern of tools/release/src/config.ts (VERSION_PATTERN).
+$SemVer = Get-SemVer
+$match = [regex]::Match($SemVer, '^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$')
+if (-not $match.Success) { throw "Version '$SemVer' is not a semver (1.2.3, 1.2.3-rc.1)" }
+$major = [int64] $match.Groups[1].Value
+$minor = [int64] $match.Groups[2].Value
+$build = [int64] $match.Groups[3].Value
+if ($major -gt 65535 -or $minor -gt 65535 -or $build -gt 65535) {
+  throw "Version '$SemVer' does not fit the version of a Windows file (each part up to 65535)"
+}
+$FileVersion = "$major.$minor.$build"
+# The file name carries the semver without the build metadata (a '+' is awkward in a file name).
+$FileSemVer = ($SemVer -split '\+')[0]
+$SetupBase = "OTheater-$FileSemVer-$Target-setup"
+$SetupName = "$SetupBase.exe"
+
+if ($PrintVersionOnly) {
+  [ordered]@{ semver = $SemVer; fileVersion = $FileVersion; file = $SetupName } | ConvertTo-Json -Compress
+  return
+}
+
+# Where -InstallInno puts Inno Setup: a folder of its own, for the current user.
+$InnoDir = Join-Path $env:LOCALAPPDATA "Programs\Inno Setup $InnoVersion"
+
+function Get-IsccVersion([string] $Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+  return (Get-Item -LiteralPath $Path).VersionInfo.ProductVersion
+}
+
+function Find-Iscc {
+  if (-not [string]::IsNullOrEmpty($Iscc)) { return $Iscc }
+  $own = Join-Path $InnoDir 'ISCC.exe'
+  if (Test-Path -LiteralPath $own -PathType Leaf) { return $own }
+  $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+  if ($null -ne $command) { return $command.Source }
+  return $null
+}
+
+function Install-Inno {
+  $work = Join-Path ([System.IO.Path]::GetTempPath()) "otheater-inno-$InnoVersion"
+  New-Item -ItemType Directory -Force -Path $work | Out-Null
+  $installer = Join-Path $work "innosetup-$InnoVersion-x64.exe"
+  Write-Host "Downloading Inno Setup $InnoVersion from $InnoUrl"
+  $ProgressPreference = 'SilentlyContinue'
+  Invoke-WebRequest -Uri $InnoUrl -OutFile $installer -UseBasicParsing
+  $size = (Get-Item -LiteralPath $installer).Length
+  if ($size -ne $InnoSize) { throw "The installer of Inno Setup has $size bytes, and $InnoSize were expected" }
+  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+  if ($hash -ne $InnoSha256) { throw "The SHA-256 of the installer of Inno Setup is $hash, and $InnoSha256 was expected" }
+  $log = Join-Path $work 'install.log'
+  $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER',
+    "/DIR=`"$InnoDir`"", '/NOICONS', "/LOG=`"$log`"")
+  $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+  if ($process.ExitCode -ne 0) { throw "The installer of Inno Setup ended with $($process.ExitCode) (log: $log)" }
+}
+
+$isccPath = Find-Iscc
+$installed = if ($null -eq $isccPath) { $null } else { Get-IsccVersion $isccPath }
+if (($null -eq $installed -or -not $installed.StartsWith($InnoVersion)) -and $InstallInno) {
+  Install-Inno
+  $isccPath = Join-Path $InnoDir 'ISCC.exe'
+  $installed = Get-IsccVersion $isccPath
+}
+if ($null -eq $installed) {
+  throw "ISCC.exe (Inno Setup $InnoVersion) was not found. Run this script with -InstallInno, or pass -Iscc."
+}
+if (-not $installed.StartsWith($InnoVersion)) {
+  throw "ISCC.exe $installed was found at $isccPath, and this script is pinned to $InnoVersion (run it with -InstallInno)"
+}
+
+$required = @{ Exe = $Exe; Launcher = $Launcher; NoticesFile = $NoticesFile; LicenseFile = $LicenseFile }
+foreach ($name in $required.Keys) {
+  if (-not (Test-Path -LiteralPath $required[$name] -PathType Leaf)) {
+    throw "$name not found: $($required[$name])"
+  }
+}
+$withLauncherNotices = -not [string]::IsNullOrEmpty($LauncherNoticesFile)
+if ($withLauncherNotices -and -not (Test-Path -LiteralPath $LauncherNoticesFile -PathType Leaf)) {
+  throw "LauncherNoticesFile not found: $LauncherNoticesFile"
+}
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$OutPath = (Resolve-Path $OutDir).Path
+$Setup = Join-Path $OutPath $SetupName
+
+function Get-FullPath([string] $Path) { return (Resolve-Path -LiteralPath $Path).Path }
+
+$isccArgs = @(
+  '/Q',
+  "/O$OutPath",
+  "/F$SetupBase",
+  "/DVersion=$FileVersion",
+  "/DSemVer=$SemVer",
+  "/DOtExe=$(Get-FullPath $Exe)",
+  "/DJobLauncher=$(Get-FullPath $Launcher)",
+  "/DLicense=$(Get-FullPath $LicenseFile)",
+  "/DNotices=$(Get-FullPath $NoticesFile)"
+)
+if ($withLauncherNotices) { $isccArgs += "/DLauncherNotices=$(Get-FullPath $LauncherNoticesFile)" }
+$isccArgs += (Join-Path $PSScriptRoot 'otheater.iss')
+
+Write-Host "ISCC $installed, file version $FileVersion (semver $SemVer) -> $Setup"
+& $isccPath @isccArgs
+if ($LASTEXITCODE -ne 0) { throw "ISCC failed (exit $LASTEXITCODE)" }
+
+$hash = (Get-FileHash -Algorithm SHA256 -Path $Setup).Hash.ToLowerInvariant()
+$size = (Get-Item $Setup).Length
+Write-Host "$SetupName  $size bytes  sha256 $hash"
+if ($env:GITHUB_OUTPUT) {
+  "setup=$Setup" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+  "semver=$SemVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+}
