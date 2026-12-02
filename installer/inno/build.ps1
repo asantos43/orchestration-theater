@@ -136,19 +136,58 @@ if ($PrintVersionOnly) {
 # Where -InstallInno puts Inno Setup: a folder of its own, for the current user.
 $InnoDir = Join-Path $env:LOCALAPPDATA "Programs\Inno Setup $InnoVersion"
 
-# The version of an ISCC.exe. The ISCC.exe of Inno Setup 7.1.1 says 0.0.0.0 in its ProductVersion
-# (seen on the windows-latest runner, 2026-12-02), so the FileVersion is read too and, when neither
-# has a version, the first line ISCC prints ("Inno Setup 7.1.1 Command-Line Compiler").
+# A version a file or a registry says, or $null when it says none (empty or 0.0.0.0).
+function Get-RealVersion($Value) {
+  if ($null -eq $Value) { return $null }
+  $text = ([string] $Value).Trim()
+  if ($text -match '^(\d+\.\d+\.\d+)' -and $text -notmatch '^0(\.0)*$') { return $Matches[1] }
+  return $null
+}
+
+# The version of an ISCC.exe. The ISCC.exe of Inno Setup 7.1.1 says 0.0.0.0 in its version
+# resource (seen on the windows-latest runner, 2026-12-02), so the sources are tried in order, and
+# what each said goes to the log: the ProductVersion and the FileVersion of ISCC.exe and of
+# ISCmplr.dll, the uninstall entry of Inno Setup whose folder is that of ISCC.exe, and the first
+# line ISCC prints. In the folder of -InstallInno, which carries the version in its name and only
+# Install-Inno writes (after it checks the SHA-256), that version is the last resort.
 function Get-IsccVersion([string] $Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-  $info = (Get-Item -LiteralPath $Path).VersionInfo
-  foreach ($candidate in @($info.ProductVersion, $info.FileVersion)) {
-    if (-not [string]::IsNullOrWhiteSpace($candidate) -and $candidate -notmatch '^0(\.0)*$') {
-      return $candidate.Trim()
+  $dir = Split-Path -Parent (Resolve-Path -LiteralPath $Path).Path
+  $seen = [System.Collections.Generic.List[string]]::new()
+  foreach ($file in @($Path, (Join-Path $dir 'ISCmplr.dll'))) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+    $info = (Get-Item -LiteralPath $file).VersionInfo
+    foreach ($value in @($info.ProductVersion, $info.FileVersion)) {
+      $seen.Add("$(Split-Path -Leaf $file): '$value'")
+      $version = Get-RealVersion $value
+      if ($null -ne $version) { return $version }
     }
   }
-  $banner = (& $Path '/?' 2>&1 | Out-String)
+  $keys = @(
+    'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+    'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+  )
+  foreach ($entry in (Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue)) {
+    $location = $entry.PSObject.Properties['InstallLocation']
+    $display = $entry.PSObject.Properties['DisplayVersion']
+    if ($null -eq $location -or $null -eq $display -or [string]::IsNullOrEmpty($location.Value)) { continue }
+    if ($location.Value.TrimEnd('\') -ne $dir.TrimEnd('\')) { continue }
+    $seen.Add("uninstall entry: '$($display.Value)'")
+    $version = Get-RealVersion $display.Value
+    if ($null -ne $version) { return $version }
+  }
+  $banner = (& $Path '/?' *>&1 | Out-String)
+  $first = ($banner -split "`r?`n" | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
+  $seen.Add("ISCC /?: '$first'")
   if ($banner -match 'Inno Setup (\d+\.\d+\.\d+)') { return $Matches[1] }
+  Write-Host "The version of $Path was not found in: $($seen -join '; ')"
+  $own = Join-Path $InnoDir 'ISCC.exe'
+  if ((Test-Path -LiteralPath $own -PathType Leaf) -and
+      ((Resolve-Path -LiteralPath $own).Path -eq (Resolve-Path -LiteralPath $Path).Path)) {
+    Write-Host "It is the ISCC.exe of -InstallInno, in the folder of Inno Setup $InnoVersion"
+    return $InnoVersion
+  }
   return '0.0.0.0'
 }
 
