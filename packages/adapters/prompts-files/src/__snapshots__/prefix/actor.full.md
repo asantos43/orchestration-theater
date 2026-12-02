@@ -69,6 +69,9 @@ These are the only framework tools you can call:
 - `read_notes`
 - `ask_director`
 - `show_file`
+- `terminal_list`
+- `terminal_read`
+- `terminal_run` (changes your worktree)
 - `git_commit` (changes your worktree)
 - `restricted_shell` (changes your worktree)
 - `http_get` (reaches the network)
