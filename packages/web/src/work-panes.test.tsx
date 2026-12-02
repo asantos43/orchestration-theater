@@ -133,14 +133,14 @@ function order(seq: number, extra: Partial<ApiOrder> = {}): ApiOrder {
     endsAt: null,
     timezone: 'America/Sao_Paulo',
     state: 'active',
-    origin: 'cli',
+    origin: 'terminal',
     replacesId: null,
     createdAt: NOW - 3_600_000,
     updatedAt: NOW - 3_600_000,
     revokedAt: null,
     revokeReason: null,
     ...extra,
-  } as ApiOrder;
+  };
 }
 
 function bundle(): ApiInstalledBundle {
