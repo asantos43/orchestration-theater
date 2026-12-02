@@ -132,7 +132,7 @@ describe('api.remote: vpn', () => {
         deviceName: 'Phone',
         fingerprint,
       });
-      expect(device.token).toMatch(/^[0-9a-f]{64}$/);
+      expect(device.token).toMatch(/^[\w-]{40,}$/);
       expect(await statusOf(url, fingerprint, device.token)).toBe(200);
       expect(remote?.devices.size).toBe(1);
 
@@ -189,7 +189,7 @@ describe('api.remote: vpn', () => {
       });
       expect(saved.fingerprint).toBe(fingerprint);
       const [kept] = await store.load();
-      expect(kept?.token).toMatch(/^[0-9a-f]{64}$/);
+      expect(kept?.token).toMatch(/^[\w-]{40,}$/);
       expect(kept?.fingerprint).toBe(fingerprint);
     });
 

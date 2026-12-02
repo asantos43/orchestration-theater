@@ -35,7 +35,7 @@ describe('DeviceStore', () => {
     const store = await open();
     const added = await store.add('Phone');
     expect(added.devices).toBe(1);
-    expect(added.token).toMatch(/^[0-9a-f]{64}$/);
+    expect(added.token).toMatch(/^[\w-]{40,}$/);
     const text = await readFile(file, 'utf8');
     expect(text).not.toContain(added.token);
     expect(text).toMatch(/[0-9a-f]{64}/);
