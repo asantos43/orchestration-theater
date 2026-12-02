@@ -100,14 +100,7 @@ suite(
         },
         // The daemon of the smoke names no preset, so the setup assistant (P17) would take the
         // screen on the first run: the smoke is about the layout, so it keeps the assistant closed.
-        // The real `ot` reads `ui` from the `config.yaml` of the data folder (`persistConfig`), and
-        // the smoke presses the `agents` keys with their plain labels (`Alt+J`): the default of the app
-        // is `classic` with `^J` (N409), and Ctrl+J is the line feed that a terminal cannot tell from Enter.
-        {
-          extra:
-            'ui:\n  setup:\n    open: never\n  keymap:\n    preset: agents\n    labels: plain\n',
-          persistConfig: true,
-        },
+        { extra: 'ui:\n  setup:\n    open: never\n' },
       );
       home = await mkdtemp(join(tmpdir(), 'otheater-tmux-home-'));
     }, TEST_TIMEOUT);
@@ -139,6 +132,11 @@ suite(
         LC_ALL: 'en_US.UTF-8',
         PATH: process.env.PATH ?? '',
         TERM: PANE_TERM,
+        // The TUI is started as `node main.js`, with no launcher to read the `ui` of the configuration:
+        // it gets it here. The smoke presses the `agents` keys and looks for their plain labels
+        // (`Alt+J`); the default of the app is `classic` with `^J` (N409), and Ctrl+J is the line
+        // feed that a terminal cannot tell from Enter.
+        OT_TUI_UI: JSON.stringify({ keymap: { preset: 'agents', labels: 'plain' } }),
       };
     }
 

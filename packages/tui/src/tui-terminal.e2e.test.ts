@@ -204,7 +204,7 @@ describe.each(backends)('the TUI in a real terminal (%s)', (backend) => {
         await term.type('n');
         // The panel is narrow here: the title and the state are cut, the text of the template is not.
         await term.getByText('id: my-workflow').expect();
-        await term.getByText('Ctrl+S saves').expect();
+        await term.getByText('^S saves').expect();
       });
     },
     TEST_TIMEOUT,
