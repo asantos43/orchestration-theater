@@ -33,6 +33,7 @@ import {
 import { ChatSocket, type ChatSocketOptions, type WebSocketConstructor } from './chat-socket.js';
 import { EventStream, type EventStreamOptions } from './event-stream.js';
 import { networkDetail, parseJsonText, retryAfterSeconds, type FetchLike } from './http.js';
+import { TerminalSocket, type TerminalSocketOptions } from './terminal-socket.js';
 
 /**
  * Typed REST client of one daemon (plan docs/17 P9). It is generic over the route registry of
@@ -738,6 +739,30 @@ export class ApiClient {
         webSocket,
         createTicket: (id, signal) =>
           this.call(API_ROUTES.createChatTicket, { body: { scenarioId: id }, signal }),
+      },
+      scenarioId,
+      rest,
+    );
+  }
+
+  /**
+   * The terminal socket of a scenario of this daemon (Phase 12, P13b). It is not started: add the
+   * listeners, then call `start()`. Each connection gets its ticket by `POST /v1/terminal-tickets`
+   * with this client's token (or its cookie), as the chat does. `webSocket` replaces the runtime's
+   * `WebSocket` (tests, or a runtime that has none). [proposta]
+   */
+  terminal(
+    scenarioId: string,
+    options: TerminalSocketOptions & { readonly webSocket?: WebSocketConstructor | undefined } = {},
+  ): TerminalSocket {
+    const { webSocket, ...rest } = options;
+    return new TerminalSocket(
+      {
+        url: this.url,
+        daemonId: this.daemonId,
+        webSocket,
+        createTicket: (id, signal) =>
+          this.call(API_ROUTES.createTerminalTicket, { body: { scenarioId: id }, signal }),
       },
       scenarioId,
       rest,
