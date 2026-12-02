@@ -73,20 +73,21 @@ Lido no código em 2026-12-01 [V]:
 | P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
 | P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
-| P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | feito (branch `fase12/p1c-telas-sem-desenho`); falta a revisão do dono |
+| P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | feito (#541); telas aprovadas pelo dono em 2026-12-02 (N410) |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
 | P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | feito (branch fase12/p3-fidelidade) |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
+| P2b | Ligação da web ao daemon: `ApiClient` no modo cookie, troca do código do `ot web`, `useApiClient` e a lateral com os cenários reais (N410) | 2 | P2, P4 | P13a, P18a | feito (branch `fase12/p2b-web-api`) |
 | P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | a fazer |
 | P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
 | P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | a fazer |
-| P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | a fazer |
-| P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | a fazer |
+| P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
+| P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | a fazer |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
@@ -96,10 +97,10 @@ Lido no código em 2026-12-01 [V]:
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
 | P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | a fazer |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
-| P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | a fazer |
+| P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
 | P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
-| P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | a fazer |
+| P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | feito (#544) |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
@@ -307,6 +308,36 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - [N] Os testes não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI. A semelhança visual com o mockup não foi medida: é o P3. O corte de 760 px é só o CSS copiado, sem um teste de tela estreita.
 - [proposta] O que o P2 escolheu e o dono pode mudar: o tema padrão `system` e o botão que alterna sistema, claro e escuro; o estado do painel de trabalho (aberto ou fechado), a aba ativa e o tema ficam no `localStorage` (prefixo `otheater.web.`), porque não estão no schema do layout; só as abas abertas entram no DOM; as ids das abas (`overview`, `trajectories`, `usage`, `settings`, `plugins`) são minhas, não as do mockup; a largura do chat é recalculada contra a janela a cada mudança de tamanho; `navigator.userAgent` decide Ctrl ou Cmd. Cada valor padrão do shell (480, 340, 320, 6, as três abas iniciais) está em `src/defaults.ts` e vira chave `web.*` com o P4, que é dono delas.
 - Não feito, de propósito: os eventos de protocolo para os avisos do `LayoutStore` (hoje só vão ao `console`), por depender do cliente de API do P4 e do P5.
+
+### P2b. Ligação da web ao daemon
+
+[proposta] do orquestrador: passo novo, entre o P2 e o P3, porque os painéis (P8, P9, P12c, P13b, P15b) precisam de um cliente de API pronto e de uma forma de testar sem o daemon.
+
+**Arquivos:** `packages/client/src/client.ts` e `event-stream.ts` (modo cookie), `packages/web/src/` (`session.ts`, `api-context.tsx`, `data-mode.ts`, `scenario-items.ts`, `components/SessionError.tsx`, `components/Sidebar.tsx`, `main.tsx`, `test-support.tsx`), `packages/web/fidelity/run.ts` e `locales/*/web.json`. Sem mudança no daemon.
+
+**O que faz:**
+- O `ApiClient` aceita ficar sem `token` (modo cookie): não manda `Authorization` e pede `credentials: 'same-origin'`, para o navegador mandar o cookie `ot_session`. O `EventStream` (SSE) e o `ChatSocket` (por ticket) funcionam assim; o modo com token não muda.
+- Ao carregar, se o endereço tem `?code=`, a página chama `POST /v1/web/session`, **sempre** tira o código do endereço com `history.replaceState` (também quando falha) e, se o daemon recusa, mostra uma tela curta pedindo para rodar `ot web` de novo.
+- Um contexto React (`ApiContext`) entrega aos painéis o `ApiClient`, o hub `DaemonStores` do cliente (os mesmos stores da TUI) e o estado da conexão.
+- O modo de dados diz de onde vêm os dados: `api` (servido pelo daemon) ou `sample` (os exemplos do mockup, sem daemon).
+- Primeiro uso real: a lista de cenários da lateral vem de `GET /v1/scenarios` e dos eventos `scenario.*`, `play.*` e `decision.*`, pelo modelo `scenarioRows` do cliente (a mesma ordem e as mesmas marcas da TUI).
+
+**Contrato para os próximos passos** (`packages/web/src/api-context.tsx`):
+- `useApiClient(): ApiClient | undefined`: o cliente em modo cookie; `undefined` no modo `sample`.
+- `useApiConnection(): ConnectionState | undefined`: `connecting`, `open`, `retrying` ou `closed`, ao vivo; `undefined` no modo `sample`. Um hub que falhou ao iniciar lê como `closed`.
+- `useDaemonStores(): DaemonStores | undefined` e `useStoreState(store)`: leem `stores.scenarios`, `plays`, `decisions`, `quotas`, `orders`, `events`, `trajectories` e os outros, já mantidos pelo fluxo de eventos.
+- Ajudante de teste (`packages/web/src/test-support.tsx`): `FakeDaemon` (um `fetch` falso que responde o que o hub lê, `POST /v1/web/session` e `GET /v1/events`, com `scenarios`, `plays`, `decisions`, `push(evento)` e `requests`), `createTestSession(fake.fetch)` e `mountApp({ session })`; sem `session`, o app monta em modo `sample`. Mais `settle(condição, o que)` para esperar a página e `fakeScenario`, `fakePlay` e `fakeDecision`.
+
+**Feito no P2b** (branch `fase12/p2b-web-api`; [V] verificado localmente, [N] não confirmado):
+- [V] `tsc -b`, eslint e prettier passam nos arquivos tocados, e `pnpm verify:docs` passa.
+- [V] Modo cookie do cliente: `cookie-mode.test.ts` cobre a chamada REST, o fluxo SSE e o ticket do chat sem `Authorization` e com `same-origin`, e o modo com token igual ao de antes.
+- [V] Troca do código: `startSession` (`session.ts`) cria o cliente, troca o código, tira `?code=` do endereço em um `finally` e confere a sessão com `GET /v1/status`. Um 401 ou 403 na troca (ou na conferência) vira `code_rejected`; sem código e sem cookie, `no_session`. Outro erro (daemon fora do ar) não é falha de sessão: o indicador de conexão mostra e o hub tenta de novo.
+- [V] O texto da tela sem sessão está no catálogo `web` (`session.*`, em `en` e `pt-BR`).
+- [V] Modo de dados: `?data=sample` ou `?data=api` na URL, depois `VITE_OT_DATA` na compilação, depois `sample` no `vite dev` e `api` no pacote compilado (o que o daemon serve). A comparação de fidelidade abre `?data=sample`, então as imagens são as mesmas.
+- [V] Lateral em modo `api`: cenários ativos com a marca do modelo do cliente (`running`, `decision`, `done`, `idle`) no ponto e na linha de estado; a barra recolhida usa as mesmas linhas; o endereço e o ponto do rodapé seguem a conexão (`ok`, `wait`, `err`). Um cenário novo chega pelo evento `scenario.created`. No modo `sample` o DOM é o mesmo de antes.
+- [N] Os testes novos (`data-mode.test.ts`, `session.test.ts`, `session-error.test.tsx`, `api-mode.test.tsx` e `cookie-mode.test.ts`) não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI, que passou (run 46814703126, commit `6afcad0c`) [V]. Não testado: o app compilado servido por um daemon de verdade (cookie `HttpOnly` de ponta a ponta, que é o P4) e a comparação de fidelidade com `?data=sample` (roda no `web-fidelity` da CI).
+- [proposta] O que o P2b escolheu e o dono pode mudar: sem chave nova do daemon (o modo de dados é escolha do pacote e do endereço, não da pessoa); o `DaemonStores` da web pede `demands: 'none'` e `activity: 'none'` até os painéis que as usam; os filtros "Projetos", "Tarefas" e "Chats" da lateral só filtram no modo `api` (no mockup, só marcam o chip); com o daemon, nenhum cenário vem selecionado; a marca `idle` não tem ponto colorido e a `err` do mockup não existe com os stores (eles não trazem falha de cenário); a tela de erro é um texto curto, sem botão; o endereço do rodapé é o `host` da página.
+- Não feito, de propósito: painéis (P8, P9, P12c, P13b, P15b), chat (P7) e Daemons/remoto (P18); o layout continua no `localStorage`; nenhum evento de protocolo novo, porque nada passou a ir só ao log.
 
 ### P3. Comparação de fidelidade (D2)
 

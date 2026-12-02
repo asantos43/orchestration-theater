@@ -48,8 +48,13 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
 export interface ApiClientOptions {
   /** Base URL of the daemon (`http://127.0.0.1:<port>`); a path prefix is kept (reverse proxy). */
   readonly url: string;
-  /** The API token. Sent as `Authorization: Bearer`, never logged and never put in an error. */
-  readonly token: string;
+  /**
+   * The API token. Sent as `Authorization: Bearer`, never logged and never put in an error.
+   * Without it the client is in cookie mode (the web interface, P2b of docs/32): it sends no
+   * `Authorization` and asks `fetch` for `credentials: 'same-origin'`, so the browser attaches the
+   * session cookie (`ot_session`) the daemon set at `POST /v1/web/session`. [proposta]
+   */
+  readonly token?: string | undefined;
   /**
    * The id the list expects at this address (N168). It goes into every error, and
    * {@link ApiClient.connect} checks the daemon against it.
@@ -141,13 +146,16 @@ export class ApiClient {
   readonly url: string;
   /** The daemon the client was told it talks to, when the list knew it. */
   readonly daemonId: DaemonId | undefined;
-  readonly #token: string;
+  /** How the client signs in: `bearer` (it has a token) or `cookie` (the browser's session cookie). */
+  readonly auth: 'bearer' | 'cookie';
+  readonly #token: string | undefined;
   readonly #fetch: FetchLike;
   readonly #timeoutMs: number;
 
   constructor(options: ApiClientOptions) {
     this.url = options.url.replace(/\/+$/, '');
     this.#token = options.token;
+    this.auth = options.token === undefined ? 'cookie' : 'bearer';
     this.daemonId = options.daemonId;
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -703,7 +711,7 @@ export class ApiClient {
   /**
    * The event stream of this daemon (`GET /v1/events`), with the filters, cursor and backoff of
    * `options`. It is not started: add the listeners, then call `start()`. The token stays in the
-   * client and goes only in `Authorization`. [proposta]
+   * client and goes only in `Authorization`; without a token the stream is in cookie mode. [proposta]
    */
   events(options: EventStreamOptions = {}): EventStream {
     return new EventStream(
@@ -714,7 +722,7 @@ export class ApiClient {
 
   /**
    * The chat socket of a scenario of this daemon. It is not started: add the listeners, then call
-   * `start()`. Each connection gets its ticket by `POST /v1/chat-tickets` with this client's token.
+   * `start()`. Each connection gets its ticket by `POST /v1/chat-tickets` with this client's token (or its cookie).
    * `webSocket` replaces the runtime's `WebSocket` (tests, or a runtime that has none). [proposta]
    */
   chat(
@@ -869,7 +877,7 @@ export class ApiClient {
     );
     for (const [name, value] of Object.entries(given)) headers.set(name, value);
     headers.set('accept', 'application/json');
-    headers.set('authorization', `Bearer ${this.#token}`);
+    if (this.#token !== undefined) headers.set('authorization', `Bearer ${this.#token}`);
 
     const url = new URL(`${this.url}${routePath(route, options.params ?? {})}`);
     for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -881,6 +889,8 @@ export class ApiClient {
       method: route.method,
       headers,
       redirect: 'manual',
+      // Cookie mode: the session cookie goes to the daemon's own origin only.
+      ...(this.#token === undefined ? { credentials: 'same-origin' as const } : {}),
     };
     if (options.body !== undefined) {
       headers.set('content-type', 'application/json');
