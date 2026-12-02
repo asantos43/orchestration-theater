@@ -89,7 +89,7 @@ Lido no código em 2026-12-01 [V]:
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
-| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel com xterm.js) a fazer |
+| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito; o `!` interativo da TUI fica para um P13c **[proposta]** |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
 | P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | a fazer |
 | P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | a fazer |
@@ -168,6 +168,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `actors.show_file` | `auto`, `ask`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `app.terminal` | `sandbox`, `host`, `off` (já existe) | P13 | §5.13 |
 | `actors.terminal_tools` | `off`, `read`, `ask` (padrão: ler é livre, rodar pede aprovação), `auto` | P13 | §10 (N395) |
+| `web.terminal.input` | `auto` (tecla a tecla com PTY; linha editada na página sem PTY), `line`, `raw` | P13b | [proposta] (lida de `GET /v1/config`; ainda não registrada no daemon) |
 | `app.dictation.engine` | escolhido pela medição do P14 | P14 | §5.13 |
 | `web.workflows.editor` | `sync` (o grafo e o YAML editam o mesmo workflow, nas duas vias), `graph` (só o grafo; o YAML só para ler), `yaml` (só o YAML; o grafo só para ler) | P15b | N393 (os modos foram decididos pelo dono) |
 | `web.dictation.partial` e `web.dictation.on_stop` | `show` (mostra o texto parcial ao ditar), `hide`; e `insert` (ao parar, a transcrição entra na caixa), `send`, `discard` | P14 | [proposta] (o motor de ditado é a medição do P14) |
@@ -591,6 +592,18 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **Não testado [N]:** o vitest local (regra do passo); a sandbox real (o teste usa um confinador que devolve o comando como está); Windows e macOS; um PTY (não existe); o painel (P13b); uma sessão MCP de verdade chamando `terminal_run` com um Executor real.
 - **Arquivos compartilhados, só no mínimo:** `config.ts` (o bloco `terminal` e a chave `actors.terminal_tools`), `shell-config.ts`, `daemon.ts` (a ligação e `DaemonHandle.terminalService`) e as linhas de exportação dos índices do protocolo e do core. O `client.ts`, `api.remote` e `packages/web` não foram tocados.
 - **P13b:** o painel Terminal (xterm.js com o tema do mockup), o `!` interativo da TUI sobre a mesma porta e a seleção que vira `terminal_snippet`.
+
+**Feito no P13b** (2026-12-02, branch `fase12/p13b-terminal-web`; o painel web, sem o `!` da TUI):
+- **Aba Terminal [V: `tsc -b`, eslint, prettier e vitest da web].** `packages/web/src/panes/TerminalPane.tsx`, registrada em `tabs.tsx` e em `TAB_IDS` logo depois de Consumo (a ordem do `TABS` do mockup). No modo de dados `sample`, é a tela "1. Terminal" do mockup (`terminal/SampleTerminal.tsx` e `sample-terminal.ts`: duas sessões de exemplo, linha de comando, histórico, "Parar processo" e "Indicar seleção"). No modo `api`, `terminal/ApiTerminal.tsx` abre o `TerminalSocket` (`ApiClient.terminal(scenarioId)`) do cenário ativo e desenha a sessão com xterm.js.
+- **xterm.js [S: `npm view`, 2026-12-02].** `@xterm/xterm` 6.0.0 e `@xterm/addon-fit` 0.11.0, MIT, carregados por `import()` quando a aba abre (`terminal/xterm-view.ts`). As cores saem dos tokens da página (`--panel-2`, `--text`...) e mudam com o tema claro ou escuro. O `.dependency-cruiser.js` passou a aceitar `@xterm/xterm` e `@xterm/addon-fit` na regra da web, e o `THIRD_PARTY_NOTICES.md` foi regerado.
+- **Comportamento [V: `terminal/terminal.test.tsx`, com socket e tela falsos].** Ao conectar, anexa a primeira sessão em execução; as abas de sessão vêm do quadro `sessions` (shells do Produtor numerados, sessões do Ator pelo rótulo). "+ nova sessão" abre no tamanho da tela (80x24 antes de a tela ter tamanho); "Fechar sessão" fecha a que roda e desanexa a encerrada; "Parar processo" manda Ctrl+C com PTY e fecha sem PTY; "Limpar" limpa só a tela. A saída repetida depois de reconectar é descartada pelo `offset`, contado em bytes (`freshOutput`). O redimensionamento só vai ao daemon para sessão com PTY, porque o `pipe` responde `applied: false`.
+- **Entrada.** `web.terminal.input` **[proposta]**: `auto` manda tecla a tecla quando a sessão tem PTY e, sem PTY (o `pipe` não tem eco), edita a linha na página (`LineEditor`: eco, Backspace, Ctrl+U, Ctrl+C, colar várias linhas) e manda a linha no Enter. Uma entrada longa é cortada em pedaços de `TERMINAL_INPUT_MAX` sem partir um par substituto.
+- **Indicação `terminal_snippet`.** A seleção vira uma indicação no `IndicationRegistry` do P7, com o rótulo do mockup ("shell 1 · 3 linhas") e a primeira linha cortada em 60 caracteres. O número de linhas respeita `terminal.snippet.max_lines` e `terminal.snippet.keep` do daemon.
+- **`app.terminal: off`.** O painel não abre o socket e mostra o aviso; sem cenário ativo, pede um cenário.
+- **Fidelidade.** A tela `terminal` saiu de `PENDING_SCREENS` e entrou em `SCREENS` (`web-fidelity`, só na CI [N]).
+- **Arquivos compartilhados.** `tabs.tsx`, `defaults.ts` (`TAB_IDS`), `main.tsx` (os dois CSS), `fidelity/fidelity.config.ts`, `.dependency-cruiser.js`, `packages/web/package.json`, `pnpm-lock.yaml`, `THIRD_PARTY_NOTICES.md`, `locales/{en,pt-BR}/web.json` (`tabs.terminal`, `terminal.*`, `sample.terminal.*`) e `packages/client/src/client.ts` (`terminal()`).
+- **Não feito [N].** (1) O `!` interativo da TUI sobre a mesma porta: fica para um P13c **[proposta]**. (2) A linha de sistema que o mockup põe no chat ao indicar um trecho (`chatSys`) não é reproduzida: a indicação vai só à bandeja. (3) A troca `sandbox`/`host` no painel fica só para ler, porque `app.terminal` é do daemon. **Não testado [N]:** o xterm.js num navegador real (o teste usa uma tela falsa, porque o DOM do teste não tem canvas), um PTY (não existe) e a sessão real contra o daemon.
+- **Perguntas ao dono [proposta].** A chave `web.terminal.input` e seus modos; se a indicação deve também escrever a linha de sistema no chat, como no mockup; se o `!` da TUI vira o P13c.
 - **P14, Ditado:**
   - A porta `Dictation`.
   - O motor é escolhido por medição: a Web Speech API do navegador ou um motor local.

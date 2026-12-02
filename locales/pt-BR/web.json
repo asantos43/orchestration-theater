@@ -7,6 +7,7 @@
     "overview": "Visão geral",
     "trajectories": "Trajetórias",
     "usage": "Consumo",
+    "terminal": "Terminal",
     "settings": "Configurações",
     "plugins": "Plugins",
     "files": "Arquivos",
@@ -821,6 +822,47 @@
       "noSelection": "Selecione um trecho primeiro e aperte Ctrl+Shift+L."
     }
   },
+  "terminal": {
+    "newSession": "+ nova sessão",
+    "closeSession": "Fechar sessão",
+    "modes": {
+      "sandbox": "sandbox",
+      "host": "host"
+    },
+    "indicate": "Indicar seleção",
+    "indicateTitle": "Selecione um trecho da tela do terminal; ele vira uma indicação (terminal_snippet)",
+    "stop": "■ Parar processo",
+    "clear": "Limpar",
+    "place": {
+      "sandbox": "sandbox ligada",
+      "host": "sem sandbox",
+      "off": "terminal desligado"
+    },
+    "appKey": "app.terminal: {{mode}}",
+    "detail": {
+      "sandbox": "Escrita só na worktree e rede só para localhost (app.terminal: sandbox).",
+      "host": "O shell roda com as permissões do seu usuário (app.terminal: host).",
+      "off": "O terminal está desligado neste daemon (app.terminal: off)."
+    },
+    "snippetLabel_one": "{{name}} · {{count}} linha",
+    "snippetLabel_other": "{{name}} · {{count}} linhas",
+    "interrupted": "processo {{pid}} interrompido (SIGINT)",
+    "noProcess": "nenhum processo em execução nesta sessão",
+    "pidRunning": "pid {{pid}} em execução",
+    "inputLabel": "Comando do terminal",
+    "noScenario": "Abra um cenário para usar o terminal.",
+    "shellName": "shell {{n}}",
+    "running": "em execução",
+    "exitedCode": "encerrada (código {{code}})",
+    "exitedSignal": "encerrada ({{signal}})",
+    "connection": {
+      "connecting": "conectando…",
+      "open": "conectado",
+      "retrying": "reconectando…",
+      "closed": "desconectado"
+    },
+    "empty": "Nenhuma sessão aberta. Use “+ nova sessão”."
+  },
   "sample": {
     "scenarios": {
       "loja-api": "Peça #14 · Execução",
@@ -1161,6 +1203,14 @@
         "redirect": "2. redireciona com state",
         "steps": "1. authorize()  3. callback(code)"
       }
+    },
+    "terminal": {
+      "refresh": "✓ session.refresh › renova antes de expirar (21 ms)",
+      "missingEnv": "  GOOGLE_CLIENT_ID ausente no ambiente de teste",
+      "summary": "Testes: 11 ok, 1 falha (12)",
+      "server": "servidor",
+      "listening": "api ouvindo em http://localhost:3000",
+      "notFound": "comando não encontrado"
     }
   },
   "work": {
