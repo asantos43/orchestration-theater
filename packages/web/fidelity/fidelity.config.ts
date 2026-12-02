@@ -129,6 +129,7 @@ export const SCREENS: readonly Screen[] = [
   { id: 'orders', mockupTab: 'ordens', webTab: 'orders' },
   { id: 'bundles', mockupTab: 'bundles', webTab: 'bundles' },
   { id: 'direct', mockupTab: 'direta', webTab: 'direct' },
+  { id: 'shortcuts', mockupTab: 'atalhos', webTab: 'shortcuts' },
 ];
 
 /**
@@ -146,7 +147,6 @@ export const PENDING_SCREENS: readonly PendingScreen[] = [
   { id: 'browser', mockupTab: 'navegador', step: 'P16' },
   { id: 'workflows', mockupTab: 'workflows', step: 'a definir' },
   { id: 'daemons', mockupTab: 'daemons', step: 'P18' },
-  { id: 'shortcuts', mockupTab: 'atalhos', step: 'P10' },
   { id: 'chat-permission-card', mockupTab: undefined, step: 'P15' },
   { id: 'command-palette', mockupTab: undefined, step: 'P10' },
   { id: 'split-screen', mockupTab: undefined, step: 'P7' },

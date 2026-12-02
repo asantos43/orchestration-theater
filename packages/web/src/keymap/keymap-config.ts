@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: MPL-2.0
+import {
+  DEFAULT_UI_REGISTRY,
+  resolveKeymapOrPreset,
+  type ApiClient,
+  type KeymapEnvironment,
+  type KeymapError,
+  type KeymapNotice,
+  type ResolvedKeymap,
+} from '@otheater/client';
+import { API_ROUTES, APP_KEYMAP_PRESETS, type AppKeymapPreset } from '@otheater/protocol';
+import { useEffect, useState } from 'react';
+import { useApiClient } from '../api-context.js';
+
+/*
+ * The keymap of the web (P10 of docs/32): the two keys `app.keymap.preset` and `app.keymap.overrides`
+ * read from `GET /v1/config`, and the keymap they give for the `web` surface. The resolution is the
+ * client's (`resolveKeymapOrPreset`), the same the terminal runs, so a key means the same thing in
+ * both interfaces and a bad override falls back to the plain preset with the reasons.
+ */
+
+/** What the person set for the keymap. */
+export interface KeymapSettings {
+  readonly preset: AppKeymapPreset;
+  readonly overrides: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** [proposta] `claude` is the default of the web: it is the map that follows the table of N39. */
+export const DEFAULT_KEYMAP_SETTINGS: KeymapSettings = { preset: 'claude', overrides: {} };
+
+export function isKeymapPreset(value: unknown): value is AppKeymapPreset {
+  return (APP_KEYMAP_PRESETS as readonly unknown[]).includes(value);
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The keymap settings from the `config` of `GET /v1/config`. A value that is not what the daemon
+ * writes (an old file, a hand edit) is left out: the preset falls back to the default and an
+ * override that is not a combination or a list of them is dropped.
+ */
+export function keymapSettingsFromConfig(
+  config: Readonly<Record<string, unknown>>,
+): KeymapSettings {
+  const app = config.app;
+  const keymap = isRecord(app) ? app.keymap : undefined;
+  if (!isRecord(keymap)) return DEFAULT_KEYMAP_SETTINGS;
+  const preset = isKeymapPreset(keymap.preset) ? keymap.preset : DEFAULT_KEYMAP_SETTINGS.preset;
+  const overrides: Record<string, string | readonly string[]> = {};
+  if (isRecord(keymap.overrides)) {
+    for (const [id, value] of Object.entries(keymap.overrides)) {
+      if (typeof value === 'string') overrides[id] = value;
+      else if (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+        overrides[id] = value;
+    }
+  }
+  return { preset, overrides };
+}
+
+/** The system the page runs on: macOS takes Cmd where the map says Ctrl. [proposta] `userAgent` reads it. */
+export function detectWebEnvironment(userAgent: string): KeymapEnvironment {
+  return {
+    platform: /Mac|iPhone|iPad/.test(userAgent) ? 'mac' : 'other',
+    tmux: false,
+    vscode: false,
+  };
+}
+
+const loaded = new WeakMap<ApiClient, Promise<KeymapSettings>>();
+
+/** Reads the configuration once per client; a failure is not kept, the next mount tries again. */
+function readSettings(client: ApiClient): Promise<KeymapSettings> {
+  const known = loaded.get(client);
+  if (known !== undefined) return known;
+  const read = client
+    .call(API_ROUTES.getConfig, {})
+    .then((answer) => keymapSettingsFromConfig(answer.config));
+  loaded.set(client, read);
+  read.catch(() => {
+    if (loaded.get(client) === read) loaded.delete(client);
+  });
+  return read;
+}
+
+/**
+ * The keymap settings of the daemon (`app.keymap.*`). In the `sample` data mode, while the daemon
+ * has not answered and when it fails, the default (`claude`, no overrides): the page works with it.
+ */
+export function useKeymapSettings(): KeymapSettings {
+  const client = useApiClient();
+  const [settings, setSettings] = useState<KeymapSettings>(DEFAULT_KEYMAP_SETTINGS);
+  useEffect(() => {
+    if (client === undefined) return undefined;
+    let current = true;
+    readSettings(client).then(
+      (read) => {
+        if (current) setSettings(read);
+      },
+      () => {
+        // The default stays: the keys work with it.
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [client]);
+  return settings;
+}
+
+export interface WebKeymap {
+  readonly keymap: ResolvedKeymap;
+  /** Why the overrides were refused (the plain preset is in force then); empty when they passed. */
+  readonly errors: readonly KeymapError[];
+  /** What the person should know about the keys that work (a key the browser keeps for itself). */
+  readonly warnings: readonly KeymapNotice[];
+}
+
+/** The keymap of the `web` surface for these settings, on this system. */
+export function resolveWebKeymap(
+  settings: KeymapSettings,
+  environment: KeymapEnvironment,
+): WebKeymap {
+  return resolveKeymapOrPreset(DEFAULT_UI_REGISTRY, {
+    surface: 'web',
+    preset: settings.preset,
+    overrides: settings.overrides,
+    environment,
+  });
+}

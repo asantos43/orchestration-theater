@@ -9,7 +9,7 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "vite.config.ts", "fidelity"],
+  "include": ["src", "vite.config.ts", "fidelity", "e2e"],
   "references": [
     { "path": "../protocol/tsconfig.src.json" },
     { "path": "../client/tsconfig.src.json" },

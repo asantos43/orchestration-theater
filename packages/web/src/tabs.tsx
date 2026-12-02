@@ -8,6 +8,7 @@ import { FilesPane } from './panes/FilesPane.js';
 import { OverviewPane } from './panes/OverviewPane.js';
 import { PluginsPane } from './panes/PluginsPane.js';
 import { SettingsPane } from './panes/SettingsPane.js';
+import { ShortcutsPane } from './panes/ShortcutsPane.js';
 import { TerminalPane } from './panes/TerminalPane.js';
 import { TrajectoriesPane } from './panes/TrajectoriesPane.js';
 import { UsagePane } from './panes/UsagePane.js';
@@ -31,6 +32,7 @@ export function createDefaultTabRegistry(): TabRegistry {
     { id: 'direct', labelKey: 'tabs.direct', Pane: DirectPane },
     { id: 'changes', labelKey: 'tabs.changes', Pane: ChangesPane },
     { id: 'files', labelKey: 'tabs.files', Pane: FilesPane },
+    { id: 'shortcuts', labelKey: 'tabs.shortcuts', Pane: ShortcutsPane },
     { id: 'settings', labelKey: 'tabs.settings', Pane: SettingsPane },
     { id: 'plugins', labelKey: 'tabs.plugins', Pane: PluginsPane },
   ]);

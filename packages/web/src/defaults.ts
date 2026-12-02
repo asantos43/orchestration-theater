@@ -30,6 +30,7 @@ export const TAB_IDS = [
   'direct',
   'changes',
   'files',
+  'shortcuts',
   'settings',
   'plugins',
 ] as const;

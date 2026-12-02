@@ -5,6 +5,7 @@ import { publishActiveScenarioId } from '../active-scenario.js';
 import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
+import { useOptionalKeymapUi } from '../keymap/KeymapProvider.js';
 import { FILTER_KIND, useSidebarScenarios } from '../scenario-items.js';
 import { SAMPLE_DAEMON_ADDRESS, SAMPLE_FILTERS, WARN_PERCENT } from '../sample.js';
 import { useSelectedScenario } from '../selected-scenario.js';
@@ -110,6 +111,7 @@ export function Sidebar(props: SidebarProps) {
   const layout = useLayout();
   const store = useLayoutStore();
   const shell = useShell();
+  const helpKey = useOptionalKeymapUi()?.labelOf('help.show') ?? '';
   const collapsed = layout.sidebarCollapsed;
   const [filter, setFilter] = useState<string>('all');
   const scenarios = useSidebarScenarios();
@@ -291,6 +293,19 @@ export function Sidebar(props: SidebarProps) {
         >
           <span className="gl">⚙</span>
           <span className="lbl">{t('sidebar.settings')}</span>
+        </button>
+        <button
+          className="nav"
+          data-open="shortcuts"
+          title={
+            helpKey === '' ? t('sidebar.shortcuts') : t('sidebar.shortcutsTitle', { key: helpKey })
+          }
+          onClick={() => {
+            shell.openTab('shortcuts');
+          }}
+        >
+          <span className="gl">⌨</span>
+          <span className="lbl">{t('sidebar.shortcuts')}</span>
         </button>
         <div className="daemon" title={t('sidebar.daemonTitle', { address: daemonAddress })}>
           <span className={`dot ${daemonDot}`}></span>

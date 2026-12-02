@@ -89,6 +89,22 @@ function collisionTable(): ReadonlyMap<string, readonly CollisionReason[]> {
 
 const COLLISIONS = collisionTable();
 
+/**
+ * [proposta] What a browser keeps for itself (N39, "Web": Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab; the
+ * same with Cmd on macOS, and the Shift variants that undo them). The web never takes them from the
+ * preset, and an override that does is warned about: the page may never see the key.
+ */
+const BROWSER_RESERVED: ReadonlySet<string> = new Set(
+  ['N', 'W', 'T', 'Tab', 'Shift+Tab', 'Shift+N', 'Shift+W', 'L', 'R', 'D'].flatMap((key) =>
+    ['Ctrl', 'Cmd'].map((modifier) => normalizeKeyCombo(`${modifier}+${key}`) ?? ''),
+  ),
+);
+
+/** Whether a browser keeps `combo` for itself (see {@link BROWSER_RESERVED}). */
+export function isBrowserReserved(combo: string): boolean {
+  return BROWSER_RESERVED.has(normalizeKeyCombo(combo) ?? combo);
+}
+
 /** The reasons the list of 5.13 gives against a combination (empty when it is not on the list). */
 export function collisionReasons(combo: string): readonly CollisionReason[] {
   return COLLISIONS.get(normalizeKeyCombo(combo) ?? combo) ?? [];
@@ -126,7 +142,7 @@ export interface KeymapError {
 }
 
 export type KeymapNoticeCode =
-  'collision' | 'tmux_prefix' | 'vscode_capture' | 'mac_option' | 'mac_fn';
+  'collision' | 'tmux_prefix' | 'vscode_capture' | 'mac_option' | 'mac_fn' | 'browser_reserved';
 
 /** A warning: the keymap works, but the person should know. */
 export interface KeymapNotice {
@@ -159,7 +175,7 @@ export type KeymapResult =
 
 export interface ResolveKeymapOptions {
   readonly surface?: UiSurface | undefined;
-  /** `agents` or `classic`. */
+  /** `agents` or `classic` in the terminal; `claude`, `agents` or `classic` on the web. */
   readonly preset: string;
   /** `ui.keymap.overrides`: action id to a combination, a list, or `[]` to take the shortcut away. */
   readonly overrides?: Readonly<Record<string, string | readonly string[]>> | undefined;
@@ -281,7 +297,19 @@ export function resolveKeymap(registry: UiRegistry, options: ResolveKeymapOption
   const warnings: KeymapNotice[] = [];
   for (const actionId of overridden) {
     for (const combo of bindings.get(actionId) ?? []) {
-      const reasons = collisionReasons(combo);
+      if (surface === 'web' && isBrowserReserved(combo))
+        warnings.push({
+          code: 'browser_reserved',
+          severity: 'warning',
+          actionId,
+          combo,
+          text: {
+            key: 'keymap.notices.browserReserved',
+            params: { combo, action: textOf(entries, actionId) },
+          },
+        });
+      // The terminal's list of collisions (readline, tmux, flow control) is not the browser's.
+      const reasons = surface === 'tui' ? collisionReasons(combo) : [];
       for (const reason of reasons)
         warnings.push({
           code: 'collision',
@@ -300,7 +328,8 @@ export function resolveKeymap(registry: UiRegistry, options: ResolveKeymapOption
     }
   }
 
-  if (environment !== undefined) {
+  // The notices of the environment (tmux, VS Code, Option as Meta, Fn) are the terminal's.
+  if (environment !== undefined && surface === 'tui') {
     for (const entry of entries) {
       const list = bindings.get(entry.id) ?? [];
       for (const combo of list) {
