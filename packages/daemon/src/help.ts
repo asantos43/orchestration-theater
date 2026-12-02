@@ -96,7 +96,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   {
     name: 'vault',
     group: 'accounts',
-    actions: ['status', 'use', 'seal'],
+    actions: ['status', 'use', 'seal', 'init'],
     options: ['json', 'remove', 'password-stdin'],
     notes: true,
   },

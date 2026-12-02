@@ -117,11 +117,14 @@ export function ChatHeader(props: ChatHeaderProps) {
   const directorPill =
     scenario?.directorState === 'asleep'
       ? t('chat.director.asleep')
-      : state.busy
-        ? t(props.esc === 'stop' ? 'chat.director.turnStop' : 'chat.director.turn', {
-            key: 'Esc',
-          })
-        : t('chat.director.active');
+      : // N417 (issue #562): the Director waits (the session pool, or an Executor), not in a turn.
+        state.waits.some((item) => item.role === 'director' && item.playId === null)
+        ? t('chat.director.admission')
+        : state.busy
+          ? t(props.esc === 'stop' ? 'chat.director.turnStop' : 'chat.director.turn', {
+              key: 'Esc',
+            })
+          : t('chat.director.active');
   const first = state.shells[0];
 
   return (

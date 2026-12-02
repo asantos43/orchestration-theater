@@ -128,7 +128,7 @@ describe('release.yml: the rehearsal', () => {
       'gate',
       'signing',
       'sea',
-      'msi',
+      'setup',
       'sign-windows',
       'sign-macos',
       'manifest',
@@ -140,11 +140,11 @@ describe('release.yml: the rehearsal', () => {
     }
   });
 
-  it('builds the three platforms and the msi by the workflows that already test them', () => {
+  it('builds the three platforms and the setup.exe by the workflows that already test them', () => {
     expect(asRecord(jobs.sea).uses).toBe('./.github/workflows/dist-sea.yml');
-    expect(asRecord(jobs.msi).uses).toBe('./.github/workflows/dist-msi.yml');
+    expect(asRecord(jobs.setup).uses).toBe('./.github/workflows/dist-setup.yml');
     expect(asRecord(asRecord(jobs.sea).with).upload).toBe(true);
-    expect(asRecord(asRecord(jobs.msi).with).upload).toBe(true);
+    expect(asRecord(asRecord(jobs.setup).with).upload).toBe(true);
   });
 
   it('signs the rehearsal with an ephemeral key and never with the secret', () => {
@@ -183,7 +183,7 @@ describe('release.yml: the rehearsal', () => {
       expect(asRecord(step.with)['retention-days']).toBe(1);
     }
     // The called workflows keep theirs for one day too.
-    for (const name of ['dist-sea.yml', 'dist-msi.yml']) {
+    for (const name of ['dist-sea.yml', 'dist-setup.yml']) {
       const called = readFileSync(path.join(repoRoot(), '.github', 'workflows', name), 'utf8');
       const rehearsal = called.slice(called.indexOf('inputs.upload == true'));
       expect(rehearsal, name).toMatch(/retention-days: 1\b/);
@@ -262,11 +262,11 @@ describe('release.yml: code signing keys (P11)', () => {
     expect(signing.needs).toBeUndefined();
     expect(Object.keys(asRecord(signing.outputs)).sort()).toEqual(['macos', 'windows']);
     // The secrets are checked before anything is built or published.
-    for (const name of ['sea', 'msi', 'sign-windows', 'sign-macos', 'manifest', 'publish']) {
+    for (const name of ['sea', 'setup', 'sign-windows', 'sign-macos', 'manifest', 'publish']) {
       expect(closureOf(name).has('signing'), `job ${name}`).toBe(true);
     }
     expect(needsOf('sea')).toContain('signing');
-    expect(needsOf('msi')).toContain('signing');
+    expect(needsOf('setup')).toContain('signing');
   });
 
   it('puts the signing jobs between the build and the manifest, and in front of publish', () => {
@@ -275,7 +275,7 @@ describe('release.yml: code signing keys (P11)', () => {
         expect(needsOf(name), `job ${name}`).toContain(job);
       }
     }
-    expect(needsOf('sign-windows')).toEqual(expect.arrayContaining(['signing', 'sea', 'msi']));
+    expect(needsOf('sign-windows')).toEqual(expect.arrayContaining(['signing', 'sea', 'setup']));
     expect(needsOf('sign-macos')).toEqual(expect.arrayContaining(['signing', 'sea']));
     // The install tests run after the manifest, so they test the signed files.
     expect(closureOf('install-check').has('sign-windows')).toBe(true);
@@ -327,7 +327,7 @@ describe('release.yml: code signing keys (P11)', () => {
     );
     expect(windowsUploads.map((step) => asRecord(step.with).name)).toEqual([
       'sea-win32-x64',
-      'msi-win32-x64',
+      'setup-win32-x64',
     ]);
     const macosUploads = stepsOf(asRecord(jobs['sign-macos'])).filter((step) =>
       (step.uses ?? '').startsWith('actions/upload-artifact'),

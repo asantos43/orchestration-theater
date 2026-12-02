@@ -35,7 +35,7 @@ export const RELEASE_USAGE = `  ephemeral-key --out <dir>
   assemble --dir <dir> --version <x.y.z> --channel <stable|beta> [--out <file>] [--config <file>]
            [--schemas-from-build] [--min-version <x.y.z>] [--valid-days <n|none>]
       Writes manifest.json (default <dir>/manifest.json) from the files in <dir>: otheater-<platform>[.exe],
-      THIRD_PARTY_NOTICES-<platform>.md and OTheater-<version>-win32-x64.msi. Every platform of the config
+      THIRD_PARTY_NOTICES-<platform>.md and OTheater-<version>-win32-x64-setup.exe. Every platform of the config
       needs its executable. --schemas-from-build reads the schema versions from the built daemon.
       --valid-days sets how long the manifest is valid ("expires"; default manifestValidityDays of the
       config, 365; "none" writes no expiry).

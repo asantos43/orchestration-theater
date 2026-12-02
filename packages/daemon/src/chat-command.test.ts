@@ -376,3 +376,45 @@ describe('renderSystemMessage, a notification of the Notifier (Phase 9b, P3)', (
     ]);
   });
 });
+
+describe('renderSystemMessage, the Director waiting for the pool (N417, issue #562)', () => {
+  const WAITING: ScenarioSystemMessagePayload = {
+    scenarioId: 's1',
+    kind: 'director_admission',
+    outcome: 'waiting',
+    reason: 'ram',
+    executor: 'claude-code',
+    freeMb: 1500,
+    neededMb: 320,
+    minFreeMb: 1024,
+    waitedMs: null,
+    lowRam: false,
+  };
+
+  it('says why it waits and which keys to adjust, and how it ended, in English', async () => {
+    const t = await createTranslator('en');
+    const [waiting] = renderSystemMessage(t, WAITING);
+    expect(waiting).toContain('1500 MB free, the session needs 320 MB and 1024 MB stay reserved');
+    expect(waiting).toContain('pool.admission.director');
+    const [admitted] = renderSystemMessage(t, {
+      ...WAITING,
+      outcome: 'admitted',
+      waitedMs: 12_400,
+    });
+    expect(admitted).toContain('opened after a 12 s wait');
+    const [low] = renderSystemMessage(t, {
+      ...WAITING,
+      outcome: 'admitted',
+      waitedMs: 0,
+      lowRam: true,
+    });
+    expect(low).toContain('little free memory');
+  });
+
+  it('says it in Brazilian Portuguese, with ? for a RAM it could not read', async () => {
+    const t = await createTranslator('pt-BR');
+    const [waiting] = renderSystemMessage(t, { ...WAITING, reason: 'ram_unknown', freeMb: null });
+    expect(waiting).toContain('espera a admissão do pool de sessões');
+    expect(waiting).toContain('? MB livres');
+  });
+});

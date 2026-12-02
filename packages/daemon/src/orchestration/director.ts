@@ -5,6 +5,7 @@ import {
   type ChatToolCall,
   type DirectorSwitchForm,
   type InterruptionCause,
+  type ScenarioDirectorAdmissionNotice,
   type ScenarioDirectorFailoverNotice,
   type ScenarioDirectorSwitchedPayload,
   type ScenarioDirectorSwitchNotice,
@@ -33,7 +34,7 @@ import {
   type Store,
 } from '@otheater/core';
 import type { DaemonConfig } from '../config.js';
-import type { SessionLease } from '../execution/pool.js';
+import type { PoolAdmissionNotice, SessionLease } from '../execution/pool.js';
 import type { Execution } from '../execution/service.js';
 import type { Logger } from '../logger.js';
 import { FRAMEWORK_MCP_NAME, type McpAccess, type McpGrant } from '../mcp/access.js';
@@ -123,7 +124,13 @@ export interface DirectorSessionsOptions {
    * `scenario.system_message` event is written. The daemon hands it to the Producer channel.
    */
   readonly onNotice?:
-    ((notice: ScenarioDirectorFailoverNotice | ScenarioDirectorSwitchNotice) => void) | undefined;
+    | ((
+        notice:
+          | ScenarioDirectorFailoverNotice
+          | ScenarioDirectorSwitchNotice
+          | ScenarioDirectorAdmissionNotice,
+      ) => void)
+    | undefined;
   /**
    * Called for every reply kept for the chat, after it is in memory (P7 of docs/17): the daemon
    * records the `chat.director_reply` event here, the record the chat WebSocket reads and resumes
@@ -297,6 +304,13 @@ export class DirectorSessions {
   readonly #switching = new Map<string, Promise<unknown>>();
   /** The errors of an opening that `#reopen` already told the chat (see `openInBackground`). */
   readonly #told = new WeakSet<object>();
+  /**
+   * N417 (issue #562): the scenarios whose Director waits in the queue of the session pool, with
+   * the profile and the reason, so the state of the chat says it waits instead of "in a turn".
+   */
+  readonly #admissionWaits = new Map<string, { profile: string; reason: string }>();
+  /** N417: the scenarios already told that their Director opened with little free RAM. */
+  readonly #lowRamTold = new Set<string>();
 
   constructor(options: DirectorSessionsOptions) {
     this.#options = options;
@@ -376,6 +390,20 @@ export class DirectorSessions {
   }
 
   /** Whether the Director has a turn running, or a prompt that will still be delivered. */
+  /**
+   * N417 (issue #562): the wait of the Director's session in the queue of the session pool, as a
+   * wait of the chat (role `director`), or `undefined` when it does not wait there.
+   */
+  admissionWait(scenarioId: string):
+    | {
+        readonly role: string;
+        readonly on: readonly { readonly profile: string; readonly reason: string }[];
+      }
+    | undefined {
+    const wait = this.#admissionWaits.get(scenarioId);
+    return wait === undefined ? undefined : { role: DIRECTOR_ROLE, on: [wait] };
+  }
+
   async busy(scenarioId: string): Promise<boolean> {
     const session = this.#opened.get(scenarioId);
     if (session === undefined) return false;
@@ -786,16 +814,27 @@ export class DirectorSessions {
       },
     });
     try {
-      const lease = await execution.pool.acquire({
-        client: profile.client,
-        profile,
-        policy,
-        cwd,
-        mcpServers: [grant.server],
-        director: true,
-        telemetry: { scenarioId, attemptId: directorAttemptId(scenarioId) },
-        correlation: { scenarioId, attemptId: directorAttemptId(scenarioId), role: DIRECTOR_ROLE },
-      });
+      const lease = await execution.pool
+        .acquire({
+          client: profile.client,
+          profile,
+          policy,
+          cwd,
+          mcpServers: [grant.server],
+          director: true,
+          telemetry: { scenarioId, attemptId: directorAttemptId(scenarioId) },
+          correlation: {
+            scenarioId,
+            attemptId: directorAttemptId(scenarioId),
+            role: DIRECTOR_ROLE,
+          },
+          onAdmission: (notice) => {
+            this.#admissionNoticed(scenarioId, picked.executor.id, profile.id, notice);
+          },
+        })
+        .finally(() => {
+          this.#admissionWaits.delete(scenarioId);
+        });
       let applied: ExecutorConfig = settings;
       try {
         grant.bind(lease.session.sessionId);
@@ -1706,6 +1745,87 @@ export class DirectorSessions {
       void dispatcher.idle(session.scenarioId).then(() => {
         dispatcher.resume(session.scenarioId);
       });
+    }
+  }
+
+  /**
+   * N417 (owner's decision of 2026-12-02, issue #562): what the session pool told about the
+   * admission of the Director. A wait goes to the state of the chat, the log (warn) and the chat
+   * (`director_admission`); the admission after it, or at once with little free RAM, too. The low
+   * RAM is told once per scenario until an admission finds RAM to spare again. Never throws.
+   */
+  #admissionNoticed(
+    scenarioId: string,
+    executor: string,
+    profile: string,
+    notice: PoolAdmissionNotice,
+  ): void {
+    const { logger } = this.#options;
+    const freeMb =
+      notice.availableMb === undefined ? null : Math.max(0, Math.floor(notice.availableMb));
+    const fields = {
+      scenarioId,
+      executor,
+      freeMb,
+      neededMb: notice.neededMb,
+      minFreeMb: notice.minFreeMb,
+    };
+    if (notice.phase === 'waiting') {
+      this.#admissionWaits.set(scenarioId, { profile, reason: notice.reason });
+      logger.warn(
+        { ...fields, reason: notice.reason },
+        'the session of the Director waits for the admission of the session pool',
+      );
+      void this.#announceAdmission({
+        ...fields,
+        kind: 'director_admission',
+        outcome: 'waiting',
+        reason: notice.reason,
+        waitedMs: null,
+        lowRam: false,
+      });
+      return;
+    }
+    // The pool tells `admitted` only after a wait it told, or for the low RAM.
+    const waited = this.#admissionWaits.delete(scenarioId);
+    if (notice.lowRam) {
+      if (this.#lowRamTold.has(scenarioId) && !waited) return;
+      this.#lowRamTold.add(scenarioId);
+      logger.warn(
+        { ...fields, waitedMs: notice.waitedMs },
+        'the session of the Director was admitted with less free RAM than pool.admission.min_free_mb',
+      );
+    } else {
+      this.#lowRamTold.delete(scenarioId);
+      logger.info(
+        { ...fields, waitedMs: notice.waitedMs },
+        'the session of the Director was admitted after a wait',
+      );
+    }
+    void this.#announceAdmission({
+      ...fields,
+      kind: 'director_admission',
+      outcome: 'admitted',
+      reason: null,
+      waitedMs: Math.max(0, Math.round(notice.waitedMs)),
+      lowRam: notice.lowRam,
+    });
+  }
+
+  /** The `director_admission` notice, in the log of events and in the chat. Never throws. */
+  async #announceAdmission(notice: ScenarioDirectorAdmissionNotice): Promise<void> {
+    const { store, logger, onNotice } = this.#options;
+    try {
+      await store.events.append({
+        ...buildDaemonEvent('scenario.system_message', notice),
+        scenarioId: notice.scenarioId,
+      });
+      onNotice?.(notice);
+    } catch (error) {
+      logger.warn(
+        { err: error, scenarioId: notice.scenarioId },
+        'the admission notice of the Director was lost',
+      );
     }
   }
 

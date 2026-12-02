@@ -20,6 +20,7 @@ import {
   type ChatToolCall,
   type FolderInitChoice,
   type IdeaQueueHeldPayload,
+  type ScenarioDirectorAdmissionNotice,
   type ScenarioDirectorFailoverNotice,
   type ScenarioDirectorSwitchNotice,
   type ScenarioHandoffNotice,
@@ -131,6 +132,7 @@ export function renderSystemMessage(t: TFunction, notice: ScenarioSystemMessageP
   if (notice.kind === 'reset_wait') return renderResetWaitMessage(t, notice);
   if (notice.kind === 'director_failover') return renderDirectorFailoverMessage(t, notice);
   if (notice.kind === 'director_switch') return renderDirectorSwitchMessage(t, notice);
+  if (notice.kind === 'director_admission') return renderDirectorAdmissionMessage(t, notice);
   if (notice.kind === 'workflow_budget') return renderWorkflowBudgetMessage(t, notice);
   if (notice.kind === 'notification') return renderNotificationMessage(t, notice);
   return renderRecoveryMessage(t, notice);
@@ -264,6 +266,34 @@ function renderDirectorSwitchMessage(t: TFunction, notice: ScenarioDirectorSwitc
       source: t(`chat.system.directorSwitch.source.${notice.override ? 'override' : 'default'}`),
       waited: notice.waited ? t('chat.system.directorSwitch.waited') : '',
     }),
+  ];
+}
+
+/**
+ * The `director_admission` kind (N417, issue #562, [proposta]): one line that says the session of
+ * the Director waits in the queue of the session pool (and what to change), or got in after it, or
+ * opened with less free RAM than `pool.admission.min_free_mb`.
+ */
+function renderDirectorAdmissionMessage(
+  t: TFunction,
+  notice: ScenarioDirectorAdmissionNotice,
+): string[] {
+  const figures = {
+    free: notice.freeMb === null ? '?' : String(notice.freeMb),
+    needed: notice.neededMb,
+    floor: notice.minFreeMb,
+    executor: notice.executor ?? '-',
+    reason: notice.reason ?? '-',
+    seconds: Math.round((notice.waitedMs ?? 0) / 1000),
+  };
+  if (notice.outcome === 'waiting') return [t('chat.system.directorAdmission.waiting', figures)];
+  return [
+    t(
+      notice.lowRam
+        ? 'chat.system.directorAdmission.lowRam'
+        : 'chat.system.directorAdmission.admitted',
+      figures,
+    ),
   ];
 }
 

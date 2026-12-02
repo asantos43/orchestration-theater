@@ -18,6 +18,7 @@ import type {
   FetchCiLogOptions,
   FetchPullRequestOptions,
   FindPullRequestOptions,
+  MemoryProbe,
   PullRequestDetails,
   MergeBranchOptions,
   MergeBranchResult,
@@ -186,6 +187,15 @@ export interface PlayHarnessOptions {
    * go on with the Director already open. The tests of the background opening say `background`.
    */
   readonly openDirector?: 'background' | 'wait';
+  /**
+   * The admission by RAM (N417, issue #562): the pool reads this probe, with `pool.admission.mode:
+   * ram` and the `min_free_mb` and `director` given. Without it the fixture counts slots.
+   */
+  readonly ramAdmission?: {
+    readonly memory: MemoryProbe;
+    readonly minFreeMb: number;
+    readonly director: 'admit' | 'wait';
+  };
 }
 
 /**
@@ -235,6 +245,15 @@ orchestration:
 ${options.extra ?? ''}
 `);
   config.scenarios.open.director = options.openDirector ?? 'wait';
+  const ram = options.ramAdmission;
+  if (ram !== undefined) {
+    config.pool.admission = {
+      ...config.pool.admission,
+      mode: 'ram',
+      min_free_mb: ram.minFreeMb,
+      director: ram.director,
+    };
+  }
   const { codeHost } = fakes;
   const realHead = new RealHeadCodeHost(codeHost);
   const daemon = await startDaemon({
@@ -246,6 +265,7 @@ ${options.extra ?? ''}
       launcher,
       ...(options.codeHostMode === undefined ? { codeHost: realHead } : {}),
       ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
+      ...(ram === undefined ? {} : { memory: ram.memory }),
     },
     clients: (parts) => [
       ...productionClients(config, NO_CLIENTS)(parts),

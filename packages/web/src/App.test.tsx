@@ -244,10 +244,13 @@ describe('what the page shows', () => {
     click(query(container, '.side [data-open="settings"]'));
     const raw =
       /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample|shortcuts|palette|rename)\.[A-Za-z0-9-]+/;
+    // The tab Workflows names two keys of the configuration on purpose; any other `workflows.*` is a key left raw.
+    const rawWorkflows = /(?<![\w.])workflows\.(?!running_on_change\b)[A-Za-z0-9_-]+/;
     const found: string[] = [];
     const scan = () => {
       const text = container.textContent;
       if (raw.test(text)) found.push(raw.exec(text)?.[0] ?? '');
+      if (rawWorkflows.test(text)) found.push(rawWorkflows.exec(text)?.[0] ?? '');
       for (const element of container.querySelectorAll('[title]')) {
         const title = element.getAttribute('title') ?? '';
         if (raw.test(title)) found.push(title);

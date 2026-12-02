@@ -431,21 +431,27 @@ describe('the Files tab in the api data mode', () => {
       'Select some text first, then press Ctrl+Shift+L.',
     );
 
-    // A selection, and no chat to take it yet.
+    // A selection: the live chat of the app takes it into the tray.
     area.setSelectionRange(2, 6);
     press();
-    expect(query(container, '#f-view .note.warn').textContent).toBe(
-      'The chat does not take file selections yet.',
+    expect(query(container, '#f-view [role="status"]').textContent).toBe(
+      'Selection sent to the chat.',
     );
+    await settle(() => container.querySelectorAll('#tray .tchip').length === 1, 'the chip');
+    expect(query(container, '#tray .tchip .tid').textContent).toBe('I1');
+    expect(query(container, '#tray .tchip .tn').textContent).toContain('README.md');
 
-    // A selection, and the chat takes it.
+    // The last sink wins: a test sink sees what the pane sends.
     const received: FileIndication[] = [];
     const stop = registerIndicationSink((indication) => received.push(indication));
     press();
     stop();
     expect(received).toEqual([{ scenarioId: 'S1', path: 'README.md', text: 'Loja' }]);
-    expect(query(container, '#f-view [role="status"]').textContent).toBe(
-      'Selection sent to the chat.',
+
+    // With no sink at all, the pane says the chat does not take it.
+    press();
+    expect(query(container, '#f-view .note.warn').textContent).toBe(
+      'The chat does not take file selections yet.',
     );
   });
 
