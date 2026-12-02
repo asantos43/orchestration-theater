@@ -159,6 +159,20 @@ describe('the headers and the other answers', () => {
     expect(policy).not.toMatch(/https?:\/\//);
   });
 
+  it('lets the file viewers run (P12c): blob pictures and the worker of pdf.js from the same origin, nothing wider', () => {
+    const directives = new Map(
+      contentSecurityPolicy(4321)
+        .split('; ')
+        .map((directive) => [directive.split(' ')[0] ?? '', directive] as const),
+    );
+    expect(directives.get('img-src')).toBe("img-src 'self' data: blob:");
+    expect(directives.get('worker-src')).toBe("worker-src 'self'");
+    // The isolated frame is a `srcdoc`: it inherits this policy, so nothing here may allow a frame from outside.
+    expect(directives.get('frame-ancestors')).toBe("frame-ancestors 'none'");
+    expect(directives.has('frame-src')).toBe(false);
+    expect(directives.get('script-src')).toBe("script-src 'self'");
+  });
+
   it('knows the type of the usual files and falls back to bytes', () => {
     expect(contentTypeOf('a.html')).toBe('text/html; charset=utf-8');
     expect(contentTypeOf('a.CSS')).toBe('text/css; charset=utf-8');

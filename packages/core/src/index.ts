@@ -49,6 +49,7 @@ export * from './ports/code-host.js';
 export * from './ports/issue-tracker.js';
 export * from './ports/local-model-server.js';
 export * from './ports/browser-session.js';
+export * from './ports/terminal-session.js';
 export * from './ports/model-catalog.js';
 export * from './ports/quota-probe.js';
 export * from './ports/notifier.js';

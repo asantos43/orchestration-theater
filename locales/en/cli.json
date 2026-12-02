@@ -3,7 +3,7 @@
     "hint": "Run \"ot --help\" for usage.",
     "unknownCommand": "Unknown command \"{{command}}\".",
     "missingCommand": "No command given.",
-    "missingApiAction": "\"ot api\" needs an action: rotate-token.",
+    "missingApiAction": "\"ot api\" needs an action: rotate-token or fingerprint.",
     "unknownApiAction": "Unknown action \"{{action}}\" for \"ot api\".",
     "missingBackupPath": "\"ot restore\" needs the backup folder to restore.",
     "tooManyArguments": "Too many arguments for \"ot {{command}}\".",
@@ -123,7 +123,9 @@
       "time": "use YYYY-MM-DD HH:MM (in --tz) or an instant with an offset, such as 2026-12-01T09:00:00-03:00",
       "zone": "not a time zone the system knows (use an IANA name, such as America/Sao_Paulo)",
       "one": "give exactly one trigger: --cron, --at, --every or --after-reset"
-    }
+    },
+    "missingPairDevice": "\"ot pair revoke\" needs the id of a device (see \"ot pair list\").",
+    "unknownPairAction": "Unknown action \"{{action}}\" for \"ot pair\" (list or revoke)."
   },
   "daemon": {
     "running": "OTheater daemon running (pid {{pid}}), data in {{dataDir}}. Press Ctrl+C to stop.",
@@ -154,7 +156,8 @@
     "noToken": "The api-token file is missing or cannot be read, so the daemon cannot be asked to swap it.",
     "unreachable": "Could not reach the daemon API at {{url}}.",
     "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
-    "failed": "The daemon could not swap the token (HTTP {{status}})."
+    "failed": "The daemon could not swap the token (HTTP {{status}}).",
+    "noCertificate": "There is no certificate in the data folder. The daemon makes one when it starts with api.remote: vpn."
   },
   "web": {
     "off": "\"ot web\" is turned off (web.open: off). Set it to auto or print to use it.",
@@ -1608,10 +1611,13 @@
       "api": {
         "summary": "The token of the local API",
         "description": "The token of the local API (with the daemon stopped or running).",
-        "usage": "ot api rotate-token",
+        "usage": "ot api rotate-token | fingerprint",
         "actions": {
           "rotate-token": {
             "summary": "Swap the API token"
+          },
+          "fingerprint": {
+            "summary": "Show the fingerprint of the certificate of the VPN listener"
           }
         }
       },
@@ -1728,6 +1734,19 @@
             "summary": "print JSON; with add and no --yes, only the draft"
           }
         }
+      },
+      "pair": {
+        "summary": "Pair a phone or another computer with this daemon",
+        "description": "Ask the running daemon for a pairing code of six digits (it works once and expires in a few minutes), and show it with the address and the fingerprint of the certificate. The device trades the code for its own token. \"list\" shows the paired devices and \"revoke\" cuts one off. It needs api.remote set to vpn or proxy.",
+        "usage": "ot pair [list | revoke <id>]",
+        "actions": {
+          "list": {
+            "summary": "List the paired devices"
+          },
+          "revoke": {
+            "summary": "Revoke the token of a device"
+          }
+        }
       }
     }
   },
@@ -1787,5 +1806,22 @@
       "started": "{{id}}: {{count}} run started.",
       "none": "{{id}}: no run started (the moment was skipped, deferred or failed to start; see the events)."
     }
+  },
+  "pair": {
+    "noApi": "No daemon is running on this data directory, or its API is off or its api.json is stale. Start it with \"ot daemon\" and try again.",
+    "noToken": "The api-token file is missing or cannot be read, so the daemon cannot be asked for a code.",
+    "unreachable": "Could not reach the daemon API at {{url}}.",
+    "remoteOff": "Pairing is off: the daemon is not serving a remote address. Set api.remote to vpn or proxy and restart the daemon.",
+    "noSuchDevice": "There is no such device, or pairing is off (api.remote).",
+    "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
+    "failed": "The daemon could not answer (HTTP {{status}}).",
+    "code": "Pairing code: {{code}}\nIt works once and expires in {{seconds}} s. Type it on the device; it is not saved anywhere.",
+    "address": "Address: {{url}}",
+    "fingerprint": "Certificate fingerprint (SHA-256), to check on the device:\n{{fingerprint}}",
+    "proxyCertificate": "The certificate is the one of the reverse proxy; there is no fingerprint to check.",
+    "revoked": "Device revoked. Its token no longer works and its open streams were closed.",
+    "noDevices": "No paired devices.",
+    "device": "{{id}}  {{name}}  paired {{createdAt}}  last seen {{lastSeen}}",
+    "never": "never"
   }
 }

@@ -11,7 +11,7 @@ import type { JsonObject, JsonValue } from '@otheater/core';
  * - every value under an `env` key (the literal variables of a client: "not for secrets");
  * - a string whose key names a secret (`token`, `secret`, `password`, `passphrase`, `credential`,
  *   `api_key`, `private_key`, `bearer`), except a key that only names where one is (`..._env`,
- *   `..._file`, `..._path`, `..._store`, as `clients.codex.credentials_store`, a mode) and `api.token`, which is the mode of the token, not the token;
+ *   `..._file`, `..._path`, `..._store`, as `clients.codex.credentials_store`, a mode) and `api.token` and `api.remote_owner_token`, which are modes, not tokens;
  * - a URL with a user and password in it;
  * - a string that has the shape of a well known key (`sk-...`, `ghp_...`, `xoxb-...`, `AKIA...`).
  */
@@ -24,7 +24,7 @@ const KEY_SHAPE =
   /(\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b)/;
 
 /** Paths whose value looks like a secret by name and is not (a mode, not the token itself). */
-const NOT_SECRET_PATHS: ReadonlySet<string> = new Set(['api.token']);
+const NOT_SECRET_PATHS: ReadonlySet<string> = new Set(['api.token', 'api.remote_owner_token']);
 
 function holdBack(key: string, path: string, value: string, inEnv: boolean): boolean {
   if (value === '') return false;

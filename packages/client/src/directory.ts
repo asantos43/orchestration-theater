@@ -33,7 +33,10 @@ export const DaemonConnectionSchema = z.strictObject({
     .min(1)
     .max(1024)
     .regex(/^[\x21-\x7e]+$/),
-  /** Reserved for Phase 12: the pinned fingerprint of a TLS certificate. Nothing reads it yet. */
+  /**
+   * The SHA-256 of the TLS certificate of a daemon on a VPN (Phase 12, P18a). What reads it is
+   * `DaemonDirectoryOptions.fetchFor` (`createNodeDaemonDirectory` pins a `fetch` to it); the list only keeps it.
+   */
   fingerprint: z.string().min(1).max(256).optional(),
 });
 export type DaemonConnection = z.infer<typeof DaemonConnectionSchema>;
@@ -94,7 +97,19 @@ export interface DaemonDirectoryOptions {
   readonly local?: LocalDaemonSource | undefined;
   /** Passed to every client the directory makes. */
   readonly fetch?: FetchLike | undefined;
+  /**
+   * A `fetch` for one entry, or `undefined` for the one in `fetch` (Phase 12, P18a): where the pinning
+   * of the certificate (`entry.fingerprint`) plugs in, so this module stays free of Node. The Node
+   * directory (`createNodeDaemonDirectory`) pins the entries that have a fingerprint.
+   */
+  readonly fetchFor?: ((entry: DaemonFetchTarget) => FetchLike | undefined) | undefined;
   readonly timeoutMs?: number | undefined;
+}
+
+/** What `fetchFor` is asked about: the address and the pin of an entry. */
+export interface DaemonFetchTarget {
+  readonly url: string;
+  readonly fingerprint?: string | undefined;
 }
 
 /** What to add to the list. */
@@ -158,6 +173,7 @@ export class DaemonDirectory {
   readonly #store: DaemonListStore;
   readonly #local: LocalDaemonSource | undefined;
   readonly #fetch: FetchLike | undefined;
+  readonly #fetchFor: DaemonDirectoryOptions['fetchFor'];
   readonly #timeoutMs: number | undefined;
   /** Writes run one after another, so two `add` at once keep both. */
   #tail: Promise<unknown> = Promise.resolve();
@@ -166,6 +182,7 @@ export class DaemonDirectory {
     this.#store = options.store;
     this.#local = options.local;
     this.#fetch = options.fetch;
+    this.#fetchFor = options.fetchFor;
     this.#timeoutMs = options.timeoutMs;
   }
 
@@ -241,7 +258,7 @@ export class DaemonDirectory {
     const status = await new ApiClient({
       url: probe.url,
       token: probe.token,
-      fetch: this.#fetch,
+      fetch: this.#fetchOf(probe),
       timeoutMs: this.#timeoutMs,
     }).connect(options);
     return this.add({ ...input, daemonId: status.daemonId });
@@ -279,9 +296,14 @@ export class DaemonDirectory {
       url: entry.url,
       token: entry.token,
       daemonId: entry.daemonId,
-      fetch: this.#fetch,
+      fetch: this.#fetchOf(entry),
       timeoutMs: this.#timeoutMs,
     });
+  }
+
+  /** The `fetch` of an entry: the one `fetchFor` makes for it (a pinned one), else the common one. */
+  #fetchOf(entry: DaemonFetchTarget): FetchLike | undefined {
+    return this.#fetchFor?.(entry) ?? this.#fetch;
   }
 
   /**

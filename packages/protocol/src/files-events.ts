@@ -115,3 +115,23 @@ export const FilesShownPayloadSchema = z.strictObject({
   mode: z.enum(SHOW_FILE_MODES),
   outcome: z.enum(FILE_SHOWN_OUTCOMES),
 });
+
+/**
+ * The viewer keys of `app.files` (plan of Phase 12, P12a and P12c; the defaults the owner accepted
+ * in N407). The first mode of each list is the default. `@otheater/file-viewers` reads the same
+ * keys (`FILE_VIEWER_KEYS`); a test of the web keeps the two lists equal. [proposta] All of them.
+ *
+ * - `app.files.external`: a file outside the worktree shows in an isolated `frame`, is `block`ed
+ *   (only Save As) or opens `inline`, with no isolation.
+ * - `app.files.limits`: the size limits of the viewers (`standard`, `strict`, `generous`).
+ * - `app.files.pdf_passwords`: the password of a PDF is kept for the `session` or `never`.
+ * - `app.files.markdown`: a Markdown file opens `formatted` or as `source`.
+ * - `app.files.wrap`: long lines wrap (`on`) or not (`off`) in the text viewer.
+ * - `app.files.zoom`: the first fit of a picture or a PDF (`auto`, `fit-width`, `actual`).
+ */
+export const FILES_EXTERNAL_MODES = ['frame', 'block', 'inline'] as const;
+export const FILES_LIMIT_MODES = ['standard', 'strict', 'generous'] as const;
+export const FILES_PDF_PASSWORD_MODES = ['session', 'never'] as const;
+export const FILES_MARKDOWN_MODES = ['formatted', 'source'] as const;
+export const FILES_WRAP_MODES = ['off', 'on'] as const;
+export const FILES_ZOOM_MODES = ['auto', 'fit-width', 'actual'] as const;

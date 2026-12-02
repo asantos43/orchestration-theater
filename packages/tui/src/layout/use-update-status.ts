@@ -1,37 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores } from '@otheater/client';
+import {
+  hintOf,
+  type ApiClient,
+  type DaemonStores,
+  type UpdateHint,
+  type UpdateStatusLike,
+} from '@otheater/client';
 import { API_ROUTES } from '@otheater/protocol';
 import { useEffect, useEffectEvent, useState } from 'react';
 
-/**
- * What the top row says about a new version (Phase 10, P7). [proposta] `found` is a version the daemon
- * saw; `ready` is one it already downloaded and checked. `apply` is true in the mode `notify`, where
- * the person will be able to say "apply"; the action itself is P8, so today it is only a label.
- */
-export interface UpdateHint {
-  readonly version: string;
-  readonly ready: boolean;
-  readonly apply: boolean;
-}
+export { hintOf };
+export type { UpdateHint, UpdateStatusLike };
 
-/** What the header needs from `GET /v1/updates`. */
-export interface UpdateStatusLike {
-  readonly mode: string;
-  readonly effectiveMode: string;
-  readonly found: string | null;
-  readonly ready: string | null;
-}
-
-export function hintOf(status: UpdateStatusLike | undefined): UpdateHint | undefined {
-  if (status === undefined || status.effectiveMode === 'off') return undefined;
-  const version = status.ready ?? status.found;
-  if (version === null) return undefined;
-  return {
-    version,
-    ready: status.ready !== null,
-    apply: status.ready !== null && status.effectiveMode === 'notify',
-  };
-}
+// The pure side (`hintOf`, the types) is in `@otheater/client`, shared with the web.
 
 /**
  * Reads the state of the updates when the link comes up and again at each `daemon.update` event. A

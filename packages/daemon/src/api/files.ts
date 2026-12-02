@@ -161,7 +161,7 @@ export async function sweepApiTemporaries(
  * Whether `path` is a regular file (not a link) that only its owner can read or write. Where POSIX
  * modes do not exist (Windows) a regular file is enough.
  */
-async function isPrivateRegularFile(path: string): Promise<boolean> {
+export async function isPrivateRegularFile(path: string): Promise<boolean> {
   const info = await lstat(path).catch(() => undefined);
   if (!info?.isFile()) return false;
   if (process.platform === 'win32') return true;
