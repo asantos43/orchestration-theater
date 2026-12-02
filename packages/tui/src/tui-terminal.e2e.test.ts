@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // ot-ci: no-cross (the job `tui-terminal` runs it on the three systems)
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { waitUntil, type ChatDaemon } from './chat/fake-agent.test-support.js';
 import {
   LOGIN_URL,
   REQUIRE_PTY,
   startTerminalDaemon,
+  TUI_MAIN,
   terminalBackendsOf,
   terminalUnavailable,
   withTui,
@@ -60,6 +63,29 @@ async function cellAt(term: TuiTest, x: number, y: number) {
   const [cell] = await term.cells(x, y, 1, 1);
   if (cell === undefined) throw new Error(`no cell at ${String(x)},${String(y)}`);
   return cell;
+}
+
+const run = promisify(execFile);
+
+/**
+ * The pid of the TUI of `main` on `dataDir`, read from `ps` (Linux and macOS). The signal goes to it
+ * from here: the `signal` of the tui-test 0.1.1 goes through the child killer of portable-pty 0.9,
+ * which sends a hang-up and, when the process is not gone within about 200 ms, a SIGKILL (#546;
+ * [S] the code of portable-pty, not read in this repository). A loaded runner passes that time.
+ */
+async function tuiPid(dataDir: string): Promise<number> {
+  const { stdout } = await run('ps', ['-A', '-ww', '-o', 'pid=,args='], { timeout: 10_000 });
+  const pids = stdout.split('\n').flatMap((line) => {
+    const match = /^\s*(\d+)\s+(.*)$/u.exec(line);
+    if (match === null) return [];
+    const [, pid = '', args = ''] = match;
+    return args.includes(TUI_MAIN) && args.includes(dataDir) ? [Number(pid)] : [];
+  });
+  const [pid] = pids;
+  if (pids.length !== 1 || pid === undefined) {
+    throw new Error(`expected one TUI on ${dataDir}, found ${String(pids.length)}`);
+  }
+  return pid;
 }
 
 /** Waits until the screen says the TUI quit and gave the terminal back as it found it. */
@@ -233,10 +259,10 @@ describe.each(backends)('the TUI in a real terminal (%s)', (backend) => {
       await open('sigterm', async ({ term }) => {
         await term.getByText('Side bar').expect();
         await term.waitIdle();
-        await term.signal('TERM');
-        // The tui-test 0.1.1 ends the session with a hang-up here (129, not 143 as `kill` would give,
-        // [N] not confirmed in its code); which code each signal gets is tested in `run.test.tsx`.
-        await expectCleanExit(term, Object.values(SIGNAL_EXIT_CODES));
+        if (chat === undefined) throw new Error('the daemon is not up');
+        process.kill(await tuiPid(chat.dataDir), 'SIGTERM');
+        // Which code each of the other signals gets is tested in `run.test.tsx`.
+        await expectCleanExit(term, [SIGNAL_EXIT_CODES.SIGTERM]);
       });
     },
     TEST_TIMEOUT,

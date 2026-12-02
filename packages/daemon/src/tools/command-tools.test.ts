@@ -250,6 +250,8 @@ describe('run_tests and install_deps', () => {
       });
       expect(await overridden.call('run_tests', {})).toMatchObject({ stdout: 'scenario\n' });
     },
+    // Three rigs, each with a real launcher: 5 s ran out once on a loaded runner (#571).
+    30_000,
   );
 
   it('answer no_command when nothing names the command', async () => {
