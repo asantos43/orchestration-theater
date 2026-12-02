@@ -23,10 +23,10 @@ import {
   ApiInputError,
   ApiNetworkError,
   ApiProtocolError,
-  ApiRequestError,
   ChatNotOpenError,
   type ApiErrorContext,
 } from './errors.js';
+import { ticketFailure } from './ticket-failure.js';
 
 /**
  * Client of the chat WebSocket (plan docs/17 P10, daemon side in P7): one scenario, both
@@ -367,33 +367,4 @@ export class ChatSocket extends ReconnectingConnection {
 /** The `WebSocket` of the runtime (Node 24, a browser), or `undefined` where there is none. */
 function runtimeWebSocket(): WebSocketConstructor | undefined {
   return typeof WebSocket === 'undefined' ? undefined : WebSocket;
-}
-
-/** The failure of the ticket call as the loop reads it: retry what may pass, stop at what will not. */
-function ticketFailure(thrown: unknown, context: ApiErrorContext): ConnectionFailure {
-  if (thrown instanceof ApiNetworkError) {
-    return new ConnectionFailure({ error: thrown, retryable: thrown.reason !== 'aborted' });
-  }
-  if (thrown instanceof ApiRequestError) {
-    return new ConnectionFailure({
-      error: thrown,
-      retryable: thrown.status >= 500,
-      retryAfterMs:
-        thrown.retryAfterSeconds === undefined ? undefined : thrown.retryAfterSeconds * 1000,
-    });
-  }
-  if (thrown instanceof ApiProtocolError) {
-    return new ConnectionFailure({ error: thrown, retryable: thrown.status >= 500 });
-  }
-  if (thrown instanceof ApiClientError) {
-    return new ConnectionFailure({ error: thrown, retryable: false });
-  }
-  return new ConnectionFailure({
-    error: new ApiClientError(
-      `${context.routeId ?? 'chat'}: the ticket call failed: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
-      context,
-      { cause: thrown },
-    ),
-    retryable: false,
-  });
 }

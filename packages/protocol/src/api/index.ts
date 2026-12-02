@@ -7,6 +7,7 @@ export * from './status.js';
 export * from './discovery.js';
 export * from './sse.js';
 export * from './chat.js';
+export * from './terminal.js';
 export * from './layout.js';
 export * from './admin.js';
 export * from './web.js';

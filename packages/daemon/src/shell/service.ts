@@ -37,7 +37,8 @@ import { cutSnippet, seemsToAskForInput } from './snippet.js';
 export interface ShellSettings {
   readonly shell: ShellCommandConfig;
   readonly terminalMode: AppTerminalMode;
-  readonly terminal: TerminalConfig;
+  /** The `!` command reads the snippet and the log; the sessions of the terminal are not its business. */
+  readonly terminal: Omit<TerminalConfig, 'session'>;
 }
 
 export interface ShellCommandServiceOptions {
