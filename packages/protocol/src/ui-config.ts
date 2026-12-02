@@ -479,6 +479,33 @@ export const UiSecurityConfigSchema = z.strictObject({
 });
 export type UiSecurityConfig = z.output<typeof UiSecurityConfigSchema>;
 
+// ---- The "Sobre o OTheater" window and the splash (N404) ----------------------------------------
+
+/** `ui.about.splash`: when the splash with the curtain is drawn at the start: never, only the first run of the profile, or every start. */
+export const UI_ABOUT_SPLASH_MODES = ['off', 'first_run', 'always'] as const;
+export type UiAboutSplashMode = (typeof UI_ABOUT_SPLASH_MODES)[number];
+/** `ui.about.art`: the wide curtain (80 columns), the compact one (56), or the one the width of the terminal asks for. */
+export const UI_ABOUT_ART_MODES = ['auto', 'full', 'compact'] as const;
+export type UiAboutArtMode = (typeof UI_ABOUT_ART_MODES)[number];
+/**
+ * `ui.about.color`: how the art is painted. `auto` takes the gradient in a terminal with true colour, the 16
+ * colours of the theme in one without it, and no colour with `NO_COLOR`; the other modes force it.
+ */
+export const UI_ABOUT_COLOR_MODES = ['auto', 'truecolor', 'ansi16', 'mono'] as const;
+export type UiAboutColorMode = (typeof UI_ABOUT_COLOR_MODES)[number];
+
+/**
+ * `ui.about` (N404, 2026-12-01), [proposta]: `splash` is `first_run` (default); `art` and `color` are
+ * `auto` (default); `splashSeconds` is how long the splash stays (3 by default), and any key ends it.
+ */
+export const UiAboutConfigSchema = z.strictObject({
+  splash: z.enum(UI_ABOUT_SPLASH_MODES).default('first_run'),
+  art: z.enum(UI_ABOUT_ART_MODES).default('auto'),
+  color: z.enum(UI_ABOUT_COLOR_MODES).default('auto'),
+  splashSeconds: z.int().min(1).max(30).default(3),
+});
+export type UiAboutConfig = z.output<typeof UiAboutConfigSchema>;
+
 // ---- A new project from the terminal interface (N208; P22 of docs/18) ---------------------------
 
 /**

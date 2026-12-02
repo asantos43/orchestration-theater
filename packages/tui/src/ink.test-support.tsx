@@ -10,6 +10,7 @@ import type { KeyEnvironment } from './keys/use-keymap.js';
 import type { ConnectResult, DaemonConnector } from './daemon-connection.js';
 import type { TuiEdition } from './edition.js';
 import type { InkPatchOutcome } from './ink-patch.js';
+import type { AboutSeenStore } from './about/seen.js';
 import type { MouseLayerProps } from './mouse/index.js';
 import {
   LocaleController,
@@ -118,6 +119,8 @@ export interface RenderAppOptions {
   readonly mouseClipboard?: MouseLayerProps['clipboard'];
   /** The folder the TUI was opened in, where "new project" starts (P22). Default: the process's. */
   readonly cwd?: string | undefined;
+  /** Where the "already seen" of the splash lives (N404); none: the splash of the first run is not shown. */
+  readonly aboutSeen?: AboutSeenStore | undefined;
 }
 
 /**
@@ -166,6 +169,7 @@ export async function renderApp(options: RenderAppOptions): Promise<RenderedApp>
       setupApi={options.setupApi}
       keyEnvironment={options.keyEnvironment ?? LINUX_KEYS}
       cwd={options.cwd}
+      aboutSeen={options.aboutSeen}
       mouseTerminal={
         options.mouseWrites === undefined
           ? undefined

@@ -2003,6 +2003,24 @@ describe('setup (the setup assistant, P4 of Phase 7)', () => {
     expect(() => parseConfig('ui:\n  security:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
+  it('has ui.about with its defaults, takes each mode and refuses an unknown one (N404, [proposta])', () => {
+    expect(parseConfig('').ui.about).toEqual({
+      splash: 'first_run',
+      art: 'auto',
+      color: 'auto',
+      splashSeconds: 3,
+    });
+    const { about } = parseConfig(
+      'ui:\n  about:\n    splash: always\n    art: compact\n    color: mono\n    splashSeconds: 5\n',
+    ).ui;
+    expect(about).toEqual({ splash: 'always', art: 'compact', color: 'mono', splashSeconds: 5 });
+    expect(() => parseConfig('ui:\n  about:\n    splash: once\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('ui:\n  about:\n    art: big\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('ui:\n  about:\n    color: rgb\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('ui:\n  about:\n    splashSeconds: 0\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('ui:\n  about:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
   it('takes each mode and a cap of its own', () => {
     expect(parseConfig('setup:\n  role_lists: preset\n').setup.role_lists).toBe('preset');
     expect(parseConfig('setup:\n  preset_match: exact\n').setup.preset_match).toBe('exact');
