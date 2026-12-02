@@ -4,6 +4,7 @@ import { PluginsPane } from './panes/PluginsPane.js';
 import { SettingsPane } from './panes/SettingsPane.js';
 import { TrajectoriesPane } from './panes/TrajectoriesPane.js';
 import { UsagePane } from './panes/UsagePane.js';
+import { WorkflowsPane } from './panes/workflows/WorkflowsPane.js';
 import { TabRegistry } from './registry.js';
 
 /**
@@ -15,6 +16,7 @@ export function createDefaultTabRegistry(): TabRegistry {
     { id: 'overview', labelKey: 'tabs.overview', Pane: OverviewPane },
     { id: 'trajectories', labelKey: 'tabs.trajectories', Pane: TrajectoriesPane },
     { id: 'usage', labelKey: 'tabs.usage', Pane: UsagePane },
+    { id: 'workflows', labelKey: 'tabs.workflows', Pane: WorkflowsPane },
     { id: 'settings', labelKey: 'tabs.settings', Pane: SettingsPane },
     { id: 'plugins', labelKey: 'tabs.plugins', Pane: PluginsPane },
   ]);

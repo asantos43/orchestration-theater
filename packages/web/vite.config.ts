@@ -10,7 +10,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@otheater/client': `${import.meta.dirname}/../client/src/index.ts`,
+      '@otheater/core': `${import.meta.dirname}/../core/src/index.ts`,
       '@otheater/protocol': `${import.meta.dirname}/../protocol/src/index.ts`,
+      '@otheater/workflows': `${import.meta.dirname}/../workflows/src/index.ts`,
     },
   },
   build: {

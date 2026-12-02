@@ -5,7 +5,7 @@ import {
   type ApiWorkflowVersion,
   type ApiWorkflowVersionDetail,
 } from '@otheater/protocol';
-import type { ActivateWorkflowResult } from '@otheater/protocol';
+import type { ActivateWorkflowResult, SimulateWorkflowResult } from '@otheater/protocol';
 
 /**
  * What the tab Workflows asks of the daemon (P11 of Phase 11b): the library (list, read a version,
@@ -58,4 +58,86 @@ export function workflowsApiOf(client: ApiClient): WorkflowsApi {
       (await client.deactivateWorkflow(workflowId, version, key())).version,
     config: async () => (await client.call(API_ROUTES.getConfig)).config,
   };
+}
+
+// ---- What the editor of the web adds (P15b of Phase 12) ---------------------------------------
+// Kept out of `WorkflowsApi`, so the fake of the TUI does not have to know them. [proposta]
+
+/** What the simulation of the editor asks: the nodes whose step must fail ("falha no meio" of the mockup). */
+export interface SimulateOptions {
+  readonly fail?: readonly string[];
+}
+
+/**
+ * Walks the text on the daemon with the fake agent (`POST /v1/workflows/simulate`, `mode:
+ * fake_agent`): nothing is spent and nothing real is touched. `fail` names the nodes whose step
+ * fails when the walk gets there.
+ */
+export function simulateYaml(
+  client: ApiClient,
+  yaml: string,
+  options: SimulateOptions = {},
+): Promise<SimulateWorkflowResult> {
+  return client.simulateWorkflow({
+    yaml,
+    mode: 'fake_agent',
+    ...(options.fail === undefined || options.fail.length === 0 ? {} : { fail: [...options.fail] }),
+  });
+}
+
+/**
+ * How many runs of the workflow engine are open, by workflow id (the column "Execuções vivas" of the
+ * library). Follows the pages of `GET /v1/workflow-runs?status=open`; a workflow with no open run is
+ * not in the map.
+ */
+export async function liveRunsByWorkflow(client: ApiClient): Promise<ReadonlyMap<string, number>> {
+  const counts = new Map<string, number>();
+  let cursor: string | undefined;
+  for (let pages = 0; pages < 50; pages += 1) {
+    const page = await client.listWorkflowRuns(
+      cursor === undefined
+        ? { status: 'open', limit: 200 }
+        : { status: 'open', limit: 200, after: cursor },
+    );
+    for (const run of page.items)
+      counts.set(run.workflow.id, (counts.get(run.workflow.id) ?? 0) + 1);
+    if (page.nextCursor === null) break;
+    cursor = page.nextCursor;
+  }
+  return counts;
+}
+
+/** The ids of the roles the daemon knows (`GET /v1/roles`), in the order of its list, with no repeat. */
+export async function workflowRolesOf(client: ApiClient): Promise<readonly string[]> {
+  const found = new Set<string>();
+  for (const entry of (await client.call(API_ROUTES.listRoles, {})).roles) found.add(entry.role);
+  return [...found];
+}
+
+/**
+ * Writes `workflows.running_on_change` (what an activation does to a play in progress). It applies
+ * as the daemon says; the key is the daemon's, not the web's.
+ */
+export async function setRunningOnChange(
+  client: ApiClient,
+  value: 'pin' | 'migrate_at_safe_point',
+): Promise<void> {
+  await client.call(API_ROUTES.putConfig, {
+    body: { set: [{ path: ['workflows', 'running_on_change'], value }] },
+    headers: key(),
+  });
+}
+
+/**
+ * Writes `web.workflows.editor` (the mode the tab opens in). It applies on the restart of the daemon
+ * (the `web.*` keys do), so the tab keeps its own choice for the session.
+ */
+export async function setEditorMode(
+  client: ApiClient,
+  value: 'sync' | 'graph' | 'yaml',
+): Promise<void> {
+  await client.call(API_ROUTES.putConfig, {
+    body: { set: [{ path: ['web', 'workflows', 'editor'], value }] },
+    headers: key(),
+  });
 }

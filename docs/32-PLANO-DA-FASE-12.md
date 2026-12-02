@@ -516,7 +516,28 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - A posição dos nós é calculada por um layout automático e não é gravada no YAML **[proposta]**. A biblioteca de layout passa pela conferência de licença.
 - Testes: a ida e volta entre o grafo e o YAML com os workflows prontos (docs/27), e um e2e do Playwright que monta um workflow pelo grafo, simula e salva.
 
-### P16 e P17. O navegador
+**Feito no P15b** (2026-12-02, branch `fase12/p15b-workflows-grafo`):
+- **O que mudou [V: `tsc -b`, eslint e prettier nos arquivos tocados; o vitest não rodou aqui, só a CI leve].**
+  - **A aba Workflows** (`packages/web/src/panes/workflows/`) nos modos de dados `api` e `sample`, com o mesmo DOM do mockup: a biblioteca (versão ativa marcada, corridas abertas, origem, pacote), o editor de YAML (CodeMirror 6) com o validador (cada mensagem leva à linha), a simulação com o agente falso, salvar e salvar e ativar. A aba fala com um `WorkflowsBackend` (`backend.ts`): um sobre o daemon e outro sobre os dados de exemplo do `sample.ts`, em que salvar só avisa que é exemplo.
+  - **O grafo** (`@xyflow/react` 12.12.1, estilizado em `styles/workflows.css`), com a paleta de passos, as propriedades do nó (passo, papel, parâmetros pelo esquema do passo, arestas) e o resultado da simulação pintado nos nós.
+  - **O modelo vive no `packages/client`** (`models/tabs/workflows/graph.ts`, `model.ts`, `api.ts`), com testes: ler o YAML como grafo, editar o grafo, o layout, a conversão e o que a aba pede ao daemon. A web só desenha.
+- **A chave `web.workflows.editor`** (`sync`, padrão; `graph`; `yaml`), em `protocol/src/ui-config.ts` e `daemon/src/config.ts`, com validação e teste. A aba lê o valor por `GET /v1/config` (`workflowsEditorModeOf`) e grava por `PUT /v1/config`; muda a quente. **Não há evento novo:** salvar e ativar já geram `workflow.library.changed`, e a aba usa esse evento para avisar que a biblioteca mudou em outro lugar (as gravações da própria aba são ignoradas).
+- **Do grafo para o YAML [proposta].** A conversão edita o `Document` do pacote `yaml` no lugar, então comentários e ordem das chaves ficam. Quando algo não cabe (por exemplo, um comentário preso a uma aresta que mudou), o editor mostra o aviso na aba **antes de salvar** e oferece "desfazer a conversão". O aviso **não bloqueia** o salvar, e a mensagem do resultado do salvar repete que comentários foram perdidos. Nada disso vai pelo protocolo: o aviso é calculado no cliente e o pedido de salvar leva só o YAML.
+- **Posição dos nós [proposta].** Layout automático em camadas, calculado a cada desenho e **nunca gravado no YAML**. Sem biblioteca de layout nova: o cálculo é próprio (`graph.ts`), então nada novo na conferência de licença além do `@xyflow/react` e do CodeMirror (`THIRD_PARTY_NOTICES.md`).
+- **Passos novos no grafo [proposta].** `notify` ganhou um parâmetro padrão (`message`), porque o validador o exige. Os textos de exemplo do `sample.ts` foram corrigidos para passarem no validador (`revisao-rapida` ganhou a aresta para `done`; o esqueleto de um workflow sem texto usa `fetch_issue`).
+- **Conversões que mudam o texto sem mudar o sentido [proposta].** Uma sequência em fluxo (`[a, b]`) reescrita pelo `yaml` pode trocar o espaçamento interno; é cosmético e a ida e volta compara o grafo, não os bytes.
+- **Textos:** `locales/{en,pt-BR}/web.json` (chaves `workflows.*` e `web.workflows.*`).
+- **Testes [V: escritos, rodados só pela CI leve].**
+  - `graph.test.ts`: a ida e volta do grafo para o YAML com **todos** os workflows prontos (docs/27), a edição no lugar, o layout e o aviso de perda;
+  - `model.test.ts` e `api.test.ts` (o cliente);
+  - `ui-config.test.ts` e `config.test.ts` (a chave);
+  - `WorkflowsPane.test.tsx`: o modo `api` com o `FakeDaemon` (biblioteca, editar o grafo e o YAML, validador, simular, salvar, ativar, conflito, recusa do daemon, aviso de comentários, desfazer, mudança em outro lugar, modo do editor) e o modo `sample` com `mountApp()`. Só o `fake-agent`; nenhuma conta real.
+- **Não testado [N]:**
+  - o vitest local (regra do passo);
+  - o `@xyflow/react` e o CodeMirror num navegador de verdade: nos testes rodam no happy-dom, com stubs de `ResizeObserver`, `DOMMatrixReadOnly` e dos retângulos do `Range` (`dom-stubs.test-support.ts`), então arrastar, ligar nós com o mouse e o desenho exato (SVG, zoom) não foram vistos;
+  - a comparação visual com o mockup (fidelidade) com o navegador;
+  - **o e2e do Playwright (montar um workflow pelo grafo, simular e salvar) ficou de fora**, para o P21.
+- **Desvio [proposta].** A chave `web.workflows.editor` é lida pelo `GET /v1/config`, não pelo `settings.ts` da web; o `fidelity.config.ts` não mudou.
 
 - **P16:**
   - O screencast do CDP pela API (WebSocket).

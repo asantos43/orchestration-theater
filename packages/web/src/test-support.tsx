@@ -23,7 +23,9 @@ import { LayoutStoreContext, TabRegistryContext } from './context.js';
 import { createWebI18n, type Locale } from './i18n.js';
 import { WEB_STORES_OPTIONS, type ApiSession } from './session.js';
 import { createStorageLayoutFile, type KeyValueStorage } from './storage.js';
+import type { TabRegistry } from './registry.js';
 import { createDefaultTabRegistry } from './tabs.js';
+import { installDomStubs } from './dom-stubs.test-support.js';
 
 /** A storage that lives in memory: a test never touches the storage of the browser. */
 export function memoryStorage(): KeyValueStorage {
@@ -48,6 +50,14 @@ export interface FakeRequest {
   readonly path: string;
   readonly headers: Headers;
   readonly credentials: RequestCredentials | undefined;
+}
+
+/** A request as an added route of the {@link FakeDaemon} sees it. */
+export interface FakeRouteCall {
+  readonly method: string;
+  readonly url: URL;
+  /** The JSON body, when there is one. */
+  readonly body: unknown;
 }
 
 /** A scenario of the daemon with the fields a test does not care about filled in. */
@@ -142,6 +152,11 @@ export class FakeDaemon {
   /** Whether the "browser" holds the session cookie. `true` from the start unless a test says. */
   hasSession = true;
   readonly requests: FakeRequest[] = [];
+  /**
+   * Routes a test adds (the workflows of P15b have `FakeWorkflows`): asked after the session check and
+   * before the built-in routes; answers `undefined` for a request that is not its own.
+   */
+  readonly routes: ((request: FakeRouteCall) => Response | undefined)[] = [];
   readonly #streams: ReadableStreamDefaultController<Uint8Array>[] = [];
   readonly #encoder = new TextEncoder();
 
@@ -197,6 +212,18 @@ export class FakeDaemon {
     }
     if (!this.hasSession) {
       return Response.json(apiError('unauthorized', 'No session'), { status: 401 });
+    }
+    const call: FakeRouteCall = {
+      method,
+      url,
+      body:
+        typeof init.body === 'string' && init.body !== ''
+          ? (JSON.parse(init.body) as unknown)
+          : undefined,
+    };
+    for (const route of this.routes) {
+      const answer = route(call);
+      if (answer !== undefined) return answer;
     }
     if (path === '/v1/status') {
       return Response.json({
@@ -289,9 +316,12 @@ export async function mountApp(
     readonly locale?: Locale;
     readonly storage?: KeyValueStorage;
     readonly session?: ApiSession;
+    /** A registry other than the default one (the tests of a pane that needs a prop). */
+    readonly registry?: TabRegistry;
   } = {},
 ): Promise<MountedApp> {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  installDomStubs();
   const storage = options.storage ?? memoryStorage();
   const store = new LayoutStore({
     interface: 'web',
@@ -309,7 +339,7 @@ export async function mountApp(
         <I18nextProvider i18n={i18n}>
           <ApiContext.Provider value={options.session}>
             <LayoutStoreContext.Provider value={store}>
-              <TabRegistryContext.Provider value={createDefaultTabRegistry()}>
+              <TabRegistryContext.Provider value={options.registry ?? createDefaultTabRegistry()}>
                 <App />
               </TabRegistryContext.Provider>
             </LayoutStoreContext.Provider>

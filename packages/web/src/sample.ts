@@ -349,3 +349,141 @@ export const SAMPLE_PLUGINS: readonly SamplePlugin[] = [
 
 /** The profile directory the mockup shows on the Claude card of the settings. */
 export const SAMPLE_DIRECTORY = 'profiles/claude-code/empresa';
+
+// ---- The tab Workflows (P15b), `MOCK.workflows` of the mockup ----------------------------------
+
+/** A row of the library of the mockup. */
+export interface SampleWorkflowRow {
+  readonly id: string;
+  readonly active: string;
+  readonly versions: number;
+  readonly source: 'builtin' | 'user' | 'package';
+  readonly live: number;
+  readonly bundle?: string;
+}
+
+export const SAMPLE_WORKFLOWS: readonly SampleWorkflowRow[] = [
+  { id: 'peca-padrao', active: '1.2.0', versions: 3, source: 'builtin', live: 1 },
+  { id: 'pr-review', active: '1.0.0', versions: 1, source: 'builtin', live: 0 },
+  { id: 'ci-fix', active: '1.0.0', versions: 1, source: 'builtin', live: 0 },
+  { id: 'revisao-rapida', active: '0.4.1', versions: 2, source: 'user', live: 0 },
+  {
+    id: 'relatorio-mensal',
+    active: '1.0.0',
+    versions: 1,
+    source: 'package',
+    live: 0,
+    bundle: 'financeiro',
+  },
+];
+
+/** The workflow the editor opens on (`selecionado`). */
+export const SAMPLE_WORKFLOW_SELECTED = 'pr-review';
+
+/** The roles that exist (docs/24, step `agent`). */
+export const SAMPLE_WORKFLOW_ROLES: readonly string[] = [
+  'director',
+  'reviewer',
+  'scriptwriter',
+  'actor',
+  'critic',
+  'author',
+];
+
+/** The text of each workflow of the library (the two ready-made ones are shortened copies of docs/27). */
+export const SAMPLE_WORKFLOW_YAMLS: Readonly<Record<string, string>> = {
+  'pr-review':
+    [
+      '# pr-review (docs/27): the pull request of someone else gets a review, published as a',
+      '# comment only after the approval.',
+      'id: pr-review',
+      'version: 1.0.0',
+      "engine: '>=1 <2'",
+      "description: 'A pull request of someone else gets a review, published as a comment after approval.'",
+      'inputs:',
+      '  pr: { type: number }',
+      'triggers:',
+      '  - { type: code_host.pr_opened }',
+      'nodes:',
+      '  read: { step: fetch_pr }',
+      '  review:',
+      '    step: agent',
+      '    role: critic',
+      '    params:',
+      '      context: pr',
+      "      prompt: 'Review the pull request below as the Critic: say what is wrong, what is risky and what is good. Change no code. Answer with the review as the summary.'",
+      '      timeout: 30m',
+      '  ask:',
+      '    step: approval',
+      '    params:',
+      '      prompt: "Comment this review on the pull request?\\n\\n${nodes.review.summary}"',
+      '      timeout: 24h',
+      '      on_timeout: stop',
+      "  post: { step: comment, params: { target: pr, body: '${nodes.review.summary}' } }",
+      'edges:',
+      '  - read -> review when output.state == "open"',
+      '  - read -> done',
+      '  # [example] the review only reaches the comment after the approval',
+      '  - review -> ask',
+      '  - ask -> post when output.approved',
+      '  - ask -> cancelled',
+      '  - post -> done',
+    ].join('\n') + '\n',
+  'ci-fix':
+    [
+      '# ci-fix (docs/27): the pull request with a red CI gets the fix, pushed to its branch',
+      '# only after the approval.',
+      'id: ci-fix',
+      'version: 1.0.0',
+      "engine: '>=1 <2'",
+      "description: 'A pull request whose CI failed gets the log read and a fix pushed to its own branch, after the approval.'",
+      'inputs:',
+      '  pr: { type: number }',
+      'triggers:',
+      '  - { type: code_host.ci_failed }',
+      'nodes:',
+      '  log: { step: fetch_ci_log }',
+      '  fix:',
+      '    step: run_play',
+      '    params:',
+      '      from: ci_log',
+      "      instructions: 'The CI of the pull request below failed. Find the cause in the log and fix it. The fix is pushed to the branch of the pull request after the approval of the Producer.'",
+      '      delivery: hold',
+      '      base: pr',
+      '      timeout: 4h',
+      '  ask:',
+      '    step: approval',
+      '    params:',
+      '      prompt: "Push this fix to the branch of the pull request?\\n\\n${nodes.fix.summary}"',
+      '      timeout: 24h',
+      '      on_timeout: stop',
+      '  push: { step: push_play, params: { play: fix, target: pr_branch } }',
+      "  reply: { step: comment, params: { target: pr, body: '${nodes.push.summary}' } }",
+      'edges:',
+      '  - log -> fix when output.failed',
+      '  - log -> done',
+      '  - fix -> ask when output.held',
+      '  - fix -> done',
+      '  - ask -> push when output.approved',
+      '  - ask -> cancelled',
+      '  - push -> reply',
+      '  - reply -> done',
+    ].join('\n') + '\n',
+  'revisao-rapida':
+    [
+      'id: revisao-rapida',
+      'version: 0.4.1',
+      "engine: '>=1 <2'",
+      'nodes:',
+      "  autor: { step: agent, role: author, params: { prompt: 'Write the draft.' } }",
+      "  revisor: { step: agent, role: reviewer, params: { prompt: 'Review the draft.' } }",
+      'edges:',
+      '  - autor -> revisor',
+      '  - revisor -> done',
+    ].join('\n') + '\n',
+};
+
+/** The text of a library row the mockup has no YAML for: the smallest valid one. */
+export function sampleWorkflowStub(id: string, version: string): string {
+  return `id: ${id}\nversion: ${version}\nengine: '>=1 <2'\nnodes:\n  inicio: { step: fetch_issue }\nedges:\n  - inicio -> done\n`;
+}

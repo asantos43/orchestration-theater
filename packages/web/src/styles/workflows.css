@@ -1,0 +1,498 @@
+/* The tab Workflows (P15b of Phase 12, N393, N398). Only tokens of :root; the rules are the ones of the
+   mockup (docs/framework-ideas/mockup/app.html), ported by class name, plus the xyflow overrides and the
+   CodeMirror theme. The shared `mockup.css` is not edited (it is a copy of the mockup of P1). [proposta] */
+
+/* ---- Pieces of the extended screens of the mockup that the tab uses -------------------------- */
+.note {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.note.warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.note.ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.note.err {
+  border-color: var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+}
+.note.info {
+  border-color: var(--info);
+  background: var(--info-soft);
+  color: var(--info);
+}
+.note .sp {
+  flex: 1;
+}
+.note code,
+.cmp code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.rowbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.rowbar .sp {
+  flex: 1;
+}
+.rowbar .seg,
+.rowbar .subnav {
+  margin: 0;
+}
+.in {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  padding: 5px 9px;
+  min-width: 0;
+}
+.in:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+.in:disabled,
+.in[readonly] {
+  color: var(--muted);
+  background: var(--panel-2);
+}
+textarea.in {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font-family: var(--mono);
+  line-height: 1.5;
+}
+.cmp {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.right {
+  text-align: right;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wf-seg {
+  margin-top: 0;
+}
+.wf-seg button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- The editor ------------------------------------------------------------------------------ */
+.wg {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@container (max-width:1100px) {
+  .wg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.wc {
+  min-width: 0;
+}
+.wh {
+  font-size: 12.5px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.wpg {
+  font-size: 11px;
+  color: var(--faint);
+  margin: 0 2px 0 6px;
+}
+.wpg:first-child {
+  margin-left: 0;
+}
+.wp-t {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.wp-t:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wp-ghost {
+  position: fixed;
+  z-index: 200;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.gbox {
+  position: relative;
+  height: 340px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.gbox:focus,
+.gbox:focus-within {
+  outline: 0;
+  border-color: var(--accent);
+}
+.gbox.over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.gbox .gempty {
+  margin: 14px;
+}
+.wsim {
+  font-size: 12px;
+  margin-top: 6px;
+  min-height: 20px;
+}
+.wsl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.wsi {
+  white-space: nowrap;
+}
+.wpr {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.wpr .form {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.wpr .form select,
+.wpr .form .in {
+  width: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+.wpr .form textarea.in {
+  font-weight: 400;
+  font-size: 12px;
+}
+.wpr .form select:disabled {
+  color: var(--muted);
+  background: var(--panel-2);
+}
+.wprob .note {
+  margin-bottom: 6px;
+}
+.wprob .note[data-goto] {
+  cursor: pointer;
+}
+
+/* ---- The graph (xyflow draws the canvas; the shapes are the ones of the mockup) -------------- */
+.wfg .react-flow {
+  background: transparent;
+  --xy-edge-stroke-default: var(--line-2);
+}
+.wfg .react-flow__node {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  font: inherit;
+  color: var(--text);
+}
+.wfg .react-flow__attribution {
+  font-size: 9px;
+  background: transparent;
+  opacity: 0.55;
+}
+.wfg .react-flow__renderer {
+  cursor: default;
+}
+.wfg .react-flow__edge {
+  cursor: pointer;
+}
+.wfg .react-flow__handle {
+  width: 11px;
+  height: 11px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  opacity: 0.55;
+  cursor: crosshair;
+}
+.wfg .react-flow__handle.connectingfrom,
+.wfg .react-flow__handle.connectingto {
+  opacity: 1;
+}
+.wfg .react-flow__handle-right {
+  right: -5.5px;
+}
+.wfg .react-flow__handle-left {
+  left: -5.5px;
+  opacity: 0;
+}
+.wfg .wnode {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--panel);
+  border: 1.5px solid var(--line-2);
+  border-radius: 9px;
+  padding: 6px 12px;
+  cursor: pointer;
+  overflow: visible;
+}
+.wfg .wnode .id {
+  display: block;
+  font: 12px var(--sans);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wfg .wnode .st {
+  display: block;
+  font: 10.5px var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+}
+.wfg .wnode.n-end {
+  background: var(--panel);
+  border-radius: 15px;
+  padding: 5px 12px;
+}
+.wfg .wnode.n-end .id {
+  line-height: 18px;
+}
+.wfg .wnode.n-err {
+  background: var(--err-soft);
+  border-color: var(--err);
+}
+.wfg .wnode.n-run {
+  border-color: var(--accent);
+}
+.wfg .wnode.n-ok {
+  border-color: var(--ok);
+}
+.wfg .wnode.bad {
+  border-color: var(--err);
+  border-width: 2px;
+}
+.wfg .wnode.sel {
+  border-color: var(--accent);
+  border-width: 2px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.wfg .wnode.tgt,
+.wfg .wnode.lig {
+  border-color: var(--accent);
+  border-width: 2.5px;
+}
+.wfg .wnode:hover .react-flow__handle,
+.wfg .wnode.sel .react-flow__handle,
+.wfg .wnode.lig .react-flow__handle {
+  opacity: 1;
+}
+.wfg .wnode .bgd {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 700 10px var(--sans);
+}
+.wfg .bg-ok {
+  background: var(--ok);
+}
+.wfg .bg-run {
+  background: var(--accent);
+}
+.wfg .bg-err {
+  background: var(--err);
+}
+.wfg .bg-warn {
+  background: var(--warn);
+}
+.wfg path.e {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+  fill: none;
+  pointer-events: none;
+}
+.wfg path.e.sel {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.wfg path.e.ok {
+  stroke: var(--ok);
+  stroke-width: 2;
+}
+.wfg path.e.bad {
+  stroke: var(--err);
+  stroke-width: 2;
+}
+.wfg path.hit {
+  stroke: transparent;
+  stroke-width: 12;
+  fill: none;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.wfg .m-n {
+  fill: var(--line-2);
+}
+.wfg .m-s {
+  fill: var(--accent);
+}
+.wfg .m-o {
+  fill: var(--ok);
+}
+.wfg circle.c {
+  fill: var(--warn);
+  stroke: var(--panel-2);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.wfg .react-flow__connection-path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  fill: none;
+}
+.wfg.ro .react-flow__handle {
+  display: none;
+}
+
+/* ---- The YAML editor (CodeMirror 6) ---------------------------------------------------------- */
+.yed {
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--panel);
+  min-height: 200px;
+  max-height: 520px;
+  overflow: auto;
+}
+.yed:focus-within {
+  border-color: var(--accent);
+}
+.yed.ro {
+  background: var(--panel-2);
+}
+.yed .cm-editor {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: transparent;
+  color: var(--text);
+}
+.yed .cm-editor.cm-focused {
+  outline: 0;
+}
+.yed .cm-scroller {
+  font-family: var(--mono);
+  line-height: 1.5;
+}
+.yed .cm-content {
+  caret-color: var(--accent);
+}
+.yed .cm-gutters {
+  background: var(--panel-2);
+  color: var(--faint);
+  border-right: 1px solid var(--line);
+}
+.yed .cm-activeLine,
+.yed .cm-activeLineGutter {
+  background: var(--accent-soft);
+}
+.yed .cm-selectionBackground,
+.yed .cm-editor.cm-focused .cm-selectionBackground {
+  background: var(--accent-soft);
+}
+.yed .cm-line.cm-wf-err {
+  background: var(--err-soft);
+}
+.yed .cm-line.cm-wf-warn {
+  background: var(--warn-soft);
+}
+.yed .tok-comment {
+  color: var(--faint);
+  font-style: italic;
+}
+.yed .tok-string,
+.yed .tok-string2 {
+  color: var(--ok);
+}
+.yed .tok-propertyName,
+.yed .tok-definition {
+  color: var(--info);
+}
+.yed .tok-number,
+.yed .tok-bool,
+.yed .tok-null,
+.yed .tok-keyword,
+.yed .tok-atom {
+  color: var(--warn);
+}
+.yed .tok-meta,
+.yed .tok-punctuation {
+  color: var(--muted);
+}
+.yed .tok-typeName,
+.yed .tok-labelName {
+  color: var(--accent);
+}
