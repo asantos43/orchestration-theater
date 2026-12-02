@@ -190,7 +190,12 @@ describe('parseConfig', () => {
 
   it('has the defaults of ui.keymap, ui.clipboard, ui.mouse, ui.render, ui.runtime and ui.keyboard (N34 to N37)', () => {
     const { ui } = parseConfig('');
-    expect(ui.keymap).toEqual({ preset: 'agents', environment: 'auto', overrides: {} });
+    expect(ui.keymap).toEqual({
+      preset: 'agents',
+      environment: 'auto',
+      labels: 'plain',
+      overrides: {},
+    });
     expect(ui.clipboard).toEqual({ copy: 'osc52' });
     expect(ui.mouse).toBe('full');
     expect(ui.theme).toBe('otheater');
@@ -255,6 +260,23 @@ describe('parseConfig', () => {
     expect(parseConfig('').ui.theme).toBe('otheater');
     expect(parseConfig('ui:\n  theme: terminal\n').ui.theme).toBe('terminal');
     expect(() => parseConfig('ui:\n  theme: neon\n')).toThrow(/ui\.theme/);
+    expect(parseConfig('ui:\n  theme: otheater-light\n').ui.theme).toBe('otheater-light');
+    expect(parseConfig('ui:\n  theme: auto\n').ui.theme).toBe('auto');
+  });
+
+  it('has the defaults of ui.themePreview, ui.focusBorder, ui.paletteLayout and ui.keymap.labels (N403)', () => {
+    const { ui } = parseConfig('');
+    expect(ui.themePreview).toBe('live');
+    expect(ui.focusBorder).toBe('thick');
+    expect(ui.paletteLayout).toBe('sections');
+    const set = parseConfig(
+      'ui:\n  themePreview: off\n  focusBorder: round\n  paletteLayout: flat\n  keymap:\n    labels: caret\n',
+    ).ui;
+    expect(set.themePreview).toBe('off');
+    expect(set.focusBorder).toBe('round');
+    expect(set.paletteLayout).toBe('flat');
+    expect(set.keymap.labels).toBe('caret');
+    expect(() => parseConfig('ui:\n  focusBorder: double\n')).toThrow(/ui\.focusBorder/);
   });
 
   it('has the default of ui.login, takes its modes and refuses bad values', () => {

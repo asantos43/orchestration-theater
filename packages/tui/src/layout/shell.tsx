@@ -11,6 +11,9 @@ import {
   type UiContext,
   type UiTranslate,
   DEFAULT_UI_SETTINGS,
+  THEME_MODES,
+  type ThemeMode,
+  type UiPaletteItem,
   type UiSettings,
   type UiSetupSettings,
   type UiTuiLayoutSettings,
@@ -57,7 +60,8 @@ import { computeGeometry, steppedChatWidth, steppedSidebarWidth } from './geomet
 import { Header } from './header.js';
 import { openProjectFolders } from './folder-picker.js';
 import { initialRepo, NewProjectPrompt, type NewScenarioRequest } from './new-project.js';
-import { HelpOverlay, PaletteOverlay, TabPickerOverlay } from './overlays.js';
+import { HelpOverlay, PaletteOverlay, TabPickerOverlay, ThemeOverlay, chipOf } from './overlays.js';
+import { useThemeControl } from './theme-context.js';
 import { DensityProvider, frameInner, useDensity } from './density-context.js';
 import { Panel, panelContentSize } from './panel.js';
 import type { TabBarHit } from './tab-bar-hit.js';
@@ -69,7 +73,7 @@ import {
   type SidebarFinished,
   type SidebarItem,
 } from './sidebar.js';
-import { ShortcutBar, type Hint } from './shortcut-bar.js';
+import { Hints, ShortcutBar, type Hint } from './shortcut-bar.js';
 import { TAB_CONTENT, type TabContentMap } from './tab-content.js';
 import { bannerOf, useSecurityStatus } from './use-security-status.js';
 import { useShownFiles } from './use-shown-files.js';
@@ -89,7 +93,7 @@ import { useUiTranslate } from './use-ui-translate.js';
 
 /** The areas the focus walks, in the order Tab takes it. */
 type Focus = 'chat' | 'edge' | 'panel' | 'sidebar' | 'sidebarEdge';
-type Overlay = 'palette' | 'help' | 'picker';
+type Overlay = 'palette' | 'help' | 'picker' | 'theme';
 
 const FOCUS_CONTEXT: Readonly<Record<Focus, UiContext>> = {
   chat: 'chat',
@@ -633,6 +637,9 @@ function ShellBody(props: ShellProps): ReactNode {
         setHelpOffset(0);
         setOverlay('help');
         return;
+      case 'theme.open':
+        setOverlay('theme');
+        return;
       case 'overlay.close':
         setOverlay(undefined);
         return;
@@ -776,7 +783,82 @@ function ShellBody(props: ShellProps): ReactNode {
     [registry, tuiKeymap],
   );
   const helpGroups = useMemo(() => deriveHelp(registry, tuiKeymap.keymap), [registry, tuiKeymap]);
+  // The sections of the palette that are made of what is alive (N403): the scenarios, and the
+  // Actors in flight with their state at the right.
+  const actors = useStoreValue(stores.activity, (s) => s.actors);
+  const paletteExtra = useMemo(
+    (): UiPaletteItem[] => [
+      ...scenarioRowsNow.map((row): UiPaletteItem => ({
+        id: `scenario:${row.id}`,
+        section: 'scenarios',
+        title: row.name,
+        right: '',
+      })),
+      ...Object.values(actors).map((actor): UiPaletteItem => ({
+        id: `agent:${actor.key}`,
+        section: 'agents',
+        title: `${actor.executor.model}@${actor.executor.client}/${actor.executor.profile}`,
+        right: t(
+          actor.paused === undefined
+            ? 'layout.palette.agent.running'
+            : 'layout.palette.agent.paused',
+        ),
+      })),
+    ],
+    [scenarioRowsNow, actors, t],
+  );
+  const runPaletteItem = (id: string): void => {
+    setOverlay(undefined);
+    if (id.startsWith('scenario:')) {
+      selectScenario(id.slice('scenario:'.length));
+    } else if (id.startsWith('agent:')) {
+      const actor = actors[id.slice('agent:'.length)];
+      const scenarioId = actor?.playId === undefined ? undefined : plays[actor.playId]?.scenarioId;
+      if (scenarioId !== undefined) selectScenario(scenarioId);
+    } else if (!chat.onAction(id)) {
+      runAction(id);
+    }
+  };
+  // The theme picker (N403): Enter makes the theme the one in force and saves it in `ui.theme`.
+  const themeControl = useThemeControl();
+  const chooseTheme = (mode: ThemeMode): void => {
+    setOverlay(undefined);
+    const changed = mode !== themeControl.mode;
+    themeControl.commit(mode);
+    if (!changed || projectClient === undefined) return;
+    projectClient
+      .call(API_ROUTES.putConfig, {
+        body: { set: [{ path: ['ui', 'theme'], value: mode }] },
+        headers: { 'idempotency-key': randomUUID() },
+      })
+      .catch((failure: unknown) => {
+        setNotice(
+          t('layout.theme.saveFailed', {
+            message: failure instanceof Error ? failure.message : String(failure),
+          }),
+        );
+      });
+  };
   const closeKey = keyLabel(tuiKeymap, 'overlay.close') ?? '';
+  // The footer of the screen under the palette and the theme picker follows the overlay (the mockup's `footV`).
+  const overlayFooter = useMemo((): Hint[] | undefined => {
+    const close = chipOf(closeKey);
+    if (overlay === 'palette')
+      return [
+        { id: 'open', label: 'enter', text: t('layout.palette.footer.open') },
+        ...(settings.paletteLayout === 'sections'
+          ? [{ id: 'section', label: 'tab', text: t('layout.palette.footer.section') }]
+          : []),
+        { id: 'close', label: close, text: t('layout.palette.footer.close') },
+      ];
+    if (overlay === 'theme')
+      return [
+        { id: 'move', label: '↑↓', text: t('layout.theme.footer.move') },
+        { id: 'pick', label: 'enter', text: t('layout.theme.footer.pick') },
+        { id: 'back', label: close, text: t('layout.theme.footer.back') },
+      ];
+    return undefined;
+  }, [overlay, closeKey, settings.paletteLayout, t]);
   const closeHint = t('layout.overlay.closeHint', { key: closeKey });
   const pickerChoices = registry.tabs
     .filter((tab) => !preferences.openTabs.includes(tab.id))
@@ -987,7 +1069,11 @@ function ShellBody(props: ShellProps): ReactNode {
           )}
         </Box>
         {notice === undefined ? (
-          <ShortcutBar width={geometry.columns} items={barItems} />
+          overlayFooter === undefined ? (
+            <ShortcutBar width={geometry.columns} items={barItems} />
+          ) : (
+            <Hints width={geometry.columns} hints={overlayFooter} />
+          )
         ) : (
           <Text color={TOKEN.warn} wrap="truncate">
             {` ${notice}`}
@@ -997,11 +1083,21 @@ function ShellBody(props: ShellProps): ReactNode {
           <PaletteOverlay
             screen={screen}
             rows={paletteRows}
-            hint={closeHint}
-            onRun={(id) => {
-              setOverlay(undefined);
-              if (!chat.onAction(id)) runAction(id);
-            }}
+            extra={paletteExtra}
+            layout={settings.paletteLayout}
+            closeKey={chipOf(closeKey)}
+            onRun={runPaletteItem}
+          />
+        )}
+        {overlay === 'theme' && (
+          <ThemeOverlay
+            screen={screen}
+            modes={THEME_MODES}
+            current={themeControl.mode}
+            preview={settings.themePreview === 'live'}
+            onPreview={themeControl.preview}
+            onPick={chooseTheme}
+            closeKey={chipOf(closeKey)}
           />
         )}
         {overlay === 'help' && (

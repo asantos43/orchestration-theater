@@ -355,7 +355,9 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
       id: 'tabs.add',
       textKey: 'actions.tabs.add',
       group: 'tabs',
-      keys: terminalKeys(['Alt+A'], ['Ctrl+T']),
+      // Ctrl+T is the mockup's key (N403). The text box of the terminal has no use for it, so it is a
+      // second key in `agents`; Alt+A stays the first one (the one the bar shows).
+      keys: terminalKeys(['Alt+A', 'Ctrl+T'], ['Ctrl+T']),
       bar: { textKey: 'bar.tabs.add', order: 22 },
     },
     {
@@ -830,6 +832,13 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'general',
       keys: terminalKeys(['Alt+K', 'F1'], ['Ctrl+K', 'F1']),
       bar: { textKey: 'bar.palette.open', order: 30 },
+    },
+    {
+      // The theme picker (N403, `drawTema` of the mockup): palette only, as the mockup lists it.
+      id: 'theme.open',
+      textKey: 'actions.theme.open',
+      group: 'general',
+      surfaces: ['tui'],
     },
     {
       // The help is the palette's own screen of shortcuts; it has no key of its own.

@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-import { normalizeKeyCombo, parseKeyCombo, type UiKeymapConfig } from '@otheater/protocol';
+import {
+  normalizeKeyCombo,
+  parseKeyCombo,
+  type UiKeyLabelStyle as KeyLabelStyle,
+  type UiKeymapConfig,
+} from '@otheater/protocol';
 import {
   bindingsFor,
   findKeyConflicts,
@@ -137,6 +142,8 @@ export interface ResolvedKeymap {
   readonly surface: UiSurface;
   readonly preset: string;
   readonly platform: 'mac' | 'other';
+  /** How the keys are written for the person (`ui.keymap.labels`); `plain` when absent. */
+  readonly labelStyle?: KeyLabelStyle | undefined;
   /** Entry id to canonical combinations, the preferred first. An entry with no key is present with `[]`. */
   readonly bindings: ReadonlyMap<string, readonly string[]>;
   readonly environment: KeymapEnvironment | undefined;
@@ -158,6 +165,8 @@ export interface ResolveKeymapOptions {
   readonly overrides?: Readonly<Record<string, string | readonly string[]>> | undefined;
   /** Without it, the keymap is the preset as written: no `mac` column, no notices. */
   readonly environment?: KeymapEnvironment | undefined;
+  /** `ui.keymap.labels`: `plain` (default) or `caret`. */
+  readonly labels?: KeyLabelStyle | undefined;
 }
 
 const TERMINAL_PROBLEM_TEXT: Readonly<Record<TerminalKeyProblem, string>> = {
@@ -341,7 +350,7 @@ export function resolveKeymap(registry: UiRegistry, options: ResolveKeymapOption
 
   return {
     ok: true,
-    keymap: { surface, preset, platform, bindings, environment },
+    keymap: { surface, preset, platform, labelStyle: options.labels, bindings, environment },
     warnings,
   };
 }
@@ -380,13 +389,16 @@ export function resolveKeymapOrPreset(
 /** The keymap of the configuration (`ui.keymap`) in this environment (`auto`, or `none` for the preset as written). */
 export function resolveKeymapFromConfig(
   registry: UiRegistry,
-  config: Pick<UiKeymapConfig, 'preset' | 'environment' | 'overrides'>,
+  config: Pick<UiKeymapConfig, 'preset' | 'environment' | 'overrides'> & {
+    readonly labels?: KeyLabelStyle | undefined;
+  },
   environment: KeymapEnvironment,
 ): ReturnType<typeof resolveKeymapOrPreset> {
   return resolveKeymapOrPreset(registry, {
     preset: config.preset,
     overrides: config.overrides,
     environment: config.environment === 'auto' ? environment : undefined,
+    labels: config.labels,
   });
 }
 

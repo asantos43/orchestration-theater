@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   blendHex,
+  detectTerminalBackground,
+  OTHEATER_LIGHT_PALETTE,
   OTHEATER_PALETTE,
   paletteOf,
+  resolveThemeMode,
   TERMINAL_PALETTE,
   TOKEN,
   TOKEN_NAMES,
@@ -40,6 +43,44 @@ describe('the palette of ui.theme', () => {
     for (const [name, hex] of Object.entries(colors)) {
       expect(OTHEATER_PALETTE.resolve(`@${name}`), name).toBe(hex);
     }
+  });
+
+  it("the focus is the mockup's b-hot (#ffb454) in the dark theme and its light twin", () => {
+    expect(OTHEATER_PALETTE.resolve(TOKEN.focus)).toBe('#ffb454');
+    expect(OTHEATER_PALETTE.resolve(TOKEN.focusText)).toBe('#11141a');
+    expect(OTHEATER_LIGHT_PALETTE.resolve(TOKEN.focus)).toBe('#b36b00');
+    expect(TERMINAL_PALETTE.resolve(TOKEN.focus)).toBe('blueBright');
+  });
+
+  it('otheater-light: the lt colours of drawTema', () => {
+    expect(paletteOf('otheater-light')).toBe(OTHEATER_LIGHT_PALETTE);
+    expect(OTHEATER_LIGHT_PALETTE.mode).toBe('otheater-light');
+    expect(OTHEATER_LIGHT_PALETTE.paintsDim).toBe(true);
+    const colors: Record<string, string> = {
+      text: '#2b2f37',
+      accent: '#3a46a8',
+      dim: '#7a7f88',
+      ok: '#1b8a5a',
+      warn: '#b36b00',
+    };
+    for (const [name, hex] of Object.entries(colors)) {
+      expect(OTHEATER_LIGHT_PALETTE.resolve(`@${name}`), name).toBe(hex);
+    }
+    // the faded bars blend over the light background, not the dark one
+    expect(OTHEATER_LIGHT_PALETTE.fade('#1b8a5a')).not.toBe(OTHEATER_PALETTE.fade('#1b8a5a'));
+  });
+
+  it('auto follows the background the terminal says (COLORFGBG) and is dark when it says nothing [N]', () => {
+    expect(detectTerminalBackground({})).toBe('dark');
+    expect(detectTerminalBackground({ COLORFGBG: '15;0' })).toBe('dark');
+    expect(detectTerminalBackground({ COLORFGBG: '0;15' })).toBe('light');
+    expect(detectTerminalBackground({ COLORFGBG: '0;default;7' })).toBe('light');
+    expect(detectTerminalBackground({ COLORFGBG: 'x' })).toBe('dark');
+    expect(resolveThemeMode('auto', { COLORFGBG: '0;15' })).toBe('otheater-light');
+    expect(resolveThemeMode('auto', {})).toBe('otheater');
+    expect(resolveThemeMode('terminal', { COLORFGBG: '0;15' })).toBe('terminal');
+    expect(paletteOf('auto', { COLORFGBG: '0;15' })).toBe(OTHEATER_LIGHT_PALETTE);
+    expect(paletteOf('auto', {})).toBe(OTHEATER_PALETTE);
   });
 
   it('terminal: the named colours the TUI had, and nothing for what the terminal draws', () => {

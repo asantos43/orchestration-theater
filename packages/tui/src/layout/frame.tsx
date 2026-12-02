@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Box, type DOMElement } from 'ink';
 import { useRef, type ReactNode, type Ref } from 'react';
-import { useTheme } from './theme-context.js';
+import { useFocusBorder, useTheme } from './theme-context.js';
 import { Text } from './themed-text.js';
 import { useMouseTarget } from '../mouse/index.js';
 import { cellWidth, clip, fit } from '@otheater/client';
@@ -10,8 +10,30 @@ import { TOKEN } from './theme.js';
 /**
  * A rounded frame whose top and bottom lines are drawn here, so each can carry a title and a label
  * (Ink's border has no title). The right border is drawn here too: a stretch of it can be the
- * handle `┃` that the chat is widened by.
+ * handle `┃` that the chat is widened by. The frame of the area that has the focus is thick
+ * (`┏━┓`, the mockup's `b-hot`) when `ui.focusBorder` says `thick`: its border takes the colour of
+ * the focus and, in the themes of the mockup, its title becomes a chip (`ti-hot`).
  */
+
+/** The glyphs of a border: the corners, the horizontal and the vertical lines. */
+export interface FrameGlyphs {
+  readonly top: readonly [string, string];
+  readonly bottom: readonly [string, string];
+  readonly horizontal: string;
+  readonly vertical: string;
+}
+export const ROUND_GLYPHS: FrameGlyphs = {
+  top: ['╭', '╮'],
+  bottom: ['╰', '╯'],
+  horizontal: '─',
+  vertical: '│',
+};
+export const THICK_GLYPHS: FrameGlyphs = {
+  top: ['┏', '┓'],
+  bottom: ['┗', '┛'],
+  horizontal: '━',
+  vertical: '┃',
+};
 
 export interface FrameHandle {
   /** First inner row of the handle. */
@@ -52,6 +74,7 @@ export function frameLineParts(
   corners: readonly [string, string],
   left: string | undefined,
   right: string | undefined,
+  horizontal = '─',
 ): { readonly before: string; readonly title: string; readonly after: string } {
   const [first, last] = corners;
   const available = Math.max(0, width - 4);
@@ -64,9 +87,9 @@ export function frameLineParts(
   }
   const filler = Math.max(0, available - cellWidth(leftText) - cellWidth(rightText));
   return {
-    before: `${first}─`,
+    before: `${first}${horizontal}`,
     title: leftText,
-    after: `${'─'.repeat(filler)}${rightText}─${last}`,
+    after: `${horizontal.repeat(filler)}${rightText}${horizontal}${last}`,
   };
 }
 
@@ -76,8 +99,9 @@ export function frameLine(
   corners: readonly [string, string],
   left: string | undefined,
   right: string | undefined,
+  horizontal = '─',
 ): string {
-  const parts = frameLineParts(width, corners, left, right);
+  const parts = frameLineParts(width, corners, left, right, horizontal);
   return fit(`${parts.before}${parts.title}${parts.after}`, width);
 }
 
@@ -99,10 +123,13 @@ export function Frame(props: FrameProps): ReactNode {
     { enabled: onPress !== undefined },
   );
   const palette = useTheme();
-  const color = active ? TOKEN.borderActive : TOKEN.border;
+  const focusBorder = useFocusBorder();
+  const thick = active && focusBorder === 'thick';
+  const glyphs = thick ? THICK_GLYPHS : ROUND_GLYPHS;
+  const color = thick ? TOKEN.focus : active ? TOKEN.borderActive : TOKEN.border;
   const inner = Math.max(0, height - 2);
-  const top = frameLine(width, ['╭', '╮'], props.title, props.titleRight);
-  const bottom = frameLine(width, ['╰', '╯'], undefined, props.bottomLabel);
+  const top = frameLine(width, glyphs.top, props.title, props.titleRight, glyphs.horizontal);
+  const bottom = frameLine(width, glyphs.bottom, undefined, props.bottomLabel, glyphs.horizontal);
   const handleRows =
     handle === undefined ? 0 : Math.max(0, Math.min(handle.rows, inner - handle.from));
   const before = handle === undefined ? inner : Math.max(0, Math.min(handle.from, inner));
@@ -111,9 +138,16 @@ export function Frame(props: FrameProps): ReactNode {
     <Box ref={rootRef} flexDirection="column" width={width} height={height}>
       {palette.paintsDim && props.title !== undefined && props.title !== '' && width >= 6 ? (
         <TitledTop
-          parts={frameLineParts(width, ['╭', '╮'], props.title, props.titleRight)}
+          parts={frameLineParts(
+            width,
+            glyphs.top,
+            props.title,
+            props.titleRight,
+            glyphs.horizontal,
+          )}
           width={width}
           active={active}
+          chip={thick}
           color={color}
         />
       ) : (
@@ -123,7 +157,7 @@ export function Frame(props: FrameProps): ReactNode {
       )}
       <Box height={inner}>
         <Box width={1} flexDirection="column">
-          <Text color={color}>{column('│', inner)}</Text>
+          <Text color={color}>{column(glyphs.vertical, inner)}</Text>
         </Box>
         <Box
           width={Math.max(0, width - 2)}
@@ -135,13 +169,13 @@ export function Frame(props: FrameProps): ReactNode {
           {props.children}
         </Box>
         <Box ref={props.edgeRef} width={1} flexDirection="column">
-          {before > 0 && <Text color={color}>{column('│', before)}</Text>}
+          {before > 0 && <Text color={color}>{column(glyphs.vertical, before)}</Text>}
           {handle !== undefined && handleRows > 0 && (
             <Text color={handle.active ? TOKEN.borderActive : TOKEN.border} bold={handle.active}>
               {column('┃', handleRows)}
             </Text>
           )}
-          {after > 0 && <Text color={color}>{column('│', after)}</Text>}
+          {after > 0 && <Text color={color}>{column(glyphs.vertical, after)}</Text>}
         </Box>
       </Box>
       <Text color={color}>{bottom}</Text>
@@ -157,6 +191,8 @@ function TitledTop(props: {
   readonly parts: ReturnType<typeof frameLineParts>;
   readonly width: number;
   readonly active: boolean;
+  /** The title of the thick border of the focus is a chip: the text of the focus on its colour. */
+  readonly chip: boolean;
   readonly color: string;
 }): ReactNode {
   const { parts, width, active, color } = props;
@@ -164,9 +200,15 @@ function TitledTop(props: {
   return (
     <Text wrap="truncate">
       <Text color={color}>{parts.before}</Text>
-      <Text color={active ? TOKEN.titleActive : TOKEN.title} bold>
-        {parts.title}
-      </Text>
+      {props.chip ? (
+        <Text color={TOKEN.focusText} backgroundColor={TOKEN.focus} bold>
+          {parts.title}
+        </Text>
+      ) : (
+        <Text color={active ? TOKEN.titleActive : TOKEN.title} bold>
+          {parts.title}
+        </Text>
+      )}
       <Text color={color}>{fit(parts.after, Math.max(0, width - used))}</Text>
     </Text>
   );

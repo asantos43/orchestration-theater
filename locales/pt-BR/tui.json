@@ -224,6 +224,9 @@
       "resume": "Retomar a tarefa",
       "runNow": "Rodar a tarefa agora (fora da agenda)",
       "reload": "Ler a agenda de novo"
+    },
+    "theme": {
+      "open": "Trocar tema (escuro, claro, automático)"
     }
   },
   "bar": {
@@ -648,7 +651,28 @@
     "palette": {
       "title": "Paleta de comandos",
       "placeholder": "Digite para filtrar os comandos",
-      "empty": "Nenhum comando combina."
+      "empty": "Nenhum comando combina.",
+      "sections": {
+        "screens": "TELAS",
+        "commands": "COMANDOS",
+        "scenarios": "CENÁRIOS",
+        "agents": "AGENTES"
+      },
+      "hints": {
+        "open": "abre",
+        "section": "seção",
+        "move": "move",
+        "close": "fecha"
+      },
+      "footer": {
+        "open": "abre",
+        "section": "próxima seção",
+        "close": "fecha"
+      },
+      "agent": {
+        "running": "roda",
+        "paused": "pausado"
+      }
     },
     "help": {
       "title": "Atalhos",
@@ -769,6 +793,37 @@
     "security": {
       "reduced": "Proteção reduzida: sem a camada 3 (sandbox), security.unenforced={{value}}",
       "refuse": "O Diretor não abre: sem a camada 3 (sandbox), security.unenforced=refuse. Corrija: {{key}} em Configurações (assistente) ou edite a chave."
+    },
+    "theme": {
+      "title": "Tema",
+      "config": "ui.theme: {{mode}}  ({{modes}})",
+      "option": {
+        "otheater": {
+          "name": "escuro",
+          "detail": "fundo escuro, como as outras telas"
+        },
+        "otheater-light": {
+          "name": "claro",
+          "detail": "fundo claro"
+        },
+        "auto": {
+          "name": "automático",
+          "detail": "segue o claro/escuro do terminal [N: o terminal precisa informar]"
+        },
+        "terminal": {
+          "name": "terminal",
+          "detail": "as 16 cores do próprio terminal"
+        }
+      },
+      "live": "ao vivo: a tela já mostra o tema da linha em foco · enter fixa · esc volta",
+      "liveOff": "sem prévia (ui.themePreview: off) · enter fixa · esc volta",
+      "border": "A borda grossa do painel em foco usa a cor de destaque do tema.",
+      "footer": {
+        "move": "escolhe",
+        "pick": "fixa",
+        "back": "volta"
+      },
+      "saveFailed": "Não consegui gravar o tema: {{message}}"
     }
   },
   "input": {

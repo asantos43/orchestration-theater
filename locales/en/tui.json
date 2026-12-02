@@ -224,6 +224,9 @@
       "resume": "Resume the task",
       "runNow": "Run the task now (outside its schedule)",
       "reload": "Read the schedule again"
+    },
+    "theme": {
+      "open": "Change theme (dark, light, automatic)"
     }
   },
   "bar": {
@@ -648,7 +651,28 @@
     "palette": {
       "title": "Command palette",
       "placeholder": "Type to filter the commands",
-      "empty": "No command matches."
+      "empty": "No command matches.",
+      "sections": {
+        "screens": "SCREENS",
+        "commands": "COMMANDS",
+        "scenarios": "SCENARIOS",
+        "agents": "AGENTS"
+      },
+      "hints": {
+        "open": "opens",
+        "section": "section",
+        "move": "move",
+        "close": "closes"
+      },
+      "footer": {
+        "open": "opens",
+        "section": "next section",
+        "close": "closes"
+      },
+      "agent": {
+        "running": "runs",
+        "paused": "paused"
+      }
     },
     "help": {
       "title": "Shortcuts",
@@ -769,6 +793,37 @@
     "security": {
       "reduced": "Protection reduced: no layer 3 (sandbox), security.unenforced={{value}}",
       "refuse": "The Director will not open: no layer 3 (sandbox), security.unenforced=refuse. Fix: {{key}} in Settings (assistant) or edit the key."
+    },
+    "theme": {
+      "title": "Theme",
+      "config": "ui.theme: {{mode}}  ({{modes}})",
+      "option": {
+        "otheater": {
+          "name": "dark",
+          "detail": "dark background, like the other screens"
+        },
+        "otheater-light": {
+          "name": "light",
+          "detail": "light background"
+        },
+        "auto": {
+          "name": "automatic",
+          "detail": "follows the light/dark of the terminal [N: the terminal has to say it]"
+        },
+        "terminal": {
+          "name": "terminal",
+          "detail": "the 16 colours of the terminal itself"
+        }
+      },
+      "live": "live: the screen already shows the theme of the row in focus · enter keeps it · esc goes back",
+      "liveOff": "no preview (ui.themePreview: off) · enter keeps it · esc goes back",
+      "border": "The thick border of the focused panel uses the accent colour of the theme.",
+      "footer": {
+        "move": "picks",
+        "pick": "keeps",
+        "back": "back"
+      },
+      "saveFailed": "Could not save the theme: {{message}}"
     }
   },
   "input": {

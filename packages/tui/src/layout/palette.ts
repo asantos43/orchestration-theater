@@ -4,10 +4,15 @@ import type { ThemeMode } from '@otheater/client';
 /**
  * The colours of the screen, by what they mean. The components name a role (`TOKEN.warn`) and the
  * theme (`ui.theme`) says which colour that is: `terminal` gives the 16 named colours of the
- * terminal, as the screen always had, and `otheater` gives the palette of the mockup
- * (`docs/framework-ideas/mockup/tui.html`) in hex. Ink hands a hex colour to chalk, which brings
- * it down to 256 or 16 colours when the terminal has no true colour.
+ * terminal, as the screen always had, `otheater` gives the palette of the mockup
+ * (`docs/framework-ideas/mockup/tui.html`) in hex and `otheater-light` its light twin (the `lt*`
+ * colours of `drawTema`). `auto` is one of the two, by what the terminal says of its background
+ * ({@link detectTerminalBackground}). Ink hands a hex colour to chalk, which brings it down to 256
+ * or 16 colours when the terminal has no true colour.
  */
+
+/** A theme once `auto` is settled: the palettes that exist. */
+export type ResolvedThemeMode = 'otheater' | 'otheater-light' | 'terminal';
 
 /** The roles. A role that has no colour in a theme is not painted (the terminal's own text). */
 export const TOKEN_NAMES = [
@@ -50,6 +55,9 @@ export const TOKEN_NAMES = [
   /** The cursor of the text box. */
   'caret',
   'caretText',
+  /** The border and the title chip of the area that has the focus (the mockup's `b-hot` and `ti-hot`). */
+  'focus',
+  'focusText',
 ] as const;
 export type TokenName = (typeof TOKEN_NAMES)[number];
 
@@ -88,6 +96,8 @@ const TERMINAL: Colors = {
   overlay: '#14171d',
   caret: undefined,
   caretText: undefined,
+  focus: 'blueBright',
+  focusText: 'black',
 };
 
 /** The palette of the mockup (the CSS of `tui.html`). */
@@ -118,10 +128,45 @@ const OTHEATER: Colors = {
   overlay: '#14171d',
   caret: '#c9ced6',
   caretText: '#11141a',
+  focus: '#ffb454',
+  focusText: '#11141a',
+};
+
+/** The light twin of the mockup (`lt*` of `drawTema`: text `#2b2f37`, accent `#3a46a8`, dim `#7a7f88`, ok `#1b8a5a`, warn `#b36b00`). */
+const OTHEATER_LIGHT_COLORS: Colors = {
+  text: '#2b2f37',
+  strong: '#11141a',
+  dim: '#7a7f88',
+  hint: '#5c626d',
+  border: '#b9b3a3',
+  borderActive: '#3a46a8',
+  title: '#2b2f37',
+  titleActive: '#3a46a8',
+  accent: '#3a46a8',
+  ok: '#1b8a5a',
+  warn: '#b36b00',
+  error: '#c0392b',
+  sys: '#6a4fc0',
+  you: '#1d6fa5',
+  info: '#3a46a8',
+  key: '#8a5a00',
+  keyBackground: '#e4dfd2',
+  header: '#3a46a8',
+  headerText: '#ffffff',
+  headerKey: '#ffd479',
+  selected: '#d9dcf2',
+  selectedText: '#11141a',
+  tabText: '#ffffff',
+  overlay: '#ebe7dc',
+  caret: '#2b2f37',
+  caretText: '#f4f1ea',
+  focus: '#b36b00',
+  focusText: '#f4f1ea',
 };
 
 /** The background of the mockup's terminal, which the seven-day bars (`.wk`, opacity .6) fade into. */
 const MOCKUP_BACKGROUND = '#11141a';
+const MOCKUP_LIGHT_BACKGROUND = '#f4f1ea';
 const WEEK_OPACITY = 0.6;
 
 function channels(hex: string): [number, number, number] | undefined {
@@ -147,7 +192,7 @@ export function blendHex(color: string, background: string, opacity: number): st
 
 /** A theme: the colours of the roles, and what to do with the SGR `dim` of the terminal. */
 export interface Palette {
-  readonly mode: ThemeMode;
+  readonly mode: ResolvedThemeMode;
   /** The colour of a role; `undefined` when the theme leaves it to the terminal. */
   token(name: TokenName): string | undefined;
   /** A colour as given to a component: a role (`'@warn'`) becomes its colour, anything else stays. */
@@ -158,7 +203,7 @@ export interface Palette {
   fade(color: string): string;
 }
 
-function makePalette(mode: ThemeMode, colors: Colors): Palette {
+function makePalette(mode: ResolvedThemeMode, colors: Colors): Palette {
   const token = (name: TokenName): string | undefined => colors[name];
   return {
     mode,
@@ -168,16 +213,57 @@ function makePalette(mode: ThemeMode, colors: Colors): Palette {
       const name = value.slice(1);
       return (TOKEN_NAMES as readonly string[]).includes(name) ? token(name as TokenName) : value;
     },
-    paintsDim: mode === 'otheater',
+    paintsDim: mode !== 'terminal',
     fade: (color) =>
-      mode === 'otheater' ? blendHex(color, MOCKUP_BACKGROUND, WEEK_OPACITY) : color,
+      mode === 'terminal'
+        ? color
+        : blendHex(
+            color,
+            mode === 'otheater' ? MOCKUP_BACKGROUND : MOCKUP_LIGHT_BACKGROUND,
+            WEEK_OPACITY,
+          ),
   };
 }
 
 export const TERMINAL_PALETTE: Palette = makePalette('terminal', TERMINAL);
 export const OTHEATER_PALETTE: Palette = makePalette('otheater', OTHEATER);
+export const OTHEATER_LIGHT_PALETTE: Palette = makePalette('otheater-light', OTHEATER_LIGHT_COLORS);
+
+/**
+ * `dark` or `light` from `COLORFGBG` (`foreground;background`, the number of an ANSI colour: the
+ * terminals that set it, such as rxvt, Konsole and iTerm2, say 7 or 15 for a light background).
+ * [N] Only that variable is read: a terminal that answers an OSC 11 query is not asked, so without
+ * the variable the answer is `dark` (the mockup's default).
+ */
+export function detectTerminalBackground(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): 'dark' | 'light' {
+  const value = env.COLORFGBG;
+  if (value === undefined) return 'dark';
+  const background = Number.parseInt(value.split(';').pop() ?? '', 10);
+  return background === 7 || background === 15 ? 'light' : 'dark';
+}
+
+/** `auto` settled into the palette it follows; the other modes are themselves. */
+export function resolveThemeMode(
+  mode: ThemeMode,
+  env?: Readonly<Record<string, string | undefined>>,
+): ResolvedThemeMode {
+  if (mode !== 'auto') return mode;
+  return detectTerminalBackground(env) === 'light' ? 'otheater-light' : 'otheater';
+}
 
 /** The palette of a `ui.theme` mode. */
-export function paletteOf(mode: ThemeMode): Palette {
-  return mode === 'terminal' ? TERMINAL_PALETTE : OTHEATER_PALETTE;
+export function paletteOf(
+  mode: ThemeMode,
+  env?: Readonly<Record<string, string | undefined>>,
+): Palette {
+  switch (resolveThemeMode(mode, env)) {
+    case 'terminal':
+      return TERMINAL_PALETTE;
+    case 'otheater-light':
+      return OTHEATER_LIGHT_PALETTE;
+    default:
+      return OTHEATER_PALETTE;
+  }
 }

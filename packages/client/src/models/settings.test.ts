@@ -19,7 +19,7 @@ describe('parseUiSettings', () => {
       },
       runtime: { maxSemiSpaceMB: 2, maxOldSpaceMB: undefined, exitGraceMs: 2000 },
       keyboard: { protocol: 'auto' },
-      keymap: { preset: 'agents', environment: 'auto', overrides: {} },
+      keymap: { preset: 'agents', environment: 'auto', labels: 'plain', overrides: {} },
       tuiLayout: {
         sidebarWidth: 30,
         railWidth: 5,
@@ -52,6 +52,9 @@ describe('parseUiSettings', () => {
       },
       mouse: 'full',
       theme: 'otheater',
+      themePreview: 'live',
+      focusBorder: 'thick',
+      paletteLayout: 'sections',
       clipboardCopy: 'osc52',
       tuiMouse: { wheelLines: 3, copyMaxBytes: 100_000 },
       setup: {
@@ -130,6 +133,7 @@ describe('parseUiSettings', () => {
       keymap: {
         preset: 'classic',
         environment: 'none',
+        labels: 'caret',
         overrides: { 'app.quit': ['Ctrl+X'], bad: 3 },
       },
       tuiLayout: { sidebarWidth: 40, railWidth: 99, chatStep: 4, scrollStep: 'line' },
@@ -137,6 +141,7 @@ describe('parseUiSettings', () => {
     expect(settings.keymap).toEqual({
       preset: 'classic',
       environment: 'none',
+      labels: 'caret',
       overrides: { 'app.quit': ['Ctrl+X'] },
     });
     expect(settings.tuiLayout).toMatchObject({
@@ -146,6 +151,7 @@ describe('parseUiSettings', () => {
       scrollStep: 'line',
     });
     expect(parseUiSettings({ keymap: { preset: 'vim' } }).keymap.preset).toBe('agents');
+    expect(parseUiSettings({ keymap: { labels: 'emacs' } }).keymap.labels).toBe('plain');
   });
 
   it('reads ui.tuiLayout.density and falls back to comfortable', () => {
@@ -332,6 +338,26 @@ describe('parseUiSettings', () => {
     expect(parseUiSettings({ theme: 'otheater' }).theme).toBe('otheater');
     expect(parseUiSettings({ theme: 'solarized' }).theme).toBe('otheater');
     expect(parseUiSettings({ theme: 3 }).theme).toBe('otheater');
+  });
+
+  it('reads the light and the automatic theme of N403', () => {
+    expect(parseUiSettings({ theme: 'otheater-light' }).theme).toBe('otheater-light');
+    expect(parseUiSettings({ theme: 'auto' }).theme).toBe('auto');
+  });
+
+  it('reads ui.themePreview, ui.focusBorder and ui.paletteLayout and falls back key by key', () => {
+    const set = parseUiSettings({
+      themePreview: 'off',
+      focusBorder: 'round',
+      paletteLayout: 'flat',
+    });
+    expect(set.themePreview).toBe('off');
+    expect(set.focusBorder).toBe('round');
+    expect(set.paletteLayout).toBe('flat');
+    const bad = parseUiSettings({ themePreview: 'maybe', focusBorder: 'double', paletteLayout: 3 });
+    expect(bad.themePreview).toBe('live');
+    expect(bad.focusBorder).toBe('thick');
+    expect(bad.paletteLayout).toBe('sections');
   });
 
   it('reads ui.settingsTab and falls back key by key', () => {

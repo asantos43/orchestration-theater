@@ -24,7 +24,7 @@ const DEFAULTS: Record<string, string[]> = {
   'layout.togglePanel': ['Alt+J'],
   'layout.narrowChat': ['Ctrl+Shift+Left'],
   'layout.widenChat': ['Ctrl+Shift+Right'],
-  'tabs.add': ['Alt+A'],
+  'tabs.add': ['Alt+A', 'Ctrl+T'],
   'tabs.close': ['Alt+W'],
   'palette.open': ['Alt+K', 'F1'],
   'tabs.open.settings': ['F5'],
@@ -169,7 +169,7 @@ describe('ui.keymap.overrides', () => {
       overrides: { 'tabs.add': 'Alt+S' },
     });
     expect(result.errors).toHaveLength(1);
-    expect(result.keymap.bindings.get('tabs.add')).toEqual(['Alt+A']);
+    expect(result.keymap.bindings.get('tabs.add')).toEqual(['Alt+A', 'Ctrl+T']);
   });
 
   it('ignores the environment with ui.keymap.environment: none', () => {

@@ -52,6 +52,9 @@ import {
   UiSetupConfigSchema,
   UiSidebarConfigSchema,
   UiThemeModeSchema,
+  UiThemePreviewSchema,
+  UiFocusBorderSchema,
+  UiPaletteLayoutSchema,
   UiTuiLayoutConfigSchema,
   UiTrajectoriesConfigSchema,
   UiUsageConfigSchema,
@@ -4398,6 +4401,12 @@ export const DaemonConfigSchema = z
         mouse: UiMouseModeSchema.default('full'),
         /** The colours of the terminal interface: `otheater` (the palette of the mockup) or `terminal`. */
         theme: UiThemeModeSchema.default('otheater'),
+        /** The theme picker shows the row under the cursor at once (`live`) or only on Enter (`off`) [proposta]. */
+        themePreview: UiThemePreviewSchema.default('live'),
+        /** The border of the area that has the focus: `thick` (the mockup's) or `round` [proposta]. */
+        focusBorder: UiFocusBorderSchema.default('thick'),
+        /** The command palette by sections (`sections`) or in one list (`flat`) [proposta]. */
+        paletteLayout: UiPaletteLayoutSchema.default('sections'),
         /** The rendering of the terminal interface (N37). */
         render: UiRenderConfigSchema.prefault({}),
         /** The Node runtime of the terminal interface (N37). */

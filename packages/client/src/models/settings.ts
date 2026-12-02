@@ -86,6 +86,8 @@ export type SidebarEdgeMode = (typeof SIDEBAR_EDGE_MODES)[number];
 export interface UiKeymapSettings {
   readonly preset: KeymapPresetName;
   readonly environment: KeymapEnvironmentSetting;
+  /** `ui.keymap.labels`: how a key is written in the bar, the palette and the help. */
+  readonly labels: KeyLabelStyle;
   /** Action id to a combination, a list, or `[]` to take the shortcut away. */
   readonly overrides: Record<string, string | string[]>;
 }
@@ -152,8 +154,29 @@ export interface UiChatSettings {
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
 export type MouseMode = (typeof MOUSE_MODES)[number];
 
-export const THEME_MODES = ['otheater', 'terminal'] as const;
+/**
+ * `ui.theme`: `otheater` (the dark palette of the mockup), `otheater-light` (its light twin, N276),
+ * `auto` (one of the two, by what the terminal says of its background; dark when it does not say,
+ * N403 [proposta]) and `terminal` (the 16 named colours of the terminal).
+ */
+export const THEME_MODES = ['otheater', 'otheater-light', 'auto', 'terminal'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
+
+/** `ui.themePreview` [proposta] (N403): the theme picker shows the row under the cursor (`live`) or not (`off`). */
+export const THEME_PREVIEW_MODES = ['live', 'off'] as const;
+export type ThemePreviewMode = (typeof THEME_PREVIEW_MODES)[number];
+
+/** `ui.focusBorder` [proposta] (N403): the border of the area with the focus, `thick` (the mockup's) or `round`. */
+export const FOCUS_BORDER_MODES = ['thick', 'round'] as const;
+export type FocusBorderMode = (typeof FOCUS_BORDER_MODES)[number];
+
+/** `ui.paletteLayout` [proposta] (N403): the palette by `sections` or as a `flat` list. */
+export const PALETTE_LAYOUT_MODES = ['sections', 'flat'] as const;
+export type PaletteLayoutMode = (typeof PALETTE_LAYOUT_MODES)[number];
+
+/** `ui.keymap.labels` [proposta] (N35, N403): `plain` is `Ctrl+B`, `caret` is the mockup's `^B`. */
+export const KEY_LABEL_STYLES = ['plain', 'caret'] as const;
+export type KeyLabelStyle = (typeof KEY_LABEL_STYLES)[number];
 
 export const CLIPBOARD_COPY_MODES = ['osc52', 'system', 'auto', 'off'] as const;
 export type ClipboardCopyMode = (typeof CLIPBOARD_COPY_MODES)[number];
@@ -312,6 +335,12 @@ export interface UiSettings {
   readonly mouse: MouseMode;
   /** `ui.theme`: the colours of the screen, the palette of the mockup or the terminal's own 16. */
   readonly theme: ThemeMode;
+  /** `ui.themePreview`: the theme picker applies the row under the cursor at once. */
+  readonly themePreview: ThemePreviewMode;
+  /** `ui.focusBorder`: the border of the area with the focus. */
+  readonly focusBorder: FocusBorderMode;
+  /** `ui.paletteLayout`: the palette by sections or flat. */
+  readonly paletteLayout: PaletteLayoutMode;
   /** `ui.clipboard.copy` (N36). */
   readonly clipboardCopy: ClipboardCopyMode;
   readonly tuiMouse: UiTuiMouseSettings;
@@ -346,6 +375,7 @@ export const DEFAULT_KEYBOARD: UiKeyboardSettings = { protocol: 'auto' };
 export const DEFAULT_KEYMAP: UiKeymapSettings = {
   preset: 'agents',
   environment: 'auto',
+  labels: 'plain',
   overrides: {},
 };
 
@@ -439,6 +469,9 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   usage: DEFAULT_USAGE_SETTINGS,
   mouse: 'full',
   theme: 'otheater',
+  themePreview: 'live',
+  focusBorder: 'thick',
+  paletteLayout: 'sections',
   clipboardCopy: 'osc52',
   tuiMouse: DEFAULT_TUI_MOUSE,
   setup: DEFAULT_SETUP,
@@ -570,6 +603,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
         KEYMAP_ENVIRONMENTS,
         DEFAULT_KEYMAP.environment,
       ),
+      labels: oneOf(field(keymap, 'labels'), KEY_LABEL_STYLES, DEFAULT_KEYMAP.labels),
       overrides: overrides(field(keymap, 'overrides')),
     },
     tuiLayout: {
@@ -647,6 +681,21 @@ export function parseUiSettings(ui: unknown): UiSettings {
     usage: parseUsageSettings(field(source, 'usage')),
     mouse: oneOf(field(source, 'mouse'), MOUSE_MODES, DEFAULT_UI_SETTINGS.mouse),
     theme: oneOf(field(source, 'theme'), THEME_MODES, DEFAULT_UI_SETTINGS.theme),
+    themePreview: oneOf(
+      field(source, 'themePreview'),
+      THEME_PREVIEW_MODES,
+      DEFAULT_UI_SETTINGS.themePreview,
+    ),
+    focusBorder: oneOf(
+      field(source, 'focusBorder'),
+      FOCUS_BORDER_MODES,
+      DEFAULT_UI_SETTINGS.focusBorder,
+    ),
+    paletteLayout: oneOf(
+      field(source, 'paletteLayout'),
+      PALETTE_LAYOUT_MODES,
+      DEFAULT_UI_SETTINGS.paletteLayout,
+    ),
     clipboardCopy: oneOf(
       field(clipboard, 'copy'),
       CLIPBOARD_COPY_MODES,

@@ -179,7 +179,7 @@ export function App(props: AppProps): ReactNode {
   return (
     <I18nextProvider i18n={props.i18n}>
       <RenderControlProvider value={control}>
-        <ThemeProvider mode={props.settings.theme}>
+        <ThemeProvider mode={props.settings.theme} focusBorder={props.settings.focusBorder}>
           <EditionProvider edition={props.edition}>
             <MouseLayer
               mode={props.settings.mouse}
