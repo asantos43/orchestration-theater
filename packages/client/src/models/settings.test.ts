@@ -30,9 +30,10 @@ describe('parseUiSettings', () => {
         scrollStep: 'half',
         density: 'comfortable',
         sidebarEdge: 'tab',
-        columns: 'two',
+        columns: 'three',
         contextColumn: 'auto',
         diffView: 'unified',
+        quotaForecast: 'linear',
       },
       trajectories: { open: 'last', keep: 5000, diffLines: 200, follow: 'latest' },
       chat: {
@@ -50,7 +51,16 @@ describe('parseUiSettings', () => {
       usage: {
         groupBy: 'profile',
         refreshSeconds: 30,
-        sections: ['totals', 'groups', 'budget', 'trend', 'bottlenecks', 'play', 'telemetry'],
+        sections: [
+          'totals',
+          'groups',
+          'budget',
+          'quotas',
+          'trend',
+          'bottlenecks',
+          'play',
+          'telemetry',
+        ],
         trendDays: 14,
         spanRows: 40,
       },
@@ -179,19 +189,31 @@ describe('parseUiSettings', () => {
 
   it('reads ui.tuiLayout.columns, contextColumn and diffView and falls back to the defaults (N403)', () => {
     const base = parseUiSettings({}).tuiLayout;
-    expect([base.columns, base.contextColumn, base.diffView]).toEqual(['two', 'auto', 'unified']);
+    expect([base.columns, base.contextColumn, base.diffView]).toEqual(['three', 'auto', 'unified']);
     const set = parseUiSettings({
-      tuiLayout: { columns: 'three', contextColumn: 'attention', diffView: 'side_by_side' },
+      tuiLayout: { columns: 'two', contextColumn: 'attention', diffView: 'side_by_side' },
     }).tuiLayout;
     expect([set.columns, set.contextColumn, set.diffView]).toEqual([
-      'three',
+      'two',
       'attention',
       'side_by_side',
     ]);
     const bad = parseUiSettings({
       tuiLayout: { columns: 'four', contextColumn: 1, diffView: 'split' },
     }).tuiLayout;
-    expect([bad.columns, bad.contextColumn, bad.diffView]).toEqual(['two', 'auto', 'unified']);
+    expect([bad.columns, bad.contextColumn, bad.diffView]).toEqual(['three', 'auto', 'unified']);
+  });
+
+  it('reads ui.tuiLayout.quotaForecast and falls back to linear (N403)', () => {
+    expect(parseUiSettings({}).tuiLayout.quotaForecast).toBe('linear');
+    for (const mode of ['linear', 'recent', 'off'] as const) {
+      expect(parseUiSettings({ tuiLayout: { quotaForecast: mode } }).tuiLayout.quotaForecast).toBe(
+        mode,
+      );
+    }
+    expect(parseUiSettings({ tuiLayout: { quotaForecast: 'cubic' } }).tuiLayout.quotaForecast).toBe(
+      'linear',
+    );
   });
 
   it('keeps ui.tuiLayout.contextWidth inside 24..80 (N403)', () => {

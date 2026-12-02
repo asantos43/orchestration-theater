@@ -963,6 +963,7 @@ function ShellBody(props: ShellProps): ReactNode {
               width={geometry.context.width}
               height={height}
               mode={tuning.contextColumn}
+              forecast={tuning.quotaForecast}
               now={props.now ?? Date.now}
             />
           )}

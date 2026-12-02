@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { fillBar, fit } from '@otheater/client';
+import { fillBar, fit, type QuotaForecastMode } from '@otheater/client';
 import type { ApiQuotaWindow } from '@otheater/protocol';
 import type { TokenName } from '../layout/palette.js';
 import type { AttentionItem } from './attention.js';
@@ -8,11 +8,20 @@ import { seg, spread, type Line, type Say, type Seg } from './lines.js';
 /**
  * The table of the quota of each account (variant `drawCotas` of the mockup, N403): the window of
  * 5 hours and the one of 7 days with the bar of what is left, when each resets, and a forecast.
- * [proposta] The forecast is linear: the window's use so far, projected at the same pace until
- * 100%. It says `acaba HH:MM` when that comes before the reset, and `folga` when it does not.
+ * The forecast follows `ui.tuiLayout.quotaForecast` (owner, 2026-12-01): `linear` (default) projects
+ * the window's use so far at the same pace until 100%, `recent` projects the pace of the last hour
+ * only (from the readings the screen keeps; with less than {@link RECENT_MIN} of readings it falls
+ * back to the linear pace, the best it has), and `off` draws no forecast (no column, no warning).
+ * It says `acaba HH:MM` when the account runs out before the reset, and `folga` when it does not.
  * Spending in money (an API key) and slots have no window in the protocol, so such an account
  * shows `sem janela`; they stay out of the table's forecast.
  */
+
+/** One reading of a window: when it was taken and how much was used. */
+export interface QuotaSample {
+  readonly at: number;
+  readonly usedPercent: number;
+}
 
 export interface QuotaAccount {
   /** `<client>/<profile>`. */
@@ -20,6 +29,8 @@ export interface QuotaAccount {
   /** The account an Actor is using now (`●`). */
   readonly inUse: boolean;
   readonly windows: readonly ApiQuotaWindow[];
+  /** The readings the screen took of each window (by its name), oldest first; only `recent` uses them. */
+  readonly history?: Readonly<Record<string, readonly QuotaSample[]>> | undefined;
 }
 
 export interface QuotaOptions {
@@ -28,6 +39,8 @@ export interface QuotaOptions {
   readonly say: Say;
   /** `HH:MM` of a stamp; the screen gives the local time, a test its own. */
   readonly clock: (timestamp: number) => string;
+  /** `ui.tuiLayout.quotaForecast`; `linear` when absent. */
+  readonly forecast?: QuotaForecastMode | undefined;
 }
 
 /** `HH:MM` in the local time of the terminal. */
@@ -74,6 +87,10 @@ export function pickWindows(windows: readonly ApiQuotaWindow[]): {
   return { short, long };
 }
 
+/** `recent` looks at this much of the past, and needs at least {@link RECENT_MIN} of it. */
+export const RECENT_SPAN = HOUR;
+export const RECENT_MIN = 5 * MINUTE;
+
 /** When the window runs out at its pace so far, `undefined` when it cannot be told (no reset, no use). */
 export function exhaustionAt(window: ApiQuotaWindow, now: number): number | undefined {
   const length = windowLength(window.window);
@@ -82,6 +99,34 @@ export function exhaustionAt(window: ApiQuotaWindow, now: number): number | unde
   const elapsed = now - start;
   if (elapsed <= 0) return undefined;
   return start + (elapsed * 100) / window.usedPercent;
+}
+
+/**
+ * When the window runs out at the pace of the last hour. The pace comes from the oldest reading of
+ * the last hour that is still in this window (a drop in the use is a reset: the readings before it
+ * are left out). `Infinity` when the use did not grow (it never runs out at that pace). Without
+ * {@link RECENT_MIN} of readings it is the linear pace.
+ */
+export function recentExhaustionAt(
+  window: ApiQuotaWindow,
+  samples: readonly QuotaSample[],
+  now: number,
+): number | undefined {
+  const length = windowLength(window.window);
+  if (length === undefined || window.resetsAt === null) return undefined;
+  const start = window.resetsAt - length;
+  const mine = [...samples, { at: now, usedPercent: window.usedPercent }]
+    .filter((sample) => sample.at >= Math.max(now - RECENT_SPAN, start) && sample.at <= now)
+    .sort((a, b) => a.at - b.at);
+  let from = 0;
+  for (let index = 1; index < mine.length; index += 1) {
+    if ((mine[index]?.usedPercent ?? 0) < (mine[index - 1]?.usedPercent ?? 0)) from = index;
+  }
+  const first = mine[from];
+  if (first === undefined || now - first.at < RECENT_MIN) return exhaustionAt(window, now);
+  const pace = (window.usedPercent - first.usedPercent) / (now - first.at);
+  if (pace <= 0) return Infinity;
+  return now + (100 - window.usedPercent) / pace;
 }
 
 export interface Forecast {
@@ -95,16 +140,24 @@ export interface Forecast {
   readonly urgency: 0 | 1 | 2;
 }
 
-/** [proposta] Within this time of running out the forecast is `!!` (one `!` otherwise). */
+/** Within this time of running out the forecast is `!!` (one `!` otherwise). */
 export const URGENT_WITHIN = 15 * MINUTE;
 
-export function forecastOf(account: QuotaAccount, now: number): Forecast {
+export function forecastOf(
+  account: QuotaAccount,
+  now: number,
+  mode: QuotaForecastMode = 'linear',
+): Forecast {
+  if (mode === 'off') return { kind: undefined, urgency: 0 };
   const { short, long } = pickWindows(account.windows);
   let worst: { at: number; resetsAt: number } | undefined;
   let known = false;
   for (const window of [short, long]) {
     if (window === undefined) continue;
-    const at = exhaustionAt(window, now);
+    const at =
+      mode === 'recent'
+        ? recentExhaustionAt(window, account.history?.[window.window] ?? [], now)
+        : exhaustionAt(window, now);
     if (at === undefined || window.resetsAt === null) continue;
     known = true;
     if (at < window.resetsAt && (worst === undefined || at < worst.at)) {
@@ -144,10 +197,11 @@ function windowCells(
 }
 
 /** `Conta  5h restante  reinicia  7d restante  reinicia  previsão`, as the mockup places them. */
-export function quotaHeaderLine(say: Say): Line {
+export function quotaHeaderLine(say: Say, mode: QuotaForecastMode = 'linear'): Line {
+  const tail = mode === 'off' ? '' : say('variants.quota.forecast');
   return [
     seg(
-      `  ${fit(say('variants.quota.account'), 15)}${fit(say('variants.quota.short'), 14)}${fit(say('variants.quota.resets'), 10)}${fit(say('variants.quota.long'), 14)}${fit(say('variants.quota.resets'), 10)}${say('variants.quota.forecast')}`,
+      `  ${fit(say('variants.quota.account'), 15)}${fit(say('variants.quota.short'), 14)}${fit(say('variants.quota.resets'), 10)}${fit(say('variants.quota.long'), 14)}${fit(say('variants.quota.resets'), 10)}${tail}`.trimEnd(),
       undefined,
       { dim: true },
     ),
@@ -163,7 +217,8 @@ export function quotaRowLine(account: QuotaAccount, options: QuotaOptions): Line
   if (short === undefined && long === undefined) {
     return [...marker, seg(name), seg(say('variants.quota.noWindow'), undefined, { dim: true })];
   }
-  const forecast = forecastOf(account, now);
+  const mode = options.forecast ?? 'linear';
+  const forecast = forecastOf(account, now, mode);
   const tail: Seg =
     forecast.kind === 'runs_out' && forecast.at !== undefined
       ? seg(
@@ -178,7 +233,7 @@ export function quotaRowLine(account: QuotaAccount, options: QuotaOptions): Line
     seg(name),
     ...windowCells(short, now, ['█', '░'], 7),
     ...windowCells(long, now, ['━', '─'], 7),
-    tail,
+    ...(mode === 'off' ? [] : [tail]),
   ];
 }
 
@@ -215,7 +270,7 @@ export function quotaTableLines(
   if (folded) return [title];
   return [
     title,
-    quotaHeaderLine(say),
+    quotaHeaderLine(say, options.forecast),
     ...accounts.map((account) => quotaRowLine(account, options)),
     [],
     quotaLegendLine(say),
@@ -225,11 +280,11 @@ export function quotaTableLines(
 /** An account that runs out before its window resets is a warning in the attention queue. */
 export function quotaWarnings(
   accounts: readonly QuotaAccount[],
-  options: Pick<QuotaOptions, 'now' | 'say' | 'clock'>,
+  options: Pick<QuotaOptions, 'now' | 'say' | 'clock' | 'forecast'>,
 ): AttentionItem[] {
   const items: AttentionItem[] = [];
   for (const account of accounts) {
-    const forecast = forecastOf(account, options.now);
+    const forecast = forecastOf(account, options.now, options.forecast ?? 'linear');
     if (
       forecast.kind !== 'runs_out' ||
       forecast.at === undefined ||

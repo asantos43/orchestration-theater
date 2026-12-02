@@ -322,6 +322,39 @@ describe('the spans of the play', () => {
   });
 });
 
+describe('the quota by account (P22d, ui.usage.sections has `quotas` by default)', () => {
+  it('is one of the default sections, after the budget', () => {
+    const names = DEFAULT_UI_SETTINGS.usage.sections;
+    expect(names).toContain('quotas');
+    expect(names.indexOf('quotas')).toBe(names.indexOf('budget') + 1);
+  });
+
+  it('draws the table of the accounts of the quota store, with no read of its own', async () => {
+    const fake = online();
+    seedStores(fake.stores);
+    const stub = stubPanels(fake);
+    const app = await open(fake, only(['quotas']));
+    await app.waitForText('Quota by account');
+    const frame = app.frame();
+    expect(frame).toContain('claude-main');
+    expect(frame).toContain('codex-work');
+    expect(reads(stub, 'getAnalysis')).toBe(0);
+  });
+
+  it('draws no forecast column with ui.tuiLayout.quotaForecast = off', async () => {
+    const fake = online();
+    seedStores(fake.stores);
+    stubPanels(fake);
+    const settings = only(['quotas']);
+    const app = await open(fake, {
+      ...settings,
+      tuiLayout: { ...settings.tuiLayout, quotaForecast: 'off' },
+    });
+    await app.waitForText('Quota by account');
+    expect(app.frame()).not.toMatch(/Forecast/i);
+  });
+});
+
 describe('the state of the telemetry', () => {
   it('shows the receiver, the refused batches, the base and the export with its drops', async () => {
     const fake = online();

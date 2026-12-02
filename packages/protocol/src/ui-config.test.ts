@@ -24,6 +24,7 @@ import {
   UI_COLUMNS_MODES,
   UI_CONTEXT_COLUMN_MODES,
   UI_DIFF_VIEWS,
+  UI_QUOTA_FORECAST_MODES,
   UI_USAGE_SECTIONS,
   UiUsageConfigSchema,
   UiTuiMouseConfigSchema,
@@ -56,9 +57,10 @@ describe('ui.* schemas of the terminal', () => {
       scrollStep: 'half',
       density: 'comfortable',
       sidebarEdge: 'tab',
-      columns: 'two',
+      columns: 'three',
       contextColumn: 'auto',
       diffView: 'unified',
+      quotaForecast: 'linear',
     });
   });
 
@@ -83,6 +85,10 @@ describe('ui.* schemas of the terminal', () => {
     }
     for (const mode of UI_DIFF_VIEWS) {
       expect(UiTuiLayoutConfigSchema.parse({ diffView: mode }).diffView).toBe(mode);
+    }
+    expect(UiTuiLayoutConfigSchema.safeParse({ quotaForecast: 'cubic' }).success).toBe(false);
+    for (const mode of UI_QUOTA_FORECAST_MODES) {
+      expect(UiTuiLayoutConfigSchema.parse({ quotaForecast: mode }).quotaForecast).toBe(mode);
     }
     expect(UiTuiLayoutConfigSchema.safeParse({ contextWidth: 23 }).success).toBe(false);
     expect(UiTuiLayoutConfigSchema.safeParse({ contextWidth: 81 }).success).toBe(false);
@@ -156,7 +162,16 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiUsageConfigSchema.parse({})).toEqual({
       groupBy: 'profile',
       refreshSeconds: 30,
-      sections: ['totals', 'groups', 'budget', 'trend', 'bottlenecks', 'play', 'telemetry'],
+      sections: [
+        'totals',
+        'groups',
+        'budget',
+        'quotas',
+        'trend',
+        'bottlenecks',
+        'play',
+        'telemetry',
+      ],
       trendDays: 14,
       spanRows: 40,
     });
@@ -171,6 +186,7 @@ describe('ui.* schemas of the terminal', () => {
       'totals',
       'groups',
       'budget',
+      'quotas',
       'trend',
       'bottlenecks',
       'play',

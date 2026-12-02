@@ -12,6 +12,7 @@ import {
   quotaWarnings,
   windowLength,
   type QuotaAccount,
+  type QuotaSample,
 } from './quota-table.js';
 import type { Say } from './lines.js';
 import { clockSp, DAY, HOUR, MINUTE, NOW, ptSay, texts } from './variants.test-support.js';
@@ -164,5 +165,78 @@ describe('the warnings the forecast puts in the attention queue', () => {
         detail: 'antes do reinício 10:50',
       },
     ]);
+  });
+});
+
+describe('ui.tuiLayout.quotaForecast: linear, recent and off (N403, 2026-12-01)', () => {
+  const half = window('5h', 50, 150 * MINUTE);
+  const sample = (minutesAgo: number, usedPercent: number): QuotaSample => ({
+    at: NOW - minutesAgo * MINUTE,
+    usedPercent,
+  });
+  const account = (...history: QuotaSample[]): QuotaAccount => ({
+    profile: 'cc/ritmo',
+    inUse: false,
+    windows: [half],
+    history: { '5h': history },
+  });
+
+  it('linear (the default) ignores the readings: 50% with half the window gone has slack', () => {
+    expect(forecastOf(account(sample(30, 20)), NOW)).toEqual({ kind: 'ok', urgency: 0 });
+    expect(forecastOf(account(sample(30, 20)), NOW, 'linear')).toEqual({ kind: 'ok', urgency: 0 });
+  });
+
+  it('recent takes the pace of the last hour: 30 points in 30 minutes runs out in 50 minutes', () => {
+    const forecast = forecastOf(account(sample(30, 20)), NOW, 'recent');
+    expect(forecast).toMatchObject({ kind: 'runs_out', at: NOW + 50 * MINUTE, urgency: 1 });
+  });
+
+  it('recent leaves out the readings older than an hour and the ones before a reset', () => {
+    // The reading of 90 minutes ago is out; the one of 20 minutes ago (10%) gives 2 points a minute.
+    const old = forecastOf(account(sample(90, 0), sample(20, 10)), NOW, 'recent');
+    expect(old).toMatchObject({ kind: 'runs_out', at: NOW + 25 * MINUTE });
+    // 80% before a drop to 10%: the drop is a reset, so the pace starts at the 10% reading.
+    const reset = forecastOf(
+      account(sample(50, 80), sample(40, 10), sample(20, 30)),
+      NOW,
+      'recent',
+    );
+    expect(reset).toMatchObject({ kind: 'runs_out', at: NOW + 50 * MINUTE });
+  });
+
+  it('recent says slack when the use did not grow in the last hour', () => {
+    expect(forecastOf(account(sample(30, 50)), NOW, 'recent')).toEqual({ kind: 'ok', urgency: 0 });
+  });
+
+  it('recent falls back to the linear pace with under 5 minutes of readings', () => {
+    expect(forecastOf(account(sample(2, 49)), NOW, 'recent')).toEqual(
+      forecastOf(account(), NOW, 'linear'),
+    );
+    expect(forecastOf(account(), NOW, 'recent')).toEqual({ kind: 'ok', urgency: 0 });
+  });
+
+  it('off has no forecast, no column and no warning', () => {
+    expect(forecastOf(ACCOUNT_PESSOAL, NOW, 'off')).toEqual({ kind: undefined, urgency: 0 });
+    const lines = texts(
+      quotaTableLines(accounts, false, {
+        now: NOW,
+        width: 83,
+        say,
+        clock: clockSp,
+        forecast: 'off',
+      }),
+    );
+    expect(lines.join('\n')).not.toMatch(/previsão|acaba|folga/);
+    expect(lines.some((line) => line.includes('Conta'))).toBe(true);
+    expect(lines.some((line) => line.includes('cc/pessoal'))).toBe(true);
+    expect(quotaWarnings(accounts, { now: NOW, say, clock: clockSp, forecast: 'off' })).toEqual([]);
+  });
+
+  it('recent warns in the attention queue by the recent pace', () => {
+    const options = { now: NOW, say, clock: clockSp };
+    expect(
+      quotaWarnings([account(sample(30, 20))], { ...options, forecast: 'recent' }),
+    ).toHaveLength(1);
+    expect(quotaWarnings([account(sample(30, 20))], options)).toEqual([]);
   });
 });
