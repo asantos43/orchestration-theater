@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiContext } from './api-context.js';
 import { Chat } from './components/Chat.js';
 import { ChatRuntimeContext, IndicationsContext } from './components/chat/chat-context.js';
+import { emitFileIndication } from './files/indications.js';
 import { createWebI18n } from './i18n.js';
 import {
   click,
@@ -521,6 +522,24 @@ describe('the chat in the api data mode', () => {
     expect(app.container.querySelectorAll('#tray .tchip')).toHaveLength(1);
     click(query(app.container, '#tray .btn.ghost'));
     expect(app.registry.list()).toHaveLength(0);
+  });
+
+  it('takes the selection of the Files tab (Ctrl+Shift+L) into the tray', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    await connect(app);
+    let taken = false;
+    act(() => {
+      taken = emitFileIndication({ scenarioId: 'S1', path: 'src/a.ts', text: 'let a = 1;' });
+    });
+    expect(taken).toBe(true);
+    await settle(() => app.container.querySelectorAll('#tray .tchip').length === 1, 'the chip');
+    expect(app.registry.list()).toMatchObject([
+      { id: 'I1', kind: 'code_snippet', label: 'src/a.ts', tab: 'files', content: 'let a = 1;' },
+    ]);
+    app.unmount();
+    mounted = undefined;
+    expect(emitFileIndication({ scenarioId: 'S1', path: 'b.ts', text: 'b' })).toBe(false);
   });
 
   it('shows the notice of the missing protection and of the new version', async () => {

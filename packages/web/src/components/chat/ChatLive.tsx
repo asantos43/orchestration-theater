@@ -2,6 +2,7 @@
 import type { ApiClient, DaemonStores } from '@otheater/client';
 import { useTranslation } from 'react-i18next';
 import { useApiConnection, useStoreState } from '../../api-context.js';
+import { useFileIndicationSink } from './chat-context.js';
 import { ChatHeader } from './ChatHeader.js';
 import { Composer } from './Composer.js';
 import { DecisionCard } from './DecisionCard.js';
@@ -30,6 +31,7 @@ export function ChatLive(props: ChatLiveProps) {
   const { t } = useTranslation();
   const { client, stores, scenarioId } = props;
   const settings = useChatSettings(client);
+  useFileIndicationSink();
   const { session, state } = useChatSession(client, scenarioId, settings);
   const link = useApiConnection();
   const live = link === 'open';
