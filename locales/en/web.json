@@ -9,6 +9,7 @@
     "usage": "Usage",
     "settings": "Settings",
     "plugins": "Plugins",
+    "files": "Files",
     "close": "Close tab",
     "open": "Open tab",
     "isOpen": "open",
@@ -551,6 +552,65 @@
     "active": "active",
     "inactive": "inactive"
   },
+  "files": {
+    "mode": {
+      "label": "Mode",
+      "view": "View",
+      "edit": "Edit"
+    },
+    "actor": {
+      "label": "Actor:",
+      "active": "active",
+      "idle": "idle",
+      "simulate": "Simulates the Actor state in the mockup"
+    },
+    "edit": {
+      "locked": "Actor active — editing blocked",
+      "free": "Actor idle — editing allowed",
+      "freeActive": "Actor active — editing allowed",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving…",
+      "label": "Text of {{path}}"
+    },
+    "pdf": {
+      "page": "Page {{page}} of {{total}}"
+    },
+    "meta": {
+      "file": "{{type}} · {{size}}"
+    },
+    "tree": {
+      "label": "Files of the worktree",
+      "loading": "Reading the folder…",
+      "empty": "Empty folder",
+      "failed": "Could not read the folder: {{message}}",
+      "retry": "Try again",
+      "more": "Show more",
+      "moreLoading": "Reading…",
+      "reload": "Reload"
+    },
+    "empty": {
+      "noScenario": "Pick a scenario in the side bar to see its files.",
+      "noFile": "Pick a file in the tree.",
+      "loading": "Opening the file…"
+    },
+    "notice": {
+      "changedOnDisk": "The file changed on disk after you opened it. Reload it to see the new text, or overwrite it with yours.",
+      "reload": "Reload",
+      "overwrite": "Overwrite",
+      "actorActive": "An Actor is working on this demand: the file was not saved.",
+      "off": "Editing is turned off: the file can only be viewed.",
+      "notText": "This file is not text: it can only be viewed.",
+      "tooLarge": "This file is over the size limit: it can only be viewed.",
+      "readOnly": "This file can only be viewed.",
+      "saved": "Saved.",
+      "saveFailed": "Could not save: {{message}}",
+      "loadFailed": "Could not open the file: {{message}}",
+      "indicated": "Selection sent to the chat.",
+      "noSink": "The chat does not take file selections yet.",
+      "noSelection": "Select some text first, then press Ctrl+Shift+L."
+    }
+  },
   "sample": {
     "scenarios": {
       "loja-api": "Piece #14 · Execution",
@@ -825,6 +885,24 @@
             "badge": "network"
           }
         }
+      }
+    },
+    "files": {
+      "meta": {
+        "lines": "{{n}} lines · UTF-8",
+        "image": "image · 1040×380 (drawn in SVG in this mockup)",
+        "pdf": "PDF · {{n}} pages (sample page)"
+      },
+      "image": {
+        "label": "OAuth flow: browser, store API and provider",
+        "browser": "Browser",
+        "login": "/login",
+        "api": "Store API",
+        "service": "OAuthService",
+        "provider": "Provider",
+        "providers": "Google · GitHub",
+        "redirect": "2. redirects with state",
+        "steps": "1. authorize()  3. callback(code)"
       }
     }
   }

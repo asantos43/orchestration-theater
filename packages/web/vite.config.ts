@@ -10,6 +10,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@otheater/client': `${import.meta.dirname}/../client/src/index.ts`,
+      // The package's stylesheet first: the second key would also take `.../styles.css`.
+      '@otheater/file-viewers/styles.css': `${import.meta.dirname}/../file-viewers/src/styles.css`,
+      '@otheater/file-viewers': `${import.meta.dirname}/../file-viewers/src/index.ts`,
       '@otheater/protocol': `${import.meta.dirname}/../protocol/src/index.ts`,
     },
   },

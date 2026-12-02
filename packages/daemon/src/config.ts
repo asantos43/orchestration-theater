@@ -67,6 +67,12 @@ import {
   UPDATE_ROLLBACK_MODES,
   UPDATE_SOURCES,
   FILES_EDIT_MODES,
+  FILES_EXTERNAL_MODES,
+  FILES_LIMIT_MODES,
+  FILES_MARKDOWN_MODES,
+  FILES_PDF_PASSWORD_MODES,
+  FILES_WRAP_MODES,
+  FILES_ZOOM_MODES,
   SHOW_FILE_MODES,
   TERMINAL_ADAPTERS,
   TERMINAL_TOOL_MODES,
@@ -3413,12 +3419,22 @@ export const DaemonConfigSchema = z
          *   comes cut at it and read-only; a binary file over it is refused (413).
          * - `hidden` [proposta: `.git`]: names (a file or a folder, at any depth) the routes do not
          *   list, read or save: for the Producer they are not there.
+         * - `external`, `limits`, `pdf_passwords`, `markdown`, `wrap`, `zoom` [proposta; the
+         *   defaults of N407, P12c]: how the viewers of the panel behave (see
+         *   `FILES_EXTERNAL_MODES` and the next ones in the protocol). The daemon only keeps them
+         *   and serves them in `GET /v1/config`; the web reads them.
          */
         files: z
           .strictObject({
             edit: z.enum(FILES_EDIT_MODES).default('idle_only'),
             max_size: SizeSchema.prefault('8MB'),
             hidden: z.array(z.string().min(1).max(255)).default(['.git']),
+            external: z.enum(FILES_EXTERNAL_MODES).default('frame'),
+            limits: z.enum(FILES_LIMIT_MODES).default('standard'),
+            pdf_passwords: z.enum(FILES_PDF_PASSWORD_MODES).default('session'),
+            markdown: z.enum(FILES_MARKDOWN_MODES).default('formatted'),
+            wrap: z.enum(FILES_WRAP_MODES).default('off'),
+            zoom: z.enum(FILES_ZOOM_MODES).default('auto'),
           })
           .prefault({}),
       })

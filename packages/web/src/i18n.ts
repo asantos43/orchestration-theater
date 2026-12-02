@@ -8,6 +8,8 @@ export const DEFAULT_LOCALE: Locale = 'en';
 
 /** The namespace of the web catalog (`locales/<lang>/web.json`). */
 export const WEB_NAMESPACE = 'web';
+/** The words of the file viewers (`locales/<lang>/fileviewers.json`), given to `@otheater/file-viewers` as labels. */
+export const VIEWERS_NAMESPACE = 'fileviewers';
 
 /** `pt`, `pt-BR`, `pt_PT`... become `pt-BR`; anything else is `en` (architecture 5.22). */
 export function localeFromTag(tag: string | undefined): Locale {
@@ -37,12 +39,22 @@ const files = import.meta.glob<Catalog>('../../../locales/*/web.json', {
   import: 'default',
 });
 
+const viewerFiles = import.meta.glob<Catalog>('../../../locales/*/fileviewers.json', {
+  eager: true,
+  import: 'default',
+});
+
 export function webResources(): Resource {
   const resources: Resource = {};
   for (const [path, catalog] of Object.entries(files)) {
     const language = /\/locales\/([^/]+)\/web\.json$/.exec(path)?.[1];
     if (language === undefined) continue;
     resources[language] = { [WEB_NAMESPACE]: catalog };
+  }
+  for (const [path, catalog] of Object.entries(viewerFiles)) {
+    const language = /\/locales\/([^/]+)\/fileviewers\.json$/.exec(path)?.[1];
+    if (language === undefined) continue;
+    resources[language] = { ...resources[language], [VIEWERS_NAMESPACE]: catalog };
   }
   return resources;
 }
@@ -54,7 +66,7 @@ export async function createWebI18n(locale: Locale = DEFAULT_LOCALE): Promise<I1
     lng: locale,
     fallbackLng: DEFAULT_LOCALE,
     supportedLngs: [...LOCALES],
-    ns: [WEB_NAMESPACE],
+    ns: [WEB_NAMESPACE, VIEWERS_NAMESPACE],
     defaultNS: WEB_NAMESPACE,
     resources: webResources(),
     interpolation: { escapeValue: false },

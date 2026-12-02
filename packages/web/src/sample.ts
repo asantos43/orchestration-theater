@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { FilesEditMode } from '@otheater/protocol';
 
 /*
  * The example data of the mockup (docs/framework-ideas/mockup/app.html), for the empty shell of
@@ -349,3 +350,61 @@ export const SAMPLE_PLUGINS: readonly SamplePlugin[] = [
 
 /** The profile directory the mockup shows on the Claude card of the settings. */
 export const SAMPLE_DIRECTORY = 'profiles/claude-code/empresa';
+
+/*
+ * The Files tab (P12c of docs/32): the tree and the texts of the "4. Arquivos" screen of the mockup.
+ * The texts are the content of the example files (code and prose of a file, as `SAMPLE_EDIT_LINES`
+ * above), not words of the interface; the words around them are in the catalog (`sample.files.*`).
+ */
+
+export type SampleFileKind = 'dir' | 'img' | 'pdf' | 'txt';
+
+export interface SampleFileNode {
+  /** The path in the worktree. */
+  readonly p: string;
+  /** The depth of the row (the mockup's `--d`). */
+  readonly d: number;
+  readonly t: SampleFileKind;
+  /** `A` added, `M` modified, since the base of the demand. */
+  readonly mod?: 'A' | 'M';
+}
+
+export const SAMPLE_FILES_TREE: readonly SampleFileNode[] = [
+  { p: 'docs', d: 0, t: 'dir' },
+  { p: 'docs/fluxo-oauth.png', d: 1, t: 'img' },
+  { p: 'docs/relatorio-q3.pdf', d: 1, t: 'pdf' },
+  { p: 'src', d: 0, t: 'dir' },
+  { p: 'src/auth', d: 1, t: 'dir' },
+  { p: 'src/auth/oauth.ts', d: 2, t: 'txt', mod: 'A' },
+  { p: 'src/auth/session.ts', d: 2, t: 'txt', mod: 'M' },
+  { p: 'src/models', d: 1, t: 'dir' },
+  { p: 'src/models/user.ts', d: 2, t: 'txt' },
+  { p: 'tests', d: 0, t: 'dir' },
+  { p: 'tests/oauth.spec.ts', d: 1, t: 'txt', mod: 'A' },
+  { p: 'package.json', d: 0, t: 'txt' },
+  { p: 'README.md', d: 0, t: 'txt' },
+];
+
+/** The file the screen opens with. */
+export const SAMPLE_FILES_OPEN = 'src/auth/oauth.ts';
+
+/** The pages of the example PDF. */
+export const SAMPLE_FILES_PDF_PAGES = 3;
+
+/** `app.files.edit` of the example (the badge of the edit notice). */
+export const SAMPLE_FILES_EDIT_MODE: FilesEditMode = 'idle_only';
+
+export const SAMPLE_FILES_TEXTS: Readonly<Record<string, string>> = {
+  'src/auth/oauth.ts':
+    "// Fluxo OAuth da loja (D2)\nimport { ProviderRegistry } from './providers';\nimport { UserRepo } from '../models/user';\n\nexport class OAuthService {\n  constructor(private providers: ProviderRegistry, private users: UserRepo) {}\n\n  authorize(provider: 'google' | 'github', state: string): URL {\n    const p = this.providers.get(provider);\n    return p.authorizeUrl({ state, scope: p.defaultScope });\n  }\n\n  async callback(provider: string, code: string, state: string): Promise<Session> {\n    const token = await this.providers.get(provider).exchange(code);\n    const user = await this.users.findOrCreateByProvider(provider, token.profile);\n    return Session.create(user, state);\n  }\n}",
+  'src/auth/session.ts':
+    'export class Session {\n  static create(user: User, state: string): Session {\n    const ttl = config.sessionTtl ?? 3600;\n    const s = new Session(user.id, ttl);\n    s.state = state;\n    return s;\n  }\n  refresh(): Session { return this.expiresSoon() ? Session.renew(this) : this; }\n}',
+  'src/models/user.ts':
+    "export interface User {\n  id: string;\n  provider: 'google' | 'github';\n  nome: string;\n}\n\nexport class UserRepo {\n  findOrCreateByProvider(provider: string, perfil: unknown): Promise<User> { /* … */ }\n}",
+  'tests/oauth.spec.ts':
+    "import { describe, it, expect } from 'vitest';\nimport { OAuthService } from '../src/auth/oauth';\n\ndescribe('oauth.callback', () => {\n  it('troca o código por token (google)', async () => {\n    const svc = new OAuthService(fakeProviders(), fakeUsers());\n    const s = await svc.callback('google', 'abc', 'st1');\n    expect(s.user.id).toBeDefined();\n  });\n});",
+  'package.json':
+    '{\n  "name": "loja-api",\n  "version": "1.4.0",\n  "scripts": {\n    "dev": "tsx watch src/server.ts",\n    "test": "vitest run"\n  }\n}',
+  'README.md':
+    '# loja-api\n\nAPI da loja de exemplo.\n\n## Login\nGoogle e GitHub via OAuth (peça #14).',
+};

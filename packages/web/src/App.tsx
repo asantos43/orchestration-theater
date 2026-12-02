@@ -13,6 +13,7 @@ import {
 } from './context.js';
 import { CHAT_DEFAULT_WIDTH, DEFAULT_OPEN_TABS, type SettingsSub } from './defaults.js';
 import { clampChatWidth } from './chat-width.js';
+import { FilesShownWatcher } from './files/shown-watcher.js';
 import { readStored, writeStored } from './storage.js';
 import { applyTheme, nextThemeMode, readThemeMode, saveThemeMode } from './theme.js';
 
@@ -145,6 +146,7 @@ export function App() {
 
   return (
     <ShellContext.Provider value={shell}>
+      <FilesShownWatcher />
       <div className={classes} id="app" ref={appRef}>
         <Sidebar
           themeMode={themeMode}
