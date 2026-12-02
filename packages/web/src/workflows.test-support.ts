@@ -149,7 +149,7 @@ export class FakeWorkflows {
         allowedProfiles: null,
         roles: this.roles.map((role) => ({
           role,
-          origin: 'framework',
+          origin: 'builtin',
           extends: null,
           source: 'preset',
           whenExhausted: 'wait',

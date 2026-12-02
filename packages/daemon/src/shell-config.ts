@@ -43,4 +43,17 @@ export interface ShellCommandConfig {
 export interface TerminalConfig {
   readonly snippet: { readonly max_lines: number; readonly keep: SnippetKeepMode };
   readonly log_max_size: number;
+  readonly session: TerminalSessionConfig;
+}
+
+/** `terminal.session` once parsed (sizes in bytes, durations in milliseconds; `null` is `off`). */
+export interface TerminalSessionConfig {
+  readonly adapter: 'pipe';
+  readonly max_sessions: number;
+  readonly buffer_size: number;
+  readonly keep_exited: number;
+  readonly shell: readonly string[];
+  readonly run_wait: number;
+  readonly run_timeout: number | null;
+  readonly output_max: number;
 }

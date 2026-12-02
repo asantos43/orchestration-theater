@@ -72,7 +72,7 @@ export default {
     {
       name: 'client-only-protocol-and-zod',
       comment:
-        'packages/client/src runs in Node and in a browser (Phase 12): it may import only itself, @otheater/protocol, @otheater/core (types), zod and zustand (the stores, P11). No daemon, no adapter, no fake-agent, and no Node built-in outside src/node/ [proposta]. Tests may import the test runner and Node.',
+        'packages/client/src runs in Node and in a browser (Phase 12): it may import only itself, @otheater/protocol, @otheater/core (types), zod and zustand (the stores, P11), plus @otheater/workflows (pure logic: the validator and the step types) and yaml (the Workflows tab model, P15b) [proposta]. No daemon, no adapter, no fake-agent, and no Node built-in outside src/node/ [proposta]. Tests may import the test runner and Node.',
       severity: 'error',
       from: {
         path: '^packages/client/src/',
@@ -83,6 +83,9 @@ export default {
           '^packages/client/src/',
           '^packages/protocol/(src|dist)/',
           '(^|/)node_modules/@otheater/protocol/(src|dist)/',
+          '^packages/workflows/(src|dist)/',
+          '(^|/)node_modules/@otheater/workflows/(src|dist)/',
+          '(^|/)node_modules/yaml/',
           '^packages/core/(src|dist)/(?!testing/)',
           '(^|/)node_modules/@otheater/core/(src|dist)/(?!testing/)',
           '(^|/)node_modules/zod/',
@@ -162,7 +165,7 @@ export default {
     {
       name: 'web-only-client-protocol-and-ui-libs',
       comment:
-        'The web app (Phase 12, P2) talks to the daemon only by the API, through @otheater/client (never its src/node/ folder) and @otheater/protocol: outside its tests, packages/web/src imports itself, those two, React, react-dom, i18next and react-i18next, and no Node built-in. Never the daemon, the core, an adapter or the fake-agent [proposta].',
+        'The web app (Phase 12, P2) talks to the daemon only by the API, through @otheater/client (never its src/node/ folder) and @otheater/protocol: outside its tests, packages/web/src imports itself, those two, @otheater/file-viewers and pdfjs-dist (the Files tab, P12c), @xyflow/react (the graphs, P8), CodeMirror 6 and lezer (the YAML editor, P15b) [proposta], React, react-dom, i18next and react-i18next, and no Node built-in. Never the daemon, the core, an adapter or the fake-agent [proposta].',
       severity: 'error',
       from: { path: '^packages/web/src/', pathNot: '\\.(test|test-support)\\.tsx?$' },
       to: {
@@ -172,6 +175,12 @@ export default {
           '(^|/)node_modules/@otheater/client/(src|dist)/(?!node/)',
           '^packages/protocol/(src|dist)/',
           '(^|/)node_modules/@otheater/protocol/(src|dist)/',
+          '(^|/)node_modules/@xyflow/react/',
+          '(^|/)node_modules/@codemirror/(commands|lang-yaml|language|state|view)/',
+          '(^|/)node_modules/@lezer/highlight/',
+          '^packages/file-viewers/(src|dist)/',
+          '(^|/)node_modules/@otheater/file-viewers/(src|dist)/',
+          '(^|/)node_modules/pdfjs-dist/',
           '(^|/)node_modules/(react|react-dom|react-i18next|i18next)/',
           '(^|/)node_modules/@types/(react|react-dom)/',
           '(^|/)node_modules/vite/client',

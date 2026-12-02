@@ -25,7 +25,7 @@ function run(workflowId: string, index: number) {
 function role(id: string) {
   return {
     role: id,
-    origin: 'framework',
+    origin: 'builtin',
     extends: null,
     source: 'preset',
     whenExhausted: 'wait',

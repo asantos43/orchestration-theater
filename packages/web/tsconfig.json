@@ -12,6 +12,7 @@
   "include": ["src", "vite.config.ts", "fidelity"],
   "references": [
     { "path": "../protocol/tsconfig.src.json" },
-    { "path": "../client/tsconfig.src.json" }
+    { "path": "../client/tsconfig.src.json" },
+    { "path": "../file-viewers/tsconfig.src.json" }
   ]
 }

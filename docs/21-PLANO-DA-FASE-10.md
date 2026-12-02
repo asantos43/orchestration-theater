@@ -21,7 +21,7 @@ A fase começa depois do fim da Fase 9 (PRs #282 e #283, main em `1f331f9` [V: `
   - **cada passo de distribuição tem o seu próprio arquivo de workflow** em `.github/workflows/` **[proposta]**, com `paths:` e `workflow_dispatch`, em vez de acrescentar jobs ao `ci.yml`. Assim dois passos não colidem no mesmo YAML;
   - no máximo dois subagentes rodam a suíte completa ao mesmo tempo.
 - **Nada real roda nos testes (N57).** Os testes de instalação e de atualização usam um servidor de versões em loopback e uma chave Ed25519 gerada no próprio teste (N246). Os clientes são o `fake-agent`. As rodadas reais ficam no nível real do aceite (P12) e nas verificações à mão do dono.
-- **Nenhum download novo sem decisão do dono.** Só estão aprovados o esbuild, o postject e o WiX (N249); ver "Dependências novas".
+- **Nenhum download novo sem decisão do dono.** Só estão aprovados o esbuild, o postject e o WiX (N249); ver "Dependências novas". Desde 2026-12-02 (N412), o Inno Setup 7.x substitui o WiX no Windows, no passo P23 da Fase 12 (docs/32).
 - **Nenhum release, tag ou arquivo de versão é publicado** enquanto o portão do R1 estiver fechado (N244) (removido pela N377, 2026-11-30). Os passos publicam só dentro do próprio PR (código e testes).
 
 ## Ponto de partida

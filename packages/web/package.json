@@ -18,9 +18,11 @@
     "@codemirror/view": "6.43.14",
     "@lezer/highlight": "1.2.5",
     "@otheater/client": "workspace:*",
+    "@otheater/file-viewers": "workspace:*",
     "@otheater/protocol": "workspace:*",
     "@xyflow/react": "12.12.1",
     "i18next": "26.6.0",
+    "pdfjs-dist": "6.4.299",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "17.1.13"

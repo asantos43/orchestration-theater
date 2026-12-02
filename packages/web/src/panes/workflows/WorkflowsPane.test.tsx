@@ -194,7 +194,7 @@ describe('the graph edits the YAML, and the YAML redraws the graph', () => {
     click(query(container, 'button.chip.wp-t[data-tipo="fetch_issue"]'));
     expect(textOf(container, 'wf-summary')).toMatch(/3 nodes and \d+ edges read/);
     expect(yamlOf(container).match(/step: fetch_issue/g)).toHaveLength(3);
-    expect(container.querySelectorAll('.wnode').length).toBe(3);
+    expect(container.querySelectorAll('.wnode:not(.n-end)').length).toBe(3);
   });
 
   it('draws the graph again when the YAML is edited', async () => {
@@ -204,7 +204,7 @@ describe('the graph edits the YAML, and the YAML redraws the graph', () => {
       .replace(/(nodes:\n)/, '$1  third:\n    step: fetch_issue\n');
     setYaml(container, text);
     expect(textOf(container, 'wf-summary')).toMatch(/3 nodes and 3 edges read/);
-    expect(container.querySelectorAll('.wnode').length).toBe(3);
+    expect(container.querySelectorAll('.wnode:not(.n-end)').length).toBe(3);
   });
 
   it('shows what the validator says and points at the node', async () => {
@@ -524,6 +524,18 @@ describe('the sample mode (the example data of the mockup)', () => {
     const container = await mountSample();
     click(query(container, 'button.chip.wp-t[data-tipo="fetch_issue"]'));
     expect(yamlOf(container)).toContain('step: fetch_issue');
+    // A node nothing reaches is a validator error, and the walk waits for a valid text: link it.
+    setYaml(
+      container,
+      yamlOf(container).replace(
+        '  - read -> done\n',
+        '  - read -> fetch_issue when output.state == "closed"\n  - fetch_issue -> done\n  - read -> done\n',
+      ),
+    );
+    await settle(
+      () => query(container, '[data-testid="wf-summary"]').classList.contains('ok'),
+      'the linked text to be valid',
+    );
     press(container, 'w-sim');
     await until(container, 'wf-sim', /The walk ended/);
   });

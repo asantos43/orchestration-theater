@@ -13,9 +13,18 @@ import { DaemonIdSchema } from './api/ids.js';
 /**
  * Why the daemon turned a request away before any route ran. `ticket` (P7): the chat socket came
  * without a valid ticket (missing, used, expired or of another scenario); `message` (P7): a chat
- * message the daemon could not take (not JSON, not in the contract, too big).
+ * message the daemon could not take (not JSON, not in the contract, too big); `transport` (Phase 12,
+ * P18a): a request through the reverse proxy of `api.remote: proxy` that did not come in over HTTPS
+ * (`X-Forwarded-Proto` is not `https`).
  */
-export const API_REJECTION_REASONS = ['token', 'host', 'origin', 'ticket', 'message'] as const;
+export const API_REJECTION_REASONS = [
+  'token',
+  'host',
+  'origin',
+  'ticket',
+  'message',
+  'transport',
+] as const;
 export const ApiRejectionReasonSchema = z.enum(API_REJECTION_REASONS);
 export type ApiRejectionReason = z.infer<typeof ApiRejectionReasonSchema>;
 

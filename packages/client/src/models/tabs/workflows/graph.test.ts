@@ -199,9 +199,15 @@ describe('editing the YAML through the graph', () => {
 
   it('says which comments the edit took away', () => {
     const out = applied(removeNode(SMALL, 'read'));
-    expect(out.lost).toContain('the first step');
     expect(out.lost).toContain('trailing');
     expect(out.text).toContain('# header comment');
+    // The comment above the first node belongs to the `nodes` map (the `yaml` package), so it stays.
+    expect(out.lost).not.toContain('the first step');
+    expect(out.text).toContain('# the first step');
+    // The comment above any other node follows it.
+    const second = applied(removeNode(SMALL.replace('  ask:\n', '  # asks\n  ask:\n'), 'ask'));
+    expect(second.lost).toContain('asks');
+    expect(second.text).not.toContain('# asks');
     const graph = graphOf(out.text);
     expect(graph.nodes.map((n) => n.id)).toEqual(['ask', 'post']);
     expect(graph.edges.map((e) => `${e.from}>${e.to}`)).toEqual([
@@ -236,7 +242,8 @@ describe('editing the YAML through the graph', () => {
     expect(graphOf(fresh.text).nodes[0]?.params).toEqual({ number: 7 });
     const gone = applied(setNodeParam(fresh.text, 'read', 'number', undefined));
     expect(graphOf(gone.text).nodes[0]?.params).toEqual({});
-    expect(gone.text).not.toContain('params');
+    expect(gone.text).toContain('read: { step: fetch_pr }');
+    expect(gone.text).not.toContain('number');
     const multi = applied(setNodeParam(SMALL, 'ask', 'prompt', 'one\ntwo: three # not a comment'));
     expect(graphOf(multi.text).nodes[1]?.params.prompt).toBe('one\ntwo: three # not a comment');
   });

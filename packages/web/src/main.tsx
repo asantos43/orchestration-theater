@@ -12,8 +12,13 @@ import { createWebI18n, detectBrowserLocale } from './i18n.js';
 import { startSession, type ApiSession, type SessionFailure } from './session.js';
 import { createStorageLayoutFile } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
+import '@otheater/file-viewers/styles.css';
 import './styles/mockup.css';
+import '@xyflow/react/dist/base.css';
+import './styles/files.css';
 import './styles/session.css';
+import './styles/chat.css';
+import './styles/p8-panes.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<

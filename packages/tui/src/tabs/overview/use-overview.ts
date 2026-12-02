@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   actorRows,
+  currentPlay,
   demandRows,
   eventRows,
   pipelineView,
@@ -34,21 +35,7 @@ export interface OverviewData {
   readonly pausedPlays: ReadonlySet<string>;
 }
 
-/**
- * [proposta] The play of a scenario the tab follows: the newest open one; with none open, the
- * last one that moved, so the pipeline of a finished play stays on screen.
- */
-export function currentPlay(plays: readonly ApiPlay[]): ApiPlay | undefined {
-  let open: ApiPlay | undefined;
-  let last: ApiPlay | undefined;
-  for (const play of plays) {
-    if (play.finishedAt === null && (open === undefined || play.createdAt > open.createdAt)) {
-      open = play;
-    }
-    if (last === undefined || play.updatedAt > last.updatedAt) last = play;
-  }
-  return open ?? last;
-}
+export { currentPlay };
 
 /**
  * Reads the stores of the client and nothing else: no REST call is made here, so the tab follows a

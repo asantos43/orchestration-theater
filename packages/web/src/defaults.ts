@@ -22,7 +22,12 @@ export const TAB_IDS = [
   'overview',
   'trajectories',
   'usage',
+  'agenda',
+  'orders',
   'workflows',
+  'bundles',
+  'direct',
+  'files',
   'settings',
   'plugins',
 ] as const;
