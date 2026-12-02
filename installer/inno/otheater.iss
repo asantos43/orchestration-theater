@@ -546,7 +546,7 @@ begin
   if Adapters = '' then Adapters := CustomMessage('MemoNone');
   Result := Folder + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine
     + CustomMessage('MemoData') + NewLine + Space + DataDir + NewLine + NewLine
-    + CustomMessage('MemoVault') + NewLine + Space + VaultPage.Values[VaultPage.SelectedValueIndex] + NewLine + NewLine
+    + CustomMessage('MemoVault') + NewLine + Space + VaultPage.CheckListBox.ItemCaption[VaultPage.SelectedValueIndex] + NewLine + NewLine
     + CustomMessage('MemoService') + NewLine + Space + Service + NewLine + NewLine
     + CustomMessage('MemoAdapters') + NewLine + Space + Adapters;
   if MemoTasksInfo <> '' then
