@@ -6,7 +6,11 @@ import type { AskApproval } from '../browser/approval.js';
 import { describeWithLauncher } from '../launcher-fixture.js';
 import { ToolFailure, ToolHandlers, type ToolCall, type ToolHandler } from '../mcp/handlers.js';
 import { buildDaemonRegistries } from '../registries.js';
-import { terminalRig, type TerminalRig, type TerminalRigOptions } from './terminal-fixture.js';
+import {
+  terminalRig,
+  type TerminalRig,
+  type TerminalRigOptions,
+} from './terminal-fixture.test-support.js';
 import {
   hiddenTerminalTools,
   registerTerminalTools,
@@ -25,6 +29,7 @@ import {
 const registries = buildDaemonRegistries();
 
 let rig: TerminalRig;
+let rigReady = false;
 let events: NewEvent[];
 let mode: TerminalToolMode;
 let questions: string[];
@@ -33,6 +38,7 @@ let signal: AbortSignal | undefined;
 
 async function setup(options?: TerminalRigOptions): Promise<void> {
   rig = await terminalRig(options);
+  rigReady = true;
   await rig.store.plays.create({
     id: 'p1',
     scenarioId: 's1',
@@ -53,6 +59,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  if (!rigReady) return;
+  rigReady = false;
   await rig.dispose();
 });
 

@@ -2,7 +2,11 @@
 import { AdapterUnavailable, Conflict, NotFound, PermissionDenied } from '@otheater/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { describeWithLauncher } from '../launcher-fixture.js';
-import { terminalRig, type TerminalRig, type TerminalRigOptions } from './terminal-fixture.js';
+import {
+  terminalRig,
+  type TerminalRig,
+  type TerminalRigOptions,
+} from './terminal-fixture.test-support.js';
 
 /**
  * The policy of the terminal service (plan of Phase 12, P13a): what `app.terminal` allows, who
