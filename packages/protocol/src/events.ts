@@ -122,6 +122,7 @@ import {
 import {
   DeliveryHeldPayloadSchema,
   WorkflowPlayCancelledPayloadSchema,
+  WorkflowPlayConductorLostPayloadSchema,
   WorkflowPushCompletedPayloadSchema,
   WorkflowPushRefusedPayloadSchema,
 } from './workflow-play-events.js';
@@ -1404,6 +1405,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: WorkflowPlayCancelledPayloadSchema,
   }),
   defineEventType({
+    type: 'workflow.play.conductor_lost',
+    schemaVersion: 1,
+    payload: WorkflowPlayConductorLostPayloadSchema,
+  }),
+  defineEventType({
     type: 'workflow.push.completed',
     schemaVersion: 1,
     payload: WorkflowPushCompletedPayloadSchema,
@@ -1983,6 +1989,7 @@ export type SupervisionStatusRequestedPayload = DaemonEventPayloads['supervision
 export type SupervisionLimitReachedPayload = DaemonEventPayloads['supervision.limit_reached'];
 export type WorkflowMigratedPayload = DaemonEventPayloads['workflow.migrated'];
 export type WorkflowPlayCancelledPayload = DaemonEventPayloads['workflow.play.cancelled'];
+export type WorkflowPlayConductorLostPayload = DaemonEventPayloads['workflow.play.conductor_lost'];
 export type DeliveryHeldPayload = DaemonEventPayloads['delivery.held'];
 export type WorkflowPushCompletedPayload = DaemonEventPayloads['workflow.push.completed'];
 export type WorkflowPushRefusedPayload = DaemonEventPayloads['workflow.push.refused'];

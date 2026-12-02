@@ -110,6 +110,50 @@ describe('PlayRunner', () => {
       await create();
       await expect(create()).rejects.toBeInstanceOf(Conflict);
     });
+
+    it('tells the listeners of onCreated the record and the id of play.created (P20)', async () => {
+      const heard: { id: string; eventId: number }[] = [];
+      runner.onCreated((play, eventId) => heard.push({ id: play.id, eventId }));
+      await create();
+      const created = (await store.events.readFrom(0, 10)).find(
+        (event) => event.type === 'play.created',
+      );
+      expect(heard).toEqual([{ id: 'p1', eventId: created?.id }]);
+    });
+
+    it('does not tell a listener that was removed, nor the plays that were not created', async () => {
+      const heard: string[] = [];
+      const stop = runner.onCreated((play) => heard.push(play.id));
+      stop();
+      await create();
+      expect(heard).toEqual([]);
+      const other = runner.onCreated((play) => heard.push(play.id));
+      await expect(create()).rejects.toBeInstanceOf(Conflict);
+      expect(heard).toEqual([]);
+      other();
+    });
+
+    it('logs a listener that throws and still creates the play', async () => {
+      const warnings: string[] = [];
+      const loud = new PlayRunner({
+        store,
+        clock,
+        effects,
+        logger: { warn: (_fields, message) => warnings.push(message) },
+      });
+      loud.onCreated(() => {
+        throw new Error('listener bug');
+      });
+      const record = await loud.create({
+        playId: 'p9',
+        scenarioId: 's1',
+        need: NEED,
+        limits: LIMITS,
+      });
+      expect(record.id).toBe('p9');
+      expect(warnings).toEqual(['a listener of the new plays failed']);
+      await loud.close();
+    });
   });
 
   describe('send', () => {
