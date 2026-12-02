@@ -9,6 +9,7 @@
     "usage": "Consumo",
     "settings": "Configurações",
     "plugins": "Plugins",
+    "files": "Arquivos",
     "close": "Fechar aba",
     "open": "Abrir aba",
     "isOpen": "aberta",
@@ -260,6 +261,65 @@
     "install": "+ Instalar plugin",
     "active": "ativo",
     "inactive": "inativo"
+  },
+  "files": {
+    "mode": {
+      "label": "Modo",
+      "view": "Ver",
+      "edit": "Editar"
+    },
+    "actor": {
+      "label": "Ator:",
+      "active": "ativo",
+      "idle": "ocioso",
+      "simulate": "Simula o estado do Ator no mockup"
+    },
+    "edit": {
+      "locked": "Ator ativo — edição bloqueada",
+      "free": "Ator ocioso — edição liberada",
+      "freeActive": "Ator ativo — edição liberada",
+      "discard": "Descartar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "label": "Texto de {{path}}"
+    },
+    "pdf": {
+      "page": "Página {{page}} de {{total}}"
+    },
+    "meta": {
+      "file": "{{type}} · {{size}}"
+    },
+    "tree": {
+      "label": "Arquivos da worktree",
+      "loading": "Lendo a pasta…",
+      "empty": "Pasta vazia",
+      "failed": "Não foi possível ler a pasta: {{message}}",
+      "retry": "Tentar de novo",
+      "more": "Mostrar mais",
+      "moreLoading": "Lendo…",
+      "reload": "Recarregar"
+    },
+    "empty": {
+      "noScenario": "Escolha um cenário na barra lateral para ver os arquivos dele.",
+      "noFile": "Escolha um arquivo na árvore.",
+      "loading": "Abrindo o arquivo…"
+    },
+    "notice": {
+      "changedOnDisk": "O arquivo mudou no disco depois que você o abriu. Recarregue para ver o texto novo, ou sobrescreva com o seu.",
+      "reload": "Recarregar",
+      "overwrite": "Sobrescrever",
+      "actorActive": "Um Ator está trabalhando nesta demanda: o arquivo não foi salvo.",
+      "off": "A edição está desligada: o arquivo só pode ser visto.",
+      "notText": "Este arquivo não é texto: só pode ser visto.",
+      "tooLarge": "Este arquivo passa do limite de tamanho: só pode ser visto.",
+      "readOnly": "Este arquivo só pode ser visto.",
+      "saved": "Salvo.",
+      "saveFailed": "Não foi possível salvar: {{message}}",
+      "loadFailed": "Não foi possível abrir o arquivo: {{message}}",
+      "indicated": "Trecho enviado ao chat.",
+      "noSink": "O chat ainda não recebe trechos de arquivos.",
+      "noSelection": "Selecione um trecho primeiro e aperte Ctrl+Shift+L."
+    }
   },
   "sample": {
     "scenarios": {
@@ -535,6 +595,24 @@
             "badge": "rede"
           }
         }
+      }
+    },
+    "files": {
+      "meta": {
+        "lines": "{{n}} linhas · UTF-8",
+        "image": "imagem · 1040×380 (desenhada em SVG neste mockup)",
+        "pdf": "PDF · {{n}} páginas (página de exemplo)"
+      },
+      "image": {
+        "label": "Fluxo OAuth: navegador, API da loja e provedor",
+        "browser": "Navegador",
+        "login": "/login",
+        "api": "API da loja",
+        "service": "OAuthService",
+        "provider": "Provedor",
+        "providers": "Google · GitHub",
+        "redirect": "2. redireciona com state",
+        "steps": "1. authorize()  3. callback(code)"
       }
     }
   }

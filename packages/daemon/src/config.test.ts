@@ -2990,6 +2990,12 @@ describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
       edit: 'idle_only',
       max_size: 8 * 1024 * 1024,
       hidden: ['.git'],
+      external: 'frame',
+      limits: 'standard',
+      pdf_passwords: 'session',
+      markdown: 'formatted',
+      wrap: 'off',
+      zoom: 'auto',
     });
     expect(config.actors).toEqual({ show_file: 'auto' });
   });
@@ -3006,6 +3012,24 @@ describe('the Arquivos panel and show_file (Phase 12, P12b; N376)', () => {
     expect(files.max_size).toBe(1_048_576);
     expect(files.hidden).toEqual(['.git', 'node_modules']);
     expect(parseConfig('app:\n  files: { hidden: [] }\n').app.files.hidden).toEqual([]);
+  });
+
+  it('takes every viewer mode of app.files (P12c) and refuses one that does not exist', () => {
+    const modes = {
+      external: ['frame', 'block', 'inline'],
+      limits: ['standard', 'strict', 'generous'],
+      pdf_passwords: ['session', 'never'],
+      markdown: ['formatted', 'source'],
+      wrap: ['off', 'on'],
+      zoom: ['auto', 'fit-width', 'actual'],
+    } as const;
+    for (const [key, list] of Object.entries(modes)) {
+      for (const mode of list) {
+        const files = parseConfig(`app:\n  files: { ${key}: ${mode} }\n`).app.files;
+        expect((files as Record<string, unknown>)[key], `${key}: ${mode}`).toBe(mode);
+      }
+      expect(() => parseConfig(`app:\n  files: { ${key}: nope }\n`), key).toThrow(InvalidInput);
+    }
   });
 
   it('refuses a bad mode, a bad size and an unknown key', () => {

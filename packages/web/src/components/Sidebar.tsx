@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { publishActiveScenarioId } from '../active-scenario.js';
 import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
@@ -118,6 +119,13 @@ export function Sidebar(props: SidebarProps) {
   const [selected, setSelected] = useState<string | undefined>(
     scenarios.live ? undefined : 'loja-api',
   );
+  // The work area's panels (Files, P12c) read the pick; it goes away with the side bar.
+  useEffect(() => {
+    publishActiveScenarioId(selected);
+    return () => {
+      publishActiveScenarioId(undefined);
+    };
+  }, [selected]);
   const connection = useApiConnection();
   const client = useApiClient();
   const daemonAddress = client === undefined ? SAMPLE_DAEMON_ADDRESS : new URL(client.url).host;

@@ -1,0 +1,51 @@
+/*
+ * SPDX-License-Identifier: MPL-2.0
+ * The Files tab (P12c of docs/32): the rules of the mockup's "arquivos" block and the ones it
+ * borrows (.note, .in, .actions), copied as they are in docs/framework-ideas/mockup/app.html.
+ * The tokens come from :root in mockup.css. The viewers of @otheater/file-viewers bring their
+ * own styles (styles.css of that package); here only the example screen and the notices.
+ */
+.note{border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.note.warn{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.note.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.note.err{border-color:var(--err);background:var(--err-soft);color:var(--err)}
+.note.info{border-color:var(--info);background:var(--info-soft);color:var(--info)}
+.note .sp{flex:1}
+.note code{font-family:var(--mono);font-size:11.5px}
+.in{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--line-2);border-radius:7px;padding:5px 9px;min-width:0}
+.in:focus{outline:0;border-color:var(--accent)}
+.in:disabled,.in[readonly]{color:var(--muted);background:var(--panel-2)}
+textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);line-height:1.5}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions.end{justify-content:flex-end}
+
+/* arquivos */
+.tree{display:flex;flex-direction:column;gap:1px}
+.tr{display:flex;align-items:center;gap:6px;padding:4px 8px 4px calc(8px + var(--d,0) * 14px);border-radius:6px;font-size:12.5px;cursor:pointer;white-space:nowrap;border:0;background:none;text-align:left;width:100%}
+.tr:hover{background:var(--panel-2)} .tr.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tr .gl{width:14px;text-align:center;color:var(--faint);flex:none;font-size:11px}
+.tr .badge{margin-left:auto}
+.viewer{border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.viewer-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:12.5px}
+.viewer-h .sp{flex:1}
+.viewer-h .seg{margin-top:0}
+.viewer-b{max-height:430px;overflow:auto;background:var(--panel)}
+.code{font:12px/1.6 var(--mono);margin:0;padding:8px 0;white-space:pre;color:var(--text)}
+.code .cl{display:block;padding-right:12px}
+.code .cl i{display:inline-block;width:38px;margin-right:10px;text-align:right;color:var(--faint);font-style:normal;user-select:none}
+.sx-k{color:var(--sys)} .sx-s{color:var(--ok)} .sx-c{color:var(--faint)} .sx-n{color:var(--warn)}
+.imgv{display:grid;place-items:center;padding:14px;background:var(--panel-2)}
+.imgv svg{width:100%;max-width:520px;height:auto}
+.imgv rect{fill:var(--panel);stroke:var(--line-2);stroke-width:1.5} .imgv rect.a{fill:var(--accent-soft);stroke:var(--accent)}
+.imgv path{stroke:var(--line-2);stroke-width:1.5;fill:none} .imgv path.h{stroke:var(--accent)}
+.imgv text{fill:var(--text);font:12px var(--sans)} .imgv text.s{fill:var(--muted);font-size:10.5px}
+.pdf{display:grid;gap:10px;padding:14px;background:var(--panel-2);justify-items:center}
+.pdf-pg{width:min(360px,100%);aspect-ratio:1/1.3;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:8px}
+.pdf-pg .ln{height:7px;border-radius:3px;background:var(--line-2)}
+.pdf-pg .tt{height:12px;width:55%;border-radius:3px;background:var(--text);opacity:.75;margin-bottom:6px}
+.editor{display:block;width:100%;min-height:300px;border:0;border-radius:0;padding:10px 14px;font:12px/1.6 var(--mono)}
+
+/* [proposta] The states of the real tree and viewer (api mode), in the look of the mockup's notes. */
+.files-empty{padding:14px;font-size:12.5px;color:var(--muted)}
+.tr.more{color:var(--muted)}
+.viewer-b .note{margin:10px}

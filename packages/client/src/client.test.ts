@@ -825,3 +825,113 @@ describe('connect()', () => {
     expect(status.daemonId).toBe(started.daemonId);
   });
 });
+
+describe('the files of the worktree (Phase 12, P12c)', () => {
+  const target = {
+    playId: 'play-1',
+    demandId: 'dem-1',
+    attemptId: 'att-1',
+    branch: 'otheater/dem-1',
+    active: false,
+    editMode: 'idle_only',
+    editable: true,
+    readOnlyReason: null,
+  };
+
+  it('lists a folder with the query, reads a file and saves it with the version of the read', async () => {
+    const started = await daemon({
+      handler: (request) => {
+        const route = `${request.method} ${request.target.split('?')[0] ?? ''}`;
+        if (route === 'GET /v1/scenarios/scn-1/files') {
+          return {
+            json: {
+              target,
+              path: 'src',
+              items: [
+                {
+                  name: 'a.ts',
+                  path: 'src/a.ts',
+                  kind: 'file',
+                  size: 3,
+                  mime: 'text/typescript',
+                  binary: false,
+                  modifiedAt: 1,
+                },
+              ],
+              nextCursor: 'a.ts',
+            },
+          };
+        }
+        if (route === 'GET /v1/scenarios/scn-1/files/content') {
+          return {
+            json: {
+              target,
+              path: 'src/a.ts',
+              name: 'a.ts',
+              mime: 'text/typescript',
+              size: 3,
+              kind: 'text',
+              binary: false,
+              encoding: 'utf8',
+              content: 'abc',
+              truncated: false,
+              version: 'v1',
+              editable: true,
+              readOnlyReason: null,
+            },
+          };
+        }
+        if (route === 'PUT /v1/scenarios/scn-1/files/content') {
+          return {
+            json: { target, path: 'src/a.ts', size: 4, version: 'v2', overwritten: false },
+          };
+        }
+        return undefined;
+      },
+    });
+    const client = clientOf(started);
+    const list = await client.listFiles('scn-1', { path: 'src', after: 'x', limit: 20 });
+    expect(list.items.map((item) => item.name)).toEqual(['a.ts']);
+    expect(list.nextCursor).toBe('a.ts');
+    const file = await client.getFileContent('scn-1', { path: 'src/a.ts' });
+    expect(file.content).toBe('abc');
+    const saved = await client.putFileContent(
+      'scn-1',
+      { path: 'src/a.ts', content: 'abcd', expectedVersion: file.version },
+      { idempotencyKey: 'k-9' },
+    );
+    expect(saved.version).toBe('v2');
+    const [listRequest, contentRequest, saveRequest] = started.requests;
+    const params = new URL(listRequest?.target ?? '', 'http://x').searchParams;
+    expect(params.get('path')).toBe('src');
+    expect(params.get('after')).toBe('x');
+    expect(params.get('limit')).toBe('20');
+    expect(contentRequest?.target).toContain('path=src%2Fa.ts');
+    expect(saveRequest?.method).toBe('PUT');
+    expect(saveRequest?.headers['idempotency-key']).toBe('k-9');
+    expect(JSON.parse(saveRequest?.body ?? '')).toEqual({
+      path: 'src/a.ts',
+      content: 'abcd',
+      expectedVersion: 'v1',
+    });
+  });
+
+  it('a refused save is an ApiRequestError that keeps the reason of the conflict', async () => {
+    const started = await daemon({
+      handler: (request) =>
+        request.method === 'PUT'
+          ? {
+              status: 409,
+              json: apiError('conflict', 'The file changed on disk', {
+                reason: 'changed_on_disk',
+              }),
+            }
+          : undefined,
+    });
+    const failure = await clientOf(started)
+      .putFileContent('scn-1', { path: 'a.ts', content: 'x', expectedVersion: 'v1' })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiRequestError);
+    expect((failure as ApiRequestError).details).toEqual({ reason: 'changed_on_disk' });
+  });
+});
