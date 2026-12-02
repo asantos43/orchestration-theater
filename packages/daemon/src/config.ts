@@ -48,6 +48,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebWorkflowsConfigSchema,
   UiAboutConfigSchema,
   UiSecurityConfigSchema,
   UiSetupConfigSchema,
@@ -3758,6 +3759,8 @@ export const DaemonConfigSchema = z
      * `session.ttl` is the life of the cookie (default `12h`), `session.code_ttl` the life of the
      * one-use code (default `60s`) and `session.max` how many sessions are open at once (default 8;
      * the oldest ends when a new one would pass it). `web` is in `bundles.presets.deny`.
+     * `workflows.editor` (P15b, N393): `sync` (default) | `graph` | `yaml`, how the graph and the YAML of
+     * the Workflows tab edit the same workflow (see `WEB_WORKFLOWS_EDITOR_MODES`).
      */
     web: z
       .strictObject({
@@ -3777,6 +3780,7 @@ export const DaemonConfigSchema = z
             max: z.number().int().min(1).max(256).default(8),
           })
           .prefault({}),
+        workflows: WebWorkflowsConfigSchema.prefault({}),
       })
       .prefault({}),
     /**

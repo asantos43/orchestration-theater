@@ -663,6 +663,24 @@ export const UiWorkflowsTabConfigSchema = z.strictObject({
 });
 export type UiWorkflowsTabConfig = z.output<typeof UiWorkflowsTabConfigSchema>;
 
+// ---- The Workflows tab of the web (P15b of Phase 12) --------------------------------------------
+
+/**
+ * `web.workflows.editor` (N393, the modes were decided by the owner): how the graph and the YAML of
+ * the Workflows tab of the web edit the same workflow. `sync` (default) edits in both ways (editing
+ * the graph rewrites the YAML, editing the YAML redraws the graph); `graph` edits only in the graph
+ * (the YAML is for reading); `yaml` edits only in the YAML (the graph is for reading, selecting and
+ * simulating).
+ */
+export const WEB_WORKFLOWS_EDITOR_MODES = ['sync', 'graph', 'yaml'] as const;
+export type WebWorkflowsEditorMode = (typeof WEB_WORKFLOWS_EDITOR_MODES)[number];
+
+/** `web.workflows` (P15b of Phase 12). */
+export const WebWorkflowsConfigSchema = z.strictObject({
+  editor: z.enum(WEB_WORKFLOWS_EDITOR_MODES).default('sync'),
+});
+export type WebWorkflowsConfig = z.output<typeof WebWorkflowsConfigSchema>;
+
 // ---- The tab Agenda ------------------------------------------------------------------------------
 
 /**

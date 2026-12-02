@@ -3136,7 +3136,19 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       open: 'print',
       dist_dir: '~/site',
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
+      workflows: { editor: 'sync' },
     });
+  });
+
+  it('web.workflows.editor (P15b, N393): sync by default, graph and yaml by choice', () => {
+    expect(parseConfig('').web.workflows).toEqual({ editor: 'sync' });
+    for (const editor of ['sync', 'graph', 'yaml']) {
+      expect(parseConfig(`web:\n  workflows:\n    editor: ${editor}\n`).web.workflows.editor).toBe(
+        editor,
+      );
+    }
+    expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {
