@@ -437,6 +437,27 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - a Visão geral: Pipeline, Demandas (o DAG com @xyflow/react, no estilo do mockup), Eventos, Atores ativos e Cota por assinatura;
   - Trajetórias, com viewer próprio no estilo do mockup;
   - Consumo.
+
+**Feito no P8** (2026-12-02, branch `fase12/p8-visao-trajetorias-consumo`; os testes só rodam na CI leve, não foram rodados na máquina):
+- **O que entrou** [V: `tsc -b`, eslint e prettier limpos nos arquivos tocados]. No modo `api` os três painéis leem os stores do cliente (como a TUI); no modo `sample` o DOM e o visual continuam os do mockup.
+  - **Visão geral** (`panes/overview/`): Pipeline, Demandas (o DAG com `@xyflow/react`), Eventos ao vivo, Atores ativos e Cota por assinatura. `WEB_STORES_OPTIONS` liga `demands` e `activity` (modo `open`). O DAG é calculado em `graph.ts` (colunas pela dependência mais tardia, sem biblioteca de layout) e desenhado em `DemandGraph.tsx` com nós de largura e altura fixas.
+  - **Trajetórias** (`panes/trajectories/`): viewer próprio sobre `/v1/plays/:id/trajectory` (pelo store) e `/v1/plays/:id/demands/:demandId/diff`; a tentativa escolhida mostra os passos (`steps.ts`) e o diff; a exportação ATIF vem de `/v1/plays/:id/atif` e baixa como JSON (`export.ts`).
+  - **Consumo** (`panes/usage/`): `/v1/usage` (agrupado por `by`) e `/v1/budget`, atualizados por um contador de pedidos e um temporizador.
+  - **Cenário selecionado** (`selected-scenario.tsx`): a lateral e os três painéis compartilham a seleção; no modo `api` ela começa vazia.
+  - **`@xyflow/react` 12.12.1** (MIT; a nota está no `THIRD_PARTY_NOTICES.md`). Versão fixada, sem `^`; o P15b usa a mesma. Sob o happy-dom precisa de stubs de `ResizeObserver` e `DOMMatrixReadOnly` (nos testes).
+  - **Cliente e TUI:** `currentPlay` passou de `packages/tui` para `packages/client/src/views/overview.ts` (a TUI reexporta), com testes.
+- **Chaves de configuração:** nenhuma nova no daemon. A web não tem fonte de configuração `ui`, então usa os padrões do cliente: `DEFAULT_QUOTA` (mostra o que resta), `DEFAULT_TRAJECTORIES` e `DEFAULT_USAGE_SETTINGS` (agrupar por perfil, atualizar a cada 30 s). **[proposta]** que a web passe a ler esses valores da configuração do daemon quando ela chegar a `/v1/config`.
+- **Eventos de protocolo:** nenhum novo; nada passou a ir só ao log (a falha de uma leitura aparece no painel como estado "falhou").
+- **[proposta] (perguntas ao dono):**
+  - `currentPlay` no cliente e a seleção de cenário compartilhada, vazia no início do modo `api`;
+  - `loadFinishedPlays(1)` na Visão geral, para mostrar a última peça concluída;
+  - tabela de Atores sem barra de progresso e com a pasta de trabalho "—" (o store não a traz);
+  - legenda extra "falhou" no DAG e o tom `n-fail`;
+  - cartão de cotas também no `sample` da Visão geral (a Visão geral não entra no `web-fidelity`);
+  - mapa dos estados de cota para as marcas (`ok`, `warn`, `err`, `info`) e a regra do `formatReset` (mesmo dia só mostra a hora; senão, o dia da semana);
+  - Trajetórias sem `listPlayAttempts`: o subtítulo da tentativa é o estado e o número de turnos, e as transições vão num último passo;
+  - Consumo no `api`: os cartões mantêm os ids do mockup (`usage.by-role` etc.), mas mostram totais, grupos, orçamento e sinais de cota; a marca dos sinais é "alta" (frescos) ou "desatualizada".
+- **Testado:** [V] só tipos e estilo. [N] todos os testes vitest (`graph`, `steps`, `export`, `format`, `overview` do cliente e `panes-api` com o `FakeDaemon` e o `mountApp()`), que rodam só na CI; [N] o desenho do DAG num navegador real e a exportação ATIF de verdade (só o `downloadJson` tem teste); [N] o job `web-fidelity` na CI com o `sample` novo.
 - **P9:**
   - a lateral, com os cenários e os filtros, as assinaturas, Daemon e Tema;
   - Configurações;

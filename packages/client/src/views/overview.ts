@@ -69,6 +69,23 @@ export function pipelineView(play: ApiPlay, paused: boolean): PipelineView {
   return { steps, current: play.state, paused, finished: play.finishedAt !== null };
 }
 
+/**
+ * [proposta] The play of a scenario the Overview follows: the newest open one; with none open, the
+ * last one that moved, so the pipeline of a finished play stays on screen. The TUI and the web
+ * share it.
+ */
+export function currentPlay(plays: readonly ApiPlay[]): ApiPlay | undefined {
+  let open: ApiPlay | undefined;
+  let last: ApiPlay | undefined;
+  for (const play of plays) {
+    if (play.finishedAt === null && (open === undefined || play.createdAt > open.createdAt)) {
+      open = play;
+    }
+    if (last === undefined || play.updatedAt > last.updatedAt) last = play;
+  }
+  return open ?? last;
+}
+
 // ---- demands --------------------------------------------------------------------------------
 
 export interface DemandRow {

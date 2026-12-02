@@ -402,18 +402,27 @@
   },
   "overview": {
     "pipeline": {
-      "title": "Pipeline"
+      "title": "Pipeline",
+      "need": "Need: {{need}}",
+      "paused": "paused"
     },
     "dag": {
       "title": "Demands (DAG)",
       "label": "Demand graph",
       "done": "done",
       "running": "running",
-      "waiting": "waiting / queued"
+      "waiting": "waiting / queued",
+      "waitsFor": "waits for {{deps}}",
+      "waitingExecutor": "waiting for an Executor",
+      "queued": "queued",
+      "failed": "failed",
+      "empty": "The play has no demands yet.",
+      "loading": "Loading the demands…"
     },
     "events": {
       "title": "Events",
-      "live": "live"
+      "live": "live",
+      "empty": "No events yet."
     },
     "actors": {
       "title": "Active actors",
@@ -422,7 +431,66 @@
       "profile": "Profile",
       "time": "Time",
       "worktree": "Worktree",
-      "state": "State"
+      "state": "State",
+      "empty": "No active actors.",
+      "paused": "paused",
+      "left": "{{time}} left",
+      "over": "{{time}} over",
+      "working": "working",
+      "pausedState": "paused"
+    },
+    "state": {
+      "NEED": "Need",
+      "PLANNING": "Planning",
+      "CLARIFYING": "Clarifying",
+      "REVIEWING_PLAN": "Plan review",
+      "SCRIPTING": "Script",
+      "REVIEWING_SCRIPT": "Script review",
+      "EXECUTING": "Execution",
+      "INTEGRATING": "Integration",
+      "CRITIQUING": "Critique",
+      "DECIDING": "Decision",
+      "DELIVERING": "Delivery",
+      "AWAITING_PRODUCER": "Waiting for you",
+      "DONE": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "none": {
+      "scenario": "Pick a scenario in the sidebar to see the overview.",
+      "play": "This scenario has no play yet."
+    },
+    "demands": {
+      "state": {
+        "pending": "pending",
+        "ready": "ready",
+        "running": "running",
+        "in_review": "in review",
+        "approved": "approved",
+        "failed": "failed",
+        "blocked": "blocked",
+        "cancelled": "cancelled"
+      }
+    },
+    "quotas": {
+      "title": "Quota by subscription",
+      "empty": "No account has a quota reading.",
+      "noReading": "no quota reading",
+      "firstSession": "read at the first session",
+      "reset": "reset {{time}}",
+      "window": {
+        "fiveHour": "5 h",
+        "week": "7 days"
+      },
+      "show": {
+        "remaining": "{{percent}}% left",
+        "used": "{{percent}}% used"
+      },
+      "state": {
+        "ok": "ok",
+        "near_limit": "near",
+        "exhausted": "exhausted",
+        "unknown": "no reading"
+      }
     }
   },
   "trajectories": {
@@ -430,8 +498,62 @@
     "kinds": {
       "context": "context",
       "read": "read",
-      "edit": "edit"
-    }
+      "edit": "edit",
+      "message": "message",
+      "prompt": "prompt",
+      "command": "command",
+      "thought": "thought",
+      "toolCall": "tool",
+      "tool": "shell",
+      "terminal": "terminal",
+      "permission": "permission",
+      "plan": "plan",
+      "diff": "diff",
+      "transitions": "states"
+    },
+    "play": "Play {{id}}",
+    "direct": "Direct session {{id}}",
+    "noScenario": "Pick a scenario in the sidebar to see the trajectories.",
+    "noPlay": "This scenario has no play yet.",
+    "loading": "Loading the trajectory…",
+    "failed": "Could not read the trajectory: {{error}}",
+    "stale": "The latest read failed ({{error}}); the screen shows what it already had.",
+    "empty": "No attempts yet.",
+    "dropped": "{{count}} old events were dropped to fit the limit.",
+    "exportFailed": "Could not export the ATIF: {{error}}",
+    "attempt": "{{demand}} · attempt {{n}}",
+    "session": "Session {{n}}",
+    "turn": "turn {{n}}",
+    "turns_one": "{{count}} turn",
+    "turns_other": "{{count}} turns",
+    "entries_one": "{{count}} step",
+    "entries_other": "{{count}} steps",
+    "running": "running",
+    "emptyTurn": "Turn with no steps.",
+    "state": {
+      "running": "running",
+      "closed": "done",
+      "interrupted": "interrupted",
+      "ended": "ended"
+    },
+    "entry": {
+      "running": "running",
+      "waiting": "waiting",
+      "cut": "output cut",
+      "cutKnown": "output cut ({{bytes}} bytes omitted)"
+    },
+    "diff": "Changes of {{demand}}",
+    "diffLoading": "Loading the changes…",
+    "diffFailed": "Could not read the changes: {{error}}",
+    "diffEmpty": "No changes.",
+    "diffMore": "… {{count}} more lines",
+    "diffCut": "… change cut by the daemon",
+    "diffUnavailable": {
+      "no_vcs": "The project does not use git: no changes to show.",
+      "no_attempt": "This demand has no attempt yet.",
+      "no_branch": "The demand branch no longer exists."
+    },
+    "transitions": "Demand transitions"
   },
   "usage": {
     "byRole": {
@@ -463,7 +585,65 @@
       "lastRead": "Last read",
       "confidence": "Confidence",
       "ok": "high",
-      "warn": "undocumented schema"
+      "warn": "undocumented schema",
+      "stale": "stale",
+      "empty": "No quota source read yet."
+    },
+    "loading": "Loading the usage…",
+    "empty": "No usage data.",
+    "refresh": "Refresh",
+    "updated": "updated {{time}}",
+    "totals": {
+      "title": "Usage",
+      "tokens": "{{turns}} turns · {{input}} in · {{output}} out · {{cached}} cached",
+      "money": "Real cost {{real}} · API equivalent {{api}}",
+      "incomplete_one": "{{count}} turn without a known cost: the total may be low.",
+      "incomplete_other": "{{count}} turns without a known cost: the total may be low."
+    },
+    "groups": {
+      "off": "Grouping is off: only the total.",
+      "empty": "No usage in the period.",
+      "noKey": "(no key)",
+      "turns": "Turns",
+      "tokens": "In / out",
+      "cache": "Cache",
+      "real": "Real cost",
+      "api": "API equiv.",
+      "titleNone": "no group",
+      "by": {
+        "profile": "Profile",
+        "executor": "Executor",
+        "play": "Play",
+        "session": "Session"
+      }
+    },
+    "budget": {
+      "title": "Spending caps",
+      "empty": "No cap is configured.",
+      "scopeTitle": "Scope",
+      "spent": "Spent / cap",
+      "remaining": "Remaining",
+      "state": "State",
+      "scope": {
+        "profile": "profile",
+        "executor": "executor",
+        "run": "play"
+      },
+      "period": {
+        "title": "Period",
+        "day": "day",
+        "month": "month",
+        "run": "play"
+      },
+      "exceeded": "exceeded",
+      "blocked": "unknown cost",
+      "resets": "reset {{time}}",
+      "profileExceeded": "The cap of {{profile}} is exceeded; it resets {{time}}."
+    },
+    "failed": {
+      "network": "No connection to the daemon.",
+      "unavailable": "The daemon has not answered the usage read yet.",
+      "other": "The usage read failed ({{code}})."
     }
   },
   "settings": {
@@ -793,6 +973,53 @@
           "profile": "claude-code/empresa",
           "time": "7/20 min",
           "state": "editing"
+        }
+      },
+      "quotas": {
+        "aside": "updated 40 s ago",
+        "claudeWork": {
+          "badge": "ok",
+          "five": {
+            "label": "5 h",
+            "value": "62% · reset 11:30"
+          },
+          "week": {
+            "label": "7 days",
+            "value": "31% · reset Tue 09:00"
+          }
+        },
+        "claudePersonal": {
+          "badge": "near",
+          "five": {
+            "label": "5 h",
+            "value": "91% · reset 10:05"
+          },
+          "week": {
+            "label": "7 days",
+            "value": "58% · reset Mon 14:20"
+          }
+        },
+        "codex": {
+          "badge": "ok",
+          "five": {
+            "label": "Primary",
+            "value": "34% · reset 12:10"
+          },
+          "week": {
+            "label": "Weekly",
+            "value": "22% · reset Thu 21:00"
+          }
+        },
+        "minimax": {
+          "badge": "API",
+          "today": {
+            "label": "Today",
+            "value": "US$ 3.20"
+          },
+          "caps": {
+            "label": "Daily · monthly cap",
+            "value": "US$ 20 · US$ 200"
+          }
         }
       }
     },

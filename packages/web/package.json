@@ -14,6 +14,7 @@
     "@otheater/client": "workspace:*",
     "@otheater/file-viewers": "workspace:*",
     "@otheater/protocol": "workspace:*",
+    "@xyflow/react": "12.12.1",
     "i18next": "26.6.0",
     "pdfjs-dist": "6.4.299",
     "react": "19.3.1",

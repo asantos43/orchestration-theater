@@ -402,18 +402,27 @@
   },
   "overview": {
     "pipeline": {
-      "title": "Pipeline"
+      "title": "Pipeline",
+      "need": "Necessidade: {{need}}",
+      "paused": "pausada"
     },
     "dag": {
       "title": "Demandas (DAG)",
       "label": "Grafo de demandas",
       "done": "concluída",
       "running": "executando",
-      "waiting": "aguardando / fila"
+      "waiting": "aguardando / fila",
+      "waitsFor": "espera {{deps}}",
+      "waitingExecutor": "aguardando executor",
+      "queued": "na fila",
+      "failed": "falhou",
+      "empty": "A peça ainda não tem demandas.",
+      "loading": "Carregando as demandas…"
     },
     "events": {
       "title": "Eventos",
-      "live": "ao vivo"
+      "live": "ao vivo",
+      "empty": "Nenhum evento ainda."
     },
     "actors": {
       "title": "Atores ativos",
@@ -422,7 +431,66 @@
       "profile": "Perfil",
       "time": "Tempo",
       "worktree": "Worktree",
-      "state": "Estado"
+      "state": "Estado",
+      "empty": "Nenhum ator ativo.",
+      "paused": "pausado",
+      "left": "resta {{time}}",
+      "over": "passou {{time}}",
+      "working": "trabalhando",
+      "pausedState": "pausado"
+    },
+    "state": {
+      "NEED": "Necessidade",
+      "PLANNING": "Planejamento",
+      "CLARIFYING": "Esclarecimento",
+      "REVIEWING_PLAN": "Revisão do plano",
+      "SCRIPTING": "Roteiro",
+      "REVIEWING_SCRIPT": "Revisão do roteiro",
+      "EXECUTING": "Execução",
+      "INTEGRATING": "Integração",
+      "CRITIQUING": "Crítica",
+      "DECIDING": "Decisão",
+      "DELIVERING": "Entrega",
+      "AWAITING_PRODUCER": "Aguardando você",
+      "DONE": "Concluída",
+      "CANCELLED": "Cancelada"
+    },
+    "none": {
+      "scenario": "Escolha um cenário na barra lateral para ver a visão geral.",
+      "play": "Este cenário ainda não tem peça."
+    },
+    "demands": {
+      "state": {
+        "pending": "pendente",
+        "ready": "pronta",
+        "running": "executando",
+        "in_review": "em revisão",
+        "approved": "aprovada",
+        "failed": "falhou",
+        "blocked": "bloqueada",
+        "cancelled": "cancelada"
+      }
+    },
+    "quotas": {
+      "title": "Cota por assinatura",
+      "empty": "Nenhuma conta com leitura de cota.",
+      "noReading": "sem leitura de cota",
+      "firstSession": "lida na primeira sessão",
+      "reset": "reset {{time}}",
+      "window": {
+        "fiveHour": "5 h",
+        "week": "7 dias"
+      },
+      "show": {
+        "remaining": "{{percent}}% restante",
+        "used": "{{percent}}% usado"
+      },
+      "state": {
+        "ok": "ok",
+        "near_limit": "perto",
+        "exhausted": "esgotada",
+        "unknown": "sem leitura"
+      }
     }
   },
   "trajectories": {
@@ -430,8 +498,62 @@
     "kinds": {
       "context": "contexto",
       "read": "read",
-      "edit": "edit"
-    }
+      "edit": "edit",
+      "message": "mensagem",
+      "prompt": "pedido",
+      "command": "comando",
+      "thought": "raciocínio",
+      "toolCall": "ferramenta",
+      "tool": "casca",
+      "terminal": "terminal",
+      "permission": "permissão",
+      "plan": "plano",
+      "diff": "diff",
+      "transitions": "estados"
+    },
+    "play": "Peça {{id}}",
+    "direct": "Sessão direta {{id}}",
+    "noScenario": "Escolha um cenário na barra lateral para ver as trajetórias.",
+    "noPlay": "Este cenário ainda não tem peça.",
+    "loading": "Carregando a trajetória…",
+    "failed": "Não foi possível ler a trajetória: {{error}}",
+    "stale": "A leitura mais recente falhou ({{error}}); a tela mostra o que já havia.",
+    "empty": "Sem tentativas ainda.",
+    "dropped": "{{count}} eventos antigos foram descartados para caber no limite.",
+    "exportFailed": "Não foi possível exportar o ATIF: {{error}}",
+    "attempt": "{{demand}} · tentativa {{n}}",
+    "session": "Sessão {{n}}",
+    "turn": "turno {{n}}",
+    "turns_one": "{{count}} turno",
+    "turns_other": "{{count}} turnos",
+    "entries_one": "{{count}} passo",
+    "entries_other": "{{count}} passos",
+    "running": "em curso",
+    "emptyTurn": "Turno sem passos.",
+    "state": {
+      "running": "em curso",
+      "closed": "concluída",
+      "interrupted": "interrompida",
+      "ended": "encerrada"
+    },
+    "entry": {
+      "running": "em curso",
+      "waiting": "aguardando",
+      "cut": "saída cortada",
+      "cutKnown": "saída cortada ({{bytes}} bytes omitidos)"
+    },
+    "diff": "Alterações de {{demand}}",
+    "diffLoading": "Carregando as alterações…",
+    "diffFailed": "Não foi possível ler as alterações: {{error}}",
+    "diffEmpty": "Sem alterações.",
+    "diffMore": "… mais {{count}} linhas",
+    "diffCut": "… alteração cortada pelo daemon",
+    "diffUnavailable": {
+      "no_vcs": "O projeto não usa git: sem alterações para mostrar.",
+      "no_attempt": "Esta demanda ainda não tem tentativa.",
+      "no_branch": "A branch da demanda não existe mais."
+    },
+    "transitions": "Transições das demandas"
   },
   "usage": {
     "byRole": {
@@ -463,7 +585,65 @@
       "lastRead": "Última leitura",
       "confidence": "Confiança",
       "ok": "alta",
-      "warn": "schema não documentado"
+      "warn": "schema não documentado",
+      "stale": "desatualizada",
+      "empty": "Nenhuma fonte de cota lida ainda."
+    },
+    "loading": "Carregando o consumo…",
+    "empty": "Sem dados de consumo.",
+    "refresh": "Atualizar",
+    "updated": "atualizado {{time}}",
+    "totals": {
+      "title": "Consumo",
+      "tokens": "{{turns}} turnos · {{input}} entrada · {{output}} saída · {{cached}} em cache",
+      "money": "Custo real {{real}} · equivalente em API {{api}}",
+      "incomplete_one": "{{count}} turno sem custo conhecido: o total pode estar baixo.",
+      "incomplete_other": "{{count}} turnos sem custo conhecido: o total pode estar baixo."
+    },
+    "groups": {
+      "off": "Agrupamento desligado: só o total.",
+      "empty": "Sem consumo no período.",
+      "noKey": "(sem chave)",
+      "turns": "Turnos",
+      "tokens": "Entrada / saída",
+      "cache": "Cache",
+      "real": "Custo real",
+      "api": "Equiv. API",
+      "titleNone": "sem grupo",
+      "by": {
+        "profile": "Perfil",
+        "executor": "Executor",
+        "play": "Peça",
+        "session": "Sessão"
+      }
+    },
+    "budget": {
+      "title": "Tetos de gasto",
+      "empty": "Nenhum teto configurado.",
+      "scopeTitle": "Escopo",
+      "spent": "Gasto / teto",
+      "remaining": "Restante",
+      "state": "Estado",
+      "scope": {
+        "profile": "perfil",
+        "executor": "executor",
+        "run": "peça"
+      },
+      "period": {
+        "title": "Período",
+        "day": "dia",
+        "month": "mês",
+        "run": "peça"
+      },
+      "exceeded": "estourado",
+      "blocked": "custo desconhecido",
+      "resets": "reset {{time}}",
+      "profileExceeded": "Teto de {{profile}} estourado; volta {{time}}."
+    },
+    "failed": {
+      "network": "Sem conexão com o daemon.",
+      "unavailable": "O daemon ainda não respondeu à leitura de consumo.",
+      "other": "A leitura de consumo falhou ({{code}})."
     }
   },
   "settings": {
@@ -793,6 +973,53 @@
           "profile": "claude-code/empresa",
           "time": "7/20 min",
           "state": "editando"
+        }
+      },
+      "quotas": {
+        "aside": "atualizado há 40 s",
+        "claudeWork": {
+          "badge": "ok",
+          "five": {
+            "label": "5 h",
+            "value": "62% · reset 11:30"
+          },
+          "week": {
+            "label": "7 dias",
+            "value": "31% · reset ter 09:00"
+          }
+        },
+        "claudePersonal": {
+          "badge": "perto",
+          "five": {
+            "label": "5 h",
+            "value": "91% · reset 10:05"
+          },
+          "week": {
+            "label": "7 dias",
+            "value": "58% · reset seg 14:20"
+          }
+        },
+        "codex": {
+          "badge": "ok",
+          "five": {
+            "label": "Primária",
+            "value": "34% · reset 12:10"
+          },
+          "week": {
+            "label": "Semanal",
+            "value": "22% · reset qui 21:00"
+          }
+        },
+        "minimax": {
+          "badge": "API",
+          "today": {
+            "label": "Hoje",
+            "value": "US$ 3,20"
+          },
+          "caps": {
+            "label": "Teto diário · mensal",
+            "value": "US$ 20 · US$ 200"
+          }
         }
       }
     },

@@ -49,7 +49,10 @@ describe('the web catalog', () => {
   });
 
   it('has every key the sources ask for with a plain string', () => {
-    const known = new Set(en.map(([key]) => key));
+    // A key with plural forms (`x_one`, `x_other`, as i18next reads them) is asked for as `x`.
+    const known = new Set(
+      en.flatMap(([key]) => [key, key.replace(/_(zero|one|two|few|many|other)$/, '')]),
+    );
     const root = join(import.meta.dirname);
     const files: string[] = [];
     const walk = (dir: string) => {

@@ -351,6 +351,63 @@ export const SAMPLE_PLUGINS: readonly SamplePlugin[] = [
 /** The profile directory the mockup shows on the Claude card of the settings. */
 export const SAMPLE_DIRECTORY = 'profiles/claude-code/empresa';
 
+/** A box of the "Cota por assinatura" card of the Overview (P8): the mockup's four. */
+export interface SampleQuotaCard {
+  /** The key of its texts in `sample.overview.quotas`. */
+  readonly key: string;
+  readonly id: string;
+  /** The tone of its badge. */
+  readonly tone: 'ok' | 'warn' | 'info';
+  readonly windows: readonly SampleQuotaWindow[];
+}
+
+export interface SampleQuotaWindow {
+  /** The key of its label and value in `sample.overview.quotas.<card>`. */
+  readonly id: string;
+  /** The width of its bar; none when the line has no bar (the daily and monthly caps). */
+  readonly percent?: number;
+  /** The bar turns to the warning color. */
+  readonly warn?: boolean;
+  /** The bar is the accent color (an API account's spend). */
+  readonly api?: boolean;
+}
+
+export const SAMPLE_QUOTA_CARDS: readonly SampleQuotaCard[] = [
+  {
+    key: 'claudeWork',
+    id: 'claude-code/empresa',
+    tone: 'ok',
+    windows: [
+      { id: 'five', percent: 62 },
+      { id: 'week', percent: 31 },
+    ],
+  },
+  {
+    key: 'claudePersonal',
+    id: 'claude-code/pessoal',
+    tone: 'warn',
+    windows: [
+      { id: 'five', percent: 91, warn: true },
+      { id: 'week', percent: 58 },
+    ],
+  },
+  {
+    key: 'codex',
+    id: 'codex/conta-1',
+    tone: 'ok',
+    windows: [
+      { id: 'five', percent: 34 },
+      { id: 'week', percent: 22 },
+    ],
+  },
+  {
+    key: 'minimax',
+    id: 'opencode/minimax-api',
+    tone: 'info',
+    windows: [{ id: 'today', percent: 16, api: true }, { id: 'caps' }],
+  },
+];
+
 /*
  * The Files tab (P12c of docs/32): the tree and the texts of the "4. Arquivos" screen of the mockup.
  * The texts are the content of the example files (code and prose of a file, as `SAMPLE_EDIT_LINES`

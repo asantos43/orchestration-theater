@@ -1,0 +1,155 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/*
+ * What P8 of docs/32 adds to the mockup's stylesheet (mockup.css stays as it came): the demand
+ * graph of the Overview drawn with xyflow (HTML nodes in the look of the mockup's SVG boxes), the
+ * empty and error lines of the three panes, the viewer of the Trajectories and the usage tables.
+ */
+
+/* the graph of the demands */
+.dag .dag-flow {
+  width: 100%;
+  border-radius: 8px;
+}
+.dag .react-flow {
+  --xy-edge-stroke-default: var(--line-2);
+  --xy-edge-stroke-width-default: 1.5;
+  background: transparent;
+}
+.dag .react-flow__edge-path {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+  fill: none;
+}
+.dag .react-flow__edge.e-run .react-flow__edge-path {
+  stroke: var(--accent);
+}
+.dag .react-flow__edge.e-ok .react-flow__edge-path {
+  stroke: var(--ok);
+}
+.dag .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+  width: 1px;
+  height: 1px;
+}
+.dag .react-flow__attribution {
+  font-size: 9px;
+  background: transparent;
+  color: var(--faint);
+}
+.dag .react-flow__attribution a {
+  color: var(--faint);
+}
+.dnode {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-2);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font: 12px var(--sans);
+  color: var(--text);
+  overflow: hidden;
+}
+.dnode b {
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dnode small {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dnode.n-ok {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+.dnode.n-run {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.dnode.n-wait {
+  background: var(--panel-2);
+  border-style: dashed;
+}
+.dnode.n-q {
+  background: var(--panel);
+}
+.dnode.n-fail {
+  background: var(--err-soft);
+  border-color: var(--err);
+}
+
+/* a line of text where a pane has no data yet (loading, empty, failed) */
+.pane-note {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.pane-note.err {
+  color: var(--err);
+}
+.pane-note.warn {
+  color: var(--warn);
+}
+
+/* the Trajectories: a button of the list that is not a step, the tail of a long list */
+.att button.btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.step pre .del {
+  color: var(--err);
+}
+.step pre .hunk {
+  color: var(--info);
+}
+.step.diff summary .t {
+  font-family: var(--sans);
+}
+.steps .note {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 2px 4px;
+}
+
+/* the Usage: one line of totals above the tables, the trend rows */
+.usage-totals {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.usage-totals b {
+  color: var(--text);
+  font-weight: 600;
+}
+td .bar.cap {
+  width: 60px;
+}
+.usage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.usage-toolbar .r {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--faint);
+}
