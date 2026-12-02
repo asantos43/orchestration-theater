@@ -32,9 +32,9 @@ import {
 describe('ui.* schemas of the terminal', () => {
   it('has the defaults of architecture 5.13', () => {
     expect(UiKeymapConfigSchema.parse({})).toEqual({
-      preset: 'agents',
+      preset: 'classic',
       environment: 'auto',
-      labels: 'plain',
+      labels: 'caret',
       overrides: {},
     });
     expect(UiClipboardConfigSchema.parse({})).toEqual({ copy: 'osc52' });
@@ -313,11 +313,11 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiThemeModeSchema.safeParse('dark').success).toBe(false);
   });
 
-  it('has the modes of ui.themePreview, ui.focusBorder, ui.paletteLayout and ui.keymap.labels (N403, [proposta])', () => {
+  it('has the modes of ui.themePreview, ui.focusBorder, ui.paletteLayout and ui.keymap.labels (N403, N409)', () => {
     expect(UiThemePreviewSchema.options).toEqual(['live', 'off']);
     expect(UiFocusBorderSchema.options).toEqual(['thick', 'round']);
     expect(UiPaletteLayoutSchema.options).toEqual(['sections', 'flat']);
-    expect(UiKeymapConfigSchema.parse({ labels: 'caret' }).labels).toBe('caret');
+    expect(UiKeymapConfigSchema.parse({ labels: 'plain' }).labels).toBe('plain');
     expect(UiKeymapConfigSchema.safeParse({ labels: 'emacs' }).success).toBe(false);
     expect(UiThemePreviewSchema.safeParse('maybe').success).toBe(false);
     expect(UiFocusBorderSchema.safeParse('double').success).toBe(false);

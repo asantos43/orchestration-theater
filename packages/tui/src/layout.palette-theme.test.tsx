@@ -160,5 +160,27 @@ describe('the border of the focus', () => {
     expect(DEFAULT_UI_SETTINGS.focusBorder).toBe('thick');
     expect(DEFAULT_UI_SETTINGS.themePreview).toBe('live');
     expect(DEFAULT_UI_SETTINGS.paletteLayout).toBe('sections');
+    expect(DEFAULT_UI_SETTINGS.keymap.preset).toBe('classic');
+    expect(DEFAULT_UI_SETTINGS.keymap.labels).toBe('caret');
+  });
+});
+
+describe('the keys of the mockup, the default of the app (N409)', () => {
+  /** The defaults of the app for the keys: `classic` with the labels as the mockup writes them (`^B`). */
+  const MOCKUP_KEYS: UiSettings = { ...THICK_SETTINGS, keymap: { ...DEFAULT_UI_SETTINGS.keymap } };
+
+  it('the shortcut bar writes ^B, ^T, ^W and ^K', async () => {
+    const { app } = await open(MOCKUP_KEYS);
+    const frame = app.frame();
+    for (const label of ['^B', '^T', '^W', '^K']) expect(frame, label).toContain(label);
+    expect(frame).not.toContain('Alt+S');
+  });
+
+  it('Ctrl+K opens the palette, and the rows write their keys with the caret', async () => {
+    const { app } = await open(MOCKUP_KEYS);
+    app.press('\x0b');
+    const frame = await app.waitForText('Command palette');
+    expect(frame).toContain('^B');
+    expect(frame).not.toContain('Ctrl+B');
   });
 });

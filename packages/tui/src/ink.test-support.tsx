@@ -135,6 +135,9 @@ export const TEST_UI_SETTINGS: UiSettings = {
   // The thick border of the focus (N403) is the default of the app; the tests that compare a screen
   // keep the round one, and the ones about the thick border ask for `focusBorder: 'thick'`.
   focusBorder: 'round',
+  // The keys of the mockup (`classic`, `^B`) are the default of the app (N409); the tests keep the
+  // `agents` preset and the plain labels (`Alt+K`), and the ones about the default ask for it.
+  keymap: { ...DEFAULT_UI_SETTINGS.keymap, preset: 'agents', labels: 'plain' },
   // The sign-in panel would start the browser of the machine that runs the tests.
   login: { browser: 'off' },
   // N334: the fixed row about the protection would take a row of every screen the tests compare.

@@ -165,7 +165,7 @@ export interface ResolveKeymapOptions {
   readonly overrides?: Readonly<Record<string, string | readonly string[]>> | undefined;
   /** Without it, the keymap is the preset as written: no `mac` column, no notices. */
   readonly environment?: KeymapEnvironment | undefined;
-  /** `ui.keymap.labels`: `plain` (default) or `caret`. */
+  /** `ui.keymap.labels`: `caret` (default) or `plain`. */
   readonly labels?: KeyLabelStyle | undefined;
 }
 

@@ -19,7 +19,7 @@ describe('parseUiSettings', () => {
       },
       runtime: { maxSemiSpaceMB: 2, maxOldSpaceMB: undefined, exitGraceMs: 2000 },
       keyboard: { protocol: 'auto' },
-      keymap: { preset: 'agents', environment: 'auto', labels: 'plain', overrides: {} },
+      keymap: { preset: 'classic', environment: 'auto', labels: 'caret', overrides: {} },
       tuiLayout: {
         sidebarWidth: 30,
         railWidth: 5,
@@ -131,17 +131,17 @@ describe('parseUiSettings', () => {
   it('reads ui.keymap and ui.tuiLayout, and falls back for what is not valid', () => {
     const settings = parseUiSettings({
       keymap: {
-        preset: 'classic',
+        preset: 'agents',
         environment: 'none',
-        labels: 'caret',
+        labels: 'plain',
         overrides: { 'app.quit': ['Ctrl+X'], bad: 3 },
       },
       tuiLayout: { sidebarWidth: 40, railWidth: 99, chatStep: 4, scrollStep: 'line' },
     });
     expect(settings.keymap).toEqual({
-      preset: 'classic',
+      preset: 'agents',
       environment: 'none',
-      labels: 'caret',
+      labels: 'plain',
       overrides: { 'app.quit': ['Ctrl+X'] },
     });
     expect(settings.tuiLayout).toMatchObject({
@@ -150,8 +150,8 @@ describe('parseUiSettings', () => {
       chatStep: 4,
       scrollStep: 'line',
     });
-    expect(parseUiSettings({ keymap: { preset: 'vim' } }).keymap.preset).toBe('agents');
-    expect(parseUiSettings({ keymap: { labels: 'emacs' } }).keymap.labels).toBe('plain');
+    expect(parseUiSettings({ keymap: { preset: 'vim' } }).keymap.preset).toBe('classic');
+    expect(parseUiSettings({ keymap: { labels: 'emacs' } }).keymap.labels).toBe('caret');
   });
 
   it('reads ui.tuiLayout.density and falls back to comfortable', () => {

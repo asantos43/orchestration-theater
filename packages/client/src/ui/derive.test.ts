@@ -65,6 +65,33 @@ describe('labels', () => {
   });
 });
 
+describe('the keys of the mockup as the default (N409)', () => {
+  function mockupKeymap() {
+    const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
+      preset: 'classic',
+      environment: detectKeymapEnvironment({}, 'linux'),
+      labels: 'caret',
+    });
+    if (!result.ok) throw new Error('keymap refused');
+    return result.keymap;
+  }
+
+  it('the bar shows ^B, ^T, ^W and ^K', () => {
+    const labels = deriveShortcutBar(DEFAULT_UI_REGISTRY, mockupKeymap()).map((item) => item.label);
+    expect(labels).toEqual(expect.arrayContaining(['^B', '^T', '^W', '^K']));
+    expect(labels.join(' ')).not.toContain('Alt+');
+  });
+
+  it('the help writes the keys of the mockup, and the arrows of the chat as ^← and ^→', () => {
+    const help = deriveHelp(DEFAULT_UI_REGISTRY, mockupKeymap());
+    const layout = help.find((group) => group.id === 'layout');
+    const labelsOf = (id: string) => layout?.rows.find((row) => row.id === id)?.labels;
+    expect(labelsOf('layout.toggleSidebar')).toEqual(['^B']);
+    expect(labelsOf('layout.narrowChat')).toEqual(['^←']);
+    expect(labelsOf('layout.widenChat')).toEqual(['^→']);
+  });
+});
+
 describe('the keys of the mockup (N35, N403)', () => {
   it('both presets resolve with no conflict, and Ctrl+T opens a tab in agents and in classic', () => {
     for (const preset of ['agents', 'classic']) {

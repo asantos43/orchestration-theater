@@ -157,24 +157,24 @@ export type MouseMode = (typeof MOUSE_MODES)[number];
 /**
  * `ui.theme`: `otheater` (the dark palette of the mockup), `otheater-light` (its light twin, N276),
  * `auto` (one of the two, by what the terminal says of its background; dark when it does not say,
- * N403 [proposta]) and `terminal` (the 16 named colours of the terminal).
+ * N403) and `terminal` (the 16 named colours of the terminal).
  */
 export const THEME_MODES = ['otheater', 'otheater-light', 'auto', 'terminal'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
-/** `ui.themePreview` [proposta] (N403): the theme picker shows the row under the cursor (`live`) or not (`off`). */
+/** `ui.themePreview` (N403; accepted by the owner on 2026-12-01 (N409)): the theme picker shows the row under the cursor (`live`) or not (`off`). */
 export const THEME_PREVIEW_MODES = ['live', 'off'] as const;
 export type ThemePreviewMode = (typeof THEME_PREVIEW_MODES)[number];
 
-/** `ui.focusBorder` [proposta] (N403): the border of the area with the focus, `thick` (the mockup's) or `round`. */
+/** `ui.focusBorder` (N403; accepted by the owner on 2026-12-01 (N409)): the border of the area with the focus, `thick` (the mockup's) or `round`. */
 export const FOCUS_BORDER_MODES = ['thick', 'round'] as const;
 export type FocusBorderMode = (typeof FOCUS_BORDER_MODES)[number];
 
-/** `ui.paletteLayout` [proposta] (N403): the palette by `sections` or as a `flat` list. */
+/** `ui.paletteLayout` (N403; accepted by the owner on 2026-12-01 (N409)): the palette by `sections` or as a `flat` list. */
 export const PALETTE_LAYOUT_MODES = ['sections', 'flat'] as const;
 export type PaletteLayoutMode = (typeof PALETTE_LAYOUT_MODES)[number];
 
-/** `ui.keymap.labels` [proposta] (N35, N403): `plain` is `Ctrl+B`, `caret` is the mockup's `^B`. */
+/** `ui.keymap.labels` (N35, N403; accepted by the owner on 2026-12-01 (N409)): `caret` (default) is the mockup's `^B`, `plain` is `Ctrl+B`. */
 export const KEY_LABEL_STYLES = ['plain', 'caret'] as const;
 export type KeyLabelStyle = (typeof KEY_LABEL_STYLES)[number];
 
@@ -373,9 +373,9 @@ export const DEFAULT_RUNTIME: UiRuntimeSettings = {
 export const DEFAULT_KEYBOARD: UiKeyboardSettings = { protocol: 'auto' };
 
 export const DEFAULT_KEYMAP: UiKeymapSettings = {
-  preset: 'agents',
+  preset: 'classic',
   environment: 'auto',
-  labels: 'plain',
+  labels: 'caret',
   overrides: {},
 };
 
