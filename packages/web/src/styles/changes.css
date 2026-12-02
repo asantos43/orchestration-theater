@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/*
+ * What P11 of docs/32 adds to the mockup's stylesheet (mockup.css stays as it came): the diff of the
+ * Changes tab, copied rule by rule from the mockup (docs/framework-ideas/mockup/app.html, "diff"),
+ * and the few lines the real data needs (the note of a binary file, the hunk buttons).
+ * `.diff:not(.step)` keeps the rules off the `details.step.diff` of the Trajectories.
+ */
+
+.diff:not(.step) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  font: 12px/1.5 var(--mono);
+  background: var(--panel);
+}
+.diff .dh {
+  padding: 6px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.dl {
+  display: grid;
+  grid-template-columns: 34px 34px minmax(0, 1fr);
+}
+.diff.sbs .dl {
+  grid-template-columns: 36px minmax(0, 1fr) 36px minmax(0, 1fr);
+}
+.dl .n {
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+  background: var(--panel-2);
+  padding: 0 6px;
+}
+.dl .t {
+  position: relative;
+  padding: 0 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-height: 18px;
+}
+.dl .t.add {
+  background: var(--ok-soft);
+}
+.dl .t.del {
+  background: var(--err-soft);
+}
+.dl .t.pick {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.dl .cm {
+  position: absolute;
+  right: 6px;
+  top: 0;
+  opacity: 0;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  border-radius: 5px;
+  font: 11px var(--sans);
+  padding: 0 6px;
+  color: var(--accent);
+}
+.dl .t:hover .cm,
+.dl .cm:focus {
+  opacity: 1;
+}
+@media (hover: none) {
+  .dl .cm {
+    opacity: 1;
+  }
+}
+.dcm {
+  padding: 8px 10px;
+  background: var(--info-soft);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font: 12.5px/1.45 var(--sans);
+  color: var(--text);
+}
+.dcm .acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dcm .in {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .diff.sbs .dl {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .diff.sbs .dl > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* what the real data adds: the hunk buttons in the header of a hunk, and the note of a file with no lines */
+.diff .dh.nav {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.diff .dh.nav .sp {
+  flex: 1;
+}
+.diff .dh.nav .btn {
+  font-family: var(--sans);
+}
+.diff .dnote {
+  padding: 10px;
+  color: var(--muted);
+  font: 12.5px/1.45 var(--sans);
+}

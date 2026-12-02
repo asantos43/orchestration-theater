@@ -120,6 +120,7 @@ export const SCREENS: readonly Screen[] = [
   { id: 'shell', mockupTab: undefined, webTab: undefined },
   { id: 'trajectories', mockupTab: 'traj', webTab: 'trajectories' },
   { id: 'usage', mockupTab: 'consumo', webTab: 'usage' },
+  { id: 'changes', mockupTab: 'mudancas', webTab: 'changes' },
   { id: 'files', mockupTab: 'arquivos', webTab: 'files' },
   { id: 'settings', mockupTab: 'config', webTab: 'settings' },
   { id: 'plugins', mockupTab: 'plugins', webTab: 'plugins' },
@@ -143,7 +144,6 @@ export interface PendingScreen {
 export const PENDING_SCREENS: readonly PendingScreen[] = [
   { id: 'terminal', mockupTab: 'terminal', step: 'P13' },
   { id: 'browser', mockupTab: 'navegador', step: 'P16' },
-  { id: 'changes', mockupTab: 'mudancas', step: 'P11' },
   { id: 'workflows', mockupTab: 'workflows', step: 'a definir' },
   { id: 'daemons', mockupTab: 'daemons', step: 'P18' },
   { id: 'shortcuts', mockupTab: 'atalhos', step: 'P10' },

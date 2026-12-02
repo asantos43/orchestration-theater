@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { AgendaPane } from './panes/AgendaPane.js';
 import { BundlesPane } from './panes/BundlesPane.js';
+import { ChangesPane } from './panes/ChangesPane.js';
 import { DirectPane } from './panes/DirectPane.js';
 import { OrdersPane } from './panes/OrdersPane.js';
 import { FilesPane } from './panes/FilesPane.js';
@@ -24,6 +25,7 @@ export function createDefaultTabRegistry(): TabRegistry {
     { id: 'orders', labelKey: 'tabs.orders', Pane: OrdersPane },
     { id: 'bundles', labelKey: 'tabs.bundles', Pane: BundlesPane },
     { id: 'direct', labelKey: 'tabs.direct', Pane: DirectPane },
+    { id: 'changes', labelKey: 'tabs.changes', Pane: ChangesPane },
     { id: 'files', labelKey: 'tabs.files', Pane: FilesPane },
     { id: 'settings', labelKey: 'tabs.settings', Pane: SettingsPane },
     { id: 'plugins', labelKey: 'tabs.plugins', Pane: PluginsPane },

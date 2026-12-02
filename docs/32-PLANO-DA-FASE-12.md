@@ -85,7 +85,7 @@ Lido no código em 2026-12-01 [V]:
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | a fazer |
 | P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
-| P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | a fazer |
+| P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | feito na branch `fase12/p11-mudancas` (PR a abrir; testes só rodam na CI) |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
@@ -496,7 +496,22 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 
 ### P11 a P15. Os painéis novos (depois do ok do dono no P1)
 
-- **P11, Mudanças:** o diff da demanda e o da integração (as rotas já existem), com navegação entre arquivos e trechos, e o comentário numa linha, que vira `code_snippet` no chat.
+- **P11, Mudanças:** o diff da demanda e o da integração (a rota da demanda já existia; a da integração não, e entrou no P11), com navegação entre arquivos e trechos, e o comentário numa linha, que vira `code_snippet` no chat.
+- **Feito no P11** (2026-12-02, branch `fase12/p11-mudancas`; os testes só rodam na CI, não foram rodados na máquina):
+  - **Rota nova `GET /v1/plays/:playId/integration/diff`** (`getIntegrationDiff`, erros `not_found` e `unavailable`; protocolo em `protocol/src/api/trajectories.ts`, serviço em `daemon/src/trajectory/service.ts`, manipulador em `daemon/src/api/routes/trajectories.ts`; `docs/reference/api-routes.json` regenerado).
+    - Responde `{ playId, available, unavailable, diff, truncated }`, com `unavailable` em `no_vcs`, `no_repo` ou `no_branch`; é o `git diff <branch da jogada>...<branch de integração>` do primeiro repositório do cenário, cortado em `4 × tools.output_max_bytes`.
+    - **[proposta]** O corte vale quatro vezes o limite da saída das ferramentas (o diff de uma jogada inteira é maior que o de uma tentativa). **[proposta]** A degradação vai na resposta (`available: false` e o motivo), como a rota do diff da demanda faz; por isso não há evento novo.
+  - **Lógica pura no client (P22d).** `packages/client/src/models/diff.ts` recebe o que era da TUI (`parseUnifiedDiff`, `diffStat`, `statLabel`, `changedFiles`, `pairDiffLines`) e acrescenta `parseDiffFiles` (arquivos e trechos), `hunkStops` e `stepHunk` (navegação), `commentLabel` e `commentIndication` (o comentário vira a indicação). `packages/tui/src/variants/diff.ts` só reexporta, com os nomes antigos como apelidos, e a TUI se comporta como antes.
+  - **Painel (`packages/web/src/panes/ChangesPane.tsx`, `panes/changes/`).** Aba nova `changes`, fechada ao abrir (entra pelo "+"). `DiffViewer` é o componente comum: lista de arquivos à esquerda, trecho à direita, modo unificado ou lado a lado, navegação entre trechos (botões e as teclas `n` e `p`), faixa de linhas com Shift+clique, e a caixa de comentário do mockup. Enviar chama `useIndicationRegistry().add` do P7: uma indicação `code_snippet` com o rótulo `arquivo:Lnúmero` (ou `Lde-Lpara`), o resumo do comentário e o trecho do diff.
+    - `sample`: a tela "3. Mudanças" do mockup (três arquivos em `sample.ts`), e `changes` saiu de `PENDING_SCREENS` para `SCREENS` na comparação do `web-fidelity`.
+    - `api`: a jogada mais recente do cenário escolhido; a origem é a integração ou uma demanda (select), com "Atualizar", e avisos para sem cenário, sem jogada, diff indisponível, vazio e cortado.
+  - **Chaves.** Nenhuma chave `app.*` nova: a vista inicial (unificado ou lado a lado) lê `ui.tuiLayout.diffView`. **[proposta]** Reaproveitar a chave da TUI; uma chave própria da web fica como pergunta ao dono (abaixo). Textos novos em `locales/{en,pt-BR}/web.json` (`tabs.changes` e o bloco `changes`).
+  - **Deixado de fora.**
+    - O clique no chip da bandeja para abrir a aba Mudanças no trecho: o P7 só carrega o campo `tab`, e a navegação por ele não existe ainda.
+    - Chave própria da web para a vista inicial do diff **[a definir, ao dono]**.
+    - Comentário em diff de binário ou de arquivo sem trecho (o painel mostra a nota).
+    - O diff por tentativa (hoje a demanda usa a última tentativa, como a rota já fazia).
+  - **Verificado [V]:** `tsc -b` limpo (protocolo, daemon, client, tui e web, com os testes), eslint e prettier nos arquivos tocados, `pnpm deps` sem violação. **Escrito, só a CI roda [N]:** `packages/client/src/models/diff.test.ts`, `packages/daemon/src/trajectory/service.test.ts`, as asserções novas em `trajectory-e2e.test.ts`, `packages/web/src/panes/changes/changes.test.tsx`, os testes da TUI do diff e do catálogo, e a tela `changes` do `web-fidelity`. **Não verificado [N]:** a fidelidade em pixels da tela `changes` contra o mockup; o diff de integração contra um repositório git real fora dos testes do serviço.
 - **P12a:**
   - Cria o `packages/file-viewers`, copiado do Folder Browser, com a nota de origem e a MPL-2.0 por arquivo.
   - A interface `FileSource` (ler, listar, gravar e saber o tipo) fica no lugar do `window.fb`.

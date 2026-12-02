@@ -127,6 +127,18 @@ describeWithLauncher('the trajectory of a play (P14)', { timeout: 180_000 }, () 
       });
       expect(shown.json.text).toContain('written by the fake Actor');
 
+      // P11 of docs/32: the diff of the integration branch answers too (whether the branch is still
+      // there depends on the play, so only the shape and the reason are fixed)
+      const integration = await get(`/v1/plays/${play.id}/integration/diff`);
+      expect(integration.status, integration.text).toBe(200);
+      expect(integration.json.playId).toBe(play.id);
+      expect(typeof integration.json.available).toBe('boolean');
+      if (!integration.json.available) {
+        expect(['no_vcs', 'no_repo', 'no_branch']).toContain(integration.json.unavailable);
+      }
+      const noIntegration = await get('/v1/plays/nope/integration/diff');
+      expect(noIntegration.status).toBe(404);
+
       const missing = await get(`/v1/plays/${play.id}/demands/nope/diff`);
       expect(missing.status).toBe(404);
       const noPlay = await get('/v1/plays/nope/trajectory');
