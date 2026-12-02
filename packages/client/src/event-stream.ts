@@ -39,7 +39,8 @@ import { SseParser, readSseText, type SseEvent } from './sse-parser.js';
 export interface EventStreamTarget {
   /** Base URL of the daemon, as the {@link ApiClient} has it. */
   readonly url: string;
-  readonly token: string;
+  /** Without it the stream is in cookie mode: no `Authorization`, `credentials: 'same-origin'`. */
+  readonly token?: string | undefined;
   readonly daemonId?: DaemonId | undefined;
   readonly fetch?: FetchLike | undefined;
 }
@@ -205,8 +206,10 @@ export class EventStream extends ReconnectingConnection {
     const headers = new Headers({
       accept: SSE_CONTENT_TYPE,
       'cache-control': 'no-cache',
-      authorization: `Bearer ${this.#target.token}`,
     });
+    if (this.#target.token !== undefined) {
+      headers.set('authorization', `Bearer ${this.#target.token}`);
+    }
     if (!useSince && this.#cursor !== undefined) {
       headers.set(LAST_EVENT_ID_HEADER, String(this.#cursor));
     }
@@ -216,6 +219,7 @@ export class EventStream extends ReconnectingConnection {
         headers,
         redirect: 'manual',
         signal,
+        ...(this.#target.token === undefined ? { credentials: 'same-origin' as const } : {}),
       });
     } catch (cause) {
       if (signal.aborted) return undefined;

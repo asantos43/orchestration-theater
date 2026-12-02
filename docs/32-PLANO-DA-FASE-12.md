@@ -308,6 +308,36 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - [proposta] O que o P2 escolheu e o dono pode mudar: o tema padrão `system` e o botão que alterna sistema, claro e escuro; o estado do painel de trabalho (aberto ou fechado), a aba ativa e o tema ficam no `localStorage` (prefixo `otheater.web.`), porque não estão no schema do layout; só as abas abertas entram no DOM; as ids das abas (`overview`, `trajectories`, `usage`, `settings`, `plugins`) são minhas, não as do mockup; a largura do chat é recalculada contra a janela a cada mudança de tamanho; `navigator.userAgent` decide Ctrl ou Cmd. Cada valor padrão do shell (480, 340, 320, 6, as três abas iniciais) está em `src/defaults.ts` e vira chave `web.*` com o P4, que é dono delas.
 - Não feito, de propósito: os eventos de protocolo para os avisos do `LayoutStore` (hoje só vão ao `console`), por depender do cliente de API do P4 e do P5.
 
+### P2b. Ligação da web ao daemon
+
+[proposta] do orquestrador: passo novo, entre o P2 e o P3, porque os painéis (P8, P9, P12c, P13b, P15b) precisam de um cliente de API pronto e de uma forma de testar sem o daemon.
+
+**Arquivos:** `packages/client/src/client.ts` e `event-stream.ts` (modo cookie), `packages/web/src/` (`session.ts`, `api-context.tsx`, `data-mode.ts`, `scenario-items.ts`, `components/SessionError.tsx`, `components/Sidebar.tsx`, `main.tsx`, `test-support.tsx`), `packages/web/fidelity/run.ts` e `locales/*/web.json`. Sem mudança no daemon.
+
+**O que faz:**
+- O `ApiClient` aceita ficar sem `token` (modo cookie): não manda `Authorization` e pede `credentials: 'same-origin'`, para o navegador mandar o cookie `ot_session`. O `EventStream` (SSE) e o `ChatSocket` (por ticket) funcionam assim; o modo com token não muda.
+- Ao carregar, se o endereço tem `?code=`, a página chama `POST /v1/web/session`, **sempre** tira o código do endereço com `history.replaceState` (também quando falha) e, se o daemon recusa, mostra uma tela curta pedindo para rodar `ot web` de novo.
+- Um contexto React (`ApiContext`) entrega aos painéis o `ApiClient`, o hub `DaemonStores` do cliente (os mesmos stores da TUI) e o estado da conexão.
+- O modo de dados diz de onde vêm os dados: `api` (servido pelo daemon) ou `sample` (os exemplos do mockup, sem daemon).
+- Primeiro uso real: a lista de cenários da lateral vem de `GET /v1/scenarios` e dos eventos `scenario.*`, `play.*` e `decision.*`, pelo modelo `scenarioRows` do cliente (a mesma ordem e as mesmas marcas da TUI).
+
+**Contrato para os próximos passos** (`packages/web/src/api-context.tsx`):
+- `useApiClient(): ApiClient | undefined`: o cliente em modo cookie; `undefined` no modo `sample`.
+- `useApiConnection(): ConnectionState | undefined`: `connecting`, `open`, `retrying` ou `closed`, ao vivo; `undefined` no modo `sample`. Um hub que falhou ao iniciar lê como `closed`.
+- `useDaemonStores(): DaemonStores | undefined` e `useStoreState(store)`: leem `stores.scenarios`, `plays`, `decisions`, `quotas`, `orders`, `events`, `trajectories` e os outros, já mantidos pelo fluxo de eventos.
+- Ajudante de teste (`packages/web/src/test-support.tsx`): `FakeDaemon` (um `fetch` falso que responde o que o hub lê, `POST /v1/web/session` e `GET /v1/events`, com `scenarios`, `plays`, `decisions`, `push(evento)` e `requests`), `createTestSession(fake.fetch)` e `mountApp({ session })`; sem `session`, o app monta em modo `sample`. Mais `settle(condição, o que)` para esperar a página e `fakeScenario`, `fakePlay` e `fakeDecision`.
+
+**Feito no P2b** (branch `fase12/p2b-web-api`; [V] verificado localmente, [N] não confirmado):
+- [V] `tsc -b`, eslint e prettier passam nos arquivos tocados, e `pnpm verify:docs` passa.
+- [V] Modo cookie do cliente: `cookie-mode.test.ts` cobre a chamada REST, o fluxo SSE e o ticket do chat sem `Authorization` e com `same-origin`, e o modo com token igual ao de antes.
+- [V] Troca do código: `startSession` (`session.ts`) cria o cliente, troca o código, tira `?code=` do endereço em um `finally` e confere a sessão com `GET /v1/status`. Um 401 ou 403 na troca (ou na conferência) vira `code_rejected`; sem código e sem cookie, `no_session`. Outro erro (daemon fora do ar) não é falha de sessão: o indicador de conexão mostra e o hub tenta de novo.
+- [V] O texto da tela sem sessão está no catálogo `web` (`session.*`, em `en` e `pt-BR`).
+- [V] Modo de dados: `?data=sample` ou `?data=api` na URL, depois `VITE_OT_DATA` na compilação, depois `sample` no `vite dev` e `api` no pacote compilado (o que o daemon serve). A comparação de fidelidade abre `?data=sample`, então as imagens são as mesmas.
+- [V] Lateral em modo `api`: cenários ativos com a marca do modelo do cliente (`running`, `decision`, `done`, `idle`) no ponto e na linha de estado; a barra recolhida usa as mesmas linhas; o endereço e o ponto do rodapé seguem a conexão (`ok`, `wait`, `err`). Um cenário novo chega pelo evento `scenario.created`. No modo `sample` o DOM é o mesmo de antes.
+- [N] Os testes novos (`data-mode.test.ts`, `session.test.ts`, `session-error.test.tsx`, `api-mode.test.tsx` e `cookie-mode.test.ts`) não rodaram na máquina (ordem do dono: agentes de código não rodam vitest); o resultado vale o da Agent CI. Não testado: o app compilado servido por um daemon de verdade (cookie `HttpOnly` de ponta a ponta, que é o P4) e a comparação de fidelidade com `?data=sample` (roda no `web-fidelity` da CI).
+- [proposta] O que o P2b escolheu e o dono pode mudar: sem chave nova do daemon (o modo de dados é escolha do pacote e do endereço, não da pessoa); o `DaemonStores` da web pede `demands: 'none'` e `activity: 'none'` até os painéis que as usam; os filtros "Projetos", "Tarefas" e "Chats" da lateral só filtram no modo `api` (no mockup, só marcam o chip); com o daemon, nenhum cenário vem selecionado; a marca `idle` não tem ponto colorido e a `err` do mockup não existe com os stores (eles não trazem falha de cenário); a tela de erro é um texto curto, sem botão; o endereço do rodapé é o `host` da página.
+- Não feito, de propósito: painéis (P8, P9, P12c, P13b, P15b), chat (P7) e Daemons/remoto (P18); o layout continua no `localStorage`; nenhum evento de protocolo novo, porque nada passou a ir só ao log.
+
 ### P3. Comparação de fidelidade (D2)
 
 **Arquivos:** `packages/web/fidelity/` e um job novo `web-fidelity` no `ci.yml`, só quando `packages/web/` ou o mockup mudam.

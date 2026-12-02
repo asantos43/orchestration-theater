@@ -207,7 +207,9 @@ async function main(): Promise<number> {
             browser,
             resolved,
             `${mockupServer.origin}/app.html`,
-            `${webServer.origin}/`,
+            // The bundle is the one the daemon serves (data mode `api`); with no daemon here, the
+            // comparison asks for the mockup's examples (`?data=sample`, P2b of docs/32).
+            `${webServer.origin}/?data=sample`,
             theme,
             width,
             screen,

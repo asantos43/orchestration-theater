@@ -1,0 +1,7 @@
+/* The screen with no session (P2b of docs/32). It borrows the tokens of the mockup. */
+.session-error{
+  display:flex; flex-direction:column; justify-content:center; gap:6px;
+  max-width:460px; height:100%; margin:0 auto; padding:0 16px;
+}
+.session-error h1{margin:0 0 6px; font-size:18px; font-weight:600}
+.session-error p{margin:0}
