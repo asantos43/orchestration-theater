@@ -43,6 +43,8 @@ jobs:
       # The typed lint (`eslint .`) passed the default ~2 GB heap of Node on a runner (PR #55), and
       # then 6 GB (PR #354, 2026-11-25: about 6.6 GB of RSS measured locally). [proposta] The repository
       # variable OT_LINT_HEAP_MB picks the heap of this step in MB: 8192 by default (the runner has 16 GB).
+      # With packages/web and packages/file-viewers, one `eslint .` passed 8 GB (PR #539, 2026-12-01), so
+      # `pnpm lint` runs three processes: the daemon, the UIs and the rest (about 6.0, 2.7 and 5.9 GB of RSS).
       # `pnpm check` in steps: the tests run in the job `linux-tests` (OT_TEST_CI, OT_TEST_SHARDS).
       - run: pnpm build && pnpm lint && pnpm format:check
         env:
