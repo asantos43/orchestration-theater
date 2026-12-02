@@ -56,7 +56,7 @@ export interface AcceptanceOptions {
   readonly versionN1: string;
   /** The PEM of the private key of the run (`ephemeral-key`), used only to sign. */
   readonly privateKeyFile: string;
-  /** `installer/install.sh`. Used on macOS and Linux; Windows installs by copying (the msi has its own job). */
+  /** `installer/install.sh`. Used on macOS and Linux; Windows installs by copying (the setup.exe has its own job). */
   readonly installScript: string;
   /** The store schema of the daemon, to build a manifest that asks for a backup. */
   readonly ownSchemas: { readonly store: number; readonly telemetry: number };
@@ -496,7 +496,7 @@ export async function installBy(r: Run, version: string): Promise<string> {
   if (r.platform === 'win32') {
     mkdirSync(path.dirname(r.installed), { recursive: true });
     copyFileSync(version === r.options.versionN ? r.options.exeN : r.options.exeN1, r.installed);
-    return 'copied into the folder of the user (the msi has its own job: test-install.ps1)';
+    return 'copied into the folder of the user (the setup.exe has its own job: test-install.ps1)';
   }
   const openssl = process.env.OT_TEST_OPENSSL ?? 'openssl';
   const keyFile = path.join(r.root, 'update-public-key');
@@ -1076,7 +1076,7 @@ export async function runAcceptance(options: AcceptanceOptions): Promise<Accepta
         // N303: `install.sh --uninstall` also removes what the updates left beside the executable
         // (previous/, staging/, the journal, the log of the applier), and the folder when it is
         // empty. The row fails when any of it is still there, and when the folder is. (On Windows
-        // the step above removed the whole folder; the .msi has its own test, test-install.ps1.)
+        // the step above removed the whole folder; the setup.exe has its own test, test-install.ps1.)
         const left = existsSync(folder) ? readdirSync(folder) : [];
         if (left.length > 0) {
           throw new Error(`left in the folder of the executable: ${left.join(', ')}`);

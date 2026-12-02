@@ -263,6 +263,37 @@ export const ScenarioDirectorSwitchNoticeSchema = z.strictObject({
   kind: z.literal('director_switch'),
 });
 
+/** How the admission of the Director's session went (`director_admission` kind; N417). */
+export const DIRECTOR_ADMISSION_OUTCOMES = ['waiting', 'admitted'] as const;
+export type DirectorAdmissionOutcome = (typeof DIRECTOR_ADMISSION_OUTCOMES)[number];
+
+/**
+ * The `director_admission` kind (N417, owner's decision of 2026-12-02, issue #562; [proposta] the
+ * name and the fields): the session of the Director waited in the queue of the session pool, which
+ * used to be told only to the telemetry, so the chat looked like the Director was thinking.
+ * - `waiting`: the pool holds it back for `reason` (`ram`, `ram_unknown`, `max_sessions`,
+ *   `local_slot`, `quota`); told once per opening.
+ * - `admitted`: it got in after a wait (`waitedMs`), or at once with less free RAM than it should
+ *   leave (`lowRam`: `pool.admission.director: admit`).
+ * The RAM figures are in MB: `freeMb` is the last reading (null when it could not be read),
+ * `neededMb` the estimated cost of the session and `minFreeMb` the floor (`pool.admission.min_free_mb`).
+ */
+export const ScenarioDirectorAdmissionNoticeSchema = z.strictObject({
+  scenarioId,
+  kind: z.literal('director_admission'),
+  outcome: z.enum(DIRECTOR_ADMISSION_OUTCOMES),
+  /** Why the pool held it back; null for an `admitted` that did not wait. */
+  reason: z.string().min(1).max(64).nullable(),
+  /** The Executor of the session (complete name); null when not known. */
+  executor: z.string().min(1).max(256).nullable(),
+  freeMb: z.int().min(0).nullable(),
+  neededMb: z.int().min(0),
+  minFreeMb: z.int().min(0),
+  /** How long it waited, in ms; null for `waiting`. */
+  waitedMs: z.int().min(0).nullable(),
+  lowRam: z.boolean(),
+});
+
 /**
  * The `workflow_budget` kind of the chat notice (Phase 11b, P10b, [proposta]): the budget of a
  * binding of the scenario ran out and `workflows.budget.on_exhausted` paused or stopped it. The
@@ -303,6 +334,7 @@ export const ScenarioSystemMessagePayloadSchema = z.discriminatedUnion('kind', [
   ScenarioResetWaitNoticeSchema,
   ScenarioDirectorFailoverNoticeSchema,
   ScenarioDirectorSwitchNoticeSchema,
+  ScenarioDirectorAdmissionNoticeSchema,
   ScenarioWorkflowBudgetNoticeSchema,
   ScenarioNotificationNoticeSchema,
 ]);

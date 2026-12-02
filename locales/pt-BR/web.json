@@ -10,6 +10,7 @@
     "settings": "Configurações",
     "plugins": "Plugins",
     "changes": "Mudanças",
+    "workflows": "Workflows",
     "files": "Arquivos",
     "close": "Fechar aba",
     "open": "Abrir aba",
@@ -129,7 +130,8 @@
       "asleep": "Diretor adormecido",
       "turn": "Diretor em turno",
       "turnStop": "Diretor em turno ({{key}} para)",
-      "active": "Diretor ativo"
+      "active": "Diretor ativo",
+      "admission": "Diretor esperando"
     },
     "directorFooter": {
       "pending": ", troca na fila",
@@ -209,7 +211,20 @@
         "spend_cap": "teto de gasto de {{profiles}}",
         "budget": "orçamento de {{profiles}}",
         "rate_limit": "limite de taxa de {{profiles}}",
-        "unavailable": "{{profiles}} indisponível"
+        "unavailable": "{{profiles}} indisponível",
+        "ram": "memória livre para {{profiles}}",
+        "ram_unknown": "leitura da memória livre ({{profiles}})",
+        "max_sessions": "limite de sessões ({{profiles}})",
+        "local_slot": "vaga na instância local de {{profiles}}"
+      },
+      "directorAdmission": {
+        "waiting": {
+          "ram": "O Diretor ({{executor}}) espera memória livre para abrir: {{free}} MB livres, a sessão pede {{needed}} MB e {{floor}} MB ficam reservados. Ajuste pool.admission.min_free_mb ou pool.admission.director.",
+          "ram_unknown": "O Diretor ({{executor}}) espera: a memória livre não pôde ser lida e pool.admission.unknown_ram é wait.",
+          "other": "O Diretor ({{executor}}) espera uma vaga no pool de sessões ({{reason}})."
+        },
+        "admitted": "O Diretor ({{executor}}) abriu depois de {{seconds}} s de espera.",
+        "lowRam": "O Diretor ({{executor}}) abriu com pouca memória livre: {{free}} MB livres, a sessão pede {{needed}} MB e o mínimo é {{floor}} MB."
       },
       "workflowBudget": {
         "pause": "O orçamento da ligação {{bindingId}} ({{workflowId}}) acabou ({{spent}} de {{budget}} USD): pausada.",
@@ -820,6 +835,172 @@
       "indicated": "Trecho enviado ao chat.",
       "noSink": "O chat ainda não recebe trechos de arquivos.",
       "noSelection": "Selecione um trecho primeiro e aperte Ctrl+Shift+L."
+    }
+  },
+  "workflows": {
+    "loading": "Lendo a biblioteca...",
+    "loadFailed": "Não foi possível ler a biblioteca: {{message}}",
+    "empty": "A biblioteca está vazia. \"Novo workflow\" começa um.",
+    "template": {
+      "comment": "Um workflow novo: um passo e o fim. Mude o id e a versão e grave."
+    },
+    "running": {
+      "note": "Ao ativar uma versão com peça em curso:",
+      "pin": "As execuções em andamento ficam na versão em que nasceram (workflows.running_on_change: pin).",
+      "migrate_at_safe_point": "As execuções em andamento passam para ela no próximo ponto seguro (workflows.running_on_change: migrate_at_safe_point)."
+    },
+    "library": {
+      "title": "Biblioteca",
+      "aside": "versões por workflow",
+      "workflow": "Workflow",
+      "active": "Versão ativa",
+      "versions": "Versões",
+      "source": "Fonte",
+      "live": "Execuções vivas",
+      "edit": "Editar",
+      "inEditor": "no editor",
+      "none": "nenhuma"
+    },
+    "source": {
+      "builtin": "pronto",
+      "user": "seu",
+      "package": "pacote"
+    },
+    "editor": {
+      "title": "Editor · {{id}}@{{version}}",
+      "titleNew": "Editor · novo workflow",
+      "aside": "grafo e YAML, com validador",
+      "modeNote": "Modo do editor:",
+      "hint": {
+        "sync": "sync: editar o grafo reescreve o YAML e editar o YAML redesenha o grafo.",
+        "graph": "graph: só o grafo edita; o YAML ao lado é só para ler.",
+        "yaml": "yaml: só o YAML edita; o grafo é só para ler (dá para selecionar nós e simular)."
+      }
+    },
+    "graph": {
+      "title": "Grafo",
+      "label": "Editor do grafo do workflow",
+      "readOnly": "só leitura",
+      "empty": "Sem nós. Arraste um tipo da paleta para cá ou clique nele.",
+      "paletteTip": "Clique para acrescentar um nó deste tipo"
+    },
+    "groups": {
+      "play": "Da peça",
+      "generic": "Genéricos",
+      "code_host": "Code host",
+      "agent": "Agente e ponte",
+      "bundle_author": "Autor de bundle",
+      "task": "Tarefa"
+    },
+    "legend": {
+      "pending": "pendente",
+      "running": "rodando",
+      "ok": "ok",
+      "fail": "falha ou erro do validador",
+      "when": "● amarelo: aresta com condição (when)",
+      "layout": "As posições não vão para o YAML: o layout é automático."
+    },
+    "sim": {
+      "run": "▶ Simular (agente falso)",
+      "ok": "tudo certo",
+      "fail": "falha no meio",
+      "hint": "Executa o caminho principal com o agente falso, sem gastar cota.",
+      "fix": "corrija os erros do validador antes de simular",
+      "noNodes": "nada a simular: o workflow não tem nós",
+      "pending": "pendente",
+      "running": "rodando",
+      "done": "ok",
+      "failed": "falha",
+      "ended": "A simulação terminou {{status}} em {{node}}.",
+      "refused": "O daemon não simulou: {{message}}"
+    },
+    "props": {
+      "none": "Selecione um nó ou uma aresta para editar as propriedades.",
+      "noneLink": "Ligue dois nós arrastando da alça ● de um até o outro (ou clique na alça e depois no destino).",
+      "node": "Nó",
+      "edge": "Aresta",
+      "entry": "entrada",
+      "id": "Id",
+      "step": "Tipo (step)",
+      "role": "Papel (role)",
+      "subBlock": "bloco com vários campos: edite no YAML",
+      "link": "Ligar a partir daqui",
+      "linkCancel": "Cancelar a ligação",
+      "delNode": "Excluir nó",
+      "delEdge": "Excluir aresta",
+      "when": "Condição (when)",
+      "whenPlaceholder": "ex.: output.approved",
+      "whenHint": "Linguagem fechada do docs/24: comparações, and, or, not e in. Vazia: a aresta sempre vale."
+    },
+    "refuse": {
+      "read_only": "o grafo está só para leitura agora",
+      "missing": "esse nó ou essa aresta não existe mais",
+      "exists": "essa aresta já existe",
+      "invalid_id": "id inválido ou já usado",
+      "self": "ligação recusada: um nó não liga a ele mesmo",
+      "terminal_source": "ligação recusada: done e cancelled não têm saída",
+      "unknown_target": "ligação recusada: o destino não é um nó do workflow"
+    },
+    "loss": {
+      "unreadable": "O YAML não pôde ser lido ({{message}}). O grafo mostra a última versão que foi entendida e fica só para ler até o YAML voltar a valer.",
+      "title": "Conversão com perda.",
+      "lost_one": "O grafo não guarda comentários: 1 saiu do YAML ao reescrever nodes e edges ({{list}}).",
+      "lost_other": "O grafo não guarda comentários: {{count}} saíram do YAML ao reescrever nodes e edges ({{list}}).",
+      "before_one": "Há 1 comentário dentro de nodes ou edges. Editar o grafo reescreve só os nós e as arestas que você mexer: o comentário na linha de cima acompanha o item, mas os que estão no meio de um nó e os dos itens apagados se perdem. Os de fora de nodes e edges ficam. Revise antes de gravar.",
+      "before_other": "Há {{count}} comentários dentro de nodes ou edges. Editar o grafo reescreve só os nós e as arestas que você mexer: o comentário na linha de cima acompanha o item, mas os que estão no meio de um nó e os dos itens apagados se perdem. Os de fora de nodes e edges ficam. Revise antes de gravar.",
+      "undo": "Desfazer a conversão",
+      "readOnly": {
+        "alias": "O YAML usa âncoras ou apelidos (alias), que o grafo não reescreve: edite no YAML.",
+        "shape": "Os nodes ou os edges do YAML não estão num formato que o grafo reescreve: edite no YAML.",
+        "edge": "Uma aresta do YAML não está num formato que o grafo entende: edite no YAML."
+      }
+    },
+    "problems": {
+      "read": "{{nodes}} nós e {{edges}} arestas lidos",
+      "unreadable": "YAML ilegível: {{message}}",
+      "errors_one": "1 erro",
+      "errors_other": "{{count}} erros",
+      "warnings_one": "1 aviso",
+      "warnings_other": "{{count}} avisos",
+      "approvalNote": "Conferido aqui com as regras do validador; o daemon confere o que está instalado ao gravar.",
+      "server": "o daemon: {{text}}"
+    },
+    "yaml": {
+      "title": "YAML",
+      "label": "YAML do workflow"
+    },
+    "actions": {
+      "validate": "Validar",
+      "save": "Gravar versão",
+      "saveActivate": "Gravar e ativar",
+      "new": "Novo workflow"
+    },
+    "result": {
+      "saved": "{{id}} {{version}} gravada.",
+      "savedActive": "{{id}} {{version}} gravada; ficou como a versão ativa porque o workflow não tinha nenhuma.",
+      "activated": "{{id}} {{version}} é agora a versão ativa.",
+      "alreadyActive": "{{id}} {{version}} já é a versão ativa.",
+      "failed": "Falhou: {{message}}",
+      "conflict": "{{id}} {{version}} já está gravada com outro conteúdo. Mude a versão no texto e grave de novo.",
+      "refused_one": "O daemon não aceitou o texto: 1 problema, listado abaixo.",
+      "refused_other": "O daemon não aceitou o texto: {{count}} problemas, listados abaixo.",
+      "blocked_one": "Não gravou: 1 erro no texto.",
+      "blocked_other": "Não gravou: {{count}} erros no texto.",
+      "lostSuffix_one": "(sem 1 comentário que o grafo não guarda)",
+      "lostSuffix_other": "(sem {{count}} comentários que o grafo não guarda)",
+      "opened": "Não foi possível abrir a versão: {{message}}",
+      "exampleOnly": "Dados de exemplo: nada foi enviado a um daemon."
+    },
+    "libraryChange": {
+      "installed": "gravada",
+      "activated": "ativada",
+      "deactivated": "desativada",
+      "removed": "removida",
+      "replaced": "substituída"
+    },
+    "edit": {
+      "elsewhere": "Mudou em outro lugar enquanto você edita: {{id}} {{version}} {{change}}. O seu texto não foi mexido; ao gravar, ele é conferido com a biblioteca como está agora.",
+      "originRemoved": "{{id}} {{version}}, a versão que você abriu, foi removida em outro lugar. O seu texto não foi mexido; ao gravar, ele é gravado de novo."
     }
   },
   "sample": {

@@ -6,5 +6,8 @@
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test-support.ts"],
-  "references": [{ "path": "../protocol/tsconfig.src.json" }]
+  "references": [
+    { "path": "../protocol/tsconfig.src.json" },
+    { "path": "../workflows/tsconfig.src.json" }
+  ]
 }

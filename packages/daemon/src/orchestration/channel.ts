@@ -339,16 +339,22 @@ export class ProducerChannel {
       asks.filter((ask) => ask.kind !== DECISION_KINDS.question).map((ask) => ask.playId),
     );
     const moving = open.some((play) => play.state !== 'NEED' && !awaiting.has(play.id));
+    // N417 (issue #562): the Director's session waiting in the queue of the pool comes first.
+    const admission = directors.admissionWait(scenarioId);
+    const waits: WaitView[] = (this.#options.selection?.waiting(scenarioId) ?? []).map((wait) => ({
+      role: wait.role,
+      playId: wait.playId,
+      demandId: wait.demandId,
+      on: wait.on.map((item) => ({ profile: item.profile, reason: item.reason })),
+      until: wait.until,
+    }));
+    if (admission !== undefined) {
+      waits.unshift({ ...admission, playId: null, demandId: null, until: null });
+    }
     return {
       asks,
       plays: open.map((play) => ({ id: play.id, state: play.state })),
-      waits: (this.#options.selection?.waiting(scenarioId) ?? []).map((wait) => ({
-        role: wait.role,
-        playId: wait.playId,
-        demandId: wait.demandId,
-        on: wait.on.map((item) => ({ profile: item.profile, reason: item.reason })),
-        until: wait.until,
-      })),
+      waits,
       busy:
         (await directors.busy(scenarioId)) ||
         moving ||

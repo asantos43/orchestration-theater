@@ -4,7 +4,7 @@ name: Release
 # is no `push` (a tag pushed by mistake publishes nothing) and no `schedule`.
 #
 # THE REHEARSAL always runs, with the gate closed or open: the executables of the three platforms
-# (dist-sea.yml), the .msi (dist-msi.yml), the notices, the manifest, the signature with an EPHEMERAL key
+# (dist-sea.yml), the setup.exe (dist-setup.yml), the notices, the manifest, the signature with an EPHEMERAL key
 # made in the job (never the production one), and the install tests against those very files. Its
 # artifacts live one day and hold no secret (the ephemeral private key never leaves the runner).
 #
@@ -200,7 +200,7 @@ jobs:
             exit 1
           fi
 
-  # The executables, the notices (dist-sea.yml) and the .msi (dist-msi.yml), as the workflows of P1, P4 and
+  # The executables, the notices (dist-sea.yml) and the setup.exe (dist-setup.yml), as the workflows of P1, P4 and
   # P10 build and test them. `upload` keeps the files as artifacts of this run (one day).
   sea:
     needs: [plan, signing]
@@ -209,9 +209,9 @@ jobs:
       version: ${{ inputs.version }}
       upload: true
 
-  msi:
+  setup:
     needs: [plan, signing]
-    uses: ./.github/workflows/dist-msi.yml
+    uses: ./.github/workflows/dist-setup.yml
     with:
       version: ${{ inputs.version }}
       upload: true
@@ -219,9 +219,9 @@ jobs:
   # Windows code signing (P11, N247, [proposta]). Every step that does something has the `if` of the key:
   # with `signing.windows` off the job runs and does nothing. The files are signed in place and uploaded
   # again under the same artifact names, so the manifest below hashes the signed bytes. The .exe inside
-  # the .msi is a separate build of dist-msi.yml and is NOT signed here ([N], docs/22).
+  # the setup.exe is a separate build of dist-setup.yml and is NOT signed here ([N], docs/22).
   sign-windows:
-    needs: [signing, sea, msi]
+    needs: [signing, sea, setup]
     runs-on: windows-latest
     defaults:
       run:
@@ -235,9 +235,9 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.signing.outputs.windows == 'signtool'
         with:
-          name: msi-win32-x64
-          path: msi
-      - name: Sign the executable and the .msi
+          name: setup-win32-x64
+          path: setup
+      - name: Sign the executable and the setup.exe
         if: needs.signing.outputs.windows == 'signtool'
         env:
           OT_WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.OT_WINDOWS_SIGNING_CERT_BASE64 }}
@@ -253,8 +253,8 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP 'windows-signing.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:OT_WINDOWS_SIGNING_CERT_BASE64))
           try {
-            $files = @(Get-ChildItem sea -Filter *.exe) + @(Get-ChildItem msi -Filter *.msi)
-            if ($files.Count -ne 2) { throw "expected one .exe and one .msi, found $($files.Count) files" }
+            $files = @(Get-ChildItem sea -Filter *.exe) + @(Get-ChildItem setup -Filter *-setup.exe)
+            if ($files.Count -ne 2) { throw "expected one .exe and one setup.exe, found $($files.Count) files" }
             foreach ($file in $files) {
               & $signtool.FullName sign /f $pfx /p $env:OT_WINDOWS_SIGNING_CERT_PASSWORD /fd SHA256 /tr $timestamp /td SHA256 $file.FullName
               if ($LASTEXITCODE -ne 0) { throw "signtool sign failed on $($file.Name)" }
@@ -275,8 +275,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: needs.signing.outputs.windows == 'signtool'
         with:
-          name: msi-win32-x64
-          path: msi
+          name: setup-win32-x64
+          path: setup
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -367,7 +367,7 @@ jobs:
   # The manifest, signed with a key that exists only in this job (the rehearsal), and the checks of the
   # result as the daemon makes them (tools/release `verify` runs the code of daemon/src/updates).
   manifest:
-    needs: [plan, sea, msi, signing, sign-windows, sign-macos]
+    needs: [plan, sea, setup, signing, sign-windows, sign-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -387,7 +387,7 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          name: msi-win32-x64
+          name: setup-win32-x64
           path: release
       - name: Assemble the manifest
         env:
@@ -424,8 +424,8 @@ jobs:
           retention-days: 1
 
   # The install tests against the files of the rehearsal: install.sh with the ephemeral key embedded,
-  # served from a loopback server, on the two systems it supports. The .msi of the rehearsal has
-  # already been installed and removed on Windows by dist-msi.yml.
+  # served from a loopback server, on the two systems it supports. The setup.exe of the rehearsal has
+  # already been installed and removed on Windows by dist-setup.yml.
   install-check:
     needs: [plan, manifest]
     name: install.sh (${{ matrix.target }})
@@ -509,7 +509,7 @@ jobs:
   # The only job that publishes. Both locks are in the `if`: the input and the variable of the
   # repository. It signs with the production key after checking it, and creates the release as a draft.
   publish:
-    needs: [plan, sea, msi, signing, sign-windows, sign-macos, manifest, install-check]
+    needs: [plan, sea, setup, signing, sign-windows, sign-macos, manifest, install-check]
     if: inputs.publish == true && vars.OT_RELEASE_GATE == 'open'
     runs-on: ubuntu-latest
     permissions:
@@ -545,7 +545,7 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          name: msi-win32-x64
+          name: setup-win32-x64
           path: release
       - name: Assemble, sign with the production key and check
         env:

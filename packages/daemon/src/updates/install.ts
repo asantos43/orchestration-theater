@@ -7,7 +7,7 @@ import type { UPDATE_INSTALL_KINDS } from '@otheater/protocol';
  * update can replace; `checkout`: Node runs the sources of a clone, which an update must not touch,
  * so the daemon only says a new version exists (docs/21 P7, N248). No npm and no winget in v1.
  * [proposta] Being a single executable is enough here; that the file is in the folder of the
- * installer (`.msi` or `install.sh`) is a condition the step that applies a version checks, because
+ * installer (the setup.exe or `install.sh`) is a condition the step that applies a version checks, because
  * it is the one that knows the install folder (P4 and P5).
  */
 export type UpdateInstallKind = (typeof UPDATE_INSTALL_KINDS)[number];

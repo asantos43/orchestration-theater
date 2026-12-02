@@ -288,7 +288,7 @@ export class WindowsTaskServiceManager implements ServiceManager {
     // A boot task may be out of the reach of the user's own token [N]: ask for the administrator,
     // and only for a task that is of boot (as the install decides). A logon task needs no
     // administrator, and the elevator (`Start-Process -Verb RunAs -Wait`) may hang with no desktop,
-    // as in the custom action of the MSI. When the trigger cannot be read (the task is gone, or
+    // as in the step of the setup.exe. When the trigger cannot be read (the task is gone, or
     // its XML is not one) it is not elevated either: the failure of the /Delete goes to the caller,
     // which is the error (no event: the caller already gets it).
     if (context?.elevator === undefined || !(await this.#isBootTask())) {

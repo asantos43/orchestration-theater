@@ -30,7 +30,11 @@ beforeEach(async () => {
       },
     },
     board: { has: () => false },
-    directors: { replies: () => [], busy: () => Promise.resolve(false) },
+    directors: {
+      replies: () => [],
+      busy: () => Promise.resolve(false),
+      admissionWait: () => undefined,
+    },
     logger: createSilentLogger(),
   } as unknown as ProducerChannelOptions);
   await store.scenarios.create({

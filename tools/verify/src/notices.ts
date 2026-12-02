@@ -283,6 +283,10 @@ export const PLATFORM_EXTRAS: Readonly<
       title: 'Windows job launcher (native/job-launcher)',
       file: 'native/job-launcher/THIRD_PARTY_NOTICES.md',
     },
+    {
+      title: 'Inno Setup (the stub of the setup.exe; N412)',
+      file: 'installer/inno/THIRD_PARTY_NOTICES.md',
+    },
   ],
 };
 

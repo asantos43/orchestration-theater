@@ -244,6 +244,8 @@ describe('what the page shows', () => {
     click(query(container, '.side [data-open="settings"]'));
     const raw =
       /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample)\.[A-Za-z0-9-]+/;
+    // The tab Workflows names two keys of the configuration on purpose; any other `workflows.*` is a key left raw.
+    const rawWorkflows = /(?<![\w.])workflows\.(?!running_on_change\b)[A-Za-z0-9_-]+/;
     const found: string[] = [];
     const scan = () => {
       // Each text node on its own: the text of the page glued together makes false keys where a
@@ -252,6 +254,7 @@ describe('what the page shows', () => {
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         const text = node.textContent ?? '';
         if (raw.test(text)) found.push(raw.exec(text)?.[0] ?? '');
+        if (rawWorkflows.test(text)) found.push(rawWorkflows.exec(text)?.[0] ?? '');
       }
       for (const element of container.querySelectorAll('[title]')) {
         const title = element.getAttribute('title') ?? '';
