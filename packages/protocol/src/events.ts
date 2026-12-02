@@ -267,6 +267,14 @@ import {
   FilesShownPayloadSchema,
 } from './files-events.js';
 import { TerminalOutputPayloadSchema } from './terminal-events.js';
+import {
+  TerminalClosedPayloadSchema,
+  TerminalDegradedPayloadSchema,
+  TerminalDeniedPayloadSchema,
+  TerminalOpenedPayloadSchema,
+  TerminalSocketClosedPayloadSchema,
+  TerminalToolUsedPayloadSchema,
+} from './terminal-session-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
   PluginDisabledPayloadSchema,
@@ -641,6 +649,36 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'files.edit_refused',
     schemaVersion: 1,
     payload: FilesEditRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.opened',
+    schemaVersion: 1,
+    payload: TerminalOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.closed',
+    schemaVersion: 1,
+    payload: TerminalClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.denied',
+    schemaVersion: 1,
+    payload: TerminalDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.tool_used',
+    schemaVersion: 1,
+    payload: TerminalToolUsedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.degraded',
+    schemaVersion: 1,
+    payload: TerminalDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'terminal.socket_closed',
+    schemaVersion: 1,
+    payload: TerminalSocketClosedPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1921,6 +1959,12 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
+export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
+export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
+export type TerminalToolUsedPayload = DaemonEventPayloads['terminal.tool_used'];
+export type TerminalDegradedPayload = DaemonEventPayloads['terminal.degraded'];
+export type TerminalSocketClosedPayload = DaemonEventPayloads['terminal.socket_closed'];
 export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
 export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
 export type FilesShownPayload = DaemonEventPayloads['files.shown'];

@@ -68,6 +68,8 @@ import {
   UPDATE_SOURCES,
   FILES_EDIT_MODES,
   SHOW_FILE_MODES,
+  TERMINAL_ADAPTERS,
+  TERMINAL_TOOL_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -1930,6 +1932,38 @@ const TerminalConfigSchema = z
     log_max_size: SizeSchema.refine((bytes) => bytes > 0, 'expected a size above zero').prefault(
       '16MB',
     ),
+    /**
+     * The interactive terminal of the panel and the terminal tools of the Actors (architecture
+     * section 10; plan of Phase 12, P13a), [proposta] all of it.
+     * - `adapter`: how a shell runs. `pipe` (the only one): a child process with pipes, no
+     *   pseudo-terminal. See `TERMINAL_ADAPTERS`.
+     * - `max_sessions` (4): the sessions of one scenario that may run at once.
+     * - `buffer_size` (256KB): the recent output each session keeps, for a client that comes back
+     *   and for `terminal_read`. Older output is dropped.
+     * - `keep_exited` (8): the ended sessions the daemon keeps listed and readable.
+     * - `shell` (empty): the program and arguments of a session, such as `["/bin/sh"]`. Empty is
+     *   `/bin/sh` on Linux and macOS, `cmd.exe /d /q` on Windows.
+     * - `run_wait` (30s): how long `terminal_run` waits for its command before it answers with what
+     *   was printed so far (the command goes on; `terminal_read` reads the rest).
+     * - `run_timeout` (10m, `off` for none): the command of a `terminal_run` is ended at this limit.
+     * - `output_max` (32KB): the most that `terminal_read` and `terminal_run` return at once.
+     */
+    session: z
+      .strictObject({
+        adapter: z.enum(TERMINAL_ADAPTERS).default('pipe'),
+        max_sessions: z.int().min(1).default(4),
+        buffer_size: SizeSchema.refine((bytes) => bytes > 0, 'expected a size above zero').prefault(
+          '256KB',
+        ),
+        keep_exited: z.int().min(0).default(8),
+        shell: z.array(z.string().min(1)).default([]),
+        run_wait: DurationSchema.prefault('30s'),
+        run_timeout: OffOrDurationSchema.prefault('10m'),
+        output_max: SizeSchema.refine((bytes) => bytes > 0, 'expected a size above zero').prefault(
+          '32KB',
+        ),
+      })
+      .prefault({}),
   })
   .prefault({});
 
@@ -3394,10 +3428,17 @@ export const DaemonConfigSchema = z
      * of Phase 12, P12b). `show_file`: what the `show_file` tool does. `auto` (default, the
      * architecture's): shows the file with no question; `ask` [proposta]: asks the Producer first;
      * `off` [proposta]: the tool is refused. See `SHOW_FILE_MODES`.
+     * `terminal_tools` (P13a): what the tools `terminal_list`, `terminal_read` and `terminal_run`
+     * do. `ask` (default, the architecture's): the Actor lists and reads the terminals of its
+     * scenario, and each command it runs asks the Producer first; `read` [proposta]: it lists and
+     * reads, and cannot run; `auto` [proposta]: it runs with no question (under `app.terminal:
+     * host` every command still asks); `off` [proposta]: none of the three tools is listed. See
+     * `TERMINAL_TOOL_MODES`.
      */
     actors: z
       .strictObject({
         show_file: z.enum(SHOW_FILE_MODES).default('auto'),
+        terminal_tools: z.enum(TERMINAL_TOOL_MODES).default('ask'),
       })
       .prefault({}),
     /** [proposta] The snippet and the log of a `!` command (architecture 5.19): see `shell-config.ts`. */

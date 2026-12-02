@@ -82,7 +82,20 @@
     "daemonTitle": "Local daemon · {{address}}",
     "daemon": "Daemon · {{address}}",
     "themeTitle": "Switch theme (now: {{mode}})",
-    "theme": "Theme"
+    "theme": "Theme",
+    "noScenarios": "No scenarios yet",
+    "status": {
+      "running": "running",
+      "decision": "waiting for you",
+      "done": "done",
+      "idle": "idle"
+    }
+  },
+  "session": {
+    "title": "This page has no session",
+    "body": "Run `ot web` again to open the app with a new code.",
+    "codeRejected": "The code in the address was already used or has expired.",
+    "noSession": "The page was opened without a code and without an active session."
   },
   "chat": {
     "pause": "Pause the piece",

@@ -93,6 +93,10 @@ import type { McpAccess } from './mcp/access.js';
 import { DirectiveService, registerDirectiveTools } from './directives/index.js';
 import { WorktreeFiles } from './files/service.js';
 import { hiddenShowFileTools, registerShowFileTool } from './files/show-file.js';
+import { PipeTerminalSession } from './terminal/pipe-adapter.js';
+import { registerTerminalRoutes } from './terminal/socket.js';
+import { TerminalService } from './terminal/service.js';
+import { hiddenTerminalTools, registerTerminalTools } from './terminal/tools.js';
 import {
   TaskService,
   TaskStore,
@@ -402,6 +406,8 @@ export interface DaemonHandle {
    * turned on or off (N235 (a)). A session reads `current()` once, when it opens.
    */
   readonly registryHolder: RegistryHolder;
+  /** The terminal sessions (P13a of Phase 12): what the socket of the panel and the `terminal_*` tools use. */
+  readonly terminalService: TerminalService;
   /** Which adapter of each port is running (what `daemon.started` recorded). */
   readonly adapters: Composition['adapters'];
   /** The code host the plays deliver to (`adapters.code_host`, P13 of Phase 11). */
@@ -625,6 +631,40 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
         hidden: config.app.files.hidden,
       }),
     });
+    // Phase 12, P13a: the terminals (the Producer's panel and the `terminal_*` tools of the Actors).
+    // Their processes are written down like the clients' (5.21) and run in the sandbox of layer 3;
+    // `app.terminal` and `terminal.session` are read at each call.
+    const terminalLauncher =
+      composition.launcher === undefined
+        ? undefined
+        : new TrackingLauncher(
+            composition.launcher,
+            composition.store,
+            composition.clock,
+            composition.logger,
+            composition.situations,
+          );
+    const terminalService = new TerminalService({
+      store: composition.store,
+      clock: composition.clock,
+      adapter:
+        terminalLauncher === undefined
+          ? undefined
+          : new PipeTerminalSession({
+              launcher: terminalLauncher,
+              clock: composition.clock,
+              keepExited: config.terminal.session.keep_exited,
+            }),
+      confine: composition.sandbox?.confineCommand,
+      env: () =>
+        buildClientEnv(
+          { env_inherit: config.tools.env_inherit, env_allow: config.tools.env_allow, env: {} },
+          clientEnv,
+        ),
+      settings: () => ({ mode: config.app.terminal, session: config.terminal.session }),
+      situations: composition.situations,
+      logger: composition.logger,
+    });
     // The framework MCP server (5.3) lives and dies with the daemon: a port that cannot be taken
     // (`mcp.port` fixed and busy) stops the start-up like any other adapter that is not there.
     // The orders (5.17): the tools of the Director come from here, unless the caller already
@@ -843,22 +883,35 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           supervision.register(
             registerWorkTools(
               askDirector.register(
-                registerShowFileTool(
-                  registerNoteTools(
-                    registerBundleDocsTools(registerReadTools(handlers, composition.store), {
-                      service: bundleDocsService,
-                      store: composition.store,
-                      settings: () => config.bundles.docs,
-                    }),
+                registerTerminalTools(
+                  registerShowFileTool(
+                    registerNoteTools(
+                      registerBundleDocsTools(registerReadTools(handlers, composition.store), {
+                        service: bundleDocsService,
+                        store: composition.store,
+                        settings: () => config.bundles.docs,
+                      }),
+                      {
+                        store: composition.store,
+                        settings: () => config.collab.notes,
+                      },
+                    ),
                     {
                       store: composition.store,
-                      settings: () => config.collab.notes,
+                      files: worktreeFiles,
+                      mode: () => config.actors.show_file,
+                      ask: (scenarioId, question) =>
+                        orchestrationHandlers.openApproval(scenarioId, question),
                     },
                   ),
                   {
                     store: composition.store,
-                    files: worktreeFiles,
-                    mode: () => config.actors.show_file,
+                    terminals: terminalService,
+                    mode: () => config.actors.terminal_tools,
+                    settings: () => ({
+                      mode: config.app.terminal,
+                      session: config.terminal.session,
+                    }),
                     ask: (scenarioId, question) =>
                       orchestrationHandlers.openApproval(scenarioId, question),
                   },
@@ -884,6 +937,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
           ...hiddenAskDirectorTools(config.collab.ask_director),
           ...hiddenBundleDocsTools(config.bundles.docs),
           ...hiddenShowFileTools(config.actors.show_file),
+          ...hiddenTerminalTools(config.actors.terminal_tools),
         ]),
       logger: composition.logger,
       version,
@@ -922,6 +976,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       supervision,
       askDirector,
       worktreeFiles,
+      terminalService,
       taskTools,
       scheduleTools,
       gate,
@@ -985,6 +1040,8 @@ interface RunInput {
   readonly askDirector: AskDirectorService;
   /** The files of the worktree of a demand (P12b of Phase 12). */
   readonly worktreeFiles: WorktreeFiles;
+  /** The terminal sessions (P13a of Phase 12): the socket of the panel and the `terminal_*` tools. */
+  readonly terminalService: TerminalService;
   /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
   readonly taskTools: TaskTools;
   /** The handlers of `schedule`, `list_schedules` and `pause_schedule` (P11 of Phase 9b); `run` binds the manager. */
@@ -1643,6 +1700,21 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       commands: () => slashRef.current,
     });
   }
+  // Phase 12, P13a: the terminal socket. It needs no orchestration: the sessions are the daemon's.
+  registerTerminalRoutes({
+    api,
+    store,
+    terminals: input.terminalService,
+    situations: composition.situations,
+    logger,
+    now: () => clock.now(),
+    ticketTtlMs: config.api.chat.ticket_ttl,
+    maxTickets: config.api.chat.max_tickets,
+    maxSockets: config.api.chat.max_sockets,
+    maxQueuedMessages: config.api.chat.max_queued_messages,
+    heartbeatMs: config.api.chat.heartbeat,
+    slowClientBytes: Math.max(1024 * 1024, config.terminal.session.buffer_size * 2),
+  });
   // The machines of the plays come back from their snapshots; the orders were recomputed by
   // `directives.start()` above (it emits the transitions the stop made it miss).
   const diskRunner = orchestration?.runner;
@@ -2009,6 +2081,8 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       await attempt('disk guard', () => composition.disk.stop());
       // The `!` commands end (their whole process tree) before the services they report to stop.
       await attempt('shell commands', async () => shellCommands?.close());
+      // The terminal sessions end (their whole process tree) with them.
+      await attempt('terminals', () => input.terminalService.closeAll());
       // The direct sessions end (their worktrees are taken) before the pool they lease from stops.
       await attempt('direct sessions', async () => direct?.shutdown());
       // A login left open is cancelled: its process must not outlive the daemon.
@@ -2510,6 +2584,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     roleRegistry,
     plugins,
     registryHolder,
+    terminalService: input.terminalService,
     adapters: composition.adapters,
     codeHost: composition.codeHost,
     execution,

@@ -27,6 +27,7 @@ import { SCENARIO_ROUTES } from './scenarios.js';
 import { SCHEDULE_ROUTES } from './schedules.js';
 import { SETUP_ROUTES } from './setup.js';
 import { TELEMETRY_ROUTES } from './telemetry.js';
+import { TERMINAL_ROUTES } from './terminal.js';
 import { TRAJECTORY_ROUTES } from './trajectories.js';
 import { USAGE_ROUTES } from './usage.js';
 import { HEALTH_ROUTES } from './health.js';
@@ -46,6 +47,7 @@ export const API_ROUTES = {
   ...STATUS_ROUTES,
   ...EVENT_ROUTES,
   ...CHAT_ROUTES,
+  ...TERMINAL_ROUTES,
   ...LAYOUT_ROUTES,
   ...ADMIN_ROUTES,
   ...ATTACHMENT_ROUTES,

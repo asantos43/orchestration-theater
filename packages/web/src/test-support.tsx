@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
-import { LayoutStore, LocalLayoutPersistence } from '@otheater/client';
+import {
+  ApiClient,
+  DaemonStores,
+  LayoutStore,
+  LocalLayoutPersistence,
+  type FetchLike,
+} from '@otheater/client';
+import {
+  apiError,
+  sseMessageOf,
+  type ApiDecision,
+  type ApiEventEnvelope,
+  type ApiPlay,
+  type ApiScenario,
+} from '@otheater/protocol';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { App } from './App.js';
+import { ApiContext } from './api-context.js';
 import { LayoutStoreContext, TabRegistryContext } from './context.js';
 import { createWebI18n, type Locale } from './i18n.js';
+import { WEB_STORES_OPTIONS, type ApiSession } from './session.js';
 import { createStorageLayoutFile, type KeyValueStorage } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
 
@@ -23,6 +39,240 @@ export function memoryStorage(): KeyValueStorage {
   };
 }
 
+const T0 = 1_700_000_000_000;
+const FAKE_DAEMON_ID = '3f0c9b52-6d5e-4b8e-9d57-0a1b2c3d4e5f';
+
+/** What the fake daemon saw of a request: for the tests of the cookie mode. */
+export interface FakeRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly headers: Headers;
+  readonly credentials: RequestCredentials | undefined;
+}
+
+/** A scenario of the daemon with the fields a test does not care about filled in. */
+export function fakeScenario(id: string, extra: Partial<ApiScenario> = {}): ApiScenario {
+  return {
+    id,
+    kind: 'project',
+    flowId: 'default',
+    name: `Scenario ${id}`,
+    folder: `/work/${id}`,
+    profile: 'software',
+    baseBranch: 'main',
+    originScenarioId: null,
+    directorState: 'active',
+    state: 'active',
+    createdAt: T0,
+    updatedAt: T0,
+    ...extra,
+  };
+}
+
+/** An open play (`finishedAt: null`) unless `extra` says otherwise. */
+export function fakePlay(id: string, scenarioId: string, extra: Partial<ApiPlay> = {}): ApiPlay {
+  return {
+    id,
+    scenarioId,
+    need: 'a need',
+    flowId: 'software',
+    flowVersion: 1,
+    state: 'PLANNING',
+    counters: {},
+    parentPlayId: null,
+    createdAt: T0,
+    updatedAt: T0,
+    finishedAt: null,
+    paused: false,
+    ...extra,
+  };
+}
+
+/** A pending decision of a scenario. */
+export function fakeDecision(id: string, scenarioId: string): ApiDecision {
+  return {
+    id,
+    scenarioId,
+    playId: null,
+    kind: 'script_review',
+    input: {},
+    answer: null,
+    decidedBy: null,
+    state: 'pending',
+    createdAt: T0,
+    updatedAt: T0,
+    decidedAt: null,
+  };
+}
+
+/** `scenario.created`, as the daemon writes it to the log. */
+export function scenarioCreatedEvent(id: number, scenario: ApiScenario): ApiEventEnvelope {
+  return {
+    id,
+    timestamp: T0 + id,
+    type: 'scenario.created',
+    schemaVersion: 1,
+    payload: {
+      scenarioId: scenario.id,
+      type: scenario.kind,
+      flow: scenario.flowId,
+      name: scenario.name,
+      folder: scenario.folder,
+    },
+    scenarioId: scenario.id,
+    daemonId: FAKE_DAEMON_ID,
+  };
+}
+
+/**
+ * A stand-in for the daemon behind `fetch`, for the tests of the panels that read the API (P2b of
+ * docs/32). It answers what the hub of the client reads (`status`, the lists of scenarios, plays
+ * and decisions, empty orders and profiles), `POST /v1/web/session` and `GET /v1/events`, and
+ * checks the session as the real guard does for a page: with no cookie, a refusal. Nothing real
+ * runs: no socket, no network.
+ */
+export class FakeDaemon {
+  scenarios: ApiScenario[] = [];
+  plays: ApiPlay[] = [];
+  readonly decisions = new Map<string, ApiDecision[]>();
+  /** The newest id of the event log: the first frame of a stream. */
+  head = 0;
+  /** The codes `POST /v1/web/session` takes (each works once). */
+  readonly codes = new Set<string>();
+  /** Whether the "browser" holds the session cookie. `true` from the start unless a test says. */
+  hasSession = true;
+  readonly requests: FakeRequest[] = [];
+  readonly #streams: ReadableStreamDefaultController<Uint8Array>[] = [];
+  readonly #encoder = new TextEncoder();
+
+  readonly fetch: FetchLike = (url, init) => {
+    const parsed = new URL(url);
+    const method = init.method ?? 'GET';
+    this.requests.push({
+      method,
+      path: parsed.pathname,
+      headers: new Headers(init.headers),
+      credentials: init.credentials,
+    });
+    return Promise.resolve(this.#answer(method, parsed, init));
+  };
+
+  /** Writes events to the open stream, in order. */
+  push(...events: ApiEventEnvelope[]): void {
+    const frames = events.map((envelope) => {
+      const message = sseMessageOf(envelope, FAKE_DAEMON_ID);
+      return `id: ${message.id}\nevent: ${message.event}\ndata: ${JSON.stringify(message.data)}\n\n`;
+    });
+    this.#streams.at(-1)?.enqueue(this.#encoder.encode(frames.join('')));
+  }
+
+  /** Closes the open stream from the daemon's side, as the end of a session does. */
+  endStreams(): void {
+    for (const stream of this.#streams.splice(0)) {
+      try {
+        stream.close();
+      } catch {
+        // Already closed.
+      }
+    }
+  }
+
+  #page(items: readonly unknown[]): Response {
+    return Response.json({ items, nextCursor: null });
+  }
+
+  #answer(method: string, url: URL, init: RequestInit): Response {
+    const path = url.pathname;
+    if (method === 'POST' && path === '/v1/web/session') {
+      const { code } = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+        code: string;
+      };
+      if (!this.codes.delete(code)) {
+        return Response.json(apiError('unauthorized', 'Unknown, used or expired code'), {
+          status: 401,
+        });
+      }
+      this.hasSession = true;
+      return Response.json({ created: true, expiresInMs: 3_600_000 });
+    }
+    if (!this.hasSession) {
+      return Response.json(apiError('unauthorized', 'No session'), { status: 401 });
+    }
+    if (path === '/v1/status') {
+      return Response.json({
+        pid: 1,
+        startedAt: 0,
+        version: '0.0.0-test',
+        dataDir: '/tmp/test-daemon',
+        state: 'running',
+        daemonId: FAKE_DAEMON_ID,
+        apiVersion: 1,
+      });
+    }
+    if (path === '/v1/events') return this.#openStream(init.signal ?? undefined);
+    if (path === '/v1/scenarios') return this.#page(this.scenarios);
+    const plays = /^\/v1\/scenarios\/([^/]+)\/plays$/.exec(path);
+    if (plays !== null) {
+      const open = url.searchParams.get('open');
+      return this.#page(
+        this.plays.filter(
+          (play) =>
+            play.scenarioId === plays[1] &&
+            (open === null || (open === 'true') === (play.finishedAt === null)),
+        ),
+      );
+    }
+    const decisions = /^\/v1\/scenarios\/([^/]+)\/decisions$/.exec(path);
+    if (decisions !== null) return this.#page(this.decisions.get(decisions[1] ?? '') ?? []);
+    const scenario = /^\/v1\/scenarios\/([^/]+)$/.exec(path);
+    if (scenario !== null) {
+      const found = this.scenarios.find((item) => item.id === scenario[1]);
+      if (found === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
+      return Response.json({
+        scenario: found,
+        conventions: null,
+        configOverride: {},
+        repos: [],
+        counts: { openPlays: 0, pendingDecisions: 0, attachments: 0 },
+      });
+    }
+    if (path === '/v1/orders' || path === '/v1/profiles') {
+      return Response.json({ items: [], nextCursor: null });
+    }
+    return Response.json(apiError('not_found', 'no such route'), { status: 404 });
+  }
+
+  #openStream(signal: AbortSignal | undefined): Response {
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        this.#streams.push(controller);
+        controller.enqueue(this.#encoder.encode(`retry: 1\nid: ${String(this.head)}\n\n`));
+        signal?.addEventListener('abort', () => {
+          try {
+            controller.close();
+          } catch {
+            // Already closed or errored.
+          }
+        });
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }
+}
+
+/**
+ * The session a page has in the `api` data mode, over a fake `fetch` (and so with no code
+ * exchange): the client in cookie mode and the hub already started. Close the hub when done.
+ */
+export function createTestSession(fetch: FetchLike, url = 'http://127.0.0.1:7777'): ApiSession {
+  const client = new ApiClient({ url, fetch, timeoutMs: 0 });
+  const stores = new DaemonStores(client, WEB_STORES_OPTIONS);
+  stores.start().catch(() => {
+    // The failure is in `stores.status`.
+  });
+  return { client, stores };
+}
+
 export interface MountedApp {
   readonly container: HTMLElement;
   readonly store: LayoutStore;
@@ -30,9 +280,16 @@ export interface MountedApp {
   unmount(): void;
 }
 
-/** Renders the whole app as `main.tsx` does, over a layout kept in memory. */
+/**
+ * Renders the whole app as `main.tsx` does, over a layout kept in memory. With `session` the app
+ * is in the `api` data mode (see {@link createTestSession}); without it, in `sample`.
+ */
 export async function mountApp(
-  options: { readonly locale?: Locale; readonly storage?: KeyValueStorage } = {},
+  options: {
+    readonly locale?: Locale;
+    readonly storage?: KeyValueStorage;
+    readonly session?: ApiSession;
+  } = {},
 ): Promise<MountedApp> {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const storage = options.storage ?? memoryStorage();
@@ -50,11 +307,13 @@ export async function mountApp(
     root.render(
       <StrictMode>
         <I18nextProvider i18n={i18n}>
-          <LayoutStoreContext.Provider value={store}>
-            <TabRegistryContext.Provider value={createDefaultTabRegistry()}>
-              <App />
-            </TabRegistryContext.Provider>
-          </LayoutStoreContext.Provider>
+          <ApiContext.Provider value={options.session}>
+            <LayoutStoreContext.Provider value={store}>
+              <TabRegistryContext.Provider value={createDefaultTabRegistry()}>
+                <App />
+              </TabRegistryContext.Provider>
+            </LayoutStoreContext.Provider>
+          </ApiContext.Provider>
         </I18nextProvider>
       </StrictMode>,
     );
@@ -67,6 +326,7 @@ export async function mountApp(
       act(() => {
         root.unmount();
       });
+      options.session?.stores.close();
       container.remove();
       store.close();
     },
@@ -92,4 +352,15 @@ export function query(root: ParentNode, selector: string): HTMLElement {
   const found = root.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`No element matches "${selector}"`);
   return found;
+}
+
+/** Lets the page and the fake daemon run (inside `act`) until `done()` holds, or fails after `timeoutMs`. */
+export async function settle(done: () => boolean, what: string, timeoutMs = 3_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+    });
+  }
 }
