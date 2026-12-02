@@ -25,6 +25,7 @@ export const TAB_IDS = [
   'terminal',
   'agenda',
   'orders',
+  'workflows',
   'bundles',
   'direct',
   'files',

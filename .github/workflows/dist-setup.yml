@@ -1,0 +1,170 @@
+name: Dist setup
+
+# The setup.exe of Phase 12 (P23; N412, in place of the .msi of WiX of Phase 10, P4), built with Inno
+# Setup on a Windows runner and tested by really installing it for the runner user and removing it
+# (installer/inno/test-install.ps1). It publishes nothing: no release, no tag. [proposta] Only a manual
+# dispatch keeps the setup.exe as a workflow artifact (7 days), for the owner to try it on a real
+# Windows (SmartScreen, logon); the release (P9) is another job.
+#
+# P9: release.yml calls this workflow (`workflow_call`) for the rehearsal of the release. The inputs are
+# optional and empty in every other event, so the behavior of a push, a pull request or a manual
+# dispatch does not change: `version` sets the version of the executable and of the setup.exe, and
+# `upload` keeps the setup.exe as the workflow artifact `setup-win32-x64` (1 day, nothing secret) for
+# that run.
+#
+# Inno Setup: the pinned version below (7.1.1, the same as installer/inno/build.ps1) is downloaded from
+# the release of its author on GitHub (jrsoftware/issrc), checked by size and SHA-256 and installed for
+# the runner user only (N412). The runner image brings an older Inno Setup, which is not used. The
+# license note is in installer/inno/build.ps1.
+on:
+  # Main runs after each merge that touches the paths below. A pull request is decided by the job
+  # `changes` (a `paths:` filter on the event would leave a pending status when nothing matches).
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dist-setup.yml'
+      - 'installer/inno/**'
+      - 'tools/release/**'
+      - 'native/job-launcher/**'
+      - 'packages/daemon/src/sea/**'
+      - 'packages/daemon/src/service/**'
+      - 'packages/daemon/src/commands/service*'
+      - 'pnpm-lock.yaml'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'A version (x.y.z) for the executable and the setup.exe instead of the one of the package'
+        type: string
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      version:
+        description: 'A version (x.y.z) for the executable and the setup.exe instead of the one of the package'
+        type: string
+        required: false
+        default: ''
+      upload:
+        description: 'Keep the setup.exe as the workflow artifact setup-win32-x64 (1 day)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # In a called workflow `github.workflow` is the name of the caller, so a release rehearsal and the
+  # push of the same ref do not cancel each other.
+  group: dist-setup-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep equal to $InnoVersion of installer/inno/build.ps1 (tools/release/src/setup-sources.test.ts checks it).
+  INNO_VERSION: '7.1.1'
+
+jobs:
+  # Decides whether a pull request builds and tests the setup.exe, by the repository variable
+  # OT_DIST_CI, the same one as dist-sea.yml [proposta]:
+  # - `affected` (default): only when the PR touches one of the paths below;
+  # - `full`: every PR;
+  # - `off`: none (a dispatch still runs).
+  # On a pull request the checkout is the merge commit, so HEAD^1 is the tip of the base branch.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: decide
+        env:
+          MODE: ${{ vars.OT_DIST_CI || 'affected' }}
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          echo "$changed"
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-setup\.yml|installer/inno/|tools/release/|native/job-launcher/|packages/daemon/src/(sea|service)/|packages/daemon/src/commands/(service|vault)|pnpm-lock\.yaml$)'; then
+            touched=true
+          else
+            touched=false
+          fi
+          case "$MODE" in
+            affected) build=$touched ;;
+            full) build=true ;;
+            off) build=false ;;
+            *) echo "::error::OT_DIST_CI=$MODE: use affected, full or off"; exit 1 ;;
+          esac
+          echo "touched=$touched build=$build (mode $MODE)"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  setup:
+    needs: [changes]
+    # `!cancelled()`: on a push or a dispatch the job `changes` is skipped, and a skipped need would
+    # skip this one.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.build == 'true') }}
+    runs-on: windows-latest
+    # A normal run takes about 5 minutes; a hung step fails here instead of holding the runner.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s build
+        shell: bash
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # The single executable of P1 (as dist-sea.yml builds it) and the launcher of P2.
+      - name: Build the single executable (win32-x64)
+        shell: bash
+        env:
+          OT_RELEASE_VERSION: ${{ inputs.version }}
+        run: node tools/release/dist/cli.js build --target win32-x64 --out dist/sea ${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}
+      - name: Build the launcher
+        working-directory: native/job-launcher
+        run: cargo build --release --locked
+      # -InstallInno downloads Inno Setup ${{ env.INNO_VERSION }}, checks it and installs it for this
+      # user only; ISCC.exe then compiles installer/inno/otheater.iss.
+      - name: Build the setup.exe (Inno Setup ${{ env.INNO_VERSION }})
+        id: build
+        timeout-minutes: 10
+        env:
+          OT_RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          # Empty outside the release rehearsal: build.ps1 then reads the version of the config.
+          # A hashtable splat binds by name; an array splat would pass '-Version' as a positional value.
+          $extra = @{ InstallInno = $true }
+          if ($env:OT_RELEASE_VERSION) { $extra.Version = $env:OT_RELEASE_VERSION }
+          ./installer/inno/build.ps1 @extra
+      - name: Install, check, uninstall, check
+        timeout-minutes: 20
+        env:
+          SETUP: ${{ steps.build.outputs.setup }}
+          SEMVER: ${{ steps.build.outputs.semver }}
+        run: ./installer/inno/test-install.ps1 -Setup $env:SETUP -SemVer $env:SEMVER
+      - name: Size of the package
+        run: |
+          $setup = Get-Item "${{ steps.build.outputs.setup }}"
+          "- $($setup.Name): $($setup.Length) bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Keep the package for a manual try
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: otheater-setup
+          path: ${{ steps.build.outputs.setup }}
+          retention-days: 7
+      # Release rehearsal (P9): the setup.exe for the manifest job. This run only: one day, no secret.
+      - name: Keep the package for the rehearsal
+        if: inputs.upload == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-win32-x64
+          path: ${{ steps.build.outputs.setup }}
+          if-no-files-found: error
+          retention-days: 1

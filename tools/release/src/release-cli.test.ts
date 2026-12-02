@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { executableAssetName, msiAssetName, noticesAssetName } from './manifest.js';
+import { executableAssetName, noticesAssetName, setupAssetName } from './manifest.js';
 import { runReleaseCommand } from './release-cli.js';
 import { repoRoot } from './resolve.js';
 import { TARGET_IDS } from './targets.js';
@@ -26,7 +26,7 @@ beforeEach(async () => {
       writeFile(path.join(dir, noticesAssetName(platform)), `notices ${platform}`),
     ]),
   );
-  await writeFile(path.join(dir, msiAssetName('1.2.3')), 'msi');
+  await writeFile(path.join(dir, setupAssetName('1.2.3')), 'setup');
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });

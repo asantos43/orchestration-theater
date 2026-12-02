@@ -21,6 +21,15 @@ export type AdmissionMode = (typeof ADMISSION_MODES)[number];
 export const UNKNOWN_RAM_MODES = ['admit', 'wait'] as const;
 export type UnknownRamMode = (typeof UNKNOWN_RAM_MODES)[number];
 
+/**
+ * What the RAM rule means for the Director's session (`pool.admission.director`, N417, owner's
+ * decision of 2026-12-02, issue #562): `admit` lets it in whatever the free RAM (only the vacancies
+ * and the slots of a local instance hold it back), so the chat never stays silent for want of
+ * memory; `wait` puts it under the same RAM rule as any Actor.
+ */
+export const DIRECTOR_ADMISSION_MODES = ['admit', 'wait'] as const;
+export type DirectorAdmissionMode = (typeof DIRECTOR_ADMISSION_MODES)[number];
+
 /** The cost of one session of a client in MB, or `auto` (learn it from the process tree). */
 export type SessionMb = number | 'auto';
 
@@ -38,19 +47,23 @@ export interface AdmissionSettings {
    * RAM cannot be read and `unknown_ram` is `admit`.
    */
   readonly fallbackMaxSessions: number;
+  /** `pool.admission.director` (N417). Absent means `admit`. */
+  readonly director?: DirectorAdmissionMode;
 }
 
 /**
  * [proposta] The defaults of `pool.admission`. N378 (owner's decision, 2026-11-30): the mode is
  * `ram`, so a session is admitted while the machine has free memory for it; the other keys keep the
- * values of P4, and the safety net is 4 sessions.
+ * values of P4, and the safety net is 4 sessions. N417 (owner's decision, 2026-12-02, issue #562):
+ * `min_free_mb` falls from 2048 to 1024 MB, and the Director is admitted whatever the RAM.
  */
-export const DEFAULT_ADMISSION: AdmissionSettings = {
+export const DEFAULT_ADMISSION: AdmissionSettings & { readonly director: DirectorAdmissionMode } = {
   mode: 'ram',
-  minFreeMb: 2048,
+  minFreeMb: 1024,
   recheckMs: 5000,
   unknownRam: 'admit',
   fallbackMaxSessions: 4,
+  director: 'admit',
 };
 
 /**

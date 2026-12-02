@@ -302,7 +302,10 @@ describe('notices per platform', () => {
     );
     const extraSections =
       platform === 'win32-x64'
-        ? [{ title: 'Windows job launcher (native/job-launcher)', text: 'crates' }]
+        ? [
+            { title: 'Windows job launcher (native/job-launcher)', text: 'crates' },
+            { title: 'Inno Setup (the stub of the setup.exe; N412)', text: 'license' },
+          ]
         : [];
     return { text: renderNotices(packages, [], { platform, basis: 'bundle', extraSections }), ids };
   }
@@ -376,6 +379,16 @@ describe('notices per platform', () => {
       'section missing: Windows job launcher (native/job-launcher)',
     );
     expect(rendered('linux-x64').text).not.toContain('Windows job launcher');
+  });
+
+  it('the Windows file carries the notice of Inno Setup (the stub of the setup.exe, N412)', () => {
+    const win = rendered('win32-x64');
+    expect(win.text).toContain('## Inno Setup (the stub of the setup.exe; N412)');
+    const noInno = win.text.replace(/## Inno Setup \(the stub[\s\S]*$/, '');
+    expect(check('win32-x64', noInno, win.ids).findings.map((f) => f.message)).toContain(
+      'section missing: Inno Setup (the stub of the setup.exe; N412)',
+    );
+    expect(rendered('darwin-arm64').text).not.toContain('Inno Setup');
   });
 
   it('a heading inside a license text is not a package', () => {

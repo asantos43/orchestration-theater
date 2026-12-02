@@ -24,11 +24,11 @@ export const MAX_MANIFEST_BYTES = 256 * 1024;
 export const MAX_SIGNATURE_BYTES = 4 * 1024;
 
 /**
- * `exe` is the executable an update swaps in, `msi` the Windows installer, `notices` the third-party
+ * `exe` is the executable an update swaps in, `setup` the Windows installer (the setup.exe of Inno Setup, N412), `notices` the third-party
  * notices of a platform (`THIRD_PARTY_NOTICES-<platform>.md`, which `install.sh` reads from the signed
  * manifest; P9 lists them, so the schema has to accept the kind).
  */
-export const UPDATE_ASSET_KINDS = ['exe', 'msi', 'notices'] as const;
+export const UPDATE_ASSET_KINDS = ['exe', 'setup', 'notices'] as const;
 
 /** A file name of an asset: one segment, never a path. */
 const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -81,7 +81,7 @@ export function parseManifest(bytes: Uint8Array): UpdateManifest {
   return parsed.data;
 }
 
-/** The executable of `platform` in the manifest (the `.msi` is for the installer, not for an update). */
+/** The executable of `platform` in the manifest (the setup.exe is for the installer, not for an update). */
 export function assetFor(manifest: UpdateManifest, platform: string): ManifestAsset | undefined {
   return manifest.assets.find((asset) => asset.platform === platform && asset.kind === 'exe');
 }

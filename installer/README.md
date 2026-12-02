@@ -1,6 +1,6 @@
 # Instaladores do OTheater
 
-Fase 10, passo P5. Esta pasta tem o instalador de macOS e Linux. O de Windows (MSI) é de outro passo (`installer/wix/`).
+Fase 10, passo P5. Esta pasta tem o instalador de macOS e Linux. O de Windows (o setup.exe do Inno Setup, Fase 12, P23) fica em `installer/inno/`.
 
 ## install.sh (macOS e Linux)
 

@@ -48,6 +48,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebWorkflowsConfigSchema,
   UiAboutConfigSchema,
   UiSecurityConfigSchema,
   UiSetupConfigSchema,
@@ -112,6 +113,7 @@ import {
   DEFAULT_SESSION_MB,
   FALLBACK_SESSION_MB,
   UNKNOWN_RAM_MODES,
+  DIRECTOR_ADMISSION_MODES,
 } from './execution/admission.js';
 import { BUDGET_ON_CAP_CHANGE_MODES, BUDGET_UNKNOWN_COST_MODES } from './budget-config.js';
 import {
@@ -2541,7 +2543,7 @@ export const DaemonConfigSchema = z
         admission: z
           .strictObject({
             mode: z.enum(ADMISSION_MODES).default(DEFAULT_ADMISSION.mode),
-            /** RAM that must stay free after a session is admitted. */
+            /** RAM that must stay free after a session is admitted (N417: 1024 MB by default). */
             min_free_mb: z.int().min(0).default(DEFAULT_ADMISSION.minFreeMb),
             /** How often a waiting session looks again at RAM and quota. */
             recheck: DurationSchema.prefault('5s'),
@@ -2555,6 +2557,12 @@ export const DaemonConfigSchema = z
              * `admission_unbounded`).
              */
             fallback_max_sessions: z.int().min(1).default(DEFAULT_ADMISSION.fallbackMaxSessions),
+            /**
+             * N417 (owner's decision, 2026-12-02, issue #562): the Director's session and the RAM
+             * rule. `admit` (default) lets it in whatever the free RAM; `wait` holds it like an
+             * Actor's. Either way a wait of the Director is told in the chat and the log.
+             */
+            director: z.enum(DIRECTOR_ADMISSION_MODES).default(DEFAULT_ADMISSION.director),
           })
           .prefault({}),
         /** `K` of Claude Code alone; no default of its own (inherits the global key, 4). */
@@ -3755,6 +3763,8 @@ export const DaemonConfigSchema = z
      * `terminal.input` (N414, owner, 2026-12-02) is how the keys of the Terminal tab reach the
      * session (`auto` | `line` | `raw`, see `WEB_TERMINAL_INPUT_MODES`); the daemon only keeps it
      * and serves it in `GET /v1/config`, and the web reads it.
+     * `workflows.editor` (P15b, N393): `sync` (default) | `graph` | `yaml`, how the graph and the YAML of
+     * the Workflows tab edit the same workflow (see `WEB_WORKFLOWS_EDITOR_MODES`).
      */
     web: z
       .strictObject({
@@ -3779,6 +3789,7 @@ export const DaemonConfigSchema = z
             input: z.enum(WEB_TERMINAL_INPUT_MODES).default('auto'),
           })
           .prefault({}),
+        workflows: WebWorkflowsConfigSchema.prefault({}),
       })
       .prefault({}),
     /**
