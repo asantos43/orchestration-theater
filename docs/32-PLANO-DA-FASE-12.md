@@ -102,7 +102,7 @@ Lido no código em 2026-12-01 [V]:
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | a fazer |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | em curso (branch `fase12/p22d-variantes-tui`) |
-| P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | em curso (branch `fase12/p22e-paleta-tema-teclas`) |
+| P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
 
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
@@ -154,6 +154,12 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `ui.tuiLayout.contextWidth` | inteiro de 24 a 80; padrão `40` | P22d | padrão aceito pelo dono (N408) |
 | `ui.tuiLayout.quotaForecast` | `linear` (padrão, escolha do dono), `recent` (ritmo da última hora), `off` | P22d | N408 |
 | `ui.usage.sections` | ganha `quotas` (a tabela de cotas do mockup, ligada por padrão) | P22d | §5.12, N228 e N408 |
+| `ui.keymap.preset` | `classic` (padrão, teclas do mockup), `agents` | P22e | N35, N409 |
+| `ui.keymap.labels` | `caret` (padrão, `^B`), `plain` (`Ctrl+B`) | P22e | N409 |
+| `ui.focusBorder` | `thick` (padrão, `┏━┓` e título em chip), `round` | P22e | N403, N409 |
+| `ui.theme` | `otheater` (padrão), `otheater-light`, `auto` (pelo `COLORFGBG`), `terminal` | P22e | N257, N409 |
+| `ui.themePreview` | `live` (padrão), `off` | P22e | N409 |
+| `ui.paletteLayout` | `sections` (padrão: TELAS, COMANDOS, CENÁRIOS e AGENTES), `flat` | P22e | N403, N409 |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
@@ -567,7 +573,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - [N] As cores num terminal de verdade (Alacritty, o terminal do Claude desktop) e os cortes em larguras reais não foram olhados: a comparação mede o quadro ANSI em truecolor, não a tela de um terminal.
 
 **O que não foi corrigido, por precisar de decisão do dono [proposta]** (a lista inteira está em `out/<tela>.diff.txt`):
-- **Rótulos de teclas** (N35): `Alt+S` e `Ctrl+Shift+←/→` na TUI, `^B` e `^←/^→` no mockup. O dono decidiu em 2026-12-01 que a TUI segue o mockup (N408); o P22e troca os atalhos onde o registro não acusa conflito com a caixa de texto e relata os que ficam.
+- **Rótulos de teclas** (N35): `Alt+S` e `Ctrl+Shift+←/→` na TUI, `^B` e `^←/^→` no mockup. O dono decidiu em 2026-12-01 que a TUI segue o mockup (N408) e, na N409, que o preset padrão é `classic` com rótulos `caret`; o P22e fez a troca, e dentro da caixa de texto `Ctrl+B` e `Ctrl+←/→` continuam editando o texto (N35).
 - **Rótulo das abas**: o mockup corta com `…` para caber (`Visão … ✕`), a TUI mostra o rótulo inteiro e rola a barra (a aba `Configurações` empurra a `Visão geral` para fora). Cortar o rótulo é mudança de comportamento.
 - **Conteúdo das abas**: a aba Trajetórias do mockup é uma lista de tentativas com a selecionada realçada e o detalhe ao lado, e a de Configurações tem a sub-aba `Papéis` realçada; a TUI mostra a trajetória de uma peça e outra organização. Isso responde por quase todo o fundo de `traj` e `config`, e por isso o `tui.fidelity.baselines` guarda os limites `0,26` e `0,37` (medido 25,36% e 36,09%, margem de meio ponto) em vez de afrouxar o `threshold` geral. Cada entrada sai quando a causa for resolvida.
 - **Chat**: o histórico, o cartão de decisão e o título (`Peça #14 · Login OAuth ...`) do mockup dependem de dados que o daemon falso não tem, e o título do chat na TUI é o nome do cenário.
