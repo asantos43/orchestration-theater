@@ -13,6 +13,7 @@ import {
   DaemonIdMismatchError,
   ApiRequestError,
 } from './errors.js';
+import type { FetchLike } from './http.js';
 import { parseScenarioRefKey, sameScenario, scenarioRefKey } from './refs.js';
 import { startTestDaemon, type TestDaemon } from './test-daemon.test-support.js';
 
@@ -190,6 +191,35 @@ describe('connecting', () => {
     expect(connected.status.daemonId).toBe(started.daemonId);
     expect(connected.client.daemonId).toBe(started.daemonId);
     expect(connected.entry.name).toBe('casa');
+  });
+
+  it('fetchFor gives an entry its own fetch (the pin of P18a), and the others keep the common one', async () => {
+    const started = await daemon();
+    const second = await daemon();
+    const seen: string[] = [];
+    const tagged =
+      (tag: string): FetchLike =>
+      (url, init) => {
+        seen.push(`${tag} ${url}`);
+        return fetch(url, init);
+      };
+    const directory = new DaemonDirectory({
+      store: new MemoryDaemonListStore(),
+      fetch: tagged('common'),
+      fetchFor: ({ fingerprint }) => (fingerprint === undefined ? undefined : tagged(fingerprint)),
+    });
+    await directory.enroll({ name: 'plain', url: started.url, token: started.token });
+    await directory.enroll({
+      name: 'pinned',
+      url: second.url,
+      token: second.token,
+      fingerprint: 'ab'.repeat(32),
+    });
+    await directory.connect('plain');
+    await directory.connect('pinned');
+    expect(seen.filter((line) => line.startsWith('common'))).toHaveLength(2);
+    expect(seen.filter((line) => line.startsWith('abab'))).toHaveLength(2);
+    expect(seen.every((line) => line.endsWith('/v1/status'))).toBe(true);
   });
 
   it('enroll saves nothing when the daemon does not answer or the token is wrong', async () => {
