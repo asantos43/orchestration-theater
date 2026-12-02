@@ -82,8 +82,9 @@ Lido no código em 2026-12-01 [V]:
 | P2b | Ligação da web ao daemon: `ApiClient` no modo cookie, troca do código do `ot web`, `useApiClient` e a lateral com os cenários reais (N410) | 2 | P2, P4 | P13a, P18a | feito (branch `fase12/p2b-web-api`) |
 | P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
-| P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | a fazer |
+| P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | feito (#559) |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | feito (branch `fase12/p10-mapa-de-teclas`) |
+| P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | a fazer |
 | P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
 | P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | a fazer |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
@@ -500,12 +501,11 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Teclas do preset `claude` na web ([V] cobertas por `web-keymap.test.ts`): paleta `Ctrl+K`, busca `Ctrl+Shift+K`, ajuda `Ctrl+/` e `F1`, lateral `Ctrl+B`, painel `Ctrl+.` e fechar o painel `Ctrl+\`, foco `F6` e `Shift+F6`, cenário seguinte e anterior `Ctrl+Shift+]` e `Ctrl+Shift+[`, ir ao cenário `Ctrl+1` a `Ctrl+9`, reabrir `Ctrl+Shift+T`, voltar e avançar `Alt+Left` e `Alt+Right`, renomear `Ctrl+Alt+R`, arquivar `Ctrl+Shift+Backspace` e `Ctrl+Alt+A`, link do cenário `Ctrl+Alt+L`, Visão geral `Ctrl+Alt+N`, Arquivos `Ctrl+Shift+F` e Configurações `Ctrl+,`.
 - Protocolo e daemon: a rota nova `PATCH /v1/scenarios/:scenarioId` (`updateScenario`, corpo `{name?, state?}`, resposta `{scenario}`, com `Idempotency-Key`), em `scenario-commands.ts` com testes em `command-routes.test.ts`; `docs/reference/api-routes.json` foi regenerado. O evento `scenario.archived` só sai na passagem de ativo para arquivado, então a web pede um `resync` depois de renomear e de reabrir. Chaves de configuração: `app.keymap.preset` (`claude`, `agents`, `classic`) e `app.keymap.overrides`, em `config.ts` com testes em `config.test.ts` e o esquema em `ui-config.ts`. A seção `app` vale no reinício, então o preset gravado pela aba Atalhos chega à TUI no próximo início.
 - Web (`packages/web/src/keymap/*`): `KeymapProvider` (resolve o mapa, trata as teclas e expõe `useKeymapUi`), `Palette` (`#ovl`, do mockup) com o botão `PaletteButton` no cabeçalho do chat, `RenameDialog`, e a lógica pura em `keymap-config.ts`, `scenario-route.ts`, `scenario-nav.ts`, `handled-actions.ts` e `key-parts.ts`. A aba `shortcuts` (`panes/ShortcutsPane.tsx`, `styles/palette.css`) segue a tela `atalhos` do mockup e troca o preset na hora. O endereço do cenário é o hash `#/s/<id>`, escrito a cada troca e lido na abertura. O atalho antigo de `App.tsx` (um `keydown` solto) saiu. Na lateral entrou o botão Atalhos. Textos em `locales/{en,pt-BR}/web.json` (`palette`, `rename`, `keys`, `shortcuts`, `tabs.shortcuts`, `sidebar.shortcuts`).
-- Testes escritos e não rodados [N]: `key-event.test.ts`, `web-keymap.test.ts`, `keymap-logic.test.ts`, `keymap.test.tsx` (modo `sample` e modo `api` sobre o `FakeDaemon`, que ganhou `PATCH` de cenário e `PUT /v1/config`), `App.test.tsx` e `config.test.ts`.
+- Testes [V: vitest local, 2026-12-02, 513 testes da web, da UI do client e das rotas e config do daemon]: `key-event.test.ts`, `web-keymap.test.ts`, `keymap-logic.test.ts`, `keymap.test.tsx` (modo `sample` e modo `api` sobre o `FakeDaemon`, que ganhou `PATCH` de cenário e `PUT /v1/config`), `App.test.tsx` e `config.test.ts`. A rodada achou um defeito: o `hashchange` que o happy-dom dispara pelo endereço que a própria página escreveu desfazia a escolha seguinte (reabrir voltava ao cenário anterior). O `KeymapProvider` agora ignora o endereço que ele mesmo escreveu, e um teste cobre o endereço digitado à mão.
 - E2e do Playwright (`packages/web/e2e/shortcuts.ts`, script `pnpm --filter @otheater/web e2e`, passo novo no job `web-fidelity`): uma página nova para cada atalho, em 1440x900, com `?data=sample`. Em modo `sample` não há cliente, então arquivar, renomear e reabrir só confirmam que a tecla é tratada (abre o diálogo, mostra o aviso) e não mexem no daemon; o efeito no daemon está em `keymap.test.tsx`. [N] Não rodou.
 - Fidelidade: a tela `shortcuts` (`atalhos`) saiu de `PENDING_SCREENS` e entrou em `SCREENS`. A tela `command-palette` continua pendente: ela é uma sobreposição e a comparação dela não foi desenhada.
+- Decidido pelo dono (N416, 2026-12-02): o padrão da web é `claude` (a TUI mantém o dela); o endereço é o hash `#/s/<id>`, que não chega ao servidor, e o servidor estático do P4 não muda; o token `--scrim` está em `styles/mockup.css`, nos três blocos de tema, como no mockup; as teclas das ações novas nos presets `agents` e `classic` ficam para o P10b.
 - [proposta] O que o P10 escolheu e o dono pode mudar:
-  - o padrão da web é `claude` (a TUI mantém o dela);
-  - o endereço é o hash `#/s/<id>`, que não chega ao servidor (a alternativa é um caminho `/s/<id>`, que pede mudança no servidor estático do P4);
   - a paleta é plana, com a palavra do grupo em cada linha ("Abrir", do mockup, nas telas), e as linhas `scenarios.go1` a `go9` ficam fora dela, porque os cenários já são listados;
   - a busca (`Ctrl+Shift+K`) procura só em nomes de cenário;
   - voltar e avançar (`Alt+Left` e `Alt+Right`) não valem dentro de uma caixa de texto;
@@ -513,7 +513,6 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - onde o navegador reserva a tecla, a web usa a variante do mapa, e a aba Atalhos diz isso numa frase;
   - em modo `sample`, arquivar, renomear e reabrir não fazem nada no daemon;
   - o `Chat` recebe o cenário pelo contexto e o botão da paleta fica desligado fora do provedor;
-  - o token `--scrim` veio do mockup (o arquivo de tokens da web não o tem);
   - renomear e reabrir pedem `resync` porque não existem os eventos `scenario.renamed` e `scenario.reopened`.
 - Ficou de fora:
   - fixar e marcar como lido: a semântica não está definida (pergunta abaixo);
@@ -524,14 +523,10 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - zoom, localizar e recarregar, que ficam com o navegador;
   - a seção de agentes da paleta;
   - `tabs.add` e `tabs.close`, que não têm tecla na web;
-  - as teclas dos presets `agents` e `classic` para as ações novas: nelas as ações só aparecem na paleta.
+  - as teclas dos presets `agents` e `classic` para as ações novas: até o P10b (N416), nelas as ações só aparecem na paleta.
 - Perguntas ao dono:
   - o que "fixar" e "marcar como lido" fazem num cenário (rota, campo e onde aparece)? Se vão existir, ficam para um passo com o desenho;
-  - o padrão da web deve ser `claude`?
-  - o hash `#/s/<id>` serve ou o dono quer um caminho `/s/<id>` (muda o P4)?
   - [N] `Ctrl+Shift+T`, `Ctrl+Shift+K` e `Alt+Left` chegam à página em todos os navegadores? Só um navegador de verdade confirma (o e2e usa o Chromium do Playwright, que não reserva essas teclas).
-  - o arquivo de tokens da web deve ganhar `--scrim`?
-  - as ações novas devem ter teclas também em `agents` e `classic`?
 
 ### P11 a P15. Os painéis novos (depois do ok do dono no P1)
 

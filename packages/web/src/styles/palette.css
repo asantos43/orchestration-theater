@@ -1,19 +1,8 @@
 /*
  * The palette of commands and the dialog of the keys (P10 of docs/32), copied as they are from
- * docs/framework-ideas/mockup/app.html ("paleta e atalhos", `.ovl .dlg`). The `--scrim` token is the
- * mockup's own (in its three theme blocks); the web's token file had only `--pop`.
+ * docs/framework-ideas/mockup/app.html ("paleta e atalhos", `.ovl .dlg`). The `--scrim` token is in
+ * mockup.css, in its three theme blocks, as in the mockup (N416).
  */
-:root {
-  --scrim: rgba(16, 24, 40, 0.4);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --scrim: rgba(0, 0, 0, 0.6);
-  }
-}
-:root[data-theme='dark'] {
-  --scrim: rgba(0, 0, 0, 0.6);
-}
 .ovl {
   position: fixed;
   inset: 0;
