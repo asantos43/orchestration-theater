@@ -150,10 +150,18 @@ export function KeymapProvider(props: KeymapProviderProps) {
 
   // ---- the address of the scenario: `#/s/<id>` ---------------------------------------------
 
-  const applied = useRef<{ pending: string | undefined; wrote: boolean; read: boolean }>({
+  // `written` is the address the page wrote last: the event a write may raise (happy-dom raises
+  // `hashchange` for it) is not a move of the person and must not undo a newer choice.
+  const applied = useRef<{
+    pending: string | undefined;
+    wrote: boolean;
+    read: boolean;
+    written: string | undefined;
+  }>({
     pending: undefined,
     wrote: false,
     read: false,
+    written: undefined,
   });
 
   // The address the page was opened with picks the scenario, once the scenarios are known.
@@ -180,17 +188,22 @@ export function KeymapProvider(props: KeymapProviderProps) {
     if (selected === undefined) return;
     if (scenarioIdFromHash(window.location.hash) === selected) {
       state.wrote = true;
+      state.written = window.location.hash;
       return;
     }
     const hash = scenarioHash(selected);
     if (state.wrote) window.history.pushState(null, '', hash);
     else window.history.replaceState(null, '', hash);
     state.wrote = true;
+    state.written = window.location.hash;
   }, [selected]);
 
   // Back and Forward (and an address typed by hand) select the scenario the address names.
   useEffect(() => {
     const onNavigate = () => {
+      const state = applied.current;
+      if (window.location.hash === state.written) return;
+      state.written = window.location.hash;
       const id = scenarioIdFromHash(window.location.hash);
       if (id !== undefined && ids.includes(id)) select(id);
     };

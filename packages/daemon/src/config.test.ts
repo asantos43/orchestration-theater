@@ -1735,6 +1735,7 @@ describe('the ! command (N43, N187)', () => {
         wrap: 'off',
         zoom: 'auto',
       },
+      keymap: { preset: 'claude', overrides: {} },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },

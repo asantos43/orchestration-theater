@@ -267,6 +267,17 @@ describe('the scenario actions over the daemon', () => {
     await settle(() => selectedName(container) === 'Loja nova', 'the new name');
   });
 
+  it('follows an address typed by hand and keeps the choice made after its own write', async () => {
+    const daemon = populated();
+    const container = await mounted(daemon);
+    window.location.hash = '#/s/S2';
+    await settle(() => selectedName(container) === 'Relatorio', 'the scenario of the new address');
+    click(query(container, '[data-sec="cen"] .item'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(selectedName(container)).toBe('Loja');
+    expect(window.location.hash).toBe('#/s/S1');
+  });
+
   it('reads the scenario from the address the page was opened with', async () => {
     const daemon = populated();
     window.history.replaceState(null, '', '/#/s/S2');
