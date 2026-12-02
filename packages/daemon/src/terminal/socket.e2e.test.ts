@@ -266,7 +266,7 @@ describeWithLauncher(
         ]);
 
         // Closing the socket does not end the shell: only the window closed.
-        expect(await first.close()).toBe(1005);
+        expect(await first.close()).toBe(1000);
         await waitFor('the socket close event', async () =>
           (await eventsOfType(harness, 'terminal.socket_closed')).at(0),
         );

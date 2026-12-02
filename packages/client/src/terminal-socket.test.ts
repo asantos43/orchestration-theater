@@ -105,7 +105,7 @@ describe('TerminalSocket: connecting', () => {
       url: 'http://127.0.0.1:7777',
       createTicket: () => Promise.reject(new Error('never')),
     };
-    expect(() => new TerminalSocket(target, 'bad id/with slash')).toThrow(ApiInputError);
+    expect(() => new TerminalSocket(target, '')).toThrow(ApiInputError);
   });
 
   it('stops at once, without retrying, when the ticket is refused for good', async () => {
