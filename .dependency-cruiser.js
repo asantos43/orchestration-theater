@@ -165,7 +165,7 @@ export default {
     {
       name: 'web-only-client-protocol-and-ui-libs',
       comment:
-        'The web app (Phase 12, P2) talks to the daemon only by the API, through @otheater/client (never its src/node/ folder) and @otheater/protocol: outside its tests, packages/web/src imports itself, those two, @otheater/file-viewers and pdfjs-dist (the Files tab, P12c), @xyflow/react (the graphs, P8), CodeMirror 6 and lezer (the YAML editor, P15b) [proposta], React, react-dom, i18next and react-i18next, and no Node built-in. Never the daemon, the core, an adapter or the fake-agent [proposta].',
+        'The web app (Phase 12, P2) talks to the daemon only by the API, through @otheater/client (never its src/node/ folder) and @otheater/protocol: outside its tests, packages/web/src imports itself, those two, @otheater/file-viewers and pdfjs-dist (the Files tab, P12c), @xyflow/react (the graphs, P8), CodeMirror 6 and lezer (the YAML editor, P15b) [proposta], @xterm/xterm and @xterm/addon-fit (the Terminal tab, P13b), React, react-dom, i18next and react-i18next, and no Node built-in. Never the daemon, the core, an adapter or the fake-agent [proposta].',
       severity: 'error',
       from: { path: '^packages/web/src/', pathNot: '\\.(test|test-support)\\.tsx?$' },
       to: {
@@ -176,6 +176,7 @@ export default {
           '^packages/protocol/(src|dist)/',
           '(^|/)node_modules/@otheater/protocol/(src|dist)/',
           '(^|/)node_modules/@xyflow/react/',
+          '(^|/)node_modules/@xterm/(xterm|addon-fit)/',
           '(^|/)node_modules/@codemirror/(commands|lang-yaml|language|state|view)/',
           '(^|/)node_modules/@lezer/highlight/',
           '^packages/file-viewers/(src|dist)/',

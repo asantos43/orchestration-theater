@@ -20,6 +20,8 @@
     "@otheater/client": "workspace:*",
     "@otheater/file-viewers": "workspace:*",
     "@otheater/protocol": "workspace:*",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "@xyflow/react": "12.12.1",
     "i18next": "26.6.0",
     "pdfjs-dist": "6.4.299",
