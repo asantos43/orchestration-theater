@@ -239,7 +239,7 @@ afterEach(() => {
 
 async function mountChat(
   fetch: FetchLike | undefined,
-  scenarioId: string | undefined = 'S1',
+  scenarioId: string | null = 'S1',
 ): Promise<Mounted> {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const sockets: TestSocket[] = [];
@@ -263,7 +263,11 @@ async function mountChat(
           <ApiContext.Provider value={session}>
             <ChatRuntimeContext.Provider value={{ socket: { webSocket, initialDelayMs: 1 } }}>
               <IndicationsContext.Provider value={registry}>
-                <Chat workOn={false} onToggleWork={() => undefined} scenarioId={scenarioId} />
+                <Chat
+                  workOn={false}
+                  onToggleWork={() => undefined}
+                  scenarioId={scenarioId ?? undefined}
+                />
               </IndicationsContext.Provider>
             </ChatRuntimeContext.Provider>
           </ApiContext.Provider>
@@ -325,17 +329,17 @@ function texts(app: Mounted, selector: string): string[] {
 }
 
 describe('the chat in the sample data mode', () => {
-  it('keeps the example of the mockup, with no text box', async () => {
+  it('keeps the example of the mockup and opens no socket', async () => {
     const app = await mountChat(undefined);
     expect(app.container.querySelectorAll('#msgs-in .sys')).toHaveLength(5);
-    expect(app.container.querySelector('textarea')).toBeNull();
+    expect(app.sockets).toHaveLength(0);
   });
 });
 
 describe('the chat in the api data mode', () => {
   it('waits for a scenario when none is chosen', async () => {
     const { fetch } = chatDaemon();
-    const app = await mountChat(fetch, undefined);
+    const app = await mountChat(fetch, null);
     expect(query(app.container, '.chat-empty').textContent).not.toBe('');
     expect(area(app).disabled).toBe(true);
     expect(app.sockets).toHaveLength(0);
