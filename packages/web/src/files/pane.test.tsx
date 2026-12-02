@@ -174,9 +174,14 @@ async function mountApi(daemon: FakeDaemon, pick = true): Promise<void> {
 }
 
 async function openApiFile(path: string, name: string): Promise<void> {
-  await settle(() => treeNames().includes(name) || path.includes('/'), 'the tree');
+  await settle(() => treeNames().includes(name), 'the tree');
   click(treeRow(name));
   await settle(() => viewerPath() === path, `the viewer of ${path}`);
+  // The header gets its badges when the read is done.
+  await settle(
+    () => mounted().container.querySelector('#f-view .viewer-h .badge') !== null,
+    `the read of ${path}`,
+  );
 }
 
 describe('the Files tab in the api data mode', () => {
@@ -255,10 +260,7 @@ describe('the Files tab in the api data mode', () => {
     await mountApi(daemon);
     await openApiFile('README.md', 'README.md');
     const { container } = mounted();
-    await settle(
-      () => container.querySelector('#f-view .cm-content, #f-view .md') !== null,
-      'the body',
-    );
+    await settle(() => container.querySelector('#f-view .viewer-b .fv-view') !== null, 'the body');
     expect(query(container, '#f-view .viewer-h').textContent).toContain('text/markdown');
     expect(query(container, '#f-view .viewer-h').textContent).toContain('idle');
     // The settings come from the configuration of the daemon.
@@ -276,7 +278,7 @@ describe('the Files tab in the api data mode', () => {
   it('saves the edit with the version of the read', async () => {
     const daemon = worktree();
     await mountApi(daemon);
-    await openApiFile('src/b.ts'.replace('src/', ''), 'README.md');
+    await openApiFile('README.md', 'README.md');
     click(button('Edit'));
     const area = query(mounted().container, '#f-ed') as HTMLTextAreaElement;
     expect(area.value).toBe('# Loja\n');
@@ -442,7 +444,9 @@ describe('the Files tab in the api data mode', () => {
     press();
     stop();
     expect(received).toEqual([{ scenarioId: 'S1', path: 'README.md', text: 'Loja' }]);
-    expect(query(container, '#f-view .note.ok').textContent).toBe('Selection sent to the chat.');
+    expect(query(container, '#f-view [role="status"]').textContent).toBe(
+      'Selection sent to the chat.',
+    );
   });
 
   it('reloads the tree from the root', async () => {

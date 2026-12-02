@@ -284,6 +284,14 @@ function Worktree(props: {
         }
         onBodyKeyDown={onBodyKeyDown}
       >
+        {flash === undefined ? null : (
+          <div
+            className={flash === 'noSelection' || flash === 'noSink' ? 'note warn' : 'note ok'}
+            role="status"
+          >
+            {flashText(flash)}
+          </div>
+        )}
         {mode === 'edit' && canEdit ? (
           <FileEditor
             key={open}
@@ -297,24 +305,14 @@ function Worktree(props: {
             }}
           />
         ) : (
-          <>
-            {flash === undefined ? null : (
-              <div
-                className={flash === 'noSelection' || flash === 'noSink' ? 'note warn' : 'note ok'}
-                role="status"
-              >
-                {flashText(flash)}
-              </div>
-            )}
-            <FileViewer
-              key={`${open}\0${content.version}`}
-              source={source}
-              path={open}
-              labels={labels}
-              settings={settings}
-              pdf={PDF_CONFIG}
-            />
-          </>
+          <FileViewer
+            key={`${open}\0${content.version}`}
+            source={source}
+            path={open}
+            labels={labels}
+            settings={settings}
+            pdf={PDF_CONFIG}
+          />
         )}
       </ViewerFrame>
     );

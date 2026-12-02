@@ -1724,7 +1724,17 @@ describe('the ! command (N43, N187)', () => {
     });
     expect(config.app).toEqual({
       terminal: 'sandbox',
-      files: { edit: 'idle_only', max_size: 8 * 1024 * 1024, hidden: ['.git'] },
+      files: {
+        edit: 'idle_only',
+        max_size: 8 * 1024 * 1024,
+        hidden: ['.git'],
+        external: 'frame',
+        limits: 'standard',
+        pdf_passwords: 'session',
+        markdown: 'formatted',
+        wrap: 'off',
+        zoom: 'auto',
+      },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
