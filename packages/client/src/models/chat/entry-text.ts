@@ -38,6 +38,36 @@ export function waitReason(t: EntryTranslate, wait: Pick<ChatWait, 'on'>): strin
     .join('; ');
 }
 
+/**
+ * N417 (issue #562): the Director waits in the queue of the session pool, or got in after it (or
+ * with little free RAM). The RAM figures in MB; an unknown free RAM shows as `?`.
+ */
+function directorAdmissionText(
+  t: EntryTranslate,
+  notice: Extract<ScenarioSystemMessagePayload, { kind: 'director_admission' }>,
+): string {
+  const figures = {
+    free: notice.freeMb === null ? '?' : String(notice.freeMb),
+    needed: notice.neededMb,
+    floor: notice.minFreeMb,
+    executor: notice.executor ?? '?',
+  };
+  if (notice.outcome === 'waiting') {
+    const reason = notice.reason ?? 'ram';
+    return t(
+      `directorAdmission.waiting.${reason === 'ram' || reason === 'ram_unknown' ? reason : 'other'}`,
+      {
+        ...figures,
+        reason: t(`waitReason.${reason}`, { defaultValue: reason, profiles: figures.executor }),
+      },
+    );
+  }
+  const seconds = Math.round((notice.waitedMs ?? 0) / 1000);
+  return notice.lowRam
+    ? t('directorAdmission.lowRam', figures)
+    : t('directorAdmission.admitted', { ...figures, seconds });
+}
+
 /** The words of a notice of the system (`handoff`, `director_failover`, `director_switch`...). */
 export function noticeText(t: EntryTranslate, notice: ScenarioSystemMessagePayload): string {
   switch (notice.kind) {
@@ -89,6 +119,8 @@ export function noticeText(t: EntryTranslate, notice: ScenarioSystemMessagePaylo
           .join(' / '),
         source: t(`directorSwitch.${notice.override ? 'override' : 'default'}`),
       });
+    case 'director_admission':
+      return directorAdmissionText(t, notice);
     case 'workflow_budget':
       return t(`workflowBudget.${notice.action}`, {
         bindingId: notice.bindingId,

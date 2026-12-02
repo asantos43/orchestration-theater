@@ -104,11 +104,13 @@ Lido no código em 2026-12-01 [V]:
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
-| P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412): o script `.iss` com a página de opções do `.msi`, os parâmetros da linha de comando, o download fixado com SHA-256 na CI, o teste de instalação e remoção no runner, o `release.yml` e a documentação | 2 | nada | todos os outros | a fazer |
+| P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412, N413): o assistente com o escopo (só para mim ou para todos), a pasta, a licença MPL só mostrada, o cofre, o serviço, a senha mestra opcional (`ot vault init`), os adaptadores e os atalhos; os parâmetros da linha de comando (`/CURRENTUSER`, `/ALLUSERS`, `/VAULT=` e os outros, a senha por `OT_VAULT_PASSWORD`); o download fixado com SHA-256 na CI; o teste de instalação e remoção no runner; o `release.yml` e a documentação | 2 | nada | todos os outros | a fazer |
+| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | a fazer |
+| P23c | Serviço do Windows de verdade (SCM) com a conta do usuário (`OTheater-<usuário>`, a senha guardada no LSA; a troca de senha gera evento e aviso), com um host em Rust no `native/` (`windows-service` ou `windows-sys`); o stop do SCM chama `POST /v1/daemon/stop`. No modo para todos, o SCM substitui a tarefa de boot; no modo só para mim, fica só a tarefa de logon (N413) | 2 | P23 | todos os outros, menos o P23b | a fazer |
 
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
-- **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c. O P23 (N412) também entra na onda 2 e não depende de outro passo.
+- **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c. O P23 (N412) também entra na onda 2 e não depende de outro passo; o P23b e o P23c (N413) vêm depois do merge do P23.
 - **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, que já tem o ok do dono no P1b (N399).
 - **4:** P16 e P17.
 - **5:** P18 e P19.
@@ -137,7 +139,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o merge do P15b, depois `fail` | P3 | D2 (N386), N401 e N415 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `tui.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P22a | N402; os modos [proposta] |
@@ -489,7 +491,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - executores só de leitura em modo `api`, com os nomes brutos das chaves de limite como rótulo;
   - sem botão de instalar plugin em modo `api` (a instalação é por Bundles);
   - os controles de teto, "ao exceder" e troca de chave não aparecem em modo `api` (sem rota), e a lista de modelos depois do login (N324 B2) não foi portada;
-  - o `web.fidelity.mode` continua `report` (a pergunta ao dono: voltar para `fail` agora que a lateral e as quatro telas existem?), e o `+` de cenário da lateral continua inerte (é do P7).
+  - o `web.fidelity.mode` continua `report` e volta para `fail` no merge do P15b (N415, dono, 2026-12-02), e o `+` de cenário da lateral continua inerte (é do P7).
 
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
 - **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
@@ -768,12 +770,12 @@ O dono mandou levar à TUI, em 2026-12-01, a janela "Sobre", o splash, as varian
 - A sandbox do sistema operacional para os plugins e as ferramentas de rede fica numa fase própria, depois desta (N397). Até lá vale o modelo da Fase 9.
 - O pareamento por QR e a tela Aparelhos no celular ficam na Fase 14 (N398).
 
-## Dúvidas da auditoria (N395) **[proposta]**
+## Dúvidas da auditoria (N395), decididas na N415
 
-- O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px **[proposta]**.
-- A fidelidade é conferida também com a interface em `en`, numa largura só **[proposta]**.
+- O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px (N415, dono, 2026-12-02).
+- A fidelidade é conferida também com a interface em `en`, numa largura só (N415, dono, 2026-12-02).
 - Os visualizadores de Office e de mídia ficam fora da Fase 12 (N407, dono, 2026-12-01): as licenças duplas voltam ao dono numa fase seguinte (R6).
-- Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 **[proposta]**.
+- Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 (N415, dono, 2026-12-02).
 
 ## Riscos
 

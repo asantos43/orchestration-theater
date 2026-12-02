@@ -737,10 +737,11 @@ describe('parseConfig, execution keys', () => {
       shared_cancel: 'escalate',
       admission: {
         mode: 'ram',
-        min_free_mb: 2048,
+        min_free_mb: 1024,
         recheck: 5000,
         unknown_ram: 'admit',
         fallback_max_sessions: 4,
+        director: 'admit',
       },
       'claude-code': { session_mb: 320 },
       codex: { sessions_per_process: 6, session_mb: 150 },
@@ -1266,6 +1267,10 @@ describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
       /unknown_ram/,
     );
     expect(() => parseConfig('pool:\n  admission:\n    other: 1\n')).toThrow(InvalidInput);
+    expect(parseConfig('pool:\n  admission:\n    director: wait\n').pool.admission.director).toBe(
+      'wait',
+    );
+    expect(() => parseConfig('pool:\n  admission:\n    director: maybe\n')).toThrow(/director/);
   });
 
   it('has a session_mb per client from the N74 measurement, and takes a number or auto', () => {

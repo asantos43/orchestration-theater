@@ -984,7 +984,7 @@ confirm_purge() {
 # log `update-apply.log`, the copy of the old executable `previous/NAME` and the staged one
 # `staging/NAME` with its two proofs. The names come from packages/daemon/src/updates/apply/layout.ts,
 # journal.ts, trust.ts and main.ts: when the applier gets a file, it goes here, in
-# installer/wix/Product.wxs (RemoveFile) and in the check of tools/release/src/acceptance.ts. Then
+# installer/inno/otheater.iss ([UninstallDelete]) and in the check of tools/release/src/acceptance.ts. Then
 # `previous` and `staging` go with `rmdir`, so a folder with anything else in it stays. A folder that
 # is a link is not entered.
 remove_update_leftovers() {

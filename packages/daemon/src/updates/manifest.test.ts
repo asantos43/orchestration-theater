@@ -78,7 +78,13 @@ describe('the manifest', () => {
   it('the installer is not an update', () => {
     const manifest = parse({
       assets: [
-        { platform: 'win32-x64', kind: 'msi', name: 'ot.msi', size: 5, sha256: 'b'.repeat(64) },
+        {
+          platform: 'win32-x64',
+          kind: 'setup',
+          name: 'ot-setup.exe',
+          size: 5,
+          sha256: 'b'.repeat(64),
+        },
       ],
     });
     expect(assetFor(manifest, 'win32-x64')).toBeUndefined();

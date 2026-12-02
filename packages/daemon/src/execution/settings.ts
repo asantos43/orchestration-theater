@@ -152,6 +152,7 @@ export function executionSettingsOf(config: DaemonConfig): ExecutionSettings {
         recheckMs: config.pool.admission.recheck,
         unknownRam: config.pool.admission.unknown_ram,
         fallbackMaxSessions: config.pool.admission.fallback_max_sessions,
+        director: config.pool.admission.director,
       },
       sessionMbByClient: Object.fromEntries(
         CLIENT_IDS.map((client) => [client, sessionMbOf(config.pool, client)]),

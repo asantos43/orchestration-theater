@@ -392,3 +392,39 @@ describe('the budget of a workflow binding (P10b)', () => {
     expect(text('stop')).toContain('layout.chat.entry.workflowBudget.stop');
   });
 });
+
+describe('the Director waiting for the pool (N417, issue #562)', () => {
+  const notice = (extra: object) =>
+    messageOf(
+      t,
+      entry(
+        {
+          kind: 'system',
+          notice: {
+            kind: 'director_admission',
+            scenarioId: 'S1',
+            outcome: 'waiting',
+            reason: 'ram',
+            executor: 'claude-code',
+            freeMb: 1500,
+            neededMb: 320,
+            minFreeMb: 1024,
+            waitedMs: null,
+            lowRam: false,
+            ...extra,
+          },
+        },
+        { who: 'system' },
+      ),
+    ).text;
+
+  it('picks the line by the reason of the wait, and by how the wait ended', () => {
+    expect(notice({})).toContain('layout.chat.entry.directorAdmission.waiting.ram');
+    expect(notice({ reason: 'ram_unknown' })).toContain('directorAdmission.waiting.ram_unknown');
+    expect(notice({ reason: 'local_slot' })).toContain('directorAdmission.waiting.other');
+    expect(notice({ outcome: 'admitted', waitedMs: 9_600 })).toContain('seconds=10');
+    expect(notice({ outcome: 'admitted', waitedMs: 0, lowRam: true })).toContain(
+      'directorAdmission.lowRam',
+    );
+  });
+});
