@@ -10,6 +10,7 @@ import { Thread } from './Thread.js';
 import { useChatSession } from './use-chat-session.js';
 import { useChatSettings } from './use-chat-settings.js';
 import { useDirector } from './use-director.js';
+import { useIndicationNotes } from './use-indication-notes.js';
 import { useSecurityBanner, useUpdateHint } from './use-notices.js';
 
 export interface ChatLiveProps {
@@ -41,6 +42,7 @@ export function ChatLive(props: ChatLiveProps) {
     scenarioId,
     `${scenario?.directorState ?? ''}|${String(state.busy)}|${state.connection}|${String(state.entries.length)}`,
   );
+  const notes = useIndicationNotes(scenarioId, state.entries.length);
   const update = useUpdateHint(client, stores, live);
   const banner = useSecurityBanner(client, stores, live, settings.securityBanner);
 
@@ -102,7 +104,7 @@ export function ChatLive(props: ChatLiveProps) {
           </div>
         </div>
       ) : (
-        <Thread entries={state.entries} tail={state.asks.length}>
+        <Thread entries={state.entries} tail={state.asks.length} notes={notes}>
           {state.asks.map((ask) => (
             <DecisionCard
               key={ask.decisionId}

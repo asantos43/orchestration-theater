@@ -20,6 +20,8 @@ import './styles/session.css';
 import './styles/chat.css';
 import './styles/p8-panes.css';
 import './styles/changes.css';
+import '@xterm/xterm/css/xterm.css';
+import './styles/terminal.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<
