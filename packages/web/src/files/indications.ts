@@ -2,11 +2,11 @@
 
 /*
  * The connection point of the Files tab with the chat (P12c of docs/32): the text the person selects
- * in a file (Ctrl+Shift+L) leaves the tab as an indication, and whoever owns the chat takes it. P7
- * owns the registry of the generic indications (`I<n>`, the tray above the text box; architecture
- * 5.20); until it exists there is no sink, and `emitFileIndication` says so, so the pane can tell
- * the person. [proposta] When P7 registers `code_snippet` for files, it registers a sink here (or
- * replaces this module) and nothing in the pane changes.
+ * in a file (Ctrl+Shift+L) leaves the tab as an indication, and whoever owns the chat takes it. The
+ * live chat of P7 registers the sink (`useFileIndicationSink` in `components/chat/chat-context.tsx`)
+ * and turns each one into a `code_snippet` of the tray (`I<n>`, architecture 5.20). With no live chat
+ * (the sample mode, or before the session opens) there is no sink, and `emitFileIndication` says so,
+ * so the pane can tell the person.
  */
 
 export interface FileIndication {

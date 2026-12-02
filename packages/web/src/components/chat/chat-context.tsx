@@ -5,7 +5,8 @@ import {
   type Indication,
   type IndicationRegistry,
 } from '@otheater/client';
-import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
+import { registerIndicationSink } from '../../files/indications.js';
 
 /**
  * How the sockets of the chat are made. The page leaves it empty (the `WebSocket` of the browser, the
@@ -39,4 +40,25 @@ export function useIndicationRegistry(): IndicationRegistry {
 export function useIndications(): readonly Indication[] {
   const registry = useIndicationRegistry();
   return useSyncExternalStore(registry.subscribe, registry.list, registry.list);
+}
+
+/**
+ * The chat takes the selections of the Files tab (Ctrl+Shift+L, P12c of docs/32): each one becomes a
+ * `code_snippet` in the tray, named by the path, with the tab `files` so the chip can go back there.
+ * Called once by the live chat; while it is mounted, `emitFileIndication` has a sink.
+ */
+export function useFileIndicationSink(): void {
+  const registry = useIndicationRegistry();
+  useEffect(
+    () =>
+      registerIndicationSink((indication) => {
+        registry.add({
+          kind: 'code_snippet',
+          label: indication.path,
+          tab: 'files',
+          content: indication.text,
+        });
+      }),
+    [registry],
+  );
 }
