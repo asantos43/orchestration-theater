@@ -86,8 +86,8 @@
     "unknownServiceAutostart": "Unknown mode \"{{mode}}\" for \"ot service install --autostart\". Use logon, boot or manual.",
     "serviceInstallOnly": "\"--autostart\" and \"--config-only\" only work with \"ot service install\".",
     "configOnlyNeedsAutostart": "\"--config-only\" needs \"--autostart <logon|boot|manual>\".",
-    "vaultSealOnly": "\"--password-stdin\" only works with \"ot vault seal\".",
-    "vaultSealNoInput": "\"ot vault seal --password-stdin\" needs a place to read the password from.",
+    "vaultSealOnly": "\"--password-stdin\" only works with \"ot vault seal\" and \"ot vault init\".",
+    "vaultSealNoInput": "\"--password-stdin\" needs a place to read the password from.",
     "missingVaultMode": "Missing vault for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "unknownVaultMode": "Unknown vault \"{{mode}}\" for \"ot vault use\". Use keyring, encrypted-file or auto.",
     "profileUnknownClient": "\"ot profile add\": unknown client \"{{client}}\"; the clients are {{known}}.",
@@ -820,7 +820,13 @@
     "sealFailed": "Could not change the password sealed with {{mechanism}}: {{reason}}",
     "sealed": "The master password is sealed with {{mechanism}}: the daemon opens the vault with it, with no one to type it.",
     "sealRemoved": "The password sealed with {{mechanism}} was removed: the daemon asks for the password on the terminal again.",
-    "sealNothingToRemove": "No password was sealed with {{mechanism}}; nothing changed."
+    "sealNothingToRemove": "No password was sealed with {{mechanism}}; nothing changed.",
+    "initNotLockable": "The vault in use is not the encrypted file, so there is no file to create. Choose it first: ot vault use encrypted-file.",
+    "initDaemonRunning": "The vault is an encrypted file that belongs to one process, and the daemon is running: stop it, then create the vault.",
+    "initNoPassword": "No master password was given: the vault was not created.",
+    "initWrongPassword": "The vault already exists and this is not its master password (attempt {{attempt}} of {{max}}).",
+    "initFailed": "Could not create or open the encrypted vault: {{reason}}",
+    "initReady": "The encrypted vault is ready: it opens with this master password."
   },
   "version": {
     "withEdition": "{{name}} (OTheater {{version}})"
@@ -1117,6 +1123,9 @@
           },
           "seal": {
             "summary": "Seal the master password for the service (encrypted-file vault)"
+          },
+          "init": {
+            "summary": "Create the encrypted-file vault with a master password (or check it)"
           }
         },
         "options": {
@@ -1127,10 +1136,10 @@
             "summary": "seal: forget the sealed password instead of sealing one"
           },
           "password-stdin": {
-            "summary": "seal: read the master password from the first line of the standard input, with no prompt"
+            "summary": "seal, init: read the master password from the first line of the standard input, with no prompt"
           }
         },
-        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret. seal asks the master password, checks it by opening the vault (the daemon must be stopped) and hands it to the system, so the daemon opens the vault with no one to type it (config key vault.unlock). Exit code 3: this system has no way to keep the password sealed."
+        "notes": "use changes only adapters.vault in config.yaml (the comments stay) and moves no secret. seal asks the master password, checks it by opening the vault (the daemon must be stopped) and hands it to the system, so the daemon opens the vault with no one to type it (config key vault.unlock). init creates the encrypted file with the master password (the installers use it); on a vault that exists it only checks the password. Exit code 3: this system has no way to keep the password sealed."
       },
       "directives": {
         "summary": "Orders, global or of a scenario",

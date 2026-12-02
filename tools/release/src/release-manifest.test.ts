@@ -10,8 +10,8 @@ import {
   discoverAssets,
   executableAssetName,
   ManifestAssemblyError,
-  msiAssetName,
   noticesAssetName,
+  setupAssetName,
 } from './manifest.js';
 import { generateEphemeralKey, signManifest } from './sign.js';
 import { ReleaseVerifyError, verifyRelease } from './verify.js';
@@ -28,7 +28,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-/** A folder as the release job leaves it: an executable and the notices of each platform, and the msi. */
+/** A folder as the release job leaves it: an executable and the notices of each platform, and the setup.exe. */
 async function writeRelease(skip: readonly string[] = []): Promise<void> {
   const put = async (name: string, text: string): Promise<void> => {
     if (!skip.includes(name)) await writeFile(path.join(dir, name), text);
@@ -37,7 +37,7 @@ async function writeRelease(skip: readonly string[] = []): Promise<void> {
     await put(executableAssetName(platform), `executable of ${platform}`);
     await put(noticesAssetName(platform), `notices of ${platform}`);
   }
-  await put(msiAssetName(VERSION), 'the msi');
+  await put(setupAssetName(VERSION), 'the setup');
   // Files that sit in the same folder and are not assets:
   await put('manifest.json.sig', 'x');
   await put('install.sh', 'x');
@@ -48,13 +48,13 @@ describe('asset names', () => {
     expect(executableAssetName('win32-x64')).toBe('otheater-win32-x64.exe');
     expect(executableAssetName('linux-x64')).toBe('otheater-linux-x64');
     expect(noticesAssetName('darwin-arm64')).toBe('THIRD_PARTY_NOTICES-darwin-arm64.md');
-    expect(msiAssetName('1.2.3')).toBe('OTheater-1.2.3-win32-x64.msi');
-    expect(msiAssetName('1.2.3-rc.1+build.5')).toBe('OTheater-1.2.3-rc.1-win32-x64.msi');
+    expect(setupAssetName('1.2.3')).toBe('OTheater-1.2.3-win32-x64-setup.exe');
+    expect(setupAssetName('1.2.3-rc.1+build.5')).toBe('OTheater-1.2.3-rc.1-win32-x64-setup.exe');
   });
 });
 
 describe('assemble', () => {
-  it('finds the executables, the notices and the msi, and leaves the rest alone', async () => {
+  it('finds the executables, the notices and the setup.exe, and leaves the rest alone', async () => {
     await writeRelease();
     const found = await discoverAssets(dir, VERSION);
     expect(found.map((a) => `${a.platform}:${a.kind}`).sort()).toEqual([
@@ -63,8 +63,8 @@ describe('assemble', () => {
       'linux-x64:exe',
       'linux-x64:notices',
       'win32-x64:exe',
-      'win32-x64:msi',
       'win32-x64:notices',
+      'win32-x64:setup',
     ]);
   });
 
