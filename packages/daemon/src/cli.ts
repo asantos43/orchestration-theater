@@ -11,6 +11,7 @@ import { FOLDER_INIT_CHOICES, type FolderInitChoice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
 import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
+import { runApiFingerprintCommand, runPairCommand } from './commands-pair.js';
 import { runWebCommand } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
 import {
@@ -158,6 +159,8 @@ export interface CliDeps {
   readonly openUrl?: OpenUrl | undefined;
   /** The `fetch` `ot web` asks the daemon for the code with (default: the global one). Tests only. */
   readonly webFetch?: typeof fetch | undefined;
+  /** The `fetch` `ot pair` asks the daemon with (default: the global one). Tests only. */
+  readonly pairFetch?: typeof fetch | undefined;
 }
 
 /** What `ot tui` hands to the launcher: the data folder and the `ui` part of the configuration. */
@@ -205,6 +208,7 @@ export const COMMANDS = [
   'analysis',
   'tui',
   'web',
+  'pair',
   'run',
   'plugin',
   'service',
@@ -417,9 +421,28 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
       case 'api': {
         const [action, ...args] = rest;
         if (action === undefined) return usageError(t('usage.missingApiAction'));
-        if (action !== 'rotate-token') return usageError(t('usage.unknownApiAction', { action }));
+        if (action !== 'rotate-token' && action !== 'fingerprint')
+          return usageError(t('usage.unknownApiAction', { action }));
         if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+        if (action === 'fingerprint') return await runApiFingerprintCommand(context);
         return await runApiRotateTokenCommand(context);
+      }
+      case 'pair': {
+        const [action, ...args] = rest;
+        const fetchImpl = deps.pairFetch;
+        if (action === undefined)
+          return await runPairCommand(context, 'issue', undefined, fetchImpl);
+        if (action === 'list') {
+          if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          return await runPairCommand(context, 'list', undefined, fetchImpl);
+        }
+        if (action === 'revoke') {
+          const [id, ...extra] = args;
+          if (id === undefined) return usageError(t('usage.missingPairDevice'));
+          if (extra.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          return await runPairCommand(context, 'revoke', id, fetchImpl);
+        }
+        return usageError(t('usage.unknownPairAction', { action }));
       }
       case 'directives': {
         const [action, ...args] = rest;

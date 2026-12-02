@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 import { homedir } from 'node:os';
 import { DaemonDirectory, type DaemonDirectoryOptions } from '../directory.js';
+import type { FetchLike } from '../http.js';
 import { FileDaemonListStore, localDaemonSource } from './files.js';
 import { clientConfigFile, resolveClientConfigDir, resolveDataDir, type Env } from './paths.js';
+import { pinnedFetch } from './pinned-fetch.js';
 
 export * from './paths.js';
 export * from './files.js';
 export * from './temporaries.js';
 export * from './layout-file.js';
+export * from './pinned-fetch.js';
+export * from './pair.js';
 
 export interface NodeDaemonDirectoryOptions extends Pick<
   DaemonDirectoryOptions,
@@ -37,7 +41,19 @@ export function createNodeDaemonDirectory(
   };
   const configDir = options.configDir ?? resolveClientConfigDir(where);
   const dataDir = options.dataDir ?? resolveDataDir(where);
+  // Phase 12, P18a: an entry with a fingerprint is called through a `fetch` pinned to it (one per
+  // fingerprint); the others keep the common one. A pin is not bypassed by the `fetch` option.
+  const pinned = new Map<string, FetchLike>();
   return new DaemonDirectory({
+    fetchFor: ({ fingerprint }) => {
+      if (fingerprint === undefined) return undefined;
+      let made = pinned.get(fingerprint);
+      if (made === undefined) {
+        made = pinnedFetch(fingerprint);
+        pinned.set(fingerprint, made);
+      }
+      return made;
+    },
     store: new FileDaemonListStore(clientConfigFile(configDir)),
     local: localDaemonSource(dataDir),
     fetch: options.fetch,

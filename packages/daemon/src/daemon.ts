@@ -39,6 +39,7 @@ import { ApiFailure } from './api/handlers.js';
 import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
+import { startRemoteGateway } from './api/remote/start.js';
 import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
@@ -1123,6 +1124,14 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   const daemonId = await loadOrCreateDaemonId(paths.daemonId, logger);
   // Phase 12, P4 (D4/N388): the web interface on the port of the API; `web.serve: off` leaves the API as it was.
   const web = await startWebGateway(config, logger, composition.situations, () => clock.now());
+  // Phase 12, P18a: `api.remote: vpn` or `proxy`; `off` (the default) leaves the API on the loopback as it was.
+  const remote = await startRemoteGateway(config, {
+    paths,
+    daemonId,
+    logger,
+    situations: composition.situations,
+    now: () => clock.now(),
+  });
   const api = await ApiServer.start({
     port: config.api.port,
     token: await loadOrCreateApiToken(paths.apiToken, config.api.token, logger),
@@ -1139,6 +1148,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     situations: composition.situations,
     gate,
     ...(web === undefined ? {} : { web }),
+    ...(remote === undefined ? {} : { remote }),
     websocket: {
       maxPayloadBytes: config.api.chat.max_message_bytes,
       maxPendingPongs: config.api.chat.max_pending_pongs,

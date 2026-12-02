@@ -348,6 +348,15 @@ import {
   WebSessionClosedPayloadSchema,
   WebSessionRejectedPayloadSchema,
 } from './web-events.js';
+import {
+  ApiDeviceRevokedPayloadSchema,
+  ApiPairCompletedPayloadSchema,
+  ApiPairIssuedPayloadSchema,
+  ApiPairRejectedPayloadSchema,
+  ApiRemoteDegradedPayloadSchema,
+  ApiRemoteStartedPayloadSchema,
+  ApiTlsGeneratedPayloadSchema,
+} from './remote-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1631,6 +1640,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WebSessionRejectedPayloadSchema,
   }),
+  // The remote API: the VPN and proxy modes, the certificate, the pairing and the devices (plan of Phase 12, P18a).
+  defineEventType({
+    type: 'api.remote.started',
+    schemaVersion: 1,
+    payload: ApiRemoteStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.remote.degraded',
+    schemaVersion: 1,
+    payload: ApiRemoteDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.tls.generated',
+    schemaVersion: 1,
+    payload: ApiTlsGeneratedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.issued',
+    schemaVersion: 1,
+    payload: ApiPairIssuedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.completed',
+    schemaVersion: 1,
+    payload: ApiPairCompletedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.pair.rejected',
+    schemaVersion: 1,
+    payload: ApiPairRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'api.device.revoked',
+    schemaVersion: 1,
+    payload: ApiDeviceRevokedPayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -2061,6 +2106,13 @@ export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_
 export type WebSessionOpenedPayload = DaemonEventPayloads['web.session.opened'];
 export type WebSessionClosedPayload = DaemonEventPayloads['web.session.closed'];
 export type WebSessionRejectedPayload = DaemonEventPayloads['web.session.rejected'];
+export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];
+export type ApiRemoteDegradedPayload = DaemonEventPayloads['api.remote.degraded'];
+export type ApiTlsGeneratedPayload = DaemonEventPayloads['api.tls.generated'];
+export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
+export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
+export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
+export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

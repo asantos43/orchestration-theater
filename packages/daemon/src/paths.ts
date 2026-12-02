@@ -78,6 +78,14 @@ export interface DataPaths {
   readonly apiDiscovery: string;
   /** The API token (mode 0600). Kept apart from `api.json`: with `api.token: persistent` it outlives a start. */
   readonly apiToken: string;
+  /**
+   * The private key and the certificate of the TLS of `api.remote: vpn` (Phase 12, P18a): made by the
+   * daemon on the first start with it, never leave the data folder, the key mode 0600.
+   */
+  readonly apiTlsKey: string;
+  readonly apiTlsCert: string;
+  /** The paired devices (`ot pair`): name, date and the hash of the token of each, never the token. Mode 0600. */
+  readonly apiDevices: string;
   /** The id of the daemon (N168): a UUID made on the first start. Goes into a backup and back with `ot restore`. */
   readonly daemonId: string;
   /**
@@ -122,6 +130,9 @@ export function dataPaths(
     scratch: resolve(root, 'scratch'),
     apiDiscovery: resolve(root, API_DISCOVERY_FILE),
     apiToken: resolve(root, API_TOKEN_FILE),
+    apiTlsKey: resolve(root, 'api-tls-key.pem'),
+    apiTlsCert: resolve(root, 'api-tls-cert.pem'),
+    apiDevices: resolve(root, 'api-devices.json'),
     daemonId: resolve(root, DAEMON_ID_FILE),
     bin: resolve(root, 'bin'),
     adapters: resolve(root, 'adapters'),
