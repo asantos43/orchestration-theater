@@ -105,7 +105,7 @@ Lido no código em 2026-12-01 [V]:
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
 | P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412, N413): o assistente com o escopo (só para mim ou para todos), a pasta, a licença MPL só mostrada, o cofre, o serviço, a senha mestra opcional (`ot vault init`), os adaptadores e os atalhos; os parâmetros da linha de comando (`/CURRENTUSER`, `/ALLUSERS`, `/VAULT=` e os outros, a senha por `OT_VAULT_PASSWORD`); o download fixado com SHA-256 na CI; o teste de instalação e remoção no runner; o `release.yml` e a documentação | 2 | nada | todos os outros | a fazer |
-| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) **[proposta]** | 2 | P23 | todos os outros, menos o P23c | a fazer |
+| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | a fazer |
 | P23c | Serviço do Windows de verdade (SCM) com a conta do usuário (`OTheater-<usuário>`, a senha guardada no LSA; a troca de senha gera evento e aviso), com um host em Rust no `native/` (`windows-service` ou `windows-sys`); o stop do SCM chama `POST /v1/daemon/stop`. No modo para todos, o SCM substitui a tarefa de boot; no modo só para mim, fica só a tarefa de logon (N413) | 2 | P23 | todos os outros, menos o P23b | a fazer |
 
 **Ondas.**

@@ -30,16 +30,16 @@
 #ifndef Notices
   #error Notices is passed by build.ps1
 #endif
-; The size of the wizard, in percent of the default (Inno's WizardSizePercent). [proposta]
+; The size of the wizard, in percent of the default (Inno's WizardSizePercent). [accepted by the owner, N413, 2026-12-02]
 #ifndef WizardSize
   #define WizardSize "120"
 #endif
 ; How long (seconds) the setup and the uninstaller wait for the ot.exe and ot-job-launcher.exe of the
-; install folder to end after `ot service stop|uninstall`, before ending them; 0 never ends them. [proposta]
+; install folder to end after `ot service stop|uninstall`, before ending them; 0 never ends them. [accepted by the owner, N413, 2026-12-02]
 #ifndef StopWait
   #define StopWait "15"
 #endif
-; The look of the wizard: modern, light or dark as Windows is, in the Windows 11 style. [proposta]
+; The look of the wizard: modern, light or dark as Windows is, in the Windows 11 style. [accepted by the owner, N413, 2026-12-02]
 #ifndef WizardLook
   #define WizardLook "modern dynamic windows11"
 #endif
@@ -247,7 +247,7 @@ ptbr.Boot6=a senha do cofre não foi selada (ot vault seal)
 //
 // For all users, every `ot` runs elevated, for the account that runs the setup, with its data folder
 // ({localappdata}). ExecAsOriginalUser is not used: the password reaches ot by a variable of this
-// process, which the process of the original user does not see. [proposta] When the elevation is by
+// process, which the process of the original user does not see. [accepted, N413] When the elevation is by
 // another account (a standard user typing the password of an administrator), the data folder and the
 // service are of that account [N]; a standard user installs only for me.
 
@@ -255,7 +255,7 @@ const
   PasswordPipeVariable = 'OT_INSTALLER_SEAL';
   PasswordVariable = 'OT_VAULT_PASSWORD';
   // The exit code of a silent install whose service with no login was not set up is 20 + this code
-  // (24, 25, 26), as the 1603 of the .msi was. [proposta]
+  // (24, 25, 26), as the 1603 of the .msi was. [accepted, N413]
   BootExitBase = 20;
 
 var
@@ -288,7 +288,7 @@ begin
 end;
 
 // The value InstallScope of Software\OTheater: user (only for me, HKCU) or all (for all users, HKLM).
-// The updater reads it (N303; P23b). [proposta]
+// The updater reads it (N303; P23b). [accepted, N413]
 function InstallScope(Param: String): String;
 begin
   if IsAdminInstallMode then
@@ -763,7 +763,7 @@ end;
 // ot-job-launcher.exe of the install folder, then ends the ones left (by their full path, never by
 // name). On the runner of 2026-12-02 the daemon the task started still held ot.exe after `ot service
 // stop` ended with 0, and the setup and the uninstaller could not replace or remove it [V, by the log].
-// Why it stays is not known [N]. [proposta]
+// Why it stays is not known [N]. [accepted, N413]
 procedure EndInstalledProcesses;
 var
   Code: Integer;
@@ -804,7 +804,7 @@ begin
 end;
 
 // The encrypted file is created now with the master password (N413), if one was given. A failure (another
-// password of a file that exists) only warns: the install goes on. [proposta]
+// password of a file that exists) only warns: the install goes on. [accepted, N413]
 procedure InitEncryptedVault;
 var
   Password: String;

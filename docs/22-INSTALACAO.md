@@ -35,7 +35,7 @@ O assistente do Inno Setup (N412, N413) pergunta, em português ou em inglês **
 2. **A pasta** e a **licença** (MPL-2.0, só mostrada: ela não pede aceite).
 3. **Onde guardar os segredos** (N322): manter, o chaveiro do Windows, o arquivo encriptado ou automático.
 4. **O serviço:** se o daemon sobe no logon e, para todos os usuários, se sobe no boot (o [serviço sem login](#23-o-serviço-sem-login-fase-10b-p5)).
-5. **A senha mestra** (opcional), só quando o cofre é o arquivo encriptado ou o serviço é o de boot: com ela, o instalador cria o cofre (`ot vault init`); em branco, o `ot` pede a senha quando precisar **[proposta, N413]**.
+5. **A senha mestra** (opcional), só quando o cofre é o arquivo encriptado ou o serviço é o de boot: com ela, o instalador cria o cofre (`ot vault init`); em branco, o `ot` pede a senha quando precisar **[N413, aceita pelo dono em 2026-12-02]**.
 6. **Os adaptadores ACP** baixados já (Claude Code e Codex, os dois marcados; N324) e os **atalhos** do Menu Iniciar (web, terminal e desinstalar).
 
 Sem tela, os mesmos valores vão como parâmetros **[V]** (`installer/inno/README.md`):
