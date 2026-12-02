@@ -136,9 +136,20 @@ if ($PrintVersionOnly) {
 # Where -InstallInno puts Inno Setup: a folder of its own, for the current user.
 $InnoDir = Join-Path $env:LOCALAPPDATA "Programs\Inno Setup $InnoVersion"
 
+# The version of an ISCC.exe. The ISCC.exe of Inno Setup 7.1.1 says 0.0.0.0 in its ProductVersion
+# (seen on the windows-latest runner, 2026-12-02), so the FileVersion is read too and, when neither
+# has a version, the first line ISCC prints ("Inno Setup 7.1.1 Command-Line Compiler").
 function Get-IsccVersion([string] $Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-  return (Get-Item -LiteralPath $Path).VersionInfo.ProductVersion
+  $info = (Get-Item -LiteralPath $Path).VersionInfo
+  foreach ($candidate in @($info.ProductVersion, $info.FileVersion)) {
+    if (-not [string]::IsNullOrWhiteSpace($candidate) -and $candidate -notmatch '^0(\.0)*$') {
+      return $candidate.Trim()
+    }
+  }
+  $banner = (& $Path '/?' 2>&1 | Out-String)
+  if ($banner -match 'Inno Setup (\d+\.\d+\.\d+)') { return $Matches[1] }
+  return '0.0.0.0'
 }
 
 function Find-Iscc {
