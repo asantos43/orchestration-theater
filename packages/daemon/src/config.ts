@@ -48,6 +48,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  UiAboutConfigSchema,
   UiSecurityConfigSchema,
   UiSetupConfigSchema,
   UiSidebarConfigSchema,
@@ -131,6 +132,7 @@ import {
   WORKFLOW_ON_BUSY,
   WORKFLOW_RUNNING_ON_CHANGE_MODES,
   WORKFLOW_BUILTIN_ON_CHANGE_MODES,
+  WORKFLOW_PLAY_ENGINES,
   WORKFLOW_SIMULATE_APPROVALS,
   WORKFLOW_SIMULATE_MODES,
   WORKFLOW_SIMULATE_ON_LIMIT,
@@ -2619,6 +2621,9 @@ export const DaemonConfigSchema = z
      * `running_on_change` (P4, N295, [proposta] the name of the second mode): `pin` (default) keeps a
      * run in the version it was born in; `migrate_at_safe_point` asks the migration of the open runs
      * when a new version is activated; see `WorkflowsSettings`.
+     * `play.engine` (Phase 12, P20, N338, [proposta]): `play_runner` (default) is the `PlayRunner`
+     * alone; `workflow_runtime` also runs the conductor of each play on the generic engine (see
+     * `WORKFLOW_PLAY_ENGINES`). Read at start-up.
      * `builtin.on_change` (P10e, [proposta]): `replace` (default) puts the new content of a ready
      * workflow (`builtin`) in the version the library already has, at start-up, keeping its state
      * and unless a live run was born in it; `keep` leaves the saved one. See `WorkflowsSettings`.
@@ -2699,6 +2704,11 @@ export const DaemonConfigSchema = z
           .prefault({}),
         legacy_snapshot: z.enum(WORKFLOW_LEGACY_SNAPSHOT_MODES).default('reject'),
         running_on_change: z.enum(WORKFLOW_RUNNING_ON_CHANGE_MODES).default('pin'),
+        play: z
+          .strictObject({
+            engine: z.enum(WORKFLOW_PLAY_ENGINES).default('play_runner'),
+          })
+          .prefault({}),
         builtin: z
           .strictObject({
             on_change: z.enum(WORKFLOW_BUILTIN_ON_CHANGE_MODES).default('replace'),
@@ -4431,6 +4441,8 @@ export const DaemonConfigSchema = z
         setup: UiSetupConfigSchema.prefault({}),
         /** [proposta] (N334) The fixed warning about the missing layer 3: `on` (default) or `off`. */
         security: UiSecurityConfigSchema.prefault({}),
+        /** [proposta] (N404) The "Sobre o OTheater" window and the splash: `splash`, `art`, `color` and `splashSeconds`. */
+        about: UiAboutConfigSchema.prefault({}),
         /** What the prompt of "new project" starts with (P22 of docs/18). */
         newProject: UiNewProjectConfigSchema.prefault({}),
         /** The finished plays in the side bar of the terminal interface (P11 of docs/19). */

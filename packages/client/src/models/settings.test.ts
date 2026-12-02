@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_UI_SETTINGS, parseUiSettings } from './settings.js';
+import { aboutProblems, DEFAULT_UI_SETTINGS, parseUiSettings } from './settings.js';
 
 describe('parseUiSettings', () => {
   it('gives the documented defaults for anything that is not an object', () => {
@@ -79,6 +79,7 @@ describe('parseUiSettings', () => {
       agenda: { historyRows: 10, confirm: 'ask' },
       quota: { show: 'remaining' },
       security: { banner: 'on' },
+      about: { splash: 'first_run', art: 'auto', color: 'auto', splashSeconds: 3 },
       bundlePluginHash: 'short',
     });
   });
@@ -227,6 +228,7 @@ describe('parseUiSettings', () => {
       quota: DEFAULT_UI_SETTINGS.quota,
       security: DEFAULT_UI_SETTINGS.security,
       bundlePluginHash: DEFAULT_UI_SETTINGS.bundlePluginHash,
+      about: DEFAULT_UI_SETTINGS.about,
     });
   });
 
@@ -436,6 +438,34 @@ describe('parseUiSettings', () => {
     expect(parseUiSettings({ quota: { show: 'used' } }).quota.show).toBe('used');
     expect(parseUiSettings({ quota: { show: 'left' } }).quota.show).toBe('remaining');
     expect(parseUiSettings({ quota: 3 }).quota.show).toBe('remaining');
+  });
+
+  it('reads ui.about and falls back key by key (N404, [proposta])', () => {
+    expect(parseUiSettings({}).about).toEqual({
+      splash: 'first_run',
+      art: 'auto',
+      color: 'auto',
+      splashSeconds: 3,
+    });
+    expect(
+      parseUiSettings({
+        about: { splash: 'always', art: 'compact', color: 'ansi16', splashSeconds: 8 },
+      }).about,
+    ).toEqual({ splash: 'always', art: 'compact', color: 'ansi16', splashSeconds: 8 });
+    expect(
+      parseUiSettings({ about: { splash: 'sometimes', art: 'full', splashSeconds: 99 } }).about,
+    ).toEqual({ splash: 'first_run', art: 'full', color: 'auto', splashSeconds: 3 });
+    expect(parseUiSettings({ about: 7 }).about.splash).toBe('first_run');
+  });
+
+  it('says which keys of ui.about hold a value that is not known (N404, [proposta])', () => {
+    expect(aboutProblems({})).toEqual([]);
+    expect(aboutProblems({ about: { splash: 'always', art: 'auto' } })).toEqual([]);
+    expect(aboutProblems({ about: { splash: 'once', color: 'rgb', splashSeconds: 0 } })).toEqual([
+      'ui.about.splash',
+      'ui.about.color',
+      'ui.about.splashSeconds',
+    ]);
   });
 
   it('reads ui.security.banner and falls back to on (N334, [proposta])', () => {

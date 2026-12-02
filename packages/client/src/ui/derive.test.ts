@@ -190,6 +190,8 @@ describe('palette, help and bar are derived from the registry and the keymap', (
     expect(add?.labels).toEqual(['Alt+T']);
     expect(rows.find((row) => row.id === 'tabs.open.settings')?.labels).toEqual(['F5']);
     expect(rows.map((row) => row.id)).toContain('help.show');
+    // "Sobre o OTheater" (N404) is in the palette and has no key of its own.
+    expect(rows.find((row) => row.id === 'help.about')?.labels).toEqual([]);
   });
 
   it('shows the keys of macOS with Option', () => {

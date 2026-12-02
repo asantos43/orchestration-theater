@@ -847,6 +847,13 @@ export const DEFAULT_UI_REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'general',
     },
     {
+      // The window "Sobre o OTheater" (N404): from the palette, from the footer of the help (the
+      // key `a` there is the help's own) and from the splash. It has no key of its own.
+      id: 'help.about',
+      textKey: 'actions.help.about',
+      group: 'general',
+    },
+    {
       id: 'app.quit',
       textKey: 'actions.app.quit',
       group: 'general',

@@ -55,7 +55,7 @@ export function overlayRect(
   };
 }
 
-function OverlayBox(props: {
+export function OverlayBox(props: {
   readonly screen: OverlayFrame;
   readonly width: number;
   readonly height: number;

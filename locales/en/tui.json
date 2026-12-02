@@ -51,7 +51,8 @@
       "open": "Open the command palette"
     },
     "help": {
-      "show": "Show the keyboard shortcuts"
+      "show": "Show the keyboard shortcuts",
+      "about": "About OTheater"
     },
     "app": {
       "quit": "Quit"
@@ -394,6 +395,59 @@
       "closed": "closed"
     }
   },
+  "about": {
+    "title": "About OTheater",
+    "name": "Orchestration Theater",
+    "tagline": "multi-agent, multi-account orchestration",
+    "section": {
+      "build": "Version and build",
+      "license": "License",
+      "credits": "Credits",
+      "links": "Links (open with {{command}})"
+    },
+    "label": {
+      "commit": "Commit",
+      "build": "Build",
+      "daemon": "Daemon",
+      "project": "Project",
+      "repo": "Repository",
+      "docs": "Documentation"
+    },
+    "connected": "connected",
+    "connecting": "connecting",
+    "offline": "no daemon",
+    "licenseLine": "{{license}} · LICENSE file",
+    "creditsMore": "c shows every dependency with its license",
+    "creditsTitle": "Credits and licenses",
+    "creditsNote": "Versions as pinned in the package.json files; licenses as each project declares them.",
+    "opens": "Opens by: {{key}} › \"About OTheater\" · a in the Help · splash at start",
+    "opensShort": "{{key}} › \"About OTheater\" · a in the Help",
+    "helpLink": "a About",
+    "foot": {
+      "close": "closes",
+      "repo": "repository",
+      "docs": "documentation",
+      "credits": "full credits",
+      "back": "back",
+      "repoShort": "repo",
+      "docsShort": "docs",
+      "creditsShort": "credits"
+    },
+    "open": {
+      "ok": "Opened with {{command}}.",
+      "failed": {
+        "bad_url": "The address is not one the browser may be given.",
+        "remote": "Over SSH the browser would open on the other machine: open the address from the docs.",
+        "failed": "Could not open it ({{command}})."
+      }
+    },
+    "splash": {
+      "product": "OTheater {{version}}",
+      "daemon": " · daemon{{version}} ",
+      "hint": "closes in {{seconds}} s · any key continues"
+    },
+    "problem": "The value of {{keys}} is not known; the default is used."
+  },
   "layout": {
     "header": {
       "noScenario": "No scenario",
@@ -428,6 +482,7 @@
       "fiveHour": "5h",
       "week": "7d",
       "settings": "Settings",
+      "plugins": "Plugins",
       "daemon": "daemon {{address}}"
     },
     "chat": {

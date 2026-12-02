@@ -69,12 +69,9 @@ export function Header(props: HeaderProps): ReactNode {
           </>
         )}
         {props.decisions > 0 && (
-          <>
-            {' │ '}
-            <Text color={TOKEN.warn} bold>
-              ! {t('layout.header.decisions', { count: props.decisions })}
-            </Text>
-          </>
+          <Text color={TOKEN.headerKey} bold>
+            {' │ '}! {t('layout.header.decisions', { count: props.decisions })}{' '}
+          </Text>
         )}
         {props.update !== undefined && (
           <>

@@ -60,6 +60,7 @@ import { computeGeometry, steppedChatWidth, steppedSidebarWidth } from './geomet
 import { Header } from './header.js';
 import { openProjectFolders } from './folder-picker.js';
 import { initialRepo, NewProjectPrompt, type NewScenarioRequest } from './new-project.js';
+import { AboutOverlay } from '../about/about-overlay.js';
 import { HelpOverlay, PaletteOverlay, TabPickerOverlay, ThemeOverlay, chipOf } from './overlays.js';
 import { useThemeControl } from './theme-context.js';
 import { DensityProvider, frameInner, useDensity } from './density-context.js';
@@ -93,7 +94,7 @@ import { useUiTranslate } from './use-ui-translate.js';
 
 /** The areas the focus walks, in the order Tab takes it. */
 type Focus = 'chat' | 'edge' | 'panel' | 'sidebar' | 'sidebarEdge';
-type Overlay = 'palette' | 'help' | 'picker' | 'theme';
+type Overlay = 'palette' | 'help' | 'picker' | 'theme' | 'about';
 
 const FOCUS_CONTEXT: Readonly<Record<Focus, UiContext>> = {
   chat: 'chat',
@@ -135,6 +136,10 @@ export interface ShellProps {
   readonly setupGate?: SetupGate | undefined;
   /** [P22] The folder the TUI was opened in, where "new project" starts; default: this process's. */
   readonly cwd?: string | undefined;
+  /** [N404] The version the daemon says it is, for the window "Sobre o OTheater". */
+  readonly daemonVersion?: string | undefined;
+  /** [N404] The keys of `ui.about` that held an unknown value; the first line warns about them. */
+  readonly aboutProblems?: readonly string[] | undefined;
 }
 
 /** `ui.setup` for the gate of the first run, or `pending` while the daemon's one is being read. */
@@ -168,7 +173,13 @@ function ShellBody(props: ShellProps): ReactNode {
   const [chatOffset, setChatOffset] = useState(0);
   const [panelScroll, setPanelScroll] = useState(0);
   const [helpOffset, setHelpOffset] = useState(0);
-  const [notice, setNotice] = useState<string | undefined>(() => firstProblem(tuiKeymap, ut));
+  const [notice, setNotice] = useState<string | undefined>(
+    () =>
+      firstProblem(tuiKeymap, ut) ??
+      (props.aboutProblems === undefined || props.aboutProblems.length === 0
+        ? undefined
+        : t('about.problem', { keys: props.aboutProblems.join(', ') })),
+  );
   // A tab that reads text (a form, P15) takes the keyboard by setting this (see `TabHost.capture`).
   const capture = useRef(false);
   // The setup assistant (P17) takes the whole screen while it is open.
@@ -640,6 +651,9 @@ function ShellBody(props: ShellProps): ReactNode {
       case 'theme.open':
         setOverlay('theme');
         return;
+      case 'help.about':
+        setOverlay('about');
+        return;
       case 'overlay.close':
         setOverlay(undefined);
         return;
@@ -731,6 +745,12 @@ function ShellBody(props: ShellProps): ReactNode {
       return;
     }
     if (capture.current || assistant !== undefined) {
+      afterKey();
+      return;
+    }
+    // [N404] The link "Sobre" in the footer of the help.
+    if (overlay === 'help' && event.data === 'a') {
+      setOverlay('about');
       afterKey();
       return;
     }
@@ -860,6 +880,8 @@ function ShellBody(props: ShellProps): ReactNode {
     return undefined;
   }, [overlay, closeKey, settings.paletteLayout, t]);
   const closeHint = t('layout.overlay.closeHint', { key: closeKey });
+  const helpHint = `${closeHint} · ${t('about.helpLink')}`;
+  const paletteKey = keyLabel(tuiKeymap, 'palette.open') ?? '';
   const pickerChoices = registry.tabs
     .filter((tab) => !preferences.openTabs.includes(tab.id))
     .map((tab) => ({ id: tab.id, label: t(tab.textKey) }));
@@ -956,6 +978,7 @@ function ShellBody(props: ShellProps): ReactNode {
               keys={{
                 toggle: keyLabel(tuiKeymap, 'layout.toggleSidebar'),
                 settings: keyLabel(tuiKeymap, 'tabs.open.settings'),
+                plugins: keyLabel(tuiKeymap, 'tabs.open.plugins'),
               }}
               onActivate={(item) => {
                 setSideCursor(item.id);
@@ -964,6 +987,9 @@ function ShellBody(props: ShellProps): ReactNode {
               }}
               onSettings={() => {
                 runAction('tabs.open.settings');
+              }}
+              onPlugins={() => {
+                runAction('tabs.open.plugins');
               }}
               onToggle={() => {
                 runAction('layout.toggleSidebar');
@@ -1106,7 +1132,17 @@ function ShellBody(props: ShellProps): ReactNode {
             groups={helpGroups}
             offset={helpOffset}
             onOffset={setHelpOffset}
-            hint={closeHint}
+            hint={helpHint}
+          />
+        )}
+        {overlay === 'about' && (
+          <AboutOverlay
+            screen={screen}
+            about={settings.about}
+            daemonVersion={props.daemonVersion}
+            address={props.address}
+            closeKey={closeKey}
+            paletteKey={paletteKey}
           />
         )}
         {overlay === 'picker' && (

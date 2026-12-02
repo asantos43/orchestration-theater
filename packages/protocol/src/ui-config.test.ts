@@ -14,6 +14,7 @@ import {
   UiNewProjectConfigSchema,
   UiAgendaConfigSchema,
   UiQuotaConfigSchema,
+  UiAboutConfigSchema,
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
@@ -303,6 +304,24 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiSecurityConfigSchema.parse({ banner: 'off' }).banner).toBe('off');
     expect(UiSecurityConfigSchema.safeParse({ banner: 'soft' }).success).toBe(false);
     expect(UiSecurityConfigSchema.safeParse({ colour: 'red' }).success).toBe(false);
+  });
+
+  it('has the default of ui.about and refuses an unknown mode (N404, [proposta])', () => {
+    expect(UiAboutConfigSchema.parse({})).toEqual({
+      splash: 'first_run',
+      art: 'auto',
+      color: 'auto',
+      splashSeconds: 3,
+    });
+    expect(UiAboutConfigSchema.parse({ splash: 'always' }).splash).toBe('always');
+    expect(UiAboutConfigSchema.parse({ art: 'compact' }).art).toBe('compact');
+    expect(UiAboutConfigSchema.parse({ color: 'ansi16' }).color).toBe('ansi16');
+    expect(UiAboutConfigSchema.safeParse({ splash: 'sometimes' }).success).toBe(false);
+    expect(UiAboutConfigSchema.safeParse({ art: 'wide' }).success).toBe(false);
+    expect(UiAboutConfigSchema.safeParse({ color: 'rgb' }).success).toBe(false);
+    expect(UiAboutConfigSchema.safeParse({ splashSeconds: 0 }).success).toBe(false);
+    expect(UiAboutConfigSchema.safeParse({ splashSeconds: 31 }).success).toBe(false);
+    expect(UiAboutConfigSchema.safeParse({ shine: true }).success).toBe(false);
   });
 
   it('has the modes of ui.theme and refuses an unknown one', () => {

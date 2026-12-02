@@ -6,6 +6,7 @@ import { App } from './app.js';
 import type { TuiEdition } from './edition.js';
 import type { DaemonConnector } from './daemon-connection.js';
 import type { InkPatchOutcome } from './ink-patch.js';
+import type { AboutSeenStore } from './about/seen.js';
 import type { HistoryStore } from './input/index.js';
 import { kittyKeyboardOption } from './keyboard.js';
 import { MOUSE_DISABLE_SEQUENCE } from './mouse/modes.js';
@@ -36,6 +37,10 @@ export interface RunTuiOptions {
   readonly patch?: InkPatchOutcome | undefined;
   /** The history of the text box (P12). */
   readonly history?: HistoryStore | undefined;
+  /** The "already seen" of the splash of the first run (N404). */
+  readonly aboutSeen?: AboutSeenStore | undefined;
+  /** The keys of `ui.about` that held a value the TUI does not know (N404): they are warned on the screen. */
+  readonly aboutProblems?: readonly string[] | undefined;
   readonly process?: ProcessHost | undefined;
   readonly env?: SystemLocaleEnv | undefined;
   readonly catalogs?: Resource | undefined;
@@ -81,6 +86,8 @@ export async function startTuiApp(options: RunTuiOptions): Promise<RunningTui> {
       edition={options.edition}
       patch={options.patch}
       history={options.history}
+      aboutSeen={options.aboutSeen}
+      aboutProblems={options.aboutProblems}
       flush={flush}
       mouseTerminal={options.stdout}
     />

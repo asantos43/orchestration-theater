@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Box, useApp, useWindowSize } from 'ink';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import type { i18n as I18nInstance } from 'i18next';
+import type { AboutSeenStore } from './about/seen.js';
+import { Splash } from './about/splash.js';
 import type { TuiEdition } from './edition.js';
 import { EditionProvider, useProductTitle } from './layout/edition-context.js';
 import { ThemeProvider } from './layout/theme-context.js';
@@ -59,6 +61,10 @@ export interface AppProps {
   readonly mouseClipboard?: MouseLayerProps['clipboard'];
   /** The folder the TUI was opened in, where "new project" starts (P22); default: this process's. For tests. */
   readonly cwd?: string | undefined;
+  /** Where the "already seen" of the splash of the first run is kept (N404); none: that splash is not shown. */
+  readonly aboutSeen?: AboutSeenStore | undefined;
+  /** The keys of `ui.about` that held an unknown value: the first line of the shell warns about them. */
+  readonly aboutProblems?: readonly string[] | undefined;
 }
 
 /**
@@ -115,12 +121,57 @@ function Screen(props: AppProps): ReactNode {
     setDaemonSetup(props.settings.setup);
   }, [props.settings.setup]);
   const view = useDaemon(connector, { onSettings, onSettingsFailed });
+  // The splash of the start (N404): `off` never, `always` at every start, `first_run` until the mark
+  // of the store says it was seen (without a store there is no mark to read, so it is not shown).
+  const { about } = props.settings;
+  const { aboutSeen } = props;
+  const [splash, setSplash] = useState<'pending' | 'show' | 'skip'>(() =>
+    about.splash === 'always'
+      ? 'show'
+      : about.splash === 'first_run' && aboutSeen !== undefined
+        ? 'pending'
+        : 'skip',
+  );
+  useEffect(() => {
+    if (splash !== 'pending' || aboutSeen === undefined) return undefined;
+    let live = true;
+    void aboutSeen.seen().then((seen) => {
+      if (live) setSplash(seen ? 'skip' : 'show');
+    });
+    return () => {
+      live = false;
+    };
+  }, [splash, aboutSeen]);
+  useEffect(() => {
+    if (splash === 'show') void aboutSeen?.mark();
+  }, [splash, aboutSeen]);
+  const endSplash = useCallback((): void => {
+    setSplash('skip');
+  }, []);
   // `never` here closes the gate without waiting; otherwise the daemon has the last word.
   const setupGate: SetupGate =
     props.settings.setup.open === 'never' ? props.settings.setup : (daemonSetup ?? 'pending');
-  useQuitKeys(keymap, view.kind !== 'online');
+  useQuitKeys(keymap, view.kind !== 'online' || splash !== 'skip');
   const warning = patchWarning(props.patch);
   const title = useProductTitle();
+  if (splash === 'pending') return <Box width={columns} height={rows} />;
+  if (splash === 'show') {
+    return (
+      <Splash
+        columns={columns}
+        rows={rows}
+        about={about}
+        daemon={
+          view.kind === 'online'
+            ? { kind: 'online', version: view.status.version }
+            : view.kind === 'connecting'
+              ? { kind: 'connecting' }
+              : { kind: 'offline' }
+        }
+        onDone={endSplash}
+      />
+    );
+  }
   if (view.kind === 'online') {
     return (
       <Shell
@@ -142,6 +193,8 @@ function Screen(props: AppProps): ReactNode {
         setupApi={props.setupApi}
         setupGate={setupGate}
         cwd={props.cwd}
+        daemonVersion={view.status.version}
+        aboutProblems={props.aboutProblems}
       />
     );
   }
