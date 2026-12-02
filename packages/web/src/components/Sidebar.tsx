@@ -5,6 +5,7 @@ import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
 import { FILTER_KIND, useSidebarScenarios } from '../scenario-items.js';
+import { useSelectedScenario } from '../selected-scenario.js';
 import {
   SAMPLE_DAEMON_ADDRESS,
   SAMPLE_FILTERS,
@@ -114,10 +115,8 @@ export function Sidebar(props: SidebarProps) {
   const collapsed = layout.sidebarCollapsed;
   const [filter, setFilter] = useState<string>('all');
   const scenarios = useSidebarScenarios();
-  // The mockup opens with its first example selected; with the daemon, nothing is selected yet.
-  const [selected, setSelected] = useState<string | undefined>(
-    scenarios.live ? undefined : 'loja-api',
-  );
+  // Shared with the panes of one scenario (P8); the mockup opens with its first example selected.
+  const { selected, select: setSelected } = useSelectedScenario();
   const connection = useApiConnection();
   const client = useApiClient();
   const daemonAddress = client === undefined ? SAMPLE_DAEMON_ADDRESS : new URL(client.url).host;

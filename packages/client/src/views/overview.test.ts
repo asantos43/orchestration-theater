@@ -8,7 +8,14 @@ import {
   playTransitioned,
   demandTransitioned,
 } from '../stores/fixtures.test-support.js';
-import { actorRows, demandRows, eventRows, formatRemaining, pipelineView } from './overview.js';
+import {
+  actorRows,
+  currentPlay,
+  demandRows,
+  eventRows,
+  formatRemaining,
+  pipelineView,
+} from './overview.js';
 
 const EXECUTOR = { client: 'claude', profile: 'main', model: 'sonnet' };
 
@@ -164,5 +171,23 @@ describe('formatRemaining', () => {
     expect(formatRemaining(3_720_000)).toBe('1h02m');
     expect(formatRemaining(-60_000)).toBe('-1m00s');
     expect(formatRemaining(0)).toBe('0s');
+  });
+});
+
+describe('the play the Overview follows', () => {
+  it('is the newest open play', () => {
+    const older = play('P1', 'S1', { createdAt: 1, updatedAt: 9 });
+    const newer = play('P2', 'S1', { createdAt: 5, updatedAt: 6 });
+    expect(currentPlay([older, newer])?.id).toBe('P2');
+  });
+
+  it('is the last one that moved when none is open', () => {
+    const first = play('P1', 'S1', { createdAt: 1, updatedAt: 9, finishedAt: 9, state: 'DONE' });
+    const second = play('P2', 'S1', { createdAt: 5, updatedAt: 6, finishedAt: 6, state: 'DONE' });
+    expect(currentPlay([first, second])?.id).toBe('P1');
+  });
+
+  it('is nothing for a scenario with no play', () => {
+    expect(currentPlay([])).toBeUndefined();
   });
 });

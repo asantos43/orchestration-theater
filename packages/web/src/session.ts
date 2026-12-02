@@ -58,8 +58,8 @@ export interface StartSessionOptions {
   readonly stores?: DaemonStoresOptions | undefined;
 }
 
-/** What the page asks of the hub: scenarios, plays and decisions, with no demands or activity yet. [proposta] */
-export const WEB_STORES_OPTIONS: DaemonStoresOptions = { demands: 'none', activity: 'none' };
+/** What the page asks of the hub: scenarios, plays, decisions, quotas, and (P8) the demands and the Actors of the open plays. [proposta] */
+export const WEB_STORES_OPTIONS: DaemonStoresOptions = { demands: 'open', activity: 'open' };
 
 function isRefusal(error: unknown): boolean {
   return error instanceof ApiRequestError && (error.status === 401 || error.status === 403);

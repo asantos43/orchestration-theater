@@ -13,7 +13,9 @@ import { startSession, type ApiSession, type SessionFailure } from './session.js
 import { createStorageLayoutFile } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
 import './styles/mockup.css';
+import '@xyflow/react/dist/base.css';
 import './styles/session.css';
+import './styles/p8-panes.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<

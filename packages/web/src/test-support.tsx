@@ -12,6 +12,9 @@ import {
   type ApiDecision,
   type ApiEventEnvelope,
   type ApiPlay,
+  type ApiPlayDetail,
+  type ApiProfile,
+  type ApiQuotaStatus,
   type ApiScenario,
 } from '@otheater/protocol';
 import { act, StrictMode } from 'react';
@@ -105,6 +108,93 @@ export function fakeDecision(id: string, scenarioId: string): ApiDecision {
   };
 }
 
+/** A demand of a play, with the fields a test does not care about filled in. */
+export function fakeDemand(
+  playId: string,
+  id: string,
+  state: ApiPlayDetail['demands'][number]['state'] = 'pending',
+  extra: Partial<ApiPlayDetail['demands'][number]> = {},
+): ApiPlayDetail['demands'][number] {
+  return {
+    playId,
+    id,
+    title: `Demand ${id}`,
+    description: '',
+    dependsOn: [],
+    contract: { inputs: [], outputs: [] },
+    expectedFiles: [],
+    complexity: 'low',
+    specialty: null,
+    timeoutMin: 30,
+    acceptanceCriteria: [],
+    verify: [],
+    verifyWaiver: null,
+    state,
+    createdAt: T0,
+    updatedAt: T0,
+    ...extra,
+  };
+}
+
+/** The quota of an account: ok, with no window, unless `extra` says otherwise. */
+export function fakeQuota(profile: string, extra: Partial<ApiQuotaStatus> = {}): ApiQuotaStatus {
+  return {
+    profile,
+    state: 'ok',
+    cause: null,
+    untilReset: null,
+    windows: [],
+    observedAt: null,
+    nearLimitWindow: null,
+    reason: 'ok',
+    authorizes: true,
+    ...extra,
+  };
+}
+
+/** An account as `GET /v1/profiles` lists it, with its quota. */
+export function fakeProfile(quota: ApiQuotaStatus): ApiProfile {
+  const [client = 'codex', name = 'main'] = quota.profile.split('/');
+  return {
+    profile: {
+      id: quota.profile,
+      client,
+      name,
+      kind: 'token_plan',
+      provider: 'openai',
+      state: 'active',
+      dir: `/profiles/${quota.profile}`,
+      secretRef: null,
+      noticeAcceptedAt: null,
+      createdAt: T0,
+      updatedAt: T0,
+      removedAt: null,
+    },
+    hasSecret: false,
+    executors: { valid: 1, invalid: 0 },
+    quota,
+  };
+}
+
+/** An event of the log (the id says the order; the timestamp is `T0 + id`). */
+export function fakeEvent(
+  id: number,
+  type: string,
+  payload: ApiEventEnvelope['payload'],
+  where: { scenarioId?: string; playId?: string } = {},
+): ApiEventEnvelope {
+  return {
+    id,
+    timestamp: T0 + id,
+    type,
+    schemaVersion: 1,
+    payload,
+    ...(where.scenarioId === undefined ? {} : { scenarioId: where.scenarioId }),
+    ...(where.playId === undefined ? {} : { playId: where.playId }),
+    daemonId: FAKE_DAEMON_ID,
+  };
+}
+
 /** `scenario.created`, as the daemon writes it to the log. */
 export function scenarioCreatedEvent(id: number, scenario: ApiScenario): ApiEventEnvelope {
   return {
@@ -127,7 +217,7 @@ export function scenarioCreatedEvent(id: number, scenario: ApiScenario): ApiEven
 /**
  * A stand-in for the daemon behind `fetch`, for the tests of the panels that read the API (P2b of
  * docs/32). It answers what the hub of the client reads (`status`, the lists of scenarios, plays
- * and decisions, empty orders and profiles), `POST /v1/web/session` and `GET /v1/events`, and
+ * and decisions, the accounts, the detail of a play, empty orders), `POST /v1/web/session` and `GET /v1/events`, and
  * checks the session as the real guard does for a page: with no cookie, a refusal. Nothing real
  * runs: no socket, no network.
  */
@@ -135,6 +225,15 @@ export class FakeDaemon {
   scenarios: ApiScenario[] = [];
   plays: ApiPlay[] = [];
   readonly decisions = new Map<string, ApiDecision[]>();
+  /** The detail of a play (`GET /v1/plays/:id`), by play id: its demands and stages. */
+  readonly details = new Map<string, ApiPlayDetail>();
+  /** The accounts `GET /v1/profiles` lists, with their quotas. */
+  profiles: ApiProfile[] = [];
+  /**
+   * What the routes with no model here answer, by exact path (the query is ignored): a body, or a
+   * list of events for a trajectory (`{ items, nextCursor }`). A path with no entry answers 404.
+   */
+  readonly answers = new Map<string, unknown>();
   /** The newest id of the event log: the first frame of a stream. */
   head = 0;
   /** The codes `POST /v1/web/session` takes (each works once). */
@@ -236,9 +335,15 @@ export class FakeDaemon {
         counts: { openPlays: 0, pendingDecisions: 0, attachments: 0 },
       });
     }
-    if (path === '/v1/orders' || path === '/v1/profiles') {
-      return Response.json({ items: [], nextCursor: null });
+    if (path === '/v1/profiles') return this.#page(this.profiles);
+    if (path === '/v1/orders') return this.#page([]);
+    const detail = /^\/v1\/plays\/([^/]+)$/.exec(path);
+    if (detail !== null) {
+      const found = this.details.get(detail[1] ?? '');
+      if (found === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
+      return Response.json(found);
     }
+    if (this.answers.has(path)) return Response.json(this.answers.get(path));
     return Response.json(apiError('not_found', 'no such route'), { status: 404 });
   }
 

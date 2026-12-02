@@ -13,6 +13,7 @@ import {
 } from './context.js';
 import { CHAT_DEFAULT_WIDTH, DEFAULT_OPEN_TABS, type SettingsSub } from './defaults.js';
 import { clampChatWidth } from './chat-width.js';
+import { SelectedScenarioProvider } from './selected-scenario.js';
 import { readStored, writeStored } from './storage.js';
 import { applyTheme, nextThemeMode, readThemeMode, saveThemeMode } from './theme.js';
 
@@ -144,44 +145,48 @@ export function App() {
 
   return (
     <ShellContext.Provider value={shell}>
-      <div className={classes} id="app" ref={appRef}>
-        <Sidebar
-          themeMode={themeMode}
-          onToggleTheme={() => {
-            setThemeMode(nextThemeMode(themeMode));
-          }}
-          onToggleSide={toggleSide}
-        />
-        <Chat workOn={workOn} onToggleWork={toggleWork} />
-        <ChatResizer
-          measureChat={() =>
-            appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??
-            layout.chatWidth
-          }
-          onPreview={setPreview}
-          onCommit={(width) => {
-            store.setChatWidth(clampChatWidth(width, window.innerWidth, sideWidth()));
-          }}
-          onReset={() => {
-            store.setChatWidth(clampChatWidth(CHAT_DEFAULT_WIDTH, window.innerWidth, sideWidth()));
-          }}
-        />
-        <Workspace
-          active={active}
-          onActivate={setActiveId}
-          onClose={closeTab}
-          onOpen={(id) => {
-            shell.openTab(id);
-          }}
-          onRestoreDefaults={() => {
-            store.update({ openTabs: [...DEFAULT_OPEN_TABS] });
-            setActiveId(DEFAULT_OPEN_TABS[0]);
-          }}
-          onHide={() => {
-            setWorkOn(false);
-          }}
-        />
-      </div>
+      <SelectedScenarioProvider>
+        <div className={classes} id="app" ref={appRef}>
+          <Sidebar
+            themeMode={themeMode}
+            onToggleTheme={() => {
+              setThemeMode(nextThemeMode(themeMode));
+            }}
+            onToggleSide={toggleSide}
+          />
+          <Chat workOn={workOn} onToggleWork={toggleWork} />
+          <ChatResizer
+            measureChat={() =>
+              appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??
+              layout.chatWidth
+            }
+            onPreview={setPreview}
+            onCommit={(width) => {
+              store.setChatWidth(clampChatWidth(width, window.innerWidth, sideWidth()));
+            }}
+            onReset={() => {
+              store.setChatWidth(
+                clampChatWidth(CHAT_DEFAULT_WIDTH, window.innerWidth, sideWidth()),
+              );
+            }}
+          />
+          <Workspace
+            active={active}
+            onActivate={setActiveId}
+            onClose={closeTab}
+            onOpen={(id) => {
+              shell.openTab(id);
+            }}
+            onRestoreDefaults={() => {
+              store.update({ openTabs: [...DEFAULT_OPEN_TABS] });
+              setActiveId(DEFAULT_OPEN_TABS[0]);
+            }}
+            onHide={() => {
+              setWorkOn(false);
+            }}
+          />
+        </div>
+      </SelectedScenarioProvider>
     </ShellContext.Provider>
   );
 }
