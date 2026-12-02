@@ -351,6 +351,83 @@ export const SAMPLE_PLUGINS: readonly SamplePlugin[] = [
 /** The profile directory the mockup shows on the Claude card of the settings. */
 export const SAMPLE_DIRECTORY = 'profiles/claude-code/empresa';
 
+/*
+ * The example data of the tabs Agenda, Ordens, Bundles and Sessão direta (P9 of docs/32), taken
+ * from `MOCK.agenda`, `MOCK.ordens`, `MOCK.bundles` and `MOCK.direta` of the mockup. What is text
+ * (names, dates, windows) is in the catalog under `agenda.sample.*`, `orders.sample.*`,
+ * `bundles.sample.*` and `direct.sample.*`; only the ids and the states are here.
+ */
+
+export interface SampleTask {
+  readonly id: 'a1' | 'a2' | 'a3' | 'a4';
+  readonly trigger: 'once' | 'cron' | 'interval' | 'after_reset';
+  readonly state: 'active' | 'paused' | 'completed';
+  readonly run: 'fired' | 'skipped' | 'deferred' | 'missed' | 'finished' | 'failed';
+}
+
+export const SAMPLE_TASKS: readonly SampleTask[] = [
+  { id: 'a1', trigger: 'cron', state: 'active', run: 'finished' },
+  { id: 'a2', trigger: 'after_reset', state: 'active', run: 'deferred' },
+  { id: 'a3', trigger: 'interval', state: 'paused', run: 'skipped' },
+  { id: 'a4', trigger: 'once', state: 'completed', run: 'failed' },
+];
+
+export interface SampleOrder {
+  readonly id: 'o1' | 'o2' | 'o3' | 'o4' | 'o5';
+  /** `global`, or the id of the scenario. */
+  readonly scope: string;
+  readonly kind: 'instruction' | 'rule' | 'suspension';
+  readonly state: 'inForce' | 'scheduled' | 'ended';
+}
+
+export const SAMPLE_ORDERS: readonly SampleOrder[] = [
+  { id: 'o1', scope: 'global', kind: 'rule', state: 'inForce' },
+  { id: 'o2', scope: 'global', kind: 'instruction', state: 'inForce' },
+  { id: 'o3', scope: 'loja-api', kind: 'instruction', state: 'inForce' },
+  { id: 'o4', scope: 'global', kind: 'suspension', state: 'scheduled' },
+  { id: 'o5', scope: 'loja-api', kind: 'rule', state: 'ended' },
+];
+
+export interface SampleBundle {
+  readonly id: 'financeiro' | 'ci-extra' | 'fixtures-pt';
+  readonly version: string;
+  readonly signature: 'valid' | 'absent' | 'invalid';
+  readonly on: boolean;
+}
+
+export const SAMPLE_BUNDLES: readonly SampleBundle[] = [
+  { id: 'financeiro', version: '1.1.0', signature: 'valid', on: true },
+  { id: 'ci-extra', version: '0.2.0', signature: 'absent', on: false },
+  { id: 'fixtures-pt', version: '1.0.0', signature: 'invalid', on: false },
+];
+
+export interface SampleDirectSession {
+  readonly id: 'd1' | 'd2';
+  readonly executor: string;
+  readonly workspace: 'readonly' | 'worktree';
+  readonly active: boolean;
+}
+
+export const SAMPLE_DIRECT_SESSIONS: readonly SampleDirectSession[] = [
+  {
+    id: 'd1',
+    executor: 'claude-sonnet-medium@claude-code/empresa',
+    workspace: 'readonly',
+    active: true,
+  },
+  { id: 'd2', executor: 'codex-luna-low@codex/conta-1', workspace: 'worktree', active: false },
+];
+
+/** The Executors the mockup offers to open a direct session with (`MOCK.executores`). */
+export const SAMPLE_DIRECT_EXECUTORS: readonly string[] = [
+  'claude-opus-high@claude-code/empresa',
+  'claude-sonnet-medium@claude-code/empresa',
+  'claude-haiku-low@claude-code/empresa',
+  'codex-sol-high@codex/conta-1',
+  'codex-luna-low@codex/conta-1',
+  'minimax-m2-medium@opencode/minimax-api',
+  'gemma4-low@opencode/local',
+];
 /** A box of the "Cota por assinatura" card of the Overview (P8): the mockup's four. */
 export interface SampleQuotaCard {
   /** The key of its texts in `sample.overview.quotas`. */
