@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { FilesEditMode } from '@otheater/protocol';
 
 /*
  * The example data of the mockup (docs/framework-ideas/mockup/app.html), for the empty shell of
@@ -349,3 +350,195 @@ export const SAMPLE_PLUGINS: readonly SamplePlugin[] = [
 
 /** The profile directory the mockup shows on the Claude card of the settings. */
 export const SAMPLE_DIRECTORY = 'profiles/claude-code/empresa';
+
+/*
+ * The example data of the tabs Agenda, Ordens, Bundles and Sessão direta (P9 of docs/32), taken
+ * from `MOCK.agenda`, `MOCK.ordens`, `MOCK.bundles` and `MOCK.direta` of the mockup. What is text
+ * (names, dates, windows) is in the catalog under `agenda.sample.*`, `orders.sample.*`,
+ * `bundles.sample.*` and `direct.sample.*`; only the ids and the states are here.
+ */
+
+export interface SampleTask {
+  readonly id: 'a1' | 'a2' | 'a3' | 'a4';
+  readonly trigger: 'once' | 'cron' | 'interval' | 'after_reset';
+  readonly state: 'active' | 'paused' | 'completed';
+  readonly run: 'fired' | 'skipped' | 'deferred' | 'missed' | 'finished' | 'failed';
+}
+
+export const SAMPLE_TASKS: readonly SampleTask[] = [
+  { id: 'a1', trigger: 'cron', state: 'active', run: 'finished' },
+  { id: 'a2', trigger: 'after_reset', state: 'active', run: 'deferred' },
+  { id: 'a3', trigger: 'interval', state: 'paused', run: 'skipped' },
+  { id: 'a4', trigger: 'once', state: 'completed', run: 'failed' },
+];
+
+export interface SampleOrder {
+  readonly id: 'o1' | 'o2' | 'o3' | 'o4' | 'o5';
+  /** `global`, or the id of the scenario. */
+  readonly scope: string;
+  readonly kind: 'instruction' | 'rule' | 'suspension';
+  readonly state: 'inForce' | 'scheduled' | 'ended';
+}
+
+export const SAMPLE_ORDERS: readonly SampleOrder[] = [
+  { id: 'o1', scope: 'global', kind: 'rule', state: 'inForce' },
+  { id: 'o2', scope: 'global', kind: 'instruction', state: 'inForce' },
+  { id: 'o3', scope: 'loja-api', kind: 'instruction', state: 'inForce' },
+  { id: 'o4', scope: 'global', kind: 'suspension', state: 'scheduled' },
+  { id: 'o5', scope: 'loja-api', kind: 'rule', state: 'ended' },
+];
+
+export interface SampleBundle {
+  readonly id: 'financeiro' | 'ci-extra' | 'fixtures-pt';
+  readonly version: string;
+  readonly signature: 'valid' | 'absent' | 'invalid';
+  readonly on: boolean;
+}
+
+export const SAMPLE_BUNDLES: readonly SampleBundle[] = [
+  { id: 'financeiro', version: '1.1.0', signature: 'valid', on: true },
+  { id: 'ci-extra', version: '0.2.0', signature: 'absent', on: false },
+  { id: 'fixtures-pt', version: '1.0.0', signature: 'invalid', on: false },
+];
+
+export interface SampleDirectSession {
+  readonly id: 'd1' | 'd2';
+  readonly executor: string;
+  readonly workspace: 'readonly' | 'worktree';
+  readonly active: boolean;
+}
+
+export const SAMPLE_DIRECT_SESSIONS: readonly SampleDirectSession[] = [
+  {
+    id: 'd1',
+    executor: 'claude-sonnet-medium@claude-code/empresa',
+    workspace: 'readonly',
+    active: true,
+  },
+  { id: 'd2', executor: 'codex-luna-low@codex/conta-1', workspace: 'worktree', active: false },
+];
+
+/** The Executors the mockup offers to open a direct session with (`MOCK.executores`). */
+export const SAMPLE_DIRECT_EXECUTORS: readonly string[] = [
+  'claude-opus-high@claude-code/empresa',
+  'claude-sonnet-medium@claude-code/empresa',
+  'claude-haiku-low@claude-code/empresa',
+  'codex-sol-high@codex/conta-1',
+  'codex-luna-low@codex/conta-1',
+  'minimax-m2-medium@opencode/minimax-api',
+  'gemma4-low@opencode/local',
+];
+/** A box of the "Cota por assinatura" card of the Overview (P8): the mockup's four. */
+export interface SampleQuotaCard {
+  /** The key of its texts in `sample.overview.quotas`. */
+  readonly key: string;
+  readonly id: string;
+  /** The tone of its badge. */
+  readonly tone: 'ok' | 'warn' | 'info';
+  readonly windows: readonly SampleQuotaWindow[];
+}
+
+export interface SampleQuotaWindow {
+  /** The key of its label and value in `sample.overview.quotas.<card>`. */
+  readonly id: string;
+  /** The width of its bar; none when the line has no bar (the daily and monthly caps). */
+  readonly percent?: number;
+  /** The bar turns to the warning color. */
+  readonly warn?: boolean;
+  /** The bar is the accent color (an API account's spend). */
+  readonly api?: boolean;
+}
+
+export const SAMPLE_QUOTA_CARDS: readonly SampleQuotaCard[] = [
+  {
+    key: 'claudeWork',
+    id: 'claude-code/empresa',
+    tone: 'ok',
+    windows: [
+      { id: 'five', percent: 62 },
+      { id: 'week', percent: 31 },
+    ],
+  },
+  {
+    key: 'claudePersonal',
+    id: 'claude-code/pessoal',
+    tone: 'warn',
+    windows: [
+      { id: 'five', percent: 91, warn: true },
+      { id: 'week', percent: 58 },
+    ],
+  },
+  {
+    key: 'codex',
+    id: 'codex/conta-1',
+    tone: 'ok',
+    windows: [
+      { id: 'five', percent: 34 },
+      { id: 'week', percent: 22 },
+    ],
+  },
+  {
+    key: 'minimax',
+    id: 'opencode/minimax-api',
+    tone: 'info',
+    windows: [{ id: 'today', percent: 16, api: true }, { id: 'caps' }],
+  },
+];
+
+/*
+ * The Files tab (P12c of docs/32): the tree and the texts of the "4. Arquivos" screen of the mockup.
+ * The texts are the content of the example files (code and prose of a file, as `SAMPLE_EDIT_LINES`
+ * above), not words of the interface; the words around them are in the catalog (`sample.files.*`).
+ */
+
+export type SampleFileKind = 'dir' | 'img' | 'pdf' | 'txt';
+
+export interface SampleFileNode {
+  /** The path in the worktree. */
+  readonly p: string;
+  /** The depth of the row (the mockup's `--d`). */
+  readonly d: number;
+  readonly t: SampleFileKind;
+  /** `A` added, `M` modified, since the base of the demand. */
+  readonly mod?: 'A' | 'M';
+}
+
+export const SAMPLE_FILES_TREE: readonly SampleFileNode[] = [
+  { p: 'docs', d: 0, t: 'dir' },
+  { p: 'docs/fluxo-oauth.png', d: 1, t: 'img' },
+  { p: 'docs/relatorio-q3.pdf', d: 1, t: 'pdf' },
+  { p: 'src', d: 0, t: 'dir' },
+  { p: 'src/auth', d: 1, t: 'dir' },
+  { p: 'src/auth/oauth.ts', d: 2, t: 'txt', mod: 'A' },
+  { p: 'src/auth/session.ts', d: 2, t: 'txt', mod: 'M' },
+  { p: 'src/models', d: 1, t: 'dir' },
+  { p: 'src/models/user.ts', d: 2, t: 'txt' },
+  { p: 'tests', d: 0, t: 'dir' },
+  { p: 'tests/oauth.spec.ts', d: 1, t: 'txt', mod: 'A' },
+  { p: 'package.json', d: 0, t: 'txt' },
+  { p: 'README.md', d: 0, t: 'txt' },
+];
+
+/** The file the screen opens with. */
+export const SAMPLE_FILES_OPEN = 'src/auth/oauth.ts';
+
+/** The pages of the example PDF. */
+export const SAMPLE_FILES_PDF_PAGES = 3;
+
+/** `app.files.edit` of the example (the badge of the edit notice). */
+export const SAMPLE_FILES_EDIT_MODE: FilesEditMode = 'idle_only';
+
+export const SAMPLE_FILES_TEXTS: Readonly<Record<string, string>> = {
+  'src/auth/oauth.ts':
+    "// Fluxo OAuth da loja (D2)\nimport { ProviderRegistry } from './providers';\nimport { UserRepo } from '../models/user';\n\nexport class OAuthService {\n  constructor(private providers: ProviderRegistry, private users: UserRepo) {}\n\n  authorize(provider: 'google' | 'github', state: string): URL {\n    const p = this.providers.get(provider);\n    return p.authorizeUrl({ state, scope: p.defaultScope });\n  }\n\n  async callback(provider: string, code: string, state: string): Promise<Session> {\n    const token = await this.providers.get(provider).exchange(code);\n    const user = await this.users.findOrCreateByProvider(provider, token.profile);\n    return Session.create(user, state);\n  }\n}",
+  'src/auth/session.ts':
+    'export class Session {\n  static create(user: User, state: string): Session {\n    const ttl = config.sessionTtl ?? 3600;\n    const s = new Session(user.id, ttl);\n    s.state = state;\n    return s;\n  }\n  refresh(): Session { return this.expiresSoon() ? Session.renew(this) : this; }\n}',
+  'src/models/user.ts':
+    "export interface User {\n  id: string;\n  provider: 'google' | 'github';\n  nome: string;\n}\n\nexport class UserRepo {\n  findOrCreateByProvider(provider: string, perfil: unknown): Promise<User> { /* … */ }\n}",
+  'tests/oauth.spec.ts':
+    "import { describe, it, expect } from 'vitest';\nimport { OAuthService } from '../src/auth/oauth';\n\ndescribe('oauth.callback', () => {\n  it('troca o código por token (google)', async () => {\n    const svc = new OAuthService(fakeProviders(), fakeUsers());\n    const s = await svc.callback('google', 'abc', 'st1');\n    expect(s.user.id).toBeDefined();\n  });\n});",
+  'package.json':
+    '{\n  "name": "loja-api",\n  "version": "1.4.0",\n  "scripts": {\n    "dev": "tsx watch src/server.ts",\n    "test": "vitest run"\n  }\n}',
+  'README.md':
+    '# loja-api\n\nAPI da loja de exemplo.\n\n## Login\nGoogle e GitHub via OAuth (peça #14).',
+};

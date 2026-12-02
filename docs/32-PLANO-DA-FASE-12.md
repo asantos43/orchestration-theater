@@ -439,12 +439,60 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - a Visão geral: Pipeline, Demandas (o DAG com @xyflow/react, no estilo do mockup), Eventos, Atores ativos e Cota por assinatura;
   - Trajetórias, com viewer próprio no estilo do mockup;
   - Consumo.
+
+**Feito no P8** (2026-12-02, branch `fase12/p8-visao-trajetorias-consumo`; os testes só rodam na CI leve, não foram rodados na máquina):
+- **O que entrou** [V: `tsc -b`, eslint e prettier limpos nos arquivos tocados]. No modo `api` os três painéis leem os stores do cliente (como a TUI); no modo `sample` o DOM e o visual continuam os do mockup.
+  - **Visão geral** (`panes/overview/`): Pipeline, Demandas (o DAG com `@xyflow/react`), Eventos ao vivo, Atores ativos e Cota por assinatura. `WEB_STORES_OPTIONS` liga `demands` e `activity` (modo `open`). O DAG é calculado em `graph.ts` (colunas pela dependência mais tardia, sem biblioteca de layout) e desenhado em `DemandGraph.tsx` com nós de largura e altura fixas.
+  - **Trajetórias** (`panes/trajectories/`): viewer próprio sobre `/v1/plays/:id/trajectory` (pelo store) e `/v1/plays/:id/demands/:demandId/diff`; a tentativa escolhida mostra os passos (`steps.ts`) e o diff; a exportação ATIF vem de `/v1/plays/:id/atif` e baixa como JSON (`export.ts`).
+  - **Consumo** (`panes/usage/`): `/v1/usage` (agrupado por `by`) e `/v1/budget`, atualizados por um contador de pedidos e um temporizador.
+  - **Cenário selecionado** (`selected-scenario.tsx`): a lateral e os três painéis compartilham a seleção; no modo `api` ela começa vazia.
+  - **`@xyflow/react` 12.12.1** (MIT; a nota está no `THIRD_PARTY_NOTICES.md`). Versão fixada, sem `^`; o P15b usa a mesma. Sob o happy-dom precisa de stubs de `ResizeObserver` e `DOMMatrixReadOnly` (nos testes).
+  - **Cliente e TUI:** `currentPlay` passou de `packages/tui` para `packages/client/src/views/overview.ts` (a TUI reexporta), com testes.
+- **Chaves de configuração:** nenhuma nova no daemon. A web não tem fonte de configuração `ui`, então usa os padrões do cliente: `DEFAULT_QUOTA` (mostra o que resta), `DEFAULT_TRAJECTORIES` e `DEFAULT_USAGE_SETTINGS` (agrupar por perfil, atualizar a cada 30 s). **[proposta]** que a web passe a ler esses valores da configuração do daemon quando ela chegar a `/v1/config`.
+- **Eventos de protocolo:** nenhum novo; nada passou a ir só ao log (a falha de uma leitura aparece no painel como estado "falhou").
+- **[proposta] (perguntas ao dono):**
+  - `currentPlay` no cliente e a seleção de cenário compartilhada, vazia no início do modo `api`;
+  - `loadFinishedPlays(1)` na Visão geral, para mostrar a última peça concluída;
+  - tabela de Atores sem barra de progresso e com a pasta de trabalho "—" (o store não a traz);
+  - legenda extra "falhou" no DAG e o tom `n-fail`;
+  - cartão de cotas também no `sample` da Visão geral (a Visão geral não entra no `web-fidelity`);
+  - mapa dos estados de cota para as marcas (`ok`, `warn`, `err`, `info`) e a regra do `formatReset` (mesmo dia só mostra a hora; senão, o dia da semana);
+  - Trajetórias sem `listPlayAttempts`: o subtítulo da tentativa é o estado e o número de turnos, e as transições vão num último passo;
+  - Consumo no `api`: os cartões mantêm os ids do mockup (`usage.by-role` etc.), mas mostram totais, grupos, orçamento e sinais de cota; a marca dos sinais é "alta" (frescos) ou "desatualizada".
+- **Testado:** [V] só tipos e estilo. [N] todos os testes vitest (`graph`, `steps`, `export`, `format`, `overview` do cliente e `panes-api` com o `FakeDaemon` e o `mountApp()`), que rodam só na CI; [N] o desenho do DAG num navegador real e a exportação ATIF de verdade (só o `downloadJson` tem teste); [N] o job `web-fidelity` na CI com o `sample` novo.
 - **P9:**
   - a lateral, com os cenários e os filtros, as assinaturas, Daemon e Tema;
   - Configurações;
   - Plugins, com o desenho gráfico dos painéis declarativos;
   - Agenda, Ordens, Bundles e Sessão direta (N394);
   - arrastar para reordenar os papéis.
+
+**Feito no P9** (branch `fase12/p9-lateral-config-plugins`; [V] verificado localmente, [N] não confirmado):
+- [V] `tsc -b`, eslint e prettier passam nos arquivos tocados. Nada rodou num navegador.
+- Lateral (`Sidebar.tsx`, `sidebar-subs.ts`): em modo `api`, as assinaturas vêm de `GET /v1/profiles` e da cota real do store `quotas` (barra de 5 h, barra fina de 7 d, o texto "% do teto" nas contas de API e locais), e mexem com o evento de cota. Daemon e Tema seguem a conexão e o `ThemeMode`. O contador de Plugins vem de `GET /v1/plugins`. Em modo `sample` o DOM é o do mockup.
+- Configurações (`panes/settings/*`, `SettingsPane.tsx`): as páginas Assinaturas, Executores, Papéis e Limites sobre as rotas de configuração que já existem. O rascunho e a validação ficam em `packages/client/src/models/tabs/settings/draft.ts` (com `draft.test.ts`), o mesmo modelo da TUI. Salvar é tudo ou nada: se um campo não passa, nada é enviado. Papéis: arrastar para reordenar (HTML5 drag and drop) e a cota que o papel usaria agora.
+- Plugins (`panes/plugins/*`, `PluginsPane.tsx`): lista dos plugins, detalhe lido por cartão e o desenho gráfico dos painéis declarativos, sobre `pluginsApiOf`.
+- Agenda, Ordens, Bundles e Sessão direta (N394), com `AgendaPane.tsx`, `OrdersPane.tsx`, `BundlesPane.tsx` e `DirectPane.tsx` (e as pastas `panes/agenda`, `orders`, `bundles` e `direct`): cada uma tem a tabela do mockup compartilhada pelos dois modos e um `live.tsx` que usa os modelos do cliente (`agendaApiOf`, as ordens do store `orders`, `bundlesApiOf`, `directApiOf`). Recarregam nos eventos `schedule.`, `directive.`, `bundle.` e `direct.`. Pausar, rodar agora, remover, desligar e fechar a sessão pedem confirmação, como na TUI.
+- Abas novas: `agenda`, `orders`, `bundles` e `direct` em `defaults.ts` (`TAB_IDS`) e `tabs.tsx`, antes de `settings`. As quatro telas saíram de `PENDING_SCREENS` e entraram em `SCREENS` na comparação de fidelidade.
+- Comum: `panes/shared` (`use-load.ts`, `use-events.ts`, `pane-state.tsx`), `tui-translate.ts` (o namespace `tui` carregado na web, para reaproveitar os textos dos modelos) e `styles/work.css`.
+- Chaves de configuração novas: nenhuma. Eventos de protocolo novos: nenhum, porque nada passou a ir só ao log (os erros de comando aparecem na tela e no `CommandError`).
+- Catálogo: blocos de primeiro nível `agenda`, `orders`, `bundles`, `direct`, `work`, `settings`, `plugins` e `sidebar` em `locales/en/web.json` e `locales/pt-BR/web.json`.
+- [N] Os testes (`work-panes.test.tsx`, `draft.test.ts`, e os de `api-mode`/`App`) não rodaram na máquina (ordem do dono); o resultado vale o da Agent CI (ver o relatório do passo). Não testado: o desenho dos painéis de plugin com um daemon de verdade, o arrastar dos papéis com o mouse, o login e o saldo reais, e a comparação de fidelidade das quatro telas novas (roda no `web-fidelity`).
+- [proposta] O que o P9 escolheu e o dono pode mudar:
+  - o namespace `tui` na web e o bloco `work`;
+  - Drenar, Remover e Reentrar pedem confirmação;
+  - a web não tem cenário selecionado, então Sessão direta, Ordens e Bundles têm seletor próprio de cenário ou projeto;
+  - novas abas e a ordem no menu (Agenda, Ordens, Bundles e Sessão direta antes de Configurações);
+  - Agenda sem a coluna "Janela" e sem "+ Nova tarefa" em modo `api` (a rota só pausa, retoma e roda; criar e apagar ficam no terminal, e a tela diz isso);
+  - Ordens só cria instrução e regra, e a suspensão sai do botão de uma ordem global;
+  - Bundles: a coluna Escopo diz `global` (não há liga por projeto), com um botão Detalhes e uma caixa de confirmação ao instalar;
+  - Sessão direta: seletor de cenário, uma quarta opção de espaço ("o configurado", `direct_session.workspace`), um cartão de conversa e a confirmação ao fechar;
+  - as regras de validação dos limites e o Salvar tudo ou nada;
+  - executores só de leitura em modo `api`, com os nomes brutos das chaves de limite como rótulo;
+  - sem botão de instalar plugin em modo `api` (a instalação é por Bundles);
+  - os controles de teto, "ao exceder" e troca de chave não aparecem em modo `api` (sem rota), e a lista de modelos depois do login (N324 B2) não foi portada;
+  - o `web.fidelity.mode` continua `report` (a pergunta ao dono: voltar para `fail` agora que a lateral e as quatro telas existem?), e o `+` de cenário da lateral continua inerte (é do P7).
+
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
 - **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
 
@@ -504,6 +552,21 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **Fora do escopo:** não há chave `ui` para ligar ou desligar a abertura da cópia no terminal (hoje ela acontece sempre que não há SSH); [proposta] uma chave `ui.showFile.open` com `open` e `notice` fica para o dono decidir, pois mexe no bloco `ui` do daemon e do client.
 - **Arquivos compartilhados com o P4, só no mínimo:** `packages/daemon/src/config.ts` (blocos `app.files` e `actors`, longe do bloco `web`), `packages/protocol/src/index.ts`, `api/index.ts`, `api/registry.ts` (uma linha cada) e `packages/daemon/src/api/routes/{deps,index}.ts`. O `server.ts`, `api/web/` e os arquivos `web*` do protocolo não foram tocados.
 - **P12c:** o painel Arquivos, com a árvore, os visualizadores e o editor.
+
+**Feito no P12c** (2026-12-02, branch `fase12/p12c-painel-arquivos`):
+- **Client.** `ApiClient.listFiles`, `getFileContent` e `putFileContent` sobre as três rotas do P12b, com teste (`client.test.ts`).
+- **Painel Arquivos (`packages/web/src/panes/FilesPane.tsx`, `packages/web/src/files/`).** Aba nova `files` (fechada ao abrir; entra pelo "+"). Dois modos de dados:
+  - `sample` (`?data=sample`): a tela de Arquivos do mockup, com árvore, código, imagem, PDF e editor de exemplo; os textos de exemplo ficam como dado em `sample.ts`, e a comparação do `web-fidelity` passa a incluir `files` (saiu de `PENDING_SCREENS` para `SCREENS`);
+  - `api`: árvore paginada (cursor `nextCursor`, "Mostrar mais"), pastas que abrem e fecham sem nova leitura, `FileViewer` do `@otheater/file-viewers` sobre uma `FileSource` da web (`WorktreeFileSource`, sobre o `ApiClient`), e o cenário vem da barra lateral (`active-scenario.ts`).
+- **Editor.** Grava com `expectedVersion`. `actor_active` trava a área e mostra o aviso no estilo do mockup (`.note.warn` com o selo `app.files.edit: idle_only`); `changed_on_disk` oferece Recarregar e Sobrescrever (`overwrite: true`); `app.files.edit: off` desliga a área. A decisão de editar vem da rota (`editable`, `readOnlyReason`), não de uma cópia do estado no cliente.
+- **`show_file`.** Um `files.shown` com `outcome: shown` abre a aba Arquivos e o arquivo, mesmo com a aba fechada (`files/shown-watcher.tsx` e `files/open-request.ts`); `denied` e `disabled` são ignorados.
+- **Ctrl+Shift+L.** A seleção do editor vira uma indicação por um ponto de ligação simples (`files/indications.ts`: `registerIndicationSink`). **[proposta]** O registro de indicações é do P7; sem ele, o painel avisa "O chat ainda não recebe trechos de arquivos".
+- **Chaves `app.files.*` do P12a no daemon.** `external`, `limits`, `pdf_passwords`, `markdown`, `wrap` e `zoom`, com os modos de `FILE_VIEWER_KEYS` (constantes `FILES_*_MODES` em `protocol/src/files-events.ts`, validação e teste em `config.ts` e `config.test.ts`). O painel lê `GET /v1/config` e converte com `settingsFromConfig()`.
+- **CSP (`daemon/src/api/web/headers.ts`, com teste).** **[proposta]** `img-src 'self' data: blob:` (o quadro isolado e as imagens do visualizador usam URL de objeto) e `worker-src 'self'` (o worker do pdf.js sai do mesmo domínio, pelo empacotamento do Vite).
+- **Limites conhecidos [N].** (1) `'wasm-unsafe-eval'` **não** foi acrescentado: o decodificador JPEG 2000 e outros WASM do pdf.js ficam desligados. (2) `assetsBase` do pdf.js (CMaps e fontes padrão) não é servido: PDF com fonte fora do arquivo ou CMap externo pode sair com fonte trocada. (3) O `line` do `files.shown` não é aplicado, porque o `FileViewer` não tem propriedade de linha. (4) Recarregar a árvore fecha todas as pastas. (5) A Ctrl+Shift+L leva só o texto selecionado, sem as linhas.
+- **Eventos do P12a que ficam de fora.** Os avisos do visualizador (`external-framed`, `external-blocked`, `external-pdf-blocked`, `too-large`, `unsupported`, `read-failed` e os de valor inválido) **não entraram no protocolo**: não há rota do cliente para o daemon emitir evento. O painel mostra o aviso na tela, e o `onNotice` fica como o ponto de ligação quando houver essa rota.
+- **Arquivos compartilhados.** `.dependency-cruiser.js` (a regra do web aceita `@otheater/file-viewers` e `pdfjs-dist`), `packages/web/package.json` e `pnpm-lock.yaml` (`@otheater/file-viewers` e `pdfjs-dist` 6.4.299), `vite.config.ts`, `tsconfig.json`, `locales/{en,pt-BR}/web.json` (blocos `tabs.files`, `files` e `sample.files`) e o `test-support.tsx` (rotas de arquivos e de configuração no `FakeDaemon`).
+- **Verificado [V]:** `tsc -b` limpo, eslint e prettier nos arquivos tocados, `pnpm deps` sem violação. **Escrito, só a CI roda [N]:** `files/units.test.tsx`, `files/pane.test.tsx`, os testes do client, do daemon e da CSP, e o `web-fidelity` da tela `files`. **Não testado [N]:** o quadro isolado e o worker do pdf.js num navegador real; a CSP contra o PDF e a imagem reais.
 - **P13, Terminal:**
   - A porta `TerminalSession` no daemon: abrir, escrever, redimensionar e fechar, por WebSocket com ticket de uso único, como o `ChatSocket`.
   - Roda sob a sandbox (`app.terminal: sandbox`).

@@ -6,6 +6,9 @@
  * script from anywhere but the daemon (and no inline script), no framing, no plugin, no `<base>`, no
  * form to another origin.
  *
+ * [proposta] P12c: `img-src` takes `blob:` and `worker-src 'self'` is explicit, for the file viewers (the
+ * isolated frame is a `srcdoc` document: it inherits this policy and adds its own, which only narrows).
+ *
  * [proposta] `style-src` keeps `'unsafe-inline'` because a component library sets `style=` on
  * elements at run time; it is the only relaxation, and a style cannot run code.
  */
@@ -15,7 +18,10 @@ export function contentSecurityPolicy(port: number): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    // `blob:` for the pictures of the Files tab (P12c): the viewer hands the bytes to an `<img>`.
+    "img-src 'self' data: blob:",
+    // The worker of pdf.js is a file of the bundle, so `'self'`; no `blob:` worker (P12c) [proposta].
+    "worker-src 'self'",
     "font-src 'self'",
     // `'self'` covers the sockets of the same origin in current browsers; the explicit ones are for
     // the ones that still read it as HTTP only.

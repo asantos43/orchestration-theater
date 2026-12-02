@@ -1,56 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-import { useTranslation } from 'react-i18next';
-import { Card } from '../components/Card.js';
-import { Badge, Switch } from '../components/ui.js';
-import { SAMPLE_PLUGINS } from '../sample.js';
+import { useApiClient } from '../api-context.js';
+import { LivePlugins } from './plugins/live.js';
+import { SamplePlugins } from './plugins/sample-plugins.js';
 
-/** The "Plugins" tab: the installed plugins as example cards. P9 makes it real. */
+/**
+ * The "Plugins" tab. With the daemon (`api` mode) it lists the installed plugins, turns them on
+ * and off in a project and draws their declared panels (P9 of docs/32); with no daemon (`sample`
+ * mode) it keeps the mockup's example cards, unchanged.
+ */
 export function PluginsPane() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="cfg-head">
-        <b>{t('plugins.installed', { total: SAMPLE_PLUGINS.length })}</b>
-        <span className="sp"></span>
-        <button className="btn pri sm">{t('plugins.install')}</button>
-      </div>
-      <div className="plugins">
-        {SAMPLE_PLUGINS.map((plugin) => (
-          <Card
-            key={plugin.id}
-            id={`plugins.${plugin.id}`}
-            title={plugin.id}
-            aside={plugin.version}
-          >
-            <p>
-              {t(`sample.plugins.${plugin.id}.desc`)}{' '}
-              {plugin.secret === undefined ? null : (
-                <>
-                  <span className="mono">{plugin.secret}</span>{' '}
-                  {t(`sample.plugins.${plugin.id}.descAfter`)}{' '}
-                </>
-              )}
-              <Switch
-                initial={plugin.on}
-                label={plugin.on ? t('plugins.active') : t('plugins.inactive')}
-              />
-            </p>
-            <div className="tools-l">
-              {plugin.tools.map((tool) => (
-                <div key={tool.name}>
-                  <code>{tool.name}</code>
-                  <span className="faint">
-                    {t(`sample.plugins.${plugin.id}.tools.${tool.name}.who`)}
-                  </span>
-                  <Badge tone={tool.kind}>
-                    {t(`sample.plugins.${plugin.id}.tools.${tool.name}.badge`)}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ))}
-      </div>
-    </>
-  );
+  const client = useApiClient();
+  return client === undefined ? <SamplePlugins /> : <LivePlugins client={client} />;
 }

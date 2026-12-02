@@ -17,6 +17,7 @@ import {
   type RouteParams,
   type RouteQuery,
   type RouteResponse,
+  type SaveFileBody,
   type ScenarioRef,
 } from '@otheater/protocol';
 import type { z } from 'zod';
@@ -847,6 +848,44 @@ export class ApiClient {
       throw new TypeError('This client does not know the id of its daemon: connect first');
     }
     return { daemonId: this.daemonId, scenarioId };
+  }
+
+  /**
+   * `GET /v1/scenarios/:scenarioId/files` (Phase 12, P12c): one folder of the worktree of a
+   * demand, folders first, by cursor.
+   */
+  listFiles(
+    scenarioId: string,
+    query: RouteQuery<typeof API_ROUTES.listFiles> = {},
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listFiles>> {
+    return this.call(API_ROUTES.listFiles, { params: { scenarioId }, query, ...options });
+  }
+
+  /** `GET /v1/scenarios/:scenarioId/files/content`: one file of the worktree (text or base64). */
+  getFileContent(
+    scenarioId: string,
+    query: RouteQuery<typeof API_ROUTES.getFileContent>,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.getFileContent>> {
+    return this.call(API_ROUTES.getFileContent, { params: { scenarioId }, query, ...options });
+  }
+
+  /**
+   * `PUT /v1/scenarios/:scenarioId/files/content`: saves one text file. With `expectedVersion` a
+   * file that changed on disk is refused (409 `changed_on_disk`); `overwrite` saves anyway.
+   */
+  putFileContent(
+    scenarioId: string,
+    body: SaveFileBody,
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.putFileContent>> {
+    return this.call(API_ROUTES.putFileContent, {
+      params: { scenarioId },
+      body,
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
   }
 
   #prepare(

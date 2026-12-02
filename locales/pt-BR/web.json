@@ -9,6 +9,7 @@
     "usage": "Consumo",
     "settings": "Configurações",
     "plugins": "Plugins",
+    "files": "Arquivos",
     "close": "Fechar aba",
     "open": "Abrir aba",
     "isOpen": "aberta",
@@ -16,7 +17,11 @@
     "restoreDefaults": "Restaurar abas padrão",
     "hidePanel": "Fechar painel (Ctrl+\\)",
     "emptyTitle": "Nenhuma aba aberta",
-    "emptyHint": "O chat continua ativo. Abra o que precisar:"
+    "emptyHint": "O chat continua ativo. Abra o que precisar:",
+    "agenda": "Agenda",
+    "orders": "Ordens",
+    "bundles": "Bundles",
+    "direct": "Sessão direta"
   },
   "cards": {
     "expandAll": "Expandir tudo",
@@ -84,6 +89,8 @@
     "themeTitle": "Alternar tema (agora: {{mode}})",
     "theme": "Tema",
     "noScenarios": "Nenhum cenário ainda",
+    "noSubscriptions": "Nenhuma assinatura ainda",
+    "noReading": "sem leitura",
     "status": {
       "running": "em execução",
       "decision": "aguardando você",
@@ -401,18 +408,27 @@
   },
   "overview": {
     "pipeline": {
-      "title": "Pipeline"
+      "title": "Pipeline",
+      "need": "Necessidade: {{need}}",
+      "paused": "pausada"
     },
     "dag": {
       "title": "Demandas (DAG)",
       "label": "Grafo de demandas",
       "done": "concluída",
       "running": "executando",
-      "waiting": "aguardando / fila"
+      "waiting": "aguardando / fila",
+      "waitsFor": "espera {{deps}}",
+      "waitingExecutor": "aguardando executor",
+      "queued": "na fila",
+      "failed": "falhou",
+      "empty": "A peça ainda não tem demandas.",
+      "loading": "Carregando as demandas…"
     },
     "events": {
       "title": "Eventos",
-      "live": "ao vivo"
+      "live": "ao vivo",
+      "empty": "Nenhum evento ainda."
     },
     "actors": {
       "title": "Atores ativos",
@@ -421,7 +437,66 @@
       "profile": "Perfil",
       "time": "Tempo",
       "worktree": "Worktree",
-      "state": "Estado"
+      "state": "Estado",
+      "empty": "Nenhum ator ativo.",
+      "paused": "pausado",
+      "left": "resta {{time}}",
+      "over": "passou {{time}}",
+      "working": "trabalhando",
+      "pausedState": "pausado"
+    },
+    "state": {
+      "NEED": "Necessidade",
+      "PLANNING": "Planejamento",
+      "CLARIFYING": "Esclarecimento",
+      "REVIEWING_PLAN": "Revisão do plano",
+      "SCRIPTING": "Roteiro",
+      "REVIEWING_SCRIPT": "Revisão do roteiro",
+      "EXECUTING": "Execução",
+      "INTEGRATING": "Integração",
+      "CRITIQUING": "Crítica",
+      "DECIDING": "Decisão",
+      "DELIVERING": "Entrega",
+      "AWAITING_PRODUCER": "Aguardando você",
+      "DONE": "Concluída",
+      "CANCELLED": "Cancelada"
+    },
+    "none": {
+      "scenario": "Escolha um cenário na barra lateral para ver a visão geral.",
+      "play": "Este cenário ainda não tem peça."
+    },
+    "demands": {
+      "state": {
+        "pending": "pendente",
+        "ready": "pronta",
+        "running": "executando",
+        "in_review": "em revisão",
+        "approved": "aprovada",
+        "failed": "falhou",
+        "blocked": "bloqueada",
+        "cancelled": "cancelada"
+      }
+    },
+    "quotas": {
+      "title": "Cota por assinatura",
+      "empty": "Nenhuma conta com leitura de cota.",
+      "noReading": "sem leitura de cota",
+      "firstSession": "lida na primeira sessão",
+      "reset": "reset {{time}}",
+      "window": {
+        "fiveHour": "5 h",
+        "week": "7 dias"
+      },
+      "show": {
+        "remaining": "{{percent}}% restante",
+        "used": "{{percent}}% usado"
+      },
+      "state": {
+        "ok": "ok",
+        "near_limit": "perto",
+        "exhausted": "esgotada",
+        "unknown": "sem leitura"
+      }
     }
   },
   "trajectories": {
@@ -429,8 +504,62 @@
     "kinds": {
       "context": "contexto",
       "read": "read",
-      "edit": "edit"
-    }
+      "edit": "edit",
+      "message": "mensagem",
+      "prompt": "pedido",
+      "command": "comando",
+      "thought": "raciocínio",
+      "toolCall": "ferramenta",
+      "tool": "casca",
+      "terminal": "terminal",
+      "permission": "permissão",
+      "plan": "plano",
+      "diff": "diff",
+      "transitions": "estados"
+    },
+    "play": "Peça {{id}}",
+    "direct": "Sessão direta {{id}}",
+    "noScenario": "Escolha um cenário na barra lateral para ver as trajetórias.",
+    "noPlay": "Este cenário ainda não tem peça.",
+    "loading": "Carregando a trajetória…",
+    "failed": "Não foi possível ler a trajetória: {{error}}",
+    "stale": "A leitura mais recente falhou ({{error}}); a tela mostra o que já havia.",
+    "empty": "Sem tentativas ainda.",
+    "dropped": "{{count}} eventos antigos foram descartados para caber no limite.",
+    "exportFailed": "Não foi possível exportar o ATIF: {{error}}",
+    "attempt": "{{demand}} · tentativa {{n}}",
+    "session": "Sessão {{n}}",
+    "turn": "turno {{n}}",
+    "turns_one": "{{count}} turno",
+    "turns_other": "{{count}} turnos",
+    "entries_one": "{{count}} passo",
+    "entries_other": "{{count}} passos",
+    "running": "em curso",
+    "emptyTurn": "Turno sem passos.",
+    "state": {
+      "running": "em curso",
+      "closed": "concluída",
+      "interrupted": "interrompida",
+      "ended": "encerrada"
+    },
+    "entry": {
+      "running": "em curso",
+      "waiting": "aguardando",
+      "cut": "saída cortada",
+      "cutKnown": "saída cortada ({{bytes}} bytes omitidos)"
+    },
+    "diff": "Alterações de {{demand}}",
+    "diffLoading": "Carregando as alterações…",
+    "diffFailed": "Não foi possível ler as alterações: {{error}}",
+    "diffEmpty": "Sem alterações.",
+    "diffMore": "… mais {{count}} linhas",
+    "diffCut": "… alteração cortada pelo daemon",
+    "diffUnavailable": {
+      "no_vcs": "O projeto não usa git: sem alterações para mostrar.",
+      "no_attempt": "Esta demanda ainda não tem tentativa.",
+      "no_branch": "A branch da demanda não existe mais."
+    },
+    "transitions": "Transições das demandas"
   },
   "usage": {
     "byRole": {
@@ -462,7 +591,65 @@
       "lastRead": "Última leitura",
       "confidence": "Confiança",
       "ok": "alta",
-      "warn": "schema não documentado"
+      "warn": "schema não documentado",
+      "stale": "desatualizada",
+      "empty": "Nenhuma fonte de cota lida ainda."
+    },
+    "loading": "Carregando o consumo…",
+    "empty": "Sem dados de consumo.",
+    "refresh": "Atualizar",
+    "updated": "atualizado {{time}}",
+    "totals": {
+      "title": "Consumo",
+      "tokens": "{{turns}} turnos · {{input}} entrada · {{output}} saída · {{cached}} em cache",
+      "money": "Custo real {{real}} · equivalente em API {{api}}",
+      "incomplete_one": "{{count}} turno sem custo conhecido: o total pode estar baixo.",
+      "incomplete_other": "{{count}} turnos sem custo conhecido: o total pode estar baixo."
+    },
+    "groups": {
+      "off": "Agrupamento desligado: só o total.",
+      "empty": "Sem consumo no período.",
+      "noKey": "(sem chave)",
+      "turns": "Turnos",
+      "tokens": "Entrada / saída",
+      "cache": "Cache",
+      "real": "Custo real",
+      "api": "Equiv. API",
+      "titleNone": "sem grupo",
+      "by": {
+        "profile": "Perfil",
+        "executor": "Executor",
+        "play": "Peça",
+        "session": "Sessão"
+      }
+    },
+    "budget": {
+      "title": "Tetos de gasto",
+      "empty": "Nenhum teto configurado.",
+      "scopeTitle": "Escopo",
+      "spent": "Gasto / teto",
+      "remaining": "Restante",
+      "state": "Estado",
+      "scope": {
+        "profile": "perfil",
+        "executor": "executor",
+        "run": "peça"
+      },
+      "period": {
+        "title": "Período",
+        "day": "dia",
+        "month": "mês",
+        "run": "peça"
+      },
+      "exceeded": "estourado",
+      "blocked": "custo desconhecido",
+      "resets": "reset {{time}}",
+      "profileExceeded": "Teto de {{profile}} estourado; volta {{time}}."
+    },
+    "failed": {
+      "network": "Sem conexão com o daemon.",
+      "unavailable": "O daemon ainda não respondeu à leitura de consumo.",
+      "other": "A leitura de consumo falhou ({{code}})."
     }
   },
   "settings": {
@@ -499,7 +686,14 @@
       },
       "swapKey": "Trocar chave",
       "add": "+ Adicionar assinatura",
-      "addHint": "Token plan (login oficial) ou chave de API"
+      "addHint": "Token plan (login oficial) ou chave de API",
+      "addAnyway": "Adicionar mesmo assim",
+      "addSubmit": "Adicionar conta",
+      "drained": "{{profile}} não recebe mais sessões novas ({{sessions}} em andamento).",
+      "empty": "Nenhuma conta ainda. Adicione a primeira abaixo.",
+      "keyStored": "guardada no chaveiro",
+      "loginCode": "Código do navegador",
+      "noClient": "Nenhum cliente instalado nesta máquina."
     },
     "executors": {
       "title": "Executores",
@@ -523,7 +717,8 @@
       "ok": "ok",
       "next": "Próximo",
       "wait": "Esperar",
-      "waitHint": "Esperar: aguarda o reset da cota sem rebaixar o modelo."
+      "waitHint": "Esperar: aguarda o reset da cota sem rebaixar o modelo.",
+      "dragHint": "Arraste para reordenar (ou Alt+Cima e Alt+Baixo)"
     },
     "limits": {
       "title": "Limites do pipeline e de recursos",
@@ -543,13 +738,88 @@
         "label": "Timeout padrão do Ator (min)",
         "hint": "No estouro: commit WIP e avaliação do Diretor."
       }
-    }
+    },
+    "override": {
+      "title": "Sobreposições deste projeto"
+    },
+    "saveInvalid": "Nada foi salvo: corrija {{keys}}.",
+    "saveNothing": "Não há nada para salvar."
   },
   "plugins": {
     "installed": "{{total}} plugins instalados",
     "install": "+ Instalar plugin",
     "active": "ativo",
-    "inactive": "inativo"
+    "inactive": "inativo",
+    "approve": "Aprovar e ligar",
+    "disableQuestion": "Desligar {{plugin}} em {{project}}?",
+    "asksProducer": "pede o ok do Produtor",
+    "project": "Projeto",
+    "noProject": "Nenhum cenário",
+    "effect": {
+      "read": "leitura",
+      "local_write": "escreve local",
+      "network": "rede",
+      "external_write": "escreve fora"
+    }
+  },
+  "files": {
+    "mode": {
+      "label": "Modo",
+      "view": "Ver",
+      "edit": "Editar"
+    },
+    "actor": {
+      "label": "Ator:",
+      "active": "ativo",
+      "idle": "ocioso",
+      "simulate": "Simula o estado do Ator no mockup"
+    },
+    "edit": {
+      "locked": "Ator ativo — edição bloqueada",
+      "free": "Ator ocioso — edição liberada",
+      "freeActive": "Ator ativo — edição liberada",
+      "discard": "Descartar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "label": "Texto de {{path}}"
+    },
+    "pdf": {
+      "page": "Página {{page}} de {{total}}"
+    },
+    "meta": {
+      "file": "{{type}} · {{size}}"
+    },
+    "tree": {
+      "label": "Arquivos da worktree",
+      "loading": "Lendo a pasta…",
+      "empty": "Pasta vazia",
+      "failed": "Não foi possível ler a pasta: {{message}}",
+      "retry": "Tentar de novo",
+      "more": "Mostrar mais",
+      "moreLoading": "Lendo…",
+      "reload": "Recarregar"
+    },
+    "empty": {
+      "noScenario": "Escolha um cenário na barra lateral para ver os arquivos dele.",
+      "noFile": "Escolha um arquivo na árvore.",
+      "loading": "Abrindo o arquivo…"
+    },
+    "notice": {
+      "changedOnDisk": "O arquivo mudou no disco depois que você o abriu. Recarregue para ver o texto novo, ou sobrescreva com o seu.",
+      "reload": "Recarregar",
+      "overwrite": "Sobrescrever",
+      "actorActive": "Um Ator está trabalhando nesta demanda: o arquivo não foi salvo.",
+      "off": "A edição está desligada: o arquivo só pode ser visto.",
+      "notText": "Este arquivo não é texto: só pode ser visto.",
+      "tooLarge": "Este arquivo passa do limite de tamanho: só pode ser visto.",
+      "readOnly": "Este arquivo só pode ser visto.",
+      "saved": "Salvo.",
+      "saveFailed": "Não foi possível salvar: {{message}}",
+      "loadFailed": "Não foi possível abrir o arquivo: {{message}}",
+      "indicated": "Trecho enviado ao chat.",
+      "noSink": "O chat ainda não recebe trechos de arquivos.",
+      "noSelection": "Selecione um trecho primeiro e aperte Ctrl+Shift+L."
+    }
   },
   "sample": {
     "scenarios": {
@@ -734,6 +1004,53 @@
           "time": "7/20 min",
           "state": "editando"
         }
+      },
+      "quotas": {
+        "aside": "atualizado há 40 s",
+        "claudeWork": {
+          "badge": "ok",
+          "five": {
+            "label": "5 h",
+            "value": "62% · reset 11:30"
+          },
+          "week": {
+            "label": "7 dias",
+            "value": "31% · reset ter 09:00"
+          }
+        },
+        "claudePersonal": {
+          "badge": "perto",
+          "five": {
+            "label": "5 h",
+            "value": "91% · reset 10:05"
+          },
+          "week": {
+            "label": "7 dias",
+            "value": "58% · reset seg 14:20"
+          }
+        },
+        "codex": {
+          "badge": "ok",
+          "five": {
+            "label": "Primária",
+            "value": "34% · reset 12:10"
+          },
+          "week": {
+            "label": "Semanal",
+            "value": "22% · reset qui 21:00"
+          }
+        },
+        "minimax": {
+          "badge": "API",
+          "today": {
+            "label": "Hoje",
+            "value": "US$ 3,20"
+          },
+          "caps": {
+            "label": "Teto diário · mensal",
+            "value": "US$ 20 · US$ 200"
+          }
+        }
       }
     },
     "trajectories": {
@@ -826,6 +1143,276 @@
           }
         }
       }
+    },
+    "files": {
+      "meta": {
+        "lines": "{{n}} linhas · UTF-8",
+        "image": "imagem · 1040×380 (desenhada em SVG neste mockup)",
+        "pdf": "PDF · {{n}} páginas (página de exemplo)"
+      },
+      "image": {
+        "label": "Fluxo OAuth: navegador, API da loja e provedor",
+        "browser": "Navegador",
+        "login": "/login",
+        "api": "API da loja",
+        "service": "OAuthService",
+        "provider": "Provedor",
+        "providers": "Google · GitHub",
+        "redirect": "2. redireciona com state",
+        "steps": "1. authorize()  3. callback(code)"
+      }
+    }
+  },
+  "work": {
+    "loading": "Carregando…",
+    "failed": "Não deu para ler o daemon: {{message}}",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "send": "Enviar",
+    "cancel": "Cancelar",
+    "yes": "Sim"
+  },
+  "agenda": {
+    "count": "{{total}} tarefas agendadas",
+    "newTask": "+ Nova tarefa",
+    "terminalHint": "Criar e apagar tarefas fica no terminal (ot schedule add, ot schedule rm).",
+    "cardTitle": "Tarefas agendadas",
+    "cardAside": "horário de São Paulo (UTC-3)",
+    "zoneAside": "fuso {{zone}}",
+    "col": {
+      "active": "Ativa",
+      "task": "Tarefa",
+      "trigger": "Gatilho",
+      "next": "Próxima execução",
+      "window": "Janela",
+      "state": "Estado",
+      "last": "Última execução"
+    },
+    "runNow": "Rodar agora",
+    "never": "nunca rodou",
+    "triggerKind": {
+      "once": "uma vez",
+      "cron": "cron",
+      "interval": "intervalo",
+      "after_reset": "após o reset"
+    },
+    "state": {
+      "active": "ativa",
+      "paused": "pausada",
+      "completed": "concluída"
+    },
+    "runState": {
+      "fired": "disparada",
+      "skipped": "pulada",
+      "deferred": "adiada",
+      "missed": "perdida",
+      "finished": "terminou",
+      "failed": "falhou"
+    },
+    "askPause": "Pausar {{target}}? Ela para de disparar até você retomar.",
+    "askRun": "Rodar {{target}} agora? Começa uma execução fora da agenda.",
+    "sample": {
+      "a1": {
+        "name": "Relatório de consumo semanal",
+        "expr": "0 8 * * 1",
+        "next": "seg 07/12 08:00",
+        "window": "08:00–18:00",
+        "last": "seg 30/11 08:00"
+      },
+      "a2": {
+        "name": "Retomar D4 após o reset da cota",
+        "expr": "claude-code/pessoal",
+        "next": "hoje 10:05",
+        "window": "qualquer hora",
+        "last": "hoje 09:20"
+      },
+      "a3": {
+        "name": "Limpar worktrees antigas",
+        "expr": "a cada 6 h",
+        "next": "hoje 15:44",
+        "window": "22:00–06:00",
+        "last": "hoje 03:44"
+      },
+      "a4": {
+        "name": "Conferir a saúde dos daemons",
+        "expr": "01/12 08:00",
+        "next": "—",
+        "window": "qualquer hora",
+        "last": "hoje 08:00"
+      },
+      "now": "agora"
+    },
+    "toggle": "Ligar ou desligar a tarefa"
+  },
+  "orders": {
+    "filter": {
+      "inForce": "Vigentes",
+      "scheduled": "Agendadas",
+      "ended": "Encerradas"
+    },
+    "empty": "Nenhuma ordem nesta lista.",
+    "groupGlobal": "Globais",
+    "groupScenario": "Do cenário · {{name}}",
+    "countOne": "1 ordem",
+    "countMany": "{{n}} ordens",
+    "col": {
+      "kind": "Tipo",
+      "order": "Ordem",
+      "validity": "Vigência"
+    },
+    "kind": {
+      "instruction": "instrução",
+      "rule": "regra",
+      "suspension": "suspensão"
+    },
+    "suspendedIn": "suspensa em {{scenario}}",
+    "extend": "Prorrogar",
+    "revoke": "Revogar",
+    "giveTitle": "Dar uma ordem",
+    "giveAside": "do Produtor ao Diretor",
+    "scopeGlobal": "Global",
+    "scopeLocal": "Cenário {{name}}",
+    "placeholder": "O que o Diretor deve seguir…",
+    "emit": "Emitir ordem",
+    "noEnd": "sem prazo",
+    "suspendSample": "Suspender em loja-api",
+    "suspendIn": "Suspender em um cenário",
+    "sample": {
+      "now": "hoje 09:46",
+      "extended": "+7 dias (prorrogada)",
+      "o1": {
+        "text": "Nunca abrir PR em repositório fora da organização.",
+        "since": "30/11",
+        "until": "sem prazo"
+      },
+      "o2": {
+        "text": "Prefira o Sonnet para demandas de documentação.",
+        "since": "28/11",
+        "until": "15/12"
+      },
+      "o3": {
+        "text": "Use mock do provedor OAuth até eu configurar as credenciais.",
+        "since": "hoje 09:45",
+        "until": "fim da peça #14"
+      },
+      "o4": {
+        "text": "Suspender os Atores de codex/conta-1 durante a manutenção.",
+        "since": "03/12 02:00",
+        "until": "03/12 04:00"
+      },
+      "o5": {
+        "text": "Testes e2e só depois de D2 e D3.",
+        "since": "25/11",
+        "until": "30/11"
+      }
+    }
+  },
+  "bundles": {
+    "countOne": "1 bundle instalado",
+    "countMany": "{{n}} bundles instalados",
+    "install": "+ Instalar bundle",
+    "noteInvalid": "tem assinatura inválida: não pode ser ligado.",
+    "noteAbsent": "não tem assinatura: ligue só se você confia na origem.",
+    "cardTitle": "Bundles",
+    "cardAside": "workflows e plugins num pacote só",
+    "empty": "Nenhum bundle instalado.",
+    "col": {
+      "bundle": "Bundle",
+      "version": "Versão",
+      "signature": "Assinatura",
+      "scope": "Escopo",
+      "content": "Conteúdo",
+      "state": "Estado"
+    },
+    "turnOn": "Ligar",
+    "turnOff": "Desligar",
+    "update": "Atualizar",
+    "remove": "Remover",
+    "details": "Detalhes",
+    "stateOn": "ligado",
+    "stateOff": "desligado",
+    "sig": {
+      "verified": "assinatura válida",
+      "invalid": "assinatura inválida",
+      "unverified": "assinatura não verificada",
+      "absent": "sem assinatura",
+      "skipped": "assinatura ignorada",
+      "valid": "assinatura válida"
+    },
+    "scopeGlobal": "global",
+    "installTitle": "Instalar ou atualizar um bundle",
+    "installAside": "o daemon mostra o que muda antes de aplicar",
+    "originPlaceholder": "Pasta, arquivo ou endereço do bundle",
+    "read": "Ler o bundle",
+    "confirmRead": "Li o que o bundle traz e confio na origem",
+    "approve": "Aprovar e instalar",
+    "detailTitle": "Detalhes de {{id}}",
+    "askRemove": "Remover {{id}}? O bundle e o que ele trouxe deixam de existir neste daemon.",
+    "askTurnOff": "Desligar {{id}}? Os workflows e plugins dele param de valer.",
+    "sample": {
+      "install": "No modo de exemplo nada é instalado: no modo com daemon o botão pede a origem, mostra o que muda e só aplica com a sua aprovação.",
+      "upToDate": "{{id}} já está na última versão.",
+      "financeiro": {
+        "scope": "global",
+        "content": "2 workflows · 1 plugin"
+      },
+      "ci-extra": {
+        "scope": "projeto loja-api",
+        "content": "1 workflow"
+      },
+      "fixtures-pt": {
+        "scope": "global",
+        "content": "3 plugins"
+      }
+    }
+  },
+  "direct": {
+    "note": "Conversa direta com um Ator, sem passar pelo Diretor. O resultado pode ir para a fila de demandas ou virar uma peça.",
+    "openTitle": "Abrir uma sessão direta",
+    "field": {
+      "scenario": "Cenário",
+      "executor": "Executor",
+      "workspace": "Espaço de trabalho"
+    },
+    "placeholder": "O que o Ator deve fazer?",
+    "open": "Abrir sessão",
+    "openConfirm": "Confirmar e abrir",
+    "workspace": {
+      "worktree": "worktree",
+      "readonly": "somente leitura",
+      "scenario": "cenário",
+      "configured": "o configurado"
+    },
+    "sessionsTitle": "Sessões",
+    "count": "{{n}} sessões",
+    "empty": "Nenhuma sessão direta neste cenário.",
+    "col": {
+      "executor": "Executor",
+      "workspace": "Espaço",
+      "state": "Estado",
+      "opened": "Aberta"
+    },
+    "talk": "Conversar",
+    "talkTitle": "Conversa da sessão {{id}}",
+    "talkPlaceholder": "Escreva ao Ator ou use um /comando",
+    "stop": "Parar turno",
+    "close": "Fechar",
+    "askClose": "Fechar a sessão {{id}}? O Ator para e o espaço de trabalho segue a regra de fechamento.",
+    "toDemand": "À fila de demandas",
+    "toPiece": "Abrir peça",
+    "sample": {
+      "active": "ativa",
+      "ended": "encerrada",
+      "now": "agora",
+      "d1": {
+        "opened": "há 12 min"
+      },
+      "d2": {
+        "opened": "ontem 18:20"
+      },
+      "stopped": "Turno de {{executor}} interrompido.",
+      "toDemand": "Resultado enviado à fila de demandas.",
+      "toPiece": "Peça aberta com o resultado."
     }
   }
 }

@@ -9,6 +9,7 @@
     "usage": "Usage",
     "settings": "Settings",
     "plugins": "Plugins",
+    "files": "Files",
     "close": "Close tab",
     "open": "Open tab",
     "isOpen": "open",
@@ -16,7 +17,11 @@
     "restoreDefaults": "Restore the default tabs",
     "hidePanel": "Close panel (Ctrl+\\)",
     "emptyTitle": "No tab open",
-    "emptyHint": "The chat stays active. Open what you need:"
+    "emptyHint": "The chat stays active. Open what you need:",
+    "agenda": "Schedule",
+    "orders": "Orders",
+    "bundles": "Bundles",
+    "direct": "Direct session"
   },
   "cards": {
     "expandAll": "Expand all",
@@ -84,6 +89,8 @@
     "themeTitle": "Switch theme (now: {{mode}})",
     "theme": "Theme",
     "noScenarios": "No scenarios yet",
+    "noSubscriptions": "No subscriptions yet",
+    "noReading": "no reading",
     "status": {
       "running": "running",
       "decision": "waiting for you",
@@ -401,18 +408,27 @@
   },
   "overview": {
     "pipeline": {
-      "title": "Pipeline"
+      "title": "Pipeline",
+      "need": "Need: {{need}}",
+      "paused": "paused"
     },
     "dag": {
       "title": "Demands (DAG)",
       "label": "Demand graph",
       "done": "done",
       "running": "running",
-      "waiting": "waiting / queued"
+      "waiting": "waiting / queued",
+      "waitsFor": "waits for {{deps}}",
+      "waitingExecutor": "waiting for an Executor",
+      "queued": "queued",
+      "failed": "failed",
+      "empty": "The play has no demands yet.",
+      "loading": "Loading the demands…"
     },
     "events": {
       "title": "Events",
-      "live": "live"
+      "live": "live",
+      "empty": "No events yet."
     },
     "actors": {
       "title": "Active actors",
@@ -421,7 +437,66 @@
       "profile": "Profile",
       "time": "Time",
       "worktree": "Worktree",
-      "state": "State"
+      "state": "State",
+      "empty": "No active actors.",
+      "paused": "paused",
+      "left": "{{time}} left",
+      "over": "{{time}} over",
+      "working": "working",
+      "pausedState": "paused"
+    },
+    "state": {
+      "NEED": "Need",
+      "PLANNING": "Planning",
+      "CLARIFYING": "Clarifying",
+      "REVIEWING_PLAN": "Plan review",
+      "SCRIPTING": "Script",
+      "REVIEWING_SCRIPT": "Script review",
+      "EXECUTING": "Execution",
+      "INTEGRATING": "Integration",
+      "CRITIQUING": "Critique",
+      "DECIDING": "Decision",
+      "DELIVERING": "Delivery",
+      "AWAITING_PRODUCER": "Waiting for you",
+      "DONE": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "none": {
+      "scenario": "Pick a scenario in the sidebar to see the overview.",
+      "play": "This scenario has no play yet."
+    },
+    "demands": {
+      "state": {
+        "pending": "pending",
+        "ready": "ready",
+        "running": "running",
+        "in_review": "in review",
+        "approved": "approved",
+        "failed": "failed",
+        "blocked": "blocked",
+        "cancelled": "cancelled"
+      }
+    },
+    "quotas": {
+      "title": "Quota by subscription",
+      "empty": "No account has a quota reading.",
+      "noReading": "no quota reading",
+      "firstSession": "read at the first session",
+      "reset": "reset {{time}}",
+      "window": {
+        "fiveHour": "5 h",
+        "week": "7 days"
+      },
+      "show": {
+        "remaining": "{{percent}}% left",
+        "used": "{{percent}}% used"
+      },
+      "state": {
+        "ok": "ok",
+        "near_limit": "near",
+        "exhausted": "exhausted",
+        "unknown": "no reading"
+      }
     }
   },
   "trajectories": {
@@ -429,8 +504,62 @@
     "kinds": {
       "context": "context",
       "read": "read",
-      "edit": "edit"
-    }
+      "edit": "edit",
+      "message": "message",
+      "prompt": "prompt",
+      "command": "command",
+      "thought": "thought",
+      "toolCall": "tool",
+      "tool": "shell",
+      "terminal": "terminal",
+      "permission": "permission",
+      "plan": "plan",
+      "diff": "diff",
+      "transitions": "states"
+    },
+    "play": "Play {{id}}",
+    "direct": "Direct session {{id}}",
+    "noScenario": "Pick a scenario in the sidebar to see the trajectories.",
+    "noPlay": "This scenario has no play yet.",
+    "loading": "Loading the trajectory…",
+    "failed": "Could not read the trajectory: {{error}}",
+    "stale": "The latest read failed ({{error}}); the screen shows what it already had.",
+    "empty": "No attempts yet.",
+    "dropped": "{{count}} old events were dropped to fit the limit.",
+    "exportFailed": "Could not export the ATIF: {{error}}",
+    "attempt": "{{demand}} · attempt {{n}}",
+    "session": "Session {{n}}",
+    "turn": "turn {{n}}",
+    "turns_one": "{{count}} turn",
+    "turns_other": "{{count}} turns",
+    "entries_one": "{{count}} step",
+    "entries_other": "{{count}} steps",
+    "running": "running",
+    "emptyTurn": "Turn with no steps.",
+    "state": {
+      "running": "running",
+      "closed": "done",
+      "interrupted": "interrupted",
+      "ended": "ended"
+    },
+    "entry": {
+      "running": "running",
+      "waiting": "waiting",
+      "cut": "output cut",
+      "cutKnown": "output cut ({{bytes}} bytes omitted)"
+    },
+    "diff": "Changes of {{demand}}",
+    "diffLoading": "Loading the changes…",
+    "diffFailed": "Could not read the changes: {{error}}",
+    "diffEmpty": "No changes.",
+    "diffMore": "… {{count}} more lines",
+    "diffCut": "… change cut by the daemon",
+    "diffUnavailable": {
+      "no_vcs": "The project does not use git: no changes to show.",
+      "no_attempt": "This demand has no attempt yet.",
+      "no_branch": "The demand branch no longer exists."
+    },
+    "transitions": "Demand transitions"
   },
   "usage": {
     "byRole": {
@@ -462,7 +591,65 @@
       "lastRead": "Last read",
       "confidence": "Confidence",
       "ok": "high",
-      "warn": "undocumented schema"
+      "warn": "undocumented schema",
+      "stale": "stale",
+      "empty": "No quota source read yet."
+    },
+    "loading": "Loading the usage…",
+    "empty": "No usage data.",
+    "refresh": "Refresh",
+    "updated": "updated {{time}}",
+    "totals": {
+      "title": "Usage",
+      "tokens": "{{turns}} turns · {{input}} in · {{output}} out · {{cached}} cached",
+      "money": "Real cost {{real}} · API equivalent {{api}}",
+      "incomplete_one": "{{count}} turn without a known cost: the total may be low.",
+      "incomplete_other": "{{count}} turns without a known cost: the total may be low."
+    },
+    "groups": {
+      "off": "Grouping is off: only the total.",
+      "empty": "No usage in the period.",
+      "noKey": "(no key)",
+      "turns": "Turns",
+      "tokens": "In / out",
+      "cache": "Cache",
+      "real": "Real cost",
+      "api": "API equiv.",
+      "titleNone": "no group",
+      "by": {
+        "profile": "Profile",
+        "executor": "Executor",
+        "play": "Play",
+        "session": "Session"
+      }
+    },
+    "budget": {
+      "title": "Spending caps",
+      "empty": "No cap is configured.",
+      "scopeTitle": "Scope",
+      "spent": "Spent / cap",
+      "remaining": "Remaining",
+      "state": "State",
+      "scope": {
+        "profile": "profile",
+        "executor": "executor",
+        "run": "play"
+      },
+      "period": {
+        "title": "Period",
+        "day": "day",
+        "month": "month",
+        "run": "play"
+      },
+      "exceeded": "exceeded",
+      "blocked": "unknown cost",
+      "resets": "reset {{time}}",
+      "profileExceeded": "The cap of {{profile}} is exceeded; it resets {{time}}."
+    },
+    "failed": {
+      "network": "No connection to the daemon.",
+      "unavailable": "The daemon has not answered the usage read yet.",
+      "other": "The usage read failed ({{code}})."
     }
   },
   "settings": {
@@ -499,7 +686,14 @@
       },
       "swapKey": "Change key",
       "add": "+ Add subscription",
-      "addHint": "Token plan (official login) or API key"
+      "addHint": "Token plan (official login) or API key",
+      "addAnyway": "Add anyway",
+      "addSubmit": "Add account",
+      "drained": "{{profile}} no longer takes new sessions ({{sessions}} running).",
+      "empty": "No accounts yet. Add the first one below.",
+      "keyStored": "stored in the keychain",
+      "loginCode": "Code from the browser",
+      "noClient": "No client is installed on this machine."
     },
     "executors": {
       "title": "Executors",
@@ -523,7 +717,8 @@
       "ok": "ok",
       "next": "Next",
       "wait": "Wait",
-      "waitHint": "Wait: waits for the quota to reset without downgrading the model."
+      "waitHint": "Wait: waits for the quota to reset without downgrading the model.",
+      "dragHint": "Drag to reorder (or Alt+Up and Alt+Down)"
     },
     "limits": {
       "title": "Pipeline and resource limits",
@@ -543,13 +738,88 @@
         "label": "Default Actor timeout (min)",
         "hint": "On timeout: WIP commit and the Director's assessment."
       }
-    }
+    },
+    "override": {
+      "title": "Overrides of this project"
+    },
+    "saveInvalid": "Nothing was saved: fix {{keys}}.",
+    "saveNothing": "There is nothing to save."
   },
   "plugins": {
     "installed": "{{total}} plugins installed",
     "install": "+ Install plugin",
     "active": "active",
-    "inactive": "inactive"
+    "inactive": "inactive",
+    "approve": "Approve and turn on",
+    "disableQuestion": "Turn off {{plugin}} in {{project}}?",
+    "asksProducer": "asks the Producer's ok",
+    "project": "Project",
+    "noProject": "No scenario",
+    "effect": {
+      "read": "read",
+      "local_write": "writes locally",
+      "network": "network",
+      "external_write": "writes outside"
+    }
+  },
+  "files": {
+    "mode": {
+      "label": "Mode",
+      "view": "View",
+      "edit": "Edit"
+    },
+    "actor": {
+      "label": "Actor:",
+      "active": "active",
+      "idle": "idle",
+      "simulate": "Simulates the Actor state in the mockup"
+    },
+    "edit": {
+      "locked": "Actor active — editing blocked",
+      "free": "Actor idle — editing allowed",
+      "freeActive": "Actor active — editing allowed",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving…",
+      "label": "Text of {{path}}"
+    },
+    "pdf": {
+      "page": "Page {{page}} of {{total}}"
+    },
+    "meta": {
+      "file": "{{type}} · {{size}}"
+    },
+    "tree": {
+      "label": "Files of the worktree",
+      "loading": "Reading the folder…",
+      "empty": "Empty folder",
+      "failed": "Could not read the folder: {{message}}",
+      "retry": "Try again",
+      "more": "Show more",
+      "moreLoading": "Reading…",
+      "reload": "Reload"
+    },
+    "empty": {
+      "noScenario": "Pick a scenario in the side bar to see its files.",
+      "noFile": "Pick a file in the tree.",
+      "loading": "Opening the file…"
+    },
+    "notice": {
+      "changedOnDisk": "The file changed on disk after you opened it. Reload it to see the new text, or overwrite it with yours.",
+      "reload": "Reload",
+      "overwrite": "Overwrite",
+      "actorActive": "An Actor is working on this demand: the file was not saved.",
+      "off": "Editing is turned off: the file can only be viewed.",
+      "notText": "This file is not text: it can only be viewed.",
+      "tooLarge": "This file is over the size limit: it can only be viewed.",
+      "readOnly": "This file can only be viewed.",
+      "saved": "Saved.",
+      "saveFailed": "Could not save: {{message}}",
+      "loadFailed": "Could not open the file: {{message}}",
+      "indicated": "Selection sent to the chat.",
+      "noSink": "The chat does not take file selections yet.",
+      "noSelection": "Select some text first, then press Ctrl+Shift+L."
+    }
   },
   "sample": {
     "scenarios": {
@@ -734,6 +1004,53 @@
           "time": "7/20 min",
           "state": "editing"
         }
+      },
+      "quotas": {
+        "aside": "updated 40 s ago",
+        "claudeWork": {
+          "badge": "ok",
+          "five": {
+            "label": "5 h",
+            "value": "62% · reset 11:30"
+          },
+          "week": {
+            "label": "7 days",
+            "value": "31% · reset Tue 09:00"
+          }
+        },
+        "claudePersonal": {
+          "badge": "near",
+          "five": {
+            "label": "5 h",
+            "value": "91% · reset 10:05"
+          },
+          "week": {
+            "label": "7 days",
+            "value": "58% · reset Mon 14:20"
+          }
+        },
+        "codex": {
+          "badge": "ok",
+          "five": {
+            "label": "Primary",
+            "value": "34% · reset 12:10"
+          },
+          "week": {
+            "label": "Weekly",
+            "value": "22% · reset Thu 21:00"
+          }
+        },
+        "minimax": {
+          "badge": "API",
+          "today": {
+            "label": "Today",
+            "value": "US$ 3.20"
+          },
+          "caps": {
+            "label": "Daily · monthly cap",
+            "value": "US$ 20 · US$ 200"
+          }
+        }
       }
     },
     "trajectories": {
@@ -826,6 +1143,276 @@
           }
         }
       }
+    },
+    "files": {
+      "meta": {
+        "lines": "{{n}} lines · UTF-8",
+        "image": "image · 1040×380 (drawn in SVG in this mockup)",
+        "pdf": "PDF · {{n}} pages (sample page)"
+      },
+      "image": {
+        "label": "OAuth flow: browser, store API and provider",
+        "browser": "Browser",
+        "login": "/login",
+        "api": "Store API",
+        "service": "OAuthService",
+        "provider": "Provider",
+        "providers": "Google · GitHub",
+        "redirect": "2. redirects with state",
+        "steps": "1. authorize()  3. callback(code)"
+      }
+    }
+  },
+  "work": {
+    "loading": "Loading…",
+    "failed": "Could not read the daemon: {{message}}",
+    "retry": "Try again",
+    "close": "Close",
+    "send": "Send",
+    "cancel": "Cancel",
+    "yes": "Yes"
+  },
+  "agenda": {
+    "count": "{{total}} scheduled tasks",
+    "newTask": "+ New task",
+    "terminalHint": "Creating and deleting tasks stays in the terminal (ot schedule add, ot schedule rm).",
+    "cardTitle": "Scheduled tasks",
+    "cardAside": "São Paulo time (UTC-3)",
+    "zoneAside": "time zone {{zone}}",
+    "col": {
+      "active": "Active",
+      "task": "Task",
+      "trigger": "Trigger",
+      "next": "Next run",
+      "window": "Window",
+      "state": "State",
+      "last": "Last run"
+    },
+    "runNow": "Run now",
+    "never": "never ran",
+    "triggerKind": {
+      "once": "once",
+      "cron": "cron",
+      "interval": "interval",
+      "after_reset": "after the reset"
+    },
+    "state": {
+      "active": "active",
+      "paused": "paused",
+      "completed": "completed"
+    },
+    "runState": {
+      "fired": "fired",
+      "skipped": "skipped",
+      "deferred": "deferred",
+      "missed": "missed",
+      "finished": "finished",
+      "failed": "failed"
+    },
+    "askPause": "Pause {{target}}? It stops firing until you resume it.",
+    "askRun": "Run {{target}} now? It starts a run outside the schedule.",
+    "sample": {
+      "a1": {
+        "name": "Weekly usage report",
+        "expr": "0 8 * * 1",
+        "next": "Mon 12/07 08:00",
+        "window": "08:00–18:00",
+        "last": "Mon 11/30 08:00"
+      },
+      "a2": {
+        "name": "Resume D4 after the quota reset",
+        "expr": "claude-code/personal",
+        "next": "today 10:05",
+        "window": "any time",
+        "last": "today 09:20"
+      },
+      "a3": {
+        "name": "Clean up old worktrees",
+        "expr": "every 6 h",
+        "next": "today 15:44",
+        "window": "22:00–06:00",
+        "last": "today 03:44"
+      },
+      "a4": {
+        "name": "Check the health of the daemons",
+        "expr": "12/01 08:00",
+        "next": "—",
+        "window": "any time",
+        "last": "today 08:00"
+      },
+      "now": "now"
+    },
+    "toggle": "Turn the task on or off"
+  },
+  "orders": {
+    "filter": {
+      "inForce": "In force",
+      "scheduled": "Scheduled",
+      "ended": "Ended"
+    },
+    "empty": "No orders in this list.",
+    "groupGlobal": "Global",
+    "groupScenario": "Of the scenario · {{name}}",
+    "countOne": "1 order",
+    "countMany": "{{n}} orders",
+    "col": {
+      "kind": "Type",
+      "order": "Order",
+      "validity": "Validity"
+    },
+    "kind": {
+      "instruction": "instruction",
+      "rule": "rule",
+      "suspension": "suspension"
+    },
+    "suspendedIn": "suspended in {{scenario}}",
+    "extend": "Extend",
+    "revoke": "Revoke",
+    "giveTitle": "Give an order",
+    "giveAside": "from the Producer to the Director",
+    "scopeGlobal": "Global",
+    "scopeLocal": "Scenario {{name}}",
+    "placeholder": "What should the Director follow…",
+    "emit": "Issue order",
+    "noEnd": "no deadline",
+    "suspendSample": "Suspend in loja-api",
+    "suspendIn": "Suspend in a scenario",
+    "sample": {
+      "now": "today 09:46",
+      "extended": "+7 days (extended)",
+      "o1": {
+        "text": "Never open a PR in a repository outside the organization.",
+        "since": "11/30",
+        "until": "no deadline"
+      },
+      "o2": {
+        "text": "Prefer Sonnet for documentation demands.",
+        "since": "11/28",
+        "until": "12/15"
+      },
+      "o3": {
+        "text": "Use the OAuth provider mock until I set up the credentials.",
+        "since": "today 09:45",
+        "until": "end of piece #14"
+      },
+      "o4": {
+        "text": "Suspend the Actors of codex/conta-1 during the maintenance.",
+        "since": "12/03 02:00",
+        "until": "12/03 04:00"
+      },
+      "o5": {
+        "text": "End-to-end tests only after D2 and D3.",
+        "since": "11/25",
+        "until": "11/30"
+      }
+    }
+  },
+  "bundles": {
+    "countOne": "1 bundle installed",
+    "countMany": "{{n}} bundles installed",
+    "install": "+ Install bundle",
+    "noteInvalid": "has an invalid signature: it cannot be turned on.",
+    "noteAbsent": "has no signature: turn it on only if you trust the origin.",
+    "cardTitle": "Bundles",
+    "cardAside": "workflows and plugins in a single package",
+    "empty": "No bundle installed.",
+    "col": {
+      "bundle": "Bundle",
+      "version": "Version",
+      "signature": "Signature",
+      "scope": "Scope",
+      "content": "Content",
+      "state": "State"
+    },
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "update": "Update",
+    "remove": "Remove",
+    "details": "Details",
+    "stateOn": "on",
+    "stateOff": "off",
+    "sig": {
+      "verified": "valid signature",
+      "invalid": "invalid signature",
+      "unverified": "signature not verified",
+      "absent": "no signature",
+      "skipped": "signature skipped",
+      "valid": "valid signature"
+    },
+    "scopeGlobal": "global",
+    "installTitle": "Install or update a bundle",
+    "installAside": "the daemon shows what changes before applying it",
+    "originPlaceholder": "Folder, file or address of the bundle",
+    "read": "Read the bundle",
+    "confirmRead": "I read what the bundle brings and I trust the origin",
+    "approve": "Approve and install",
+    "detailTitle": "Details of {{id}}",
+    "askRemove": "Remove {{id}}? The bundle and what it brought stop existing on this daemon.",
+    "askTurnOff": "Turn {{id}} off? Its workflows and plugins stop applying.",
+    "sample": {
+      "install": "In the sample mode nothing is installed: with a daemon the button asks for the origin, shows what changes and only applies it with your approval.",
+      "upToDate": "{{id}} is already on the latest version.",
+      "financeiro": {
+        "scope": "global",
+        "content": "2 workflows · 1 plugin"
+      },
+      "ci-extra": {
+        "scope": "project loja-api",
+        "content": "1 workflow"
+      },
+      "fixtures-pt": {
+        "scope": "global",
+        "content": "3 plugins"
+      }
+    }
+  },
+  "direct": {
+    "note": "Direct conversation with an Actor, without going through the Director. The result can go to the demand queue or become a piece.",
+    "openTitle": "Open a direct session",
+    "field": {
+      "scenario": "Scenario",
+      "executor": "Executor",
+      "workspace": "Workspace"
+    },
+    "placeholder": "What should the Actor do?",
+    "open": "Open session",
+    "openConfirm": "Confirm and open",
+    "workspace": {
+      "worktree": "worktree",
+      "readonly": "read-only",
+      "scenario": "scenario",
+      "configured": "the configured one"
+    },
+    "sessionsTitle": "Sessions",
+    "count": "{{n}} sessions",
+    "empty": "No direct session in this scenario.",
+    "col": {
+      "executor": "Executor",
+      "workspace": "Workspace",
+      "state": "State",
+      "opened": "Opened"
+    },
+    "talk": "Talk",
+    "talkTitle": "Conversation of session {{id}}",
+    "talkPlaceholder": "Write to the Actor or use a /command",
+    "stop": "Stop turn",
+    "close": "Close",
+    "askClose": "Close session {{id}}? The Actor stops and the workspace follows the closing rule.",
+    "toDemand": "To the demand queue",
+    "toPiece": "Open piece",
+    "sample": {
+      "active": "active",
+      "ended": "ended",
+      "now": "now",
+      "d1": {
+        "opened": "12 min ago"
+      },
+      "d2": {
+        "opened": "yesterday 18:20"
+      },
+      "stopped": "Turn of {{executor}} stopped.",
+      "toDemand": "Result sent to the demand queue.",
+      "toPiece": "Piece opened with the result."
     }
   }
 }
