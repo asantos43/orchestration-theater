@@ -25,6 +25,7 @@ A `.claude/` é versionada de forma seletiva (dono, 2026-11-25). Ficam fora do g
 - Na máquina do dono, o merge passa por `nota-de-passagem/merge-pr.sh` e `ci-tree.sh`. Esses scripts não estão no git e têm caminhos fixos daquela máquina. Em outra máquina, use `gh pr merge N --squash --delete-branch` depois de conferir os checks.
 - Antes do primeiro PR numa máquina nova, confira se a conta ativa do `gh` tem push no repositório: `gh api repos/asantos43/orchestration-theater --jq .permissions.push` deve dar `true`. Se der `false`, peça ao dono para trocar a conta (`gh auth login` ou `gh auth switch`); não faça login por ele.
 - As ondas dos planos das fases começam sem pedir ok.
+- **Bugs viram issues** (dono, 2026-12-01: "Melhor lançar esses erros no issues do repo para vc nao se perder."): cada bug que o dono relata vira um issue com o rótulo `bug`, antes ou junto da correção. O issue diz a causa conhecida e a branch da correção, com as marcas [V], [S] e [N] e sem caminhos com o nome do usuário. O PR da correção leva `Closes #N`.
 
 ## Execução e recursos
 - Subagentes de código rodam com `model: sonnet` e `effort: high`; a conversa principal planeja e confere. Com a CI leve (acima), até 5 agentes de código ao mesmo tempo; sem ela, no máximo 3. Os agentes de código não rodam vitest local: rodam só `tsc` e eslint/prettier nos arquivos tocados, fazem push da branch (sem PR) e leem a CI leve.
