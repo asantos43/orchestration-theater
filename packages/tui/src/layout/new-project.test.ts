@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ApiRequestError } from '@otheater/client';
@@ -8,6 +8,7 @@ import {
   FALLBACK_SCENARIO_TYPES,
   gitRootOf,
   initialRepo,
+  isGitRepository,
   newScenarioRequest,
   openFailure,
   resolveRepo,
@@ -50,6 +51,7 @@ describe('initialRepo (ui.newProject.repo)', () => {
   it('starts with the folder of the TUI, with its git root, or with nothing', async () => {
     const root = await temp();
     await mkdir(join(root, '.git'));
+    await writeFile(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
     await mkdir(join(root, 'deep', 'er'), { recursive: true });
     const inside = join(root, 'deep', 'er');
     expect(initialRepo('cwd', inside)).toBe(inside);
@@ -58,8 +60,33 @@ describe('initialRepo (ui.newProject.repo)', () => {
   });
 
   it('keeps the folder when it is in no repository', async () => {
-    const plain = await temp();
-    expect(gitRootOf(plain)).toBe(plain);
+    // The walk stops at the temporary root: what sits above the temporary folder of the system (a
+    // stray `.git` in /tmp, #550) does not change the answer.
+    const root = await temp();
+    const plain = join(root, 'plain');
+    await mkdir(plain);
+    expect(gitRootOf(plain, root)).toBe(plain);
+  });
+
+  it('skips a .git that is not a repository (#550)', async () => {
+    const root = await temp();
+    await mkdir(join(root, '.git'));
+    const inside = join(root, 'inside');
+    await mkdir(inside);
+    expect(isGitRepository(root)).toBe(false);
+    expect(gitRootOf(inside, root)).toBe(inside);
+  });
+
+  it('takes a worktree, whose .git is a file that points to the repository', async () => {
+    const root = await temp();
+    await writeFile(join(root, '.git'), 'gitdir: ../main/.git/worktrees/wt\n');
+    await mkdir(join(root, 'src'));
+    expect(isGitRepository(root)).toBe(true);
+    expect(gitRootOf(join(root, 'src'), root)).toBe(root);
+
+    const broken = await temp();
+    await writeFile(join(broken, '.git'), 'not a pointer\n');
+    expect(isGitRepository(broken)).toBe(false);
   });
 });
 
