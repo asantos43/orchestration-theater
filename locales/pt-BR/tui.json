@@ -11,7 +11,8 @@
     "plugins": "Plugins",
     "workflows": "Workflows",
     "bundles": "Bundles",
-    "agenda": "Agenda"
+    "agenda": "Agenda",
+    "scenarios": "Cenários"
   },
   "tabs": {
     "overview": "Visão geral",
@@ -32,12 +33,15 @@
       "narrowChat": "Estreitar o chat",
       "widenChat": "Alargar o chat",
       "focusNext": "Mover o foco para a próxima área",
-      "focusPrev": "Mover o foco para a área anterior"
+      "focusPrev": "Mover o foco para a área anterior",
+      "closePanel": "Fechar o painel de trabalho"
     },
     "tabs": {
       "add": "Abrir uma aba",
       "close": "Fechar a aba",
-      "open": "Ir para a aba {{tab}}"
+      "open": "Ir para a aba {{tab}}",
+      "openOrders": "Ir para a aba Ordens",
+      "openFiles": "Ir para a aba Arquivos"
     },
     "decision": {
       "answer": "Responder a decisão pendente",
@@ -228,6 +232,29 @@
     },
     "theme": {
       "open": "Trocar tema (escuro, claro, automático)"
+    },
+    "scenarios": {
+      "new": "Iniciar um novo cenário",
+      "next": "Ir para o próximo cenário",
+      "prev": "Ir para o cenário anterior",
+      "reopen": "Reabrir o último cenário arquivado",
+      "rename": "Renomear o cenário",
+      "archive": "Arquivar o cenário",
+      "copyLink": "Copiar o link do cenário",
+      "go1": "Ir para o cenário 1",
+      "go2": "Ir para o cenário 2",
+      "go3": "Ir para o cenário 3",
+      "go4": "Ir para o cenário 4",
+      "go5": "Ir para o cenário 5",
+      "go6": "Ir para o cenário 6",
+      "go7": "Ir para o cenário 7",
+      "go8": "Ir para o cenário 8",
+      "go9": "Ir para o cenário 9"
+    },
+    "navigation": {
+      "search": "Buscar cenários",
+      "back": "Voltar",
+      "forward": "Avançar"
     }
   },
   "bar": {
@@ -336,7 +363,8 @@
       "tmuxPrefix": "{{combo}} (\"{{action}}\") é o prefixo padrão do tmux: aperte duas vezes ou troque o atalho.",
       "vscodeCapture": "{{combo}} (\"{{action}}\") pode ser tomado pelo VS Code antes de chegar ao terminal.",
       "macOption": "No macOS, os atalhos com Alt usam a tecla Option: ligue \"Usar Option como Meta\" no terminal.",
-      "macFn": "No macOS, as teclas de função podem exigir a tecla Fn."
+      "macFn": "No macOS, as teclas de função podem exigir a tecla Fn.",
+      "browserReserved": "{{combo}} (\"{{action}}\") é uma tecla que o navegador guarda para si: a página pode nunca recebê-la."
     },
     "reasons": {
       "readline": "é uma tecla de edição da caixa de texto e do shell",

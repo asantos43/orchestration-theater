@@ -6,7 +6,7 @@
   --err:#c23b3b; --err-soft:#fbe6e6; --info:#2a78b8; --info-soft:#e2eff9;
   --sys:#6b5bd4;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
-  --pop:0 8px 28px rgba(16,24,40,.16);
+  --pop:0 8px 28px rgba(16,24,40,.16); --scrim:rgba(16,24,40,.4);
   --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
   --sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
   --side-w:268px; --chat-w:480px;
@@ -18,7 +18,7 @@
     --accent:#8190ff; --accent-soft:#232848;
     --ok:#3fbf86; --ok-soft:#12291f; --warn:#e0a03a; --warn-soft:#2c2212;
     --err:#ef6b6b; --err-soft:#2e1616; --info:#5aa8e6; --info-soft:#132433; --sys:#a596ff;
-    --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5);
+    --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5); --scrim:rgba(0,0,0,.6);
   }
 }
 :root[data-theme="dark"]{
@@ -27,7 +27,7 @@
   --accent:#8190ff; --accent-soft:#232848;
   --ok:#3fbf86; --ok-soft:#12291f; --warn:#e0a03a; --warn-soft:#2c2212;
   --err:#ef6b6b; --err-soft:#2e1616; --info:#5aa8e6; --info-soft:#132433; --sys:#a596ff;
-  --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5);
+  --shadow:none; --pop:0 8px 28px rgba(0,0,0,.5); --scrim:rgba(0,0,0,.6);
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}

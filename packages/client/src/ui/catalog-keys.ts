@@ -20,6 +20,7 @@ export function uiCatalogKeys(registry: UiRegistry): readonly string[] {
     'keymap.notices.vscodeCapture',
     'keymap.notices.macOption',
     'keymap.notices.macFn',
+    'keymap.notices.browserReserved',
     ...COLLISION_REASONS.map((reason) => `keymap.reasons.${reason}`),
   ];
 }

@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: MPL-2.0
+import { describe, expect, it } from 'vitest';
+import { fakeScenario } from '../test-support.js';
+import { HANDLED_ACTIONS, SKIPPED_IN_TEXT, TAB_OF_ACTION } from './handled-actions.js';
+import { keyParts } from './key-parts.js';
+import {
+  DEFAULT_KEYMAP_SETTINGS,
+  detectWebEnvironment,
+  keymapSettingsFromConfig,
+  resolveWebKeymap,
+} from './keymap-config.js';
+import { goNumber, lastArchived, neighbourOf, scenarioAt, stepScenario } from './scenario-nav.js';
+import { scenarioHash, scenarioIdFromHash, scenarioLink } from './scenario-route.js';
+
+/** The pure parts of the web keymap (P10 of docs/32): no DOM and no daemon. */
+
+describe('the address of a scenario', () => {
+  it('writes the id after #/s/ and reads it back', () => {
+    expect(scenarioHash('loja-api')).toBe('#/s/loja-api');
+    expect(scenarioIdFromHash('#/s/loja-api')).toBe('loja-api');
+  });
+
+  it('escapes what an address cannot hold and restores it', () => {
+    const id = 'a b/c#d?e';
+    expect(scenarioHash(id).slice('#/s/'.length)).not.toMatch(/[ /#?]/);
+    expect(scenarioIdFromHash(scenarioHash(id))).toBe(id);
+  });
+
+  it('does not take other hashes for a scenario', () => {
+    for (const hash of ['', '#', '#/s/', '#/x/loja', '#loja', '#/s/%E0%A4%A']) {
+      expect(scenarioIdFromHash(hash)).toBeUndefined();
+    }
+  });
+
+  it('builds the link from the address of the page', () => {
+    const location = { origin: 'http://127.0.0.1:7777', pathname: '/', search: '?data=sample' };
+    expect(scenarioLink(location, 'loja-api')).toBe(
+      'http://127.0.0.1:7777/?data=sample#/s/loja-api',
+    );
+  });
+});
+
+describe('which scenario a key reaches', () => {
+  const ids = ['a', 'b', 'c'];
+
+  it('steps forward and backward, going round', () => {
+    expect(stepScenario(ids, 'a', 1)).toBe('b');
+    expect(stepScenario(ids, 'c', 1)).toBe('a');
+    expect(stepScenario(ids, 'a', -1)).toBe('c');
+    expect(stepScenario(ids, 'b', -1)).toBe('a');
+  });
+
+  it('starts at an end when none is selected, and does nothing with no scenario', () => {
+    expect(stepScenario(ids, undefined, 1)).toBe('a');
+    expect(stepScenario(ids, undefined, -1)).toBe('c');
+    expect(stepScenario(ids, 'gone', 1)).toBe('a');
+    expect(stepScenario([], undefined, 1)).toBeUndefined();
+  });
+
+  it('goes to the place a number names, and to none past the end', () => {
+    expect(scenarioAt(ids, 1)).toBe('a');
+    expect(scenarioAt(ids, 3)).toBe('c');
+    expect(scenarioAt(ids, 4)).toBeUndefined();
+    expect(scenarioAt(ids, 0)).toBeUndefined();
+  });
+
+  it('puts the next one, else the previous one, in the place of a scenario that leaves', () => {
+    expect(neighbourOf(ids, 'a')).toBe('b');
+    expect(neighbourOf(ids, 'c')).toBe('b');
+    expect(neighbourOf(['a'], 'a')).toBeUndefined();
+    expect(neighbourOf(ids, 'gone')).toBeUndefined();
+  });
+
+  it('reopens the scenario archived last', () => {
+    const scenarios = {
+      a: fakeScenario('a', { state: 'archived', updatedAt: 10 }),
+      b: fakeScenario('b', { state: 'archived', updatedAt: 30 }),
+      c: fakeScenario('c', { state: 'active', updatedAt: 99 }),
+    };
+    expect(lastArchived(scenarios)?.id).toBe('b');
+    expect(lastArchived({ c: scenarios.c })).toBeUndefined();
+  });
+
+  it('reads the number of a go action', () => {
+    expect(goNumber('scenarios.go1')).toBe(1);
+    expect(goNumber('scenarios.go9')).toBe(9);
+    for (const id of ['scenarios.go0', 'scenarios.go10', 'scenarios.next']) {
+      expect(goNumber(id)).toBeUndefined();
+    }
+  });
+});
+
+describe('the settings of the keymap', () => {
+  it('uses the claude preset and no override when the daemon has nothing', () => {
+    expect(keymapSettingsFromConfig({})).toEqual(DEFAULT_KEYMAP_SETTINGS);
+    expect(DEFAULT_KEYMAP_SETTINGS).toEqual({ preset: 'claude', overrides: {} });
+  });
+
+  it('reads the preset and the overrides of app.keymap', () => {
+    const settings = keymapSettingsFromConfig({
+      app: {
+        keymap: { preset: 'agents', overrides: { 'palette.open': 'Ctrl+P', 'help.show': ['F1'] } },
+      },
+    });
+    expect(settings.preset).toBe('agents');
+    expect(settings.overrides).toEqual({ 'palette.open': 'Ctrl+P', 'help.show': ['F1'] });
+  });
+
+  it('drops what the daemon would not have written', () => {
+    const settings = keymapSettingsFromConfig({
+      app: { keymap: { preset: 'nope', overrides: { a: 1, b: [1], c: 'Ctrl+P' } } },
+    });
+    expect(settings).toEqual({ preset: 'claude', overrides: { c: 'Ctrl+P' } });
+  });
+
+  it('takes macOS for a Mac and the rest for another system', () => {
+    expect(detectWebEnvironment('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)').platform).toBe(
+      'mac',
+    );
+    expect(detectWebEnvironment('Mozilla/5.0 (X11; Linux x86_64)').platform).toBe('other');
+  });
+});
+
+describe('the keymap of the web surface', () => {
+  const linux = detectWebEnvironment('Mozilla/5.0 (X11; Linux x86_64)');
+
+  it('answers every key of the claude preset that the page handles', () => {
+    const { keymap, errors } = resolveWebKeymap(DEFAULT_KEYMAP_SETTINGS, linux);
+    expect(errors).toEqual([]);
+    const bound = (id: string) => keymap.bindings.get(id) ?? [];
+    expect(bound('layout.toggleSidebar')).toEqual(['Ctrl+B']);
+    expect(bound('palette.open')).toEqual(['Ctrl+K']);
+    expect(bound('help.show')).toEqual(['Ctrl+/', 'F1']);
+    expect(bound('navigation.search')).toEqual(['Ctrl+Shift+K']);
+    expect(bound('scenarios.rename')).toEqual(['Ctrl+Alt+R']);
+    for (const id of [
+      'tabs.openFiles',
+      'tabs.open.overview',
+      'tabs.open.settings',
+      'scenarios.go5',
+    ]) {
+      expect(bound(id).length, id).toBeGreaterThan(0);
+      expect(HANDLED_ACTIONS.has(id), id).toBe(true);
+    }
+  });
+
+  it('refuses an override that takes a key of another action, and keeps the plain preset', () => {
+    const { keymap, errors } = resolveWebKeymap(
+      { preset: 'claude', overrides: { 'palette.open': 'Ctrl+B' } },
+      linux,
+    );
+    expect(errors.length).toBeGreaterThan(0);
+    expect(keymap.bindings.get('palette.open')).toEqual(['Ctrl+K']);
+  });
+
+  it('opens a different tab for each tab action, and the keys kept from the text boxes are handled ones', () => {
+    expect(new Set(Object.values(TAB_OF_ACTION)).size).toBe(Object.keys(TAB_OF_ACTION).length);
+    for (const id of SKIPPED_IN_TEXT) expect(HANDLED_ACTIONS.has(id)).toBe(true);
+  });
+});
+
+describe('the boxes of a key label', () => {
+  it('splits a label into one box for each key', () => {
+    expect(keyParts('Ctrl+Shift+K')).toEqual(['Ctrl', 'Shift', 'K']);
+    expect(keyParts('F6')).toEqual(['F6']);
+    expect(keyParts('')).toEqual([]);
+  });
+
+  it('keeps the plus key as a box', () => {
+    expect(keyParts('+')).toEqual(['+']);
+    expect(keyParts('Ctrl++')).toEqual(['Ctrl', '+']);
+  });
+});

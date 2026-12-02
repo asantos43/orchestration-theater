@@ -23,7 +23,8 @@
     "agenda": "Schedule",
     "orders": "Orders",
     "bundles": "Bundles",
-    "direct": "Direct session"
+    "direct": "Direct session",
+    "shortcuts": "Shortcuts"
   },
   "cards": {
     "expandAll": "Expand all",
@@ -98,7 +99,9 @@
       "decision": "waiting for you",
       "done": "done",
       "idle": "idle"
-    }
+    },
+    "shortcuts": "Shortcuts",
+    "shortcutsTitle": "Shortcuts ({{key}})"
   },
   "session": {
     "title": "This page has no session",
@@ -1652,5 +1655,45 @@
       "toDemand": "Result sent to the demand queue.",
       "toPiece": "Piece opened with the result."
     }
+  },
+  "palette": {
+    "title": "Command palette",
+    "open": "Command palette",
+    "openWithKey": "Command palette ({{key}})",
+    "placeholder": "Type a command or the name of a tab…",
+    "placeholderScenarios": "Type the name of a scenario…",
+    "searchLabel": "Search commands",
+    "empty": "Nothing found.",
+    "hintMove": "↑↓ choose",
+    "hintRun": "Enter runs",
+    "hintClose": "Esc closes",
+    "groupScreens": "Open",
+    "groupScenarios": "Scenarios"
+  },
+  "rename": {
+    "title": "Rename the scenario",
+    "close": "Close",
+    "closeLabel": "Close",
+    "label": "Scenario name",
+    "hint": "Only the name changes; the identifier stays the same.",
+    "cancel": "Cancel",
+    "go": "Rename",
+    "failed": "The scenario could not be renamed ({{code}})."
+  },
+  "keys": {
+    "linkCopied": "Scenario link copied.",
+    "linkNotCopied": "The browser did not allow copying the link.",
+    "archiveFailed": "The scenario could not be archived ({{code}}).",
+    "noneArchived": "No archived scenario to reopen.",
+    "reopenFailed": "The scenario could not be reopened ({{code}})."
+  },
+  "shortcuts": {
+    "keymap": "Keymap",
+    "cmpBefore": "On macOS,",
+    "cmpBecomes": "becomes",
+    "cmpAfter": ". Where the browser reserves a key, the web uses the keymap variant.",
+    "noKey": "no key",
+    "or": "or",
+    "saveFailed": "The keymap could not be saved to the configuration."
   }
 }

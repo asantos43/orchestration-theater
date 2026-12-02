@@ -318,6 +318,8 @@ jobs:
       # downloaded in this job only).
       - run: pnpm --filter @otheater/web exec playwright-core install --with-deps chromium
       - run: pnpm --filter @otheater/web fidelity
+      # One test per shortcut of the `claude` keymap (Phase 12, P10), on the same build.
+      - run: pnpm --filter @otheater/web e2e
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

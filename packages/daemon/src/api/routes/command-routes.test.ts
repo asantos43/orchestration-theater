@@ -236,6 +236,65 @@ describe('orders', () => {
   });
 });
 
+describe('updateScenario (P10 of docs/32)', () => {
+  const create = () =>
+    daemon.store.scenarios.create({
+      id: 'S1',
+      kind: 'project',
+      flowId: 'software',
+      name: 'one',
+      folder: tmp.dir,
+      profile: 'software',
+    });
+
+  it('renames a scenario', async () => {
+    await create();
+    await clock.advance(1000);
+    const answer = await send('PATCH', '/v1/scenarios/S1', { name: '  Renamed  ' });
+    expect(answer.status, answer.text).toBe(200);
+    const { scenario } = answer.json<{ scenario: { name: string; state: string } }>();
+    expect(scenario).toMatchObject({ name: 'Renamed', state: 'active' });
+    expect((await daemon.store.scenarios.get('S1'))?.name).toBe('Renamed');
+  });
+
+  it('archives and reopens a scenario, and says `scenario.archived` once', async () => {
+    await create();
+    const archived = await send('PATCH', '/v1/scenarios/S1', { state: 'archived' });
+    expect(archived.status, archived.text).toBe(200);
+    expect(archived.json<{ scenario: { state: string } }>().scenario.state).toBe('archived');
+    expect(await eventsOf('scenario.archived')).toHaveLength(1);
+    // The same state again changes nothing and says nothing.
+    await send('PATCH', '/v1/scenarios/S1', { state: 'archived' });
+    expect(await eventsOf('scenario.archived')).toHaveLength(1);
+    const reopened = await send('PATCH', '/v1/scenarios/S1', { state: 'active' });
+    expect(reopened.json<{ scenario: { state: string } }>().scenario.state).toBe('active');
+    expect((await daemon.store.scenarios.get('S1'))?.state).toBe('active');
+  });
+
+  it('answers 404 for a scenario that does not exist', async () => {
+    const answer = await send('PATCH', '/v1/scenarios/nope', { name: 'x' });
+    expect(answer.status).toBe(404);
+    expect(answer.json<{ error: { code: string } }>().error.code).toBe('not_found');
+  });
+
+  it('answers 400 for an empty body, an empty name and a state that does not exist', async () => {
+    await create();
+    for (const body of [{}, { name: '   ' }, { state: 'gone' }, { name: 'x', extra: 1 }]) {
+      const answer = await send('PATCH', '/v1/scenarios/S1', body);
+      expect(answer.status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await daemon.store.scenarios.get('S1'))?.name).toBe('one');
+  });
+
+  it('answers a repeated Idempotency-Key with the first answer', async () => {
+    await create();
+    const first = await send('PATCH', '/v1/scenarios/S1', { name: 'First' }, idem('rename-1'));
+    const second = await send('PATCH', '/v1/scenarios/S1', { name: 'First' }, idem('rename-1'));
+    expect(second.status).toBe(200);
+    expect(second.json()).toEqual(first.json());
+  });
+});
+
 describe('a body that does not fit', () => {
   it('answers 400 invalid_input with the path of each wrong field', async () => {
     const answer = await send('POST', '/v1/orders', { text: '', scope: 'nowhere', extra: 1 });
