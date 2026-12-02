@@ -351,6 +351,25 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - O estilo usa os tokens do mockup.
   - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia passam pela conferência de licença antes (R6) **[proposta]**.
   - Os arquivos de fora do worktree abrem num quadro isolado, sem rede, com a CSP do P4.
+- **Feito no P12a** (2026-12-01, branch `fase12/p12a-file-viewers`; os testes só rodam na CI leve, não foram rodados na máquina):
+  - **O que entrou** [V: `tsc -b`, eslint e prettier limpos no pacote]:
+    - `packages/file-viewers`, pacote privado do workspace, copiado do Folder Browser (MPL-2.0, commit `6e239f43492ea5c8ab3e2a161f3e8407e056fb18`). Cada arquivo copiado leva `Copied-From:` e `SPDX-License-Identifier: MPL-2.0`; a entrada está em `tools/verify/copied-code.json`, o `NOTICE.md` do pacote conta a origem e o `THIRD_PARTY_NOTICES.md` foi refeito com `pnpm notices`.
+    - Conjunto inicial: texto e código (CodeMirror 6, só leitura), imagem, PDF (pdf.js) e Markdown (formatado ou fonte). `FileSource` (`stat`, `read`, `list`, `write`) no lugar do `window.fb`; o pacote não conhece o daemon nem a web (regra `file-viewers-never-daemon-or-web` no depcruise).
+    - Arquivo de fora do worktree abre num quadro isolado (`SandboxFrame`): `iframe` com `sandbox=""` (sem script, formulário, navegação nem popup), `srcdoc` estático (sem script e sem `href`), `referrerPolicy="no-referrer"` e CSP `default-src 'none'` (só `img-src blob: data:` e o estilo do próprio quadro). Imagem chega ao quadro como `data:`. PDF de fora **não** é desenhado (o pdf.js precisa de worker): o arquivo nem é lido, e a tela oferece só "Salvar como".
+    - Estilos com os tokens do mockup (`--bg`, `--panel`, `--text`...); textos em `locales/en/fileviewers.json` e `locales/pt-BR/fileviewers.json` (o `catalogs` passa).
+  - **Licenças (R6)** [V: `node tools/verify/dist/cli.js licenses` dá OK, 0 indecisas, 0 proibidas]:
+    - Entraram: pdf.js (`pdfjs-dist`, Apache-2.0), `marked` (MIT, sem dependências), CodeMirror 6 e lezer (MIT), React (MIT); em desenvolvimento, `happy-dom` e Testing Library (MIT).
+    - **Troca [proposta]:** o Folder Browser usa o `markdown-it`, mas o `argparse` 3.0.4 que ele puxa é **PSF-2.0**, fora da lista da política no nível B (a N223 aceitou a PSF-2.0 só no nível D). Em vez de decidir a política, o pacote usa o `marked` 18.2.1 (MIT, de 2026-11-16, com mais de duas semanas). Efeito [V: rodado em Node]: o texto bruto em HTML continua virando texto; link `javascript:`, `file:` e `data:` perde o `<a>`; imagem vira a descrição; o `marked` transforma URL solta em link (o `markdown-it` do Folder Browser não, `linkify: false`), e o clique segue indo ao hospedeiro.
+    - Ficaram de fora, por escopo e por dúvida (decisão do dono): visualizadores de Office (`odr-core`, cujo WASM embute o `uchardet`, MPL-1.1 OU GPL-2.0-or-later OU LGPL-2.1-or-later [S: licença declarada no pacote]; `jszip`, MIT OU GPL-3.0-or-later [S]) e de mídia; e, sem dúvida de licença conhecida mas fora do conjunto inicial, `js-beautify`, SCSS/Sass/Less, editor, hex, fonte, tabela, zip e diff **[N: licenças não conferidas pelo verificador]**.
+  - **Chaves de configuração que o daemon ainda não tem** (todas **[proposta]**; o `config.ts` do daemon não foi tocado; os nomes e os modos estão em `FILE_VIEWER_KEYS`, e `settingsFromConfig()` lê os valores):
+    - `app.files.external`: `frame` (padrão), `block`, `inline`;
+    - `app.files.limits`: `standard` (padrão), `strict`, `generous`;
+    - `app.files.pdf_passwords`: `session` (padrão), `never`;
+    - `app.files.markdown`: `formatted` (padrão), `source`;
+    - `app.files.wrap`: `off` (padrão), `on`;
+    - `app.files.zoom`: `auto` (padrão), `fit-width`, `actual`.
+  - **Eventos de protocolo que faltam** (**[proposta]**; hoje o pacote só chama `onNotice`, que o hospedeiro liga ao protocolo): `external-framed`, `external-blocked`, `external-pdf-blocked`, `too-large`, `unsupported`, `read-failed` (com `path`, `origin` e `detail`), e um evento por valor inválido de configuração (`settingsFromConfig().invalid`).
+  - **Não testado** [N]: nenhum teste foi rodado na máquina (regra da CI leve); CodeMirror, pdf.js (só com mock), `IntersectionObserver` e `getComputedStyle` de variáveis CSS no happy-dom só se confirmam na CI; nada foi aberto num navegador real (o quadro isolado, a CSP e o pdf.js com worker de verdade ficam para o P12c).
 - **P12b:**
   - `GET /v1/scenarios/:id/files` e `GET` e `PUT` do conteúdo, presos ao worktree.
   - `app.files.edit: idle_only` recusa a gravação com um Ator ativo.
