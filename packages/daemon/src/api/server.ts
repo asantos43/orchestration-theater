@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Server as HttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { serve, upgradeWebSocket, type WebSocketLike } from '@hono/node-server';
+import {
+  serve,
+  upgradeWebSocket,
+  type Http2Bindings,
+  type HttpBindings,
+  type WebSocketLike,
+} from '@hono/node-server';
 import { AdapterUnavailable, isOTheaterError } from '@otheater/core';
 import {
   API_ROUTE_LIST,
@@ -36,10 +43,17 @@ import { PROMETHEUS_CONTENT_TYPE } from '../telemetry/prometheus.js';
 import { redactDetails, redactPaths } from './error-paths.js';
 import { ApiFailure, ApiHandlers, type HandlerEntry } from './handlers.js';
 import { jsonDepthExceeds } from './json-depth.js';
+import type { Channel, RemoteGateway } from './remote/index.js';
 import type { WebGateway } from './web/index.js';
 
-/** Where the API listens: the loopback only, like the MCP server and the Producer channel. */
+/**
+ * Where the API listens: the loopback, like the MCP server and the Producer channel. With
+ * `api.remote: vpn` it also listens, with TLS, on the address of the VPN interface (`RemoteGateway`).
+ */
 export const API_HOST = '127.0.0.1';
+
+/** The requests the TLS listener of the VPN received (the loopback listener tags nothing). */
+const VPN_REQUESTS = new WeakSet<Request>();
 
 /** The path `ot run` calls (`RUN_FIRE_ROUTE` of `commands/run.ts`). */
 const SCHEDULE_FIRE_PATH = '/v1/schedules/fire';
@@ -104,6 +118,12 @@ export interface ApiServerOptions {
    * code and a cookie (`web.serve: daemon`). Default: none, and the API is exactly what it was.
    */
   readonly web?: WebGateway;
+  /**
+   * The remote side (Phase 12, P18a): the TLS listener on the VPN (`api.remote: vpn`) or the rules for a
+   * reverse proxy (`api.remote: proxy`), the tokens of the paired devices and the pairing routes.
+   * Default: none, and the API is on the loopback only, exactly as it was.
+   */
+  readonly remote?: RemoteGateway;
 }
 
 /** What the server asks of the sockets of the routes that upgrade the connection (P7). */
@@ -166,6 +186,12 @@ export class ApiServer {
   readonly #requestEpochs = new WeakMap<Request, number>();
   /** The signal of the web session a request was let in with (only a request with the cookie has one). */
   readonly #requestSessions = new WeakMap<Request, AbortSignal>();
+  /** The device a request was let in with (its token is the credential; its signal is in `#requestSessions`). */
+  readonly #requestDevices = new WeakMap<Request, string>();
+  /** How each request came in (Phase 12, P18a), worked out once. */
+  readonly #channels = new WeakMap<Request, Channel>();
+  /** The TLS listener of the VPN, when `api.remote: vpn` came up. */
+  #vpn: HttpServer | undefined;
   #rotating: Promise<void> = Promise.resolve();
   #metrics: (() => Promise<string>) | undefined;
   #scheduleFire: ScheduleFireHandler | undefined;
@@ -225,6 +251,13 @@ export class ApiServer {
     const { port } = http.address() as AddressInfo;
     const api = new ApiServer(resolved, http, port, sockets);
     holder.server = api;
+    if (options.remote !== undefined) {
+      // The routes of the pairing and of the devices; a request reaches them only through the guard.
+      options.remote.register(api.handlers);
+      if (options.remote.vpn !== undefined) {
+        await api.#listenVpn(options.remote, options.remote.vpn, app, sockets);
+      }
+    }
     // [proposta] The rotation is a route of the contract (`POST /v1/api-token/rotate`), always there.
     if (!api.handlers.has('rotateApiToken')) {
       api.handlers.register(
@@ -252,7 +285,51 @@ export class ApiServer {
       await api.stop().catch(() => undefined);
       throw error;
     }
+    options.remote?.started();
     return api;
+  }
+
+  /**
+   * The second listener (`api.remote: vpn`): TLS, on one address of the VPN interface and never a
+   * wildcard. [proposta] A listener that cannot come up (the port is taken, the address is gone) does not
+   * stop the daemon: `api.remote.degraded` says so and the API stays on the loopback.
+   */
+  async #listenVpn(
+    remote: RemoteGateway,
+    vpn: NonNullable<RemoteGateway['vpn']>,
+    app: Hono,
+    sockets: WebSocketServer,
+  ): Promise<void> {
+    try {
+      const server = await new Promise<HttpServer>((resolve, reject) => {
+        const listening = serve(
+          {
+            // The mark says which listener a request came in on; the guard reads it, nothing else can set it.
+            fetch: (request: Request, env: HttpBindings | Http2Bindings) => {
+              VPN_REQUESTS.add(request);
+              return app.fetch(request, env);
+            },
+            hostname: vpn.address,
+            port: vpn.port === 'auto' ? 0 : vpn.port,
+            websocket: { server: sockets },
+            createServer: createHttpsServer,
+            serverOptions: { key: vpn.tls.key, cert: vpn.tls.cert, minVersion: 'TLSv1.2' },
+          },
+          () => {
+            listening.off('error', onError);
+            resolve(listening as unknown as HttpServer);
+          },
+        );
+        const onError = (error: Error): void => {
+          reject(error);
+        };
+        listening.once('error', onError);
+      });
+      this.#vpn = server;
+      remote.attachVpn((server.address() as AddressInfo).port);
+    } catch (error) {
+      remote.vpnFailed(error);
+    }
   }
 
   /** The base URL, with no token and no trailing slash. */
@@ -298,14 +375,37 @@ export class ApiServer {
    * means the request may go on; otherwise this is the answer to send.
    */
   guard(request: Request): Response | undefined {
+    const channel = this.#channelOf(request);
     const web = this.#options.web;
-    if (web !== undefined) {
+    // The web interface (files, cookie, sign-in) is the loopback's: no remote channel serves or takes it.
+    if (web !== undefined && channel === 'local') {
       // A file of the interface carries no secret: only `Host` is checked (DNS rebinding).
-      if (web.isStaticRequest(request)) return this.#checkHost(request);
+      if (web.isStaticRequest(request)) return this.#checkHost(request, channel);
       // The sign-in is let in by the code in its body; the origin must still be one that may call.
-      if (web.isSignIn(request)) return this.#checkHost(request) ?? this.#checkOrigin(request);
+      if (web.isSignIn(request)) {
+        return this.#checkHost(request, channel) ?? this.#checkOrigin(request, channel);
+      }
     }
-    return this.#checkHost(request) ?? this.#checkOrigin(request) ?? this.#checkCredential(request);
+    return (
+      this.#checkHost(request, channel) ??
+      this.#checkOrigin(request, channel) ??
+      this.#checkCredential(request, channel)
+    );
+  }
+
+  /**
+   * How a request came in (Phase 12, P18a): `local` for the loopback listener, `vpn` for the TLS listener,
+   * `proxy` for the loopback behind a reverse proxy. Worked out once. Without `api.remote` it is always `local`.
+   */
+  #channelOf(request: Request): Channel {
+    const remote = this.#options.remote;
+    if (remote === undefined) return 'local';
+    let channel = this.#channels.get(request);
+    if (channel === undefined) {
+      channel = remote.channelOf(request, VPN_REQUESTS.has(request) ? 'vpn' : undefined);
+      this.#channels.set(request, channel);
+    }
+    return channel;
   }
 
   /**
@@ -392,12 +492,22 @@ export class ApiServer {
       });
       this.#stopController.abort();
       await this.#closeSockets();
-      await new Promise<void>((resolve) => {
-        this.#http.close(() => {
-          resolve();
-        });
-        this.#http.closeAllConnections();
-      });
+      await Promise.all(
+        [this.#http, this.#vpn].map(
+          (server) =>
+            new Promise<void>((resolve) => {
+              if (server === undefined) {
+                resolve();
+                return;
+              }
+              server.close(() => {
+                resolve();
+              });
+              server.closeAllConnections();
+            }),
+        ),
+      );
+      await this.#options.remote?.stop();
     })();
     return this.#stopped;
   }
@@ -467,23 +577,43 @@ export class ApiServer {
    * is for the route, which owns the tickets.
    */
   #guardSocket(request: Request, route: AnyApiRoute): Response | undefined {
-    const refused = this.#checkHost(request) ?? this.#checkOrigin(request);
+    const channel = this.#channelOf(request);
+    const refused = this.#checkHost(request, channel) ?? this.#checkOrigin(request, channel);
     if (refused !== undefined) return refused;
     if (route.query?.safeParse(queryOf(request)).success === true) return undefined;
     return this.rejectTicket(request);
   }
 
-  #checkHost(request: Request): Response | undefined {
+  /**
+   * The `Host`: on the loopback `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding); on a remote
+   * channel the one that channel answers to (`RemoteGateway.refusalOf`), and behind a proxy, also HTTPS.
+   */
+  #checkHost(request: Request, channel: Channel): Response | undefined {
+    if (channel !== 'local') {
+      const refusal = this.#options.remote?.refusalOf(channel, request);
+      if (refusal === undefined) return undefined;
+      if (refusal === 'transport') {
+        return this.#reject(
+          'transport',
+          403,
+          'forbidden',
+          'The request did not come in over HTTPS',
+          request,
+        );
+      }
+      return this.#reject('host', 403, 'forbidden', 'The Host header is not allowed', request);
+    }
     const host = request.headers.get('host')?.toLowerCase();
     const port = String(this.port);
     if (host === `127.0.0.1:${port}` || host === `localhost:${port}`) return undefined;
     return this.#reject('host', 403, 'forbidden', 'The Host header is not allowed', request);
   }
 
-  #checkOrigin(request: Request): Response | undefined {
+  #checkOrigin(request: Request, channel: Channel): Response | undefined {
     const origin = request.headers.get('origin');
-    const web = this.#options.web;
     // The page the daemon serves calls from its own origin: it needs no entry in `api.cors.origins`.
+    // That page is the loopback's, so a remote channel does not know it.
+    const web = channel === 'local' ? this.#options.web : undefined;
     if (origin === null || this.#origins.has(origin) || web?.isOwnOrigin(origin) === true) {
       return undefined;
     }
@@ -495,9 +625,11 @@ export class ApiServer {
 
   /**
    * The credential of a request: the `Authorization` header when there is one (a wrong token never
-   * falls back to a cookie), else the session cookie of the web interface, else it is missing.
+   * falls back to a cookie), else the session cookie of the web interface, else it is missing. On a
+   * remote channel there is no cookie: see `#checkRemoteToken`.
    */
-  #checkCredential(request: Request): Response | undefined {
+  #checkCredential(request: Request, channel: Channel): Response | undefined {
+    if (channel !== 'local') return this.#checkRemoteToken(request);
     const web = this.#options.web;
     if (web !== undefined && !request.headers.has('authorization')) {
       const cookie = web.cookieOf(request);
@@ -533,6 +665,45 @@ export class ApiServer {
     if (match !== null && sameToken(match[1], this.#token)) {
       this.#requestEpochs.set(request, this.#epoch);
       return undefined;
+    }
+    return this.#reject('token', 401, 'unauthorized', 'A valid API token is required', request, {
+      'www-authenticate': 'Bearer realm="otheater"',
+    });
+  }
+
+  /**
+   * The credential on a remote channel (Phase 12, P18a): the `Bearer` token of a paired device. Never a
+   * cookie. [proposta] The owner token is refused here unless `api.remote_owner_token: accept`: it is the
+   * key to everything and should not cross a network, so a person who wants a device uses `ot pair`. The
+   * one request that needs no token is the redemption of a pairing code (the code is its credential).
+   */
+  #checkRemoteToken(request: Request): Response | undefined {
+    const remote = this.#options.remote;
+    if (remote === undefined) return this.#checkToken(request);
+    if (remote.isRedeem(request)) return undefined;
+    const match = /^Bearer +(\S+)$/i.exec(request.headers.get('authorization') ?? '');
+    const given = match?.[1];
+    if (given !== undefined) {
+      const device = remote.authenticate(given);
+      if (device !== undefined) {
+        // Its signal ends when the device is revoked, and `#dispatch` and the streams act on it.
+        this.#requestSessions.set(request, device.signal);
+        this.#requestDevices.set(request, device.id);
+        return undefined;
+      }
+      if (sameToken(given, this.#token)) {
+        if (!remote.ownerTokenAllowed) {
+          return this.#reject(
+            'transport',
+            403,
+            'forbidden',
+            'The owner token is not accepted on this transport; pair a device with `ot pair`',
+            request,
+          );
+        }
+        this.#requestEpochs.set(request, this.#epoch);
+        return undefined;
+      }
     }
     return this.#reject('token', 401, 'unauthorized', 'A valid API token is required', request, {
       'www-authenticate': 'Bearer realm="otheater"',
@@ -588,7 +759,8 @@ export class ApiServer {
       const origin = request.headers.get('origin');
       // A preflight carries no token by design: it is answered for an allowed origin only.
       if (request.method === 'OPTIONS' && origin !== null) {
-        const refused = self.#checkHost(request) ?? self.#checkOrigin(request);
+        const channel = self.#channelOf(request);
+        const refused = self.#checkHost(request, channel) ?? self.#checkOrigin(request, channel);
         if (refused !== undefined) return refused;
         return new Response(null, {
           status: 204,
@@ -605,7 +777,7 @@ export class ApiServer {
         upgrade === undefined ? self.guard(request) : self.#guardSocket(request, upgrade);
       if (refused !== undefined) return refused;
       // A file of the web interface: answered here, with its own headers, and no CORS headers.
-      if (options.web?.isStaticRequest(request) === true) {
+      if (options.web?.isStaticRequest(request) === true && self.#channelOf(request) === 'local') {
         return options.web.serve(request);
       }
       const declared = Number(request.headers.get('content-length') ?? '0');
@@ -661,6 +833,11 @@ export class ApiServer {
     if (entry === undefined) return failure(new ApiFailure('not_found', 'No such route'));
     const { route } = entry;
     const request = c.req.raw;
+    // [proposta] A paired device is for using the daemon, not for running it (see `OWNER_ONLY_ROUTES`).
+    if (this.#requestDevices.has(request) && this.#options.remote?.isOwnerOnly(id) === true) {
+      this.#record('token', request.method);
+      throw new ApiFailure('forbidden', 'This route is for the owner token');
+    }
     const params = parsePart(route.params, c.req.param(), 'path');
     const query = parsePart(route.query, queryOf(request), 'query');
     const headers = parsePart(route.headers, headersOf(request), 'header');
@@ -689,7 +866,7 @@ export class ApiServer {
     const sessionSignal = this.#requestSessions.get(request);
     if (sessionSignal?.aborted === true) {
       this.#record('token', request.method);
-      throw new ApiFailure('unauthorized', 'The web session ended', {
+      throw new ApiFailure('unauthorized', this.#sessionEndedMessage(request), {
         headers: { 'cache-control': 'no-store' },
       });
     }
@@ -718,6 +895,11 @@ export class ApiServer {
       ...upgrade,
     });
     return this.#answer(entry, result);
+  }
+
+  /** What a request says when what it was let in with ended: a revoked device, or a web session. */
+  #sessionEndedMessage(request: Request): string {
+    return this.#requestDevices.has(request) ? 'The device was revoked' : 'The web session ended';
   }
 
   #answer(entry: HandlerEntry, result: unknown): Response {

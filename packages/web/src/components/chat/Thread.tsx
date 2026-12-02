@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MPL-2.0
+import { entryTextOf, type ChatEntry, type EntryText } from '@otheater/client';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { entryTranslate, type ChatTranslate } from './texts.js';
+
+type SysTone = '' | 'ok' | 'warn';
+
+/** The tag of a line of the system: the kind of notice, or the kind of the entry. */
+function tagOf(entry: ChatEntry): string {
+  const { body } = entry;
+  switch (body.kind) {
+    case 'system':
+      return body.notice.kind;
+    case 'shellRefused':
+      return 'shell_refused';
+    default:
+      return body.kind;
+  }
+}
+
+/** [proposta] The tone of a line: a wait, a refusal or a failure warns; the rest is neutral. */
+function toneOf(entry: ChatEntry): SysTone {
+  const { body } = entry;
+  switch (body.kind) {
+    case 'error':
+    case 'held':
+    case 'shellRefused':
+      return 'warn';
+    case 'system':
+      return body.notice.kind === 'selection_wait' ||
+        body.notice.kind === 'reset_wait' ||
+        body.notice.kind === 'director_failover' ||
+        body.notice.kind === 'workflow_budget'
+        ? 'warn'
+        : '';
+    default:
+      return '';
+  }
+}
+
+function Terminal(props: { readonly text: EntryText }) {
+  const block = props.text.terminal;
+  if (block === undefined) return null;
+  return (
+    <div className="term">
+      <div className="hd">{block.header}</div>
+      {block.output.map((line, at) => (
+        <div key={at}>{line}</div>
+      ))}
+      {block.notes.map((note, at) => (
+        <div key={`n${String(at)}`} className={`n-${note.tone}`}>
+          {note.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Line(props: {
+  readonly entry: ChatEntry;
+  readonly text: EntryText;
+  readonly t: ChatTranslate;
+}) {
+  const { entry, text, t } = props;
+  if (text.terminal !== undefined) {
+    return (
+      <div className="m orq">
+        <Terminal text={text} />
+        <div className="meta">{text.at}</div>
+      </div>
+    );
+  }
+  if (entry.who === 'you') {
+    return <div className={entry.queued === true ? 'm you q' : 'm you'}>{text.text}</div>;
+  }
+  if (entry.who === 'director') {
+    return (
+      <div className="m orq">
+        {text.text}
+        <div className="meta">{text.at}</div>
+      </div>
+    );
+  }
+  const tone = toneOf(entry);
+  return (
+    <div className={tone === '' ? 'sys' : `sys ${tone}`}>
+      <span className="tag">{t(`chat.tag.${tagOf(entry)}`, { defaultValue: tagOf(entry) })}</span>
+      {text.text}
+      <time>{text.at}</time>
+    </div>
+  );
+}
+
+export interface ThreadProps {
+  readonly entries: readonly ChatEntry[];
+  /** What follows the messages: the cards of the pending decisions. */
+  readonly children?: ReactNode;
+  /** Changes when something new is drawn after the entries (a card), so the thread scrolls to it. */
+  readonly tail: number;
+}
+
+/**
+ * The thread of the chat (`.msgs`): the messages of the Producer and of the Director, the lines of
+ * the system (the author, the reviewer, the script, a wait, a notice) and the blocks of the `!`
+ * commands, with the words of the same catalog the TUI reads (`chat.entry`). It stays at the end
+ * while something new arrives, unless the Producer scrolled up to read.
+ */
+export function Thread(props: ThreadProps) {
+  const { t, i18n } = useTranslation();
+  const element = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const texts = useMemo(() => {
+    const translate = entryTranslate(t as ChatTranslate);
+    return props.entries.map((entry) => entryTextOf(translate, entry));
+    // `i18n.language` makes the words follow the language that changes without a new `t`.
+  }, [props.entries, t, i18n.language]);
+
+  useEffect(() => {
+    const node = element.current;
+    if (node !== null && atEnd.current) node.scrollTop = node.scrollHeight;
+  }, [texts, props.tail]);
+
+  return (
+    <div
+      className="msgs"
+      id="msgs"
+      ref={element}
+      onScroll={(event) => {
+        const node = event.currentTarget;
+        atEnd.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48;
+      }}
+    >
+      <div className="msgs-in" id="msgs-in">
+        {props.entries.length === 0 && props.children === undefined ? (
+          <div className="chat-empty">{t('chat.empty')}</div>
+        ) : null}
+        {props.entries.map((entry, at) => {
+          const text = texts[at];
+          return text === undefined ? null : (
+            <Line key={entry.id} entry={entry} text={text} t={t as ChatTranslate} />
+          );
+        })}
+        {props.children}
+      </div>
+    </div>
+  );
+}

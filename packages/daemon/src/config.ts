@@ -781,9 +781,37 @@ export const SANDBOX_MODES = ['runtime', 'off'] as const;
 export const API_TOKEN_MODES = ['persistent', 'per_start'] as const;
 export type ApiTokenMode = (typeof API_TOKEN_MODES)[number];
 
-/** `api.remote`: where the API listens. Only `off` (loopback) works until Phase 12. */
+/**
+ * `api.remote`: where the API listens beyond the loopback (Phase 12, P18a; N165, N168, N396). `off`
+ * (default): the loopback only. `vpn`: also on the address of the VPN interface, with TLS of its own.
+ * `proxy`: still the loopback only, behind a reverse proxy that ends the TLS.
+ */
 export const API_REMOTE_MODES = ['off', 'vpn', 'proxy'] as const;
 export type ApiRemoteMode = (typeof API_REMOTE_MODES)[number];
+
+/**
+ * `api.proxy.forwarded_proto` [proposta]: `require` (default) refuses a request that came through the
+ * proxy without `X-Forwarded-Proto: https` (the proxy would be handing the API over plain HTTP);
+ * `ignore` skips that check, for a proxy that cannot send the header.
+ */
+export const API_PROXY_FORWARDED_PROTO_MODES = ['require', 'ignore'] as const;
+export type ApiProxyForwardedProtoMode = (typeof API_PROXY_FORWARDED_PROTO_MODES)[number];
+
+/**
+ * `api.remote_owner_token` [proposta]: `refuse` (default) turns away the owner token (the one in
+ * `api-token`) on the VPN address and behind the proxy, where only the token of a paired device is
+ * taken, so a device that leaks its token is revoked alone and the owner token never travels; `accept`
+ * lets the owner token in on those addresses too.
+ */
+export const API_REMOTE_OWNER_TOKEN_MODES = ['refuse', 'accept'] as const;
+export type ApiRemoteOwnerTokenMode = (typeof API_REMOTE_OWNER_TOKEN_MODES)[number];
+
+/** A host name or an address of the VPN as a `Host` header names it (no port, no scheme, no path). */
+const VPN_HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+
+/** The name of a network interface: what `os.networkInterfaces()` calls it (spaces allowed, as on Windows). */
+// eslint-disable-next-line no-control-regex -- the point is to refuse control characters
+const INTERFACE_NAME_PATTERN = /^[^\u0000-\u001f\u007f/\\]{1,64}$/;
 
 /** True for the text of an origin as a browser writes it: scheme, host, optional port, no path. */
 function isOriginText(text: string): boolean {
@@ -3789,16 +3817,81 @@ export const DaemonConfigSchema = z
          */
         token: z.enum(API_TOKEN_MODES).default('persistent'),
         /**
-         * `off` (default): loopback only. `vpn` and `proxy` (N165, N166) come in Phase 12 and are
-         * refused for now, so a typo or a copied config never opens the API beyond the machine.
+         * `off` (default): loopback only. `vpn` (N168): the API also listens on the address of the VPN
+         * interface (`vpn_interface`), over TLS with a certificate of the daemon whose fingerprint a
+         * device pins. `proxy` (N396): behind a reverse proxy that ends the TLS (`proxy`). If the remote
+         * side cannot start the daemon goes on with the loopback only and says why (`api.remote.degraded`).
          */
-        remote: z
-          .enum(API_REMOTE_MODES)
-          .default('off')
-          .refine((mode) => mode === 'off', {
-            message:
-              'api.remote vpn and proxy are not available yet (Phase 12); only off is accepted',
-          }),
+        remote: z.enum(API_REMOTE_MODES).default('off'),
+        /**
+         * `auto` (default): the first interface that looks like a VPN (`tailscale0`, `wg0`, `utun`, ...),
+         * read at each start; or the name of one interface (`tailscale0`). [proposta] An interface that
+         * does not exist is not a fallback to another one: the remote side stays down.
+         */
+        vpn_interface: z
+          .string()
+          .refine((name) => name === 'auto' || INTERFACE_NAME_PATTERN.test(name), {
+            message: 'expected auto or the name of a network interface (such as tailscale0)',
+          })
+          .default('auto'),
+        vpn: z
+          .strictObject({
+            /**
+             * [proposta: 7443] The port of the VPN address, fixed so a paired device keeps finding the
+             * daemon after a restart; `auto` lets the system pick (then the pairing code carries it).
+             */
+            port: z.union([z.literal('auto'), z.int().min(1024).max(65535)]).default(7443),
+            /**
+             * [proposta] Other names the VPN address answers to (the MagicDNS name, say). They are
+             * accepted in `Host` and put in the certificate; the address of the interface always is.
+             */
+            hosts: z
+              .array(
+                z.string().refine((host) => VPN_HOST_PATTERN.test(host), {
+                  message: 'expected a host name or an address, with no port or scheme',
+                }),
+              )
+              .default([]),
+            /**
+             * [proposta: 3650d] How long the certificate the daemon makes is valid. The device pins the
+             * fingerprint, not the date, so a long life only avoids a surprise: a new certificate means
+             * pairing again.
+             */
+            cert_validity: DurationSchema.prefault('3650d'),
+          })
+          .prefault({}),
+        proxy: z
+          .strictObject({
+            /**
+             * The address the proxy answers on, as an origin (`https://ot.example.com`). Needed by
+             * `api.remote: proxy`: it is the `Host` the daemon accepts from the proxy and the address
+             * the pairing code hands to a device. Only `https`.
+             */
+            public_url: z
+              .string()
+              .refine((text) => isOriginText(text) && text.startsWith('https://'), {
+                message: 'expected an https origin such as https://ot.example.com (no path)',
+              })
+              .optional(),
+            /** [proposta] `require` (default) or `ignore`: see `API_PROXY_FORWARDED_PROTO_MODES`. */
+            forwarded_proto: z.enum(API_PROXY_FORWARDED_PROTO_MODES).default('require'),
+          })
+          .prefault({}),
+        pair: z
+          .strictObject({
+            /** [proposta: 2m] How long a pairing code (`ot pair`) is good for. */
+            ttl: DurationSchema.prefault('2m'),
+            /**
+             * [proposta: 5] Wrong tries a code takes before it is burned: the next one needs a new code
+             * (six digits are a million tries, so the limit is what makes guessing hopeless).
+             */
+            max_attempts: z.int().min(1).max(20).default(5),
+            /** [proposta: 16] Devices paired at once; past it a pairing is refused until one is revoked. */
+            max_devices: z.int().min(1).max(256).default(16),
+          })
+          .prefault({}),
+        /** [proposta] `refuse` (default) or `accept`: see `API_REMOTE_OWNER_TOKEN_MODES`. */
+        remote_owner_token: z.enum(API_REMOTE_OWNER_TOKEN_MODES).default('refuse'),
         cors: z
           .strictObject({
             /**
@@ -3917,6 +4010,10 @@ export const DaemonConfigSchema = z
             resume_window: DurationSchema.prefault('250ms'),
           })
           .prefault({}),
+      })
+      .refine((api) => api.remote !== 'proxy' || api.proxy.public_url !== undefined, {
+        path: ['proxy', 'public_url'],
+        message: 'api.remote proxy needs api.proxy.public_url (the address the proxy answers on)',
       })
       .prefault({}),
     events: z
