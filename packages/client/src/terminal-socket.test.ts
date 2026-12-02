@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ChatTicket, TerminalInfo, TerminalServerMessage } from '@otheater/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ApiClient } from './client.js';
 import type { ConnectionDetail, ConnectionState } from './connection.js';
 import { ApiInputError, ApiNetworkError, ApiProtocolError, ApiRequestError } from './errors.js';
 import { createFakeSockets, type FakeWebSocket } from './fake-websocket.test-support.js';
+import { startTestDaemon, type TestDaemon } from './test-daemon.test-support.js';
 import { createTestClock, waitFor, type TestClock } from './test-clock.test-support.js';
 import {
   TerminalNotOpenError,
@@ -13,9 +15,11 @@ import {
 } from './terminal-socket.js';
 
 const sockets: TerminalSocket[] = [];
+const daemons: TestDaemon[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.close();
+  for (const daemon of daemons.splice(0)) await daemon.close();
 });
 
 const ticketNumber = (n: number): string => `ticket-${String(n).padStart(12, '0')}`;
@@ -300,3 +304,50 @@ function rigWithDetails(): Rig & { readonly details: ConnectionDetail[] } {
   base.terminal.onState((_state, detail) => details.push(detail));
   return { ...base, details };
 }
+
+describe('ApiClient.terminal', () => {
+  it('gets the ticket with the token of the client and keeps the token out of the socket URL', async () => {
+    const ticket = 'ticket-abcdefghijklmnop';
+    const daemon = await startTestDaemon({
+      handler: (request) =>
+        request.method === 'POST' && request.target === '/v1/terminal-tickets'
+          ? { json: { ticket, expiresInMs: 30_000 } }
+          : undefined,
+    });
+    daemons.push(daemon);
+    const { Socket, sockets: made } = createFakeSockets();
+    const client = new ApiClient({
+      url: daemon.url,
+      token: daemon.token,
+      daemonId: daemon.daemonId,
+    });
+    const terminal = client.terminal('S1', { webSocket: Socket, clock: createTestClock() });
+    sockets.push(terminal);
+    terminal.start();
+    const socket = await openSocket(made);
+    const request = daemon.requests.find((entry) => entry.target === '/v1/terminal-tickets');
+    expect(request?.headers.authorization).toBe(`Bearer ${daemon.token}`);
+    expect(JSON.parse(request?.body ?? '{}')).toEqual({ scenarioId: 'S1' });
+    const wsUrl = daemon.url.replace('http:', 'ws:');
+    expect(socket.url).toBe(`${wsUrl}/v1/scenarios/S1/terminal?ticket=${ticket}`);
+    expect(socket.url).not.toContain(daemon.token);
+  });
+
+  it('stops at once when the daemon answers 404 to the ticket', async () => {
+    const daemon = await startTestDaemon({
+      handler: (request) =>
+        request.target === '/v1/terminal-tickets'
+          ? { status: 404, json: { error: { code: 'not_found', message: 'No such scenario' } } }
+          : undefined,
+    });
+    daemons.push(daemon);
+    const { Socket, sockets: made } = createFakeSockets();
+    const client = new ApiClient({ url: daemon.url, token: daemon.token });
+    const terminal = client.terminal('S404', { webSocket: Socket, clock: createTestClock() });
+    sockets.push(terminal);
+    terminal.start();
+    await terminal.done;
+    expect(made).toHaveLength(0);
+    expect(terminal.detail.error).toMatchObject({ status: 404, code: 'not_found' });
+  });
+});

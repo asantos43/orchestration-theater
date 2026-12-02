@@ -7,6 +7,7 @@
     "overview": "Overview",
     "trajectories": "Trajectories",
     "usage": "Usage",
+    "terminal": "Terminal",
     "settings": "Settings",
     "plugins": "Plugins",
     "workflows": "Workflows",
@@ -421,7 +422,14 @@
       "shell_refused": "!",
       "shellStarted": "!",
       "shellFinished": "!",
-      "shellRefused": "!"
+      "shellRefused": "!",
+      "web_element": "web_element",
+      "code_snippet": "code_snippet",
+      "terminal_snippet": "terminal_snippet"
+    },
+    "indicationNote": {
+      "attached": "snippet attached",
+      "captured": "capture attached"
     }
   },
   "overview": {
@@ -838,6 +846,47 @@
       "noSink": "The chat does not take file selections yet.",
       "noSelection": "Select some text first, then press Ctrl+Shift+L."
     }
+  },
+  "terminal": {
+    "newSession": "+ new session",
+    "closeSession": "Close session",
+    "modes": {
+      "sandbox": "sandbox",
+      "host": "host"
+    },
+    "indicate": "Indicate selection",
+    "indicateTitle": "Select part of the terminal screen; it becomes an indication (terminal_snippet)",
+    "stop": "■ Stop process",
+    "clear": "Clear",
+    "place": {
+      "sandbox": "sandbox on",
+      "host": "no sandbox",
+      "off": "terminal off"
+    },
+    "appKey": "app.terminal: {{mode}}",
+    "detail": {
+      "sandbox": "Writes only in the worktree and network only to localhost (app.terminal: sandbox).",
+      "host": "The shell runs with your user's permissions (app.terminal: host).",
+      "off": "The terminal is off on this daemon (app.terminal: off)."
+    },
+    "snippetLabel_one": "{{name}} · {{count}} line",
+    "snippetLabel_other": "{{name}} · {{count}} lines",
+    "interrupted": "process {{pid}} interrupted (SIGINT)",
+    "noProcess": "no process running in this session",
+    "pidRunning": "pid {{pid}} running",
+    "inputLabel": "Terminal command",
+    "noScenario": "Open a scenario to use the terminal.",
+    "shellName": "shell {{n}}",
+    "running": "running",
+    "exitedCode": "exited (code {{code}})",
+    "exitedSignal": "exited ({{signal}})",
+    "connection": {
+      "connecting": "connecting…",
+      "open": "connected",
+      "retrying": "reconnecting…",
+      "closed": "disconnected"
+    },
+    "empty": "No open session. Use “+ new session”."
   },
   "workflows": {
     "loading": "Reading the library...",
@@ -1345,6 +1394,14 @@
         "redirect": "2. redirects with state",
         "steps": "1. authorize()  3. callback(code)"
       }
+    },
+    "terminal": {
+      "refresh": "✓ session.refresh › renews before expiring (21 ms)",
+      "missingEnv": "  GOOGLE_CLIENT_ID missing in the test environment",
+      "summary": "Tests: 11 ok, 1 failed (12)",
+      "server": "server",
+      "listening": "api listening on http://localhost:3000",
+      "notFound": "command not found"
     }
   },
   "work": {
