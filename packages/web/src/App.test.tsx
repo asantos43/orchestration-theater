@@ -246,8 +246,13 @@ describe('what the page shows', () => {
       /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample)\.[A-Za-z0-9-]+/;
     const found: string[] = [];
     const scan = () => {
-      const text = container.textContent;
-      if (raw.test(text)) found.push(raw.exec(text)?.[0] ?? '');
+      // Each text node on its own: the text of the page glued together makes false keys where a
+      // sentence that ends in "chat." touches the next element ("src/auth/oauth.ts").
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent ?? '';
+        if (raw.test(text)) found.push(raw.exec(text)?.[0] ?? '');
+      }
       for (const element of container.querySelectorAll('[title]')) {
         const title = element.getAttribute('title') ?? '';
         if (raw.test(title)) found.push(title);
