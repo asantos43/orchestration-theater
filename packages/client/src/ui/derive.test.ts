@@ -8,7 +8,12 @@ import {
   detectKeymapEnvironment,
   filterPalette,
   formatKeyLabel,
+  jumpSection,
+  paletteBlocks,
+  paletteItemsOf,
+  paletteLines,
   resolveKeymap,
+  type UiPaletteItem,
   type UiTranslate,
 } from './index.js';
 
@@ -35,6 +40,145 @@ describe('labels', () => {
     expect(formatKeyLabel('Alt+S', 'mac')).toBe('Option+S');
     expect(formatKeyLabel('F1', 'mac')).toBe('F1');
     expect(formatKeyLabel('not a key', 'other')).toBe('not a key');
+  });
+
+  it('ui.keymap.labels: caret writes a plain Ctrl key as the mockup does (^B, ^←) and leaves the others', () => {
+    expect(formatKeyLabel('Ctrl+B', 'other', 'caret')).toBe('^B');
+    expect(formatKeyLabel('Ctrl+Left', 'other', 'caret')).toBe('^←');
+    expect(formatKeyLabel('Ctrl+Right', 'other', 'caret')).toBe('^→');
+    expect(formatKeyLabel('Alt+S', 'other', 'caret')).toBe('Alt+S');
+    expect(formatKeyLabel('Ctrl+Shift+Left', 'other', 'caret')).toBe('Ctrl+Shift+←');
+    expect(formatKeyLabel('Ctrl+B', 'other', 'plain')).toBe('Ctrl+B');
+    expect(formatKeyLabel('Ctrl+B', 'other')).toBe('Ctrl+B');
+  });
+
+  it('the palette and the bar take the style from the keymap', () => {
+    const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
+      preset: 'classic',
+      environment: detectKeymapEnvironment({}, 'linux'),
+      labels: 'caret',
+    });
+    if (!result.ok) throw new Error('keymap refused');
+    const rows = derivePalette(DEFAULT_UI_REGISTRY, result.keymap);
+    expect(rows.find((row) => row.id === 'layout.toggleSidebar')?.labels).toEqual(['^B']);
+    expect(rows.find((row) => row.id === 'tabs.add')?.labels).toEqual(['^T']);
+  });
+});
+
+describe('the keys of the mockup as the default (N409)', () => {
+  function mockupKeymap() {
+    const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
+      preset: 'classic',
+      environment: detectKeymapEnvironment({}, 'linux'),
+      labels: 'caret',
+    });
+    if (!result.ok) throw new Error('keymap refused');
+    return result.keymap;
+  }
+
+  it('the bar shows ^B, ^T, ^W and ^K', () => {
+    const labels = deriveShortcutBar(DEFAULT_UI_REGISTRY, mockupKeymap()).map((item) => item.label);
+    expect(labels).toEqual(expect.arrayContaining(['^B', '^T', '^W', '^K']));
+    expect(labels.join(' ')).not.toContain('Alt+');
+  });
+
+  it('the help writes the keys of the mockup, and the arrows of the chat as ^← and ^→', () => {
+    const help = deriveHelp(DEFAULT_UI_REGISTRY, mockupKeymap());
+    const layout = help.find((group) => group.id === 'layout');
+    const labelsOf = (id: string) => layout?.rows.find((row) => row.id === id)?.labels;
+    expect(labelsOf('layout.toggleSidebar')).toEqual(['^B']);
+    expect(labelsOf('layout.narrowChat')).toEqual(['^←']);
+    expect(labelsOf('layout.widenChat')).toEqual(['^→']);
+  });
+});
+
+describe('the keys of the mockup (N35, N403)', () => {
+  it('both presets resolve with no conflict, and Ctrl+T opens a tab in agents and in classic', () => {
+    for (const preset of ['agents', 'classic']) {
+      const keymap = keymapOf('linux', {}, preset);
+      expect(keymap.bindings.get('tabs.add'), preset).toContain('Ctrl+T');
+    }
+    expect(keymapOf('linux').bindings.get('tabs.add')?.[0]).toBe('Alt+A');
+  });
+
+  it('the theme picker is a command of the palette with no key of its own', () => {
+    const rows = derivePalette(DEFAULT_UI_REGISTRY, keymapOf('linux'));
+    const theme = rows.find((row) => row.id === 'theme.open');
+    expect(theme?.section).toBe('commands');
+    expect(theme?.keys).toEqual([]);
+  });
+
+  it('the tabs are the screens of the palette, and the commands are the rest', () => {
+    const rows = derivePalette(DEFAULT_UI_REGISTRY, keymapOf('linux'));
+    expect(rows.find((row) => row.id === 'tabs.open.settings')?.section).toBe('screens');
+    expect(rows.find((row) => row.id === 'layout.toggleSidebar')?.section).toBe('commands');
+  });
+});
+
+describe('the palette by sections (N403, drawPaleta)', () => {
+  const item = (id: string, section: UiPaletteItem['section'], title: string): UiPaletteItem => ({
+    id,
+    section,
+    title,
+    right: '',
+  });
+  const items: UiPaletteItem[] = [
+    item('agent:1', 'agents', 'gpt-5@codex/conta-1'),
+    item('cmd.b', 'commands', 'Ordenar'),
+    item('scenario:1', 'scenarios', 'Billing API'),
+    item('tab.a', 'screens', 'Visão geral'),
+    item('cmd.a', 'commands', 'Abrir'),
+  ];
+
+  it('orders the sections as the mockup does: screens, commands, scenarios, agents', () => {
+    const blocks = paletteBlocks(items, '');
+    expect(blocks.map((block) => block.section)).toEqual([
+      'screens',
+      'commands',
+      'scenarios',
+      'agents',
+    ]);
+    expect(paletteLines(blocks).map((line) => line.id)).toEqual([
+      'tab.a',
+      'cmd.b',
+      'cmd.a',
+      'scenario:1',
+      'agent:1',
+    ]);
+  });
+
+  it('leaves out the sections with no line and filters by title or id, without accents', () => {
+    expect(paletteBlocks(items, 'visao').map((block) => block.section)).toEqual(['screens']);
+    expect(paletteBlocks(items, 'scenario:').map((block) => block.section)).toEqual(['scenarios']);
+    expect(paletteBlocks(items, 'zzz')).toEqual([]);
+  });
+
+  it('flat is one list with no section', () => {
+    const blocks = paletteBlocks(items, '', 'flat');
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.section).toBeUndefined();
+    expect(blocks[0]?.items).toHaveLength(items.length);
+    expect(paletteBlocks(items, 'zzz', 'flat')).toEqual([]);
+  });
+
+  it('Tab goes to the first line of the next section and goes round; Shift+Tab goes back', () => {
+    const blocks = paletteBlocks(items, '');
+    expect(jumpSection(blocks, 'tab.a', 1)).toBe('cmd.b');
+    expect(jumpSection(blocks, 'cmd.a', 1)).toBe('scenario:1');
+    expect(jumpSection(blocks, 'agent:1', 1)).toBe('tab.a');
+    expect(jumpSection(blocks, 'tab.a', -1)).toBe('agent:1');
+    expect(jumpSection(blocks, undefined, 1)).toBe('tab.a');
+    expect(jumpSection([], 'x', 1)).toBeUndefined();
+    const one = paletteBlocks(items, 'visao');
+    expect(jumpSection(one, 'tab.a', 1)).toBe('tab.a');
+  });
+
+  it('the lines of the registry carry the title and the first key at the right', () => {
+    const rows = derivePalette(DEFAULT_UI_REGISTRY, keymapOf('linux'));
+    const lines = paletteItemsOf(rows, echo);
+    const sidebar = lines.find((line) => line.id === 'layout.toggleSidebar');
+    expect(sidebar?.title).toBe('actions.layout.toggleSidebar');
+    expect(sidebar?.right).toBe('Alt+S');
   });
 });
 

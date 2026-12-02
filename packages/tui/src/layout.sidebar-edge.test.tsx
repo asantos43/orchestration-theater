@@ -68,10 +68,10 @@ async function open(
   return { app, online };
 }
 
-/** Columns where each frame of the body starts (`╭` of the second row). */
+/** Columns where each frame of the body starts (`╭`, or `┏` for the one with the focus, of the second row). */
 function frames(frame: string): number[] {
   const row = frame.split('\n')[1] ?? '';
-  return Array.from(row).flatMap((char, index) => (char === '╭' ? [index] : []));
+  return Array.from(row).flatMap((char, index) => ('╭┏'.includes(char) ? [index] : []));
 }
 
 async function waitUntil(check: () => boolean, ms = 3000): Promise<void> {

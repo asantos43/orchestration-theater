@@ -215,6 +215,8 @@ export function seedStores(stores: DaemonStores): { scenarios: ApiScenario[] } {
 export function settingsWith(layout: Partial<UiSettings['tuiLayout']>): UiSettings {
   return {
     ...DEFAULT_UI_SETTINGS,
+    focusBorder: 'round',
+    keymap: { ...DEFAULT_UI_SETTINGS.keymap, preset: 'agents', labels: 'plain' },
     tuiLayout: { ...DEFAULT_UI_SETTINGS.tuiLayout, density: 'compact', ...layout },
   };
 }

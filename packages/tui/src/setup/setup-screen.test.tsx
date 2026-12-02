@@ -50,7 +50,7 @@ const SHIFT_DOWN = '\x1b[1;2B';
 const TAB = '\t';
 
 const keymap = buildTuiKeymap(
-  { preset: 'agents', environment: 'auto', overrides: {} },
+  { preset: 'agents', environment: 'auto', overrides: {}, labels: 'plain' },
   { env: {}, platform: 'linux' },
 );
 

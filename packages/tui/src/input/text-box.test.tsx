@@ -806,9 +806,9 @@ describe('the text box', () => {
     });
 
     it('follows ui.keymap.overrides: the new line can be moved to another key', async () => {
-      const box = mount({ keymap: keymapOf('agents', { 'input.newline': 'Ctrl+T' }) });
+      const box = mount({ keymap: keymapOf('agents', { 'input.newline': 'Ctrl+X' }) });
       await box.press('a');
-      await box.press('\x14');
+      await box.press('\x18');
       await box.press('b');
       expect(await result(box)).toBe('a\nb');
     });

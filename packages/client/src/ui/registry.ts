@@ -34,6 +34,18 @@ const KeysSchema = z
   .partialRecord(SurfaceSchema, z.record(z.string().min(1), KeyBindingsSchema))
   .default({});
 
+/**
+ * The sections of the palette, in the order they are drawn (N403, `drawPaleta` of the mockup).
+ * `screens` and `commands` are the registry's: a tab opens a screen, an action is a command.
+ * `scenarios` and `agents` are made of what is alive (the interface adds them), so no entry of the
+ * registry belongs to them.
+ */
+export const UI_PALETTE_SECTIONS = ['screens', 'commands', 'scenarios', 'agents'] as const;
+export type UiPaletteSection = (typeof UI_PALETTE_SECTIONS)[number];
+/** The sections an entry of the registry can be in. */
+export const UI_REGISTRY_PALETTE_SECTIONS = ['screens', 'commands'] as const;
+const PaletteSectionSchema = z.enum(UI_REGISTRY_PALETTE_SECTIONS);
+
 const TextKeySchema = z.string().min(1);
 const GroupIdSchema = z.string().regex(/^[a-z][A-Za-z0-9]*$/);
 
@@ -61,6 +73,8 @@ export const UiActionSchema = z.strictObject({
     .default([...UI_SURFACES]),
   /** Whether the palette lists it. Every action should be reachable from the palette (5.13). */
   palette: z.boolean().default(true),
+  /** The section of the palette it is listed in; the commands by default. */
+  section: PaletteSectionSchema.default('commands'),
   keys: KeysSchema,
   bar: BarSchema.optional(),
 });
@@ -102,6 +116,8 @@ export interface UiEntry {
   readonly context: UiContext;
   readonly surfaces: readonly UiSurface[];
   readonly palette: boolean;
+  /** The section of the palette: `screens` for a tab, `commands` for an action (unless it says). */
+  readonly section: z.output<typeof PaletteSectionSchema>;
   readonly keys: z.output<typeof KeysSchema>;
   readonly bar?: z.output<typeof BarSchema> | undefined;
 }
@@ -173,6 +189,7 @@ export function createUiRegistry(definition: UiRegistryDefinition): UiRegistry {
       context: action.context,
       surfaces: action.surfaces,
       palette: action.palette,
+      section: action.section,
       keys: action.keys,
       bar: action.bar,
     });
@@ -187,6 +204,7 @@ export function createUiRegistry(definition: UiRegistryDefinition): UiRegistry {
       context: 'global',
       surfaces: [...UI_SURFACES],
       palette: true,
+      section: 'screens',
       keys: tab.keys,
     });
   }

@@ -63,7 +63,7 @@ export function buildTuiKeymap(
 export function useTuiKeymap(settings: UiKeymapSettings, environment?: KeyEnvironment): TuiKeymap {
   return useMemo(
     () => buildTuiKeymap(settings, environment),
-    [settings.preset, settings.environment, settings.overrides, environment],
+    [settings.preset, settings.environment, settings.labels, settings.overrides, environment],
   );
 }
 

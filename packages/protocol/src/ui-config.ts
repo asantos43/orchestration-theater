@@ -10,13 +10,24 @@ import { isKeyCombo } from './key-combo.js';
  * interfaces read the same shape (`GET /v1/config`) and the daemon validates it at start-up.
  */
 
-/** `agents` (the default: the text box keeps the editing keys) or `classic` (the Ctrl keys of v0.7). */
+/**
+ * `classic` (the default: the Ctrl keys of the mockup and of v0.7, accepted by the owner on 2026-12-01, N409;
+ * inside the text box `Ctrl+B` and `Ctrl+←/→` still edit the text, N35) or `agents` (the text box keeps
+ * the editing keys and the layout takes `Alt` keys).
+ */
 export const UI_KEYMAP_PRESETS = ['agents', 'classic'] as const;
 /**
  * [proposta] `auto` applies the defaults of the environment the interface detects (macOS, `TMUX`,
  * `TERM_PROGRAM=vscode`); `none` ignores them and uses the preset as it is.
  */
 export const UI_KEYMAP_ENVIRONMENTS = ['auto', 'none'] as const;
+/**
+ * How a key is written in the bar, the palette and the help (N35, N403; the default is accepted by
+ * the owner on 2026-12-01, N409): `caret` (default) is the mockup's `^B` for Ctrl and `^←/^→` for the
+ * arrows (Alt stays `Alt+S`), `plain` is `Ctrl+B` and `Alt+S`.
+ */
+export const UI_KEY_LABEL_STYLES = ['plain', 'caret'] as const;
+export type UiKeyLabelStyle = (typeof UI_KEY_LABEL_STYLES)[number];
 export const UI_CLIPBOARD_COPY_MODES = ['osc52', 'system', 'auto', 'off'] as const;
 export const UI_MOUSE_MODES = ['full', 'wheel', 'off'] as const;
 export const UI_KEY_RENDER_MODES = ['flush', 'throttle'] as const;
@@ -65,16 +76,18 @@ export const KeyComboTextSchema = z.string().refine(isKeyCombo, {
 
 /**
  * `ui.keymap` (architecture 5.13, N35).
- * - `preset`: `agents` (default) or `classic`;
+ * - `preset`: `classic` (default, the keys of the mockup) or `agents`;
  * - `overrides`: action id to the combination or list of combinations that replaces the preset's
  *   for that action; an empty list takes the shortcut away (the command stays in the palette).
  *   The ids belong to the registry of `@otheater/client`, which also refuses a repeated
  *   combination and warns about the list of collisions;
- * - `environment`: see {@link UI_KEYMAP_ENVIRONMENTS}.
+ * - `environment`: see {@link UI_KEYMAP_ENVIRONMENTS};
+ * - `labels`: see {@link UI_KEY_LABEL_STYLES} (accepted by the owner on 2026-12-01, N409).
  */
 export const UiKeymapConfigSchema = z.strictObject({
-  preset: z.enum(UI_KEYMAP_PRESETS).default('agents'),
+  preset: z.enum(UI_KEYMAP_PRESETS).default('classic'),
   environment: z.enum(UI_KEYMAP_ENVIRONMENTS).default('auto'),
+  labels: z.enum(UI_KEY_LABEL_STYLES).default('caret'),
   overrides: z
     .record(z.string().min(1), z.union([KeyComboTextSchema, z.array(KeyComboTextSchema)]))
     .default({}),
@@ -693,8 +706,34 @@ export type UiQuotaConfig = z.output<typeof UiQuotaConfigSchema>;
  * mockup, in true colour (a terminal with fewer colours gets the nearest ones); `terminal` is the
  * 16 named colours, which follow the theme of the terminal the person uses.
  */
-export const UI_THEME_MODES = ['otheater', 'terminal'] as const;
+export const UI_THEME_MODES = ['otheater', 'otheater-light', 'auto', 'terminal'] as const;
 export type UiThemeMode = (typeof UI_THEME_MODES)[number];
 
-/** `ui.theme` [proposta]: {@link UI_THEME_MODES}. */
+/**
+ * `ui.themePreview` (N403, `drawTema` of the mockup; accepted by the owner on 2026-12-01 (N409)): `live` (default) shows the theme
+ * of the row under the cursor in the theme picker at once (Enter keeps it, Esc goes back to the
+ * one in force); `off` changes nothing until Enter.
+ */
+export const UI_THEME_PREVIEW_MODES = ['live', 'off'] as const;
+export type UiThemePreviewMode = (typeof UI_THEME_PREVIEW_MODES)[number];
+export const UiThemePreviewSchema = z.enum(UI_THEME_PREVIEW_MODES);
+
+/**
+ * `ui.focusBorder` (N403; accepted by the owner on 2026-12-01 (N409)): the border of the area that has the focus. `thick` (default)
+ * is the mockup's highlight (`┏━┓` in the accent colour of the theme); `round` keeps the rounded
+ * border and only changes its colour.
+ */
+export const UI_FOCUS_BORDER_MODES = ['thick', 'round'] as const;
+export type UiFocusBorderMode = (typeof UI_FOCUS_BORDER_MODES)[number];
+export const UiFocusBorderSchema = z.enum(UI_FOCUS_BORDER_MODES);
+
+/**
+ * `ui.paletteLayout` (N403, `drawPaleta`; accepted by the owner on 2026-12-01 (N409)): `sections` (default) lists the palette by
+ * section (screens, commands, scenarios, agents) and Tab jumps to the next; `flat` is one list.
+ */
+export const UI_PALETTE_LAYOUT_MODES = ['sections', 'flat'] as const;
+export type UiPaletteLayoutMode = (typeof UI_PALETTE_LAYOUT_MODES)[number];
+export const UiPaletteLayoutSchema = z.enum(UI_PALETTE_LAYOUT_MODES);
+
+/** `ui.theme` (accepted by the owner on 2026-12-01 (N409)): {@link UI_THEME_MODES}. */
 export const UiThemeModeSchema = z.enum(UI_THEME_MODES);

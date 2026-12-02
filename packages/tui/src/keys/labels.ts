@@ -5,7 +5,9 @@ import type { TuiKeymap } from './use-keymap.js';
 /** The first key of an action as the person reads it (`Alt+S`); `undefined` when it has none. */
 export function keyLabel(keymap: TuiKeymap, actionId: string): string | undefined {
   const first = keymap.keymap.bindings.get(actionId)?.[0];
-  return first === undefined ? undefined : formatKeyLabel(first, keymap.keymap.platform);
+  return first === undefined
+    ? undefined
+    : formatKeyLabel(first, keymap.keymap.platform, keymap.keymap.labelStyle);
 }
 
 /**

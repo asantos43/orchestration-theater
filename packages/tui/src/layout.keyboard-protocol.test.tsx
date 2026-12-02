@@ -74,10 +74,10 @@ async function open(
   return { app, online, file };
 }
 
-/** The columns where a frame of the body starts (`╭` of the second row). */
+/** The columns where a frame of the body starts (`╭`, or `┏` for the one with the focus, of the second row). */
 function frames(frame: string): number[] {
   const row = frame.split('\n')[1] ?? '';
-  return Array.from(row).flatMap((char, index) => (char === '╭' ? [index] : []));
+  return Array.from(row).flatMap((char, index) => ('╭┏'.includes(char) ? [index] : []));
 }
 
 async function waitUntil(check: () => boolean, ms = 3000): Promise<void> {
@@ -185,11 +185,11 @@ describe('the keys of the layout, as CSI-u (ui.keyboard.protocol on)', () => {
     }
     await app.waitForText('message number 100');
     app.press(KITTY.ctrlHome);
-    await app.waitForText(/message number 1\s+│/);
+    await app.waitForText(/message number 1\s+[│┃]/);
     expect(app.frame()).not.toContain('message number 100');
     app.press(KITTY.ctrlEnd);
-    await app.waitForText(/message number 100\s+│/);
-    expect(app.frame()).not.toMatch(/message number 1\s+│/);
+    await app.waitForText(/message number 100\s+[│┃]/);
+    expect(app.frame()).not.toMatch(/message number 1\s+[│┃]/);
   });
 
   it('Ctrl+Q as CSI-u saves the layout and ends the app', async () => {

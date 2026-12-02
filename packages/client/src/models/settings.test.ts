@@ -19,7 +19,7 @@ describe('parseUiSettings', () => {
       },
       runtime: { maxSemiSpaceMB: 2, maxOldSpaceMB: undefined, exitGraceMs: 2000 },
       keyboard: { protocol: 'auto' },
-      keymap: { preset: 'agents', environment: 'auto', overrides: {} },
+      keymap: { preset: 'classic', environment: 'auto', labels: 'caret', overrides: {} },
       tuiLayout: {
         sidebarWidth: 30,
         railWidth: 5,
@@ -66,6 +66,9 @@ describe('parseUiSettings', () => {
       },
       mouse: 'full',
       theme: 'otheater',
+      themePreview: 'live',
+      focusBorder: 'thick',
+      paletteLayout: 'sections',
       clipboardCopy: 'osc52',
       tuiMouse: { wheelLines: 3, copyMaxBytes: 100_000 },
       setup: {
@@ -143,15 +146,17 @@ describe('parseUiSettings', () => {
   it('reads ui.keymap and ui.tuiLayout, and falls back for what is not valid', () => {
     const settings = parseUiSettings({
       keymap: {
-        preset: 'classic',
+        preset: 'agents',
         environment: 'none',
+        labels: 'plain',
         overrides: { 'app.quit': ['Ctrl+X'], bad: 3 },
       },
       tuiLayout: { sidebarWidth: 40, railWidth: 99, chatStep: 4, scrollStep: 'line' },
     });
     expect(settings.keymap).toEqual({
-      preset: 'classic',
+      preset: 'agents',
       environment: 'none',
+      labels: 'plain',
       overrides: { 'app.quit': ['Ctrl+X'] },
     });
     expect(settings.tuiLayout).toMatchObject({
@@ -161,7 +166,8 @@ describe('parseUiSettings', () => {
       chatStep: 4,
       scrollStep: 'line',
     });
-    expect(parseUiSettings({ keymap: { preset: 'vim' } }).keymap.preset).toBe('agents');
+    expect(parseUiSettings({ keymap: { preset: 'vim' } }).keymap.preset).toBe('classic');
+    expect(parseUiSettings({ keymap: { labels: 'emacs' } }).keymap.labels).toBe('caret');
   });
 
   it('reads ui.tuiLayout.density and falls back to comfortable', () => {
@@ -260,6 +266,9 @@ describe('parseUiSettings', () => {
       usage: DEFAULT_UI_SETTINGS.usage,
       mouse: DEFAULT_UI_SETTINGS.mouse,
       theme: DEFAULT_UI_SETTINGS.theme,
+      themePreview: DEFAULT_UI_SETTINGS.themePreview,
+      focusBorder: DEFAULT_UI_SETTINGS.focusBorder,
+      paletteLayout: DEFAULT_UI_SETTINGS.paletteLayout,
       clipboardCopy: DEFAULT_UI_SETTINGS.clipboardCopy,
       tuiMouse: DEFAULT_UI_SETTINGS.tuiMouse,
       setup: DEFAULT_UI_SETTINGS.setup,
@@ -387,6 +396,26 @@ describe('parseUiSettings', () => {
     expect(parseUiSettings({ theme: 'otheater' }).theme).toBe('otheater');
     expect(parseUiSettings({ theme: 'solarized' }).theme).toBe('otheater');
     expect(parseUiSettings({ theme: 3 }).theme).toBe('otheater');
+  });
+
+  it('reads the light and the automatic theme of N403', () => {
+    expect(parseUiSettings({ theme: 'otheater-light' }).theme).toBe('otheater-light');
+    expect(parseUiSettings({ theme: 'auto' }).theme).toBe('auto');
+  });
+
+  it('reads ui.themePreview, ui.focusBorder and ui.paletteLayout and falls back key by key', () => {
+    const set = parseUiSettings({
+      themePreview: 'off',
+      focusBorder: 'round',
+      paletteLayout: 'flat',
+    });
+    expect(set.themePreview).toBe('off');
+    expect(set.focusBorder).toBe('round');
+    expect(set.paletteLayout).toBe('flat');
+    const bad = parseUiSettings({ themePreview: 'maybe', focusBorder: 'double', paletteLayout: 3 });
+    expect(bad.themePreview).toBe('live');
+    expect(bad.focusBorder).toBe('thick');
+    expect(bad.paletteLayout).toBe('sections');
   });
 
   it('reads ui.settingsTab and falls back key by key', () => {

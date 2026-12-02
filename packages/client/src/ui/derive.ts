@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { parseKeyCombo } from '@otheater/protocol';
+import { parseKeyCombo, type UiKeyLabelStyle } from '@otheater/protocol';
 import type { UiContext } from './keys.js';
 import type { ResolvedKeymap } from './keymap.js';
-import type { UiEntry, UiRegistry } from './registry.js';
+import {
+  UI_PALETTE_SECTIONS,
+  type UiEntry,
+  type UiPaletteSection,
+  type UiRegistry,
+} from './registry.js';
 import { translateUiText, type UiText, type UiTranslate } from './text.js';
 
 /**
@@ -16,17 +21,25 @@ const ARROWS: Readonly<Record<string, string>> = { Up: '↑', Down: '↓', Left:
 
 /**
  * A combination as the person reads it on this platform: the arrows as arrows, and on macOS the Alt
- * as Option (`Alt+S` is `Option+S`).
+ * as Option (`Alt+S` is `Option+S`). With `caret` (`ui.keymap.labels`, the mockup's way) a plain
+ * Ctrl combination is `^B` and `^←`; one with Alt, Shift or Cmd stays as `plain` writes it.
  */
-export function formatKeyLabel(combo: string, platform: 'mac' | 'other'): string {
+export function formatKeyLabel(
+  combo: string,
+  platform: 'mac' | 'other',
+  style: UiKeyLabelStyle = 'plain',
+): string {
   const parsed = parseKeyCombo(combo);
   if (parsed === undefined) return combo;
+  const key = ARROWS[parsed.key] ?? (parsed.key === '+' ? 'Plus' : parsed.key);
+  if (style === 'caret' && parsed.ctrl && !parsed.alt && !parsed.shift && !parsed.cmd)
+    return `^${key.length === 1 ? key.toUpperCase() : key}`;
   const parts: string[] = [];
   if (parsed.ctrl) parts.push('Ctrl');
   if (parsed.alt) parts.push(platform === 'mac' ? 'Option' : 'Alt');
   if (parsed.shift) parts.push('Shift');
   if (parsed.cmd) parts.push('Cmd');
-  parts.push(ARROWS[parsed.key] ?? (parsed.key === '+' ? 'Plus' : parsed.key));
+  parts.push(key);
   return parts.join('+');
 }
 
@@ -38,6 +51,8 @@ export interface UiCommandRow {
   readonly groupId: string;
   readonly groupTextKey: string;
   readonly context: UiContext;
+  /** The section of the palette it is listed in. */
+  readonly section: UiPaletteSection;
   /** Canonical combinations, the preferred first; empty when the command has no shortcut. */
   readonly keys: readonly string[];
   /** The same, as the person reads them. */
@@ -62,8 +77,9 @@ function rowsOf(registry: UiRegistry, keymap: ResolvedKeymap): UiCommandRow[] {
           groupId: entry.group,
           groupTextKey: groupText.get(entry.group) ?? entry.group,
           context: entry.context,
+          section: entry.section,
           keys,
-          labels: keys.map((combo) => formatKeyLabel(combo, keymap.platform)),
+          labels: keys.map((combo) => formatKeyLabel(combo, keymap.platform, keymap.labelStyle)),
           palette: entry.palette,
         } satisfies UiCommandRow,
       };
@@ -131,7 +147,7 @@ export function deriveShortcutBar(
       item: {
         id: entry.id,
         text: { key: entry.bar.textKey },
-        label: formatKeyLabel(first, keymap.platform),
+        label: formatKeyLabel(first, keymap.platform, keymap.labelStyle),
       },
     });
   }
@@ -140,6 +156,26 @@ export function deriveShortcutBar(
 
 function normalizeSearch(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function searchWords(query: string): string[] {
+  return normalizeSearch(query)
+    .split(/\s+/)
+    .filter((word) => word !== '');
+}
+
+/** How well a title and an id answer the words of a search: lower is better, `undefined` is no match. */
+function matchScore(title: string, id: string, words: readonly string[]): number | undefined {
+  const plainTitle = normalizeSearch(title);
+  const plainId = normalizeSearch(id);
+  let score = 0;
+  for (const word of words) {
+    const inTitle = plainTitle.indexOf(word);
+    if (inTitle >= 0) score += inTitle;
+    else if (plainId.includes(word)) score += 1000;
+    else return undefined;
+  }
+  return score;
 }
 
 /**
@@ -152,22 +188,88 @@ export function filterPalette(
   query: string,
   t: UiTranslate,
 ): UiCommandRow[] {
-  const words = normalizeSearch(query)
-    .split(/\s+/)
-    .filter((word) => word !== '');
+  const words = searchWords(query);
   if (words.length === 0) return [...rows];
   const scored: { row: UiCommandRow; score: number; order: number }[] = [];
   rows.forEach((row, order) => {
-    const title = normalizeSearch(translateUiText(t, row.text));
-    const id = normalizeSearch(row.id);
-    let score = 0;
-    for (const word of words) {
-      const inTitle = title.indexOf(word);
-      if (inTitle >= 0) score += inTitle;
-      else if (id.includes(word)) score += 1000;
-      else return;
-    }
-    scored.push({ row, score, order });
+    const score = matchScore(translateUiText(t, row.text), row.id, words);
+    if (score !== undefined) scored.push({ row, score, order });
   });
   return scored.sort((a, b) => a.score - b.score || a.order - b.order).map(({ row }) => row);
+}
+
+// ---- The palette by sections (N403, `drawPaleta` of the mockup) ------------------------------
+
+/** One line of the palette: the title and the label at the right (the key, or the state of an agent). */
+export interface UiPaletteItem {
+  readonly id: string;
+  readonly section: UiPaletteSection;
+  /** Already translated. */
+  readonly title: string;
+  /** At the right of the line: the first key, or what the interface says (`espera`, `roda`); may be empty. */
+  readonly right: string;
+}
+
+/** A section of the palette with its lines; `section` is `undefined` for the flat list (`ui.paletteLayout: flat`). */
+export interface UiPaletteBlock {
+  readonly section: UiPaletteSection | undefined;
+  readonly items: readonly UiPaletteItem[];
+}
+
+/** The lines of the palette from the commands of the registry (the title translated, the first key at the right). */
+export function paletteItemsOf(rows: readonly UiCommandRow[], t: UiTranslate): UiPaletteItem[] {
+  return rows.map((row) => ({
+    id: row.id,
+    section: row.section,
+    title: translateUiText(t, row.text),
+    right: row.labels[0] ?? '',
+  }));
+}
+
+/**
+ * The blocks of the palette for what was typed: the lines that answer the search, by section in
+ * the order of {@link UI_PALETTE_SECTIONS} (a section with no line is left out), each section
+ * keeping the order of its lines or, with a search, the best match first. `flat` makes one block
+ * with no section. The order of the sections is the mockup's: screens, commands, scenarios, agents.
+ */
+export function paletteBlocks(
+  items: readonly UiPaletteItem[],
+  query: string,
+  layout: 'sections' | 'flat' = 'sections',
+): UiPaletteBlock[] {
+  const words = searchWords(query);
+  const scored: { item: UiPaletteItem; score: number; order: number }[] = [];
+  items.forEach((item, order) => {
+    const score = words.length === 0 ? 0 : matchScore(item.title, item.id, words);
+    if (score !== undefined) scored.push({ item, score, order });
+  });
+  scored.sort((a, b) => a.score - b.score || a.order - b.order);
+  const found = scored.map(({ item }) => item);
+  if (layout === 'flat') return found.length === 0 ? [] : [{ section: undefined, items: found }];
+  return UI_PALETTE_SECTIONS.map((section) => ({
+    section,
+    items: found.filter((item) => item.section === section),
+  })).filter((block) => block.items.length > 0);
+}
+
+/** The lines of the blocks, in the order they are drawn and walked. */
+export function paletteLines(blocks: readonly UiPaletteBlock[]): UiPaletteItem[] {
+  return blocks.flatMap((block) => block.items);
+}
+
+/**
+ * Tab in the palette: the first line of the next section (`step` 1) or of the previous (`step` -1),
+ * going round. With one block (or none) the line stays where it is.
+ */
+export function jumpSection(
+  blocks: readonly UiPaletteBlock[],
+  currentId: string | undefined,
+  step: 1 | -1,
+): string | undefined {
+  const first = blocks[0]?.items[0]?.id;
+  if (blocks.length === 0) return undefined;
+  const at = blocks.findIndex((block) => block.items.some((item) => item.id === currentId));
+  if (at < 0) return first;
+  const next = blocks[(at + step + blocks.length) % blocks.length];
+  return next?.items[0]?.id ?? currentId;
 }

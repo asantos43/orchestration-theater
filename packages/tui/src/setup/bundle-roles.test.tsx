@@ -43,7 +43,7 @@ const ENTER = '\r';
 const DOWN = '\x1b[B';
 
 const keymap = buildTuiKeymap(
-  { preset: 'agents', environment: 'auto', overrides: {} },
+  { preset: 'agents', environment: 'auto', overrides: {}, labels: 'plain' },
   { env: {}, platform: 'linux' },
 );
 

@@ -190,7 +190,12 @@ describe('parseConfig', () => {
 
   it('has the defaults of ui.keymap, ui.clipboard, ui.mouse, ui.render, ui.runtime and ui.keyboard (N34 to N37)', () => {
     const { ui } = parseConfig('');
-    expect(ui.keymap).toEqual({ preset: 'agents', environment: 'auto', overrides: {} });
+    expect(ui.keymap).toEqual({
+      preset: 'classic',
+      environment: 'auto',
+      labels: 'caret',
+      overrides: {},
+    });
     expect(ui.clipboard).toEqual({ copy: 'osc52' });
     expect(ui.mouse).toBe('full');
     expect(ui.theme).toBe('otheater');
@@ -260,6 +265,24 @@ describe('parseConfig', () => {
     expect(parseConfig('').ui.theme).toBe('otheater');
     expect(parseConfig('ui:\n  theme: terminal\n').ui.theme).toBe('terminal');
     expect(() => parseConfig('ui:\n  theme: neon\n')).toThrow(/ui\.theme/);
+    expect(parseConfig('ui:\n  theme: otheater-light\n').ui.theme).toBe('otheater-light');
+    expect(parseConfig('ui:\n  theme: auto\n').ui.theme).toBe('auto');
+  });
+
+  it('has the defaults of ui.themePreview, ui.focusBorder, ui.paletteLayout and ui.keymap.labels (N403)', () => {
+    const { ui } = parseConfig('');
+    expect(ui.themePreview).toBe('live');
+    expect(ui.focusBorder).toBe('thick');
+    expect(ui.paletteLayout).toBe('sections');
+    expect(ui.keymap.labels).toBe('caret');
+    const set = parseConfig(
+      'ui:\n  themePreview: off\n  focusBorder: round\n  paletteLayout: flat\n  keymap:\n    labels: plain\n',
+    ).ui;
+    expect(set.themePreview).toBe('off');
+    expect(set.focusBorder).toBe('round');
+    expect(set.paletteLayout).toBe('flat');
+    expect(set.keymap.labels).toBe('plain');
+    expect(() => parseConfig('ui:\n  focusBorder: double\n')).toThrow(/ui\.focusBorder/);
   });
 
   it('has the default of ui.login, takes its modes and refuses bad values', () => {
@@ -527,7 +550,9 @@ describe('parseConfig', () => {
   });
 
   it('refuses at start-up a ui.keymap with a repeated shortcut, an unknown action or a key a terminal cannot send', () => {
-    const overrides = (lines: string) => `ui:\n  keymap:\n    overrides:\n${lines}`;
+    // the shortcuts of these lines are the ones of the `agents` preset (the default is `classic`, N409)
+    const overrides = (lines: string) =>
+      `ui:\n  keymap:\n    preset: agents\n    overrides:\n${lines}`;
     // the same shortcut as another action (Alt+S is the side bar)
     expect(() => parseConfig(overrides('      tabs.add: Alt+S\n'))).toThrow(
       /ui\.keymap\.overrides\.tabs\.add.*Alt\+S/s,
@@ -2062,7 +2087,10 @@ describe('loadConfig', () => {
       const config = await loadConfig(file);
       expect(config.ui.mouse).toBe('off');
       expect(config.ui.keymap.overrides).toEqual({ 'tabs.add': 'Alt+Q' });
-      await writeFile(file, 'ui:\n  keymap:\n    overrides:\n      tabs.add: Alt+S\n');
+      await writeFile(
+        file,
+        'ui:\n  keymap:\n    preset: agents\n    overrides:\n      tabs.add: Alt+S\n',
+      );
       await expect(loadConfig(file)).rejects.toThrow(/ui\.keymap\.overrides\.tabs\.add/);
     } finally {
       await tmp.dispose();

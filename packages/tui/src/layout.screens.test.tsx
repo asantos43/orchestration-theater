@@ -59,10 +59,10 @@ async function openWith(
   return { app: await open(online, settings), online };
 }
 
-/** Columns where a frame of the body starts (`╭` of the second row), and the rows of the frame. */
+/** Columns where a frame of the body starts (`╭`, or `┏` for the one with the focus, of the second row), and the rows of the frame. */
 function frames(frame: string): number[] {
   const row = frame.split('\n')[1] ?? '';
-  return Array.from(row).flatMap((char, index) => (char === '╭' ? [index] : []));
+  return Array.from(row).flatMap((char, index) => ('╭┏'.includes(char) ? [index] : []));
 }
 
 function rowsOf(frame: string): string[] {

@@ -58,6 +58,9 @@ async function unavailable(): Promise<string | undefined> {
 
 const skipReason = await unavailable();
 const suite = skipReason === undefined || REQUIRE ? describe : describe.skip;
+/** The title of the chat in its frame: between rounded dashes, or between the thick ones of the focus (N403). */
+const CHAT_TITLE = /[─━] Chat [─━]/;
+
 const TEST_TIMEOUT = 90_000;
 
 /** The columns a line takes (its characters, not its UTF-16 units). */
@@ -129,6 +132,11 @@ suite(
         LC_ALL: 'en_US.UTF-8',
         PATH: process.env.PATH ?? '',
         TERM: PANE_TERM,
+        // The TUI is started as `node main.js`, with no launcher to read the `ui` of the configuration:
+        // it gets it here. The smoke presses the `agents` keys and looks for their plain labels
+        // (`Alt+J`); the default of the app is `classic` with `^J` (N409), and Ctrl+J is the line
+        // feed that a terminal cannot tell from Enter.
+        OT_TUI_UI: JSON.stringify({ keymap: { preset: 'agents', labels: 'plain' } }),
       };
     }
 
@@ -193,7 +201,7 @@ suite(
         expect(screen).toContain('Navigation');
         expect(screen).toContain('SCENARIOS');
         expect(screen).toContain('SUBSCRIPTIONS');
-        expect(screen).toContain('─ Chat ─');
+        expect(screen).toMatch(CHAT_TITLE);
         expect(tabBar(screen)).toContain('Overview');
         expect(screen).toContain('▾ Pipeline');
         // The text box, and the bar of shortcuts with the keys of the registry.
@@ -245,7 +253,7 @@ suite(
         await tmux.waitFor('▾ Quota');
         await tmux.keys('M-s');
         await tmux.waitGone('SCENARIOS');
-        expect(await tmux.screen()).toContain('─ Chat ─');
+        expect(await tmux.screen()).toMatch(CHAT_TITLE);
         await tmux.keys('M-s');
         await tmux.waitFor('SCENARIOS');
       },
@@ -343,15 +351,14 @@ suite(
           (screen) =>
             !screen.includes('▾ Quota') &&
             screen.includes('Navigation') &&
-            screen.includes('─ Chat ─') &&
+            CHAT_TITLE.test(screen) &&
             fits(screen, 80),
           'the side bar and the chat in 80 columns, without the panel',
         );
         // Narrower still: the side bar becomes a rail.
         await tmux.resize(50, 20);
         await tmux.waitForScreen(
-          (screen) =>
-            !screen.includes('Navigation') && screen.includes('─ Chat ─') && fits(screen, 50),
+          (screen) => !screen.includes('Navigation') && CHAT_TITLE.test(screen) && fits(screen, 50),
           'the rail and the chat in 50 columns',
         );
         // Wider than the start: everything is back, and the frame fills the new width.
@@ -402,7 +409,7 @@ suite(
         await ready(tmux);
         const screen = await tmux.screen();
         expect(screen).toContain('SCENARIOS');
-        expect(screen).toContain('─ Chat ─');
+        expect(screen).toMatch(CHAT_TITLE);
         expect(screen).not.toContain('ot <command>');
         // `ot` runs the TUI in a process of its own: both are in the pane, and both must end.
         expect((await tmux.processTree()).length).toBeGreaterThan(1);

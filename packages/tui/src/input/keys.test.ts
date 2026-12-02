@@ -95,8 +95,8 @@ describe('from a key to an action of the box', () => {
     expect(
       actionOf(keymapOf('classic'), DEFAULT_UI_REGISTRY, 'k', key({ ctrl: true })),
     ).toBeUndefined();
-    const moved = keymapOf('agents', { 'input.newline': 'Ctrl+T' });
-    expect(actionOf(moved, DEFAULT_UI_REGISTRY, 't', key({ ctrl: true }))).toBe('input.newline');
+    const moved = keymapOf('agents', { 'input.newline': 'Ctrl+X' });
+    expect(actionOf(moved, DEFAULT_UI_REGISTRY, 'x', key({ ctrl: true }))).toBe('input.newline');
     expect(actionOf(moved, DEFAULT_UI_REGISTRY, '\n', key())).toBeUndefined();
   });
 });
