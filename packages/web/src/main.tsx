@@ -14,6 +14,7 @@ import { createStorageLayoutFile } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
 import './styles/mockup.css';
 import './styles/session.css';
+import './styles/chat.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<
