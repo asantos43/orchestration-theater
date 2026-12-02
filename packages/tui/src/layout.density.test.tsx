@@ -70,8 +70,10 @@ describe('comfortable: the margins of the mockup', () => {
     // Under the title of the chat, and above the text box.
     expect(areas(lines[4]).chat).toBe(`│${'─'.repeat(58)}│`);
     expect(areas(lines[37]).chat).toBe(`│${'─'.repeat(58)}│`);
-    // Between the scenarios and the settings line of the side bar.
-    expect(areas(lines[37]).side).toBe(`│${'─'.repeat(28)}│`);
+    // Between the scenarios and the settings and plugins lines of the side bar.
+    expect(areas(lines[36]).side).toBe(`│${'─'.repeat(28)}│`);
+    expect(areas(lines[37]).side.startsWith('│ ⚙ Settings')).toBe(true);
+    expect(areas(lines[38]).side.startsWith('│ ◫ Plugins')).toBe(true);
   });
 
   it('draws the quota bars over the whole width inside the margin', async () => {

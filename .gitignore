@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-test/
+dist-fidelity/
+packages/tui/fidelity/out/
 coverage/
 target/
 *.tsbuildinfo

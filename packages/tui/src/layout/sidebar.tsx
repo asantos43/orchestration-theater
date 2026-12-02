@@ -83,7 +83,7 @@ const MARK_COLOR: Readonly<Record<ScenarioMark, string | undefined>> = {
   decision: TOKEN.warn,
   running: TOKEN.ok,
   done: TOKEN.ok,
-  idle: undefined,
+  idle: TOKEN.dim,
 };
 
 export interface SidebarProps {
@@ -108,11 +108,14 @@ export interface SidebarProps {
   readonly keys: {
     readonly toggle: string | undefined;
     readonly settings: string | undefined;
+    readonly plugins?: string | undefined;
   };
   /** A click on a section or a scenario (N34); the same as Enter with the cursor on it. */
   readonly onActivate?: ((item: SidebarItem) => void) | undefined;
   /** A click on the settings line. */
   readonly onSettings?: (() => void) | undefined;
+  /** A click on the plugins line (the same as the key of the plugins tab). */
+  readonly onPlugins?: (() => void) | undefined;
   /** A click on the `«` of the title, or on the `»` of the rail. */
   readonly onToggle?: (() => void) | undefined;
   /** [P22] A click on the `+` of the scenarios (the same as the key of `sidebar.newProject`). */
@@ -181,17 +184,25 @@ function ScenarioLine(props: {
   const state = t(`layout.state.${row.mark}`);
   const nameWidth = Math.max(1, inner - 4 - cellWidth(state) - 1);
   const margin = ' '.repeat(pad);
+  // The open scenario is lit as the one under the cursor (the mockup: `sel`).
+  const highlighted = props.cursor || props.selected;
   return (
     <ClickTarget
       onClick={() => props.onClick?.()}
       enabled={props.onClick !== undefined}
       {...edgeMargin(pad)}
     >
-      <Text wrap="truncate" {...paint(undefined, props.cursor ? TOKEN.selected : undefined)}>
+      <Text
+        wrap="truncate"
+        {...paint(
+          highlighted ? TOKEN.selectedText : undefined,
+          highlighted ? TOKEN.selected : undefined,
+        )}
+      >
         {margin}
         <Text color={TOKEN.accent}>{props.selected ? '▸ ' : '  '}</Text>
         <Text {...paint(MARK_COLOR[row.mark])}>{MARK_GLYPH[row.mark]}</Text>{' '}
-        {fit(row.name, nameWidth)} <Text dimColor>{state}</Text>
+        {fit(row.name, nameWidth)} <Text dimColor={!highlighted}>{state}</Text>
         {margin}
       </Text>
     </ClickTarget>
@@ -243,10 +254,14 @@ function SectionHead(props: {
   readonly onRight?: (() => void) | undefined;
 }): ReactNode {
   const { pad } = useDensity();
-  const head = `${props.folded ? '▸' : '▾'} ${props.title}`;
-  const line = `${fit(head, Math.max(1, props.inner - cellWidth(props.right) - 1))} ${props.right}`;
+  const head = fit(
+    `${props.folded ? '▸' : '▾'} ${props.title}`,
+    Math.max(1, props.inner - cellWidth(props.right) - 1),
+  );
   const rightFrom = props.inner - cellWidth(props.right) - 1;
   const margin = ' '.repeat(pad);
+  const spare = Math.max(0, props.inner - cellWidth(head) - cellWidth(props.right) - 1);
+  // As in the mockup: the arrow and the `+` in the accent, the title and the legend in dim, not bold.
   return (
     <ClickTarget
       onClick={(point) => {
@@ -257,13 +272,43 @@ function SectionHead(props: {
       enabled={props.onClick !== undefined || props.onRight !== undefined}
       {...edgeMargin(pad)}
     >
-      <Text
-        bold
-        dimColor={!props.cursor}
-        {...paint(undefined, props.cursor ? TOKEN.selected : undefined)}
-        wrap="truncate"
-      >
-        {`${margin}${fit(line, props.inner)}${margin}`}
+      <Text wrap="truncate" {...paint(undefined, props.cursor ? TOKEN.selected : undefined)}>
+        {margin}
+        <Text color={TOKEN.accent}>{head.slice(0, 2)}</Text>
+        <Text dimColor={!props.cursor}>{`${head.slice(2)}${' '.repeat(spare)} `}</Text>
+        {props.right === '+' ? (
+          <Text color={TOKEN.accent}>{props.right}</Text>
+        ) : (
+          <Text dimColor={!props.cursor}>{props.right}</Text>
+        )}
+        {margin}
+      </Text>
+    </ClickTarget>
+  );
+}
+
+/** A line of the foot of the side bar (`⚙ Configurações   F5`): the icon in the accent, the key as a chip. */
+function FooterLine(props: {
+  readonly icon: string;
+  readonly label: string;
+  readonly bold?: boolean;
+  readonly keyLabel: string | undefined;
+  readonly inner: number;
+  readonly onClick?: (() => void) | undefined;
+}): ReactNode {
+  const keyText = props.keyLabel ?? '';
+  const room = Math.max(1, props.inner - cellWidth(keyText) - 1);
+  const label = fit(` ${props.label}`, Math.max(0, room - 1));
+  return (
+    <ClickTarget onClick={() => props.onClick?.()} enabled={props.onClick !== undefined}>
+      <Text wrap="truncate">
+        <Text color={TOKEN.accent}>{props.icon}</Text>
+        <Text bold={props.bold === true} {...paint(props.bold === true ? TOKEN.strong : undefined)}>
+          {label}
+        </Text>{' '}
+        <Text color={TOKEN.key} bold backgroundColor={TOKEN.keyBackground}>
+          {fitRight(keyText, cellWidth(keyText))}
+        </Text>
       </Text>
     </ClickTarget>
   );
@@ -277,6 +322,7 @@ function Expanded(props: SidebarProps): ReactNode {
   const subsFolded = props.folded.has(SIDEBAR_SECTIONS.subscriptions);
   const quotaLegend = `█${t('layout.sidebar.fiveHour')} ━${t('layout.sidebar.week')}`;
   const settings = t('layout.sidebar.settings');
+  const plugins = t('layout.sidebar.plugins');
   const daemon = t('layout.sidebar.daemon', { address: props.address });
   const activate = (item: SidebarItem): (() => void) | undefined =>
     props.onActivate === undefined
@@ -369,21 +415,28 @@ function Expanded(props: SidebarProps): ReactNode {
         )}
       </Box>
       <Box {...edgeMargin(pad)}>
-        <Text dimColor wrap="truncate">
+        <Text color={TOKEN.border} wrap="truncate">
           {'─'.repeat(inner + 2 * pad)}
         </Text>
       </Box>
-      <ClickTarget onClick={() => props.onSettings?.()} enabled={props.onSettings !== undefined}>
-        <Text wrap="truncate">
-          {fit(`⚙ ${settings}`, Math.max(1, inner - (props.keys.settings?.length ?? 0) - 1))}{' '}
-          <Text color={TOKEN.key}>
-            {fitRight(props.keys.settings ?? '', (props.keys.settings ?? '').length)}
-          </Text>
-        </Text>
-      </ClickTarget>
+      <FooterLine
+        icon="⚙"
+        label={settings}
+        bold
+        keyLabel={props.keys.settings}
+        inner={inner}
+        onClick={props.onSettings}
+      />
+      <FooterLine
+        icon="◫"
+        label={plugins}
+        keyLabel={props.keys.plugins}
+        inner={inner}
+        onClick={props.onPlugins}
+      />
       <Text wrap="truncate">
         <Text color={props.live ? TOKEN.ok : TOKEN.warn}>●</Text>{' '}
-        {fit(daemon, Math.max(1, inner - 2))}
+        <Text dimColor>{fit(daemon, Math.max(1, inner - 2))}</Text>
       </Text>
     </>
   );

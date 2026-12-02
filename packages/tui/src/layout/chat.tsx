@@ -172,7 +172,7 @@ export function Chat(props: ChatProps): ReactNode {
         {props.stateLine}
       </Text>
       <Box {...edgeMargin(pad)}>
-        <Text dimColor wrap="truncate">
+        <Text color={TOKEN.border} wrap="truncate">
           {'─'.repeat(inner + 2 * pad)}
         </Text>
       </Box>
@@ -194,7 +194,7 @@ export function Chat(props: ChatProps): ReactNode {
         />
       )}
       <Box {...edgeMargin(pad)}>
-        <Text dimColor wrap="truncate">
+        <Text color={TOKEN.border} wrap="truncate">
           {'─'.repeat(inner + 2 * pad)}
         </Text>
       </Box>
