@@ -1672,7 +1672,7 @@ O patch fica, com a versão do Ink travada em 8.0.0: se a versão mudar, o patch
 | `ui.overview.hiddenEvents` **[proposta]** | `['session.update']` | lista de tipos de evento |
 | `ui.usage.groupBy` **[proposta]** | `profile` | `profile`, `executor`, `play`, `session`, `none` |
 | `ui.usage.refreshSeconds` **[proposta]** | 30 | inteiro de 0 a 3.600 (0 = só ao abrir e sob demanda) |
-| `ui.usage.sections` **[proposta]** | `totals, groups, budget, trend, bottlenecks, play, telemetry` | qualquer subconjunto e ordem dessas sete; a seção fora da lista não é desenhada e a rota dela não é lida |
+| `ui.usage.sections` **[proposta]** | `totals, groups, budget, trend, bottlenecks, play, telemetry, quotas` | qualquer subconjunto e ordem dessas oito; a seção fora da lista não é desenhada e a rota dela não é lida. A `quotas` (a tabela de contas com % e reset por janela e a previsão de `ui.tuiLayout.quotaForecast`) entrou por decisão do dono em 2026-12-01 (N408) |
 | `ui.usage.trendDays` **[proposta]** | 14 | inteiro de 1 a 90 |
 | `ui.usage.spanRows` **[proposta]** | 40 | inteiro de 5 a 500 |
 | `ui.trajectories.open` **[proposta, S]** | `last` | `last`, `all`, `none` (quais passos começam abertos) |

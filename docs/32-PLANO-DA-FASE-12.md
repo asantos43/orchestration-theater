@@ -100,6 +100,9 @@ Lido no código em 2026-12-01 [V]:
 | P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | a fazer |
+| P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
+| P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | em curso (branch `fase12/p22d-variantes-tui`) |
+| P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | em curso (branch `fase12/p22e-paleta-tema-teclas`) |
 
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
@@ -141,9 +144,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `tui.fidelity.baselines` | limite próprio de uma métrica de uma tela (`tela.métrica`), acima do `threshold`, para uma diferença medida cuja causa está fora do passo; padrão `traj.background` `0.26` e `config.background` `0.37` | P22a | [proposta] |
 | `tui.fidelity.screens` | ids das telas a comparar; vazio: todas as que têm fixture | P22a | [proposta] |
 | `tui.fidelity.reportRows` | linhas de diferença de texto por tela no relatório; padrão `12` | P22a | [proposta] |
-| `tui.about.splash` | `off`, `first_run`, `always` | P22b | N404 [proposta] |
-| `tui.about.art` | `full`, `compact`, `auto` | P22b | N404 [proposta] |
-| `tui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22b | N404; modos aceitos pelo dono em 2026-12-01 |
+| `ui.about.splash` | `first_run`, `off`, `always`; a marca de já visto fica em `<data>/tui/about-seen.json` | P22c | N404; padrão aceito pelo dono em 2026-12-01 (N408) |
+| `ui.about.art` | `auto`, `full`, `compact` | P22c | N404; padrão aceito pelo dono (N408) |
+| `ui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22c | N404; modos aceitos pelo dono em 2026-12-01 |
+| `ui.about.splashSeconds` | inteiro de 1 a 30; padrão `3` | P22c | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.columns` | `three` (padrão, escolha do dono; em terminal estreito cai para duas), `two` | P22d | N403, N408 |
+| `ui.tuiLayout.contextColumn` | `auto` (fila de atenção quando há item, mudanças quando não há), `changes`, `attention` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.diffView` | `unified`, `side_by_side` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.contextWidth` | inteiro de 24 a 80; padrão `40` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.quotaForecast` | `linear` (padrão, escolha do dono), `recent` (ritmo da última hora), `off` | P22d | N408 |
+| `ui.usage.sections` | ganha `quotas` (a tabela de cotas do mockup, ligada por padrão) | P22d | §5.12, N228 e N408 |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
@@ -485,7 +495,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - [N] As cores num terminal de verdade (Alacritty, o terminal do Claude desktop) e os cortes em larguras reais não foram olhados: a comparação mede o quadro ANSI em truecolor, não a tela de um terminal.
 
 **O que não foi corrigido, por precisar de decisão do dono [proposta]** (a lista inteira está em `out/<tela>.diff.txt`):
-- **Rótulos de teclas** (N35): `Alt+S` e `Ctrl+Shift+←/→` na TUI, `^B` e `^←/^→` no mockup. O mockup pode estar desatualizado nisso; o P22b decide qual dos dois muda.
+- **Rótulos de teclas** (N35): `Alt+S` e `Ctrl+Shift+←/→` na TUI, `^B` e `^←/^→` no mockup. O dono decidiu em 2026-12-01 que a TUI segue o mockup (N408); o P22e troca os atalhos onde o registro não acusa conflito com a caixa de texto e relata os que ficam.
 - **Rótulo das abas**: o mockup corta com `…` para caber (`Visão … ✕`), a TUI mostra o rótulo inteiro e rola a barra (a aba `Configurações` empurra a `Visão geral` para fora). Cortar o rótulo é mudança de comportamento.
 - **Conteúdo das abas**: a aba Trajetórias do mockup é uma lista de tentativas com a selecionada realçada e o detalhe ao lado, e a de Configurações tem a sub-aba `Papéis` realçada; a TUI mostra a trajetória de uma peça e outra organização. Isso responde por quase todo o fundo de `traj` e `config`, e por isso o `tui.fidelity.baselines` guarda os limites `0,26` e `0,37` (medido 25,36% e 36,09%, margem de meio ponto) em vez de afrouxar o `threshold` geral. Cada entrada sai quando a causa for resolvida.
 - **Chat**: o histórico, o cartão de decisão e o título (`Peça #14 · Login OAuth ...`) do mockup dependem de dados que o daemon falso não tem, e o título do chat na TUI é o nome do cenário.
@@ -506,8 +516,16 @@ O automático já cobriu: a estrutura dos quadros, a paleta, o fundo, a cor e o 
 
 **O que faz:** desenha no `tui.html` as telas novas da Fase 12 que a TUI vai ter, com a revisão do dono antes de qualquer código na TUI. Só quando ele aprovar, cada tela ganha uma fixture em `packages/tui/fidelity/fixtures.ts` e passa a ser comparada.
 - As variantes dos padrões das TUIs de referência (N403, seção AI Agents do awesome-tuis, indicada pelo dono em 2026-12-01), como **[proposta]**: layout (três colunas com abas Terminal, Mudanças e Arquivos; paleta com seções e rodapé sensível ao contexto; borda do foco e tema ao vivo), estado (símbolos com duração e contador, fila de atenção, Atores do turno e direcionar), permissão e diff (cartão com diff e uma vez, sessão ou negar; diff recolhível no chat; unificado e lado a lado) e cotas (linha do compositor, tabela de contas com % e reset por janela, previsão e explicação da rota). Só ideias de interface: crush (FSL), SpurCode (GPL) e Toad (AGPL) não têm código nem texto reaproveitados.
-- A janela "Sobre" com ASCII art (N404): a cortina de palco com o letreiro OTHEATER em meios-blocos e gradiente (escolha do dono em 2026-12-01, no lugar da primeira arte em ASCII), a versão compacta para terminal estreito, e o conteúdo (versão, build, daemon, licença, créditos e links), aberta pela paleta Ctrl+P, por um link no rodapé da Ajuda e por um splash na partida (`tui.about.splash`, `tui.about.art` e `tui.about.color`). A implementação na TUI vem depois da revisão do dono; o P22b não mexe no `overlays.tsx`.
+- A janela "Sobre" com ASCII art (N404): a cortina de palco com o letreiro OTHEATER em meios-blocos e gradiente (escolha do dono em 2026-12-01, no lugar da primeira arte em ASCII), a versão compacta para terminal estreito, e o conteúdo (versão, build, daemon, licença, créditos e links), aberta pela paleta Ctrl+P, por um link no rodapé da Ajuda e por um splash na partida (`ui.about.splash`, `ui.about.art` e `ui.about.color`). A implementação na TUI vem depois da revisão do dono; o P22b não mexe no `overlays.tsx`.
 - As quatro telas atuais continuam a referência do job `tui-fidelity` até o dono aprovar as variantes.
+
+### P22c, P22d e P22e. As telas do P22b na TUI
+
+O dono mandou levar à TUI, em 2026-12-01, a janela "Sobre", o splash, as variantes N403 e os rótulos de teclas do mockup ("Todas acima"). Os três passos partem da main e mexem em arquivos próprios, salvo ganchos mínimos em `shell.tsx`.
+
+- **P22c** (`packages/tui/src/about/`): a janela "Sobre" com a arte larga (80x12) e a compacta (56x8), o splash de tela inteira e as chaves `ui.about.*`. Fica para depois: o aviso de valor inválido vira evento quando a TUI tiver canal de evento [N]; o commit e o build do bundle aparecem como "—" [N].
+- **P22d** (`packages/tui/src/variants/`): as três colunas, o bloco Atores do turno, a coluna de contexto (fila de atenção ou mudanças), a tabela de cotas na aba Uso e as chaves `ui.tuiLayout.*`. O cartão de permissão e o diff dobrável estão prontos como modelos e esperam o evento de permissão do P15. As abas Terminal, Mudanças e Arquivos e as teclas `^O`, `x`, `a/A/r` e `v` dependem do registro de teclas do P22e.
+- **P22e**: a paleta com seções e rodapé que muda com o contexto, o tema ao vivo com a borda do painel em foco, e os rótulos de teclas da N35.
 
 ## Fora desta fase
 
