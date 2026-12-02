@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 /**
  * The art of the "Sobre o OTheater" window and of the splash (N404): a stage curtain in half blocks
  * (`▀ ▄ █`) and shadows (`▓ ▌ ▐`), with an OTHEATER sign in a gradient and the floor of the stage.

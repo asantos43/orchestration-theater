@@ -219,6 +219,7 @@ describe('parseUiSettings', () => {
       quota: DEFAULT_UI_SETTINGS.quota,
       security: DEFAULT_UI_SETTINGS.security,
       bundlePluginHash: DEFAULT_UI_SETTINGS.bundlePluginHash,
+      about: DEFAULT_UI_SETTINGS.about,
     });
   });
 

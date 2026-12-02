@@ -36,6 +36,8 @@ export interface SplashProps {
 export const SPLASH_BAR = 30;
 /** The rows the splash needs under the art: the line of the versions, a blank, the bar and the hint. */
 const UNDER_ART = 1 + 2 + 1 + 1;
+/** The rows of the text under the art: the versions, the blank, the bar and the hint. */
+const TEXT_ROWS = 4;
 const TICK_MS = 250;
 
 /** Which art the splash draws: it takes the whole screen, so `auto` only needs the 80 columns. */
@@ -109,13 +111,17 @@ export function Splash(props: SplashProps): ReactNode {
         ? { text: t('about.connecting'), color: TOKEN.warn }
         : { text: t('about.offline'), color: TOKEN.error };
   const daemonVersion = props.daemon.kind === 'online' ? ` ${props.daemon.version}` : '';
+  // The block is centered by hand: with `justifyContent="center"` an odd number of free rows is a
+  // half row for Yoga, and Ink rounds two neighbours onto the same row (the bar lost to the hint).
+  const artRows = art === 'none' ? 0 : grid.length + 1;
+  const top = Math.max(0, Math.floor((props.rows - artRows - TEXT_ROWS) / 2));
   return (
     <Box
       flexDirection="column"
       width={props.columns}
       height={props.rows}
       alignItems="center"
-      justifyContent="center"
+      paddingTop={top}
     >
       {art !== 'none' && <ArtView grid={grid} paint={paint} />}
       <Box marginTop={art === 'none' ? 0 : 1}>
