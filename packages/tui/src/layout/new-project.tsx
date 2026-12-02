@@ -10,7 +10,7 @@ import {
 } from '@otheater/client';
 import type { FolderInitChoice, InspectFolderResult } from '@otheater/protocol';
 import { Box } from 'ink';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { useEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from 'react';
@@ -20,7 +20,7 @@ import { Text } from './themed-text.js';
 import { useRawKeys, type KeyEvent } from '../keys/use-keymap.js';
 import { MouseModalScope } from '../mouse/index.js';
 import { nodeFolderFs } from './folder-fs.js';
-import type { FolderFs } from './folder-picker.js';
+import { parseGitdirFile, type FolderFs } from './folder-picker.js';
 import { FolderPicker, PICKER_FIXED_LINES, useFolderPicker } from './folder-picker-view.js';
 import { overlayRect, type OverlayFrame } from './overlays.js';
 import {
@@ -157,13 +157,30 @@ export function newScenarioRequest(
     : { type: 'project', repo, ...chosen };
 }
 
-/** The root of the Git repository `folder` is in, or `folder` itself when it is in none. */
-export function gitRootOf(folder: string): string {
+/**
+ * Whether `dir` holds a Git repository: its `.git` is a folder with a `HEAD`, or a file that points to
+ * one (`gitdir:`, a worktree). An empty `.git` folder, or a file with no `gitdir:`, is not one (#550).
+ */
+export function isGitRepository(dir: string): boolean {
+  const dotGit = join(dir, '.git');
+  try {
+    if (statSync(dotGit).isDirectory()) return existsSync(join(dotGit, 'HEAD'));
+    return parseGitdirFile(readFileSync(dotGit, 'utf8')) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The root of the Git repository `folder` is in, or `folder` itself when it is in none. The walk goes up
+ * to the root of the disk, or stops at `stopAt` when given: `stopAt` is the last folder looked at.
+ */
+export function gitRootOf(folder: string, stopAt?: string): string {
   let current = folder;
   for (;;) {
-    if (existsSync(join(current, '.git'))) return current;
+    if (isGitRepository(current)) return current;
     const parent = dirname(current);
-    if (parent === current) return folder;
+    if (parent === current || current === stopAt) return folder;
     current = parent;
   }
 }
