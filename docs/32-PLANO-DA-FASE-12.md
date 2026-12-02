@@ -104,10 +104,11 @@ Lido no código em 2026-12-01 [V]:
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
+| P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412): o script `.iss` com a página de opções do `.msi`, os parâmetros da linha de comando, o download fixado com SHA-256 na CI, o teste de instalação e remoção no runner, o `release.yml` e a documentação | 2 | nada | todos os outros | a fazer |
 
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
-- **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c.
+- **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c. O P23 (N412) também entra na onda 2 e não depende de outro passo.
 - **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, que já tem o ok do dono no P1b (N399).
 - **4:** P16 e P17.
 - **5:** P18 e P19.
