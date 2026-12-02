@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DeliveryHeldPayloadSchema,
   WORKFLOW_PLAY_CANCEL_OUTCOMES,
+  WORKFLOW_PLAY_CONDUCTOR_LOSSES,
   WORKFLOW_PUSH_REFUSALS,
   WorkflowPlayCancelledPayloadSchema,
+  WorkflowPlayConductorLostPayloadSchema,
   WorkflowPushCompletedPayloadSchema,
   WorkflowPushRefusedPayloadSchema,
 } from './workflow-play-events.js';
@@ -23,6 +25,28 @@ describe('workflow.play.cancelled payload', () => {
   it('refuses a missing field, another outcome, a long detail and an extra field', () => {
     expect(parse({ ...valid, play: undefined }).success).toBe(false);
     expect(parse({ ...valid, outcome: 'ignored' }).success).toBe(false);
+    expect(parse({ ...valid, detail: 'x'.repeat(501) }).success).toBe(false);
+    expect(parse({ ...valid, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('workflow.play.conductor_lost payload (P20)', () => {
+  const valid = { conductor: 'conductor-play-1', reason: 'diverged' };
+  const parse = (value: unknown) => WorkflowPlayConductorLostPayloadSchema.safeParse(value);
+
+  it('takes every reason and the optional fields', () => {
+    for (const reason of WORKFLOW_PLAY_CONDUCTOR_LOSSES) {
+      expect(parse({ ...valid, reason }).success).toBe(true);
+    }
+    expect(
+      parse({ ...valid, node: 'scripting', expected: 'SCRIPTING', actual: 'AWAITING_PRODUCER' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('refuses a missing field, another reason, a long detail and an extra field', () => {
+    expect(parse({ ...valid, conductor: undefined }).success).toBe(false);
+    expect(parse({ ...valid, reason: 'lost' }).success).toBe(false);
     expect(parse({ ...valid, detail: 'x'.repeat(501) }).success).toBe(false);
     expect(parse({ ...valid, extra: 1 }).success).toBe(false);
   });

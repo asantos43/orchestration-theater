@@ -1523,6 +1523,14 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       },
       home: homedir(),
     });
+    // P20 (N338): with `workflows.play.engine: workflow_runtime` every new play also gets a run of
+    // the engine that follows it; with `play_runner` (the default) `follow` does nothing.
+    if (workflows !== undefined) {
+      const { conductors } = workflows;
+      orchestration.runner.onCreated((play, createdEventId) => {
+        conductors.follow(play, createdEventId);
+      });
+    }
     // P12: `run_play` opens plays through the runner that exists only now (late-bound port).
     if (workflows !== undefined && composition.codeHost !== undefined) {
       workflows.plays.bind(

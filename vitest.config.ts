@@ -10,6 +10,7 @@ export const alias = {
   '@otheater/sdk/plugin': `${import.meta.dirname}/packages/sdk/src/plugin/index.ts`,
   '@otheater/sdk': `${import.meta.dirname}/packages/sdk/src/index.ts`,
   '@otheater/tui/launcher': `${import.meta.dirname}/packages/tui/src/launcher.ts`,
+  '@otheater/file-viewers': `${import.meta.dirname}/packages/file-viewers/src/index.ts`,
   '@otheater/daemon/updates/manifest': `${import.meta.dirname}/packages/daemon/src/updates/manifest.ts`,
   '@otheater/daemon/updates/verify': `${import.meta.dirname}/packages/daemon/src/updates/verify.ts`,
   '@otheater/daemon': `${import.meta.dirname}/packages/daemon/src/index.ts`,

@@ -6,9 +6,10 @@
     "emitDeclarationOnly": true,
     "jsx": "react-jsx",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "vite.config.ts"],
+  "include": ["src", "vite.config.ts", "fidelity"],
   "references": [
     { "path": "../protocol/tsconfig.src.json" },
     { "path": "../client/tsconfig.src.json" }
