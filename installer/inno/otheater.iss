@@ -34,6 +34,11 @@
 #ifndef WizardSize
   #define WizardSize "120"
 #endif
+; How long (seconds) the setup and the uninstaller wait for the ot.exe and ot-job-launcher.exe of the
+; install folder to end after `ot service stop|uninstall`, before ending them; 0 never ends them. [proposta]
+#ifndef StopWait
+  #define StopWait "15"
+#endif
 ; The look of the wizard: modern, light or dark as Windows is, in the Windows 11 style. [proposta]
 #ifndef WizardLook
   #define WizardLook "modern dynamic windows11"
@@ -555,14 +560,23 @@ end;
 
 // ---------- running ot ----------
 
-// Runs `ot --data-dir <data> <Args>` hidden and waits; -1 when it could not start. Args never hold a secret.
+// Runs `ot --data-dir <data> <Args>` hidden and waits; -1 when it could not start. Args never hold a
+// secret, and what ot prints goes to the log (it never prints one either).
 function RunOt(const Args: String): Integer;
 var
-  Code: Integer;
+  Output: TExecOutput;
+  Code, I: Integer;
 begin
   Log('Running: ot ' + Args);
-  if Exec(OtExe, '--data-dir "' + DataDir + '" ' + Args, '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Result := Code
+  if ExecAndCaptureOutput(OtExe, '--data-dir "' + DataDir + '" ' + Args, '', SW_HIDE,
+    ewWaitUntilTerminated, Code, Output) then
+  begin
+    Result := Code;
+    for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+      Log('  ot: ' + Output.StdOut[I]);
+    for I := 0 to GetArrayLength(Output.StdErr) - 1 do
+      Log('  ot (stderr): ' + Output.StdErr[I]);
+  end
   else
   begin
     Log('ot.exe did not start: ' + SysErrorMessage(Code));
@@ -745,11 +759,48 @@ end;
 
 // ---------- install and uninstall ----------
 
+// After `ot service stop|uninstall`: waits ({#StopWait} s) until no process runs the ot.exe or the
+// ot-job-launcher.exe of the install folder, then ends the ones left (by their full path, never by
+// name). On the runner of 2026-12-02 the daemon the task started still held ot.exe after `ot service
+// stop` ended with 0, and the setup and the uninstaller could not replace or remove it [V, by the log].
+// Why it stays is not known [N]. [proposta]
+procedure EndInstalledProcesses;
+var
+  Code: Integer;
+  Command: String;
+begin
+  if {#StopWait} <= 0 then exit;
+  Command := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "'
+    + '$exe = @(' + PowerShellQuote(ExpandConstant('{app}\ot.exe')) + ', '
+    + PowerShellQuote(ExpandConstant('{app}\ot-job-launcher.exe')) + '); '
+    + '$end = (Get-Date).AddSeconds({#StopWait}); '
+    + 'do { $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $exe -contains $_.Path }); '
+    + 'if ($left.Count -eq 0) { exit 0 }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $end); '
+    + '$left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; '
+    + 'if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $exe -contains $_.Path }).Count -eq 0) '
+    + '{ exit 3 } else { exit 4 }"';
+  Log('Waiting for the processes of the install folder to end ({#StopWait} s)');
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Command, '', SW_HIDE,
+    ewWaitUntilTerminated, Code) then
+    Code := -1;
+  case Code of
+    0: Log('No process of the install folder is running');
+    3: Log('Processes of the install folder were still running and were ended');
+    4: Log('Processes of the install folder are still running after they were ended');
+  else
+    Log('The wait for the processes of the install folder ended with ' + IntToStr(Code));
+  end;
+end;
+
 // Over an earlier version: stop the daemon first, so no file is in use.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if FileExists(OtExe) then RunOt('service stop');
+  if FileExists(OtExe) then
+  begin
+    RunOt('service stop');
+    EndInstalledProcesses;
+  end;
 end;
 
 // The encrypted file is created now with the master password (N413), if one was given. A failure (another
@@ -823,7 +874,10 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usUninstall) and FileExists(OtExe) then
-    RunOt('service uninstall')
+  begin
+    RunOt('service uninstall');
+    EndInstalledProcesses;
+  end
   else if CurUninstallStep = usPostUninstall then
     RemoveFromPath(ExpandConstant('{app}'));
 end;

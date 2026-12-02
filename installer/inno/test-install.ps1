@@ -264,6 +264,10 @@ else { Write-Host '::warning::the daemon did not start from the task on this run
 Step 'Install again over the running daemon (an upgrade stops it first)'
 # PrepareToInstall runs `ot service stop` before the files are replaced.
 $code = Invoke-Setup @('/VAULT=keep', '/PREFETCH_ADAPTERS=0') 'setup-reinstall.log'
+$reinstallLog = Join-Path $LogDir 'setup-reinstall.log'
+if (Test-Path $reinstallLog) {
+  Get-Content $reinstallLog | Where-Object { $_ -match 'ot service|ot:|ot \(stderr\)|install folder|RestartManager' } | ForEach-Object { Write-Host "  log: $_" }
+}
 Check ($code -eq 0) "setup over the installed one exited with 0 (got $code)"
 Check (Test-Path (Join-Path $InstallDir 'ot.exe')) 'ot.exe is still installed'
 Check (@(Get-UserPathEntries | Where-Object { $_ -eq $InstallDir }).Count -eq 1) 'the install folder is in the PATH of the user once'
@@ -292,6 +296,11 @@ $installedExe = Join-Path $InstallDir 'ot.exe'
 Write-OtProcesses
 $code = Invoke-Uninstall 'setup-uninstall.log'
 Write-OtProcesses
+# What the uninstaller did about the daemon (`ot service uninstall` and the wait for the processes).
+$uninstallLog = Join-Path $LogDir 'setup-uninstall.log'
+if (Test-Path $uninstallLog) {
+  Get-Content $uninstallLog | Where-Object { $_ -match 'ot |ot:|ot \(stderr\)|install folder' } | ForEach-Object { Write-Host "  log: $_" }
+}
 Check ($code -eq 0) "unins000.exe exited with 0 (got $code)"
 Check (-not (Test-Path $installedExe)) 'ot.exe is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'ot-job-launcher.exe'))) 'ot-job-launcher.exe is gone'
