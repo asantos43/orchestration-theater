@@ -48,6 +48,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  UiAboutConfigSchema,
   UiSecurityConfigSchema,
   UiSetupConfigSchema,
   UiSidebarConfigSchema,
@@ -4422,6 +4423,8 @@ export const DaemonConfigSchema = z
         setup: UiSetupConfigSchema.prefault({}),
         /** [proposta] (N334) The fixed warning about the missing layer 3: `on` (default) or `off`. */
         security: UiSecurityConfigSchema.prefault({}),
+        /** [proposta] (N404) The "Sobre o OTheater" window and the splash: `splash`, `art`, `color` and `splashSeconds`. */
+        about: UiAboutConfigSchema.prefault({}),
         /** What the prompt of "new project" starts with (P22 of docs/18). */
         newProject: UiNewProjectConfigSchema.prefault({}),
         /** The finished plays in the side bar of the terminal interface (P11 of docs/19). */
