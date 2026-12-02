@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { defaultAboutSeen } from './about/seen.js';
 import { EDITION_ENV, parseEditionEnv } from './edition.js';
 import { UI_ENV } from './launcher.js';
 import { parseUiSettings } from '@otheater/client';
@@ -33,6 +34,7 @@ export async function runTuiMain(argv: readonly string[]): Promise<void> {
     dataDir: parseDataDir(argv),
     ui,
     edition: parseEditionEnv(process.env[EDITION_ENV]),
+    aboutSeen: defaultAboutSeen(parseDataDir(argv)),
     stdin: process.stdin,
     stdout: process.stdout,
     stderr: process.stderr,

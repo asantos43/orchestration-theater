@@ -51,7 +51,8 @@
       "open": "Abrir a paleta de comandos"
     },
     "help": {
-      "show": "Mostrar os atalhos de teclado"
+      "show": "Mostrar os atalhos de teclado",
+      "about": "Sobre o OTheater"
     },
     "app": {
       "quit": "Sair"
@@ -390,6 +391,59 @@
       "retrying": "tentando de novo",
       "closed": "fechado"
     }
+  },
+  "about": {
+    "title": "Sobre o OTheater",
+    "name": "Orchestration Theater",
+    "tagline": "orquestração multi-agente e multi-conta",
+    "section": {
+      "build": "Versão e build",
+      "license": "Licença",
+      "credits": "Créditos",
+      "links": "Links (abrem com {{command}})"
+    },
+    "label": {
+      "commit": "Commit",
+      "build": "Build",
+      "daemon": "Daemon",
+      "project": "Projeto",
+      "repo": "Repositório",
+      "docs": "Documentação"
+    },
+    "connected": "conectado",
+    "connecting": "conectando",
+    "offline": "sem daemon",
+    "licenseLine": "{{license}} · arquivo LICENSE",
+    "creditsMore": "c mostra todas as dependências com as licenças",
+    "creditsTitle": "Créditos e licenças",
+    "creditsNote": "Versões como fixadas nos package.json; licenças como cada projeto declara.",
+    "opens": "Abre por: {{key}} › \"Sobre o OTheater\" · a na Ajuda · splash na partida",
+    "opensShort": "{{key}} › \"Sobre o OTheater\" · a na Ajuda",
+    "helpLink": "a Sobre",
+    "foot": {
+      "close": "fecha",
+      "repo": "repositório",
+      "docs": "documentação",
+      "credits": "créditos completos",
+      "back": "voltar",
+      "repoShort": "repo",
+      "docsShort": "docs",
+      "creditsShort": "créditos"
+    },
+    "open": {
+      "ok": "Aberto com {{command}}.",
+      "failed": {
+        "bad_url": "O endereço não é um que o navegador possa receber.",
+        "remote": "Por SSH o navegador abriria na outra máquina: abra o endereço da documentação.",
+        "failed": "Não foi possível abrir ({{command}})."
+      }
+    },
+    "splash": {
+      "product": "OTheater {{version}}",
+      "daemon": " · daemon{{version}} ",
+      "hint": "some em {{seconds}} s · qualquer tecla continua"
+    },
+    "problem": "O valor de {{keys}} não é conhecido; vale o padrão."
   },
   "layout": {
     "header": {

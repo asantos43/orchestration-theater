@@ -285,6 +285,24 @@ export interface UiLoginSettings {
   readonly browser: LoginBrowserMode;
 }
 
+export const ABOUT_SPLASH_MODES = ['off', 'first_run', 'always'] as const;
+export type AboutSplashMode = (typeof ABOUT_SPLASH_MODES)[number];
+export const ABOUT_ART_MODES = ['auto', 'full', 'compact'] as const;
+export type AboutArtMode = (typeof ABOUT_ART_MODES)[number];
+export const ABOUT_COLOR_MODES = ['auto', 'truecolor', 'ansi16', 'mono'] as const;
+export type AboutColorMode = (typeof ABOUT_COLOR_MODES)[number];
+
+/**
+ * `ui.about` [proposta] (N404): the splash at the start (`off`, `first_run`, `always`) and for how many
+ * seconds, and the art and the colour of the "Sobre o OTheater" window and of the splash.
+ */
+export interface UiAboutSettings {
+  readonly splash: AboutSplashMode;
+  readonly art: AboutArtMode;
+  readonly color: AboutColorMode;
+  readonly splashSeconds: number;
+}
+
 export const SECURITY_BANNER_MODES = ['on', 'off'] as const;
 export type SecurityBannerMode = (typeof SECURITY_BANNER_MODES)[number];
 
@@ -324,6 +342,8 @@ export interface UiSettings {
   readonly agenda: UiAgendaSettings;
   readonly quota: UiQuotaSettings;
   readonly security: UiSecuritySettings;
+  /** `ui.about` [proposta] (N404): the splash and the art of the "Sobre o OTheater" window. */
+  readonly about: UiAboutSettings;
 }
 
 export const DEFAULT_RENDER: UiRenderSettings = {
@@ -423,6 +443,12 @@ export const DEFAULT_AGENDA: UiAgendaSettings = { historyRows: 10, confirm: 'ask
 export const DEFAULT_QUOTA: UiQuotaSettings = { show: 'remaining' };
 
 export const DEFAULT_SECURITY: UiSecuritySettings = { banner: 'on' };
+export const DEFAULT_ABOUT: UiAboutSettings = {
+  splash: 'first_run',
+  art: 'auto',
+  color: 'auto',
+  splashSeconds: 3,
+};
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   locale: 'auto',
@@ -450,6 +476,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   agenda: DEFAULT_AGENDA,
   quota: DEFAULT_QUOTA,
   security: DEFAULT_SECURITY,
+  about: DEFAULT_ABOUT,
 };
 
 /** `value` as an object (an empty one when it is not an object). */
@@ -508,6 +535,30 @@ function pluginHash(value: unknown): BundlePluginHashSetting {
   return parsed.success ? parsed.data : DEFAULT_BUNDLE_PLUGIN_HASH;
 }
 
+/**
+ * The keys of `ui.about` whose value is there but is not one the TUI knows (a daemon that is newer, or a
+ * file written by hand): they fall back to the default, and this says which, so the screen can warn
+ * (`ui.about.splash`, and so on). A key that is not there is no problem.
+ */
+export function aboutProblems(ui: unknown): readonly string[] {
+  const about = record(field(record(ui), 'about'));
+  const problems: string[] = [];
+  const check = (key: string, valid: boolean): void => {
+    if (field(about, key) !== undefined && !valid) problems.push(`ui.about.${key}`);
+  };
+  const isOne = (value: unknown, list: readonly string[]): boolean =>
+    typeof value === 'string' && list.includes(value);
+  check('splash', isOne(field(about, 'splash'), ABOUT_SPLASH_MODES));
+  check('art', isOne(field(about, 'art'), ABOUT_ART_MODES));
+  check('color', isOne(field(about, 'color'), ABOUT_COLOR_MODES));
+  const seconds = field(about, 'splashSeconds');
+  check(
+    'splashSeconds',
+    typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= 1 && seconds <= 30,
+  );
+  return problems;
+}
+
 /** Reads `ui` (the object under the `ui` key of the configuration), never throwing. */
 export function parseUiSettings(ui: unknown): UiSettings {
   const source = record(ui);
@@ -530,6 +581,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
   const agenda = record(field(source, 'agenda'));
   const quota = record(field(source, 'quota'));
   const security = record(field(source, 'security'));
+  const about = record(field(source, 'about'));
   return {
     locale: oneOf(field(source, 'locale'), LOCALE_SETTINGS, DEFAULT_UI_SETTINGS.locale),
     bundlePluginHash: pluginHash(field(source, 'bundle_plugin_hash')),
@@ -767,6 +819,12 @@ export function parseUiSettings(ui: unknown): UiSettings {
     },
     security: {
       banner: oneOf(field(security, 'banner'), SECURITY_BANNER_MODES, DEFAULT_SECURITY.banner),
+    },
+    about: {
+      splash: oneOf(field(about, 'splash'), ABOUT_SPLASH_MODES, DEFAULT_ABOUT.splash),
+      art: oneOf(field(about, 'art'), ABOUT_ART_MODES, DEFAULT_ABOUT.art),
+      color: oneOf(field(about, 'color'), ABOUT_COLOR_MODES, DEFAULT_ABOUT.color),
+      splashSeconds: integer(field(about, 'splashSeconds'), 1, 30, DEFAULT_ABOUT.splashSeconds),
     },
   };
 }
