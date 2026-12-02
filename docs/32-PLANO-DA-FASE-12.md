@@ -75,7 +75,7 @@ Lido no código em 2026-12-01 [V]:
 | P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
 | P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | a fazer |
 | P2 | Esqueleto de `packages/web`: Vite, React DOM, o CSS do mockup e o shell (lateral, chat, abas, cartões, tema, 760 px) | 1 | P0 | P1, P4, P5, P6 | feito (branch fase12/p2-esqueleto-web) |
-| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | a fazer |
+| P3 | Comparação de fidelidade na CI (D2): Playwright, o job `web-fidelity` e os limites em config | 1 | P2 | P4, P5, P6 | feito (branch fase12/p3-fidelidade) |
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
@@ -130,7 +130,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P3 | D2 (N386) com os modos [proposta] |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
@@ -265,6 +265,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Compara as capturas por tela (pixelmatch ou o `toHaveScreenshot` do Playwright) e, acima de `web.fidelity.threshold`, reprova (`web.fidelity.mode: fail`).
 - As capturas e a imagem da diferença saem como artefato do PR.
 - O navegador é o Chromium do `playwright-core` que o projeto já usa, sem baixar outro na máquina do dono. Na CI, o `npx playwright install chromium` entra só no job novo.
+
+**Feito no P3** (2026-12-01, branch `fase12/p3-fidelidade`; [V] verificado localmente, [N] não confirmado):
+- [V] `packages/web/fidelity/`: `fidelity.config.ts` (limites, telas e pendentes), `compare.ts` (pixelmatch sobre PNG), `serve.ts` (servidor estático em localhost) e `run.ts`. Roda com `pnpm --filter @otheater/web fidelity`, depois do `build`. Usa o Chromium do `playwright-core` 1.64.1 (a revisão 1248 já estava no cache da máquina; nada foi baixado). Um contexto novo por captura, `prefers-color-scheme` para o claro e o escuro (as duas páginas o seguem sem tema guardado), `pt-BR`, fuso de São Paulo, animações desligadas. Saída em `packages/web/fidelity-out/` (fora do git): `<tema>-<largura>-<tela>.{mockup,web,diff}.png`, `report.json` e `report.md`.
+- [V] Dependências novas de desenvolvimento, versões fixas e com mais de 2 semanas: `playwright-core` 1.64.1 (a mesma do adaptador de navegador), `pixelmatch` 7.2.0 (ISC, 2026-04-29), `pngjs` 7.0.0 (MIT) e `@types/pngjs` 6.0.5 (MIT). Sem `@playwright/test`. `pnpm verify:docs` passa; `tsc -b`, eslint e prettier passam nos arquivos tocados.
+- [V] O job `web-fidelity` do `ci.yml` roda só em PR que mexe em `packages/web/`, `locales/` ou no `app.html` (saída `web` do job `changes`) e no `workflow_dispatch`, só em Linux, com `playwright-core install --with-deps chromium` só nele e o diretório de saída como artefato (`web-fidelity`), também quando a comparação reprova. Os outros jobs não mudaram.
+- [V] Telas comparadas: o shell inicial, Trajetórias, Consumo, Configurações e Plugins (a Visão geral é o próprio shell). As 14 que a web ainda não tem estão em `PENDING_SCREENS` (Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows, Bundles, Sessão direta, Daemons, Atalhos, o cartão de permissão, a paleta e a tela dividida), cada uma com o passo que a liga, e não reprovam.
+- **Medido [V], 30 capturas (limite 0,2%):** só 4 passam (a 760 px: shell 0,145% e 0,126% e Plugins 0,052% e 0,031%, claro e escuro). A 1440 px a diferença vai de 2,69% a 4,35% e a 1024 px de 3,37% a 4,72%; a 760 px, nas outras telas, de 1,37% a 2,99%. A imagem da diferença mostra a causa [V, olhada em duas capturas]: o chat e a lateral do mockup (P1) trazem o que o P2 não tem (cartões de permissão e de decisão, linhas de eventos, botões do cabeçalho, a seção "Ferramentas" e "Atalhos") e os dados de exemplo do painel de Consumo e de Trajetórias do P2 diferem dos do `MOCK`. O limite não foi afrouxado.
+- **Decidido pelo dono (N401, 2026-12-01):** (1) as chaves `web.fidelity.*` (`mode`, `threshold`, `widths`, `pixelTolerance` 0,1, `height` 900 e `outDir`) ficam em `fidelity.config.ts`, com as variáveis `OT_WEB_FIDELITY_*` só para uso local, sem variável do repositório no GitHub; (2) o modo é `report` até o P7 e o P9 trazerem o chat e a lateral, e um desses passos volta o padrão para `fail` num commit; (3) a comparação é do viewport (altura de 900 px), não da página inteira.
+- [proposta] Ainda do P3: `locales/` também dispara o job, porque o catálogo da web mora lá.
+- [N] O fixture: a web do P2 ainda não lê dados de um cliente (os exemplos vêm do catálogo `sample.*`), e o `MOCK` está dentro de uma função do `app.html`, que não foi mexido; por isso as duas páginas ainda não recebem os mesmos dados por um cliente falso. O P7 e o P8 ligam isso quando as telas passarem a ler o cliente. Também [N]: o job `web-fidelity` na CI de verdade (só rodou localmente), e a estabilidade das capturas entre máquinas (fontes do runner podem diferir das locais).
 
 ### P4. Servir e autenticar (D4)
 
