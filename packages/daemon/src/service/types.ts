@@ -139,7 +139,7 @@ export class ServiceError extends Error {
 
 /**
  * [proposta] The exit codes of `ot service` beyond 0, 1 (failed) and 2 (usage): their own, so a
- * script (the installer, the MSI) can tell them from a plain failure.
+ * script (the installer, the setup.exe) can tell them from a plain failure.
  * - `boot_unavailable`: `service.autostart: boot` was asked and this build has no `boot` for the
  *   system yet (the steps P2a to P2c take this out);
  * - `elevation_printed`: `service.elevate: print`: the command that needs the administrator was

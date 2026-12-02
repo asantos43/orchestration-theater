@@ -10,7 +10,7 @@ name: Dist acceptance
 #
 # What it reuses instead of repeating: install.sh itself (P5) is what the driver runs to install and to
 # uninstall; the real logon service is the one of `install-sh-real.test.ts` (P5, run below on Linux and
-# macOS), and the .msi (P4) is the job `msi` that calls dist-msi.yml. [N] The logon service does not
+# macOS), and the setup.exe (P4, P23) is the job `setup` that calls dist-setup.yml. [N] The logon service does not
 # run the daemon of the driver: where the runner cannot start a user service the report says which path
 # ran (service or child daemon), and the driver always uses the child daemon, so the update is the same
 # on every system.
@@ -150,7 +150,7 @@ jobs:
       # The real logon service of the runner, with the executable N: the tests of install.sh (P5) that
       # register the service, check the file, and remove it. Where the runner has no user manager the test
       # warns and goes on: that is the path "service not started here" of the report. [N] Windows: the
-      # service is the scheduled task of the .msi, tested by the job `msi` below.
+      # service is the scheduled task of the setup.exe, tested by the job `setup` below.
       - name: Real service (install.sh tests of P5)
         if: runner.os != 'Windows'
         run: |
@@ -175,10 +175,10 @@ jobs:
         if: always() && runner.os != 'Windows'
         run: sh installer/install.sh --uninstall --yes || true
 
-  # The .msi of P4 (installed for the runner user, checked, removed) is the job of dist-msi.yml, called
+  # The setup.exe of P23 (installed for the runner user, checked, removed) is the job of dist-setup.yml, called
   # here for a manual dispatch or `full`: a pull request runs it by its own paths in its own workflow.
-  msi:
+  setup:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && vars.OT_DIST_CI == 'full') }}
-    uses: ./.github/workflows/dist-msi.yml
+    uses: ./.github/workflows/dist-setup.yml
     with:
       version: 1.0.0

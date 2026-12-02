@@ -8,7 +8,7 @@ import type { TargetId } from './targets.js';
 /**
  * The third-party notices of the executable (Phase 10, P10; decision N72). The build of each platform
  * leaves `THIRD_PARTY_NOTICES-<platform>.md` next to the executable (`<out>/<target>/`), and the
- * installers (the `.msi`, `install.sh`) take it from there. The file is made by `tools/verify`, which
+ * installers (the setup.exe, `install.sh`) take it from there. The file is made by `tools/verify`, which
  * knows the production graph, the licenses and the texts; this module only says where it goes and
  * what it is called, and runs it.
  */
