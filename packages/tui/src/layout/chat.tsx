@@ -61,6 +61,10 @@ export interface ChatProps {
   readonly input: ReactNode;
   /** Rows the input region takes (the text box, the decision card, the suggestions). */
   readonly inputRows?: number | undefined;
+  /** [P22d] A block drawn between the top separator and the messages (the Actors of the turn). */
+  readonly header?: ReactNode;
+  /** Rows the `header` takes; the messages have that much less room. */
+  readonly headerRows?: number | undefined;
 }
 
 /** Rows of the input region when nothing is open: the text box of one line, and its status line. */
@@ -99,8 +103,12 @@ const WHO_COLOR: Readonly<Record<ChatMessage['who'], string>> = {
 };
 
 /** Rows left to the messages in a chat of `height` rows. */
-export function chatMessageRows(height: number, inputRows: number = INPUT_ROWS): number {
-  return Math.max(0, height - 6 - inputRows);
+export function chatMessageRows(
+  height: number,
+  inputRows: number = INPUT_ROWS,
+  headerRows = 0,
+): number {
+  return Math.max(0, height - 6 - inputRows - headerRows);
 }
 
 /** The chat in full height: title, state, the messages (a window over the list), and the input. */
@@ -108,7 +116,7 @@ export function Chat(props: ChatProps): ReactNode {
   const { t } = useTranslation();
   const { pad } = useDensity();
   const inner = Math.max(1, frameInner(props.width, pad));
-  const rows = chatMessageRows(props.height, props.inputRows);
+  const rows = chatMessageRows(props.height, props.inputRows, props.headerRows ?? 0);
   const { messages } = props;
   const lines = useMemo(
     () =>
@@ -168,6 +176,7 @@ export function Chat(props: ChatProps): ReactNode {
           {'─'.repeat(inner + 2 * pad)}
         </Text>
       </Box>
+      {props.header}
       {messages.length === 0 ? (
         <Box height={rows} flexDirection="column">
           <Text dimColor wrap="truncate">

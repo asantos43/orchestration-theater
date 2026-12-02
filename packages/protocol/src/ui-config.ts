@@ -41,6 +41,12 @@ export const UI_INK_PATCHES = ['cache', 'grid'] as const;
 export const UI_SCROLL_STEPS = ['page', 'half', 'line'] as const;
 export const UI_DENSITIES = ['comfortable', 'compact'] as const;
 export const UI_SIDEBAR_EDGE_MODES = ['tab', 'mouse', 'off'] as const;
+/** `ui.tuiLayout.columns` (N403): `two` (side bar and chat, the panel on demand) or `three` (a context column on the right). */
+export const UI_COLUMNS_MODES = ['two', 'three'] as const;
+/** `ui.tuiLayout.contextColumn` (N403): what the third column shows. */
+export const UI_CONTEXT_COLUMN_MODES = ['auto', 'changes', 'attention'] as const;
+/** `ui.tuiLayout.diffView` (N403): how a diff is drawn, in the permission card and in the chat. */
+export const UI_DIFF_VIEWS = ['unified', 'side_by_side'] as const;
 export const UI_KEYBOARD_PROTOCOLS = ['auto', 'kitty', 'off'] as const;
 
 export type UiKeymapPreset = (typeof UI_KEYMAP_PRESETS)[number];
@@ -144,22 +150,34 @@ export const UiRuntimeConfigSchema = z.strictObject({
  * as it was before (no margin); `sidebarEdge` (N277, 2026-11-22): how the border between the side bar
  * and the chat is adjusted, `tab` (default: the mouse drags it, and it is a stop of Tab where the
  * arrows change the width, as the border of the chat), `mouse` (only the drag: no stop of Tab) or
- * `off` (the width is fixed: neither drag nor keys). The ranges and defaults are [proposta].
+ * `off` (the width is fixed: neither drag nor keys); `columns` (N403, 2026-12-01): `two` (default,
+ * the screen as it was) or `three` (the mockup's three columns: scenarios, the chat with its tab
+ * strip, and a context column); `contextColumn`: what the third column shows, `changes` (the files
+ * changed by the demand), `attention` (the attention queue) or `auto` (default: the queue while
+ * something waits for the person, the changed files otherwise); `diffView`: `unified` (default) or
+ * `side_by_side`, how a diff is drawn. The ranges and defaults are [proposta].
  */
 export const UiTuiLayoutConfigSchema = z.strictObject({
   sidebarWidth: z.int().min(16).max(80).default(30),
   railWidth: z.int().min(3).max(16).default(5),
+  contextWidth: z.int().min(24).max(80).default(40),
   minChatWidth: z.int().min(20).max(200).default(30),
   minPanelWidth: z.int().min(20).max(200).default(30),
   chatStep: z.int().min(1).max(20).default(2),
   scrollStep: z.enum(UI_SCROLL_STEPS).default('half'),
   density: z.enum(UI_DENSITIES).default('comfortable'),
   sidebarEdge: z.enum(UI_SIDEBAR_EDGE_MODES).default('tab'),
+  columns: z.enum(UI_COLUMNS_MODES).default('two'),
+  contextColumn: z.enum(UI_CONTEXT_COLUMN_MODES).default('auto'),
+  diffView: z.enum(UI_DIFF_VIEWS).default('unified'),
 });
 export type UiTuiLayoutConfig = z.output<typeof UiTuiLayoutConfigSchema>;
 export type UiScrollStep = (typeof UI_SCROLL_STEPS)[number];
 export type UiDensity = (typeof UI_DENSITIES)[number];
 export type UiSidebarEdgeMode = (typeof UI_SIDEBAR_EDGE_MODES)[number];
+export type UiColumnsMode = (typeof UI_COLUMNS_MODES)[number];
+export type UiContextColumnMode = (typeof UI_CONTEXT_COLUMN_MODES)[number];
+export type UiDiffView = (typeof UI_DIFF_VIEWS)[number];
 // ---- The text box (N35; P10 of docs/18) ---------------------------------------------------------
 
 /** `marker`: a long paste becomes `[Pasted text #n]` plus an attachment; `inline`: it stays in the text. */

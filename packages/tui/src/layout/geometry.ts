@@ -32,6 +32,12 @@ export interface GeometryInput {
   readonly tuning: LayoutTuning;
   /** Rows taken from the body by a fixed row between the header and the body (N334: the warning of the protection). */
   readonly reservedRows?: number | undefined;
+  /**
+   * Columns of the context column (`ui.tuiLayout.columns: three`, N403). With it, and with no panel
+   * open, the right of the screen is the context column and the chat takes the rest; when the
+   * screen is too narrow for both, there is no context column.
+   */
+  readonly contextWidth?: number | undefined;
 }
 
 /** How the side bar is drawn: whole, as a rail of 3 cells, or not at all (a terminal too narrow). */
@@ -50,6 +56,8 @@ export interface Geometry {
   /** `undefined` when the panel is not drawn. */
   readonly panel: { readonly x: number; readonly width: number } | undefined;
   readonly panelAbsence: PanelAbsence | undefined;
+  /** The context column of the three-column layout; `undefined` in two columns or when it does not fit. */
+  readonly context: { readonly x: number; readonly width: number } | undefined;
   /** The bounds the width of the chat can take now (equal when it cannot move). */
   readonly chatRange: { readonly min: number; readonly max: number };
   /**
@@ -88,11 +96,17 @@ export function computeGeometry(input: GeometryInput): Geometry {
   const available = columns - sidebarWidth;
   const panelFits = available >= tuning.minChatWidth + tuning.minPanelWidth;
   const showPanel = input.panelOpen && panelFits;
-  const maxChat = showPanel ? available - tuning.minPanelWidth : available;
+  const contextWidth =
+    input.contextWidth !== undefined &&
+    !showPanel &&
+    available >= tuning.minChatWidth + input.contextWidth
+      ? Math.floor(input.contextWidth)
+      : 0;
+  const maxChat = showPanel ? available - tuning.minPanelWidth : available - contextWidth;
   const minChat = Math.min(tuning.minChatWidth, maxChat);
   const chatWidth = showPanel
     ? Math.min(maxChat, Math.max(minChat, Math.round(input.chatWidth)))
-    : available;
+    : available - contextWidth;
   // The side bar the person chose is kept (the panel gives way when it does not fit, as it always did);
   // dragging it never takes the minimum of the chat, nor the one of the panel that is on the screen.
   const sidebarRange =
@@ -103,7 +117,7 @@ export function computeGeometry(input: GeometryInput): Geometry {
             sidebarWidth,
             Math.min(
               SIDEBAR_MAX_WIDTH,
-              columns - tuning.minChatWidth - (showPanel ? tuning.minPanelWidth : 0),
+              columns - tuning.minChatWidth - (showPanel ? tuning.minPanelWidth : 0) - contextWidth,
             ),
           ),
         }
@@ -116,6 +130,7 @@ export function computeGeometry(input: GeometryInput): Geometry {
     chat: { x: sidebarWidth, width: chatWidth },
     panel: showPanel ? { x: sidebarWidth + chatWidth, width: available - chatWidth } : undefined,
     panelAbsence: showPanel ? undefined : input.panelOpen ? 'narrow' : 'closed',
+    context: contextWidth > 0 ? { x: sidebarWidth + chatWidth, width: contextWidth } : undefined,
     chatRange: { min: minChat, max: maxChat },
     sidebarRange,
   };

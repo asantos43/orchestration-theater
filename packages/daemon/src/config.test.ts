@@ -211,12 +211,16 @@ describe('parseConfig', () => {
     expect(ui.tuiLayout).toEqual({
       sidebarWidth: 30,
       railWidth: 5,
+      contextWidth: 40,
       minChatWidth: 30,
       minPanelWidth: 30,
       chatStep: 2,
       scrollStep: 'half',
       density: 'comfortable',
       sidebarEdge: 'tab',
+      columns: 'two',
+      contextColumn: 'auto',
+      diffView: 'unified',
     });
   });
 

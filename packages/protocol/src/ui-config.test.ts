@@ -21,6 +21,9 @@ import {
   UiThemeModeSchema,
   UiTuiLayoutConfigSchema,
   UI_SIDEBAR_EDGE_MODES,
+  UI_COLUMNS_MODES,
+  UI_CONTEXT_COLUMN_MODES,
+  UI_DIFF_VIEWS,
   UI_USAGE_SECTIONS,
   UiUsageConfigSchema,
   UiTuiMouseConfigSchema,
@@ -46,12 +49,16 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiTuiLayoutConfigSchema.parse({})).toEqual({
       sidebarWidth: 30,
       railWidth: 5,
+      contextWidth: 40,
       minChatWidth: 30,
       minPanelWidth: 30,
       chatStep: 2,
       scrollStep: 'half',
       density: 'comfortable',
       sidebarEdge: 'tab',
+      columns: 'two',
+      contextColumn: 'auto',
+      diffView: 'unified',
     });
   });
 
@@ -65,6 +72,23 @@ describe('ui.* schemas of the terminal', () => {
     for (const mode of UI_SIDEBAR_EDGE_MODES) {
       expect(UiTuiLayoutConfigSchema.parse({ sidebarEdge: mode }).sidebarEdge).toBe(mode);
     }
+    expect(UiTuiLayoutConfigSchema.safeParse({ columns: 'four' }).success).toBe(false);
+    expect(UiTuiLayoutConfigSchema.safeParse({ contextColumn: 'files' }).success).toBe(false);
+    expect(UiTuiLayoutConfigSchema.safeParse({ diffView: 'split' }).success).toBe(false);
+    for (const mode of UI_COLUMNS_MODES) {
+      expect(UiTuiLayoutConfigSchema.parse({ columns: mode }).columns).toBe(mode);
+    }
+    for (const mode of UI_CONTEXT_COLUMN_MODES) {
+      expect(UiTuiLayoutConfigSchema.parse({ contextColumn: mode }).contextColumn).toBe(mode);
+    }
+    for (const mode of UI_DIFF_VIEWS) {
+      expect(UiTuiLayoutConfigSchema.parse({ diffView: mode }).diffView).toBe(mode);
+    }
+    expect(UiTuiLayoutConfigSchema.safeParse({ contextWidth: 23 }).success).toBe(false);
+    expect(UiTuiLayoutConfigSchema.safeParse({ contextWidth: 81 }).success).toBe(false);
+    expect(UiTuiLayoutConfigSchema.safeParse({ contextWidth: 40.5 }).success).toBe(false);
+    expect(UiTuiLayoutConfigSchema.parse({ contextWidth: 24 }).contextWidth).toBe(24);
+    expect(UiTuiLayoutConfigSchema.parse({ contextWidth: 80 }).contextWidth).toBe(80);
     expect(UiTuiLayoutConfigSchema.safeParse({ color: 'red' }).success).toBe(false);
     expect(UiTuiLayoutConfigSchema.parse({ scrollStep: 'line' }).scrollStep).toBe('line');
   });

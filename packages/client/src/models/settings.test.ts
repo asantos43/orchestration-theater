@@ -23,12 +23,16 @@ describe('parseUiSettings', () => {
       tuiLayout: {
         sidebarWidth: 30,
         railWidth: 5,
+        contextWidth: 40,
         minChatWidth: 30,
         minPanelWidth: 30,
         chatStep: 2,
         scrollStep: 'half',
         density: 'comfortable',
         sidebarEdge: 'tab',
+        columns: 'two',
+        contextColumn: 'auto',
+        diffView: 'unified',
       },
       trajectories: { open: 'last', keep: 5000, diffLines: 200, follow: 'latest' },
       chat: {
@@ -142,6 +146,7 @@ describe('parseUiSettings', () => {
     expect(settings.tuiLayout).toMatchObject({
       sidebarWidth: 40,
       railWidth: 5,
+      contextWidth: 40,
       chatStep: 4,
       scrollStep: 'line',
     });
@@ -170,6 +175,32 @@ describe('parseUiSettings', () => {
       'tab',
     );
     expect(parseUiSettings({ tuiLayout: { sidebarEdge: 1 } }).tuiLayout.sidebarEdge).toBe('tab');
+  });
+
+  it('reads ui.tuiLayout.columns, contextColumn and diffView and falls back to the defaults (N403)', () => {
+    const base = parseUiSettings({}).tuiLayout;
+    expect([base.columns, base.contextColumn, base.diffView]).toEqual(['two', 'auto', 'unified']);
+    const set = parseUiSettings({
+      tuiLayout: { columns: 'three', contextColumn: 'attention', diffView: 'side_by_side' },
+    }).tuiLayout;
+    expect([set.columns, set.contextColumn, set.diffView]).toEqual([
+      'three',
+      'attention',
+      'side_by_side',
+    ]);
+    const bad = parseUiSettings({
+      tuiLayout: { columns: 'four', contextColumn: 1, diffView: 'split' },
+    }).tuiLayout;
+    expect([bad.columns, bad.contextColumn, bad.diffView]).toEqual(['two', 'auto', 'unified']);
+  });
+
+  it('keeps ui.tuiLayout.contextWidth inside 24..80 (N403)', () => {
+    expect(parseUiSettings({}).tuiLayout.contextWidth).toBe(40);
+    expect(parseUiSettings({ tuiLayout: { contextWidth: 30 } }).tuiLayout.contextWidth).toBe(30);
+    expect(parseUiSettings({ tuiLayout: { contextWidth: 5 } }).tuiLayout.contextWidth).toBe(40);
+    expect(parseUiSettings({ tuiLayout: { contextWidth: 'wide' } }).tuiLayout.contextWidth).toBe(
+      40,
+    );
   });
 
   it('reads valid values', () => {

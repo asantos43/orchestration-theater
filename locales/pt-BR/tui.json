@@ -2053,5 +2053,75 @@
     "noticeTerms": " Termos do provedor: {{url}}",
     "noticeTermsUnknown": " Leia os termos do provedor.",
     "noticeShown": "Aviso: {{provider}} já tem {{existing}}. O OTheater não afirma o que os termos do provedor permitem, e cada pessoa responde pelo próprio uso.{{terms}}"
+  },
+  "variants": {
+    "state": {
+      "title": "Atores do turno",
+      "count": "{{count}} atores",
+      "director": "Orquestrador",
+      "working": "trabalhando",
+      "thinking": "pensando",
+      "waiting": "esperando você",
+      "paused": "pausado",
+      "done": "concluída",
+      "failed": "falhou"
+    },
+    "attention": {
+      "title": "Fila de atenção",
+      "skip": "^O pula para o próximo item",
+      "empty": "Nada precisa de você agora.",
+      "blocked": "BLOQUEADO",
+      "warning": "AVISO",
+      "legendBlocked": "Bloqueado: a demanda espera você.",
+      "legendWarning": "Aviso: segue; dá para dispensar.",
+      "hint": "enter abre  ·  x dispensa o aviso",
+      "waitTitle": "{{demand}} espera um Executor",
+      "waitDetail": "sem vaga para o papel pedido"
+    },
+    "diff": {
+      "before": "antes",
+      "after": "depois",
+      "unified": "unificado",
+      "side_by_side": "lado a lado",
+      "toggle": "v alterna",
+      "edited": "Editou {{path}} ({{stat}})"
+    },
+    "permission": {
+      "title": "Permissão pedida",
+      "paused": "sessão do Ator pausada",
+      "deadline": "prazo",
+      "onTimeout": "sem resposta: nega",
+      "once": "Aprovar uma vez",
+      "session": "Aprovar nesta sessão",
+      "deny": "Negar"
+    },
+    "quota": {
+      "title": "Cota por conta",
+      "account": "Conta",
+      "short": "5h restante",
+      "long": "7d restante",
+      "resets": "reinicia",
+      "forecast": "previsão",
+      "noWindow": "sem janela",
+      "slack": "folga",
+      "runsOut": "acaba {{time}}",
+      "inUse": "em uso",
+      "bands": "faixa pelo usado:",
+      "bandLow": "abaixo de 80%",
+      "bandMid": "80% a 95%",
+      "bandHigh": "acima de 95%",
+      "warnTitle": "{{profile}} acaba às {{time}}",
+      "warnDetail": "antes do reinício {{time}}"
+    },
+    "context": {
+      "changes": "Mudanças",
+      "noChanges": "Nenhum arquivo alterado.",
+      "files": "{{count}} arquivos",
+      "chat": "Chat",
+      "next": "^N próxima",
+      "steer": "Diretor · turno em curso",
+      "steerHint": "o que mudar de rumo?",
+      "steerKeys": "enter envia sem parar o turno  esc interrompe o turno"
+    }
   }
 }
