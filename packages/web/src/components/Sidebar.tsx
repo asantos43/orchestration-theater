@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { publishActiveScenarioId } from '../active-scenario.js';
 import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
@@ -104,6 +105,8 @@ export interface SidebarProps {
   readonly themeMode: ThemeMode;
   readonly onToggleTheme: () => void;
   readonly onToggleSide: () => void;
+  /** The scenario the Producer chose (the chat opens it); called with the id of the item clicked. */
+  readonly onSelect?: ((scenarioId: string) => void) | undefined;
 }
 
 /** The side bar of the mockup (`aside.side`): scenarios and subscriptions, or the rail when it is retracted. */
@@ -117,6 +120,13 @@ export function Sidebar(props: SidebarProps) {
   const scenarios = useSidebarScenarios();
   // Shared with the panes of one scenario (P8); the mockup opens with its first example selected.
   const { selected, select: setSelected } = useSelectedScenario();
+  // The work area's panels (Files, P12c) read the pick; it goes away with the side bar.
+  useEffect(() => {
+    publishActiveScenarioId(selected);
+    return () => {
+      publishActiveScenarioId(undefined);
+    };
+  }, [selected]);
   const connection = useApiConnection();
   const client = useApiClient();
   const daemonAddress = client === undefined ? SAMPLE_DAEMON_ADDRESS : new URL(client.url).host;
@@ -181,6 +191,7 @@ export function Sidebar(props: SidebarProps) {
                 className={selected === s.id ? 'item on' : 'item'}
                 onClick={() => {
                   setSelected(s.id);
+                  props.onSelect?.(s.id);
                 }}
               >
                 <span className={`ic ${s.kind}`}>{t(`sidebar.kinds.${s.kind}`)}</span>
@@ -237,6 +248,7 @@ export function Sidebar(props: SidebarProps) {
             title={t('sidebar.railTitle', { name: s.name, status: s.status })}
             onClick={() => {
               setSelected(s.id);
+              props.onSelect?.(s.id);
             }}
           >
             <span className={`ic ${s.kind}`}>{s.initial}</span>

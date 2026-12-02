@@ -11,11 +11,14 @@ import {
   sseMessageOf,
   type ApiDecision,
   type ApiEventEnvelope,
+  type ApiFileEntry,
+  type ApiFilesTarget,
   type ApiPlay,
   type ApiPlayDetail,
   type ApiProfile,
   type ApiQuotaStatus,
   type ApiScenario,
+  type FilesEditMode,
 } from '@otheater/protocol';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -49,6 +52,8 @@ const FAKE_DAEMON_ID = '3f0c9b52-6d5e-4b8e-9d57-0a1b2c3d4e5f';
 export interface FakeRequest {
   readonly method: string;
   readonly path: string;
+  /** The query string, with no `?`. */
+  readonly query: string;
   readonly headers: Headers;
   readonly credentials: RequestCredentials | undefined;
 }
@@ -241,6 +246,24 @@ export class FakeDaemon {
   /** Whether the "browser" holds the session cookie. `true` from the start unless a test says. */
   hasSession = true;
   readonly requests: FakeRequest[] = [];
+  /** The text files of the worktree the file routes serve (path relative to the worktree, with `/`). */
+  readonly worktree = new Map<string, string>();
+  /** An Actor works on the demand (`target.active`). */
+  actorActive = false;
+  /** `app.files.edit` as the fake daemon runs it. */
+  editMode: FilesEditMode = 'idle_only';
+  /** The most entries of a page of a folder (a test lowers it to see the cursor work). */
+  filesPageSize = 200;
+  /** The body of `GET /v1/config` (its `config`). */
+  config: Record<string, unknown> = {};
+  /** What `PUT .../files/content` saved, in order. */
+  readonly saved: {
+    path: string;
+    content: string;
+    expectedVersion?: string;
+    overwrite?: boolean;
+  }[] = [];
+  readonly #versions = new Map<string, number>();
   readonly #streams: ReadableStreamDefaultController<Uint8Array>[] = [];
   readonly #encoder = new TextEncoder();
 
@@ -250,6 +273,7 @@ export class FakeDaemon {
     this.requests.push({
       method,
       path: parsed.pathname,
+      query: parsed.search.slice(1),
       headers: new Headers(init.headers),
       credentials: init.credentials,
     });
@@ -274,6 +298,119 @@ export class FakeDaemon {
         // Already closed.
       }
     }
+  }
+
+  /** Changes a file behind the person's back: its version moves on, as a change on disk does. */
+  touch(path: string, text: string): void {
+    this.worktree.set(path, text);
+    this.#versions.set(path, (this.#versions.get(path) ?? 1) + 1);
+  }
+
+  #version(path: string): string {
+    return `v${String(this.#versions.get(path) ?? 1)}`;
+  }
+
+  #target(): ApiFilesTarget {
+    const refused = this.editMode === 'idle_only' && this.actorActive;
+    const readOnlyReason = this.editMode === 'off' ? 'off' : refused ? 'actor_active' : null;
+    return {
+      playId: 'P1',
+      demandId: 'D1',
+      attemptId: 'A1',
+      branch: 'ot/demand-1',
+      active: this.actorActive,
+      editMode: this.editMode,
+      editable: readOnlyReason === null,
+      readOnlyReason,
+    };
+  }
+
+  #entries(folder: string): ApiFileEntry[] {
+    const prefix = folder === '' ? '' : `${folder}/`;
+    const dirs = new Set<string>();
+    const files: string[] = [];
+    for (const path of this.worktree.keys()) {
+      if (!path.startsWith(prefix)) continue;
+      const rest = path.slice(prefix.length);
+      const slash = rest.indexOf('/');
+      if (slash === -1) files.push(path);
+      else dirs.add(prefix + rest.slice(0, slash));
+    }
+    const entry = (path: string, kind: 'dir' | 'file'): ApiFileEntry => ({
+      name: path.slice(path.lastIndexOf('/') + 1),
+      path,
+      kind,
+      size: kind === 'dir' ? 0 : (this.worktree.get(path) ?? '').length,
+      mime: kind === 'dir' ? null : path.endsWith('.md') ? 'text/markdown' : 'text/plain',
+      binary: kind === 'dir' ? null : false,
+      modifiedAt: T0,
+    });
+    return [
+      ...[...dirs].sort().map((path) => entry(path, 'dir')),
+      ...files.sort().map((path) => entry(path, 'file')),
+    ];
+  }
+
+  #files(method: string, url: URL, init: RequestInit): Response | undefined {
+    const route = /^\/v1\/scenarios\/([^/]+)\/files(\/content)?$/.exec(url.pathname);
+    if (route === null) return undefined;
+    const refusal = (status: number, code: 'conflict' | 'forbidden', why: string): Response =>
+      Response.json(apiError(code, why, { reason: why }), { status });
+    if (route[2] === undefined) {
+      const entries = this.#entries(url.searchParams.get('path') ?? '');
+      const start = Number(url.searchParams.get('after') ?? '0');
+      const size = Math.min(Number(url.searchParams.get('limit') ?? '200'), this.filesPageSize);
+      const next = start + size;
+      return Response.json({
+        target: this.#target(),
+        path: url.searchParams.get('path') ?? '',
+        items: entries.slice(start, next),
+        nextCursor: next < entries.length ? String(next) : null,
+      });
+    }
+    if (method === 'GET') {
+      const path = url.searchParams.get('path') ?? '';
+      const text = this.worktree.get(path);
+      if (text === undefined) return Response.json(apiError('not_found', 'no'), { status: 404 });
+      const target = this.#target();
+      return Response.json({
+        target,
+        path,
+        name: path.slice(path.lastIndexOf('/') + 1),
+        mime: path.endsWith('.md') ? 'text/markdown' : 'text/plain',
+        size: text.length,
+        kind: 'text',
+        binary: false,
+        encoding: 'utf8',
+        content: text,
+        truncated: false,
+        version: this.#version(path),
+        editable: target.editable,
+        readOnlyReason: target.readOnlyReason,
+      });
+    }
+    const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+      path: string;
+      content: string;
+      expectedVersion?: string;
+      overwrite?: boolean;
+    };
+    if (this.editMode === 'off') return refusal(403, 'forbidden', 'off');
+    if (this.editMode === 'idle_only' && this.actorActive) {
+      return refusal(409, 'conflict', 'actor_active');
+    }
+    const stale =
+      body.expectedVersion !== undefined && body.expectedVersion !== this.#version(body.path);
+    if (stale && body.overwrite !== true) return refusal(409, 'conflict', 'changed_on_disk');
+    this.saved.push(body);
+    this.touch(body.path, body.content);
+    return Response.json({
+      target: this.#target(),
+      path: body.path,
+      size: body.content.length,
+      version: this.#version(body.path),
+      overwritten: stale,
+    });
   }
 
   #page(items: readonly unknown[]): Response {
@@ -309,6 +446,9 @@ export class FakeDaemon {
       });
     }
     if (path === '/v1/events') return this.#openStream(init.signal ?? undefined);
+    if (path === '/v1/config') return Response.json({ config: this.config, redactedPaths: [] });
+    const files = this.#files(method, url, init);
+    if (files !== undefined) return files;
     if (path === '/v1/scenarios') return this.#page(this.scenarios);
     const plays = /^\/v1\/scenarios\/([^/]+)\/plays$/.exec(path);
     if (plays !== null) {

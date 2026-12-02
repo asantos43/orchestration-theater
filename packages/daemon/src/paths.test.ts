@@ -74,6 +74,9 @@ describe('dataPaths', () => {
       scratch: join(root, 'scratch'),
       apiDiscovery: join(root, 'api.json'),
       apiToken: join(root, 'api-token'),
+      apiTlsKey: join(root, 'api-tls-key.pem'),
+      apiTlsCert: join(root, 'api-tls-cert.pem'),
+      apiDevices: join(root, 'api-devices.json'),
       daemonId: join(root, 'daemon-id'),
       layout: join(root, 'layout'),
     });

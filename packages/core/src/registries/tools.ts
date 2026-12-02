@@ -546,6 +546,63 @@ export const showFileOutput = z.strictObject({
   notice: z.string(),
 });
 
+/**
+ * [proposta] The terminal tools (architecture section 10; plan of Phase 12, P13a). An Actor lists
+ * the terminals of its scenario, reads what one printed and runs a command in a new one. They are
+ * the shells of the Producer's panel, so what the Actor reads is what the Producer sees. The
+ * output comes back with the known secret formats masked (`redacted` says one was).
+ * `terminal_run` changes the worktree like `restricted_shell` does, runs in the sandbox, and asks
+ * the Producer first when `actors.terminal_tools` is `ask` (default) or `app.terminal` is `host`:
+ * `ran: false` is an answer (the Producer said no), not an error. All three are hidden when
+ * `actors.terminal_tools` is `off`; `terminal_run` is also hidden when it is `read`.
+ */
+export const TERMINAL_COMMAND_MAX = 8192;
+const terminalState = z.enum(['running', 'exited']);
+export const terminalListInput = z.strictObject({});
+export const terminalListOutput = z.strictObject({
+  terminals: z.array(
+    z.strictObject({
+      terminalId: z.string(),
+      label: z.string(),
+      /** `producer` for a shell of the panel, `actor` for one a `terminal_run` opened. */
+      origin: z.enum(['producer', 'actor']),
+      state: terminalState,
+      exitCode: z.int().nullable(),
+      outputBytes: z.int().min(0),
+    }),
+  ),
+});
+export const terminalReadInput = z.strictObject({
+  terminalId: z.string().min(1).max(256),
+  /** The most bytes of the end of the output to return; the daemon caps it (`terminal.session.output_max`). */
+  maxBytes: z.int().min(1).optional(),
+});
+export const terminalReadOutput = z.strictObject({
+  terminalId: z.string(),
+  state: terminalState,
+  exitCode: z.int().nullable(),
+  text: z.string(),
+  /** `text` is the end of what the terminal printed: older output was cut. */
+  truncated: z.boolean(),
+  /** A secret was masked in `text`. */
+  redacted: z.boolean(),
+});
+export const terminalRunInput = z.strictObject({
+  command: z.string().min(1).max(TERMINAL_COMMAND_MAX),
+});
+export const terminalRunOutput = z.strictObject({
+  /** `false`: the command did not run (the Producer said no). */
+  ran: z.boolean(),
+  terminalId: z.string().optional(),
+  state: terminalState.optional(),
+  exitCode: z.int().nullable().optional(),
+  text: z.string(),
+  truncated: z.boolean(),
+  redacted: z.boolean(),
+  /** What happened, in words the Actor can use (it is still running; read it with `terminal_read`). */
+  notice: z.string(),
+});
+
 const COMMON = EXECUTOR_ROLE_IDS;
 
 function tool(
@@ -713,6 +770,11 @@ export const OFFICIAL_TOOLS: readonly ToolDefinition[] = [
   tool('ask_director', ['actor'], askDirectorInput, askDirectorOutput),
   // Shows a file of the worktree to the Producer (N376): hidden when `actors.show_file` is `off`.
   tool('show_file', ['actor'], showFileInput, showFileOutput),
+  // The terminals of the scenario (P13a): hidden when `actors.terminal_tools` is `off`; `terminal_run`
+  // also when it is `read`.
+  tool('terminal_list', ['actor'], terminalListInput, terminalListOutput),
+  tool('terminal_read', ['actor'], terminalReadInput, terminalReadOutput),
+  tool('terminal_run', ['actor'], terminalRunInput, terminalRunOutput, { effect: 'local_write' }),
   tool('git_commit', ['actor'], gitCommitInput, gitCommitOutput, {
     effect: 'local_write',
     idempotencyKey: 'attempt_step',
