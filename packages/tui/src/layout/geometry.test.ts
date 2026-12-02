@@ -149,3 +149,43 @@ describe('computeGeometry: the width of the side bar (N277)', () => {
     expect(steppedSidebarWidth(g, 3, 50)).toBe(53);
   });
 });
+
+describe('computeGeometry: the context column of the three-column layout (N403)', () => {
+  const three: GeometryInput = { ...base, panelOpen: false, contextWidth: 40 };
+
+  it('takes the right of the screen and leaves the rest to the chat', () => {
+    const g = computeGeometry(three);
+    expect(g.chat).toEqual({ x: 30, width: 70 });
+    expect(g.context).toEqual({ x: 100, width: 40 });
+    expect(g.panel).toBeUndefined();
+    expect(g.chatRange).toEqual({ min: 30, max: 70 });
+    expect(g.sidebarRange.max).toBe(70);
+  });
+
+  it('has no context column in two columns, with the width unset', () => {
+    expect(computeGeometry({ ...base, panelOpen: false }).context).toBeUndefined();
+    expect(computeGeometry({ ...base, panelOpen: false }).chat.width).toBe(110);
+  });
+
+  it('gives way to the panel when it is open', () => {
+    const g = computeGeometry({ ...three, panelOpen: true });
+    expect(g.context).toBeUndefined();
+    expect(g.panel).toEqual({ x: 86, width: 54 });
+  });
+
+  it('is left out when the screen is too narrow for the chat and the column', () => {
+    const g = computeGeometry({ ...three, columns: 90 });
+    expect(g.context).toBeUndefined();
+    expect(g.chat).toEqual({ x: 30, width: 60 });
+  });
+
+  it('sits beside the rail when the side bar is collapsed', () => {
+    const g = computeGeometry({ ...three, sidebarCollapsed: true });
+    expect(g.chat).toEqual({ x: 5, width: 95 });
+    expect(g.context).toEqual({ x: 100, width: 40 });
+  });
+
+  it('takes a whole number of cells', () => {
+    expect(computeGeometry({ ...three, contextWidth: 40.7 }).context?.width).toBe(40);
+  });
+});

@@ -55,7 +55,11 @@ it('the TUI follows the mockup', async () => {
         settings: {
           ...TEST_UI_SETTINGS,
           theme: 'otheater',
-          tuiLayout: { ...TEST_UI_SETTINGS.tuiLayout, density: 'comfortable' },
+          tuiLayout: {
+            ...TEST_UI_SETTINGS.tuiLayout,
+            density: 'comfortable',
+            columns: fixture.columns ?? 'two',
+          },
         },
       });
       await app.waitForText(MOCKUP_ADDRESS);

@@ -14,6 +14,7 @@ export const USAGE_SECTION_NAMES = [
   'totals',
   'groups',
   'budget',
+  'quotas',
   'trend',
   'bottlenecks',
   'play',

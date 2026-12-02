@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, describe, expect, it } from 'vitest';
 import { LAYOUT_VERSION, type LayoutPreferences } from '@otheater/protocol';
-import { cleanupApps, renderApp, waitFor, type RenderedApp } from './ink.test-support.js';
+import {
+  cleanupApps,
+  renderApp,
+  TEST_UI_SETTINGS,
+  waitFor,
+  type RenderedApp,
+} from './ink.test-support.js';
 import {
   fakeOnline,
   MemoryLayoutFile,
@@ -30,20 +36,27 @@ function prefs(change: Partial<LayoutPreferences>): string {
   return JSON.stringify({ ...base, ...change });
 }
 
-async function open(online: FakeOnline): Promise<RenderedApp> {
+/** `ui.tuiLayout.columns: two`, for the tests that count the frames of a screen with no context column. */
+const TWO_COLUMNS = {
+  ...TEST_UI_SETTINGS,
+  tuiLayout: { ...TEST_UI_SETTINGS.tuiLayout, columns: 'two' as const },
+};
+
+async function open(online: FakeOnline, settings = TEST_UI_SETTINGS): Promise<RenderedApp> {
   seedStores(online.stores);
-  const app = await renderApp({ connector: online.connector, size: SIZE });
+  const app = await renderApp({ connector: online.connector, size: SIZE, settings });
   await app.waitForText('127.0.0.1');
   return app;
 }
 
 async function openWith(
   change: Partial<LayoutPreferences>,
+  settings = TEST_UI_SETTINGS,
 ): Promise<{ app: RenderedApp; online: FakeOnline }> {
   const file = new MemoryLayoutFile();
   file.text = prefs(change);
   const online = fakeOnline({ file });
-  return { app: await open(online), online };
+  return { app: await open(online, settings), online };
 }
 
 /** Columns where a frame of the body starts (`╭`, or `┏` for the one with the focus, of the second row), and the rows of the frame. */
@@ -94,12 +107,15 @@ describe('the four screens of the mockup, at 140x42', () => {
   });
 
   it('focus: the rail and the chat in all the rest, with no panel', async () => {
-    const { app } = await openWith({
-      sidebarCollapsed: true,
-      chatWidth: 135,
-      openTabs: ['overview'],
-      collapsedSections: ['layout.panelClosed'],
-    });
+    const { app } = await openWith(
+      {
+        sidebarCollapsed: true,
+        chatWidth: 135,
+        openTabs: ['overview'],
+        collapsedSections: ['layout.panelClosed'],
+      },
+      TWO_COLUMNS,
+    );
     const frame = app.frame();
     expect(frames(frame)).toEqual([0, 5]);
     expect(frame).toContain('Chat');
@@ -141,7 +157,7 @@ describe('the keys of the layout', () => {
   });
 
   it('Alt+J closes and opens the panel; the chat takes the room', async () => {
-    const { app, online } = await openWith({ chatWidth: 56 });
+    const { app, online } = await openWith({ chatWidth: 56 }, TWO_COLUMNS);
     app.press('\x1bj');
     await waitUntil(
       () => online.layouts[0]?.layout.collapsedSections.includes('layout.panelClosed') === true,

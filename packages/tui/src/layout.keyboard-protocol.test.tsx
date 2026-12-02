@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, describe, expect, it } from 'vitest';
 import { LAYOUT_VERSION, type LayoutPreferences } from '@otheater/protocol';
-import { cleanupApps, renderApp, waitFor, type RenderedApp } from './ink.test-support.js';
+import {
+  cleanupApps,
+  renderApp,
+  TEST_UI_SETTINGS,
+  waitFor,
+  type RenderedApp,
+} from './ink.test-support.js';
 import {
   fakeOnline,
   MemoryLayoutFile,
@@ -50,12 +56,20 @@ function prefs(change: Partial<LayoutPreferences>): string {
   return JSON.stringify({ ...base, ...change });
 }
 
-async function open(): Promise<{ app: RenderedApp; online: FakeOnline; file: MemoryLayoutFile }> {
+/** `ui.tuiLayout.columns: two`, for the test that counts the frames of a screen with no context column. */
+const TWO_COLUMNS = {
+  ...TEST_UI_SETTINGS,
+  tuiLayout: { ...TEST_UI_SETTINGS.tuiLayout, columns: 'two' as const },
+};
+
+async function open(
+  settings = TEST_UI_SETTINGS,
+): Promise<{ app: RenderedApp; online: FakeOnline; file: MemoryLayoutFile }> {
   const file = new MemoryLayoutFile();
   file.text = prefs({});
   const online = fakeOnline({ file });
   seedStores(online.stores);
-  const app = await renderApp({ connector: online.connector, size: SIZE });
+  const app = await renderApp({ connector: online.connector, size: SIZE, settings });
   await app.waitForText('127.0.0.1');
   return { app, online, file };
 }
@@ -88,7 +102,7 @@ describe('the keys of the layout, as CSI-u (ui.keyboard.protocol on)', () => {
   });
 
   it('Alt+J closes and opens the panel', async () => {
-    const { app, online } = await open();
+    const { app, online } = await open(TWO_COLUMNS);
     app.press(KITTY.altJ);
     await waitUntil(
       () => online.layouts[0]?.layout.collapsedSections.includes('layout.panelClosed') === true,
