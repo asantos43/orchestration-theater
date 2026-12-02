@@ -74,7 +74,8 @@ export interface EventStreams {
 
 /**
  * Registers the handler of `streamEvents`. The streams end when the client goes away, when the
- * daemon stops (the signal of the call, and `hub.close()`), and when the token is rotated.
+ * daemon stops (the signal of the call, and `hub.close()`), when the token is rotated and, for a
+ * stream opened with the web cookie, when that web session ends.
  */
 export function registerEventRoutes(deps: EventRouteDeps): EventStreams {
   const { config, clock, hub, daemonId } = deps;
@@ -86,7 +87,7 @@ export function registerEventRoutes(deps: EventRouteDeps): EventStreams {
     for (const stream of [...open]) stream.abort();
   });
 
-  deps.handlers.register('streamEvents', async ({ query, headers, signal }) => {
+  deps.handlers.register('streamEvents', async ({ query, headers, signal, sessionSignal }) => {
     if (open.size >= config.max_streams) {
       throw new ApiFailure('unavailable', 'Too many event streams are open', {
         details: { maxStreams: config.max_streams },
@@ -113,7 +114,13 @@ export function registerEventRoutes(deps: EventRouteDeps): EventStreams {
       throw error;
     }
     const { cursor, announce: announceCursor } = begin;
-    const stop = AbortSignal.any([signal, own.signal]);
+    // A stream opened with the web cookie hangs from that session (Phase 12, P4): it ends when the
+    // session does (logout, expiry, replacement, rotation), and not only when the client goes away.
+    const stop = AbortSignal.any([
+      signal,
+      own.signal,
+      ...(sessionSignal === undefined ? [] : [sessionSignal]),
+    ]);
     const filter = {
       scenarioIds: queryList(query.scenario),
       typePrefixes: queryList(query.types),

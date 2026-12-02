@@ -10,6 +10,7 @@ import {
   columnMoved,
   columnOf,
   draftKey,
+  effortMoved,
   executorsItem,
   initialDraft,
   isFinished,
@@ -34,6 +35,7 @@ import {
   withRowRoles,
   type Draft,
   type ExecutorRow,
+  type RowRole,
 } from '@otheater/client';
 
 const DETECT: SetupPrompt = {
@@ -475,7 +477,7 @@ describe('the table of the Executors (N335)', () => {
     const placed = table({
       placements: [{ executorId: 'x@codex/work', mode: 'add', roles: ['actor'] }],
     });
-    const efforted = withRowEffort(placed, 0, 'high');
+    const efforted = withRowEffort(placed, 0, 'high', () => []);
     expect(efforted.kind === 'executors' && efforted.rows?.[0]?.effort).toBe('high');
     expect(efforted.kind === 'executors' && efforted.placements).toBeUndefined();
     const roled = withRowRoles(placed, 0, ['author'], ['reviewer']);
@@ -484,6 +486,43 @@ describe('the table of the Executors (N335)', () => {
     // Back to the roles the preset gives: the row keeps no roles of its own.
     const back = withRowRoles(roled, 0, ['reviewer'], ['reviewer']);
     expect(back.kind === 'executors' && back.rows?.[0]?.roles).toBeUndefined();
+  });
+
+  it('keeps the roles of a row when its effort changes (the owner on 2026-12-01)', () => {
+    const seed = { id: 'gpt-terra-low@codex/work', effort: 'low', alias: 'gpt-terra' };
+    const preset = (): readonly RowRole[] => ['reviewer', 'author'];
+    const seeded = table({ rows: [row('gpt-terra', { on: true, seed })] });
+    // Away from the seed's effort, the row carries the preset's roles as its own.
+    const high = withRowEffort(seeded, 0, 'high', preset);
+    expect(high.kind === 'executors' && high.rows?.[0]?.effort).toBe('high');
+    expect(high.kind === 'executors' && high.rows?.[0]?.roles).toEqual(['author', 'reviewer']);
+    // Back at the seed's effort with the same roles, the row keeps the preset's again.
+    const low = withRowEffort(high, 0, 'low', preset);
+    expect(low.kind === 'executors' && low.rows?.[0]?.roles).toBeUndefined();
+    // Roles the person chose stay at any effort, and an empty choice stays empty.
+    const chosen = withRowRoles(seeded, 0, ['actor'], ['author', 'reviewer']);
+    const moved = withRowEffort(chosen, 0, 'high', preset);
+    expect(moved.kind === 'executors' && moved.rows?.[0]?.roles).toEqual(['actor']);
+    const none = withRowEffort(
+      withRowRoles(seeded, 0, [], ['author', 'reviewer']),
+      0,
+      'high',
+      preset,
+    );
+    expect(none.kind === 'executors' && none.rows?.[0]?.roles).toEqual([]);
+    // A row the preset does not give keeps having no roles of its own.
+    const plain = withRowEffort(table(), 0, 'high', () => []);
+    expect(plain.kind === 'executors' && plain.rows?.[0]?.roles).toBeUndefined();
+    // The list layout moves the effort with ←/→ and keeps the roles too.
+    const listed = effortMoved({ ...seeded, layout: 'list' }, 1, preset);
+    expect(listed.kind === 'executors' && listed.rows?.[0]?.effort).toBe('high');
+    expect(listed.kind === 'executors' && listed.rows?.[0]?.roles).toEqual(['author', 'reviewer']);
+    // The answer sends them as exact for the new Executor at the new effort.
+    const sent = submissionOf(high, EXECUTORS);
+    expect(sent?.step === 'executors' && sent.input.exclude).toEqual([seed.id]);
+    expect(sent?.step === 'executors' && sent.input.roles).toEqual([
+      { request: 0, mode: 'exact', roles: ['author', 'reviewer'] },
+    ]);
   });
 
   it('sends the roles of the rows as exact, then the ones given at the review to another Executor', () => {

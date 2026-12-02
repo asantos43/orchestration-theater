@@ -487,6 +487,116 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
 .wpr .form textarea.in{font-weight:400;font-size:12px}
 .wpr .form select:disabled{color:var(--muted);background:var(--panel-2)}
 
+/* Fase 12 · P1c: caixa de texto (anexos, bandeja, ditado, fila, menus), bifurcar, chat lateral e assistente (N395).
+   Só tokens de :root; reaproveita .chip .badge .btn .ib .note .ord .menu-pop .ovl .pal .pipe .st .tree .tr .kv. [proposta] */
+.composer .box{position:relative}
+.cx{display:flex;gap:6px;flex-wrap:wrap}
+.cx:empty{display:none}
+.cx.a{margin:0 0 6px}
+.tchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line-2);background:var(--panel-2);border-radius:8px;padding:2px 4px 2px 6px;font-size:12px;color:var(--text)}
+.tchip .tid{font:700 10.5px var(--mono);color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 5px;flex:none}
+.tchip .tn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tchip small{color:var(--faint);font-size:11px;white-space:nowrap}
+.tchip .th{width:20px;height:14px;border-radius:3px;background:var(--accent);opacity:.7;flex:none}
+.tchip .x{border:0;background:none;color:var(--faint);width:18px;height:18px;border-radius:4px;line-height:1;padding:0;flex:none}
+.tchip .x:hover{background:var(--line);color:var(--text)}
+.tchip.t-web .tid{color:var(--info);background:var(--info-soft)}
+.tchip.t-code .tid{color:var(--ok);background:var(--ok-soft)}
+.tchip.t-term .tid{color:var(--warn);background:var(--warn-soft)}
+.tchip.go{cursor:pointer}
+.tray{max-width:860px;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);padding:6px 8px}
+.tray-h{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px;flex-wrap:wrap}
+.tray-h .sp{flex:1}
+.dict{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 8px;border-radius:8px;border:1px solid var(--err);background:var(--err-soft);color:var(--err);font-size:12.5px;flex-wrap:wrap}
+.dict .rec{width:9px;height:9px;border-radius:50%;background:var(--err);flex:none;animation:rec 1.1s ease-in-out infinite}
+.dict .tm{font-family:var(--mono)}
+.dict .part{flex:1;min-width:120px;color:var(--text);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dict.fail{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.dict.fail .rec{display:none}
+@keyframes rec{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dict .rec{animation:none}}
+.ib.rec{background:var(--err-soft);color:var(--err)}
+.composer .tools{flex-wrap:wrap}
+.composer .tools .ib{width:26px;height:26px}
+.composer .tools .ib svg{width:15px;height:15px}
+.composer .tools .btn.stop{margin-left:auto;color:var(--err)}
+.composer .tools .btn.stop + .btn{margin-left:0}
+.queue{max-width:860px;margin:0 auto 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.queue-h{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.queue-h .sp{flex:1}
+.queue .ord{padding:0 8px 8px}
+.queue .ord li .qt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue .ord li .in{flex:1}
+.queue .ord li .ib{width:24px;height:24px;font-size:13px}
+.queue .ord li .ib[disabled]{opacity:.35;cursor:default}
+.macts{display:flex;gap:2px;flex-wrap:wrap;margin-top:-6px;opacity:0;transition:opacity .12s}
+.macts.r{align-self:flex-end}
+.m:hover + .macts,.macts:hover,.macts:focus-within{opacity:1}
+@media (hover:none){.macts{opacity:1}}
+.mref{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.mref span{font:11px var(--mono);background:rgba(255,255,255,.2);border-radius:4px;padding:0 5px}
+.m.edit{background:var(--panel);border:1px solid var(--accent);color:var(--text);max-width:100%;width:100%}
+.m.edit textarea{width:100%;min-height:54px;margin-bottom:6px}
+.m.edit .actions{align-items:center}
+.m.corr{opacity:.9}
+.dwrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.dwrap .menu{align-self:center}
+.composer .menu-pop{top:auto;bottom:calc(100% + 6px);left:0;right:auto;min-width:230px;max-width:min(320px,86vw)}
+.composer .menu-pop button small{margin-left:auto;color:var(--faint);font-size:11px;white-space:nowrap}
+.composer .menu-pop .ft{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.dwrap .chip{display:inline-flex;align-items:center;gap:4px}
+.dwrap .sp{flex:1}
+.ovl .dlg{width:min(680px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop)}
+.dlg-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.dlg-h h2{margin:0;font-size:14.5px;font-weight:650;flex:1;min-width:0}
+.dlg-b{padding:14px}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel)}
+.dlg-f .sp{flex:1}
+.dopt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel)}
+.dopt.on{border-color:var(--accent);background:var(--accent-soft)}
+.dopt .bar{grid-column:1/-1}
+.dopt .d{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.ckl{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.ckl li{display:flex;gap:8px;align-items:flex-start}
+.ckl li>span:not(.badge){flex:1;min-width:0}
+.ckl li .badge{flex:none;min-width:64px;justify-content:center}
+.work.sc .pane:not([data-pane="lateral"]){right:min(360px,42%)}
+.work.sc .empty{right:min(360px,42%)}
+.work.sc .pane[data-pane="lateral"]{display:flex;left:auto;width:min(360px,42%);border-left:1px solid var(--line);background:var(--bg)}
+.pane[data-pane="lateral"]{flex-direction:column;padding:0}
+.pane[data-pane="lateral"] .sc-top{padding:12px 14px 0}
+.sc-msgs{flex:1;min-height:0;overflow:auto;padding:0 14px 8px;display:flex;flex-direction:column;gap:8px}
+.sc-msgs .m{max-width:94%}
+.sc-msgs .sc-p{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.sc-box{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:flex-end}
+.sc-box textarea{flex:1;min-width:0;height:44px;resize:none;font:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--line-2);border-radius:8px;padding:6px 9px}
+.sc-box textarea:focus{outline:0;border-color:var(--accent)}
+.wiz-steps{margin-bottom:14px}
+.wiz-steps .pipe{padding:0}
+.wiz-steps .st{min-width:64px}
+.wiz-in{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wiz-in .in{flex:1;min-width:160px}
+.ftree{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);padding:4px;margin:8px 0}
+.crumbs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font:12px var(--mono);color:var(--muted)}
+.crumbs button{border:0;background:none;padding:1px 4px;border-radius:4px;font:inherit;color:var(--accent)}
+.crumbs button:hover{background:var(--accent-soft)}
+.cli-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.cli-row:last-child{border-bottom:0}
+.cli-row .d{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.cli-row .actions{justify-content:flex-end}
+.lgn{border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:12.5px}
+.lgn code{font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
+.dict[hidden]{display:none}
+.pane.on[data-pane="lateral"]{display:flex}
+.dlg.wiz{width:min(760px,94vw)}
+@media (max-width:760px){
+  .composer .tools{gap:6px}
+  .queue .ord li .qt{white-space:normal}
+  .dwrap .sp{display:none}
+  .dlg.wiz{width:96vw}
+  .tchip .tn{max-width:46vw}
+}
+
 @media (max-width:760px){
   .app.chat-right,.app.chat-right.work-off,.app.split{grid-template-columns:56px minmax(0,1fr) 0 0}
   .app.chat-right .chat,.app.chat-right .work{grid-column:2;grid-row:1;border-left:0}
@@ -603,7 +713,7 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
         <span class="pill warn" id="pend">1 decisão pendente</span>
       </div>
     </div>
-    <div class="who"><div class="avatar">D</div><b>Orquestrador (Diretor)</b><small>Haiku 5.5 · claude-code/empresa · fila 0</small><span class="badge ok" style="margin-left:auto">conectado</span></div>
+    <div class="who"><div class="avatar">D</div><b>Orquestrador (Diretor)</b><small id="who-sub">Haiku 5.5 · claude-code/empresa · fila 0</small><span class="badge ok" style="margin-left:auto">conectado</span></div>
 
     <div class="msgs" id="msgs"><div class="msgs-in" id="msgs-in">
       <div class="m you">Quero login OAuth com Google e GitHub na API, com testes de ponta a ponta. Pode abrir PR no final.</div>
@@ -621,10 +731,17 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
       </div>
     </div></div>
 
-    <div class="composer"><div class="box">
-      <textarea placeholder="Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha)"></textarea>
-      <div class="tools"><span>↳ peça #14</span><span>·</span><span>@ arquivo</span><span>·</span><span>/ comandos</span><button class="btn pri sm">Enviar</button></div>
-    </div></div>
+    <div class="composer">
+      <div class="tray" id="tray" hidden></div>
+      <div class="queue" id="queue" hidden></div>
+      <div class="box" id="cbox">
+        <div class="cx a" id="cx-att"></div>
+        <div class="dict" id="dict" hidden></div>
+        <textarea id="cta" placeholder="Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)" aria-label="Mensagem para o Orquestrador"></textarea>
+        <div class="tools" id="ctools"></div>
+        <div class="dwrap" id="dwrap"></div>
+      </div>
+    </div>
   </section>
 
   <!-- segundo chat: só aparece na tela dividida (o script o preenche) -->
@@ -920,6 +1037,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     <div class="pal-f"><span>↑↓ escolher</span><span>Enter executa</span><span>Esc fecha</span></div>
   </div>
 </div>
+<div class="ovl" id="dlg-ovl"><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-label="Diálogo"></div></div>
 
 <script>
 (function(){
@@ -1206,7 +1324,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
         ['Layout',[['Mostrar ou ocultar a barra lateral',['Ctrl','B']],['Mostrar ou ocultar o painel',['Ctrl','.']],['Fechar o painel',['Ctrl','\\']],['Alternar layout (normal, dividida, chat lateral)',[]]]],
         ['Navegação',[['Paleta de comandos',['Ctrl','K']],['Tela de atalhos',['Ctrl','/']],['Fechar a paleta ou a sobreposição',['Esc']]]],
         ['Abas do painel',[['Abrir o Terminal',[]],['Abrir o Navegador',[]],['Abrir Mudanças',[]],['Abrir Arquivos',[]]]],
-        ['Chat',[['Enviar a mensagem',['Enter']],['Quebrar a linha',['Shift','Enter']]]]]},
+        ['Chat',[['Enviar a mensagem (com o Diretor respondendo, ela entra na fila)',['Enter']],['Enfileirar enquanto o Diretor trabalha',['Ctrl','Enter']],['Menu de modelo',['Ctrl','Shift','.']],['Menu de esforço',['Ctrl','Shift','E']],['Quebrar a linha',['Shift','Enter']],['Ditar (liga e desliga)',['Ctrl','D']],['Anexar arquivo ou imagem',['Ctrl','U']],['Trocar o Diretor do cenário',['Alt','M']],['Bifurcar a partir da última mensagem',['Ctrl','Alt','O']],['Parar a resposta',['Esc']],['Editar a última mensagem',['Esc','Esc']]]]]},
 
     /* 6. Tela dividida: o segundo cenário */
     dividida:{
@@ -1216,7 +1334,57 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
         {k:'you',t:'Junte o consumo de novembro por assinatura e por papel, em uma tabela.'},
         {k:'orq',t:'Entendido. Abri a <b>peça #3</b>. O Autor leu os dados de consumo e montou a tabela; falta você escolher o formato do relatório.',meta:'09:30'},
         {k:'sys',tag:'autor',t:'Sonnet 5.5 · médio entregou o rascunho (4 seções)',hora:'09:36'},
-        {k:'sys',tag:'decisão',t:'O Diretor pergunta o formato: PDF ou página no app',hora:'09:44',cls:'warn'}]}
+        {k:'sys',tag:'decisão',t:'O Diretor pergunta o formato: PDF ou página no app',hora:'09:44',cls:'warn'}]},
+    /* 10. Caixa de texto, bifurcar, chat lateral, indicações e assistente (Fase 12, P1c, N395) [proposta]
+       Tudo inventado: nomes, versões, URLs (domínio .test), códigos e caminhos relativos a «~». */
+    caixa:{
+      /* anexos (Ctrl+U, arquitetura §5.13): arquivos do projeto, do computador e imagem colada */
+      projeto:[{nome:'src/auth/callback.ts',tam:'3,1 KB'},{nome:'docs/oauth.md',tam:'6,4 KB'},{nome:'tests/e2e/login.spec.ts',tam:'2,2 KB'}],
+      computador:{nome:'notas-da-reuniao.txt',tam:'1,8 KB'},
+      imagem:{nome:'captura-colada-0948.png',tam:'212 KB'},
+      /* ditado (porta Dictation, P14): a transcrição parcial aparece segundo a segundo */
+      ditado:{motor:'motor local',parcial:['abra a peça','abra a peça catorze e confira','abra a peça catorze e confira se os testes do callback'],
+        final:'Abra a peça 14 e confira se os testes do callback passam.',erro:'O navegador bloqueou o microfone. Libere o acesso nas permissões do site e tente de novo.'},
+      /* fila de mensagens (Ctrl+Enter; `ui.chat.queue`: a fila é do daemon) */
+      fila:[{id:'q1',txt:'Depois rode o lint em todo o monorepo.',anx:[]},{id:'q2',txt:'Quando terminar, me avise por aqui.',anx:[{t:'arq',l:'docs/oauth.md'}]}],
+      /* Diretor do cenário (N242): a lista do papel, com validade e cota, e o que o cliente anuncia */
+      dir:{exec:'claude-code/empresa',modelo:'haiku',esforco:'medio'},
+      diretores:[
+        {id:'claude-code/empresa',ord:'1º da lista do papel',login:'ok',cota:22,reset:'janela de 5 h renova às 12:40',
+          modelos:[['haiku','Haiku 5.5','claude-haiku'],['sonnet','Sonnet 5.5','claude-sonnet'],['opus','Opus 5.5','claude-opus']],esforcos:[['baixo','baixo','low'],['medio','médio','medium'],['alto','alto','high']]},
+        {id:'claude-code/pessoal',ord:'2º da lista do papel',login:'ok',cota:41,reset:'janela de 5 h renova às 13:15',
+          modelos:[['haiku','Haiku 5.5','claude-haiku'],['sonnet','Sonnet 5.5','claude-sonnet'],['opus','Opus 5.5','claude-opus']],esforcos:[['baixo','baixo','low'],['medio','médio','medium'],['alto','alto','high']]},
+        {id:'codex/conta-1',ord:'3º da lista do papel',login:'expira',loginTxt:'login expira em 2 dias',cota:12,reset:'janela de 5 h renova às 14:02',
+          modelos:[['sol','Codex Sol','codex-sol']],esforcos:[['baixo','baixo','low'],['medio','médio','medium'],['alto','alto','high']]},
+        {id:'codex/conta-2',ord:'4º da lista do papel',login:'ok',cota:100,estado:'sem cota até 14:00',reset:'janela de 5 h renova às 14:00',
+          modelos:[['sol','Codex Sol','codex-sol']],esforcos:[['baixo','baixo','low'],['medio','médio','medium'],['alto','alto','high']]}],
+      /* chat lateral: conversa à parte com o Diretor, com a aba aberta como contexto */
+      lateral:{
+        msgs:[{k:'you',t:'O que esse FAIL do pnpm test quer dizer?'},{k:'orq',t:'Dois testes do callback OAuth estouraram o tempo (D2). Não é erro de build: o Ator da D2 já está repetindo com o mock do provedor.'}],
+        respostas:['Entendi. Isso não muda a peça #14; só leio a tela e explico.','Sem ação no cenário: o chat lateral é uma conversa à parte, a menos que você mande a resposta ao chat principal.']},
+      /* bandeja das indicações genéricas I<n> (arquitetura §5.20); o estado de demonstração #demo=bandeja usa estas */
+      bandeja:[
+        {tipo:'web_element',rot:'#google-login',det:'“Entrar com Google” · loja.example.test/login',aba:'navegador'},
+        {tipo:'code_snippet',rot:'src/auth/callback.ts:L42-L48',det:'“valide o state antes de trocar o código”',aba:'mudancas'},
+        {tipo:'terminal_snippet',rot:'shell 1 · 3 linhas',det:'FAIL tests/e2e/login.spec.ts',aba:'terminal'}],
+      /* assistente de configuração (primeira execução; rotas /v1/setup/* e /v1/profiles/:cliente/:nome/login*) */
+      assistente:{
+        passos:['Detectar','Contas','Projeto','Preset','Confirmar'],
+        clientes:[{nome:'Claude Code',versao:'2.3.0'},{nome:'Codex',versao:'0.9.1'},{nome:'OpenCode',versao:'1.4.2'}],
+        contas:[
+          {id:'cc-emp',exec:'claude-code/empresa',tipo:'assinatura',login:'ok'},
+          {id:'cc-pes',exec:'claude-code/pessoal',tipo:'assinatura',login:'falta',modo:'url',url:'https://auth.example.test/oauth/authorize',codigo:''},
+          {id:'cx-1',exec:'codex/conta-1',tipo:'assinatura',login:'falta',modo:'codigo',url:'https://auth.example.test/device',codigo:'KQ4D-77HM'},
+          {id:'oc-api',exec:'opencode/anthropic-api',tipo:'chave de API',login:'chave',modo:'terminal',cmd:'ot profile exec opencode/anthropic-api login'}],
+        presets:[
+          ['quality','quality','melhor modelo em cada papel (padrão de roles.preset)',[['Diretor','claude-haiku-medium@claude-code/empresa'],['Autor','claude-opus-high@claude-code/empresa'],['Revisor','codex-sol-high@codex/conta-1']]],
+          ['balanced','balanced','equilíbrio entre qualidade e cota',[['Diretor','claude-haiku-medium@claude-code/empresa'],['Autor','claude-sonnet-high@claude-code/empresa'],['Revisor','codex-sol-medium@codex/conta-1']]],
+          ['economical','economical','poupa a cota das assinaturas',[['Diretor','claude-haiku-low@claude-code/empresa'],['Autor','claude-sonnet-medium@claude-code/empresa'],['Revisor','codex-sol-low@codex/conta-1']]]],
+        pastas:{n:'~',f:[
+          {n:'projetos',f:[{n:'loja-api',git:1,f:[{n:'src',f:[]},{n:'tests',f:[]}]},{n:'app-mobile',git:1,f:[]},{n:'migracao-db',git:1,f:[]},{n:'rascunhos',f:[]}]},
+          {n:'Documentos',f:[{n:'contratos',f:[]}]},{n:'Downloads',f:[]}]},
+        padrao:['~','projetos'],nome:'novo-projeto'}
+    }
   };
 
   /* ---------- barra lateral retrátil ---------- */
@@ -1244,10 +1412,10 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   window.addEventListener('resize',clampChat);
 
   /* ---------- painel de trabalho (abas que abrem e fecham) ---------- */
-  const TABS={geral:'Visão geral',traj:'Trajetórias',consumo:'Consumo',terminal:'Terminal',navegador:'Navegador',mudancas:'Mudanças',arquivos:'Arquivos',agenda:'Agenda',ordens:'Ordens',workflows:'Workflows',bundles:'Bundles',direta:'Sessão direta',daemons:'Daemons',atalhos:'Atalhos',config:'Configurações',plugins:'Plugins'};
-  const TAB_GROUPS=[['Acompanhar',['geral','traj','consumo']],['Trabalhar',['terminal','navegador','mudancas','arquivos']],['Orquestrar',['agenda','ordens','workflows','bundles','direta']],['Sistema',['daemons','atalhos','config','plugins']]];
-  let open=store.get('tabs',['geral','traj','consumo']).filter(t=>TABS[t]);
-  let active=store.get('tab',open[0]||null);
+  const TABS={geral:'Visão geral',traj:'Trajetórias',consumo:'Consumo',terminal:'Terminal',navegador:'Navegador',mudancas:'Mudanças',arquivos:'Arquivos',lateral:'Chat lateral',agenda:'Agenda',ordens:'Ordens',workflows:'Workflows',bundles:'Bundles',direta:'Sessão direta',daemons:'Daemons',atalhos:'Atalhos',config:'Configurações',plugins:'Plugins'};
+  const TAB_GROUPS=[['Acompanhar',['geral','traj','consumo']],['Trabalhar',['terminal','navegador','mudancas','arquivos','lateral']],['Orquestrar',['agenda','ordens','workflows','bundles','direta']],['Sistema',['daemons','atalhos','config','plugins']]];
+  let open=store.get('tabs',['geral','traj','consumo']).filter(t=>TABS[t]&&t!=='lateral');
+  let active=store.get('tab',open[0]||null);if(!open.includes(active))active=open[0]||null;
   const wtl=document.getElementById('wtl');
   const workBtn=document.getElementById('work-toggle');
   function setWork(on){app.classList.toggle('work-off',!on);workBtn.classList.toggle('on',on);store.set('work-on',on);if(on)clampChat();}
@@ -1257,22 +1425,25 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   function renderTabs(){
     wtl.innerHTML='';
     open.forEach(id=>{
+      if(id==='lateral'&&scDocked())return;
       const b=document.createElement('button');b.className='wtab'+(id===active?' on':'');b.dataset.tab=id;
       b.innerHTML='<span>'+TABS[id]+'</span><span class="x" title="Fechar aba">×</span>';
       b.addEventListener('click',e=>{if(e.target.classList.contains('x')){closeTab(id);}else{activate(id);}});
       b.addEventListener('auxclick',e=>{if(e.button===1)closeTab(id);});
       wtl.appendChild(b);
     });
-    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===active));
+    document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===active||(p.dataset.pane==='lateral'&&scDocked())));
+    document.querySelector('.work').classList.toggle('sc',scDocked());
     const closed=Object.keys(TABS).filter(t=>!open.includes(t));
     document.getElementById('empty').classList.toggle('on',open.length===0);
     document.getElementById('empty-opts').innerHTML=Object.keys(TABS).map(t=>'<button class="btn sm" data-open="'+t+'">'+TABS[t]+'</button>').join('');
     document.getElementById('menu-pop').innerHTML=TAB_GROUPS.map(([g,ids])=>'<div class="hd">'+g+'</div>'+ids.map(t=>'<button data-open="'+t+'"'+(open.includes(t)?' disabled':'')+'>'+TABS[t]+(open.includes(t)?' <span class="faint" style="margin-left:auto">aberta</span>':'')+'</button>').join('')).join('')
       +'<div class="hd">Painel</div><button data-reset>Restaurar abas padrão</button>';
     store.set('tabs',open);store.set('tab',active);
+    if(open.includes('lateral'))drawSC();
   }
   function activate(id){active=id;renderTabs();}
-  function openTab(id,sub){if(!open.includes(id))open.push(id);active=id;if(app.classList.contains('split'))setLayout('normal');setWork(true);renderTabs();if(sub)subnav(sub);}
+  function openTab(id,sub){if(id==='lateral'){scOpen(true);return;}if(!open.includes(id))open.push(id);active=id;if(app.classList.contains('split'))setLayout('normal');setWork(true);renderTabs();if(sub)subnav(sub);}
   function closeTab(id){const i=open.indexOf(id);open=open.filter(t=>t!==id);if(active===id)active=open[Math.min(i,open.length-1)]||null;renderTabs();}
   document.addEventListener('click',e=>{
     const o=e.target.closest('[data-open]');
@@ -1337,7 +1508,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   function updPend(){const n=$$('#msgs-in .decision:not(.done)').length,p=$('#pend');if(!p)return;p.hidden=n===0;p.textContent=n+(n===1?' decisão pendente':' decisões pendentes');}
 
   /* painéis novos (vazios; cada tela abaixo preenche o seu) */
-  const NEW_PANES=['terminal','navegador','mudancas','arquivos','agenda','ordens','workflows','bundles','direta','daemons','atalhos'];
+  const NEW_PANES=['terminal','navegador','mudancas','arquivos','agenda','ordens','workflows','bundles','direta','daemons','atalhos','lateral'];
   NEW_PANES.forEach(id=>{const d=document.createElement('div');d.className='pane';d.dataset.pane=id;$('.wbody').appendChild(d);});
   const P=id=>$('[data-pane="'+id+'"]');
   const ACT={};  /* ações dos botões [data-act]: (arg, elemento) */
@@ -1347,7 +1518,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   P('terminal').innerHTML=
     '<div class="rowbar"><div class="subnav" id="term-tabs"></div><button class="btn sm" data-act="t-new">+ nova sessão</button><button class="btn ghost sm" data-act="t-close" id="term-close">Fechar sessão</button><span class="sp"></span>'
     +seg('t-mode',[['sandbox','sandbox'],['host','host']],T.modo)
-    +'<button class="btn sm danger" data-act="t-stop">■ Parar processo</button><button class="btn sm" data-act="t-clear">Limpar</button></div>'
+    +'<button class="btn sm" data-act="t-ind" id="term-ind" disabled title="Selecione um trecho da tela do terminal; ele vira uma indicação (terminal_snippet)">Indicar seleção</button><button class="btn sm danger" data-act="t-stop">■ Parar processo</button><button class="btn sm" data-act="t-clear">Limpar</button></div>'
     +'<div class="note" id="term-state"></div><p class="cmp" id="term-det"></p><div class="term-screen" id="term-screen" data-act="t-focus"></div>';
   function termLine(l){const pr='<span class="tp">'+MOCK.cenario.prompt+'</span><span class="tm">:'+MOCK.cenario.worktree+'$</span> ';return l.k==='cmd'?'<div>'+pr+escT(l.t)+'</div>':'<div class="tl-'+l.k+'">'+escT(l.t)+'</div>';}
   function drawTerm(focus){
@@ -2159,6 +2330,10 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     c.push({g:'Layout',l:'Mostrar ou ocultar a barra lateral',k:['Ctrl','B'],run:()=>sideBtn.click()},{g:'Layout',l:'Mostrar ou ocultar o painel',k:['Ctrl','.'],run:()=>workBtn.click()},
       {g:'Layout',l:'Layout normal',k:[],run:()=>setLayout('normal')},{g:'Layout',l:'Tela dividida (dois cenários)',k:[],run:()=>setLayout('split')},{g:'Layout',l:'Chat à direita',k:[],run:()=>setLayout('chat-right')},
       {g:'Aparência',l:'Alternar tema claro e escuro',k:[],run:()=>$('#theme').click()});
+    c.push({g:'Chat',l:'Ditar (liga e desliga)',k:['Ctrl','D'],run:()=>ACT['dict']()},{g:'Chat',l:'Anexar arquivo ou imagem',k:['Ctrl','U'],run:()=>{C.mn='anexo';drawTools();}},
+      {g:'Chat',l:'Trocar o Diretor do cenário',k:['Alt','M'],run:()=>dirOpen()},{g:'Chat',l:'Bifurcar a partir da última mensagem',k:['Ctrl','Alt','O'],run:()=>{const ys=$$('#msgs-in .m.you');if(ys.length)ACT['m-fork'](ys[ys.length-1].dataset.mid);}},
+      {g:'Chat',l:'Abrir o chat lateral',k:[],run:()=>scOpen(true)},{g:'Chat',l:'Limpar a fila de mensagens',k:[],run:()=>ACT['q-clear']()},{g:'Chat',l:'Limpar as indicações anexadas',k:[],run:()=>ACT['tr-clear']()},
+      {g:'Configuração',l:'Assistente de configuração (primeira execução)',k:[],run:()=>wizOpen(0)},{g:'Configuração',l:'Novo projeto (escolher a pasta)',k:[],run:()=>wizOpen(2)});
     return c;
   }
   function drawPal(){
@@ -2192,6 +2367,477 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     const pn=h.closest('[data-pane]');if(pn&&NEW_PANES.includes(pn.dataset.pane))h.parentElement.classList.toggle('closed');
   });
 
+  /* ==========================================================================
+     CAIXA DE TEXTO, BIFURCAR, CHAT LATERAL, BANDEJA E ASSISTENTE (Fase 12, P1c, N395) [proposta]
+     Anexos, ditado, fila, menus do Diretor (N242), bifurcar, voltar e editar, a bandeja das indicações I<n>,
+     o chat lateral e o assistente de configuração. Dados em MOCK.caixa; o estado das demonstrações vem de #demo=...
+     ========================================================================== */
+  const CX=MOCK.caixa;
+  const C={att:[],xn:0,tray:[],trN:0,busy:false,acted:true,queue:[],qn:0,qHold:false,qEdit:null,dict:null,dictTm:null,dictErr:false,
+    dir:Object.assign({},CX.dir),pend:null,youN:0,tmr:[],mn:null,ed:null,escT:0,fk:null,fkN:0};
+  const cta=$('#cta'),cxA=$('#cx-att'),trayEl=$('#tray'),queueEl=$('#queue'),dictEl=$('#dict'),dwrap=$('#dwrap'),ctools=$('#ctools');
+  const dlgOvl=$('#dlg-ovl'),dlgEl=$('#dlg');
+  const TCLS={web_element:'t-web',code_snippet:'t-code',terminal_snippet:'t-term'};
+  const dlgOn=()=>dlgOvl.classList.contains('on');
+  function dlgOpen(cls,html){dlgEl.className='dlg'+(cls?' '+cls:'');dlgEl.innerHTML=html;dlgOvl.classList.add('on');}
+  function dlgClose(){dlgOvl.classList.remove('on');dlgEl.innerHTML='';WZ.open=false;DR.open=false;FK.open=false;}
+  const dlgHead=(t,r)=>'<div class="dlg-h"><h2>'+t+'</h2>'+(r||'')+'<button class="ib" data-act="dlg-x" title="Fechar (Esc)" aria-label="Fechar">×</button></div>';
+
+  /* ---- o Diretor do cenário (N242): menus de modelo e de esforço, e o seletor ---- */
+  const dirInfo=id=>CX.diretores.find(d=>d.id===(id||C.dir.exec));
+  const dirModelo=d=>{const i=dirInfo(d.exec);return i.modelos.find(m=>m[0]===d.modelo)||i.modelos[0];};
+  const dirEsf=d=>{const i=dirInfo(d.exec);return i.esforcos.find(m=>m[0]===d.esforco)||i.esforcos[1];};
+  const dirNome=d=>dirModelo(d)[2]+'-'+dirEsf(d)[2]+'@'+d.exec;
+  const dirTxt=d=>dirModelo(d)[1]+' · '+dirEsf(d)[1]+' · '+d.exec;
+  const dirIsDef=()=>['exec','modelo','esforco'].every(k=>C.dir[k]===CX.dir[k]);
+  function whoSync(){$('#who-sub').textContent=dirModelo(C.dir)[1]+' · '+C.dir.exec+' · fila '+C.queue.length;}
+  function dirSet(p){
+    if(C.busy){C.pend=Object.assign(C.pend||{},p);chatSys('diretor','troca agendada para o fim do turno: '+dirTxt(Object.assign({},C.dir,p))+' · scenarios.director_switch.in_turn: wait');drawDwrap();return;}
+    const n=Object.assign({},C.dir,p);if(n.exec!==C.dir.exec){const i=dirInfo(n.exec);if(!i.modelos.some(m=>m[0]===n.modelo))n.modelo=i.modelos[0][0];if(!i.esforcos.some(m=>m[0]===n.esforco))n.esforco='medio';}
+    C.dir=n;chatSys('diretor','override do cenário: '+esc(dirTxt(C.dir))+' · vale até você voltar ao padrão (configOverride.director_override)');whoSync();drawDwrap();
+  }
+  function drawDwrap(){
+    const i=dirInfo(),op=k=>C.mn===k?' open':'',ck=(a,b)=>a===b?'<span style="margin-left:auto;color:var(--accent)">✓</span>':'';
+    dwrap.innerHTML='<span title="ui.chat.directorFooter: on">Diretor</span>'
+      +'<div class="menu'+op('modelo')+'"><button class="chip" data-act="mn" data-arg="modelo" aria-haspopup="true" aria-expanded="'+(C.mn==='modelo')+'">'+esc(dirModelo(C.dir)[1])+' ▾</button><div class="menu-pop"><div class="hd">Modelo · anunciado por '+esc(C.dir.exec.split('/')[0])+'</div>'
+        +i.modelos.map(m=>'<button data-act="dir-m" data-arg="'+m[0]+'">'+esc(m[1])+ck(m[0],C.dir.modelo)+'</button>').join('')+'<div class="ft"><button data-act="dir-reset"'+(dirIsDef()&&!C.pend?' disabled':'')+'>Voltar ao padrão do papel</button></div></div></div>'
+      +'<div class="menu'+op('esforco')+'"><button class="chip" data-act="mn" data-arg="esforco" aria-haspopup="true" aria-expanded="'+(C.mn==='esforco')+'">esforço '+esc(dirEsf(C.dir)[1])+' ▾</button><div class="menu-pop"><div class="hd">Esforço</div>'
+        +i.esforcos.map(m=>'<button data-act="dir-e" data-arg="'+m[0]+'">'+esc(m[1])+ck(m[0],C.dir.esforco)+'</button>').join('')+'<div class="ft"><button data-act="dir-reset"'+(dirIsDef()&&!C.pend?' disabled':'')+'>Voltar ao padrão do papel</button></div></div></div>'
+      +'<button class="chip" data-act="dir-open" title="Trocar o Executor do Diretor (Alt+M · /director)">'+esc(C.dir.exec)+' ▾</button>'
+      +(dirIsDef()?'':bd('info','override do cenário'))+(C.pend?bd('warn','troca no fim do turno'):'')
+      +(C.queue.length?'<span class="sp"></span><span>fila '+C.queue.length+'</span>':'');
+  }
+  ACT['mn']=a=>{C.mn=C.mn===a?null:a;drawTools();drawDwrap();};
+  ACT['dir-m']=a=>{C.mn=null;dirSet({modelo:a});drawDwrap();};
+  ACT['dir-e']=a=>{C.mn=null;dirSet({esforco:a});drawDwrap();};
+  ACT['dir-reset']=()=>{C.mn=null;C.pend=null;C.dir=Object.assign({},CX.dir);DR.sel=C.dir.exec;DR.m=C.dir.modelo;DR.e=C.dir.esforco;chatSys('diretor','de volta ao padrão do papel: '+esc(dirTxt(C.dir)));whoSync();drawDwrap();if(DR.open)drawDir();};
+  const DR={open:false,sel:null,m:null,e:null};
+  function drawDir(){
+    const i=dirInfo(DR.sel);
+    const rows=CX.diretores.map(d=>{
+      const off=d.cota>=100,cur=d.id===C.dir.exec,on=d.id===DR.sel;
+      return '<div class="dopt'+(on?' on':'')+'"'+(off?' style="opacity:.55"':'')+'><div><b class="mono" style="font-size:12.5px">'+esc(d.id)+'</b> <span class="faint" style="font-size:11.5px">'+esc(d.ord)+'</span></div>'
+        +'<div class="actions">'+(cur?bd('run','atual'):'')+(d.id===CX.dir.exec?bd('','padrão'):'')+(d.login==='expira'?bd('warn',esc(d.loginTxt)):bd('ok','login válido'))+(off?bd('err',esc(d.estado)):'')+'<button class="btn sm'+(on?' pri':'')+'" data-act="dir-pick" data-arg="'+d.id+'"'+(off?' disabled':'')+'>'+(on?'Escolhido':'Escolher')+'</button></div>'
+        +'<div class="bar"><i class="'+(d.cota>=80?'e':d.cota>=60?'w':'')+'" style="width:'+d.cota+'%"></i></div><div class="d">cota usada: '+d.cota+'% · '+esc(d.reset)+'</div></div>';}).join('');
+    dlgOpen('',dlgHead('Trocar o Diretor',bd('info','override do cenário'))
+      +'<div class="dlg-b"><div class="note info"><span>Lista do papel Diretor deste cenário, com validade do login e cota. A troca vale só para este cenário, até você voltar ao padrão; o failover continua a partir do escolhido (N242).</span></div>'+rows
+      +'<div class="hd" style="font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">Modelo e esforço que '+esc(DR.sel.split('/')[0])+' anuncia</div>'
+      +seg('dir-dm',i.modelos.map(m=>[m[0],esc(m[1])]),DR.m)+' '+seg('dir-de',i.esforcos.map(m=>[m[0],esc(m[1])]),DR.e)
+      +'<p class="cmp" style="margin-top:10px">Nome do Executor: <code>'+esc(dirNome({exec:DR.sel,modelo:DR.m,esforco:DR.e}))+'</code>'+(C.busy?' · o Diretor está respondendo: a troca espera o fim do turno (<code>scenarios.director_switch.in_turn: wait</code>).':'')+'</p></div>'
+      +'<div class="dlg-f"><button class="btn ghost" data-act="dir-reset"'+(dirIsDef()?' disabled':'')+'>Voltar ao padrão</button><span class="sp"></span><button class="btn" data-act="dlg-x">Cancelar</button><button class="btn pri" data-act="dir-apply">Usar este Diretor</button></div>');
+  }
+  function dirOpen(){DR.open=true;DR.sel=C.dir.exec;DR.m=C.dir.modelo;DR.e=C.dir.esforco;drawDir();}
+  ACT['dir-open']=()=>{C.mn=null;drawTools();drawDwrap();dirOpen();};
+  ACT['dir-pick']=a=>{DR.sel=a;const i=dirInfo(a);if(!i.modelos.some(m=>m[0]===DR.m))DR.m=i.modelos[0][0];if(!i.esforcos.some(m=>m[0]===DR.e))DR.e='medio';drawDir();};
+  ACT['dir-dm']=a=>{DR.m=a;drawDir();};
+  ACT['dir-de']=a=>{DR.e=a;drawDir();};
+  ACT['dir-apply']=()=>{const p={exec:DR.sel,modelo:DR.m,esforco:DR.e};dlgClose();dirSet(p);};
+
+  /* ---- anexos: arquivos e imagens como chips; colar imagem; soltar arquivos ---- */
+  function drawAtt(){cxA.innerHTML=C.att.map(a=>'<span class="tchip" title="'+esc(a.nome)+'">'+(a.img?'<span class="th"></span>':'')+'<span class="tid">'+(a.img?'img':'arq')+'</span><span class="tn">'+esc(a.nome)+'</span><small>'+esc(a.tam)+'</small><button class="x" data-act="cx-del" data-arg="'+a.id+'" aria-label="Remover '+esc(a.nome)+'">×</button></span>').join('');}
+  function cxAdd(a){if(C.att.some(x=>x.nome===a.nome&&!a.img))return;C.att.push(Object.assign({id:'x'+(++C.xn)},a));drawAtt();}
+  ACT['cx-del']=a=>{C.att=C.att.filter(x=>x.id!==a);drawAtt();drawTools();};
+  ACT['cx-proj']=a=>{const f=CX.projeto[+a];if(C.att.some(x=>x.nome===f.nome))C.att=C.att.filter(x=>x.nome!==f.nome);else cxAdd(f);drawAtt();drawTools();};
+  ACT['cx-pc']=()=>{C.mn=null;cxAdd(CX.computador);drawTools();};
+  ACT['cx-img']=()=>{C.mn=null;cxAdd(Object.assign({img:1},CX.imagem));drawTools();};
+  cta.addEventListener('paste',e=>{
+    const it=Array.from((e.clipboardData&&e.clipboardData.items)||[]).find(x=>x.kind==='file'&&/^image\//.test(x.type));
+    if(it){e.preventDefault();const f=it.getAsFile();cxAdd({img:1,nome:(f&&f.name&&f.name!=='image.png')?f.name:CX.imagem.nome,tam:CX.imagem.tam});drawTools();}
+  });
+  const cbox=$('#cbox');
+  cbox.addEventListener('dragover',e=>{if(e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();cbox.style.borderColor='var(--accent)';}});
+  cbox.addEventListener('dragleave',()=>{cbox.style.borderColor='';});
+  cbox.addEventListener('drop',e=>{cbox.style.borderColor='';const fs=Array.from((e.dataTransfer&&e.dataTransfer.files)||[]);if(!fs.length)return;e.preventDefault();fs.forEach(f=>cxAdd({nome:f.name,tam:Math.max(1,Math.round(f.size/1024))+' KB',img:/^image\//.test(f.type)?1:0}));drawTools();});
+
+  /* ---- ditado (porta Dictation, P14): gravando, parcial, parar e cancelar ---- */
+  function dictTick(){
+    if(!C.dict)return;const t=C.dict.t,p=CX.ditado.parcial,tm=$('.tm',dictEl),pt=$('.part',dictEl);
+    if(tm)tm.textContent='0:'+String(t).padStart(2,'0');
+    if(pt)pt.textContent=t===0?'ouvindo…':p[Math.min(t-1,p.length-1)];
+  }
+  function drawDict(){
+    if(!C.dict&&!C.dictErr){dictEl.hidden=true;dictEl.innerHTML='';return;}
+    dictEl.hidden=false;dictEl.classList.toggle('fail',!!C.dictErr&&!C.dict);
+    dictEl.innerHTML=C.dict
+      ?'<span class="rec"></span><b>Gravando</b><span class="tm">0:00</span><span class="part" title="Transcrição parcial (web.dictation.partial: show)">ouvindo…</span><button class="btn pri sm" data-act="dict-stop" title="web.dictation.on_stop: insert">Parar e inserir</button><button class="btn sm" data-act="dict-cancel">Cancelar</button>'
+      :'<b>Ditado indisponível</b><span class="part" style="font-style:normal;color:var(--warn)">'+esc(CX.ditado.erro)+'</span><button class="btn sm" data-act="dict-start">Tentar de novo</button><button class="btn ghost sm" data-act="dict-x">Fechar</button>';
+    dictTick();
+  }
+  function dictStart(){clearInterval(C.dictTm);C.dictErr=false;C.dict={t:0};C.dictTm=setInterval(()=>{if(C.dict){C.dict.t++;dictTick();}},1000);drawTools();drawDict();}
+  function dictEnd(ins){
+    clearInterval(C.dictTm);if(!C.dict)return;C.dict=null;
+    if(ins){const f=CX.ditado.final;cta.value=(cta.value?cta.value.replace(/\s*$/,' '):'')+f;cta.focus();}
+    drawTools();drawDict();
+  }
+  function dictFail(){clearInterval(C.dictTm);C.dict=null;C.dictErr=true;drawTools();drawDict();}
+  ACT['dict']=()=>C.dict?dictEnd(true):dictStart();
+  ACT['dict-start']=()=>dictStart();
+  ACT['dict-stop']=()=>dictEnd(true);
+  ACT['dict-cancel']=()=>dictEnd(false);
+  ACT['dict-x']=()=>{C.dictErr=false;drawDict();};
+
+  /* ---- a caixa: barra de ferramentas, envio, fila, parar ---- */
+  const ICON_CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg>';
+  const ICON_MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  function drawTools(){
+    const rec=!!C.dict;
+    ctools.innerHTML='<span>↳ peça #14</span><span>·</span>'
+      +'<div class="menu'+(C.mn==='anexo'?' open':'')+'"><button class="ib" data-act="mn" data-arg="anexo" title="Anexar arquivo ou imagem (Ctrl+U)" aria-label="Anexar" aria-haspopup="true">'+ICON_CLIP+'</button><div class="menu-pop"><div class="hd">Arquivos do projeto</div>'
+        +CX.projeto.map((f,i)=>'<button data-act="cx-proj" data-arg="'+i+'">'+esc(f.nome)+(C.att.some(x=>x.nome===f.nome)?'<span style="margin-left:auto;color:var(--accent)">✓</span>':'<small>'+esc(f.tam)+'</small>')+'</button>').join('')
+        +'<div class="ft"><button data-act="cx-pc">Enviar do computador…</button><button data-act="cx-img">Colar imagem da área de transferência<small>Ctrl+V</small></button></div></div></div>'
+      +'<button class="ib'+(rec?' rec':'')+'" data-act="dict" title="'+(rec?'Parar o ditado (Ctrl+D)':'Ditar (Ctrl+D)')+'" aria-label="Ditado" aria-pressed="'+rec+'">'+ICON_MIC+'</button>'
+      +'<span>@ arquivo</span><span>/ comandos</span>'
+      +(C.busy?'<button class="btn sm stop" data-act="c-stop" title="Parar a resposta (Esc)">■ Parar</button>':'')
+      +'<button class="btn pri sm" data-act="c-send" title="'+(C.busy?'O Diretor está respondendo: a mensagem entra na fila (Ctrl+Enter)':'Enviar (Enter)')+'">'+(C.busy?'Enfileirar':'Enviar')+'</button>';
+  }
+  const anxList=()=>C.att.map(a=>({t:a.img?'img':'arq',l:a.nome})).concat(C.tray.map(x=>({t:x.tipo,l:x.id+' '+x.tipo})));
+  function postYou(txt,anx,corr){
+    const d=document.createElement('div');d.className='m you'+(corr?' corr':'');d.dataset.mid=String(++C.youN);d.dataset.raw=txt;d._anx=anx;
+    d.innerHTML=esc(txt).replace(/\n/g,'<br>')+(anx.length?'<div class="mref">'+anx.map(a=>'<span>'+esc(a.l)+'</span>').join('')+'</div>':'')+'<div class="meta">'+MOCK.hora+(corr?' · corrige a mensagem anterior':'')+'</div>';
+    msgsIn.appendChild(d);drawActs();toBottom();return d;
+  }
+  function stopTmr(){C.tmr.forEach(clearTimeout);C.tmr=[];}
+  function startResponse(demo){
+    C.busy=true;C.acted=false;C.qHold=false;stopTmr();
+    chatSys('diretor','recebeu a mensagem e está trabalhando…');
+    if(!demo){
+      C.tmr.push(setTimeout(()=>{C.acted=true;chatSys('diretor','agiu: abriu a D5 (revisão dos testes)');drawActs();},1800));
+      C.tmr.push(setTimeout(finishResponse,4500));
+    }
+    drawAll();
+  }
+  function finishResponse(){
+    stopTmr();C.busy=false;C.acted=true;
+    const o=document.createElement('div');o.className='m orq';o.innerHTML='Pronto: tratei o seu pedido e deixei a D5 em revisão.<div class="meta">'+MOCK.hora+'</div>';msgsIn.appendChild(o);toBottom();
+    if(C.pend){const p=C.pend;C.pend=null;dirSet(p);}
+    drawAll();
+    if(C.queue.length&&!C.qHold){C.tmr.push(setTimeout(sendNext,700));}
+  }
+  function sendNext(){const q=C.queue.shift();if(!q)return;postYou(q.txt,q.anx||[],q.corr);startResponse();}
+  function submit(txt,anx,corr){
+    if(C.busy){C.queue.push({id:'q'+(++C.qn),txt:txt||'(só anexos)',anx:anx,corr:corr});drawQueue();whoSync();drawDwrap();return;}
+    postYou(txt||'(só anexos)',anx,corr);startResponse();
+  }
+  function cSend(){
+    const txt=cta.value.trim(),anx=anxList();if(!txt&&!anx.length)return;
+    cta.value='';C.att=[];C.tray=[];drawAtt();drawTray();submit(txt,anx);drawTools();
+  }
+  ACT['c-send']=()=>cSend();
+  ACT['c-stop']=()=>{stopTmr();C.busy=false;if(C.queue.length)C.qHold=true;chatSys('diretor','resposta interrompida por você (Esc)'+(C.queue.length?' · a fila ficou em pausa (web.queue.on_stop: hold)':''),'warn');drawAll();};
+  /* fila: ver, editar, reordenar e apagar */
+  function drawQueue(){
+    const q=C.queue;queueEl.hidden=!q.length;if(!q.length){queueEl.innerHTML='';return;}
+    queueEl.innerHTML='<div class="queue-h"><b>Fila</b><span>'+q.length+(q.length===1?' mensagem':' mensagens')+'</span>'
+      +(C.qHold?bd('warn','em pausa'):C.busy?bd('run','envia quando a resposta terminar'):bd('ok','enviando'))
+      +'<span class="sp"></span>'+(C.busy?'<button class="btn ghost sm" data-act="q-done" title="Só na demonstração: faz de conta que o Diretor terminou">Simular fim da resposta</button>':'')
+      +(C.qHold?'<button class="btn sm" data-act="q-resume">Retomar a fila</button>':'')+'<button class="btn ghost sm" data-act="q-clear">Limpar fila</button></div>'
+      +'<ul class="ord">'+q.map((x,i)=>'<li draggable="true" data-qi="'+i+'"><span class="grip" aria-hidden="true">⋮⋮</span><span class="n">'+(i+1)+'</span>'
+        +(C.qEdit&&C.qEdit.id===x.id
+          ?'<input class="in" data-q-t="'+x.id+'" value="'+esc(C.qEdit.txt)+'" aria-label="Editar a mensagem da fila"><button class="ib" data-act="q-save" data-arg="'+x.id+'" title="Salvar" aria-label="Salvar">✓</button><button class="ib" data-act="q-xedit" title="Cancelar" aria-label="Cancelar a edição">×</button>'
+          :'<span class="qt" title="'+esc(x.txt)+'">'+esc(x.txt)+'</span>'+(x.anx&&x.anx.length?bd('',x.anx.length+' anexo'+(x.anx.length>1?'s':'')):'')
+            +'<button class="ib" data-act="q-up" data-arg="'+i+'" title="Subir" aria-label="Subir"'+(i===0?' disabled':'')+'>↑</button><button class="ib" data-act="q-down" data-arg="'+i+'" title="Descer" aria-label="Descer"'+(i===q.length-1?' disabled':'')+'>↓</button>'
+            +'<button class="ib" data-act="q-edit" data-arg="'+x.id+'" title="Editar" aria-label="Editar">✎</button><button class="ib" data-act="q-del" data-arg="'+x.id+'" title="Apagar da fila" aria-label="Apagar da fila">×</button>')
+      +'</li>').join('')+'</ul>';
+  }
+  const qMove=(i,j)=>{const q=C.queue;if(j<0||j>=q.length)return;q.splice(j,0,q.splice(i,1)[0]);drawQueue();};
+  ACT['q-up']=a=>qMove(+a,+a-1);
+  ACT['q-down']=a=>qMove(+a,+a+1);
+  ACT['q-del']=a=>{C.queue=C.queue.filter(x=>x.id!==a);if(C.qEdit&&C.qEdit.id===a)C.qEdit=null;drawQueue();whoSync();drawDwrap();};
+  ACT['q-edit']=a=>{const x=C.queue.find(y=>y.id===a);C.qEdit={id:a,txt:x.txt};drawQueue();const i=$('[data-q-t]',queueEl);if(i)i.focus();};
+  ACT['q-save']=a=>{const x=C.queue.find(y=>y.id===a);if(x&&C.qEdit&&C.qEdit.txt.trim())x.txt=C.qEdit.txt.trim();C.qEdit=null;drawQueue();};
+  ACT['q-xedit']=()=>{C.qEdit=null;drawQueue();};
+  ACT['q-clear']=()=>{C.queue=[];C.qEdit=null;drawQueue();whoSync();drawDwrap();};
+  ACT['q-resume']=()=>{C.qHold=false;if(!C.busy)sendNext();else drawQueue();};
+  ACT['q-done']=()=>finishResponse();
+  document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.qT&&C.qEdit)C.qEdit.txt=e.target.value;});
+  document.addEventListener('keydown',e=>{
+    if(e.target.dataset&&e.target.dataset.qT){if(e.key==='Enter'){e.preventDefault();ACT['q-save'](e.target.dataset.qT);}else if(e.key==='Escape'){e.stopPropagation();ACT['q-xedit']();}}
+  });
+  let qDrag=-1;
+  queueEl.addEventListener('dragstart',e=>{const li=e.target.closest('[data-qi]');if(!li)return;qDrag=+li.dataset.qi;if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(qDrag));}});
+  queueEl.addEventListener('dragover',e=>{if(qDrag>=0&&e.target.closest('[data-qi]'))e.preventDefault();});
+  queueEl.addEventListener('drop',e=>{const li=e.target.closest('[data-qi]');if(!li||qDrag<0)return;e.preventDefault();const j=+li.dataset.qi;if(j!==qDrag)qMove(qDrag,j);qDrag=-1;});
+  function drawAll(){drawTools();drawQueue();drawActs();whoSync();drawDwrap();}
+
+  /* ---- bifurcar, voltar e editar a última mensagem (arquitetura §5.13) ---- */
+  function drawActs(){
+    $$('#msgs-in .macts').forEach(x=>x.remove());
+    const ys=$$('#msgs-in .m.you');
+    ys.forEach((el,i)=>{
+      if(!el.dataset.mid){el.dataset.mid='s'+i;el.dataset.raw=el.firstChild?el.firstChild.textContent:'';}
+      if(C.ed&&C.ed.el===el)return;
+      const last=i===ys.length-1,ed=last&&C.busy&&!C.acted,id=el.dataset.mid;
+      const a=document.createElement('div');a.className='macts r';
+      a.innerHTML='<button class="btn ghost sm" data-act="m-fork" data-arg="'+id+'" title="Cria um cenário novo com o chat até esta mensagem (Ctrl+Alt+O)">Bifurcar daqui</button>'
+        +'<button class="btn ghost sm" data-act="m-edit" data-arg="'+id+'" title="'+(ed?'O Diretor ainda não agiu: a mensagem muda no lugar (Esc Esc)':'O Diretor já agiu: a edição vira uma mensagem nova que corrige esta')+'">'+(ed?'Editar':'Corrigir')+'</button>'
+        +(ed?'<button class="btn ghost sm" data-act="m-back" data-arg="'+id+'" title="Desfaz a mensagem e devolve o texto à caixa">Voltar a esta mensagem</button>':'');
+      el.after(a);
+    });
+  }
+  const youEl=id=>$('#msgs-in .m.you[data-mid="'+id+'"]');
+  ACT['m-edit']=id=>{
+    const el=youEl(id);if(!el||C.ed)return;
+    const ys=$$('#msgs-in .m.you'),ed=ys[ys.length-1]===el&&C.busy&&!C.acted;
+    const b=document.createElement('div');b.className='m you edit';
+    b.innerHTML='<textarea class="in" data-med aria-label="Editar a mensagem">'+escT(el.dataset.raw)+'</textarea><div class="actions"><button class="btn pri sm" data-act="m-save">'+(ed?'Salvar e reenviar':'Enviar a correção')+'</button><button class="btn sm" data-act="m-xedit">Cancelar</button></div>'
+      +'<div class="meta" style="margin-top:6px">'+(ed?'O Diretor ainda não agiu: a mensagem muda no lugar e a resposta recomeça.':'O Diretor já agiu sobre esta mensagem: a edição entra como mensagem nova que corrige a anterior, porque o log de eventos não se reescreve.')+'</div>';
+    C.ed={el:el,box:b,ed:ed};el.style.display='none';el.after(b);drawActs();const t=$('textarea',b);t.focus();t.setSelectionRange(t.value.length,t.value.length);
+  };
+  function edClose(){if(!C.ed)return;C.ed.el.style.display='';C.ed.box.remove();C.ed=null;drawActs();}
+  ACT['m-xedit']=()=>edClose();
+  ACT['m-save']=()=>{
+    if(!C.ed)return;const {el,box,ed}=C.ed,txt=$('textarea',box).value.trim();if(!txt)return;
+    if(ed){
+      el.dataset.raw=txt;el.innerHTML=esc(txt).replace(/\n/g,'<br>')+(el._anx&&el._anx.length?'<div class="mref">'+el._anx.map(a=>'<span>'+esc(a.l)+'</span>').join('')+'</div>':'')+'<div class="meta">'+MOCK.hora+' · editada</div>';
+      edClose();stopTmr();chatSys('diretor','mensagem editada: a resposta recomeça');startResponse(C.demo);
+    }else{
+      edClose();submit(txt,[],true);drawTools();
+    }
+  };
+  ACT['m-back']=id=>{
+    const el=youEl(id);if(!el)return;edClose();
+    cta.value=el.dataset.raw;let n=el;const rm=[];while(n){rm.push(n);n=n.nextElementSibling;}rm.forEach(x=>x.remove());
+    stopTmr();C.busy=false;C.acted=true;chatSys('diretor','você voltou a esta mensagem antes de o Diretor agir: nada foi feito e o texto voltou à caixa','warn');drawAll();cta.focus();
+  };
+  const FK={open:false,id:null,after:'open',nome:''};
+  function drawFork(){
+    const el=youEl(FK.id);if(!el)return;
+    const ms=$$('#msgs-in > .m'),idx=ms.indexOf(el)+1;
+    dlgOpen('',dlgHead('Bifurcar a conversa')+'<div class="dlg-b"><div class="note"><span>A partir da mensagem das '+MOCK.hora.slice(0,2)+':'+MOCK.hora.slice(3)+': <b>“'+esc(el.dataset.raw.slice(0,70))+(el.dataset.raw.length>70?'…':'')+'”</b></span></div>'
+      +'<div class="form" style="grid-template-columns:1fr"><label>Nome do cenário novo<small>Do mesmo tipo do original (Projeto).</small><input class="in" id="fk-nome" value="'+esc(FK.nome)+'"></label></div>'
+      +'<div class="hd" style="font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px">O que vai junto</div><ul class="ckl">'
+      +'<li>'+bd('ok','copia')+'<span>Chat até esta mensagem · '+idx+(idx===1?' mensagem':' mensagens')+'</span></li>'
+      +'<li>'+bd('ok','copia')+'<span>Ordens do cenário (as globais continuam valendo)</span></li>'
+      +'<li>'+bd('warn','não copia')+'<span>Peças em andamento (peça #14 segue só no original)</span></li>'
+      +'<li>'+bd('info','a definir')+'<span>O que mais se copia em cada tipo de cenário (projeto, tarefa e chat): decisão do dono na Fase 12</span></li></ul>'
+      +'<div class="kv"><span class="muted" title="web.fork.after">Depois de bifurcar</span><span>'+seg('fk-after',[['open','abrir o cenário novo'],['stay','continuar neste']],FK.after)+'</span></div></div>'
+      +'<div class="dlg-f"><button class="btn" data-act="dlg-x">Cancelar</button><button class="btn pri" data-act="fk-go">Bifurcar</button></div>');
+  }
+  ACT['m-fork']=id=>{FK.open=true;FK.id=id;FK.after='open';FK.nome='loja-api (bifurcado'+(C.fkN?' '+(C.fkN+1):'')+')';drawFork();};
+  ACT['fk-after']=a=>{FK.nome=$('#fk-nome').value;FK.after=a;drawFork();};
+  ACT['fk-go']=()=>{
+    const el=youEl(FK.id);const nome=($('#fk-nome').value||FK.nome).trim()||FK.nome;const after=FK.after;if(!el)return;
+    const ms=$$('#msgs-in > .m'),idx=ms.indexOf(el)+1;dlgClose();C.fkN++;
+    const it=document.createElement('div');it.className='item';it.innerHTML='<span class="ic p">P</span><div class="nm"><div>'+esc(nome)+'</div><small>Bifurcado · '+idx+(idx===1?' mensagem':' mensagens')+'</small></div><span class="dot"></span>';
+    const sec=$('[data-sec="cen"] .sec-b'),first=$('.item',sec);first.after(it);
+    it.addEventListener('click',()=>{$$('.item',sec).forEach(x=>x.classList.toggle('on',x===it));});
+    if(after==='open'){
+      $$('.item',sec).forEach(x=>x.classList.toggle('on',x===it));
+      const hid=[];let n=el.nextElementSibling;while(n){if(!n.classList.contains('macts')||true){hid.push(n);}n=n.nextElementSibling;}
+      hid.forEach(x=>{x._d=x.style.display;x.style.display='none';});
+      const h1=$('.chat:not(.chat2) .ctx h1'),old=h1.textContent;h1.textContent=nome;
+      const b=document.createElement('div');b.className='note info';b.id='fk-banner';
+      b.innerHTML='<span>Cenário bifurcado de <b>loja-api</b> até a mensagem das '+MOCK.hora+'. A peça #14 não foi copiada.</span><span class="sp"></span><button class="btn sm" data-act="fk-back">Voltar ao original</button>';
+      msgsIn.prepend(b);C.fk={hid:hid,old:old,it:it};drawActs();
+    }else chatSys('cenário','bifurcado: <b>'+esc(nome)+'</b> · '+idx+' mensagens e as ordens copiadas · peça #14 não copiada','ok');
+  };
+  ACT['fk-back']=()=>{
+    if(!C.fk)return;C.fk.hid.forEach(x=>{x.style.display=x._d||'';});$('.chat:not(.chat2) .ctx h1').textContent=C.fk.old;
+    const sec=$('[data-sec="cen"] .sec-b');$$('.item',sec).forEach((x,i)=>x.classList.toggle('on',i===0));$('#fk-banner').remove();C.fk=null;drawActs();toBottom();
+  };
+  ACT['dlg-x']=()=>dlgClose();
+
+  /* ---- bandeja das indicações genéricas I<n> (arquitetura §5.20): web_element, code_snippet e terminal_snippet ---- */
+  function trayAdd(tipo,rot,det,aba){const x={id:'I'+(++C.trN),tipo:tipo,rot:rot,det:det,aba:aba};C.tray.push(x);drawTray();return x;}
+  function drawTray(){
+    trayEl.hidden=!C.tray.length;
+    if(!C.tray.length){trayEl.innerHTML='';return;}
+    trayEl.innerHTML='<div class="tray-h"><b>Indicações</b><span class="muted">anexadas à próxima mensagem</span>'+bd('',C.tray.length)+'<span class="sp"></span><button class="btn ghost sm" data-act="tr-clear">Limpar</button></div>'
+      +'<div class="cx">'+C.tray.map(x=>'<span class="tchip go '+TCLS[x.tipo]+'" data-act="tr-go" data-arg="'+x.id+'" title="'+esc(x.det)+' · clique para abrir a origem"><span class="tid">'+x.id+'</span><span class="tn">'+esc(x.tipo)+' · '+esc(x.rot)+'</span><button class="x" data-act="tr-del" data-arg="'+x.id+'" aria-label="Remover '+x.id+'">×</button></span>').join('')+'</div>';
+  }
+  ACT['tr-del']=(a,el,e)=>{e.stopPropagation();C.tray=C.tray.filter(x=>x.id!==a);drawTray();};
+  ACT['tr-clear']=()=>{C.tray=[];drawTray();};
+  ACT['tr-go']=a=>{const x=C.tray.find(y=>y.id===a);if(x)openTab(x.aba);};
+  /* as telas antigas passam a alimentar a bandeja */
+  const _indSend=ACT['ind-send'];
+  ACT['ind-send']=a=>{const x=N.ind_list[+a];_indSend(a);trayAdd('web_element',x.sel,'“'+x.texto+'” · '+x.url,'navegador');};
+  const _cmSend=ACT['cm-send'];
+  ACT['cm-send']=a=>{
+    const c=D.cm[a];if(!c||!c.txt.trim()){return;}
+    const [fi,li]=a.split(':').map(Number),f=mf[fi],e=diffEntries(f)[li],txt=c.txt.trim();
+    _cmSend(a);trayAdd('code_snippet',f.p+':L'+(e.n||e.o),'“'+txt+'”','mudancas');
+  };
+  /* terminal_snippet: a seleção no Terminal vira indicação */
+  T.sel='';
+  document.addEventListener('selectionchange',()=>{
+    const s=window.getSelection(),scr=$('#term-screen'),b=$('#term-ind');
+    if(!scr||!b||!s||s.isCollapsed||!s.anchorNode||!scr.contains(s.anchorNode))return;
+    T.sel=s.toString();b.disabled=!T.sel.trim();
+  });
+  ACT['t-ind']=()=>{
+    const ls=T.sel.split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return;
+    const rot=T.sess[T.cur].nome+' · '+ls.length+(ls.length===1?' linha':' linhas'),det=ls[0].slice(0,60);
+    trayAdd('terminal_snippet',rot,det,'terminal');chatSys('terminal_snippet','<span class="mono">'+esc(rot)+'</span> · “'+esc(det)+'” · trecho anexado');
+    T.sel='';$('#term-ind').disabled=true;window.getSelection().removeAllRanges();
+  };
+
+  /* ---- chat lateral: conversa à parte, ao lado de outra tela ---- */
+  const LT={msgs:CX.lateral.msgs.map(x=>Object.assign({},x)),n:0,dock:false,ctx:'geral'};
+  const scDocked=()=>LT.dock&&innerWidth>760&&open.includes('lateral')&&active!=='lateral';
+  const scCtx=()=>active&&active!=='lateral'?active:(LT.ctx||'geral');
+  function drawSC(){
+    const keep=($('#sc-in')||{}).value||'',ctx=TABS[scCtx()];
+    P('lateral').innerHTML='<div class="sc-top"><div class="rowbar"><b>Chat lateral</b>'+bd('info','conversa à parte')+'<span class="sp"></span>'
+      +'<button class="btn sm" data-act="sc-dock" title="web.side_chat.dock: auto">'+(scDocked()?'Soltar como aba':'Acoplar ao lado')+'</button><button class="ib" data-act="sc-close" title="Fechar o chat lateral" aria-label="Fechar o chat lateral">×</button></div>'
+      +'<div class="note info"><span>Contexto: aba <b>'+esc(ctx)+'</b> (<code>web.side_chat.context: active_tab</code>). O que você falar aqui não entra no chat principal, a menos que você mande.</span></div></div>'
+      +'<div class="sc-msgs" id="sc-msgs">'+LT.msgs.map((m,i)=>'<div class="m '+m.k+'">'+esc(m.t)+(m.k==='orq'?'<div class="sc-p"><button class="btn ghost sm" data-act="sc-up" data-arg="'+i+'">Levar ao chat principal</button></div>':'')+'</div>').join('')+'</div>'
+      +'<div class="sc-box"><textarea id="sc-in" placeholder="Pergunte sobre esta tela… (Enter envia)" aria-label="Mensagem para o chat lateral"></textarea><button class="btn pri sm" data-act="sc-send">Enviar</button></div>';
+    const b=$('#sc-msgs');b.scrollTop=b.scrollHeight;$('#sc-in').value=keep;
+  }
+  function scOpen(dock){
+    LT.ctx=active&&active!=='lateral'?active:LT.ctx;if(!open.includes('lateral'))open.push('lateral');LT.dock=dock&&innerWidth>760;
+    if(LT.dock){if(active==='lateral'||!open.some(t=>t!=='lateral')){active=LT.ctx&&open.includes(LT.ctx)&&LT.ctx!=='lateral'?LT.ctx:(open.find(t=>t!=='lateral')||'geral');if(!open.includes(active))open.push(active);}}
+    else active='lateral';
+    if(app.classList.contains('split'))setLayout('normal');setWork(true);renderTabs();drawSC();
+  }
+  ACT['sc-dock']=()=>{if(scDocked()){LT.dock=false;active='lateral';renderTabs();drawSC();}else scOpen(true);};
+  ACT['sc-close']=()=>{LT.dock=false;closeTab('lateral');};
+  ACT['sc-send']=()=>{
+    const t=$('#sc-in'),v=t.value.trim();if(!v)return;
+    LT.msgs.push({k:'you',t:v},{k:'orq',t:CX.lateral.respostas[LT.n++%CX.lateral.respostas.length]});drawSC();$('#sc-in').focus();
+  };
+  ACT['sc-up']=a=>{chatSys('lateral','resposta do chat lateral levada ao chat principal: “'+esc(LT.msgs[+a].t.slice(0,80))+'”');};
+  document.addEventListener('keydown',e=>{if(e.target.id==='sc-in'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();ACT['sc-send']();}});
+  window.addEventListener('resize',()=>{if(LT.dock){renderTabs();drawSC();}});
+
+  /* ---- assistente de configuração (primeira execução) e novo projeto ---- */
+  const AS=CX.assistente;
+  const WZ={open:false,step:0,lg:{},code:'',err:'',path:AS.padrao.slice(),tree:JSON.parse(JSON.stringify(AS.pastas)),pick:null,nome:AS.nome,git:true,mk:false,preset:'quality',novoNome:''};
+  const wzNode=p=>{let n=WZ.tree;for(let i=1;i<p.length;i++){n=(n.f||[]).find(x=>x.n===p[i]);if(!n)return null;}return n;};
+  const wOk=a=>a.login==='ok'||a.login==='chave'||WZ.lg[a.id]==='ok';
+  function wGate(){
+    if(WZ.step===1&&!AS.contas.some(wOk))return 'Faça o login de ao menos uma conta para continuar.';
+    if(WZ.step===2&&!WZ.pick)return 'Escolha a pasta do projeto para continuar.';
+    return '';
+  }
+  function wLogin(a){
+    const s=WZ.lg[a.id];if(s!=='esperando')return '';
+    if(a.modo==='terminal')return '<div class="lgn">O OpenCode entra pelo terminal (modo <code>terminal</code>): rode no seu terminal<br><code>'+esc(a.cmd)+'</code><div class="actions" style="margin-top:8px"><button class="btn pri sm" data-act="wiz-ok" data-arg="'+a.id+'">Já fiz o login</button><button class="btn sm" data-act="wiz-cancel" data-arg="'+a.id+'">Cancelar</button></div></div>';
+    if(a.modo==='codigo')return '<div class="lgn">Abra <code>'+esc(a.url)+'</code> no navegador e digite este código: <b class="mono" style="font-size:15px;letter-spacing:.08em">'+esc(a.codigo)+'</b><div class="faint" style="margin:4px 0 8px">Aguardando a confirmação da página oficial…</div><div class="actions"><button class="btn sm" data-act="wiz-ok" data-arg="'+a.id+'" title="Só na demonstração: faz de conta que a página oficial aceitou">Simular: a página aceitou</button><button class="btn sm" data-act="wiz-cancel" data-arg="'+a.id+'">Cancelar</button></div></div>';
+    return '<div class="lgn">1. Abra a página oficial do cliente: <code>'+esc(a.url)+'</code> <button class="btn sm" data-act="wiz-open-url" data-arg="'+a.id+'">Abrir (simulado)</button><br>2. Entre com a sua conta e autorize.<br>3. Cole aqui o código que a página mostrar:'
+      +'<div class="wiz-in" style="margin-top:8px"><input class="in" id="wiz-code" placeholder="código" value="'+esc(WZ.code)+'" aria-label="Código de login" autocomplete="off"><button class="btn pri sm" data-act="wiz-code">Confirmar código</button><button class="btn sm" data-act="wiz-cancel" data-arg="'+a.id+'">Cancelar</button></div>'
+      +(WZ.err?'<div class="faint" style="color:var(--err);margin-top:6px">'+esc(WZ.err)+'</div>':'')+'</div>';
+  }
+  function drawWiz(){
+    const st=AS.passos.map((p,i)=>(i?'<div class="link'+(i<=WZ.step?' done':'')+'"></div>':'')+'<div class="st'+(i<WZ.step?' done':i===WZ.step?' cur':'')+'"><div class="c">'+(i<WZ.step?'✓':i+1)+'</div><span>'+esc(p)+'</span></div>').join('');
+    let body='';
+    if(WZ.step===0){
+      body='<div class="note ok"><span>Primeira execução: o daemon já procurou os clientes oficiais neste computador (<code>GET /v1/setup</code>: <code>firstRunNeeded</code>).</span></div>'
+        +AS.clientes.map(c=>'<div class="cli-row"><div><b>'+esc(c.nome)+'</b> <span class="faint">versão '+esc(c.versao)+'</span></div><div class="actions">'+bd('ok','encontrado')+'</div></div>').join('')
+        +'<p class="cmp" style="margin-top:10px">Com assinatura, cada família roda pelo seu cliente oficial; com chave de API, qualquer cliente que suporte o modelo. Nada é gravado antes da confirmação no último passo.</p>';
+    }else if(WZ.step===1){
+      body='<p class="cmp">O login é do cliente oficial: aqui só aparecem a URL e o código. Uma conta pronta já basta para continuar; as outras podem esperar.</p>'
+        +AS.contas.map(a=>{const ok=wOk(a),es=WZ.lg[a.id]==='esperando';
+          return '<div class="cli-row"><div><b class="mono" style="font-size:12.5px">'+esc(a.exec)+'</b> <span class="faint">'+esc(a.tipo)+'</span></div><div class="actions">'
+            +(a.login==='chave'?bd('ok','chave no cofre'):ok?bd('ok','login válido'):es?bd('run','aguardando o login'):bd('warn','sem login')+'<button class="btn sm" data-act="wiz-login" data-arg="'+a.id+'">Entrar (login oficial)</button>')+'</div>'+(es?'<div style="grid-column:1/-1">'+wLogin(a)+'</div>':'')+'</div>';}).join('');
+    }else if(WZ.step===2){
+      const nd=wzNode(WZ.path)||WZ.tree,subs=(nd.f||[]);
+      body='<p class="cmp">Escolha a pasta do projeto ou crie uma nova. O OTheater trabalha em worktrees dentro dela.</p>'
+        +'<div class="crumbs">'+WZ.path.map((p,i)=>'<button data-act="wiz-cd" data-arg="'+i+'">'+esc(p)+'</button>').join('<span>/</span>')+'</div>'
+        +'<div class="ftree"><div class="tree">'+(WZ.path.length>1?'<button class="tr" data-act="wiz-up"><span class="gl">↑</span>..</button>':'')
+        +subs.map((f,i)=>'<button class="tr'+(WZ.pick&&WZ.pick.join('/')===WZ.path.concat(f.n).join('/')?' on':'')+'" data-act="wiz-in" data-arg="'+i+'"><span class="gl">▸</span>'+esc(f.n)+(f.git?'<span class="badge ok">git</span>':'')+'</button>').join('')
+        +(subs.length?'':'<div class="faint" style="padding:6px 8px;font-size:12.5px">Pasta vazia.</div>')+'</div></div>'
+        +'<div class="wiz-in">'+(WZ.mk?'<input class="in" id="wiz-new" placeholder="nome da pasta nova" aria-label="Nome da pasta nova" value="'+esc(WZ.novoNome)+'"><button class="btn pri sm" data-act="wiz-mk-ok">Criar</button><button class="btn sm" data-act="wiz-mk">Cancelar</button>':'<button class="btn sm" data-act="wiz-mk">+ Nova pasta aqui</button><button class="btn sm pri" data-act="wiz-use">Usar a pasta atual</button>')+'</div>'
+        +(WZ.pick?'<div class="note ok" style="margin-top:10px"><span>Pasta escolhida: <code>'+esc(WZ.pick.join('/'))+'</code></span></div>'
+          +'<div class="form" style="grid-template-columns:1fr;margin-top:8px"><label>Nome do projeto<input class="in" id="wiz-nome" value="'+esc(WZ.nome)+'"></label></div>'
+          +(WZ.pickGit?'':'<div class="kv"><span>'+bd('warn','sem git')+' <span class="muted" title="web.setup.git_init: ask">Iniciar um repositório git nesta pasta</span></span><button class="switch'+(WZ.git?' on':'')+'" data-act="wiz-git" aria-label="Iniciar git"></button></div>'):'');
+    }else if(WZ.step===3){
+      const p=AS.presets.find(x=>x[0]===WZ.preset);
+      body='<p class="cmp">O preset (<code>roles.preset</code>) escolhe o Executor de cada papel a partir das contas que você acabou de ligar.</p>'
+        +seg('wiz-preset',AS.presets.map(x=>[x[0],x[1]]),WZ.preset)+'<p class="cmp" style="margin:8px 0 6px">'+esc(p[2])+'</p>'
+        +p[3].map(r=>'<div class="kv"><span class="muted">'+esc(r[0])+'</span><span class="mono" style="font-size:12px">'+esc(r[1])+'</span></div>').join('');
+    }else{
+      const nok=AS.contas.filter(wOk).length;
+      body='<div class="note"><span>Revise. Nada vai para o <code>config.yaml</code> antes de você confirmar (<code>PUT /v1/config</code> na confirmação).</span></div><ul class="ckl">'
+        +'<li>'+bd('ok','ok')+'<span>'+AS.clientes.length+' clientes oficiais detectados</span></li>'
+        +'<li>'+bd(nok?'ok':'warn',nok+' de '+AS.contas.length)+'<span>contas prontas; as demais ficam para depois (tecla W nas Configurações)</span></li>'
+        +'<li>'+bd('ok','projeto')+'<span><code>'+esc((WZ.pick||['~']).join('/'))+'</code> como <b>'+esc(WZ.nome)+'</b>'+(WZ.pickGit||!WZ.git?'':' · com <code>git init</code>')+'</span></li>'
+        +'<li>'+bd('ok','preset')+'<span><code>'+esc(WZ.preset)+'</code></span></li></ul>';
+    }
+    const gate=wGate(),last=WZ.step===AS.passos.length-1;
+    dlgOpen('wiz',dlgHead('Assistente de configuração',bd('info','passos salvos no daemon'))+'<div class="dlg-b"><div class="wiz-steps"><div class="pipe">'+st+'</div></div>'+body+'</div>'
+      +'<div class="dlg-f"><span class="faint" style="font-size:12px;align-self:center">'+(gate?esc(gate):'passo '+(WZ.step+1)+' de '+AS.passos.length+' · Esc volta um passo')+'</span><span class="sp"></span>'
+      +'<button class="btn" data-act="wiz-back">'+(WZ.step?'Voltar':'Sair')+'</button><button class="btn pri" data-act="'+(last?'wiz-done':'wiz-next')+'"'+(gate?' disabled':'')+'>'+(last?'Confirmar e começar':'Continuar')+'</button></div>');
+    WZ.open=true;
+  }
+  function wizOpen(step){WZ.step=step||0;drawWiz();}
+  ACT['wiz-open']=a=>wizOpen(a==='proj'?2:0);
+  ACT['wiz-next']=()=>{if(wGate())return;WZ.step++;drawWiz();};
+  ACT['wiz-back']=()=>{if(WZ.step){WZ.step--;drawWiz();}else dlgClose();};
+  ACT['wiz-login']=a=>{WZ.lg[a]='esperando';WZ.code='';WZ.err='';drawWiz();const i=$('#wiz-code');if(i)i.focus();};
+  ACT['wiz-cancel']=a=>{delete WZ.lg[a];WZ.err='';drawWiz();};
+  ACT['wiz-ok']=a=>{WZ.lg[a]='ok';drawWiz();};
+  ACT['wiz-open-url']=()=>{};
+  ACT['wiz-code']=()=>{
+    const v=($('#wiz-code').value||'').trim();WZ.code=v;
+    if(!v){WZ.err='Cole o código que a página oficial mostrou.';drawWiz();return;}
+    const a=AS.contas.find(x=>WZ.lg[x.id]==='esperando'&&x.modo==='url');if(a){WZ.lg[a.id]='ok';WZ.err='';}drawWiz();
+  };
+  document.addEventListener('input',e=>{
+    if(e.target.id==='wiz-code')WZ.code=e.target.value;
+    else if(e.target.id==='wiz-nome')WZ.nome=e.target.value;
+    else if(e.target.id==='wiz-new')WZ.novoNome=e.target.value;
+    else if(e.target.id==='fk-nome')FK.nome=e.target.value;
+  });
+  ACT['wiz-cd']=a=>{WZ.path=WZ.path.slice(0,+a+1);drawWiz();};
+  ACT['wiz-up']=()=>{WZ.path=WZ.path.slice(0,-1);drawWiz();};
+  ACT['wiz-in']=a=>{const nd=wzNode(WZ.path),f=nd.f[+a];WZ.path=WZ.path.concat(f.n);drawWiz();};
+  ACT['wiz-use']=()=>{const nd=wzNode(WZ.path);WZ.pick=WZ.path.slice();WZ.pickGit=!!(nd&&nd.git);if(WZ.nome===AS.nome||!WZ.nome)WZ.nome=WZ.path[WZ.path.length-1];drawWiz();};
+  ACT['wiz-mk']=()=>{WZ.mk=!WZ.mk;WZ.novoNome='';drawWiz();if(WZ.mk)$('#wiz-new').focus();};
+  ACT['wiz-mk-ok']=()=>{const n=($('#wiz-new').value||'').trim().replace(/[\\/]/g,'-');if(!n)return;const nd=wzNode(WZ.path);if(!nd.f)nd.f=[];if(!nd.f.some(x=>x.n===n))nd.f.push({n:n,f:[]});WZ.path=WZ.path.concat(n);WZ.mk=false;ACT['wiz-use']();};
+  ACT['wiz-git']=()=>{WZ.git=!WZ.git;drawWiz();};
+  ACT['wiz-preset']=a=>{WZ.preset=a;drawWiz();};
+  ACT['wiz-done']=()=>{
+    const nome=(WZ.nome||'novo-projeto').trim()||'novo-projeto',pr=WZ.preset;dlgClose();
+    const sec=$('[data-sec="cen"] .sec-b'),it=document.createElement('div');it.className='item';
+    it.innerHTML='<span class="ic p">P</span><div class="nm"><div>'+esc(nome)+'</div><small>Projeto novo · preset '+esc(pr)+'</small></div><span class="dot"></span>';
+    sec.appendChild(it);it.addEventListener('click',()=>{$$('.item',sec).forEach(x=>x.classList.toggle('on',x===it));});
+    chatSys('assistente','configuração confirmada: preset <b>'+esc(pr)+'</b> · projeto <b>'+esc(nome)+'</b> criado','ok');
+  };
+
+  /* ---- teclado: ditado, anexar, Diretor, bifurcar, parar, enfileirar ---- */
+  document.addEventListener('keydown',e=>{
+    if(dlgOn()){
+      if(e.key==='Escape'){e.preventDefault();if(WZ.open&&WZ.step>0)ACT['wiz-back']();else dlgClose();}
+      return;
+    }
+    if($('#ovl').classList.contains('on'))return;
+    const mod=isMac?e.metaKey:e.ctrlKey;
+    if(mod&&!e.altKey&&!e.shiftKey&&e.code==='KeyD'){e.preventDefault();ACT['dict']();}
+    else if(mod&&!e.altKey&&!e.shiftKey&&e.code==='KeyU'){e.preventDefault();C.mn='anexo';drawTools();}
+    else if(e.altKey&&!mod&&!e.shiftKey&&e.code==='KeyM'){e.preventDefault();dirOpen();}
+    else if(mod&&e.altKey&&e.code==='KeyO'){e.preventDefault();const ys=$$('#msgs-in .m.you');if(ys.length)ACT['m-fork'](ys[ys.length-1].dataset.mid);}
+    else if(mod&&e.shiftKey&&!e.altKey&&(e.code==='Period'||e.code==='KeyE')){e.preventDefault();const k=e.code==='KeyE'?'esforco':'modelo';C.mn=C.mn===k?null:k;drawTools();drawDwrap();}
+    else if(e.target===cta&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();cSend();}
+    else if(e.target===cta&&e.key==='Escape'){
+      if(C.busy)ACT['c-stop']();
+      else{const n=Date.now(),ys=$$('#msgs-in .m.you');if(n-C.escT<700&&ys.length&&!cta.value)ACT['m-edit'](ys[ys.length-1].dataset.mid);C.escT=n;}
+    }
+  });
+  document.addEventListener('click',e=>{if(C.mn&&!e.target.closest('.composer .menu')){C.mn=null;drawTools();drawDwrap();}});
+  dlgOvl.addEventListener('click',e=>{if(e.target===dlgOvl)dlgClose();});
+  $$('.sec-h .add').forEach(b=>{if(b.closest('[data-sec="cen"]')){b.dataset.act='wiz-open';b.dataset.arg='proj';b.title='Novo projeto (abre o assistente na pasta)';}});
+  drawAll();drawAtt();drawTray();drawDict();drawSC();
+
+  /* ---- demonstrações: abra app.html#demo=<nome> ---- */
+  const DEMOS={
+    ditado:()=>{dictStart();},
+    'ditado-erro':()=>{dictFail();},
+    anexos:()=>{CX.projeto.slice(0,2).forEach(f=>cxAdd(f));cxAdd(Object.assign({img:1},CX.imagem));cta.value='Veja estes arquivos e a captura do erro.';drawTools();},
+    fila:()=>{C.demo=true;postYou('Rode os testes do callback e mostre o que falhar.',[]);startResponse(true);CX.fila.forEach(x=>C.queue.push({id:'q'+(++C.qn),txt:x.txt,anx:x.anx}));drawAll();},
+    bifurcar:()=>{const ys=$$('#msgs-in .m.you');ACT['m-fork'](ys[0].dataset.mid);},
+    modelo:()=>{C.mn='modelo';drawDwrap();},
+    esforco:()=>{C.mn='esforco';drawDwrap();},
+    diretor:()=>{dirOpen();},
+    lateral:()=>{openTab('terminal');scOpen(true);},
+    bandeja:()=>{CX.bandeja.forEach(x=>trayAdd(x.tipo,x.rot,x.det,x.aba));},
+    assistente:()=>{wizOpen(0);},
+    'assistente-login':()=>{WZ.lg['cc-pes']='esperando';wizOpen(1);},
+    'novo-projeto':()=>{wizOpen(2);}
+  };
+  function demoRun(){const m=/^#demo=([\w-]+)/.exec(location.hash);if(m&&DEMOS[m[1]])DEMOS[m[1]]();}
+  window.addEventListener('hashchange',()=>location.reload());
+
   /* ---------- botões [data-act] ---------- */
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-act]');if(!el||el.disabled)return;
@@ -2205,6 +2851,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   setLayout(store.get('layout','normal'));
   renderTabs();
   const m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
+  demoRun();
 })();
 </script>
 </body>

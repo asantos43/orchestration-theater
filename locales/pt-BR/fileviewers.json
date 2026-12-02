@@ -1,0 +1,61 @@
+{
+  "loading": "Carregando…",
+  "readFailed": "Não foi possível ler este arquivo.",
+  "saveAs": "Salvar como…",
+  "zoom": {
+    "out": "Diminuir o zoom",
+    "in": "Aumentar o zoom",
+    "box": "Zoom",
+    "auto": "Ajustar",
+    "fitWidth": "Ajustar à largura",
+    "fitPage": "Ajustar à página",
+    "actual": "Tamanho real"
+  },
+  "image": {
+    "info": "{{width}} × {{height}} px, {{size}}",
+    "broken": "Não foi possível desenhar esta imagem.",
+    "showSource": "Código",
+    "showImage": "Imagem"
+  },
+  "text": {
+    "wrap": "Quebrar",
+    "wrapTitle": "Quebrar as linhas longas"
+  },
+  "markdown": {
+    "formatted": "Formatado",
+    "formattedTitle": "Mostrar a página como ela se lê",
+    "source": "Texto",
+    "sourceTitle": "Mostrar o texto em que foi escrita",
+    "wide": "Largo",
+    "wideTitle": "Usar a largura toda"
+  },
+  "pdf": {
+    "previous": "Página anterior",
+    "next": "Próxima página",
+    "page": "Página",
+    "of": "de {{total}}",
+    "loading": "Carregando o PDF…",
+    "broken": "Não foi possível abrir este PDF.",
+    "notConfigured": "Os PDFs não podem ser desenhados aqui: o host não deu o worker de PDF.",
+    "pageLabel": "Página {{n}}",
+    "password": "Senha",
+    "passwordNeeded": "Este PDF está protegido por senha.",
+    "passwordOpen": "Abrir",
+    "passwordWrong": "Essa senha não está certa."
+  },
+  "unsupported": {
+    "tooLarge": "Este arquivo é grande demais para abrir aqui ({{size}}). Salve-o para vê-lo.",
+    "document": "Os documentos do Office ainda não são mostrados aqui. Salve o arquivo para abri-lo.",
+    "media": "Vídeos e sons ainda não são tocados aqui. Salve o arquivo para abri-lo.",
+    "font": "As fontes não são mostradas aqui. Salve o arquivo para abri-lo.",
+    "archive": "Os arquivos compactados não são abertos aqui. Salve o arquivo para abri-lo.",
+    "binary": "Este é um arquivo binário e não é mostrado aqui. Salve-o para abri-lo.",
+    "unknown": "Este tipo de arquivo não é mostrado aqui. Salve-o para abri-lo."
+  },
+  "external": {
+    "framed": "Este arquivo está fora do worktree, por isso é mostrado num quadro isolado.",
+    "blocked": "Este arquivo está fora do worktree e não é mostrado. Salve-o para vê-lo.",
+    "pdfBlocked": "Um PDF fora do worktree não é desenhado na página. Salve-o para abri-lo num leitor seu.",
+    "frameTitle": "Arquivo fora do worktree"
+  }
+}

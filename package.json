@@ -9,7 +9,7 @@
   "license": "MPL-2.0",
   "scripts": {
     "build": "tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint packages/daemon && eslint packages/tui packages/web packages/file-viewers && eslint . --ignore-pattern \"packages/daemon/**\" --ignore-pattern \"packages/tui/**\" --ignore-pattern \"packages/web/**\" --ignore-pattern \"packages/file-viewers/**\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
