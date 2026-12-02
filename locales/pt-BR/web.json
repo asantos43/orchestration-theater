@@ -128,7 +128,8 @@
       "asleep": "Diretor adormecido",
       "turn": "Diretor em turno",
       "turnStop": "Diretor em turno ({{key}} para)",
-      "active": "Diretor ativo"
+      "active": "Diretor ativo",
+      "admission": "Diretor esperando"
     },
     "directorFooter": {
       "pending": ", troca na fila",
@@ -208,7 +209,20 @@
         "spend_cap": "teto de gasto de {{profiles}}",
         "budget": "orçamento de {{profiles}}",
         "rate_limit": "limite de taxa de {{profiles}}",
-        "unavailable": "{{profiles}} indisponível"
+        "unavailable": "{{profiles}} indisponível",
+        "ram": "memória livre para {{profiles}}",
+        "ram_unknown": "leitura da memória livre ({{profiles}})",
+        "max_sessions": "limite de sessões ({{profiles}})",
+        "local_slot": "vaga na instância local de {{profiles}}"
+      },
+      "directorAdmission": {
+        "waiting": {
+          "ram": "O Diretor ({{executor}}) espera memória livre para abrir: {{free}} MB livres, a sessão pede {{needed}} MB e {{floor}} MB ficam reservados. Ajuste pool.admission.min_free_mb ou pool.admission.director.",
+          "ram_unknown": "O Diretor ({{executor}}) espera: a memória livre não pôde ser lida e pool.admission.unknown_ram é wait.",
+          "other": "O Diretor ({{executor}}) espera uma vaga no pool de sessões ({{reason}})."
+        },
+        "admitted": "O Diretor ({{executor}}) abriu depois de {{seconds}} s de espera.",
+        "lowRam": "O Diretor ({{executor}}) abriu com pouca memória livre: {{free}} MB livres, a sessão pede {{needed}} MB e o mínimo é {{floor}} MB."
       },
       "workflowBudget": {
         "pause": "O orçamento da ligação {{bindingId}} ({{workflowId}}) acabou ({{spent}} de {{budget}} USD): pausada.",
