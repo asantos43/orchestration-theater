@@ -290,8 +290,8 @@ describe('the Files tab in the api data mode', () => {
       path: 'README.md',
       content: '# Loja nova\n',
       expectedVersion: 'v1',
-      overwrite: false,
     });
+    expect(daemon.saved[0]?.overwrite).toBeUndefined();
     await settle(
       () => mounted().container.querySelector('#f-view .note.ok')?.textContent === 'Saved.',
       'the notice',
