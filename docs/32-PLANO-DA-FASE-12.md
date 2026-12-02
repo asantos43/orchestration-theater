@@ -101,7 +101,7 @@ Lido no código em 2026-12-01 [V]:
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | a fazer |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
-| P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | em curso (branch `fase12/p22d-variantes-tui`) |
+| P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
 
 **Ondas.**
