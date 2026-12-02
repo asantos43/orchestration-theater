@@ -25,6 +25,7 @@ import type { TabContentProps, TabDefinition } from '../../layout/tab-types.js';
 import { useTabHost } from '../../layout/tab-host.js';
 import { TOKEN } from '../../layout/theme.js';
 import { useStoreValue } from '../../use-store-value.js';
+import { QuotaSection } from '../../variants/quota-section.js';
 import { formatClock } from '../use-now.js';
 import { BottlenecksSection } from './bottlenecks.js';
 import { PlaySection, type PlayPanelSubject } from './play-panel.js';
@@ -308,6 +309,15 @@ function UsageTab(props: TabContentProps): ReactNode {
         )}
       </Section>
     ),
+    quotas: (
+      <QuotaSection
+        stores={host.stores}
+        width={width}
+        control={sections}
+        forecast={host.settings.tuiLayout.quotaForecast}
+        now={host.now}
+      />
+    ),
     trend: (
       <TrendSection
         load={panels.analysis}
@@ -342,7 +352,7 @@ function UsageTab(props: TabContentProps): ReactNode {
 
 /**
  * The Usage tab: the totals of `/v1/usage` split by `ui.usage.groupBy`, the caps of `/v1/budget`,
- * and the telemetry panels of Phase 8 (P10): the trend per day, the bottlenecks, the span tree of
+ * the quota of the accounts (P22d), and the telemetry panels of Phase 8 (P10): the trend per day, the bottlenecks, the span tree of
  * the followed play and the state of the telemetry. `ui.usage.sections` says which are drawn and in
  * which order, and a section that is left out reads nothing.
  */

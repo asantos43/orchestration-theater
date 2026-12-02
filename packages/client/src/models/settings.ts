@@ -82,6 +82,22 @@ export type Density = (typeof DENSITIES)[number];
 export const SIDEBAR_EDGE_MODES = ['tab', 'mouse', 'off'] as const;
 export type SidebarEdgeMode = (typeof SIDEBAR_EDGE_MODES)[number];
 
+/** `ui.tuiLayout.columns` (N403): `three` (default: a context column on the right) or `two` (as it was). */
+export const COLUMNS_MODES = ['two', 'three'] as const;
+export type ColumnsMode = (typeof COLUMNS_MODES)[number];
+
+/** `ui.tuiLayout.contextColumn` (N403): what the third column shows. */
+export const CONTEXT_COLUMN_MODES = ['auto', 'changes', 'attention'] as const;
+export type ContextColumnMode = (typeof CONTEXT_COLUMN_MODES)[number];
+
+/** `ui.tuiLayout.diffView` (N403): how a diff is drawn. */
+export const DIFF_VIEWS = ['unified', 'side_by_side'] as const;
+export type DiffView = (typeof DIFF_VIEWS)[number];
+
+/** `ui.tuiLayout.quotaForecast` (N403): the forecast of the quota table, `linear`, `recent` (last hour) or `off`. */
+export const QUOTA_FORECAST_MODES = ['linear', 'recent', 'off'] as const;
+export type QuotaForecastMode = (typeof QUOTA_FORECAST_MODES)[number];
+
 /** `ui.keymap`: the preset, whether to follow the environment, and the person's own shortcuts. */
 export interface UiKeymapSettings {
   readonly preset: KeymapPresetName;
@@ -94,6 +110,8 @@ export interface UiKeymapSettings {
 export interface UiTuiLayoutSettings {
   readonly sidebarWidth: number;
   readonly railWidth: number;
+  /** Columns of the context column of `columns: three` (N403; 40 accepted by the owner, 2026-12-01). */
+  readonly contextWidth: number;
   readonly minChatWidth: number;
   readonly minPanelWidth: number;
   readonly chatStep: number;
@@ -102,6 +120,14 @@ export interface UiTuiLayoutSettings {
   readonly density: Density;
   /** `sidebarEdge` (N277): how the border between the side bar and the chat is adjusted. */
   readonly sidebarEdge: SidebarEdgeMode;
+  /** `columns` (N403): `two` or `three` columns. */
+  readonly columns: ColumnsMode;
+  /** `contextColumn` (N403): what the third column shows. */
+  readonly contextColumn: ContextColumnMode;
+  /** `diffView` (N403): `unified` or `side_by_side`. */
+  readonly diffView: DiffView;
+  /** `quotaForecast` (N403): the forecast of the quota table, `linear`, `recent` or `off`. */
+  readonly quotaForecast: QuotaForecastMode;
 }
 
 export const TRAJECTORY_OPEN_MODES = ['none', 'last', 'all'] as const;
@@ -372,12 +398,17 @@ export const DEFAULT_KEYMAP: UiKeymapSettings = {
 export const DEFAULT_TUI_LAYOUT: UiTuiLayoutSettings = {
   sidebarWidth: 30,
   railWidth: 5,
+  contextWidth: 40,
   minChatWidth: 30,
   minPanelWidth: 30,
   chatStep: 2,
   scrollStep: 'half',
   density: 'comfortable',
   sidebarEdge: 'tab',
+  columns: 'three',
+  contextColumn: 'auto',
+  diffView: 'unified',
+  quotaForecast: 'linear',
 };
 
 export const DEFAULT_TRAJECTORIES: UiTrajectoriesSettings = {
@@ -632,6 +663,12 @@ export function parseUiSettings(ui: unknown): UiSettings {
         DEFAULT_TUI_LAYOUT.sidebarWidth,
       ),
       railWidth: integer(field(tuiLayout, 'railWidth'), 3, 16, DEFAULT_TUI_LAYOUT.railWidth),
+      contextWidth: integer(
+        field(tuiLayout, 'contextWidth'),
+        24,
+        80,
+        DEFAULT_TUI_LAYOUT.contextWidth,
+      ),
       minChatWidth: integer(
         field(tuiLayout, 'minChatWidth'),
         20,
@@ -655,6 +692,18 @@ export function parseUiSettings(ui: unknown): UiSettings {
         field(tuiLayout, 'sidebarEdge'),
         SIDEBAR_EDGE_MODES,
         DEFAULT_TUI_LAYOUT.sidebarEdge,
+      ),
+      columns: oneOf(field(tuiLayout, 'columns'), COLUMNS_MODES, DEFAULT_TUI_LAYOUT.columns),
+      contextColumn: oneOf(
+        field(tuiLayout, 'contextColumn'),
+        CONTEXT_COLUMN_MODES,
+        DEFAULT_TUI_LAYOUT.contextColumn,
+      ),
+      diffView: oneOf(field(tuiLayout, 'diffView'), DIFF_VIEWS, DEFAULT_TUI_LAYOUT.diffView),
+      quotaForecast: oneOf(
+        field(tuiLayout, 'quotaForecast'),
+        QUOTA_FORECAST_MODES,
+        DEFAULT_TUI_LAYOUT.quotaForecast,
       ),
     },
     trajectories: {

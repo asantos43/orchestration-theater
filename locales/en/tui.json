@@ -2108,5 +2108,75 @@
     "noticeTerms": " Terms of the provider: {{url}}",
     "noticeTermsUnknown": " Read the terms of the provider.",
     "noticeShown": "Notice: {{provider}} already has {{existing}}. OTheater does not say what the terms of the provider allow, and each person answers for their own use.{{terms}}"
+  },
+  "variants": {
+    "state": {
+      "title": "Actors of the turn",
+      "count": "{{count}} actors",
+      "director": "Orchestrator",
+      "working": "working",
+      "thinking": "thinking",
+      "waiting": "waiting for you",
+      "paused": "paused",
+      "done": "done",
+      "failed": "failed"
+    },
+    "attention": {
+      "title": "Attention queue",
+      "skip": "^O jumps to the next item",
+      "empty": "Nothing needs you now.",
+      "blocked": "BLOCKED",
+      "warning": "WARNING",
+      "legendBlocked": "Blocked: the demand waits for you.",
+      "legendWarning": "Warning: it goes on; you can dismiss it.",
+      "hint": "enter opens  ·  x dismisses the warning",
+      "waitTitle": "{{demand}} waits for an Executor",
+      "waitDetail": "no slot for the role asked"
+    },
+    "diff": {
+      "before": "before",
+      "after": "after",
+      "unified": "unified",
+      "side_by_side": "side by side",
+      "toggle": "v toggles",
+      "edited": "Edited {{path}} ({{stat}})"
+    },
+    "permission": {
+      "title": "Permission asked",
+      "paused": "the Actor's session is paused",
+      "deadline": "deadline",
+      "onTimeout": "no answer: deny",
+      "once": "Approve once",
+      "session": "Approve for this session",
+      "deny": "Deny"
+    },
+    "quota": {
+      "title": "Quota by account",
+      "account": "Account",
+      "short": "5h left",
+      "long": "7d left",
+      "resets": "resets",
+      "forecast": "forecast",
+      "noWindow": "no window",
+      "slack": "slack",
+      "runsOut": "runs out {{time}}",
+      "inUse": "in use",
+      "bands": "band by use:",
+      "bandLow": "under 80%",
+      "bandMid": "80% to 95%",
+      "bandHigh": "over 95%",
+      "warnTitle": "{{profile}} runs out at {{time}}",
+      "warnDetail": "before the reset at {{time}}"
+    },
+    "context": {
+      "changes": "Changes",
+      "noChanges": "No file changed.",
+      "files": "{{count}} files",
+      "chat": "Chat",
+      "next": "^N next",
+      "steer": "Director · turn in progress",
+      "steerHint": "what should change course?",
+      "steerKeys": "enter sends without stopping the turn  esc interrupts the turn"
+    }
   }
 }

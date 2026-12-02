@@ -45,6 +45,9 @@ import {
   type NewScenarioPromptOptions,
 } from '../chat/use-chat-panel.js';
 import { SetupScreen } from '../setup/index.js';
+import { ContextColumn } from '../variants/context-column.js';
+import { useActorsBlock } from '../variants/actors-block.js';
+import { StyledLines } from '../variants/lines.js';
 import { Chat, chatMessageRows } from './chat.js';
 import {
   useFinishedRows,
@@ -246,6 +249,8 @@ function ShellBody(props: ShellProps): ReactNode {
     chatWidth: preferences.chatWidth,
     sidebarWidth: preferences.sidebarWidth,
     tuning,
+    // [P22d] `ui.tuiLayout.columns = three`: a column beside the chat, with the changes or the attention queue.
+    contextWidth: tuning.columns === 'three' ? tuning.contextWidth : undefined,
     // The row of the protection needs the screen to have room for a body of 3 rows beside it.
     reservedRows: bannerRoom ? 1 : 0,
   });
@@ -436,7 +441,20 @@ function ShellBody(props: ShellProps): ReactNode {
       newProject === undefined,
     newProject: chatNewProject,
   });
-  const messageRows = chatMessageRows(geometry.bodyHeight, chat.inputRows);
+  // [P22d] "Atores do turno" above the messages, in three columns; the messages keep at least 4 rows.
+  const actorsBlock = useActorsBlock(
+    stores,
+    selectedRow?.id,
+    Math.max(1, frameInner(geometry.chat.width, pad)),
+    Math.max(0, chatMessageRows(geometry.bodyHeight, chat.inputRows) - 4),
+    tuning.columns === 'three' && geometry.context !== undefined,
+    props.now ?? Date.now,
+  );
+  const messageRows = chatMessageRows(
+    geometry.bodyHeight,
+    chat.inputRows,
+    actorsBlock.lines.length,
+  );
   const step = scrollStepLines(tuning.scrollStep, messageRows);
 
   const quit = useCallback((): void => {
@@ -959,7 +977,22 @@ function ShellBody(props: ShellProps): ReactNode {
             onResizeDrag={dragChatEdge}
             input={chat.input}
             inputRows={chat.inputRows}
+            header={
+              actorsBlock.lines.length === 0 ? undefined : <StyledLines lines={actorsBlock.lines} />
+            }
+            headerRows={actorsBlock.lines.length}
           />
+          {geometry.context !== undefined && (
+            <ContextColumn
+              stores={stores}
+              scenarioId={selectedRow?.id}
+              width={geometry.context.width}
+              height={height}
+              mode={tuning.contextColumn}
+              forecast={tuning.quotaForecast}
+              now={props.now ?? Date.now}
+            />
+          )}
           {geometry.panel !== undefined && content !== undefined && (
             <Panel
               width={geometry.panel.width}

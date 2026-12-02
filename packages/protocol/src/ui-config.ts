@@ -41,6 +41,18 @@ export const UI_INK_PATCHES = ['cache', 'grid'] as const;
 export const UI_SCROLL_STEPS = ['page', 'half', 'line'] as const;
 export const UI_DENSITIES = ['comfortable', 'compact'] as const;
 export const UI_SIDEBAR_EDGE_MODES = ['tab', 'mouse', 'off'] as const;
+/** `ui.tuiLayout.columns` (N403): `three` (default: a context column on the right) or `two` (side bar and chat, the panel on demand). */
+export const UI_COLUMNS_MODES = ['two', 'three'] as const;
+/** `ui.tuiLayout.contextColumn` (N403): what the third column shows. */
+export const UI_CONTEXT_COLUMN_MODES = ['auto', 'changes', 'attention'] as const;
+/** `ui.tuiLayout.diffView` (N403): how a diff is drawn, in the permission card and in the chat. */
+export const UI_DIFF_VIEWS = ['unified', 'side_by_side'] as const;
+/**
+ * `ui.tuiLayout.quotaForecast` (N403, 2026-12-01): the forecast of the quota table. `linear` (default:
+ * the use of the window so far, projected at the same pace), `recent` (the pace of the last hour only)
+ * or `off` (no forecast: no column, no warning).
+ */
+export const UI_QUOTA_FORECAST_MODES = ['linear', 'recent', 'off'] as const;
 export const UI_KEYBOARD_PROTOCOLS = ['auto', 'kitty', 'off'] as const;
 
 export type UiKeymapPreset = (typeof UI_KEYMAP_PRESETS)[number];
@@ -144,22 +156,39 @@ export const UiRuntimeConfigSchema = z.strictObject({
  * as it was before (no margin); `sidebarEdge` (N277, 2026-11-22): how the border between the side bar
  * and the chat is adjusted, `tab` (default: the mouse drags it, and it is a stop of Tab where the
  * arrows change the width, as the border of the chat), `mouse` (only the drag: no stop of Tab) or
- * `off` (the width is fixed: neither drag nor keys). The ranges and defaults are [proposta].
+ * `off` (the width is fixed: neither drag nor keys); `columns` (N403, 2026-12-01): `three` (default:
+ * the mockup's three columns: scenarios, the chat with its tab strip, and a context column; a
+ * terminal too narrow for it falls back to two) or `two` (the screen as it was); `contextColumn`: what the third column shows, `changes` (the files
+ * changed by the demand), `attention` (the attention queue) or `auto` (default: the queue while
+ * something waits for the person, the changed files otherwise); `diffView`: `unified` (default) or
+ * `side_by_side`, how a diff is drawn; `contextWidth`: columns of the context column (40); `quotaForecast`
+ * (N403, 2026-12-01): `linear` (default), `recent` or `off`, the forecast of the quota table. The
+ * defaults of `columns` (`three`), `contextColumn` (`auto`), `diffView` (`unified`), `contextWidth` (40)
+ * and `quotaForecast` were accepted by the owner on 2026-12-01; the other ranges are [proposta].
  */
 export const UiTuiLayoutConfigSchema = z.strictObject({
   sidebarWidth: z.int().min(16).max(80).default(30),
   railWidth: z.int().min(3).max(16).default(5),
+  contextWidth: z.int().min(24).max(80).default(40),
   minChatWidth: z.int().min(20).max(200).default(30),
   minPanelWidth: z.int().min(20).max(200).default(30),
   chatStep: z.int().min(1).max(20).default(2),
   scrollStep: z.enum(UI_SCROLL_STEPS).default('half'),
   density: z.enum(UI_DENSITIES).default('comfortable'),
   sidebarEdge: z.enum(UI_SIDEBAR_EDGE_MODES).default('tab'),
+  columns: z.enum(UI_COLUMNS_MODES).default('three'),
+  contextColumn: z.enum(UI_CONTEXT_COLUMN_MODES).default('auto'),
+  diffView: z.enum(UI_DIFF_VIEWS).default('unified'),
+  quotaForecast: z.enum(UI_QUOTA_FORECAST_MODES).default('linear'),
 });
 export type UiTuiLayoutConfig = z.output<typeof UiTuiLayoutConfigSchema>;
 export type UiScrollStep = (typeof UI_SCROLL_STEPS)[number];
 export type UiDensity = (typeof UI_DENSITIES)[number];
 export type UiSidebarEdgeMode = (typeof UI_SIDEBAR_EDGE_MODES)[number];
+export type UiColumnsMode = (typeof UI_COLUMNS_MODES)[number];
+export type UiContextColumnMode = (typeof UI_CONTEXT_COLUMN_MODES)[number];
+export type UiDiffView = (typeof UI_DIFF_VIEWS)[number];
+export type UiQuotaForecastMode = (typeof UI_QUOTA_FORECAST_MODES)[number];
 // ---- The text box (N35; P10 of docs/18) ---------------------------------------------------------
 
 /** `marker`: a long paste becomes `[Pasted text #n]` plus an attachment; `inline`: it stays in the text. */
@@ -344,12 +373,14 @@ export type UiOverviewConfig = z.output<typeof UiOverviewConfigSchema>;
  * `usage.<name>`). The first three are P13 of docs/18; the others are the telemetry panels of
  * Phase 8, P10 [proposta]: `trend` (tokens and cost by day), `bottlenecks` (where the time goes and
  * what is waited for), `play` (the tree of spans of the play followed by the Trajectories tab) and
- * `telemetry` (the receiver, the base and the export).
+ * `telemetry` (the receiver, the base and the export). `quotas` (the table of the quota windows of
+ * the accounts, P22d, N403, accepted by the owner on 2026-12-01) sits after `budget`.
  */
 export const UI_USAGE_SECTIONS = [
   'totals',
   'groups',
   'budget',
+  'quotas',
   'trend',
   'bottlenecks',
   'play',
@@ -363,7 +394,7 @@ export type UiUsageSection = (typeof UI_USAGE_SECTIONS)[number];
  * when it opens and on the refresh key). The defaults are [proposta].
  *
  * Phase 8, P10 (all [proposta]):
- * - `sections`: which sections the tab draws and in what order (default: all seven, in the order of
+ * - `sections`: which sections the tab draws and in what order (default: all eight, in the order of
  *   {@link UI_USAGE_SECTIONS}). A section left out is not drawn and its route is not read, so a
  *   person who wants only the totals pays for no other read.
  * - `trendDays`: how many days the `trend` section lists, counting back from yesterday (14; 1 to

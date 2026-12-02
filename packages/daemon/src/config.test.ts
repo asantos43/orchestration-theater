@@ -211,12 +211,17 @@ describe('parseConfig', () => {
     expect(ui.tuiLayout).toEqual({
       sidebarWidth: 30,
       railWidth: 5,
+      contextWidth: 40,
       minChatWidth: 30,
       minPanelWidth: 30,
       chatStep: 2,
       scrollStep: 'half',
       density: 'comfortable',
       sidebarEdge: 'tab',
+      columns: 'three',
+      contextColumn: 'auto',
+      diffView: 'unified',
+      quotaForecast: 'linear',
     });
   });
 
@@ -443,7 +448,16 @@ describe('parseConfig', () => {
     expect(ui.usage).toEqual({
       groupBy: 'profile',
       refreshSeconds: 30,
-      sections: ['totals', 'groups', 'budget', 'trend', 'bottlenecks', 'play', 'telemetry'],
+      sections: [
+        'totals',
+        'groups',
+        'budget',
+        'quotas',
+        'trend',
+        'bottlenecks',
+        'play',
+        'telemetry',
+      ],
       trendDays: 14,
       spanRows: 40,
     });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { LAYOUT_VERSION, type LayoutPreferences } from '@otheater/protocol';
+import { LAYOUT_VERSION, type LayoutPreferences, type UiColumnsMode } from '@otheater/protocol';
 import type { DaemonStores } from '@otheater/client';
 import { play, quota, scenario } from '../src/layout.test-support.js';
 
@@ -18,6 +18,12 @@ export interface ScreenFixture {
   /** The id of the screen in the mockup (`data-s`). */
   readonly id: string;
   readonly layout: Partial<LayoutPreferences>;
+  /**
+   * The columns the mockup draws the screen with (`ui.tuiLayout.columns`, N403). The first screens of
+   * the mockup (`main`, `traj`, `config`, `focus`) are drawn in two columns; the three-column layout,
+   * the default since N408, has a screen of its own (`tres`). Absent, `two`.
+   */
+  readonly columns?: UiColumnsMode;
 }
 
 const TABS = ['overview', 'trajectories', 'usage'];
