@@ -22,7 +22,7 @@ import { isTargetId, TARGET_IDS, type TargetId } from './targets.js';
  *   and no certificate exist; docs/22). The build itself never signs: `.github/workflows/release.yml`
  *   reads these keys (the repository variables `OT_SIGNING_WINDOWS` and `OT_SIGNING_MACOS`, when set,
  *   win over the file) and runs the signing steps only when a key is on.
- *   - `signing.windows`: `off` or `signtool` (signs the .exe and the .msi with a certificate from secrets).
+ *   - `signing.windows`: `off` or `signtool` (signs the .exe and the setup.exe with a certificate from secrets).
  *   - `signing.macos`: `off` or `codesign` (signs with a Developer ID certificate and notarizes). The
  *     ad hoc signature the build always applies to the arm64 executable (P1) is not this: it is no
  *     certificate and no identity.

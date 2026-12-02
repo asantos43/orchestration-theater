@@ -382,3 +382,89 @@ describe('ot vault seal (Phase 10b, P3) [proposta]', () => {
     }
   });
 });
+
+describe('ot vault init (Phase 12, P23) [proposta]', () => {
+  const useFile = async (): Promise<void> => {
+    await mkdir(data, { recursive: true });
+    await writeFile(dataPaths(data).config, 'adapters:\n  vault: encrypted-file\n');
+  };
+
+  it('creates the encrypted file of the data folder with the password from the input', async () => {
+    await useFile();
+    const run = await ot(['vault', 'init', '--password-stdin'], 'en', {
+      input: Readable.from(['first password\r\n']),
+    });
+    expect(run.code, run.err.join('\n')).toBe(0);
+    expect(run.out.join('\n')).toContain('The encrypted vault is ready');
+    const file = await readFile(join(data, 'vault.enc'), 'utf8');
+    expect(file).not.toContain('first password');
+    expect(run.out.join('\n') + run.err.join('\n')).not.toContain('first password');
+
+    // On the vault that exists: the same password succeeds with nothing changed, another one fails.
+    const again = await ot(['vault', 'init', '--password-stdin'], 'pt-BR', {
+      input: Readable.from(['first password\n']),
+    });
+    expect(again.code, again.err.join('\n')).toBe(0);
+    expect(again.out.join('\n')).toContain('O cofre criptografado está pronto');
+    expect(await readFile(join(data, 'vault.enc'), 'utf8')).toBe(file);
+    const wrong = await ot(['vault', 'init', '--password-stdin'], 'en', {
+      input: Readable.from(['other\n']),
+    });
+    expect(wrong.code).toBe(1);
+    expect(wrong.err.join('\n')).toContain('already exists and this is not its master password');
+    expect(wrong.err.join('\n')).not.toContain('other');
+    expect(await readFile(join(data, 'vault.enc'), 'utf8')).toBe(file);
+  });
+
+  it('asks again on the terminal after a wrong password, and locks the vault in the end', async () => {
+    const vault = new LockableVault();
+    const typed = answers('x', RIGHT);
+    const run = await ot(['vault', 'init'], 'en', {
+      overrides: { vault },
+      passwordPrompt: typed.prompt,
+    });
+    expect(run.code, run.err.join('\n')).toBe(0);
+    expect(typed.asked()).toBe(2);
+    expect(vault.isLocked).toBe(true);
+    expect(vault.locks).toBe(1);
+  });
+
+  it('with no password, or with a vault that has none, nothing is created', async () => {
+    const empty = await ot(['vault', 'init', '--password-stdin'], 'en', {
+      overrides: { vault: new LockableVault() },
+      input: Readable.from(['\n']),
+    });
+    expect(empty.code).toBe(1);
+    expect(empty.err.join('\n')).toContain('the vault was not created');
+    const noTerminal = await ot(['vault', 'init'], 'en', {
+      overrides: { vault: new LockableVault() },
+    });
+    expect(noTerminal.code).toBe(1);
+    const keyring = await ot(['vault', 'init', '--password-stdin'], 'en', {
+      overrides: { vault: new InMemorySecretVault() },
+      input: Readable.from([`${RIGHT}\n`]),
+    });
+    expect(keyring.code).toBe(1);
+    expect(keyring.err.join('\n')).toContain('ot vault use encrypted-file');
+  });
+
+  it('refuses while the daemon holds the data folder', async () => {
+    await useFile();
+    const { InstanceLock } = await import('../instance-lock.js');
+    const paths = dataPaths(data);
+    const lock = await InstanceLock.acquire(paths.lock, paths.lockInfo);
+    try {
+      const run = await ot(['vault', 'init', '--password-stdin'], 'en', {
+        input: Readable.from([`${RIGHT}\n`]),
+      });
+      expect(run.code).toBe(1);
+      expect(run.err.join('\n')).toContain('the daemon is running');
+    } finally {
+      await lock.release();
+    }
+  });
+
+  it('wrong usage exits with 2: init takes no argument', async () => {
+    expect((await ot(['vault', 'init', 'extra'])).code).toBe(2);
+  });
+});

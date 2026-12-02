@@ -86,8 +86,8 @@
     "unknownServiceAutostart": "Modo desconhecido \"{{mode}}\" em \"ot service install --autostart\". Use logon, boot ou manual.",
     "serviceInstallOnly": "\"--autostart\" e \"--config-only\" só valem com \"ot service install\".",
     "configOnlyNeedsAutostart": "\"--config-only\" precisa de \"--autostart <logon|boot|manual>\".",
-    "vaultSealOnly": "\"--password-stdin\" só vale com \"ot vault seal\".",
-    "vaultSealNoInput": "\"ot vault seal --password-stdin\" precisa de um lugar de onde ler a senha.",
+    "vaultSealOnly": "\"--password-stdin\" só vale com \"ot vault seal\" e \"ot vault init\".",
+    "vaultSealNoInput": "\"--password-stdin\" precisa de um lugar de onde ler a senha.",
     "missingVaultMode": "Falta o cofre de \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "unknownVaultMode": "Cofre desconhecido \"{{mode}}\" para \"ot vault use\". Use keyring, encrypted-file ou auto.",
     "profileUnknownClient": "\"ot profile add\": cliente desconhecido \"{{client}}\"; os clientes são {{known}}.",
@@ -279,6 +279,11 @@
     "ideaGroupOptions": "Digite: approve | edit <nova necessidade> | keep <ids na ordem> | refuse [motivo].",
     "ideaGroupBad": "Essa não é uma das opções. Digite: approve, edit <nova necessidade>, keep <ids> ou refuse [motivo].",
     "system": {
+      "directorAdmission": {
+        "waiting": "Sistema: o Diretor ({{executor}}) espera a admissão do pool de sessões ({{reason}}): {{free}} MB livres, a sessão pede {{needed}} MB e {{floor}} MB ficam reservados. Ajuste pool.admission.min_free_mb ou pool.admission.director.",
+        "admitted": "Sistema: o Diretor ({{executor}}) abriu depois de {{seconds}} s de espera.",
+        "lowRam": "Sistema: o Diretor ({{executor}}) abriu com pouca memória livre: {{free}} MB livres, a sessão pede {{needed}} MB e o mínimo é {{floor}} MB."
+      },
       "workflowBudget": {
         "pause": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação fica pausada até o próximo período; você pode retomá-la.",
         "stop": "Sistema: o orçamento da ligação {{bindingId}} ({{workflowId}}) acabou: {{spent}} de {{budget}} USD neste período ({{period}}). A ligação foi parada."
@@ -820,7 +825,13 @@
     "sealFailed": "Não foi possível mudar a senha selada com {{mechanism}}: {{reason}}",
     "sealed": "A senha mestra está selada com {{mechanism}}: o daemon abre o cofre com ela, sem ninguém para digitar.",
     "sealRemoved": "A senha selada com {{mechanism}} foi removida: o daemon volta a pedir a senha no terminal.",
-    "sealNothingToRemove": "Nenhuma senha estava selada com {{mechanism}}; nada mudou."
+    "sealNothingToRemove": "Nenhuma senha estava selada com {{mechanism}}; nada mudou.",
+    "initNotLockable": "O cofre em uso não é o arquivo criptografado, então não há arquivo para criar. Escolha-o antes: ot vault use encrypted-file.",
+    "initDaemonRunning": "O cofre é um arquivo criptografado que pertence a um só processo, e o daemon está em execução: pare-o e depois crie o cofre.",
+    "initNoPassword": "Nenhuma senha mestra foi dada: o cofre não foi criado.",
+    "initWrongPassword": "O cofre já existe e esta não é a senha mestra dele (tentativa {{attempt}} de {{max}}).",
+    "initFailed": "Não foi possível criar ou abrir o cofre criptografado: {{reason}}",
+    "initReady": "O cofre criptografado está pronto: abre com esta senha mestra."
   },
   "version": {
     "withEdition": "{{name}} (OTheater {{version}})"
@@ -1117,6 +1128,9 @@
           },
           "seal": {
             "summary": "Sela a senha mestra para o serviço (cofre encrypted-file)"
+          },
+          "init": {
+            "summary": "Cria o cofre encrypted-file com uma senha mestra (ou a confere)"
           }
         },
         "options": {
@@ -1127,10 +1141,10 @@
             "summary": "seal: esquece a senha selada em vez de selar uma"
           },
           "password-stdin": {
-            "summary": "seal: lê a senha mestra da primeira linha da entrada padrão, sem perguntar"
+            "summary": "seal, init: lê a senha mestra da primeira linha da entrada padrão, sem perguntar"
           }
         },
-        "notes": "O use muda só o adapters.vault do config.yaml (os comentários ficam) e não move nenhum segredo. O seal pede a senha mestra, confere abrindo o cofre (o daemon precisa estar parado) e a entrega ao sistema, para o daemon abrir o cofre sem ninguém digitar (chave vault.unlock). Código de saída 3: este sistema não tem como guardar a senha selada."
+        "notes": "O use muda só o adapters.vault do config.yaml (os comentários ficam) e não move nenhum segredo. O seal pede a senha mestra, confere abrindo o cofre (o daemon precisa estar parado) e a entrega ao sistema, para o daemon abrir o cofre sem ninguém digitar (chave vault.unlock). O init cria o arquivo criptografado com a senha mestra (os instaladores o usam); num cofre que já existe, só confere a senha. Código de saída 3: este sistema não tem como guardar a senha selada."
       },
       "directives": {
         "summary": "Ordens, globais ou de um cenário",

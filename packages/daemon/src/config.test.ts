@@ -737,10 +737,11 @@ describe('parseConfig, execution keys', () => {
       shared_cancel: 'escalate',
       admission: {
         mode: 'ram',
-        min_free_mb: 2048,
+        min_free_mb: 1024,
         recheck: 5000,
         unknown_ram: 'admit',
         fallback_max_sessions: 4,
+        director: 'admit',
       },
       'claude-code': { session_mb: 320 },
       codex: { sessions_per_process: 6, session_mb: 150 },
@@ -1266,6 +1267,10 @@ describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
       /unknown_ram/,
     );
     expect(() => parseConfig('pool:\n  admission:\n    other: 1\n')).toThrow(InvalidInput);
+    expect(parseConfig('pool:\n  admission:\n    director: wait\n').pool.admission.director).toBe(
+      'wait',
+    );
+    expect(() => parseConfig('pool:\n  admission:\n    director: maybe\n')).toThrow(/director/);
   });
 
   it('has a session_mb per client from the N74 measurement, and takes a number or auto', () => {
@@ -3131,7 +3136,19 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       open: 'print',
       dist_dir: '~/site',
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
+      workflows: { editor: 'sync' },
     });
+  });
+
+  it('web.workflows.editor (P15b, N393): sync by default, graph and yaml by choice', () => {
+    expect(parseConfig('').web.workflows).toEqual({ editor: 'sync' });
+    for (const editor of ['sync', 'graph', 'yaml']) {
+      expect(parseConfig(`web:\n  workflows:\n    editor: ${editor}\n`).web.workflows.editor).toBe(
+        editor,
+      );
+    }
+    expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {

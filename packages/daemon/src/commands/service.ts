@@ -99,7 +99,7 @@ export interface ServiceOptions {
   /**
    * `install`: writes `service.autostart` to the `config.yaml` of the user before installing, and
    * keeps the rest of the file (`editConfigFile`, like `ot vault use`). [proposta] Phase 10b, P5:
-   * the installers (install.sh, the MSI) choose the mode without editing the YAML themselves.
+   * the installers (install.sh, the setup.exe) choose the mode without editing the YAML themselves.
    */
   readonly autostart?: ServiceAutostart | undefined;
   /** `install`, with `autostart`: writes the configuration and installs nothing (no elevation). */

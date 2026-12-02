@@ -31,7 +31,10 @@ function toneOf(entry: ChatEntry): SysTone {
       return body.notice.kind === 'selection_wait' ||
         body.notice.kind === 'reset_wait' ||
         body.notice.kind === 'director_failover' ||
-        body.notice.kind === 'workflow_budget'
+        body.notice.kind === 'workflow_budget' ||
+        // N417: the Director waits for the pool, or opened with little free RAM.
+        (body.notice.kind === 'director_admission' &&
+          (body.notice.outcome === 'waiting' || body.notice.lowRam))
         ? 'warn'
         : '';
     default:

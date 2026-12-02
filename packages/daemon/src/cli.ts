@@ -630,12 +630,13 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         if (action === undefined) return usageError(t('usage.missingVaultAction'));
         if (!isVaultAction(action)) return usageError(t('usage.unknownVaultAction', { action }));
         const passwordStdin = values['password-stdin'] === true;
-        if (passwordStdin && action !== 'seal') return usageError(t('usage.vaultSealOnly'));
+        if (passwordStdin && action !== 'seal' && action !== 'init')
+          return usageError(t('usage.vaultSealOnly'));
         if (action === 'status') {
           if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
           return await runVaultCommand(context, action, { json: values.json === true });
         }
-        if (action === 'seal') {
+        if (action === 'seal' || action === 'init') {
           if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
           // [proposta] `--password-stdin`: the installers hand the password over the standard input,
           // never in an argument; it takes the place of the prompt of the terminal.

@@ -9,6 +9,7 @@
     "usage": "Usage",
     "settings": "Settings",
     "plugins": "Plugins",
+    "workflows": "Workflows",
     "files": "Files",
     "close": "Close tab",
     "open": "Open tab",
@@ -128,7 +129,8 @@
       "asleep": "Director asleep",
       "turn": "Director in a turn",
       "turnStop": "Director in a turn ({{key}} stops)",
-      "active": "Director active"
+      "active": "Director active",
+      "admission": "Director waiting"
     },
     "directorFooter": {
       "pending": ", switch queued",
@@ -208,7 +210,20 @@
         "spend_cap": "spending cap of {{profiles}}",
         "budget": "budget of {{profiles}}",
         "rate_limit": "rate limit of {{profiles}}",
-        "unavailable": "{{profiles}} unavailable"
+        "unavailable": "{{profiles}} unavailable",
+        "ram": "free memory for {{profiles}}",
+        "ram_unknown": "reading the free memory ({{profiles}})",
+        "max_sessions": "session limit ({{profiles}})",
+        "local_slot": "a slot on the local instance of {{profiles}}"
+      },
+      "directorAdmission": {
+        "waiting": {
+          "ram": "The Director ({{executor}}) waits for free memory to open: {{free}} MB free, the session needs {{needed}} MB and {{floor}} MB stay reserved. Adjust pool.admission.min_free_mb or pool.admission.director.",
+          "ram_unknown": "The Director ({{executor}}) waits: the free memory could not be read and pool.admission.unknown_ram is wait.",
+          "other": "The Director ({{executor}}) waits for a vacancy in the session pool ({{reason}})."
+        },
+        "admitted": "The Director ({{executor}}) opened after a {{seconds}} s wait.",
+        "lowRam": "The Director ({{executor}}) opened with little free memory: {{free}} MB free, the session needs {{needed}} MB and the floor is {{floor}} MB."
       },
       "workflowBudget": {
         "pause": "The budget of the binding {{bindingId}} ({{workflowId}}) ran out ({{spent}} of {{budget}} USD): paused.",
@@ -819,6 +834,172 @@
       "indicated": "Selection sent to the chat.",
       "noSink": "The chat does not take file selections yet.",
       "noSelection": "Select some text first, then press Ctrl+Shift+L."
+    }
+  },
+  "workflows": {
+    "loading": "Reading the library...",
+    "loadFailed": "Could not read the library: {{message}}",
+    "empty": "The library is empty. \"New workflow\" starts one.",
+    "template": {
+      "comment": "A new workflow: one step and the end. Change the id and the version, then save."
+    },
+    "running": {
+      "note": "When activating a version with a play in progress:",
+      "pin": "The runs in progress stay in the version they were born in (workflows.running_on_change: pin).",
+      "migrate_at_safe_point": "The runs in progress move to it at their next safe point (workflows.running_on_change: migrate_at_safe_point)."
+    },
+    "library": {
+      "title": "Library",
+      "aside": "versions by workflow",
+      "workflow": "Workflow",
+      "active": "Active version",
+      "versions": "Versions",
+      "source": "Source",
+      "live": "Live runs",
+      "edit": "Edit",
+      "inEditor": "in the editor",
+      "none": "none"
+    },
+    "source": {
+      "builtin": "ready-made",
+      "user": "yours",
+      "package": "package"
+    },
+    "editor": {
+      "title": "Editor · {{id}}@{{version}}",
+      "titleNew": "Editor · new workflow",
+      "aside": "graph and YAML, with validator",
+      "modeNote": "Editor mode:",
+      "hint": {
+        "sync": "sync: editing the graph rewrites the YAML and editing the YAML redraws the graph.",
+        "graph": "graph: only the graph edits; the YAML beside it is only for reading.",
+        "yaml": "yaml: only the YAML edits; the graph is only for reading (you can select nodes and simulate)."
+      }
+    },
+    "graph": {
+      "title": "Graph",
+      "label": "Workflow graph editor",
+      "readOnly": "read only",
+      "empty": "No nodes. Drag a type from the palette to here or click it.",
+      "paletteTip": "Click to add a node of this type"
+    },
+    "groups": {
+      "play": "Of the play",
+      "generic": "Generic",
+      "code_host": "Code host",
+      "agent": "Agent and bridge",
+      "bundle_author": "Bundle author",
+      "task": "Task"
+    },
+    "legend": {
+      "pending": "pending",
+      "running": "running",
+      "ok": "ok",
+      "fail": "failed or validator error",
+      "when": "● yellow: edge with a condition (when)",
+      "layout": "Positions do not go to the YAML: the layout is automatic."
+    },
+    "sim": {
+      "run": "▶ Simulate (fake agent)",
+      "ok": "all fine",
+      "fail": "failure in the middle",
+      "hint": "Runs the main path with the fake agent, spending no quota.",
+      "fix": "fix the validator errors before simulating",
+      "noNodes": "nothing to simulate: the workflow has no nodes",
+      "pending": "pending",
+      "running": "running",
+      "done": "ok",
+      "failed": "failed",
+      "ended": "The walk ended {{status}} at {{node}}.",
+      "refused": "The daemon did not simulate: {{message}}"
+    },
+    "props": {
+      "none": "Select a node or an edge to edit its properties.",
+      "noneLink": "Link two nodes by dragging from the ● handle of one to the other (or click the handle and then the target).",
+      "node": "Node",
+      "edge": "Edge",
+      "entry": "entry",
+      "id": "Id",
+      "step": "Type (step)",
+      "role": "Role (role)",
+      "subBlock": "block with several fields: edit it in the YAML",
+      "link": "Link from here",
+      "linkCancel": "Cancel the link",
+      "delNode": "Delete node",
+      "delEdge": "Delete edge",
+      "when": "Condition (when)",
+      "whenPlaceholder": "e.g. output.approved",
+      "whenHint": "Closed language of docs/24: comparisons, and, or, not and in. Empty: the edge always holds."
+    },
+    "refuse": {
+      "read_only": "the graph is read only now",
+      "missing": "that node or edge is not there any more",
+      "exists": "that edge already exists",
+      "invalid_id": "invalid or used id",
+      "self": "link refused: a node does not link to itself",
+      "terminal_source": "link refused: done and cancelled have no exit",
+      "unknown_target": "link refused: the target is not a node of the workflow"
+    },
+    "loss": {
+      "unreadable": "The YAML could not be read ({{message}}). The graph shows the last version that was understood and stays read only until the YAML is valid again.",
+      "title": "Lossy conversion.",
+      "lost_one": "The graph does not keep comments: 1 left the YAML when rewriting nodes and edges ({{list}}).",
+      "lost_other": "The graph does not keep comments: {{count}} left the YAML when rewriting nodes and edges ({{list}}).",
+      "before_one": "There is 1 comment inside nodes or edges. Editing the graph rewrites only the nodes and edges you touch: the comment on the line above follows its item, but the ones in the middle of a node and the ones of deleted items are lost. The ones outside nodes and edges stay. Review before saving.",
+      "before_other": "There are {{count}} comments inside nodes or edges. Editing the graph rewrites only the nodes and edges you touch: the comment on the line above follows its item, but the ones in the middle of a node and the ones of deleted items are lost. The ones outside nodes and edges stay. Review before saving.",
+      "undo": "Undo the conversion",
+      "readOnly": {
+        "alias": "The YAML uses anchors or aliases, which the graph does not rewrite: edit it in the YAML.",
+        "shape": "The nodes or the edges of the YAML are not in a shape the graph rewrites: edit it in the YAML.",
+        "edge": "An edge of the YAML is not in a shape the graph understands: edit it in the YAML."
+      }
+    },
+    "problems": {
+      "read": "{{nodes}} nodes and {{edges}} edges read",
+      "unreadable": "unreadable YAML: {{message}}",
+      "errors_one": "1 error",
+      "errors_other": "{{count}} errors",
+      "warnings_one": "1 warning",
+      "warnings_other": "{{count}} warnings",
+      "approvalNote": "Checked here with the rules of the validator; the daemon checks what is installed when it saves.",
+      "server": "the daemon: {{text}}"
+    },
+    "yaml": {
+      "title": "YAML",
+      "label": "Workflow YAML"
+    },
+    "actions": {
+      "validate": "Validate",
+      "save": "Save version",
+      "saveActivate": "Save and activate",
+      "new": "New workflow"
+    },
+    "result": {
+      "saved": "Saved {{id}} {{version}}.",
+      "savedActive": "Saved {{id}} {{version}}; it is the active version because the workflow had none.",
+      "activated": "{{id}} {{version}} is now the active version.",
+      "alreadyActive": "{{id}} {{version}} is already the active version.",
+      "failed": "Failed: {{message}}",
+      "conflict": "{{id}} {{version}} is already saved with other content. Change the version in the text and save again.",
+      "refused_one": "The daemon did not accept the text: 1 problem, listed below.",
+      "refused_other": "The daemon did not accept the text: {{count}} problems, listed below.",
+      "blocked_one": "Not saved: 1 error in the text.",
+      "blocked_other": "Not saved: {{count}} errors in the text.",
+      "lostSuffix_one": "(without 1 comment the graph does not keep)",
+      "lostSuffix_other": "(without {{count}} comments the graph does not keep)",
+      "opened": "Could not open the version: {{message}}",
+      "exampleOnly": "Example data: nothing was sent to a daemon."
+    },
+    "libraryChange": {
+      "installed": "saved",
+      "activated": "activated",
+      "deactivated": "turned off",
+      "removed": "removed",
+      "replaced": "replaced"
+    },
+    "edit": {
+      "elsewhere": "Changed elsewhere while you edit: {{id}} {{version}} {{change}}. Your text was not touched; saving checks it against the library as it is now.",
+      "originRemoved": "{{id}} {{version}}, the version you opened, was removed elsewhere. Your text was not touched; saving writes it again."
     }
   },
   "sample": {

@@ -4,7 +4,7 @@
 >
 > Marcas: **[V]** verificado no código deste repositório em 2026-11-24; **[S]** fonte oficial consultada em 2026-11-24 (o endereço vem ao lado, na [seção 9](#9-fontes-consultadas)); **[N]** não confirmado; **[proposta]** escolha minha, que é do dono decidir.
 >
-> **Estado de hoje:** nenhuma release foi publicada, a chave de atualização do dono ainda não existe (N246) e **o executável e o `.msi` não têm assinatura de código**. O `install.sh` e o `.msi` abaixo descrevem o que a Fase 10 constrói; até o dono publicar o primeiro release não há o que baixar (o portão do R1 foi removido pela N377, 2026-11-30).
+> **Estado de hoje:** nenhuma release foi publicada, a chave de atualização do dono ainda não existe (N246) e **o executável e o `setup.exe` não têm assinatura de código**. O `install.sh` e o `setup.exe` abaixo descrevem o que as Fases 10 e 12 constroem (o `setup.exe` do Inno Setup substituiu o `.msi` do WiX no P23 da Fase 12, N412); até o dono publicar o primeiro release não há o que baixar (o portão do R1 foi removido pela N377, 2026-11-30).
 
 ## 1. O que é assinatura de código e o que este projeto faz
 
@@ -21,18 +21,32 @@ Por isso, hoje, o Windows e o macOS mostram um aviso que o usuário vê porque o
 
 ## 2. Instalar
 
-Todas as instalações são **por usuário**: sem `sudo`, sem administrador, nada fora da sua pasta de usuário, **exceto o serviço sem login** da [seção 2.3](#23-o-serviço-sem-login-fase-10b-p5), que é opcional e pede o administrador **[V]** (`installer/install.sh`, `installer/wix/Product.wxs`: `Scope="perUser"`).
+Por padrão, todas as instalações são **por usuário**: sem `sudo`, sem administrador, nada fora da sua pasta de usuário. As exceções são opcionais e pedem o administrador: o **serviço sem login** da [seção 2.3](#23-o-serviço-sem-login-fase-10b-p5) e, no Windows, a instalação **para todos os usuários** **[V]** (`installer/install.sh`; `installer/inno/otheater.iss`: `PrivilegesRequired=lowest`).
 
-### 2.1. Windows (`.msi`)
+### 2.1. Windows (`setup.exe`)
 
-1. Baixe `OTheater-<versão>-win32-x64.msi` da página da release, e baixe também `manifest.json` (a [seção 5](#5-conferir-o-sha-256-e-a-assinatura-a-mão) usa o SHA-256 que está nele).
+1. Baixe `OTheater-<versão>-win32-x64-setup.exe` da página da release, e baixe também `manifest.json` (a [seção 5](#5-conferir-o-sha-256-e-a-assinatura-a-mão) usa o SHA-256 que está nele).
 2. Confira o SHA-256 (seção 5.1).
-3. Abra o `.msi`. Se o SmartScreen avisar, veja a [seção 4.1](#41-windows-smartscreen).
-4. Ou, no PowerShell: `msiexec /i OTheater-<versão>-win32-x64.msi`.
+3. Abra o `setup.exe`. Se o SmartScreen avisar, veja a [seção 4.1](#41-windows-smartscreen).
 
-Ao abrir, o `.msi` mostra uma página de opções (N322): onde guardar os segredos, se o daemon sobe no logon e quais adaptadores ACP são baixados já (uma caixa para o Claude Code e outra para o Codex, as duas marcadas; N324), com o botão Instalar **[V: `installer/wix/Product.wxs`; N: a tela num Windows real]**. Só o modo sem login (`SERVICE_MODE=boot`, [seção 2.3](#23-o-serviço-sem-login-fase-10b-p5)) precisa de administrador; as outras opções não. Sem tela: `msiexec /i ... /qn VAULT=encrypted-file LOGON_SERVICE=0 PREFETCH_ADAPTERS=0` (os padrões são `keep`, `1` e `all`; `PREFETCH_ADAPTERS` aceita `all`, `claude-code`, `codex` ou `0`, e outro valor para a instalação antes de qualquer mudança) **[V]** (`installer/wix/README.md`).
+O assistente do Inno Setup (N412, N413) pergunta, em português ou em inglês **[V: `installer/inno/otheater.iss`; N: as telas num Windows real]**:
 
-O pacote instala o executável como `ot.exe` em `%LOCALAPPDATA%\Programs\OTheater`, põe essa pasta no `PATH` do usuário e registra o serviço de logon (uma Tarefa Agendada, por `ot service install --no-start`: o daemon começa no próximo logon) **[V]** (`installer/wix/README.md`, `Product.wxs`). Abra um terminal novo e rode `ot --version` **[V]** (`packages/daemon/src/cli.ts`).
+1. **Para quem instalar:** *só para mim* (o padrão, sem administrador, em `%LOCALAPPDATA%\Programs\OTheater` e no `PATH` do usuário) ou *para todos os usuários* (pede o administrador, em `Program Files\OTheater` e no `PATH` da máquina). Nos dois modos os **dados** ficam em `%LOCALAPPDATA%\OTheater` de cada usuário, e o `ot` que o instalador roda é o da conta que roda o setup **[proposta]**. Uma reinstalação mantém o modo da anterior.
+2. **A pasta** e a **licença** (MPL-2.0, só mostrada: ela não pede aceite).
+3. **Onde guardar os segredos** (N322): manter, o chaveiro do Windows, o arquivo encriptado ou automático.
+4. **O serviço:** se o daemon sobe no logon e, para todos os usuários, se sobe no boot (o [serviço sem login](#23-o-serviço-sem-login-fase-10b-p5)).
+5. **A senha mestra** (opcional), só quando o cofre é o arquivo encriptado ou o serviço é o de boot: com ela, o instalador cria o cofre (`ot vault init`); em branco, o `ot` pede a senha quando precisar **[N413, aceita pelo dono em 2026-12-02]**.
+6. **Os adaptadores ACP** baixados já (Claude Code e Codex, os dois marcados; N324) e os **atalhos** do Menu Iniciar (web, terminal e desinstalar).
+
+Sem tela, os mesmos valores vão como parâmetros **[V]** (`installer/inno/README.md`):
+
+```powershell
+.\OTheater-<versão>-win32-x64-setup.exe /VERYSILENT /CURRENTUSER /VAULT=encrypted-file /LOGON_SERVICE=0 /PREFETCH_ADAPTERS=0
+```
+
+Os padrões são `/VAULT=keep`, `/LOGON_SERVICE=1`, `/SERVICE_MODE=logon` e `/PREFETCH_ADAPTERS=all` (`all`, `claude-code`, `codex` ou `0`); um valor desconhecido encerra o setup com o código 1, antes de qualquer mudança. `/ALLUSERS` instala para todos (o UAC pede o administrador), `/DIR=...` troca a pasta e `/MERGETASKS="!startmenu"` tira os atalhos. A senha mestra nunca vai na linha de comando: no modo silencioso, ela vem da variável de ambiente `OT_VAULT_PASSWORD` **[proposta, N413]**.
+
+O setup põe o executável como `ot.exe` na pasta escolhida, a pasta no `PATH` e registra o serviço de logon (uma Tarefa Agendada, por `ot service install --no-start`: o daemon começa no próximo logon) **[V]** (`installer/inno/README.md`, `otheater.iss`). Abra um terminal novo e rode `ot --version` **[V]** (`packages/daemon/src/cli.ts`).
 
 ### 2.2. macOS e Linux (`install.sh`)
 
@@ -74,18 +88,19 @@ Por padrão o daemon sobe quando **você** entra (o serviço de logon, por usuá
 
 **macOS e Linux.** `sh install.sh --service boot --vault encrypted-file` (ou `OT_INSTALL_SERVICE=boot`). A ordem é: grava `service.autostart: boot` (`ot service install --autostart boot --config-only`, sem elevar), sela a senha (o daemon ainda não está de pé, e no Linux a unidade só leva a credencial se ela já existir) e só então registra o serviço (`ot service install`, que pede o administrador) **[proposta: a ordem do briefing era configurar, instalar, selar]**. Sem a senha, o instalador **avisa e segue** (código de saída 0, com a linha "falta" no fim): o serviço sobe no boot, mas o cofre fica trancado até você rodar `ot vault seal` **[proposta]**. Se o serviço não foi registrado, a saída é 4, como no modo de logon.
 
-**Windows.** O `.msi` ganha a propriedade `SERVICE_MODE=logon|boot` (padrão `logon`; `LOGON_SERVICE=0` ainda desliga o serviço) e `VAULT_PASSWORD`. A página de opções tem a escolha do modo e um campo de senha (oculto) que só vale em `boot` **[V: `installer/wix/Product.wxs`; N: a tela e a elevação num Windows real]**. Sem tela:
+**Windows.** O modo sem login só existe na instalação **para todos os usuários** (o setup já roda com o administrador; N413). Na página do serviço, *no boot* grava `service.autostart: boot`, sela a senha mestra e registra a tarefa de boot **[V: `installer/inno/otheater.iss`; N: a tela e a elevação num Windows real]**. A tarefa de boot é provisória: o P23c troca-a por um serviço do Windows de verdade (SCM), que roda com a conta do usuário **[proposta, N413]**. Sem tela:
 
 ```powershell
-msiexec /i OTheater-<versão>-win32-x64.msi /qn SERVICE_MODE=boot VAULT=encrypted-file VAULT_PASSWORD=<a senha>
+$env:OT_VAULT_PASSWORD = '<a senha>'   # só neste processo; nunca na linha de comando
+.\OTheater-<versão>-win32-x64-setup.exe /VERYSILENT /ALLUSERS /SERVICE_MODE=boot /VAULT=encrypted-file
 ```
 
-A senha vai numa propriedade oculta (`Hidden="yes"`, que o WiX 5 converte em `MsiHiddenProperties`), então não deve aparecer no log do `msiexec` **[N: confirmar no log de um runner]**. Em `/qn`, `SERVICE_MODE=boot` **sem** `VAULT_PASSWORD` instala o pacote e registra o serviço, avisa no log e termina com o código 1603 (um sinal que o script de implantação possa ver; o pacote fica instalado) **[proposta; N: o comportamento do 1603 depois do `InstallFinalize`]**. Quem não quer o 1603 passa a senha, ou usa `SERVICE_MODE=logon`.
+A senha vai ao `ot vault init` e ao `ot vault seal --password-stdin` pela entrada padrão, nunca por argumento, e o teste do runner confere que ela não aparece no log do setup **[V: `installer/inno/test-install.ps1`; N: rodado só na CI]**. `/CURRENTUSER /SERVICE_MODE=boot` é recusado com o código 1. Sem a senha, o setup instala e registra o serviço, avisa no log e termina com `20 + o código do boot` (por exemplo, 25: sem senha), um sinal que o script de implantação possa ver; o programa fica instalado **[proposta]**.
 
 **Os limites.**
 - Quem lê o arquivo da credencial selada como administrador (`root`) lê a senha. O selo protege contra outros usuários e contra o disco desligado, não contra o dono da máquina **[N: modelo de ameaça ainda por revisar; docs/31, R6]**.
 - O modo sem login não renova o login oficial de um cliente (Claude Code, Codex) que expira: o daemon avisa por `daemon.notice` quando ele vencer (P2d) e quem renova é você, num terminal.
-- Os testes de ponta a ponta (`dist-install-sh.yml`, `dist-msi.yml`) rodam só em runners descartáveis, porque o `ot service install` não tem como trocar o id do serviço: o id é o do produto. Num computador seu, o teste real não roda **[V]**.
+- Os testes de ponta a ponta (`dist-install-sh.yml`, `dist-setup.yml`) rodam só em runners descartáveis, porque o `ot service install` não tem como trocar o id do serviço: o id é o do produto. Num computador seu, o teste real não roda **[V]**.
 
 ## 3. Onde ficam as coisas
 
@@ -93,9 +108,9 @@ A senha vai numa propriedade oculta (`Hidden="yes"`, que o WiX 5 converte em `Ms
 |---|---|---|
 | Linux | `~/.local/share/otheater/bin/otheater`, atalho `~/.local/bin/ot` | `$XDG_DATA_HOME/otheater`, ou `~/.local/share/otheater` |
 | macOS | o mesmo | `~/Library/Application Support/OTheater` |
-| Windows | `%LOCALAPPDATA%\Programs\OTheater\ot.exe` | `%LOCALAPPDATA%\OTheater` |
+| Windows | `%LOCALAPPDATA%\Programs\OTheater\ot.exe` (só para mim) ou `Program Files\OTheater\ot.exe` (para todos) | `%LOCALAPPDATA%\OTheater`, de cada usuário |
 
-**[V]** `packages/daemon/src/paths.ts` (as pastas de dados; `OT_DATA_DIR` ou `--data-dir` as trocam), `installer/install.sh` e `installer/wix/Product.wxs`. O programa e os dados ficam em pastas **separadas** de propósito: desinstalar tira o programa e **mantém os dados** (seção 7).
+**[V]** `packages/daemon/src/paths.ts` (as pastas de dados; `OT_DATA_DIR` ou `--data-dir` as trocam), `installer/install.sh` e `installer/inno/otheater.iss`. O programa e os dados ficam em pastas **separadas** de propósito: desinstalar tira o programa e **mantém os dados** (seção 7).
 
 ### 3.1. Os arquivos `.tmp` que sobram de uma gravação interrompida
 
@@ -123,7 +138,7 @@ Os dois avisos são do **sistema operacional**, não do OTheater, e hoje aparece
 - **[S]** A Microsoft descreve duas coisas que o SmartScreen pesa: a reputação de quem publica e a reputação do próprio arquivo (o *hash*). Um arquivo sem assinatura começa sem reputação, e **cada versão nova** do arquivo recomeça do zero (fonte 1).
 - **[S]** Para um arquivo sem assinatura, a tabela da Microsoft diz que aparece o aviso "Windows protected your PC" e que o usuário precisa escolher "Run anyway" para o aplicativo rodar; uma política da empresa pode impedir de continuar (fonte 1). Assinar não faz o aviso sumir de imediato: mesmo com certificado válido, o aviso de "não reconhecido" continua até a reputação se formar, o que a Microsoft diz levar semanas e centenas de instalações limpas, e o certificado EV deixou de contornar o SmartScreen (fonte 1). Ou seja: **ligar a assinatura de código (seção 10) não elimina o aviso da primeira release**.
 - **[S]** No Windows 11 o Smart App Control pode assumir o lugar do SmartScreen, e, segundo a Microsoft, bloqueia a execução de arquivos sem assinatura que não tenham reputação positiva (fonte 1). Nesse caso a opção "Run anyway" pode não existir; **[N]** a página não diz como proceder, e este guia não manda desligar uma proteção do sistema. Decida isso nas configurações de Segurança do Windows, sabendo o que está desligando.
-- **[N]** O texto exato do botão que leva ao "Run anyway" (o link "More info" ou "Mais informações") não está na página consultada, nem como a tela aparece para um `.msi` em vez de um `.exe`. Se a sua tela for diferente, o que vale é a tela do seu Windows.
+- **[N]** O texto exato do botão que leva ao "Run anyway" (o link "More info" ou "Mais informações") não está na página consultada, nem como a tela aparece para um instalador em vez de um programa. Se a sua tela for diferente, o que vale é a tela do seu Windows.
 
 **Como seguir, se você conferiu a release (seção 5):** na tela do aviso, procure a opção de ver mais informações e depois "Run anyway"/"Executar assim mesmo" **[N: o rótulo]**. Se você **não** conferiu o SHA-256 e a assinatura, confira antes: o aviso só diz "desconhecido", não diz "adulterado".
 
@@ -140,7 +155,7 @@ Os dois avisos são do **sistema operacional**, não do OTheater, e hoje aparece
 
 ## 5. Conferir o SHA-256 e a assinatura à mão
 
-O `install.sh` e o daemon já fazem estas conferências sozinhos. Fazê-las à mão serve para o `.msi` (que o `install.sh` não instala) e para quem quer ver com os próprios olhos.
+O `install.sh` e o daemon já fazem estas conferências sozinhos. Fazê-las à mão serve para o `setup.exe` (que o `install.sh` não instala) e para quem quer ver com os próprios olhos.
 
 **O que se confere:** a release traz `manifest.json` (a lista dos arquivos, cada um com `name`, `size` e `sha256`), `manifest.json.sig` (a assinatura Ed25519 do manifesto, em base64) e `manifest.json.sshsig` (a mesma assinatura em formato SSHSIG, para o `ssh-keygen`) **[V]** (`packages/daemon/src/updates/manifest.ts`, `tools/release/src/sign.ts`).
 
@@ -149,7 +164,7 @@ O `install.sh` e o daemon já fazem estas conferências sozinhos. Fazê-las à m
 Linux:
 
 ```sh
-sha256sum OTheater-<versão>-win32-x64.msi
+sha256sum OTheater-<versão>-win32-x64-setup.exe
 ```
 
 macOS:
@@ -161,7 +176,7 @@ shasum -a 256 otheater-darwin-arm64
 Windows (PowerShell):
 
 ```powershell
-Get-FileHash .\OTheater-<versão>-win32-x64.msi -Algorithm SHA256
+Get-FileHash .\OTheater-<versão>-win32-x64-setup.exe -Algorithm SHA256
 ```
 
 O valor tem de ser **igual**, letra por letra (o PowerShell o mostra em maiúsculas; o manifesto, em minúsculas), ao campo `sha256` do arquivo no `manifest.json`. Os comandos são os de cada sistema **[N]**: não os rodei nos três; o `install.sh` usa `sha256sum` ou `shasum -a 256` **[V]**.
@@ -241,7 +256,7 @@ O que fica **[N]**: se o aviso do SmartScreen ou do Gatekeeper reaparece quando 
 
 - **macOS e Linux:** `sh install.sh --uninstall` (o mesmo script, de novo; ou o que ficou salvo). Ele chama `ot uninstall` (que para e tira o serviço), apaga o executável e o atalho `ot` (só se forem dele). Para apagar **também os dados**: `sh install.sh --uninstall --purge-data` (pergunta `[s/N]` antes; sem terminal exige `--yes`). Só apaga uma pasta que tenha `config.yaml`, `store.sqlite` ou `daemon-id`, e nunca a raiz nem o seu HOME. O chaveiro do sistema não é tocado.
 - **Qualquer sistema, só o serviço:** `ot uninstall` (tira o serviço e mantém os dados; `--purge-data` e `--yes` valem como acima) ou `ot service uninstall` (só o serviço).
-- **Windows:** em *Configurações > Aplicativos*, ou `msiexec /x OTheater-<versão>-win32-x64.msi`. O pacote remove o executável, o `PATH` e a Tarefa Agendada; a pasta `%LOCALAPPDATA%\OTheater` **não é do pacote** e fica **[V]** (`installer/wix/Product.wxs`, `installer/wix/README.md`).
+- **Windows:** em *Configurações > Aplicativos*, pelo atalho *Desinstalar* do Menu Iniciar, ou sem tela com `unins000.exe /VERYSILENT` na pasta do programa. O desinstalador tira o serviço, o executável, o `PATH`, os atalhos e o que uma atualização deixou; a pasta `%LOCALAPPDATA%\OTheater` **não é do instalador** e fica **[V]** (`installer/inno/otheater.iss`, `installer/inno/README.md`).
 
 Para apagar os dados à mão, depois de desinstalar: apague a pasta da tabela da seção 3. Isso **não tem volta**; antes, `ot backup` faz uma cópia **[V]** (`packages/daemon/src/cli.ts`).
 
@@ -295,7 +310,7 @@ Opcional: a variável `OT_SIGNING_TIMESTAMP_URL` (servidor de carimbo de tempo R
 
 O que o `release.yml` faz com a chave ligada **[V]: a forma, conferida pelo teste `tools/release/src/release-workflow.test.ts`; [N]: nada disto rodou, porque não há certificado**:
 
-- **Windows:** assina o `.exe` e o `.msi` com `signtool sign ... /fd SHA256 /tr <carimbo> /td SHA256` e confere com `signtool verify /pa /v` (fonte 5).
+- **Windows:** assina o `.exe` e o `setup.exe` com `signtool sign ... /fd SHA256 /tr <carimbo> /td SHA256` e confere com `signtool verify /pa /v` (fonte 5).
 - **macOS:** assina o binário com `codesign --force --options runtime --timestamp` (substituindo a assinatura *ad hoc*), confere que a assinatura tem a autoridade "Developer ID Application" e envia para notarização com `notarytool submit --wait`, que tem de terminar `Accepted` (fonte 4). **Não há `staple`**: a Apple não grampeia o *ticket* num binário avulso, então o Gatekeeper o procura pela rede (fonte 4).
 - Os arquivos assinados são enviados de novo com o mesmo nome de artefato, **antes** de o manifesto calcular o SHA-256, que portanto é o do arquivo assinado.
 - Só roda na `main` (o certificado não é para uma *branch*) **[proposta]**.
@@ -303,7 +318,7 @@ O que o `release.yml` faz com a chave ligada **[V]: a forma, conferida pelo test
 
 O que **não** está resolvido, e é decisão do dono **[N]**:
 
-1. **O `ot.exe` dentro do `.msi` sai sem assinatura.** O `.msi` embute uma compilação separada do executável (`.github/workflows/dist-msi.yml`), que o passo de assinar não alcança; só o `.msi` em si e o `otheater-win32-x64.exe` solto são assinados. Assinar o de dentro exige mexer no `dist-msi.yml`, que este passo não toca.
+1. **O `ot.exe` dentro do `setup.exe` sai sem assinatura.** O `setup.exe` embute uma compilação separada do executável (`.github/workflows/dist-setup.yml`), que o passo de assinar não alcança; só o `setup.exe` em si e o `otheater-win32-x64.exe` solto são assinados. Assinar o de dentro exige mexer no `dist-setup.yml` (o Inno Setup tem o `SignTool` para isso **[N]**).
 2. **Os *entitlements* do macOS** (`tools/release/macos-entitlements.plist`: `allow-jit`, `allow-unsigned-executable-memory`, `disable-library-validation`) são o que se espera que um Node precise com o *hardened runtime*, **mas não foram testados com certificado real**. A primeira notarização de verdade mostra o que sobra.
 3. **A notarização de um binário avulso** (sem `.app` nem `.pkg`): a Apple o aceita para envio (fonte 4), mas **[N]** não testei, e ele não leva o *ticket* grampeado.
 4. **O aviso não some na primeira release**, mesmo assinada (seção 4.1, fonte 1): a reputação se forma com o tempo.

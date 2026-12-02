@@ -447,7 +447,10 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
     }
     if (pending > 0) parts.push(t('layout.chat.pending', { count: pending }));
     if (scenarioState === 'asleep') parts.push(t('layout.chat.director.asleep'));
-    else if (state.busy) {
+    // N417 (issue #562): the Director waits (the session pool, or an Executor), not in a turn.
+    else if (state.waits.some((wait) => wait.role === 'director' && wait.playId === null)) {
+      parts.push(t('layout.chat.director.admission'));
+    } else if (state.busy) {
       parts.push(
         t(
           config.chat.esc === 'stop'

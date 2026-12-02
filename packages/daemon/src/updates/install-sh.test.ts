@@ -1378,8 +1378,8 @@ exit 0
         assets: [
           {
             platform: 'win32-x64',
-            kind: 'msi',
-            name: 'OTheater-2.0.1-win32-x64.msi',
+            kind: 'setup',
+            name: 'OTheater-2.0.1-win32-x64-setup.exe',
             size: 10,
             sha256: 'a'.repeat(64),
           },
@@ -1420,10 +1420,10 @@ exit 0
           expect(fn('find_asset', file, 'darwin-arm64', 'exe', '')).toBe(
             `otheater-darwin-arm64 654321 ${'c'.repeat(64)}`,
           );
-          // The .msi of Windows is not an executable of an update, and an unknown platform is nothing.
+          // The setup.exe of Windows is not an executable of an update, and an unknown platform is nothing.
           expect(fn('find_asset', file, 'win32-x64', 'exe', '')).toBe('');
           expect(fn('find_asset', file, 'linux-arm64', 'exe', '')).toBe('');
-          expect(fn('find_asset', file, '', '', 'OTheater-2.0.1-win32-x64.msi')).toContain(
+          expect(fn('find_asset', file, '', '', 'OTheater-2.0.1-win32-x64-setup.exe')).toContain(
             'OTheater-2.0.1',
           );
         }
