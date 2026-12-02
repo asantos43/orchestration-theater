@@ -25,7 +25,7 @@ import {
   type CanAdmit,
   type LocalInstance,
 } from './admission.js';
-import { SessionPool, type PoolRequest } from './pool.js';
+import { SessionPool, type PoolAdmissionNotice, type PoolRequest } from './pool.js';
 import { executionSettingsOf, type PoolSettings } from './settings.js';
 
 const OTHER_PROFILE = { ...TEST_PROFILE, profile: 'two', id: 'fake/two' };
@@ -731,10 +731,11 @@ describe('executionSettingsOf, admission', () => {
     expect(pool.maxSessions).toBe('unlimited');
     expect(pool.admission).toEqual({
       mode: 'ram',
-      minFreeMb: 2048,
+      minFreeMb: 1024,
       recheckMs: 5000,
       unknownRam: 'admit',
       fallbackMaxSessions: 4,
+      director: 'admit',
     });
   });
 
@@ -750,6 +751,7 @@ describe('executionSettingsOf, admission', () => {
       recheckMs: 2000,
       unknownRam: 'admit',
       fallbackMaxSessions: 4,
+      director: 'admit',
     });
     expect(settings.sessionMbByClient).toEqual({
       'claude-code': 320,
@@ -773,5 +775,117 @@ describe('admission and the heavy-commands semaphore', () => {
     expect(pool.stats().queued).toBe(1);
     release();
     await pool.shutdown();
+  });
+});
+
+describe('SessionPool admission, the Director (N417, issue #562)', () => {
+  const ram = { mode: 'ram', minFreeMb: 1000, recheckMs: 5000 } as const;
+
+  /** A request of the Director that keeps what `onAdmission` heard. */
+  function heard(): { notices: PoolAdmissionNotice[]; extra: Partial<PoolRequest> } {
+    const notices: PoolAdmissionNotice[] = [];
+    return {
+      notices,
+      extra: { director: true, onAdmission: (notice) => void notices.push(notice) },
+    };
+  }
+
+  it('admits the Director under pool.admission.director: admit, told lowRam', async () => {
+    const { pool, request } = setup({ admission: ram, sessionMb: 400, ram: 1200 });
+    const { notices, extra } = heard();
+    const lease = await pool.acquire(request(extra));
+    expect(notices).toEqual([
+      {
+        phase: 'admitted',
+        waitedMs: 0,
+        lowRam: true,
+        neededMb: 400,
+        minFreeMb: 1000,
+        availableMb: 1200,
+      },
+    ]);
+    // An Actor right behind still waits for the RAM.
+    const actor = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    await lease.release();
+    await pool.shutdown();
+    await expect(actor).rejects.toThrow(/closed/);
+  });
+
+  it('tells nothing when the Director enters with RAM to spare', async () => {
+    const { pool, request } = setup({ admission: ram, sessionMb: 400, ram: 10_000 });
+    const { notices, extra } = heard();
+    await (await pool.acquire(request(extra))).release();
+    expect(notices).toEqual([]);
+  });
+
+  it('passes an Actor held back by the RAM ahead of it', async () => {
+    const { pool, request } = setup({ admission: ram, sessionMb: 400, ram: 1200 });
+    const actor = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    const { notices, extra } = heard();
+    const lease = await pool.acquire(request(extra));
+    expect(notices.map((notice) => notice.phase)).toEqual(['admitted']);
+    expect(pool.stats().queued).toBe(1);
+    await lease.release();
+    await pool.shutdown();
+    await expect(actor).rejects.toThrow(/closed/);
+  });
+
+  it('waits under pool.admission.director: wait, told waiting once and then admitted', async () => {
+    const { pool, memory, clock, request } = setup({
+      admission: { ...ram, director: 'wait' },
+      sessionMb: 400,
+      ram: 1200,
+    });
+    const { notices, extra } = heard();
+    const waiting = pool.acquire(request(extra));
+    await settle();
+    pool.wake();
+    await settle();
+    expect(notices).toEqual([
+      { phase: 'waiting', reason: 'ram', neededMb: 400, minFreeMb: 1000, availableMb: 1200 },
+    ]);
+    await clock.advance(3000);
+    memory.set(2000);
+    pool.wake();
+    await settle();
+    const lease = await waiting;
+    expect(notices).toHaveLength(2);
+    expect(notices[1]).toMatchObject({ phase: 'admitted', lowRam: false, availableMb: 2000 });
+    expect(notices[1]?.phase === 'admitted' && notices[1].waitedMs).toBeGreaterThanOrEqual(3000);
+    await lease.release();
+  });
+
+  it('lets the Director pass unknown_ram: wait, and holds an Actor', async () => {
+    const { pool, request } = setup({
+      admission: { ...ram, unknownRam: 'wait' },
+      sessionMb: 400,
+      ram: undefined,
+    });
+    const { notices, extra } = heard();
+    const lease = await pool.acquire(request(extra));
+    expect(notices).toEqual([]);
+    const actor = pool.acquire(request());
+    await settle();
+    expect(pool.stats().queued).toBe(1);
+    await lease.release();
+    await pool.shutdown();
+    await expect(actor).rejects.toThrow(/closed/);
+  });
+
+  it('ignores a listener that throws', async () => {
+    const { pool, request } = setup({ admission: ram, sessionMb: 400, ram: 1200 });
+    const lease = await pool.acquire(
+      request({
+        director: true,
+        onAdmission: () => {
+          throw new Error('listener');
+        },
+      }),
+    );
+    await lease.release();
   });
 });

@@ -56,7 +56,31 @@ export const POOL_WAIT_REASON = {
   /** The RAM could not be read and `pool.admission.unknown_ram` is `wait`. */
   ramUnknown: 'ram_unknown',
 } as const;
-type PoolWaitReason = (typeof POOL_WAIT_REASON)[keyof typeof POOL_WAIT_REASON];
+export type PoolWaitReason = (typeof POOL_WAIT_REASON)[keyof typeof POOL_WAIT_REASON];
+
+/**
+ * What the pool tells the caller of `acquire` about the admission of its session (N417, issue #562;
+ * [proposta]): `waiting` once, when the session is first held back; `admitted` when it gets in after
+ * a wait, or at once over the RAM it should leave free (`lowRam`: the Director under
+ * `pool.admission.director: admit`). A session admitted at its first look with RAM to spare is told
+ * nothing. `availableMb` is the free RAM of the last reading (absent when it was not read).
+ */
+export type PoolAdmissionNotice =
+  | {
+      readonly phase: 'waiting';
+      readonly reason: PoolWaitReason;
+      readonly neededMb: number;
+      readonly minFreeMb: number;
+      readonly availableMb?: number;
+    }
+  | {
+      readonly phase: 'admitted';
+      readonly waitedMs: number;
+      readonly lowRam: boolean;
+      readonly neededMb: number;
+      readonly minFreeMb: number;
+      readonly availableMb?: number;
+    };
 
 /** What a caller asks the pool for: one session of one `(client, profile)`. */
 export interface PoolRequest {
@@ -95,6 +119,8 @@ export interface PoolRequest {
    * is told with no attempt. [proposta]
    */
   readonly correlation?: WaitCorrelation;
+  /** Hears the admission of the session (`PoolAdmissionNotice`; N417). A throw is ignored. */
+  readonly onAdmission?: (notice: PoolAdmissionNotice) => void;
   /** Aborts the wait for admission. */
   readonly signal?: AbortSignal;
 }
@@ -189,6 +215,8 @@ interface Waiter {
   readonly key: string;
   /** The wait that holds it back (reasons: `POOL_WAIT_REASON`); absent while nothing did. */
   wait: WaitHandle | undefined;
+  /** `onAdmission` already heard that it waits. */
+  told: boolean;
   readonly resolve: (slot: Slot) => void;
   readonly reject: (error: unknown) => void;
 }
@@ -306,6 +334,8 @@ export class SessionPool {
   /** N378: the notice of the unknown RAM was told for the episode that is going on. */
   #ramUnknownTold = false;
   #waitSeq = 0;
+  /** The free RAM of the last admission round (`undefined`: not read), for `PoolAdmissionNotice`. */
+  #lastAvailableMb: number | undefined;
   /** Sessions holding a slot of their local instance, by profile id. */
   readonly #load = new Map<string, ProfileLoad>();
   /** What `session_mb: auto` learned per client: the largest share of a process tree seen. */
@@ -465,6 +495,7 @@ export class SessionPool {
         since,
         key: `${request.correlation?.attemptId ?? request.profile.id}|${String(since)}|${String(this.#waitSeq)}`,
         wait: undefined,
+        told: false,
         resolve: (slot) => {
           signal?.removeEventListener('abort', onAbort);
           resolve(slot);
@@ -493,6 +524,10 @@ export class SessionPool {
    * gets here and says nothing.
    */
   #hold(waiter: Waiter, reason: PoolWaitReason): void {
+    if (!waiter.told) {
+      waiter.told = true;
+      this.#tell(waiter, { phase: 'waiting', reason, ...this.#ramOf(waiter) });
+    }
     if (this.#waits === undefined) return;
     if (waiter.wait !== undefined) {
       waiter.wait.hold(reason);
@@ -513,6 +548,29 @@ export class SessionPool {
       });
     } catch {
       // A tracker that throws must not hold the pool.
+    }
+  }
+
+  /** The RAM figures of a notice: what the session needs, the floor and the last reading. */
+  #ramOf(waiter: Waiter): {
+    readonly neededMb: number;
+    readonly minFreeMb: number;
+    readonly availableMb?: number;
+  } {
+    const available = this.#lastAvailableMb;
+    return {
+      neededMb: waiter.mb,
+      minFreeMb: this.#admission.minFreeMb,
+      ...(available === undefined ? {} : { availableMb: available }),
+    };
+  }
+
+  /** `onAdmission` of the request; a listener that throws must not hold the pool. */
+  #tell(waiter: Waiter, notice: PoolAdmissionNotice): void {
+    try {
+      waiter.request.onAdmission?.(notice);
+    } catch {
+      // Ignored on purpose.
     }
   }
 
@@ -590,6 +648,7 @@ export class SessionPool {
     quota: ReadonlyMap<string, boolean> | undefined,
   ): void {
     const { mode, minFreeMb, unknownRam } = this.#admission;
+    this.#lastAvailableMb = available;
     let headroom = available === undefined ? 0 : available - this.#startingMb - minFreeMb;
     let ramBlocked = false;
     const { cap, source } = sessionCap(this.#settings.maxSessions, this.#admission, ramUnknown);
@@ -607,6 +666,8 @@ export class SessionPool {
       const { request } = waiter;
       const profileId = request.profile.id;
       const director = request.director === true;
+      // N417: under `pool.admission.director: admit` the RAM rule does not hold the Director back.
+      const pastRam = director && (this.#admission.director ?? 'admit') === 'admit';
       const instance = this.#localInstance?.(request.profile);
       const load = this.#load.get(profileId) ?? { directors: 0, actors: 0 };
       if (
@@ -623,15 +684,17 @@ export class SessionPool {
         continue;
       }
       let reservedMb = 0;
+      let lowRam = false;
       if (mode !== 'slots') {
         if (ramUnknown) {
-          if (unknownRam === 'wait') {
+          if (unknownRam === 'wait' && !pastRam) {
             this.#hold(waiter, POOL_WAIT_REASON.ramUnknown);
             index += 1;
             continue;
           }
         } else {
-          if (ramBlocked || headroom < waiter.mb) {
+          lowRam = headroom < waiter.mb;
+          if (!pastRam && (ramBlocked || lowRam)) {
             ramBlocked = true;
             this.#hold(waiter, POOL_WAIT_REASON.ram);
             index += 1;
@@ -643,6 +706,14 @@ export class SessionPool {
       }
       this.#waiters.splice(index, 1);
       this.#reportWait(waiter, 'admitted');
+      if (waiter.told || lowRam) {
+        this.#tell(waiter, {
+          phase: 'admitted',
+          waitedMs: Math.max(0, this.#clock.now() - waiter.since),
+          lowRam,
+          ...this.#ramOf(waiter),
+        });
+      }
       this.#sessions += 1;
       this.#startingMb += reservedMb;
       if (director) load.directors += 1;

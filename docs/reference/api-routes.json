@@ -17385,6 +17385,99 @@
                       },
                       "kind": {
                         "type": "string",
+                        "const": "director_admission"
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "waiting",
+                          "admitted"
+                        ]
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "executor": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "freeMb": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "neededMb": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "minFreeMb": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "waitedMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lowRam": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "scenarioId",
+                      "kind",
+                      "outcome",
+                      "reason",
+                      "executor",
+                      "freeMb",
+                      "neededMb",
+                      "minFreeMb",
+                      "waitedMs",
+                      "lowRam"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scenarioId": {
+                        "$ref": "#/$defs/__schema3"
+                      },
+                      "kind": {
+                        "type": "string",
                         "const": "workflow_budget"
                       },
                       "bindingId": {

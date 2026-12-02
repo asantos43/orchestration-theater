@@ -2,6 +2,7 @@
 import type { ApiClient, DaemonStores } from '@otheater/client';
 import { useTranslation } from 'react-i18next';
 import { useApiConnection, useStoreState } from '../../api-context.js';
+import { useFileIndicationSink } from './chat-context.js';
 import { ChatHeader } from './ChatHeader.js';
 import { Composer } from './Composer.js';
 import { DecisionCard } from './DecisionCard.js';
@@ -9,6 +10,7 @@ import { Thread } from './Thread.js';
 import { useChatSession } from './use-chat-session.js';
 import { useChatSettings } from './use-chat-settings.js';
 import { useDirector } from './use-director.js';
+import { useIndicationNotes } from './use-indication-notes.js';
 import { useSecurityBanner, useUpdateHint } from './use-notices.js';
 
 export interface ChatLiveProps {
@@ -29,6 +31,7 @@ export function ChatLive(props: ChatLiveProps) {
   const { t } = useTranslation();
   const { client, stores, scenarioId } = props;
   const settings = useChatSettings(client);
+  useFileIndicationSink();
   const { session, state } = useChatSession(client, scenarioId, settings);
   const link = useApiConnection();
   const live = link === 'open';
@@ -39,6 +42,7 @@ export function ChatLive(props: ChatLiveProps) {
     scenarioId,
     `${scenario?.directorState ?? ''}|${String(state.busy)}|${state.connection}|${String(state.entries.length)}`,
   );
+  const notes = useIndicationNotes(scenarioId, state.entries.length);
   const update = useUpdateHint(client, stores, live);
   const banner = useSecurityBanner(client, stores, live, settings.securityBanner);
 
@@ -100,7 +104,7 @@ export function ChatLive(props: ChatLiveProps) {
           </div>
         </div>
       ) : (
-        <Thread entries={state.entries} tail={state.asks.length}>
+        <Thread entries={state.entries} tail={state.asks.length} notes={notes}>
           {state.asks.map((ask) => (
             <DecisionCard
               key={ask.decisionId}

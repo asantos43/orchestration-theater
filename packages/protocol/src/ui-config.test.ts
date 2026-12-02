@@ -18,6 +18,8 @@ import {
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WEB_WORKFLOWS_EDITOR_MODES,
+  WebWorkflowsConfigSchema,
   UiSetupConfigSchema,
   UiThemeModeSchema,
   UiThemePreviewSchema,
@@ -299,6 +301,16 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiSettingsTabConfigSchema.safeParse({ modelsAfterLogin: 'never' }).success).toBe(false);
     expect(UiSettingsTabConfigSchema.safeParse({ limits: 'shut' }).success).toBe(false);
     expect(UiSettingsTabConfigSchema.safeParse({ table: true }).success).toBe(false);
+  });
+
+  it('has the three modes of web.workflows.editor, sync first (P15b of Phase 12, N393)', () => {
+    expect([...WEB_WORKFLOWS_EDITOR_MODES]).toEqual(['sync', 'graph', 'yaml']);
+    expect(WebWorkflowsConfigSchema.parse({})).toEqual({ editor: 'sync' });
+    for (const mode of WEB_WORKFLOWS_EDITOR_MODES) {
+      expect(WebWorkflowsConfigSchema.parse({ editor: mode }).editor).toBe(mode);
+    }
+    expect(WebWorkflowsConfigSchema.safeParse({ editor: 'both' }).success).toBe(false);
+    expect(WebWorkflowsConfigSchema.safeParse({ wrap: true }).success).toBe(false);
   });
 
   it('has the default of ui.workflowsTab and refuses an unknown mode (P11 of Phase 11b, [proposta])', () => {

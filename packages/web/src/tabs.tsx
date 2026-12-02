@@ -7,8 +7,10 @@ import { FilesPane } from './panes/FilesPane.js';
 import { OverviewPane } from './panes/OverviewPane.js';
 import { PluginsPane } from './panes/PluginsPane.js';
 import { SettingsPane } from './panes/SettingsPane.js';
+import { TerminalPane } from './panes/TerminalPane.js';
 import { TrajectoriesPane } from './panes/TrajectoriesPane.js';
 import { UsagePane } from './panes/UsagePane.js';
+import { WorkflowsPane } from './panes/workflows/WorkflowsPane.js';
 import { TabRegistry } from './registry.js';
 
 /**
@@ -20,8 +22,10 @@ export function createDefaultTabRegistry(): TabRegistry {
     { id: 'overview', labelKey: 'tabs.overview', Pane: OverviewPane },
     { id: 'trajectories', labelKey: 'tabs.trajectories', Pane: TrajectoriesPane },
     { id: 'usage', labelKey: 'tabs.usage', Pane: UsagePane },
+    { id: 'terminal', labelKey: 'tabs.terminal', Pane: TerminalPane },
     { id: 'agenda', labelKey: 'tabs.agenda', Pane: AgendaPane },
     { id: 'orders', labelKey: 'tabs.orders', Pane: OrdersPane },
+    { id: 'workflows', labelKey: 'tabs.workflows', Pane: WorkflowsPane },
     { id: 'bundles', labelKey: 'tabs.bundles', Pane: BundlesPane },
     { id: 'direct', labelKey: 'tabs.direct', Pane: DirectPane },
     { id: 'files', labelKey: 'tabs.files', Pane: FilesPane },

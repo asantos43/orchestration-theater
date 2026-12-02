@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { entryTextOf, type ChatEntry, type EntryText } from '@otheater/client';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { clockOf, entryTextOf, type ChatEntry, type EntryText } from '@otheater/client';
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { entryTranslate, type ChatTranslate } from './texts.js';
+import type { IndicationNote } from './use-indication-notes.js';
 
 type SysTone = '' | 'ok' | 'warn';
 
@@ -31,7 +32,10 @@ function toneOf(entry: ChatEntry): SysTone {
       return body.notice.kind === 'selection_wait' ||
         body.notice.kind === 'reset_wait' ||
         body.notice.kind === 'director_failover' ||
-        body.notice.kind === 'workflow_budget'
+        body.notice.kind === 'workflow_budget' ||
+        // N417: the Director waits for the pool, or opened with little free RAM.
+        (body.notice.kind === 'director_admission' &&
+          (body.notice.outcome === 'waiting' || body.notice.lowRam))
         ? 'warn'
         : '';
     default:
@@ -92,12 +96,36 @@ function Line(props: {
   );
 }
 
+/**
+ * The line of an indication that went to the tray (N414), as `chatSys` of the mockup draws it: the
+ * kind as the tag, the label in mono, the detail in quotes when there is one, and what was attached.
+ */
+function Note(props: { readonly note: IndicationNote; readonly t: ChatTranslate }) {
+  const { note, t } = props;
+  const what = t(
+    note.kind === 'web_element' ? 'chat.indicationNote.captured' : 'chat.indicationNote.attached',
+  );
+  return (
+    <div className="sys" data-indication={note.id}>
+      <span className="tag">{t(`chat.tag.${note.kind}`, { defaultValue: note.kind })}</span>
+      <span>
+        <span className="mono">{note.label}</span>
+        {note.detail === '' ? '' : ` · “${note.detail}”`}
+        {` · ${what}`}
+      </span>
+      <time>{clockOf(note.at)}</time>
+    </div>
+  );
+}
+
 export interface ThreadProps {
   readonly entries: readonly ChatEntry[];
   /** What follows the messages: the cards of the pending decisions. */
   readonly children?: ReactNode;
   /** Changes when something new is drawn after the entries (a card), so the thread scrolls to it. */
   readonly tail: number;
+  /** The lines of the indications that went to the tray, each after the entry it followed. */
+  readonly notes?: readonly IndicationNote[] | undefined;
 }
 
 /**
@@ -119,7 +147,13 @@ export function Thread(props: ThreadProps) {
   useEffect(() => {
     const node = element.current;
     if (node !== null && atEnd.current) node.scrollTop = node.scrollHeight;
-  }, [texts, props.tail]);
+  }, [texts, props.tail, props.notes]);
+
+  const notes = props.notes ?? [];
+  const notesAfter = (count: number, last: boolean) =>
+    notes
+      .filter((note) => (last ? note.after >= count : note.after === count))
+      .map((note) => <Note key={note.id} note={note} t={t as ChatTranslate} />);
 
   return (
     <div
@@ -132,13 +166,19 @@ export function Thread(props: ThreadProps) {
       }}
     >
       <div className="msgs-in" id="msgs-in">
-        {props.entries.length === 0 && props.children === undefined ? (
+        {props.entries.length === 0 && props.children === undefined && notes.length === 0 ? (
           <div className="chat-empty">{t('chat.empty')}</div>
         ) : null}
+        {notesAfter(0, props.entries.length === 0)}
         {props.entries.map((entry, at) => {
           const text = texts[at];
-          return text === undefined ? null : (
-            <Line key={entry.id} entry={entry} text={text} t={t as ChatTranslate} />
+          return (
+            <Fragment key={entry.id}>
+              {text === undefined ? null : (
+                <Line entry={entry} text={text} t={t as ChatTranslate} />
+              )}
+              {notesAfter(at + 1, at + 1 === props.entries.length)}
+            </Fragment>
           );
         })}
         {props.children}

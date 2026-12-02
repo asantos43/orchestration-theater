@@ -192,6 +192,7 @@ snapshots:
         'pnpm-lock.yaml': LOCKFILE,
         'metafile.json': METAFILE,
         'native/job-launcher/THIRD_PARTY_NOTICES.md': 'launcher crates\n',
+        'installer/inno/THIRD_PARTY_NOTICES.md': 'inno license\n',
       });
       const exec = pnpmOutput(
         { plain: { license: 'MIT', dir: plain }, '@n/keyring': { license: 'MIT', dir: keyring } },

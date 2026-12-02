@@ -44,6 +44,7 @@ import { FAULT_INJECT_MODES } from './chaos/faults.js';
 import { DISK_NOTIFY_MODES, DISK_ON_FULL_MODES } from './disk/settings.js';
 import { TEMPORARY_CLEANUP_MODES } from '@otheater/client/node';
 import { KEEP_AWAKE_MODES } from './keep-awake/settings.js';
+import { WEB_TERMINAL_INPUT_MODES } from '@otheater/protocol';
 import { PLUGIN_INSTALL_SOURCES } from './plugins/install-sources.js';
 import {
   PLUGIN_APPROVAL_DETAIL_MODES,
@@ -737,10 +738,11 @@ describe('parseConfig, execution keys', () => {
       shared_cancel: 'escalate',
       admission: {
         mode: 'ram',
-        min_free_mb: 2048,
+        min_free_mb: 1024,
         recheck: 5000,
         unknown_ram: 'admit',
         fallback_max_sessions: 4,
+        director: 'admit',
       },
       'claude-code': { session_mb: 320 },
       codex: { sessions_per_process: 6, session_mb: 150 },
@@ -1266,6 +1268,10 @@ describe('parseConfig, pool.admission and session_mb (Phase 5, P4)', () => {
       /unknown_ram/,
     );
     expect(() => parseConfig('pool:\n  admission:\n    other: 1\n')).toThrow(InvalidInput);
+    expect(parseConfig('pool:\n  admission:\n    director: wait\n').pool.admission.director).toBe(
+      'wait',
+    );
+    expect(() => parseConfig('pool:\n  admission:\n    director: maybe\n')).toThrow(/director/);
   });
 
   it('has a session_mb per client from the N74 measurement, and takes a number or auto', () => {
@@ -3117,6 +3123,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     expect(web.open).toBe('auto');
     expect(web.dist_dir).toBeUndefined();
     expect(web.session).toEqual({ ttl: 12 * 3_600_000, code_ttl: 60_000, max: 8 });
+    expect(web.terminal).toEqual({ input: 'auto' });
     expect(parseConfig('web:\n  open: off\n').web.session.ttl).toBe(12 * 3_600_000);
   });
 
@@ -3124,14 +3131,29 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     expect([...WEB_SERVE_MODES]).toEqual(['daemon', 'off']);
     expect([...WEB_OPEN_MODES]).toEqual(['auto', 'print', 'off']);
     const config = parseConfig(
-      'web:\n  serve: off\n  open: print\n  dist_dir: ~/site\n  session:\n    ttl: 1h\n    code_ttl: 30s\n    max: 2\n',
+      'web:\n  serve: off\n  open: print\n  dist_dir: ~/site\n  session:\n    ttl: 1h\n    code_ttl: 30s\n    max: 2\n  terminal:\n    input: line\n',
     );
     expect(config.web).toEqual({
       serve: 'off',
       open: 'print',
       dist_dir: '~/site',
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
+      terminal: { input: 'line' },
+      workflows: { editor: 'sync' },
     });
+    expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
+    expect(parseConfig('web:\n  terminal:\n    input: raw\n').web.terminal.input).toBe('raw');
+  });
+
+  it('web.workflows.editor (P15b, N393): sync by default, graph and yaml by choice', () => {
+    expect(parseConfig('').web.workflows).toEqual({ editor: 'sync' });
+    for (const editor of ['sync', 'graph', 'yaml']) {
+      expect(parseConfig(`web:\n  workflows:\n    editor: ${editor}\n`).web.workflows.editor).toBe(
+        editor,
+      );
+    }
+    expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {
@@ -3142,6 +3164,8 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       'web:\n  session:\n    max: 0\n',
       'web:\n  session:\n    ttl: soon\n',
       'web:\n  unknown: 1\n',
+      'web:\n  terminal:\n    input: keys\n',
+      'web:\n  terminal:\n    other: 1\n',
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }

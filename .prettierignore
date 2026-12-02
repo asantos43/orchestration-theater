@@ -10,8 +10,5 @@ dist-test
 dist-fidelity
 packages/tui/patches/
 packages/daemon/src/adapters/lock-data.ts
-# WiX sources (installer/wix): prettier takes .wxs for a WeiXin script and cannot parse the XML.
-*.wxs
-
 # Copied literally from the mockup (docs/framework-ideas/mockup/app.html): the web follows it to the letter (Phase 12, P3 compares).
 packages/web/src/styles/mockup.css

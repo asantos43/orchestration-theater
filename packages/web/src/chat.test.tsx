@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiContext } from './api-context.js';
 import { Chat } from './components/Chat.js';
 import { ChatRuntimeContext, IndicationsContext } from './components/chat/chat-context.js';
+import { emitFileIndication } from './files/indications.js';
 import { createWebI18n } from './i18n.js';
 import {
   click,
@@ -483,6 +484,11 @@ describe('the chat in the api data mode', () => {
     await settle(() => app.container.querySelectorAll('#tray .tchip').length === 1, 'the tray');
     expect(query(app.container, '#tray .tid').textContent).toBe('I1');
     expect(app.container.querySelector('#tray')?.hasAttribute('hidden')).toBe(false);
+    // The line of the system of the mockup (`chatSys`, N414): the kind, the label and the detail.
+    const note = query(app.container, '#msgs-in .sys[data-indication="I1"]');
+    expect(note.querySelector('.tag')?.textContent).toBe('code_snippet');
+    expect(note.querySelector('.mono')?.textContent).toBe('a.ts:3');
+    expect(note.textContent).toContain(' · “src/a.ts” · snippet attached');
 
     click(query(app.container, '#tray .tid'));
     await settle(() => area(app).value.includes('[I1]'), 'the marker in the box');
@@ -507,10 +513,33 @@ describe('the chat in the api data mode', () => {
       app.registry.add({ kind: 'terminal_snippet', label: 'pnpm test', content: 'FAIL' });
     });
     await settle(() => app.container.querySelectorAll('#tray .tchip').length === 2, 'two chips');
+    // A capture of the web says so; a line with no detail has no quotes.
+    expect(texts(app, '#msgs-in .sys[data-indication] > span:not(.tag)')).toEqual([
+      'button.save · capture attached',
+      'pnpm test · snippet attached',
+    ]);
     click(query(app.container, '#tray .tchip .x'));
     expect(app.container.querySelectorAll('#tray .tchip')).toHaveLength(1);
     click(query(app.container, '#tray .btn.ghost'));
     expect(app.registry.list()).toHaveLength(0);
+  });
+
+  it('takes the selection of the Files tab (Ctrl+Shift+L) into the tray', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    await connect(app);
+    let taken = false;
+    act(() => {
+      taken = emitFileIndication({ scenarioId: 'S1', path: 'src/a.ts', text: 'let a = 1;' });
+    });
+    expect(taken).toBe(true);
+    await settle(() => app.container.querySelectorAll('#tray .tchip').length === 1, 'the chip');
+    expect(app.registry.list()).toMatchObject([
+      { id: 'I1', kind: 'code_snippet', label: 'src/a.ts', tab: 'files', content: 'let a = 1;' },
+    ]);
+    app.unmount();
+    mounted = undefined;
+    expect(emitFileIndication({ scenarioId: 'S1', path: 'b.ts', text: 'b' })).toBe(false);
   });
 
   it('shows the notice of the missing protection and of the new version', async () => {
