@@ -11,6 +11,7 @@ export default tseslint.config(
       'spikes/**',
       '**/dist/**',
       '**/dist-test/**',
+      '**/dist-fidelity/**',
       'docs/**',
       '**/coverage/**',
       '**/node_modules/**',
@@ -46,6 +47,13 @@ export default tseslint.config(
     // Fase 9b P13: the scripts of the example tasks are plain Node scripts, outside any tsconfig.
     // Fase 10b P2c: so is the script of the CI job macos-boot.
     files: ['examples/tasks/**/*.mjs', '.github/scripts/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // Phase 12, P22a: the fidelity check of the TUI. `tsc -b` type-checks it (tsconfig.fidelity.json);
+    // linting it with types would load one more program with the sources of the TUI, the client and the
+    // test supports, and `eslint .` already runs near the heap limit of the `static` job.
+    files: ['packages/tui/fidelity/**/*.{ts,tsx}'],
     ...tseslint.configs.disableTypeChecked,
   },
   {

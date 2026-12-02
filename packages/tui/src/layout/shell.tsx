@@ -874,6 +874,7 @@ function ShellBody(props: ShellProps): ReactNode {
               keys={{
                 toggle: keyLabel(tuiKeymap, 'layout.toggleSidebar'),
                 settings: keyLabel(tuiKeymap, 'tabs.open.settings'),
+                plugins: keyLabel(tuiKeymap, 'tabs.open.plugins'),
               }}
               onActivate={(item) => {
                 setSideCursor(item.id);
@@ -882,6 +883,9 @@ function ShellBody(props: ShellProps): ReactNode {
               }}
               onSettings={() => {
                 runAction('tabs.open.settings');
+              }}
+              onPlugins={() => {
+                runAction('tabs.open.plugins');
               }}
               onToggle={() => {
                 runAction('layout.toggleSidebar');

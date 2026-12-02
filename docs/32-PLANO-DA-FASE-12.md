@@ -98,9 +98,14 @@ Lido no código em 2026-12-01 [V]:
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | a fazer |
 | P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
+| P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
+| P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | a fazer |
+| P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
+| P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | em curso (branch `fase12/p22d-variantes-tui`) |
+| P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | em curso (branch `fase12/p22e-paleta-tema-teclas`) |
 
 **Ondas.**
-- **1:** P1 a P6, mais o P1b (N393) e o P1c (N395).
+- **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
 - **2:** P7 a P10 e o P9b; o P7 e o P9b só depois do ok do dono no P1c.
 - **3:** P11 a P15, só depois do ok do dono no P1 (o P14 também depende do ok no P1c), e o P15b, que já tem o ok do dono no P1b (N399).
 - **4:** P16 e P17.
@@ -133,6 +138,22 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
+| `tui.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P22a | N402; os modos [proposta] |
+| `tui.fidelity.threshold` | fração de células diferentes por métrica e por tela (estrutura, paleta, fundo, cor e peso); padrão `0.03` | P22a | [proposta] |
+| `tui.fidelity.textMinimum` | fração mínima de células com o mesmo caractere por tela; padrão `0.5` | P22a | [proposta] |
+| `tui.fidelity.baselines` | limite próprio de uma métrica de uma tela (`tela.métrica`), acima do `threshold`, para uma diferença medida cuja causa está fora do passo; padrão `traj.background` `0.26` e `config.background` `0.37` | P22a | [proposta] |
+| `tui.fidelity.screens` | ids das telas a comparar; vazio: todas as que têm fixture | P22a | [proposta] |
+| `tui.fidelity.reportRows` | linhas de diferença de texto por tela no relatório; padrão `12` | P22a | [proposta] |
+| `ui.about.splash` | `first_run`, `off`, `always`; a marca de já visto fica em `<data>/tui/about-seen.json` | P22c | N404; padrão aceito pelo dono em 2026-12-01 (N408) |
+| `ui.about.art` | `auto`, `full`, `compact` | P22c | N404; padrão aceito pelo dono (N408) |
+| `ui.about.color` | `auto` (padrão, escolha do dono), `truecolor`, `ansi16`, `mono` | P22c | N404; modos aceitos pelo dono em 2026-12-01 |
+| `ui.about.splashSeconds` | inteiro de 1 a 30; padrão `3` | P22c | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.columns` | `three` (padrão, escolha do dono; em terminal estreito cai para duas), `two` | P22d | N403, N408 |
+| `ui.tuiLayout.contextColumn` | `auto` (fila de atenção quando há item, mudanças quando não há), `changes`, `attention` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.diffView` | `unified`, `side_by_side` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.contextWidth` | inteiro de 24 a 80; padrão `40` | P22d | padrão aceito pelo dono (N408) |
+| `ui.tuiLayout.quotaForecast` | `linear` (padrão, escolha do dono), `recent` (ritmo da última hora), `off` | P22d | N408 |
+| `ui.usage.sections` | ganha `quotas` (a tabela de cotas do mockup, ligada por padrão) | P22d | §5.12, N228 e N408 |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
@@ -384,7 +405,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - Cria o `packages/file-viewers`, copiado do Folder Browser, com a nota de origem e a MPL-2.0 por arquivo.
   - A interface `FileSource` (ler, listar, gravar e saber o tipo) fica no lugar do `window.fb`.
   - O estilo usa os tokens do mockup.
-  - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia passam pela conferência de licença antes (R6) **[proposta]**.
+  - Uma dependência com licença proibida fica de fora e vai ao dono. Os visualizadores de Office e de mídia ficam fora da Fase 12 e voltam depois, com a conferência de licença (R6; N407, dono, 2026-12-01).
   - Os arquivos de fora do worktree abrem num quadro isolado, sem rede, com a CSP do P4.
 - **Feito no P12a** (2026-12-01, branch `fase12/p12a-file-viewers`; os testes só rodam na CI leve, não foram rodados na máquina):
   - **O que entrou** [V: `tsc -b`, eslint e prettier limpos no pacote]:
@@ -396,7 +417,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
     - Entraram: pdf.js (`pdfjs-dist`, Apache-2.0), `marked` (MIT, sem dependências), CodeMirror 6 e lezer (MIT), React (MIT); em desenvolvimento, `happy-dom` e Testing Library (MIT).
     - **Troca [proposta]:** o Folder Browser usa o `markdown-it`, mas o `argparse` 3.0.4 que ele puxa é **PSF-2.0**, fora da lista da política no nível B (a N223 aceitou a PSF-2.0 só no nível D). Em vez de decidir a política, o pacote usa o `marked` 18.2.1 (MIT, de 2026-11-16, com mais de duas semanas). Efeito [V: rodado em Node]: o texto bruto em HTML continua virando texto; link `javascript:`, `file:` e `data:` perde o `<a>`; imagem vira a descrição; o `marked` transforma URL solta em link (o `markdown-it` do Folder Browser não, `linkify: false`), e o clique segue indo ao hospedeiro.
     - Ficaram de fora, por escopo e por dúvida (decisão do dono): visualizadores de Office (`odr-core`, cujo WASM embute o `uchardet`, MPL-1.1 OU GPL-2.0-or-later OU LGPL-2.1-or-later [S: licença declarada no pacote]; `jszip`, MIT OU GPL-3.0-or-later [S]) e de mídia; e, sem dúvida de licença conhecida mas fora do conjunto inicial, `js-beautify`, SCSS/Sass/Less, editor, hex, fonte, tabela, zip e diff **[N: licenças não conferidas pelo verificador]**.
-  - **Chaves de configuração que o daemon ainda não tem** (todas **[proposta]**; o `config.ts` do daemon não foi tocado; os nomes e os modos estão em `FILE_VIEWER_KEYS`, e `settingsFromConfig()` lê os valores):
+  - **Chaves de configuração que o daemon ainda não tem** (os padrões foram aceitos pelo dono em 2026-12-01, N407; o `config.ts` do daemon não foi tocado; os nomes e os modos estão em `FILE_VIEWER_KEYS`, e `settingsFromConfig()` lê os valores):
     - `app.files.external`: `frame` (padrão), `block`, `inline`;
     - `app.files.limits`: `standard` (padrão), `strict`, `generous`;
     - `app.files.pdf_passwords`: `session` (padrão), `never`;
@@ -516,6 +537,68 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - A tabela critério × teste × run, como a da 10b.
 - Uma revisão de segurança da API remota (N396): autenticação, TLS, tokens por aparelho e o que fica exposto em cada modo (`vpn` e `proxy`), com o resultado ao dono.
 
+### P22a. Fidelidade da TUI ao mockup (N402)
+
+**Arquivos:** `packages/tui/fidelity/` (a comparação), `vitest.tui-fidelity.config.ts`, `packages/tui/tsconfig.fidelity.json`, o script `test:tui-fidelity`, o job `tui-fidelity` do `ci.yml` e as correções em `packages/tui/src/layout/`. Fora do passo: `tui.html` e `tui-render.cjs` (P22b), `packages/tui/src/files/`, `open-file.ts` e `layout/use-shown-files.ts`.
+
+**O que faz:**
+- Desenha as quatro telas do `tui.html` (`main`, `traj`, `config` e `focus`) na TUI, com `ink-testing-library` em 140x42, o tema `otheater`, a densidade `comfortable` (as margens do mockup), truecolor, e os dados do mockup num daemon falso.
+- Lê o `tui.html` em uma grade de células (caractere, cor, fundo e negrito, pelas classes CSS) e o quadro ANSI da TUI na mesma grade, e compara célula a célula.
+- Seis métricas por tela: **estrutura** (as bordas dos quadros e as réguas de lado a lado; a alça `┃` conta como borda, `─` e `━` como régua, e um título pode ocupar a linha de cima ou de baixo), **paleta** (visual da TUI que nenhuma célula do mockup tem), **fundo**, **cor** e **peso** (mesmo caractere, mesma cor e mesmo negrito) e **texto** (informativa, com um piso). As cinco primeiras são julgadas por `tui.fidelity.threshold`; o texto, por `tui.fidelity.textMinimum`.
+- Grava em `packages/tui/fidelity/out/` o `report.md`, o `report.json` e um `<tela>.diff.txt` legível (as linhas com diferença, com uma marca `^` por coluna, e as diferenças de cor, fundo e peso por classe, com a primeira posição). Na CI o conteúdo sobe como artefato `tui-fidelity`, passando ou não.
+- O job `tui-fidelity` roda só no Linux e só quando `packages/tui/`, `packages/client/`, o `tui.html`, o `vitest.tui-fidelity.config.ts` ou os `locales/*/tui.json` mudam (saída `tui_fidelity` do job `changes`), e também no `workflow_dispatch`. Não toca nos outros jobs. As variáveis do repositório `OT_TUI_FIDELITY_MODE` (`fail`, `report`, `off`) e `OT_TUI_FIDELITY_THRESHOLD` ajustam o job.
+- Fica fora do `pnpm test`: `pnpm test:tui-fidelity` roda a comparação (cerca de 2 s) e `OT_TUI_FIDELITY_MODE=report` só gera o relatório.
+
+**Feito no P22a** (branch `fase12/p22a-fidelidade-tui`; [V] verificado localmente, [S] fonte secundária, [N] não confirmado):
+- [V] Medição antes e depois das correções, por tela (estrutura, paleta, fundo, cor e peso, em % das células; texto igual, em %). O "antes" é a main com a mesma régua:
+
+| Tela | Estrutura | Paleta | Fundo | Cor | Peso | Texto igual |
+|---|---|---|---|---|---|---|
+| `main` | 4,60 → 0 | 3,05 → 0,17 | 17,39 → 2,17 | 23,11 → 1,28 | 2,06 → 0,51 | 55,90 → 57,09 |
+| `traj` | 0 → 0 | 1,16 → 0,29 | 25,36 → 25,36 | 18,31 → 0,58 | 0,29 → 0,29 | 64,44 → 64,44 |
+| `config` | 4,60 → 0 | 3,74 → 0,21 | 46,62 → 36,09 | 19,68 → 0,81 | 2,19 → 0,54 | 59,35 → 60,54 |
+| `focus` | 0 → 0 | 1,24 → 0,31 | 2,08 → 2,08 | 41,09 → 0,76 | 0,45 → 0,45 | 76,50 → 76,50 |
+
+- [V] O que foi corrigido na TUI, sem mudar comportamento nem teclas: as bordas e as réguas passam para a cor de borda do tema; o sublinhado da aba ativa tem a cor da aba; o texto à direita da barra de abas (`+` e `⟩` em destaque, o resto em dica); o título do quadro com a chave `« key` em chip e o rodapé do quadro com rótulo; a alça `┃` do quadro na cor de destaque (a do mockup); o segmento de decisões do cabeçalho em amarelo e negrito; os cabeçalhos de seção da lateral, o cenário selecionado realçado como no mockup e o marcador de ocioso em cor apagada.
+- [V] Uma linha nova na lateral: **Plugins** (`◫ Plugins` com a tecla), ao lado de Configurações, como no mockup. Abre a aba Plugins pela ação que já existia (`tabs.open.plugins`); a chave de tradução `layout.sidebar.plugins` entra em `en` e `pt-BR`. É a única mudança visível além de cor e alinhamento.
+- [V] Depois das correções, a estrutura é 0 nas quatro telas, a paleta fica abaixo de 0,35%, e cor e peso abaixo de 1,3% e 0,6%. O fundo de `main` (2,17%) e de `focus` (2,08%) vem do rótulo da aba (o mockup corta o rótulo com `…`, a TUI não) e do realce da linha do cenário.
+- [V] O limite funciona: com `OT_TUI_FIDELITY_THRESHOLD=0.001` o teste reprova; com `OT_TUI_FIDELITY_MODE=off` não faz nada.
+- [N] A suíte de testes existente não rodou nesta máquina (ordem do dono: agentes de código não rodam vitest). Isso inclui os testes de mouse e da lateral que podem procurar a linha de Configurações, e o `theme.screens.test.tsx`. O resultado vale o da CI.
+- [N] As cores num terminal de verdade (Alacritty, o terminal do Claude desktop) e os cortes em larguras reais não foram olhados: a comparação mede o quadro ANSI em truecolor, não a tela de um terminal.
+
+**O que não foi corrigido, por precisar de decisão do dono [proposta]** (a lista inteira está em `out/<tela>.diff.txt`):
+- **Rótulos de teclas** (N35): `Alt+S` e `Ctrl+Shift+←/→` na TUI, `^B` e `^←/^→` no mockup. O dono decidiu em 2026-12-01 que a TUI segue o mockup (N408); o P22e troca os atalhos onde o registro não acusa conflito com a caixa de texto e relata os que ficam.
+- **Rótulo das abas**: o mockup corta com `…` para caber (`Visão … ✕`), a TUI mostra o rótulo inteiro e rola a barra (a aba `Configurações` empurra a `Visão geral` para fora). Cortar o rótulo é mudança de comportamento.
+- **Conteúdo das abas**: a aba Trajetórias do mockup é uma lista de tentativas com a selecionada realçada e o detalhe ao lado, e a de Configurações tem a sub-aba `Papéis` realçada; a TUI mostra a trajetória de uma peça e outra organização. Isso responde por quase todo o fundo de `traj` e `config`, e por isso o `tui.fidelity.baselines` guarda os limites `0,26` e `0,37` (medido 25,36% e 36,09%, margem de meio ponto) em vez de afrouxar o `threshold` geral. Cada entrada sai quando a causa for resolvida.
+- **Chat**: o histórico, o cartão de decisão e o título (`Peça #14 · Login OAuth ...`) do mockup dependem de dados que o daemon falso não tem, e o título do chat na TUI é o nome do cenário.
+- **Cabeçalho**: o ponto de "ao vivo" é verde na TUI e branco no mockup; o texto da jogada e a chave `F1` diferem.
+- **Seções da lateral e do painel**: `ASSINATURAS` e `TERMINADAS` ordenadas de outro jeito, `Eventos` e `Cota` com outro conteúdo, o `+` no cabeçalho de `ASSINATURAS`, e a alça de redimensionar a lateral (N277), que o mockup só mostra na borda do chat.
+- O `threshold` padrão `0,03` e o `textMinimum` `0,5` são **[proposta]**: vêm do pior valor medido depois das correções (2,17% de fundo e 57% de texto igual), não de um alvo.
+
+**Roteiro manual do dono (só o que o automático não cobre):**
+1. As cores do tema `otheater` num terminal de verdade, em Alacritty e no terminal do Claude desktop (os fundos `#232a44` e `#2b3140`, e se o azul do cabeçalho se distingue).
+2. Os cortes e as quebras em larguras reais (por exemplo 100, 120 e 160 colunas), que a comparação só faz em 140x42.
+3. As diferenças de conteúdo da lista acima: qual lado vale (mockup ou TUI).
+
+O automático já cobriu: a estrutura dos quadros, a paleta, o fundo, a cor e o peso nas quatro telas em 140x42, e a falha do job quando um limite é passado.
+
+### P22b. Telas novas da Fase 12 no `tui.html`
+
+**Arquivos:** `docs/framework-ideas/mockup/tui.html` e `tui-render.cjs` (nenhum arquivo do P22a).
+
+**O que faz:** desenha no `tui.html` as telas novas da Fase 12 que a TUI vai ter, com a revisão do dono antes de qualquer código na TUI. Só quando ele aprovar, cada tela ganha uma fixture em `packages/tui/fidelity/fixtures.ts` e passa a ser comparada.
+- As variantes dos padrões das TUIs de referência (N403, seção AI Agents do awesome-tuis, indicada pelo dono em 2026-12-01), como **[proposta]**: layout (três colunas com abas Terminal, Mudanças e Arquivos; paleta com seções e rodapé sensível ao contexto; borda do foco e tema ao vivo), estado (símbolos com duração e contador, fila de atenção, Atores do turno e direcionar), permissão e diff (cartão com diff e uma vez, sessão ou negar; diff recolhível no chat; unificado e lado a lado) e cotas (linha do compositor, tabela de contas com % e reset por janela, previsão e explicação da rota). Só ideias de interface: crush (FSL), SpurCode (GPL) e Toad (AGPL) não têm código nem texto reaproveitados.
+- A janela "Sobre" com ASCII art (N404): a cortina de palco com o letreiro OTHEATER em meios-blocos e gradiente (escolha do dono em 2026-12-01, no lugar da primeira arte em ASCII), a versão compacta para terminal estreito, e o conteúdo (versão, build, daemon, licença, créditos e links), aberta pela paleta Ctrl+P, por um link no rodapé da Ajuda e por um splash na partida (`ui.about.splash`, `ui.about.art` e `ui.about.color`). A implementação na TUI vem depois da revisão do dono; o P22b não mexe no `overlays.tsx`.
+- As quatro telas atuais continuam a referência do job `tui-fidelity` até o dono aprovar as variantes.
+
+### P22c, P22d e P22e. As telas do P22b na TUI
+
+O dono mandou levar à TUI, em 2026-12-01, a janela "Sobre", o splash, as variantes N403 e os rótulos de teclas do mockup ("Todas acima"). Os três passos partem da main e mexem em arquivos próprios, salvo ganchos mínimos em `shell.tsx`.
+
+- **P22c** (`packages/tui/src/about/`): a janela "Sobre" com a arte larga (80x12) e a compacta (56x8), o splash de tela inteira e as chaves `ui.about.*`. Fica para depois: o aviso de valor inválido vira evento quando a TUI tiver canal de evento [N]; o commit e o build do bundle aparecem como "—" [N].
+- **P22d** (`packages/tui/src/variants/`): as três colunas, o bloco Atores do turno, a coluna de contexto (fila de atenção ou mudanças), a tabela de cotas na aba Uso e as chaves `ui.tuiLayout.*`. O cartão de permissão e o diff dobrável estão prontos como modelos e esperam o evento de permissão do P15. As abas Terminal, Mudanças e Arquivos e as teclas `^O`, `x`, `a/A/r` e `v` dependem do registro de teclas do P22e.
+- **P22e**: a paleta com seções e rodapé que muda com o contexto, o tema ao vivo com a borda do painel em foco, e os rótulos de teclas da N35.
+
 ## Fora desta fase
 
 - A sandbox do sistema operacional para os plugins e as ferramentas de rede fica numa fase própria, depois desta (N397). Até lá vale o modelo da Fase 9.
@@ -525,7 +608,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 
 - O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px **[proposta]**.
 - A fidelidade é conferida também com a interface em `en`, numa largura só **[proposta]**.
-- As licenças dos visualizadores de Office e de mídia vão ao dono antes do P12a (R6) **[proposta]**.
+- Os visualizadores de Office e de mídia ficam fora da Fase 12 (N407, dono, 2026-12-01): as licenças duplas voltam ao dono numa fase seguinte (R6).
 - Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 **[proposta]**.
 
 ## Riscos
