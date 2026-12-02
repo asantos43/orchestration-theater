@@ -82,7 +82,20 @@
     "daemonTitle": "Daemon local · {{address}}",
     "daemon": "Daemon · {{address}}",
     "themeTitle": "Alternar tema (agora: {{mode}})",
-    "theme": "Tema"
+    "theme": "Tema",
+    "noScenarios": "Nenhum cenário ainda",
+    "status": {
+      "running": "em execução",
+      "decision": "aguardando você",
+      "done": "concluído",
+      "idle": "parado"
+    }
+  },
+  "session": {
+    "title": "Esta página não tem sessão",
+    "body": "Rode `ot web` de novo para abrir o app com um código novo.",
+    "codeRejected": "O código do endereço já foi usado ou expirou.",
+    "noSession": "A página foi aberta sem código e sem sessão ativa."
   },
   "chat": {
     "pause": "Pausar a peça",

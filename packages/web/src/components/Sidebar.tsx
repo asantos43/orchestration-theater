@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
+import { FILTER_KIND, useSidebarScenarios } from '../scenario-items.js';
 import {
   SAMPLE_DAEMON_ADDRESS,
   SAMPLE_FILTERS,
-  SAMPLE_SCENARIOS,
   SAMPLE_SUBSCRIPTIONS,
   WARN_PERCENT,
   type SampleSubscription,
@@ -112,7 +113,23 @@ export function Sidebar(props: SidebarProps) {
   const shell = useShell();
   const collapsed = layout.sidebarCollapsed;
   const [filter, setFilter] = useState<string>('all');
-  const [selected, setSelected] = useState<string>('loja-api');
+  const scenarios = useSidebarScenarios();
+  // The mockup opens with its first example selected; with the daemon, nothing is selected yet.
+  const [selected, setSelected] = useState<string | undefined>(
+    scenarios.live ? undefined : 'loja-api',
+  );
+  const connection = useApiConnection();
+  const client = useApiClient();
+  const daemonAddress = client === undefined ? SAMPLE_DAEMON_ADDRESS : new URL(client.url).host;
+  const daemonDot =
+    connection === undefined || connection === 'open'
+      ? 'ok'
+      : connection === 'closed'
+        ? 'err'
+        : 'wait';
+  // The mockup's chips only mark themselves; with the daemon's scenarios they also filter. [proposta]
+  const kind = scenarios.live ? FILTER_KIND[filter] : undefined;
+  const visible = scenarios.items.filter((s) => kind === undefined || s.kind === kind);
 
   const toggleSection = (id: string) => (event: MouseEvent<HTMLDivElement>) => {
     if ((event.target as Element).closest('.add') !== null) return;
@@ -159,7 +176,7 @@ export function Sidebar(props: SidebarProps) {
                 </span>
               ))}
             </div>
-            {SAMPLE_SCENARIOS.map((s) => (
+            {visible.map((s) => (
               <div
                 key={s.id}
                 className={selected === s.id ? 'item on' : 'item'}
@@ -169,12 +186,19 @@ export function Sidebar(props: SidebarProps) {
               >
                 <span className={`ic ${s.kind}`}>{t(`sidebar.kinds.${s.kind}`)}</span>
                 <div className="nm">
-                  <div>{s.id}</div>
-                  <small>{t(`sample.scenarios.${s.id}`)}</small>
+                  <div>{s.name}</div>
+                  <small>{s.status}</small>
                 </div>
                 <DotSpan kind={s.dot} />
               </div>
             ))}
+            {scenarios.live && scenarios.loaded && visible.length === 0 ? (
+              <div className="item">
+                <div className="nm">
+                  <small>{t('sidebar.noScenarios')}</small>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
         <div className={subsClosed ? 'sec closed' : 'sec'} data-sec="ass">
@@ -207,11 +231,11 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="rail">
-        {SAMPLE_SCENARIOS.map((s) => (
+        {visible.map((s) => (
           <div
             key={s.id}
             className={selected === s.id ? 'item on' : 'item'}
-            title={t('sidebar.railTitle', { name: s.id, status: t(`sample.scenarios.${s.id}`) })}
+            title={t('sidebar.railTitle', { name: s.name, status: s.status })}
             onClick={() => {
               setSelected(s.id);
             }}
@@ -253,12 +277,9 @@ export function Sidebar(props: SidebarProps) {
           <span className="gl">⚙</span>
           <span className="lbl">{t('sidebar.settings')}</span>
         </button>
-        <div
-          className="daemon"
-          title={t('sidebar.daemonTitle', { address: SAMPLE_DAEMON_ADDRESS })}
-        >
-          <span className="dot ok"></span>
-          <span className="lbl">{t('sidebar.daemon', { address: SAMPLE_DAEMON_ADDRESS })}</span>
+        <div className="daemon" title={t('sidebar.daemonTitle', { address: daemonAddress })}>
+          <span className={`dot ${daemonDot}`}></span>
+          <span className="lbl">{t('sidebar.daemon', { address: daemonAddress })}</span>
         </div>
         <button
           className="nav"
