@@ -41,6 +41,16 @@ describe('the workflows block of the configuration', () => {
     expect(() => parseConfig('workflows:\n  builtin:\n    other: 1\n')).toThrow();
   });
 
+  it('takes workflows.play.engine (play_runner by default, workflow_runtime) and refuses another mode (P20)', () => {
+    expect(parseConfig('').workflows.play).toEqual({ engine: 'play_runner' });
+    expect(DEFAULT_WORKFLOWS_SETTINGS.play).toEqual({ engine: 'play_runner' });
+    expect(
+      parseConfig('workflows:\n  play:\n    engine: workflow_runtime\n').workflows.play,
+    ).toEqual({ engine: 'workflow_runtime' });
+    expect(() => parseConfig('workflows:\n  play:\n    engine: both\n')).toThrow();
+    expect(() => parseConfig('workflows:\n  play:\n    unknown: 1\n')).toThrow();
+  });
+
   it('takes the simulate keys and refuses a bad limit, mode or policy', () => {
     expect(parseConfig('').workflows.simulate).toEqual({
       max_steps: 200,
