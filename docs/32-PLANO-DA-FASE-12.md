@@ -139,7 +139,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o P7 e o P9, depois `fail` | P3 | D2 (N386) e N401 |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o merge do P15b, depois `fail` | P3 | D2 (N386), N401 e N415 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `tui.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P22a | N402; os modos [proposta] |
@@ -491,7 +491,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - executores só de leitura em modo `api`, com os nomes brutos das chaves de limite como rótulo;
   - sem botão de instalar plugin em modo `api` (a instalação é por Bundles);
   - os controles de teto, "ao exceder" e troca de chave não aparecem em modo `api` (sem rota), e a lista de modelos depois do login (N324 B2) não foi portada;
-  - o `web.fidelity.mode` continua `report` (a pergunta ao dono: voltar para `fail` agora que a lateral e as quatro telas existem?), e o `+` de cenário da lateral continua inerte (é do P7).
+  - o `web.fidelity.mode` continua `report` e volta para `fail` no merge do P15b (N415, dono, 2026-12-02), e o `+` de cenário da lateral continua inerte (é do P7).
 
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
 - **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
@@ -743,12 +743,12 @@ O dono mandou levar à TUI, em 2026-12-01, a janela "Sobre", o splash, as varian
 - A sandbox do sistema operacional para os plugins e as ferramentas de rede fica numa fase própria, depois desta (N397). Até lá vale o modelo da Fase 9.
 - O pareamento por QR e a tela Aparelhos no celular ficam na Fase 14 (N398).
 
-## Dúvidas da auditoria (N395) **[proposta]**
+## Dúvidas da auditoria (N395), decididas na N415
 
-- O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px **[proposta]**.
-- A fidelidade é conferida também com a interface em `en`, numa largura só **[proposta]**.
+- O toque vale desde o início: alvos de 44 px e gestos básicos na web, conferidos pelo Playwright em 760 px (N415, dono, 2026-12-02).
+- A fidelidade é conferida também com a interface em `en`, numa largura só (N415, dono, 2026-12-02).
 - Os visualizadores de Office e de mídia ficam fora da Fase 12 (N407, dono, 2026-12-01): as licenças duplas voltam ao dono numa fase seguinte (R6).
-- Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 **[proposta]**.
+- Os modos `per_domain` e `always` do `browser.write_approval` usam a porta assíncrona do P15 (N415, dono, 2026-12-02).
 
 ## Riscos
 
