@@ -27,13 +27,15 @@ afterAll(() => {
 afterEach(cleanupApps);
 
 const SIZE = { columns: 140, rows: 42 };
+/** The tests start from the thick border of the focus, which is the default of the app. */
+const THICK_SETTINGS: UiSettings = { ...TEST_UI_SETTINGS, focusBorder: 'thick' };
 /** `#ffb454` as a background and as a foreground: the thick border and the title chip of the focus, dark. */
 const DARK_FOCUS = '48;2;255;180;84';
 /** `#b36b00`: the same in the light twin. */
 const LIGHT_FOCUS = '48;2;179;107;0';
 
 async function open(
-  settings: UiSettings = TEST_UI_SETTINGS,
+  settings: UiSettings = THICK_SETTINGS,
 ): Promise<{ app: RenderedApp; online: FakeOnline; calls: { path: string; body: unknown }[] }> {
   const online = fakeOnline();
   seedStores(online.stores);
@@ -90,7 +92,7 @@ describe('the palette by sections', () => {
   });
 
   it('ui.paletteLayout: flat has no section titles and no Tab hint', async () => {
-    const { app } = await open({ ...TEST_UI_SETTINGS, paletteLayout: 'flat' });
+    const { app } = await open({ ...THICK_SETTINGS, paletteLayout: 'flat' });
     app.press('\x1bk');
     const frame = await app.waitForText('Command palette');
     expect(frame).not.toContain('SCREENS');
@@ -128,7 +130,7 @@ describe('the theme picker', () => {
   });
 
   it('ui.themePreview: off moves the cursor without changing the screen until Enter', async () => {
-    const { app } = await open({ ...TEST_UI_SETTINGS, themePreview: 'off' });
+    const { app } = await open({ ...THICK_SETTINGS, themePreview: 'off' });
     await openThemePicker(app);
     app.press('\x1b[B');
     await app.settle();
@@ -148,7 +150,7 @@ describe('the border of the focus', () => {
   });
 
   it('ui.focusBorder: round keeps the round border everywhere', async () => {
-    const { app } = await open({ ...TEST_UI_SETTINGS, focusBorder: 'round' });
+    const { app } = await open({ ...THICK_SETTINGS, focusBorder: 'round' });
     const frame = app.frame();
     expect(frame).not.toContain('┏');
     expect(frame).toContain('╭');

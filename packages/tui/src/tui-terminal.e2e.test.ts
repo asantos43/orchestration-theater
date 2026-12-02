@@ -29,7 +29,8 @@ const TEST_TIMEOUT = 120_000;
 /** The colours of the `otheater` theme (the mockup), as the terminal draws them. */
 const OTHEATER = {
   header: '#3a46a8',
-  borderActive: '#7d8cff',
+  /** The thick border of the area with the focus (`b-hot`, N403). */
+  focus: '#ffb454',
   border: '#3a4150',
 } as const;
 
@@ -113,7 +114,7 @@ describe.each(backends)('the TUI in a real terminal (%s)', (backend) => {
         await term.waitIdle();
         expect((await cellAt(term, 3, 0)).bg).toBe(OTHEATER.header);
         // The chat has the focus when the TUI opens; the side bar does not.
-        expect((await cellAt(term, CORNER.chat, CORNER.y)).fg).toBe(OTHEATER.borderActive);
+        expect((await cellAt(term, CORNER.chat, CORNER.y)).fg).toBe(OTHEATER.focus);
         expect((await cellAt(term, CORNER.sidebar, CORNER.y)).fg).toBe(OTHEATER.border);
       });
     },

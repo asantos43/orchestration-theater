@@ -171,11 +171,11 @@ describe('the keys of the layout, as CSI-u (ui.keyboard.protocol on)', () => {
     }
     await app.waitForText('message number 100');
     app.press(KITTY.ctrlHome);
-    await app.waitForText(/message number 1\s+│/);
+    await app.waitForText(/message number 1\s+[│┃]/);
     expect(app.frame()).not.toContain('message number 100');
     app.press(KITTY.ctrlEnd);
-    await app.waitForText(/message number 100\s+│/);
-    expect(app.frame()).not.toMatch(/message number 1\s+│/);
+    await app.waitForText(/message number 100\s+[│┃]/);
+    expect(app.frame()).not.toMatch(/message number 1\s+[│┃]/);
   });
 
   it('Ctrl+Q as CSI-u saves the layout and ends the app', async () => {
