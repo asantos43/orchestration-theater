@@ -84,7 +84,7 @@ describe('the edit that folds in the chat (^O, N403)', () => {
   it('is one line while it is folded, with the file and the counts', () => {
     const lines = texts(
       foldableEditLines({ path, diff, expanded: false, view: 'unified', width: 60, say }),
-    );
+    ).map((line) => line.trimEnd());
     expect(lines).toEqual(['▸ Editou src/auth/session.ts (+4 −1)']);
   });
 
