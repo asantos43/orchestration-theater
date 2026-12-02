@@ -40,6 +40,18 @@ export interface TerminalRigOptions {
   readonly launcher?: ProcessLauncher | null;
 }
 
+/**
+ * On a platform with no real launcher (Windows today), the refusal tests still need an adapter, so
+ * that the checks that come after `no_launcher` run. This one refuses to start anything; the tests
+ * that start a process use `describeWithLauncher` and are skipped there.
+ */
+const stubLauncher: ProcessLauncher = {
+  id: 'stub',
+  implements: { port: 'ProcessLauncher', range: '*' },
+  capabilities: () => ({ treeKill: 'descendants', memoryLimit: false, suspendedStart: false }),
+  launch: () => Promise.reject(new Error('no process launcher on this platform (test stub)')),
+};
+
 /** The defaults of the configuration, with a short wait for the tests. */
 export function sessionDefaults(patch: Partial<TerminalSessionConfig> = {}): TerminalSessionConfig {
   return { ...parseConfig('').terminal.session, run_wait: 10_000, ...patch };
@@ -58,7 +70,8 @@ export async function terminalRig(options: TerminalRigOptions = {}): Promise<Ter
     folder: worktree,
   });
   const situations = new RecordingSituations();
-  const launcher = options.launcher === null ? undefined : (options.launcher ?? defaultLauncher());
+  const launcher =
+    options.launcher === null ? undefined : (options.launcher ?? defaultLauncher() ?? stubLauncher);
   const adapter =
     launcher === undefined
       ? undefined
