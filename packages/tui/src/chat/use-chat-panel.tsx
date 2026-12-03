@@ -25,6 +25,8 @@ import {
   createChatState,
   newProjectLine,
   isShellLine,
+  replyOptionsModel,
+  replyOptionsOf,
   oneLine,
   SHELL_COMMAND_SHOWN,
   ChatSession,
@@ -45,6 +47,7 @@ import {
   cardClick,
   cardKey,
   cardKeyOf,
+  cardKeyOrOther,
   cardLines,
   createCardState,
   type CardKeymap,
@@ -603,6 +606,39 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
     applyPicker(cardClick(current.model, current.state, index, 'answer'));
   };
 
+  // ---- The options of the last reply (issue #570, part 2, N421) ----------------------------------
+  // A numbered list at the end of the last reply of the Director is a list to pick from, with the
+  // keys, the numbers and the clicks of the decision card; the pick goes as a message. It has the
+  // keyboard as the card does (`ui.chat.decisionFocus`), and a letter goes on in the line of
+  // "Other", so writing is not lost [proposta]. `ui.chat.options: text` leaves the list as text.
+  const replyList = useMemo(
+    () => (config.chat.options === 'list' ? replyOptionsOf(state) : undefined),
+    [config.chat.options, state],
+  );
+  const replyModel = useMemo(
+    (): CardModel | undefined =>
+      replyList === undefined
+        ? undefined
+        : replyOptionsModel(replyList, {
+            title: t('layout.chat.options.title'),
+            other: t('layout.chat.card.other'),
+          }),
+    [replyList, t],
+  );
+  const replyCard = useRef<{ id: string; state: CardState } | undefined>(undefined);
+  if (replyModel !== undefined && replyCard.current?.id !== replyModel.decisionId) {
+    replyCard.current = { id: replyModel.decisionId, state: createCardState(replyModel) };
+  }
+  if (replyModel === undefined) replyCard.current = undefined;
+  const replyState = replyCard.current?.state;
+  const showOptions = replyModel !== undefined && !showCard;
+  const optionsFocused =
+    showOptions &&
+    props.active &&
+    state.confirm === undefined &&
+    !pickerOpen &&
+    !isAside(replyModel.decisionId);
+
   // ---- Keys -------------------------------------------------------------------------------------
   const failed = (error: unknown): void => {
     session?.local('sendFailed', { message: errorText(error) });
@@ -639,6 +675,13 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
       applyPicker(cardKey(open.model, open.state, pick));
       return true;
     }
+    const reply = replyCard.current;
+    if (optionsFocused && reply !== undefined) {
+      const key = cardKeyOf(event, cardKeys, reply.state.typing);
+      if (key === undefined) return false;
+      applyReply(cardKeyOrOther(replyModel, reply.state, key));
+      return true;
+    }
     const current = card.current;
     if (!cardFocused || current === undefined) return false;
     const key = cardKeyOf(event, cardKeys, current.state.typing);
@@ -665,6 +708,32 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
       }
     }
     redraw();
+  };
+
+  /** A step of the options of the reply: set aside like the card, and the pick sent as a message. */
+  const applyReply = (result: CardStepResult): void => {
+    const current = replyCard.current;
+    if (session === undefined || current === undefined || replyModel === undefined) return;
+    current.state = result.state;
+    if (result.aside === true) {
+      if (auto) toggled.current.add(replyModel.decisionId);
+      else toggled.current.delete(replyModel.decisionId);
+    }
+    if (result.done !== undefined) {
+      try {
+        session.submit(result.done.summary);
+      } catch (error) {
+        failed(error);
+      }
+    }
+    redraw();
+  };
+
+  const onReplyOption = (index: number): void => {
+    const current = replyCard.current;
+    if (session === undefined || state.confirm !== undefined) return;
+    if (!optionsFocused || current === undefined) return;
+    applyReply(cardClick(replyModel, current.state, index, config.chat.decisionClick));
   };
 
   // A click on an option does what the keys of the card do (P14, N34); the mouse layer only calls
@@ -700,12 +769,14 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
           return true;
         }
         return openPicker();
-      case 'decision.open':
-        if (!showCard) return false;
-        if (auto) toggled.current.delete(model.decisionId);
-        else toggled.current.add(model.decisionId);
+      case 'decision.open': {
+        const id = showCard ? model.decisionId : showOptions ? replyModel.decisionId : undefined;
+        if (id === undefined) return false;
+        if (auto) toggled.current.delete(id);
+        else toggled.current.add(id);
         redraw();
         return true;
+      }
       default:
         return false;
     }
@@ -728,7 +799,12 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
                 ? `${String(Math.min(cardState.step + 1, model.total))}/${String(model.total)}`
                 : '',
           })
-        : [];
+        : optionsFocused && replyState !== undefined
+          ? cardLines(replyModel, replyState, props.width, maxCard, {
+              typingPrompt: t('layout.chat.card.typing'),
+              progress: '',
+            })
+          : [];
   const footer =
     config.chat.directorFooter === 'on' && directorView !== undefined
       ? clip(directorFooter(directorView, directorKey, t), props.width)
@@ -739,7 +815,9 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   const hint =
     showCard && !cardFocused
       ? clip(t('layout.chat.card.hint', { key: openKey, count: state.asks.length }), props.width)
-      : undefined;
+      : showOptions && !optionsFocused
+        ? clip(t('layout.chat.options.hint', { key: openKey }), props.width)
+        : undefined;
   const working =
     workingPhase === undefined
       ? undefined
@@ -761,7 +839,11 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
           props.width,
         );
   const visible =
-    suggestions.length > 0 && !cardFocused && !pickerFocused && state.confirm === undefined;
+    suggestions.length > 0 &&
+    !cardFocused &&
+    !pickerFocused &&
+    !optionsFocused &&
+    state.confirm === undefined;
   const inputRows =
     (workingLine === undefined ? 0 : 1) +
     Math.max(1, boxRows) +
@@ -796,9 +878,13 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
           <ClickTarget
             key={index}
             width={props.width}
-            enabled={pickerFocused || cardState?.typing !== true}
+            enabled={
+              pickerFocused ||
+              (optionsFocused ? replyState?.typing !== true : cardState?.typing !== true)
+            }
             onClick={() => {
               if (pickerFocused) onPickerOption(option);
+              else if (optionsFocused) onReplyOption(option);
               else onOption(option);
             }}
           >
@@ -836,7 +922,13 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         onChange={onChange}
         onRows={setBoxRows}
         complete={complete}
-        isActive={props.active && !cardFocused && !pickerFocused && state.confirm === undefined}
+        isActive={
+          props.active &&
+          !cardFocused &&
+          !pickerFocused &&
+          !optionsFocused &&
+          state.confirm === undefined
+        }
       />
       {reserveFooter && <Text> </Text>}
       {footer !== undefined && (
@@ -858,7 +950,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   return {
     messages,
     stateParts,
-    decisionFocused: cardFocused || confirmFocused || pickerFocused,
+    decisionFocused: cardFocused || confirmFocused || pickerFocused || optionsFocused,
     inputRows,
     input,
     onKey,

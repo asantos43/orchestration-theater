@@ -22,6 +22,7 @@ export * from './chat/session.js';
 export * from './chat/shell.js';
 export * from './chat/new-project.js';
 export * from './chat/suggest.js';
+export * from './chat/reply-options.js';
 export * from './setup/account-form.js';
 export * from './setup/api.js';
 export * from './setup/effort-pick.js';

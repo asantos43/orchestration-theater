@@ -389,6 +389,8 @@ export const UI_CHAT_TOOLS_MODES = ['collapsed', 'expanded', 'hidden'] as const;
  * `off` none.
  */
 export const UI_CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
+/** `list`: a numbered list at the end of the last reply of the Director is offered to pick from; `text`: it stays text (#570, N421). */
+export const UI_CHAT_OPTIONS_MODES = ['list', 'text'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -406,7 +408,8 @@ export const UI_CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
  * - `working` (issue #564): `spinner` (default), `text` or `off`;
  * - `markdown` (issue #566): `director` (default), `all` or `off`;
  * - `tools` (issue #570): `collapsed` (default), `expanded` or `hidden`;
- * - `turnFooter` (issue #570): `full` (default), `time` or `off`.
+ * - `turnFooter` (issue #570): `full` (default), `time` or `off`;
+ * - `options` (issue #570, N421): `list` (default) or `text`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -421,6 +424,7 @@ export const UiChatConfigSchema = z.strictObject({
   markdown: z.enum(UI_CHAT_MARKDOWN_MODES).default('director'),
   tools: z.enum(UI_CHAT_TOOLS_MODES).default('collapsed'),
   turnFooter: z.enum(UI_CHAT_TURN_FOOTER_MODES).default('full'),
+  options: z.enum(UI_CHAT_OPTIONS_MODES).default('list'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

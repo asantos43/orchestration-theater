@@ -439,6 +439,7 @@ describe('parseConfig', () => {
       markdown: 'director',
       tools: 'collapsed',
       turnFooter: 'full',
+      options: 'list',
     });
     const yaml =
       'ui:\n  chat:\n    queue: hold\n    suggestions: 0\n    esc: off\n    decisionClick: select\n';
@@ -455,6 +456,7 @@ describe('parseConfig', () => {
       markdown: 'director',
       tools: 'collapsed',
       turnFooter: 'full',
+      options: 'list',
     });
     expect(parseConfig('ui:\n  chat:\n    directorFooter: off\n').ui.chat.directorFooter).toBe(
       'off',

@@ -161,6 +161,10 @@
       "retrying": "reconnecting",
       "closed": "disconnected"
     },
+    "options": {
+      "title": "Pick one of the options of the reply",
+      "hint": "A click or a number sends it; another answer goes in the box."
+    },
     "card": {
       "title": {
         "default": "The Director needs a decision",

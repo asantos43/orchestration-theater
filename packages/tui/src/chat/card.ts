@@ -252,6 +252,23 @@ export function cardKey(model: CardModel, state: CardState, key: CardKey): CardS
   }
 }
 
+/**
+ * A key press of a list whose last option is typed (the options of a reply, issue #570, N421): a
+ * text key that picks no option starts the typing line of the option `other` with that text, so
+ * writing goes on while the list has the keyboard [proposta]; any other key is `cardKey`'s.
+ */
+export function cardKeyOrOther(model: CardModel, state: CardState, key: CardKey): CardStepResult {
+  const step = model.stepAt(state.step, state.picks);
+  if (step === undefined || state.typing || key.kind !== 'text') return cardKey(model, state, key);
+  const digit = /^[1-9]$/u.test(key.text) ? Number(key.text) : 0;
+  if (digit >= 1 && digit <= step.options.length) return cardKey(model, state, key);
+  const other = step.options.findIndex((option) => option.id === OTHER);
+  if (other < 0) return { state };
+  return {
+    state: { ...state, cursor: other, typing: true, pending: [OTHER], text: key.text },
+  };
+}
+
 // ---- Drawing ------------------------------------------------------------------------------------
 
 export interface CardLine {

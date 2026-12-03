@@ -171,6 +171,9 @@ export type ChatToolsMode = (typeof CHAT_TOOLS_MODES)[number];
 /** `ui.chat.turn_footer` (issue #570): the footer under the reply of a turn of the Director. */
 export const CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
 export type ChatTurnFooterMode = (typeof CHAT_TURN_FOOTER_MODES)[number];
+/** `ui.chat.options` (issue #570, N421): the numbered list at the end of the last reply. */
+export const CHAT_OPTIONS_MODES = ['list', 'text'] as const;
+export type ChatOptionsMode = (typeof CHAT_OPTIONS_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -195,6 +198,8 @@ export interface UiChatSettings {
   readonly tools: ChatToolsMode;
   /** The footer of a turn (issue #570): `full` (duration, time, tokens, cost), `time` or `off`. */
   readonly turnFooter: ChatTurnFooterMode;
+  /** The numbered list at the end of the last reply (issue #570): `list` to pick from, or `text`. */
+  readonly options: ChatOptionsMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -481,6 +486,7 @@ export const DEFAULT_CHAT: UiChatSettings = {
   markdown: 'director',
   tools: 'collapsed',
   turnFooter: 'full',
+  options: 'list',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -804,6 +810,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
       markdown: oneOf(field(chat, 'markdown'), CHAT_MARKDOWN_MODES, DEFAULT_CHAT.markdown),
       tools: oneOf(field(chat, 'tools'), CHAT_TOOLS_MODES, DEFAULT_CHAT.tools),
       turnFooter: oneOf(field(chat, 'turnFooter'), CHAT_TURN_FOOTER_MODES, DEFAULT_CHAT.turnFooter),
+      options: oneOf(field(chat, 'options'), CHAT_OPTIONS_MODES, DEFAULT_CHAT.options),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),

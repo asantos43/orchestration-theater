@@ -570,6 +570,10 @@
         "closed": "disconnected"
       },
       "confirmLine": "{{command}}: {{prompt}} Enter confirms, Esc cancels.",
+      "options": {
+        "title": "Pick one of the options of the reply",
+        "hint": "The reply has options to pick from. {{key}} opens them."
+      },
       "card": {
         "title": {
           "default": "The Director needs a decision",

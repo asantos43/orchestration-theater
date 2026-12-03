@@ -406,6 +406,15 @@
   font-size: 11.5px;
   color: var(--muted);
 }
+/* The options of the last reply (#570, part 2, N421): the decision card look, in the accent color,
+   since the list is a shortcut and not a pending decision. [proposta] */
+.decision.reply-options {
+  border-color: var(--accent);
+  background: var(--panel-2);
+}
+.decision.reply-options h4 {
+  color: var(--accent);
+}
 .chat-sugg {
   max-width: 860px;
   margin: 0 auto 6px;

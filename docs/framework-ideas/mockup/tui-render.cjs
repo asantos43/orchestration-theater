@@ -895,6 +895,52 @@ function drawLive(open) {
   footV(open ? [['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']] : [['esc', 'interrompe'], ['^T', 'abre tudo'], ['^P', 'paleta']]);
 }
 
+/* --- #570 parte 2: as opções da última resposta (lista numerada no fim, ui.chat.options: list) --- */
+// Escolhas do dono de 2026-12-03: prompt e texto, envia "N. rótulo", só a última resposta. Foco, Outra e as teclas são [proposta].
+const OPTS = [['Abrir uma demanda curta', 'separa OAUTH_REDIRECT do Google e do GitHub'], ['Abrir o PR assim', 'o redirect do GitHub fica para depois'], ['Esperar', 'eu mesmo ajusto a configuração']];
+function bodyOptions(mode) {
+  return (ix, y, iw) => {
+    seg(ix, y++, [['você', 'you'], [' · 09:41', 'dim']]);
+    put(ix, y++, 'Revise a D2 e me diga se o OAuth está pronto para o PR.', '');
+    y++;
+    seg(ix, y++, [['diretor', 'acc'], [' · 09:43', 'dim']]);
+    y = livePlan(ix, y, false, LIVE_PLAN.map(([, t]) => ['ok', t]));
+    y++;
+    ['Ainda não. O fluxo do Google está pronto, mas o redirect do GitHub usa OAUTH_REDIRECT, que vale /cb, e o', 'teste de callback falha por isso. Posso seguir de três jeitos:'].forEach(l => put(ix, y++, l, ''));
+    y++;
+    OPTS.forEach(([l, d], i) => put(ix, y++, (i + 1) + '. ' + l + ' — ' + d, ''));
+    y++;
+    if (mode === 'hint') {
+      seg(ix, y++, [['A resposta tem opções para escolher. ', 'dim'], ['^O', 'key'], [' as abre.', 'dim']]);
+      return;
+    }
+    const cw = Math.min(iw, 90), top = y;
+    box(ix, top, cw, OPTS.length + 5, '', true);
+    put(ix + 2, top, ' Escolha uma das opções da resposta ', 'ti-on');
+    y = top + 1;
+    const cur = mode === 'other' ? OPTS.length : 0;
+    OPTS.forEach(([l, d], i) => {
+      const sel = i === cur;
+      if (sel) fill(ix + 1, y, cw - 2, 'sel');
+      seg(ix + 2, y++, [[sel ? '› ' : '  ', sel ? 'sel-acc' : 'acc'], [(i + 1) + '. ', sel ? 'sel-acc' : 'dim'], [l, sel ? 'sel' : 'bold'], ['  ' + d, sel ? 'sel' : 'dim']]);
+    });
+    const so = mode === 'other';
+    if (so) fill(ix + 1, y, cw - 2, 'sel');
+    seg(ix + 2, y++, [[so ? '› ' : '  ', so ? 'sel-acc' : 'acc'], [(OPTS.length + 1) + '. ', so ? 'sel-acc' : 'dim'], ['Outra', so ? 'sel' : 'bold'], [so ? '  ▏ só depois do teste de callback' : '  escreva outra resposta', so ? 'sel' : 'dim']]);
+    y++;
+    seg(ix + 2, y, so ? [['enter', 'key'], [' envia  ', 'hint'], ['esc', 'key'], [' volta à lista', 'hint']]
+      : [['1-3', 'key'], [' envia "N. rótulo"  ', 'hint'], ['↑↓ enter', 'key'], [' escolhe  ', 'hint'], ['letra', 'key'], [' abre Outra  ', 'hint'], ['esc', 'key'], [' fecha', 'hint']]);
+  };
+}
+function drawOptions(mode) {
+  reset(); header('');
+  sideRail();
+  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyOptions(mode),
+    hint: mode === 'hint' ? [['enter', 'key'], [' envia  ', 'hint'], ['^O', 'key'], [' abre as opções  ', 'hint'], ['/', 'key'], [' comandos', 'hint']]
+      : [['1-3', 'key'], [' escolhe  ', 'hint'], ['esc', 'key'], [' fecha e volta à caixa', 'hint']] });
+  footV(mode === 'hint' ? [['^O', 'opções'], ['^P', 'paleta']] : [['1-3', 'escolhe'], ['esc', 'fecha'], ['^P', 'paleta']]);
+}
+
 /* --- V5 e V6: permissão com diff e três escolhas (3a), diff recolhível no chat (3b), unificado e lado a lado (3c) --- */
 function permDiffCard(ix, iw, sbs) {
   const dw = Math.min(iw, sbs ? 130 : 100);
@@ -1236,6 +1282,9 @@ const SCREENS = {
   atalhos2: { label: 'Atalhos + Sobre', desc: 'A Ajuda com o link "Sobre" (tecla a) no rodapé, que abre o overlay', src: 'N404 e locales/pt-BR/tui.json [V]. O link e a tecla a são [proposta].', draw() { drawHelp(true); } },
   vivo: { label: 'Turno ao vivo', desc: 'O turno do Diretor em curso: o texto chega aos poucos, o pensamento e as ferramentas ficam recolhidos com o marcador de estado (✓ ⠹ ✗), a consulta ao Consultor é uma linha e o plano mostra o passo atual', src: '#570 (parte 1) e as escolhas do dono de 2026-12-03 (ferramentas recolhidas, mockup por parte). Hoje o chat só mostra a resposta final [V] (director.ts junta os agent_message_chunk); desde o #568 os mesmos updates vão para a trajetória do chat [V]. A chave ui.chat.tools (collapsed, expanded, hidden), a tecla ^T, os ícones e o rodapé com tokens e custo são [proposta]; o custo só aparece quando o executor informa o uso [N].', draw() { drawLive(false); } },
   vivoab: { label: 'Turno ao vivo (aberto)', desc: 'O mesmo turno encerrado, com as linhas abertas (ui.chat.tools: expanded ou enter na linha): o que o Consultor fez, a falha do teste e o rodapé do turno com duração, hora, tokens e custo', src: '#570 (parte 1) e as escolhas do dono de 2026-12-03 (ferramentas recolhidas, mockup por parte). Hoje o chat só mostra a resposta final [V] (director.ts junta os agent_message_chunk); desde o #568 os mesmos updates vão para a trajetória do chat [V]. A chave ui.chat.tools (collapsed, expanded, hidden), a tecla ^T, os ícones e o rodapé com tokens e custo são [proposta]; o custo só aparece quando o executor informa o uso [N].', draw() { drawLive(true); } },
+  opcoes: { label: 'Opções da resposta', desc: 'A última resposta do Diretor termina numa lista numerada: o chat a mostra como opções no estilo do card de decisão; um dígito ou enter envia "N. rótulo" como mensagem', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('list'); } },
+  opcoesout: { label: 'Opções (Outra)', desc: 'Uma letra na lista abre a Outra com o texto já começado; enter envia a resposta livre e esc volta à lista', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('other'); } },
+  opcoesdica: { label: 'Opções (fechadas)', desc: 'Com esc a lista fecha e a caixa volta; uma linha avisa que há opções e ^O as reabre. Qualquer mensagem do Produtor faz a lista sumir', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('hint'); } },
 };
 
 /* ---------------- render ---------------- */

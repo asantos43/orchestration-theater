@@ -306,6 +306,77 @@ describe('a decision of the Producer', () => {
   });
 });
 
+describe('the options of the last reply (#570, N421)', () => {
+  const TITLE = 'Pick one of the options of the reply';
+  const listed = async (
+    socket: () => FakeChatSocket,
+    app: RenderedApp,
+    list = true,
+  ): Promise<string> => {
+    socket().emit(reply(1, 'I can go on in two ways:\n\n1. Open the play\n2. Stop here'));
+    socket().emit(reply(2, '', true));
+    // The list is a choice once the reply is whole; with `text` it stays in the conversation.
+    return app.waitForText(list ? TITLE : 'Stop here');
+  };
+
+  it('picks an option with a number and sends its number and label as a message', async () => {
+    const { app, socket } = await open();
+    const frame = await listed(socket, app);
+    expect(frame).toContain(TITLE);
+    expect(frame).toContain('Other (type the answer)');
+    app.press('2');
+    await waitFor(
+      () => (socket().sentOf('message').length > 0 ? true : undefined),
+      'the message of the pick',
+    );
+    expect(socket().sentOf('message')[0]?.text).toBe('2. Stop here');
+    const after = await app.settle();
+    expect(after).not.toContain(TITLE);
+  });
+
+  it('goes on in the line of Other when a letter is typed, and Enter sends it', async () => {
+    const { app, socket } = await open();
+    await listed(socket, app);
+    await typeText(app, 'neither');
+    await app.waitForText('neither');
+    app.press(ENTER);
+    await waitFor(
+      () => (socket().sentOf('message').length > 0 ? true : undefined),
+      'the typed message',
+    );
+    expect(socket().sentOf('message')[0]?.text).toBe('neither');
+  });
+
+  it('is set aside with Esc and opened again with the decision key', async () => {
+    const { app, socket } = await open();
+    await listed(socket, app);
+    app.press(ESC);
+    const aside = await app.waitForText('The reply has options to pick from');
+    expect(aside).not.toContain(TITLE);
+    expect(socket().sent).toEqual([]);
+    app.press('\x0f');
+    await app.waitForText(TITLE);
+  });
+
+  it('stays text with ui.chat.options: text', async () => {
+    const { app, socket } = await open([], {
+      ...TEST_UI_SETTINGS,
+      chat: { ...TEST_UI_SETTINGS.chat, options: 'text' },
+    });
+    const frame = await listed(socket, app, false);
+    await app.settle();
+    expect(frame).not.toContain(TITLE);
+    expect(await app.settle()).not.toContain(TITLE);
+    await typeText(app, '2');
+    app.press(ENTER);
+    await waitFor(
+      () => (socket().sentOf('message').length > 0 ? true : undefined),
+      'the message typed in the box',
+    );
+    expect(socket().sentOf('message')[0]?.text).toBe('2');
+  });
+});
+
 describe('the keys of the card come from the registry (P26)', () => {
   const question: Extract<ChatServerMessage, { type: 'ask' }> = {
     type: 'ask',

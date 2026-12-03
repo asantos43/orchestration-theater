@@ -49,6 +49,7 @@ describe('parseUiSettings', () => {
         markdown: 'director',
         tools: 'collapsed',
         turnFooter: 'full',
+        options: 'list',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -127,6 +128,7 @@ describe('parseUiSettings', () => {
         working: 'text',
         tools: 'expanded',
         turnFooter: 'time',
+        options: 'text',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -143,12 +145,14 @@ describe('parseUiSettings', () => {
       markdown: 'director',
       tools: 'expanded',
       turnFooter: 'time',
+      options: 'text',
     });
     expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
     expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
     expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');
     expect(parseUiSettings({ chat: { tools: 'all' } }).chat.tools).toBe('collapsed');
     expect(parseUiSettings({ chat: { turnFooter: 'long' } }).chat.turnFooter).toBe('full');
+    expect(parseUiSettings({ chat: { options: 'menu' } }).chat.options).toBe('list');
     expect(parseUiSettings({ chat: { directorFooter: 'off' } }).chat.directorFooter).toBe('off');
     expect(parseUiSettings({ chat: { directorFooter: 'maybe' } }).chat.directorFooter).toBe('on');
     expect(parseUiSettings({ chat: { decisionClick: 'double' } }).chat.decisionClick).toBe(

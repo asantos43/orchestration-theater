@@ -5,6 +5,7 @@ import {
   cardClick,
   cardKey,
   cardKeyOf,
+  cardKeyOrOther,
   cardLines,
   createCardState,
   type CardAnswer,
@@ -14,7 +15,7 @@ import {
   type CardState,
   type CardTexts,
 } from './card.js';
-import type { PendingAsk } from '@otheater/client';
+import { replyOptionsModel, type PendingAsk } from '@otheater/client';
 
 const texts: CardTexts = {
   title: 'Decision',
@@ -425,5 +426,45 @@ describe('cardLines and the mouse (P14)', () => {
     ]);
     expect(lines.filter((line) => line.option === 1)).toHaveLength(1);
     expect(lines.filter((line) => line.option === 2)).toHaveLength(1);
+  });
+});
+
+describe('cardKeyOrOther (#570, N421)', () => {
+  const model = replyOptionsModel(
+    {
+      entryId: 'e1',
+      options: [
+        { number: 1, label: 'Open', description: '' },
+        { number: 2, label: 'Stop', description: '' },
+      ],
+    },
+    { title: 'Pick', other: 'Other' },
+  );
+  const text = (value: string): CardKey => ({ kind: 'text', text: value });
+
+  it('picks an option with its digit', () => {
+    expect(cardKeyOrOther(model, createCardState(model), text('2')).done?.summary).toBe('2. Stop');
+  });
+
+  it('starts the line of Other with a letter or a digit that picks nothing', () => {
+    const typed = cardKeyOrOther(model, createCardState(model), text('n')).state;
+    expect(typed).toMatchObject({ typing: true, text: 'n', cursor: 2, pending: ['other'] });
+    const done = cardKey(model, cardKey(model, typed, text('o')).state, enter).done;
+    expect(done?.summary).toBe('no');
+    expect(cardKeyOrOther(model, createCardState(model), text('7')).state.text).toBe('7');
+  });
+
+  it('ignores a letter when the list has no line to type', () => {
+    const plain = replyOptionsModel(
+      {
+        entryId: 'e1',
+        options: [
+          { number: 1, label: 'A', description: '' },
+          { number: 2, label: 'B', description: '' },
+        ],
+      },
+      { title: 'Pick' },
+    );
+    expect(cardKeyOrOther(plain, createCardState(plain), text('x')).state.typing).toBe(false);
   });
 });
