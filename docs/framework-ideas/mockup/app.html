@@ -136,6 +136,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sys .tag{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--panel-2);color:var(--sys);flex:none;margin-top:1px}
 .sys.warn .tag{color:var(--warn);background:var(--warn-soft)} .sys.ok .tag{color:var(--ok);background:var(--ok-soft)}
 .sys time{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint);flex:none}
+/* #570 parte 1: o turno ao vivo do Diretor. ui.chat.tools [proposta]: collapsed (padrão), expanded, hidden */
+.m.orq.live{max-width:92%;width:92%}
+.live .tl{margin:2px 0;font-size:12.5px}
+.live .tl>summary{list-style:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.live .tl>summary::-webkit-details-marker{display:none}
+.live .tl>summary::before{content:"▸";display:inline-block;color:var(--faint);width:12px}
+.live .tl[open]>summary::before{content:"▾"}
+.live .tl b{font-family:var(--mono);font-weight:600;color:var(--text)}
+.live .tl .st{display:inline-block;width:14px;text-align:center;margin-right:4px}
+.live .tl .st.ok{color:var(--ok)} .live .tl .st.fail{color:var(--err)} .live .tl .st.run{color:var(--accent)}
+.live .tl .x{float:right;margin-left:8px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.live .tl>div{margin:4px 0 6px 18px;padding:6px 8px;border-left:2px solid var(--line-2);font-size:12px;color:var(--muted)}
+.live .tl ol{margin:0;padding-left:18px}
+.live .say{margin-top:6px}
+.live .caret{display:inline-block;width:7px;height:1em;background:var(--text);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+.live .working{margin-top:8px;font-size:12px;color:var(--accent);line-height:1.7}
+.live .working kbd{font-family:var(--mono);font-size:10.5px;padding:0 5px;border:1px solid var(--line-2);border-radius:4px;color:var(--muted)}
+.turnfoot{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:8px;padding-top:6px;border-top:1px dashed var(--line-2)}
+.turnfoot .ok{color:var(--ok)}
 .decision{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:12px 14px}
 .decision h4{margin:0 0 4px;font-size:13px;color:var(--warn)}
 .decision p{margin:0 0 10px}
@@ -728,6 +747,24 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
         <h4>⚑ Decisão do Produtor · D2</h4>
         <p>O Ator da D2 precisa de credenciais de teste do Google para validar o callback. Uso um mock do provedor agora e deixo o teste real para quando você configurar, ou espero você configurar?</p>
         <div class="opts"><button class="btn pri" data-decide="Usar mock do provedor">Usar mock agora</button><button class="btn" data-decide="Esperar credenciais">Vou configurar</button></div>
+      </div>
+      <!-- #570 parte 1 [proposta]: o turno anterior, encerrado, com o rodapé; e o turno em curso, ao vivo -->
+      <div class="m you">Antes disso: a D1 já tem os testes da migração?</div>
+      <div class="m orq live">
+        <details class="tl"><summary><span class="st ok">✓</span><span class="x">42 linhas</span>Leu <b>migrations/0007_users.sql</b></summary><div>create table users (id uuid primary key, email text unique not null, …)</div></details>
+        <details class="tl"><summary><span class="st ok">✓</span><span class="x">6 ok · 4 s</span>Rodou <b>pnpm test db</b></summary><div>✓ migração 0007 sobe e desce · ✓ email único · … 4 testes</div></details>
+        <div class="say">Sim: a D1 entregou 6 testes da migração, todos passando, inclusive o de descer a versão.</div>
+        <div class="turnfoot"><span class="ok">✓</span> turno de 18 s · terminou 09:43 · 5,2 mil tokens (4,8 mil entrada · 0,4 mil saída) · US$ 0,01</div>
+      </div>
+      <div class="m you">Revise a D2 e me diga se o OAuth está pronto para o PR.</div>
+      <div class="m orq live" aria-live="polite">
+        <details class="tl"><summary><span class="st" style="color:var(--sys)">∴</span>Pensou por 6 s</summary><div>O Produtor quer saber se a D2 fecha. Ler o oauth.ts e rodar os testes antes de responder.</div></details>
+        <details class="tl"><summary><span class="st ok">✓</span><span class="x">118 linhas</span>Leu <b>packages/api/src/auth/oauth.ts</b></summary><div>import { OAuth2Client } from "./client"; … abre no visualizador</div></details>
+        <details class="tl"><summary><span class="st ok">✓</span><span class="x">8 s · 3 ferramentas</span>Consultou <b>Consultor · gpt-5-mini@codex/empresa</b></summary><div>✓ Buscou "GITHUB_REDIRECT" · ✓ Leu .env.example · ✓ Leu auth/github.ts<br>↳ O redirect do GitHub é lido de OAUTH_REDIRECT, que ainda vale /cb.</div></details>
+        <details class="tl" open><summary><span class="st" style="color:var(--accent)">☰</span>Plano <b>2 de 4</b></summary><div><ol><li>✓ Ler a demanda D2 e o diff</li><li>✓ Rodar os testes de auth</li><li><b>◐ Conferir o redirect do GitHub</b></li><li>○ Responder ao Produtor</li></ol></div></details>
+        <details class="tl"><summary><span class="st run">⠹</span><span class="x">12 s</span>Rodando <b>pnpm test auth</b></summary><div>✓ 11 · rodando: callback do GitHub › redireciona para /auth/github</div></details>
+        <div class="say">O diff da D2 cobre o fluxo do Google. O redirect do GitHub ainda aponta para /cb, e o teste de callback não pega isso; vou conferir a configuração<span class="caret"></span></div>
+        <div class="working">⠹ Diretor trabalhando · 1 min 04 s · 4,1 mil tokens · <kbd>Esc</kbd> interrompe · <kbd>Ctrl</kbd>+<kbd>T</kbd> abre as ferramentas</div>
       </div>
     </div></div>
 

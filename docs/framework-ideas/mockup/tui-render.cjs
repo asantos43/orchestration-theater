@@ -824,6 +824,77 @@ function drawFila() {
   footV([['enter', 'envia'], ['esc', 'interrompe'], ['^O', 'próximo que precisa de você'], ['^P', 'paleta']]);
 }
 
+/* --- #570 parte 1: o turno ao vivo do Diretor (texto aos poucos, pensamento, ferramentas, consultas, plano, rodapé) --- */
+// ui.chat.tools [proposta]: collapsed (padrão, escolha do dono), expanded, hidden. ^T alterna recolhido e aberto [proposta].
+const LIVE_ICON = { ok: ['✓', 'ok'], run: ['⠹', 'acc'], fail: ['✗', 'err'], wait: ['○', 'dim'] };
+function liveRow(ix, y, iw, open, state, verb, what, extra, sel) {
+  const [g, gk] = LIVE_ICON[state];
+  if (sel) fill(ix - 1, y, iw + 1, 'sel');
+  seg(ix, y, [[open ? '▾ ' : '▸ ', sel ? 'sel-acc' : 'dim'], [g + ' ', sel ? 'sel' : gk], [verb + ' ', sel ? 'sel' : 'dim'], [what, sel ? 'sel' : 'bold'], [extra ? '  ' + extra : '', sel ? 'sel-acc' : state === 'fail' ? 'err' : 'dim']]);
+  return y + 1;
+}
+function livePlan(ix, y, open, steps) {
+  const done = steps.filter(([st]) => st === 'ok').length;
+  seg(ix, y++, [[open ? '▾ ' : '▸ ', 'dim'], ['☰ ', 'acc'], ['Plano ', 'dim'], [done + ' de ' + steps.length, 'bold']]);
+  if (open) steps.forEach(([st, t]) => {
+    const m = { ok: ['✓', 'ok', 'dim'], run: ['◐', 'acc', 'bold'], wait: ['○', 'dim', ''] }[st];
+    seg(ix + 4, y++, [[m[0] + ' ', m[1]], [t, m[2]]]);
+  });
+  return y;
+}
+const LIVE_PLAN = [['ok', 'Ler a demanda D2 e o diff'], ['ok', 'Rodar os testes de auth'], ['run', 'Conferir o redirect do GitHub'], ['wait', 'Responder ao Produtor']];
+function liveAsk(ix, y, iw) {
+  seg(ix, y++, [['você', 'you'], [' · 09:41', 'dim']]);
+  put(ix, y++, 'Revise a D2 e me diga se o OAuth está pronto para o PR.', '');
+  y++;
+  seg(ix, y++, [['diretor', 'acc'], [' · 09:41', 'dim']]);
+  return y;
+}
+function bodyLive(ix, y, iw) {
+  y = liveAsk(ix, y, iw);
+  seg(ix, y++, [['▸ ', 'dim'], ['∴ ', 'sys'], ['Pensou por 6 s', 'dim']]);
+  y = liveRow(ix, y, iw, false, 'ok', 'Leu', 'packages/api/src/auth/oauth.ts', '118 linhas');
+  y = liveRow(ix, y, iw, false, 'ok', 'Buscou', '"redirect" em packages/api/src', '14 resultados');
+  y = liveRow(ix, y, iw, false, 'ok', 'Consultou', 'Consultor · gpt-5-mini@codex/empresa', '8 s · 3 ferramentas', true);
+  y = livePlan(ix, y, true, LIVE_PLAN);
+  y = liveRow(ix, y, iw, false, 'run', 'Rodando', 'pnpm test auth', '12 s');
+  y++;
+  const txt = 'O diff da D2 cobre o fluxo do Google. O redirect do GitHub ainda aponta para /cb, e o teste de callback não pega isso; vou conferir a configuração';
+  const ls = wrap(txt, iw);
+  ls.forEach((l, i) => { put(ix, y, l, ''); if (i === ls.length - 1) put(ix + l.length, y, ' ', 'cur'); y++; });
+  y = 34;
+  seg(ix, y, [['⠹ ', 'acc'], ['Diretor trabalhando', 'acc'], [' · 1 min 04 s · 4,1 mil tokens · ', 'dim'], ['esc', 'key'], [' interrompe', 'hint']]);
+}
+function bodyLiveOpen(ix, y, iw) {
+  y = liveAsk(ix, y, iw);
+  seg(ix, y++, [['▾ ', 'dim'], ['∴ ', 'sys'], ['Pensou por 6 s', 'dim']]);
+  put(ix + 4, y++, pad('O Produtor quer saber se a D2 fecha. Ler o oauth.ts e rodar os testes antes de responder.', iw - 4), 'dim');
+  y = liveRow(ix, y, iw, true, 'ok', 'Leu', 'packages/api/src/auth/oauth.ts', '118 linhas');
+  put(ix + 4, y++, '  1 import { OAuth2Client } from "./client";', 'dim');
+  put(ix + 4, y++, '  … 117 linhas · enter abre no visualizador', 'dim');
+  y = liveRow(ix, y, iw, true, 'ok', 'Consultou', 'Consultor · gpt-5-mini@codex/empresa', '8 s · 3 ferramentas');
+  ['✓ Buscou "GITHUB_REDIRECT" em packages/api', '✓ Leu packages/api/.env.example', '✓ Leu packages/api/src/auth/github.ts'].forEach(t => put(ix + 4, y++, t, 'dim'));
+  put(ix + 4, y++, pad('↳ O redirect do GitHub é lido de OAUTH_REDIRECT, que ainda vale /cb.', iw - 4), '');
+  y = liveRow(ix, y, iw, true, 'fail', 'Rodou', 'pnpm test auth', '11 ok · 1 falha · 21 s', true);
+  put(ix + 4, y++, '✗ callback do GitHub › redireciona para /auth/github', 'err');
+  put(ix + 4, y++, '  esperado "/auth/github", recebido "/cb"', 'dim');
+  y = livePlan(ix, y, false, LIVE_PLAN.map(([, t]) => ['ok', t]));
+  y++;
+  ['Ainda não. O fluxo do Google está pronto, mas o redirect do GitHub usa OAUTH_REDIRECT, que vale /cb, e o', 'teste de callback falha por isso. Sugiro uma demanda curta para separar as duas variáveis antes do PR.'].forEach(l => put(ix, y++, l, ''));
+  y++;
+  const f = [['✓ ', 'ok'], ['turno de 1 min 32 s', 'dim'], [' · terminou 09:43 · ', 'dim'], ['18,4 mil tokens', 'bold'], [' (16,1 mil entrada · 2,3 mil saída) · US$ 0,03', 'dim']];
+  const len = f.reduce((a, [t]) => a + t.length, 0);
+  put(ix, y, '─'.repeat(2), 'b'); seg(ix + 3, y, f); put(ix + 4 + len, y, '─'.repeat(Math.max(0, iw - len - 4)), 'b');
+}
+function drawLive(open) {
+  reset(); header('');
+  sideRail();
+  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: open ? bodyLiveOpen : bodyLive, directing: !open,
+    hint: open ? [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['^T', 'key'], [' recolhe tudo  ', 'hint'], ['/', 'key'], [' comandos', 'hint']]
+      : [['enter', 'key'], [' envia sem parar o turno  ', 'hint'], ['esc', 'key'], [' interrompe  ', 'hint'], ['^T', 'key'], [' abre as ferramentas', 'hint']] });
+  footV(open ? [['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']] : [['esc', 'interrompe'], ['^T', 'abre tudo'], ['^P', 'paleta']]);
+}
+
 /* --- V5 e V6: permissão com diff e três escolhas (3a), diff recolhível no chat (3b), unificado e lado a lado (3c) --- */
 function permDiffCard(ix, iw, sbs) {
   const dw = Math.min(iw, sbs ? 130 : 100);
@@ -1163,6 +1234,8 @@ const SCREENS = {
   sobrec: { label: 'Sobre (compacto)', desc: 'O mesmo overlay num terminal de 64 colunas (menos de 80): a cortina compacta, com o letreiro fino; as chaves e as três aberturas ao lado', src: 'N404. A cortina compacta (56 colunas) aparece abaixo de 80 colunas com tui.about.art: auto [proposta].', draw: drawSobreCompacto },
   splash: { label: 'Splash', desc: 'Splash na partida: a mesma cortina do Sobre (escolha do dono), por alguns segundos; some sozinho ou com qualquer tecla', src: 'N404. tui.about.splash (off, first_run, always; padrão first_run) e tui.about.splash_seconds (3) são [proposta].', draw: drawSplash },
   atalhos2: { label: 'Atalhos + Sobre', desc: 'A Ajuda com o link "Sobre" (tecla a) no rodapé, que abre o overlay', src: 'N404 e locales/pt-BR/tui.json [V]. O link e a tecla a são [proposta].', draw() { drawHelp(true); } },
+  vivo: { label: 'Turno ao vivo', desc: 'O turno do Diretor em curso: o texto chega aos poucos, o pensamento e as ferramentas ficam recolhidos com o marcador de estado (✓ ⠹ ✗), a consulta ao Consultor é uma linha e o plano mostra o passo atual', src: '#570 (parte 1) e as escolhas do dono de 2026-12-03 (ferramentas recolhidas, mockup por parte). Hoje o chat só mostra a resposta final [V] (director.ts junta os agent_message_chunk); desde o #568 os mesmos updates vão para a trajetória do chat [V]. A chave ui.chat.tools (collapsed, expanded, hidden), a tecla ^T, os ícones e o rodapé com tokens e custo são [proposta]; o custo só aparece quando o executor informa o uso [N].', draw() { drawLive(false); } },
+  vivoab: { label: 'Turno ao vivo (aberto)', desc: 'O mesmo turno encerrado, com as linhas abertas (ui.chat.tools: expanded ou enter na linha): o que o Consultor fez, a falha do teste e o rodapé do turno com duração, hora, tokens e custo', src: '#570 (parte 1) e as escolhas do dono de 2026-12-03 (ferramentas recolhidas, mockup por parte). Hoje o chat só mostra a resposta final [V] (director.ts junta os agent_message_chunk); desde o #568 os mesmos updates vão para a trajetória do chat [V]. A chave ui.chat.tools (collapsed, expanded, hidden), a tecla ^T, os ícones e o rodapé com tokens e custo são [proposta]; o custo só aparece quando o executor informa o uso [N].', draw() { drawLive(true); } },
 };
 
 /* ---------------- render ---------------- */
@@ -1178,7 +1251,7 @@ function render() {
 
 const keys = Object.keys(SCREENS);
 // as quatro primeiras telas usam F2 a F5; as novas usam 1 a 9, 0, - e = (F6 em diante pertencem ao navegador)
-const NEWKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's'];
+const NEWKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's', 'd', 'f'];
 const keyOf = i => i < 4 ? 'F' + (i + 2) : NEWKEYS[i - 4];
 const sections = keys.map((id, i) => {
   SCREENS[id].draw();
@@ -1189,7 +1262,7 @@ const sections = keys.map((id, i) => {
   <pre class="term" aria-label="Tela ${s.label} da TUI">${render()}</pre>
 </div></section>`;
 }).join('\n');
-const SEPS = { terminal: 'Fase 12 · telas novas', tres: 'Variantes [proposta] (N403)', sobre: 'Sobre (N404)' };
+const SEPS = { terminal: 'Fase 12 · telas novas', tres: 'Variantes [proposta] (N403)', sobre: 'Sobre (N404)', vivo: 'Chat (#570)' };
 const buttons = keys.map((id, i) => (SEPS[id] ? '<span class="sepb">' + SEPS[id] + '</span>\n    ' : '') + `<button data-s="${id}"${i === 0 ? ' class="on"' : ''}>${keyOf(i)} · ${SCREENS[id].label}</button>`).join('\n    ');
 
 const page = `<!doctype html>
