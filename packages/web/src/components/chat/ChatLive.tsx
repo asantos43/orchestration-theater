@@ -78,7 +78,7 @@ export function ChatLive(props: ChatLiveProps) {
   };
 
   return (
-    <section className="chat">
+    <section className="chat" data-colors={settings.chat.colors}>
       <ChatHeader
         client={client}
         stores={stores}

@@ -65,6 +65,7 @@ import {
 } from './director-picker.js';
 import { messagesOf, waitReason, type Translate } from './lines.js';
 import { useWorkingClock, workingText, type WorkingPhase } from './working.js';
+import { chatColor } from './chat-colors.js';
 
 /** What the shell hands to the chat: the connection and the settings. */
 export interface ChatPanelConfig {
@@ -853,10 +854,15 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
     (visible ? suggestions.length : 0) +
     (footer === undefined && !reserveFooter ? 0 : 1);
 
+  // `ui.chat.colors` (#570): the lines of the input region follow it as the messages do.
+  const tone = (color: string): { color?: string } => {
+    const shown = chatColor(config.chat.colors, color);
+    return shown === undefined ? {} : { color: shown };
+  };
   const input = (
     <Box flexDirection="column" width={props.width}>
       {workingLine !== undefined && (
-        <Text wrap="truncate" color={TOKEN.accent}>
+        <Text wrap="truncate" {...tone(TOKEN.accent)}>
           {workingLine}
         </Text>
       )}
@@ -893,12 +899,12 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         );
       })}
       {hint !== undefined && (
-        <Text wrap="truncate" color={TOKEN.warn}>
+        <Text wrap="truncate" {...tone(TOKEN.warn)}>
           {hint}
         </Text>
       )}
       {confirmLine !== undefined && (
-        <Text wrap="truncate" color={TOKEN.warn}>
+        <Text wrap="truncate" {...tone(TOKEN.warn)}>
           {confirmLine}
         </Text>
       )}
@@ -939,7 +945,8 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
             else openPicker();
           }}
         >
-          <Text wrap="truncate" dimColor>
+          {/* The line of the Director and its mode (#570): a colour of its own, faded in `mono`. */}
+          <Text wrap="truncate" {...tone(TOKEN.info)} dimColor={config.chat.colors === 'mono'}>
             {footer}
           </Text>
         </ClickTarget>

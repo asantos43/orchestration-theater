@@ -391,6 +391,18 @@ export const UI_CHAT_TOOLS_MODES = ['collapsed', 'expanded', 'hidden'] as const;
 export const UI_CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
 /** `list`: a numbered list at the end of the last reply of the Director is offered to pick from; `text`: it stays text (#570, N421). */
 export const UI_CHAT_OPTIONS_MODES = ['list', 'text'] as const;
+/**
+ * The colours of the chat (#570, N422): `auto` (default) follows `ui.theme`, `mono` draws no colour
+ * and no background (bold, italic and underline stay), `high-contrast` drops the faded text and
+ * draws the roles in their strongest colour [proposta].
+ */
+export const UI_CHAT_COLORS_MODES = ['auto', 'mono', 'high-contrast'] as const;
+/**
+ * The links of the chat in the TUI (#570, N422): `click` (default) opens the address of a link in
+ * the browser of the system on a click of the mouse, `osc8` makes it a hyperlink of the terminal,
+ * `off` leaves it as text [proposta]. The web always opens them.
+ */
+export const UI_CHAT_LINKS_MODES = ['click', 'osc8', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -409,7 +421,9 @@ export const UI_CHAT_OPTIONS_MODES = ['list', 'text'] as const;
  * - `markdown` (issue #566): `director` (default), `all` or `off`;
  * - `tools` (issue #570): `collapsed` (default), `expanded` or `hidden`;
  * - `turnFooter` (issue #570): `full` (default), `time` or `off`;
- * - `options` (issue #570, N421): `list` (default) or `text`.
+ * - `options` (issue #570, N421): `list` (default) or `text`;
+ * - `colors` (issue #570, N422): `auto` (default), `mono` or `high-contrast`;
+ * - `links` (issue #570, N422): `click` (default), `osc8` or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -425,6 +439,8 @@ export const UiChatConfigSchema = z.strictObject({
   tools: z.enum(UI_CHAT_TOOLS_MODES).default('collapsed'),
   turnFooter: z.enum(UI_CHAT_TURN_FOOTER_MODES).default('full'),
   options: z.enum(UI_CHAT_OPTIONS_MODES).default('list'),
+  colors: z.enum(UI_CHAT_COLORS_MODES).default('auto'),
+  links: z.enum(UI_CHAT_LINKS_MODES).default('click'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

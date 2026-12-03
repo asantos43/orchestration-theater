@@ -764,7 +764,15 @@
       },
       "noScenario": "No scenario. Type to open a chat, or {{key}} in the side bar to pick the type.",
       "noScenarioNotice": "No scenario. Open one with {{key}} in the side bar.",
-      "noScenarioSend": "there is no scenario open. Open one with {{key}} in the side bar."
+      "noScenarioSend": "there is no scenario open. Open one with {{key}} in the side bar.",
+      "link": {
+        "opened": "Link opened with {{command}}.",
+        "failed": {
+          "bad_url": "This link is not an http(s) address the browser can take.",
+          "remote": "Over SSH the browser would open on the other machine: copy the address of the link.",
+          "failed": "Could not open the link ({{command}})."
+        }
+      }
     },
     "panel": {
       "empty": "This tab has no content yet.",

@@ -27,6 +27,15 @@ describe('inline styles', () => {
     expect(texts('<https://example.com>', 60)).toEqual(['https://example.com']);
   });
 
+  it('gives the label and the address of a link the address to open (#570)', () => {
+    const [line] = markdownLines('see [docs](https://example.com/d) or https://example.org', 80);
+    const url = (text: string) => line?.spans?.find((span) => span.text === text)?.url;
+    expect(url('docs')).toBe('https://example.com/d');
+    expect(url('https://example.com/d')).toBe('https://example.com/d');
+    expect(url('https://example.org')).toBe('https://example.org');
+    expect(url('see ')).toBeUndefined();
+  });
+
   it('shows raw HTML and images as text', () => {
     expect(texts('a <b>x</b> ![logo](l.png)')).toEqual(['a <b>x</b> [logo]']);
   });

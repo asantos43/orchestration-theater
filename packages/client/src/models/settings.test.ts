@@ -50,6 +50,8 @@ describe('parseUiSettings', () => {
         tools: 'collapsed',
         turnFooter: 'full',
         options: 'list',
+        colors: 'auto',
+        links: 'click',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -129,6 +131,8 @@ describe('parseUiSettings', () => {
         tools: 'expanded',
         turnFooter: 'time',
         options: 'text',
+        colors: 'mono',
+        links: 'osc8',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -146,6 +150,8 @@ describe('parseUiSettings', () => {
       tools: 'expanded',
       turnFooter: 'time',
       options: 'text',
+      colors: 'mono',
+      links: 'osc8',
     });
     expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
     expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
@@ -153,6 +159,8 @@ describe('parseUiSettings', () => {
     expect(parseUiSettings({ chat: { tools: 'all' } }).chat.tools).toBe('collapsed');
     expect(parseUiSettings({ chat: { turnFooter: 'long' } }).chat.turnFooter).toBe('full');
     expect(parseUiSettings({ chat: { options: 'menu' } }).chat.options).toBe('list');
+    expect(parseUiSettings({ chat: { colors: 'neon' } }).chat.colors).toBe('auto');
+    expect(parseUiSettings({ chat: { links: 'hover' } }).chat.links).toBe('click');
     expect(parseUiSettings({ chat: { directorFooter: 'off' } }).chat.directorFooter).toBe('off');
     expect(parseUiSettings({ chat: { directorFooter: 'maybe' } }).chat.directorFooter).toBe('on');
     expect(parseUiSettings({ chat: { decisionClick: 'double' } }).chat.decisionClick).toBe(

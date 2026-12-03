@@ -37,6 +37,10 @@ export const TOKEN_NAMES = [
   'sys',
   /** The author "you" of the chat. */
   'you',
+  /** The background of a message of the Producer in the chat (#570). */
+  'youBackground',
+  /** The background of the output of a command in the chat (#570). */
+  'codeBackground',
   /** A neutral highlight (a marker, a heading). */
   'info',
   /** A key (`F5`) inside a text. */
@@ -84,6 +88,8 @@ const TERMINAL: Colors = {
   error: 'red',
   sys: 'magenta',
   you: 'cyanBright',
+  youBackground: undefined,
+  codeBackground: undefined,
   info: 'cyan',
   key: 'yellow',
   keyBackground: '#2b3140',
@@ -116,6 +122,8 @@ const OTHEATER: Colors = {
   error: '#ef6b6b',
   sys: '#b4a6ff',
   you: '#7cc4ff',
+  youBackground: '#182233',
+  codeBackground: '#1a1e27',
   info: '#8f9cff',
   key: '#ffd479',
   keyBackground: '#2b3140',
@@ -148,6 +156,8 @@ const OTHEATER_LIGHT_COLORS: Colors = {
   error: '#c0392b',
   sys: '#6a4fc0',
   you: '#1d6fa5',
+  youBackground: '#dde7f2',
+  codeBackground: '#ebe7dc',
   info: '#3a46a8',
   key: '#8a5a00',
   keyBackground: '#e4dfd2',

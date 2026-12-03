@@ -332,14 +332,15 @@
 .m .turn .t-ok .mk {
   color: var(--ok);
 }
-.m .turn .t-run .mk {
-  color: var(--accent);
+.m .turn .t-run .mk,
+.m .turn .t-wait .mk {
+  /* Running and waiting in yellow, as in the TUI (issue #570) [proposta]. */
+  color: var(--warn);
 }
 .m .turn .t-fail,
 .m .turn .t-fail .mk {
   color: var(--err);
 }
-.m .turn .t-wait .mk,
 .m .turn .t-dim {
   color: var(--faint);
 }
@@ -639,4 +640,39 @@
 .m .md .fv-md-image {
   color: var(--muted);
   font-style: italic;
+}
+
+/*
+ * The colours of the chat (`ui.chat.colors`, issue #570, N422) [proposta]. `auto` keeps the theme;
+ * `mono` draws everything in the colour of the text (what tells the pieces apart is bold, italic,
+ * underline and the borders); `high-contrast` takes out the faded text.
+ */
+.chat[data-colors='mono'] {
+  --accent: var(--text);
+  --ok: var(--text);
+  --warn: var(--text);
+  --err: var(--text);
+  --info: var(--text);
+  --sys: var(--text);
+  --accent-soft: transparent;
+  --ok-soft: transparent;
+  --warn-soft: transparent;
+  --err-soft: transparent;
+  --info-soft: transparent;
+}
+.chat[data-colors='mono'] .m.you {
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--line-2);
+}
+.chat[data-colors='mono'] .m .md a {
+  text-decoration: underline;
+}
+.chat[data-colors='high-contrast'] {
+  --muted: var(--text);
+  --faint: var(--text);
+  --line: var(--line-2);
+}
+.chat[data-colors='high-contrast'] .m.q {
+  opacity: 1;
 }
