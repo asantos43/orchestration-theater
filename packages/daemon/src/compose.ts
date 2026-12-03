@@ -1920,6 +1920,11 @@ function claudeCode(
       cacheMs: section.model_catalog_cache,
       ...(reader === undefined ? {} : { reader }),
     },
+    mcpTimeouts: {
+      mode: section.mcp_timeouts.mode,
+      toolMs: section.mcp_timeouts.tool,
+      idleMs: section.mcp_timeouts.idle,
+    },
   });
   own.adapter = adapter;
   return adapter;

@@ -39,6 +39,7 @@ import {
 } from './official-login.js';
 import { recognizeLoginExpiring } from './login-expiring.js';
 import { normalizeClaudeError } from './normalize-error.js';
+import { withMcpTimeouts, type ClaudeMcpTimeouts } from './mcp-timeouts.js';
 import { withClaudeOtel } from './otel.js';
 import {
   normalizeClaudeUpdate,
@@ -145,6 +146,8 @@ export interface ClaudeCodeAdapterOptions extends Omit<ClientAdapterOptions, 'ad
   readonly quotaWatchEveryMs?: number;
   /** [proposta] key `clients.claude-code.account_env`. Default `strip`. */
   readonly accountEnv?: AccountEnvMode;
+  /** [proposta] key `clients.claude-code.mcp_timeouts` (#563). Absent: the client's own deadlines. */
+  readonly mcpTimeouts?: ClaudeMcpTimeouts;
   /** [proposta] keys `clients.claude-code.login.*`. Default: {@link DEFAULT_LOGIN_COMMAND}, mode `browser`. */
   readonly login?: ClaudeCodeLoginOptions;
   /** [proposta] key `clients.claude-code.model_catalog` and the reader of the session. */
@@ -203,7 +206,10 @@ export class ClaudeCodeAdapter extends ClientAdapter {
     super({
       ...options,
       adapterVersion: options.adapterVersion ?? CLAUDE_CODE_ADAPTER_VERSION,
-      baseEnv: applyAccountEnv(options.baseEnv, options.accountEnv),
+      baseEnv: applyAccountEnv(
+        withMcpTimeouts(options.baseEnv, options.mcpTimeouts),
+        options.accountEnv,
+      ),
     });
     const source = options.command;
     this.#command = () => {
@@ -227,7 +233,10 @@ export class ClaudeCodeAdapter extends ClientAdapter {
     });
     this.#probe = options.probe;
     this.#launcher = options.launcher;
-    this.#baseEnv = applyAccountEnv(options.baseEnv, options.accountEnv);
+    this.#baseEnv = applyAccountEnv(
+      withMcpTimeouts(options.baseEnv, options.mcpTimeouts),
+      options.accountEnv,
+    );
     this.#loginOptions = options.login ?? {};
     this.#accountEnv = options.accountEnv ?? 'strip';
     this.models = new ClaudeModelCatalog(options.modelCatalog);

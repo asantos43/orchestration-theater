@@ -67,6 +67,7 @@ lacks is a warning, never an error. Ids ending in `[1m]` get a 1,000,000 token w
 | `accountEnv` | `clients.claude-code.account_env` | `strip`, `keep` | `strip` |
 | `modelCatalog.source` | `clients.claude-code.model_catalog` | `session`, `reserve`, `session_or_reserve` | `session_or_reserve` |
 | `modelCatalog.cacheMs` | `clients.claude-code.model_catalog_cache_ms` | milliseconds, `0` for none | `300000` |
+| `mcpTimeouts` | `clients.claude-code.mcp_timeouts` [proposta] | `mode`: `set` passes `tool` as `MCP_TOOL_TIMEOUT` and `idle` as `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` (ms, `idle` capped by `tool`, `0` turns it off), beneath a variable the operator already passes; `keep` passes nothing (#563) [S: anthropics/claude-code issues, read 2026-12-02] | `set`, `30m`, `10m` |
 | `versionSource` | `clients.claude-code.version_source` | `auto`, `package_json`, `initialize`, `config` | `auto` (see Client version) |
 
 `accountEnv: 'strip'` removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and

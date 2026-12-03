@@ -876,6 +876,11 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
         pollInterval: () => config.mcp.task.poll_interval,
       },
       elicitations: pluginElicitations,
+      // #563: `mcp.progress`, read at each call.
+      progress: () => ({
+        mode: config.mcp.progress.mode,
+        intervalMs: config.mcp.progress.interval,
+      }),
       // The read tools (P7) are built in; a handler the caller already registered wins.
       // So are the tools of the Director that move a play (P8); their runtime is bound later.
       handlers: scenarioHandlers.register(
