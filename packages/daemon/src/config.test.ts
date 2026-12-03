@@ -1764,7 +1764,7 @@ describe('the ! command (N43, N187)', () => {
         wrap: 'off',
         zoom: 'auto',
       },
-      keymap: { preset: 'claude', overrides: {} },
+      keymap: { preset: 'claude', digits: 'on', overrides: {} },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
@@ -3198,7 +3198,12 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
 
 describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
   it('starts with the `claude` preset and no override [proposta]', () => {
-    expect(parseConfig('').app.keymap).toEqual({ preset: 'claude', overrides: {} });
+    expect(parseConfig('').app.keymap).toEqual({ preset: 'claude', digits: 'on', overrides: {} });
+  });
+
+  it('takes `digits: on | off` (P10b, N416) and refuses another mode', () => {
+    expect(parseConfig('app:\n  keymap: { digits: off }\n').app.keymap.digits).toBe('off');
+    expect(() => parseConfig('app:\n  keymap: { digits: maybe }\n')).toThrow(InvalidInput);
   });
 
   it('takes the three presets and refuses one that does not exist', () => {

@@ -93,7 +93,7 @@ describe('which scenario a key reaches', () => {
 describe('the settings of the keymap', () => {
   it('uses the claude preset and no override when the daemon has nothing', () => {
     expect(keymapSettingsFromConfig({})).toEqual(DEFAULT_KEYMAP_SETTINGS);
-    expect(DEFAULT_KEYMAP_SETTINGS).toEqual({ preset: 'claude', overrides: {} });
+    expect(DEFAULT_KEYMAP_SETTINGS).toEqual({ preset: 'claude', digits: 'on', overrides: {} });
   });
 
   it('reads the preset and the overrides of app.keymap', () => {
@@ -110,7 +110,7 @@ describe('the settings of the keymap', () => {
     const settings = keymapSettingsFromConfig({
       app: { keymap: { preset: 'nope', overrides: { a: 1, b: [1], c: 'Ctrl+P' } } },
     });
-    expect(settings).toEqual({ preset: 'claude', overrides: { c: 'Ctrl+P' } });
+    expect(settings).toEqual({ preset: 'claude', digits: 'on', overrides: { c: 'Ctrl+P' } });
   });
 
   it('takes macOS for a Mac and the rest for another system', () => {
@@ -146,11 +146,29 @@ describe('the keymap of the web surface', () => {
 
   it('refuses an override that takes a key of another action, and keeps the plain preset', () => {
     const { keymap, errors } = resolveWebKeymap(
-      { preset: 'claude', overrides: { 'palette.open': 'Ctrl+B' } },
+      { preset: 'claude', digits: 'on', overrides: { 'palette.open': 'Ctrl+B' } },
       linux,
     );
     expect(errors.length).toBeGreaterThan(0);
     expect(keymap.bindings.get('palette.open')).toEqual(['Ctrl+K']);
+  });
+
+  it('`digits: off` takes the keys of the nine positions away, and an override still wins (P10b)', () => {
+    for (const preset of ['claude', 'agents', 'classic'] as const) {
+      const { keymap, errors } = resolveWebKeymap(
+        { preset, digits: 'off', overrides: { 'scenarios.go2': 'F8' } },
+        linux,
+      );
+      expect(errors).toEqual([]);
+      expect(keymap.bindings.get('scenarios.go1'), preset).toEqual([]);
+      expect(keymap.bindings.get('scenarios.go9'), preset).toEqual([]);
+      expect(keymap.bindings.get('scenarios.go2'), preset).toEqual(['F8']);
+    }
+    expect(
+      keymapSettingsFromConfig({ app: { keymap: { preset: 'agents', digits: 'off' } } }).digits,
+    ).toBe('off');
+    const on = resolveWebKeymap({ preset: 'agents', digits: 'on', overrides: {} }, linux);
+    expect(on.keymap.bindings.get('scenarios.go1')).toEqual(['Alt+1']);
   });
 
   it('opens a different tab for each tab action, and the keys kept from the text boxes are handled ones', () => {

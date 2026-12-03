@@ -1762,7 +1762,8 @@ Até a v0.99, a lista trazia o assistant-ui, os padrões de IA do shadcn/ui e o 
 - **O mapa é dado, não código** (P14). Ele fica no registro de interface do `packages/client` (5.18), com uma entrada por ação: id, descrição, grupo e as combinações por plataforma e por superfície, na mesma forma do registro do Claude. Ação nova é uma entrada nova. O menu nativo do desktop, a paleta, a ajuda e a tela de atalhos são gerados do registro e sempre mostram as teclas ativas.
 - **Chaves:**
   - `app.keymap.preset`: `claude` (padrão no app), `agents` ou `classic` (os presets que a TUI já tem, com os atalhos Alt, também no app; N398);
-  - `app.keymap.overrides`: ação → combinação, com a mesma checagem de conflito da TUI.
+  - `app.keymap.overrides`: ação → combinação, com a mesma checagem de conflito da TUI;
+  - `app.keymap.digits`: `on` (padrão) ou `off`, que tira as teclas das posições 1 a 9 do cenário em todos os presets, para o navegador que as guarda para as abas (N416, P10b da Fase 12) [proposta].
 - **Acompanhar o Claude:** o preset `claude` guarda a versão de referência. Ao abrir a Fase 13, e depois a cada versão do OTheater, uma conferência compara o preset com o Claude Desktop instalado e lista as diferenças para o dono decidir. O preset não muda sozinho.
 - **Não depende da escolha Electron × Tauri (N7):** os dois têm aceleradores de menu e atalho global. No Tauri, o atalho global vem do plugin oficial `global-shortcut` **[S]**.
 
