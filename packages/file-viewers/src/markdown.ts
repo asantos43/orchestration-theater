@@ -12,10 +12,10 @@ import { escapeHtml } from './highlight.js';
  * not loaded (nothing leaves the computer, and a path in the file is not one the page can reach): its description is shown
  * in its place.
  */
-function make(links: 'safe' | 'none'): Marked {
+function make(links: 'safe' | 'none', breaks: boolean): Marked {
   return new Marked({
     gfm: true,
-    breaks: false,
+    breaks,
     renderer: {
       html: (token: Tokens.HTML | Tokens.Tag): string => escapeHtml(token.text),
       image: (token: Tokens.Image): string => {
@@ -51,12 +51,25 @@ function unescapeHtml(text: string): string {
     .replaceAll('&amp;', '&');
 }
 
-const safe = make('safe');
-const bare = make('none');
+const renderers = new Map<string, Marked>();
 
-/** The HTML of a Markdown text. `links: 'safe'` (the default) keeps web and mail addresses; `'none'` keeps none. */
-export function renderMarkdown(text: string, options: { links?: 'safe' | 'none' } = {}): string {
-  return (options.links === 'none' ? bare : safe).parse(text, { async: false });
+/**
+ * The HTML of a Markdown text. `links: 'safe'` (the default) keeps web and mail addresses; `'none'` keeps none.
+ * `breaks: true` makes a single line break a break (a message of a chat, issue #566); a file keeps the rule of Markdown.
+ */
+export function renderMarkdown(
+  text: string,
+  options: { links?: 'safe' | 'none'; breaks?: boolean } = {},
+): string {
+  const links = options.links === 'none' ? 'none' : 'safe';
+  const breaks = options.breaks === true;
+  const key = `${links}|${String(breaks)}`;
+  let renderer = renderers.get(key);
+  if (renderer === undefined) {
+    renderer = make(links, breaks);
+    renderers.set(key, renderer);
+  }
+  return renderer.parse(text, { async: false });
 }
 
 /** Whether an address of a link is one the host may be asked to open (web or mail). */

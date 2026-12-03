@@ -512,3 +512,96 @@
     transform: rotate(360deg);
   }
 }
+
+/* The markdown of a message (issue #566): the blocks of `renderMarkdown`, close together as in a chat. */
+.m .md {
+  white-space: normal;
+}
+.m .md > :first-child {
+  margin-top: 0;
+}
+.m .md > :last-child {
+  margin-bottom: 0;
+}
+.m .md p,
+.m .md ul,
+.m .md ol,
+.m .md blockquote,
+.m .md pre,
+.m .md table {
+  margin: 0 0 8px;
+}
+.m .md h1,
+.m .md h2,
+.m .md h3,
+.m .md h4,
+.m .md h5,
+.m .md h6 {
+  margin: 4px 0 6px;
+  font-size: 1em;
+  font-weight: 700;
+}
+.m .md h1,
+.m .md h2 {
+  font-size: 1.1em;
+}
+.m .md ul,
+.m .md ol {
+  padding-left: 1.4em;
+}
+.m .md li > input[type='checkbox'] {
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+.m .md code {
+  padding: 0.1em 0.3em;
+  background: var(--panel);
+  border-radius: 4px;
+  font: 0.9em var(--mono);
+}
+.m .md pre {
+  padding: 8px 10px;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: pre;
+}
+.m .md pre code {
+  padding: 0;
+  background: none;
+}
+.m .md blockquote {
+  padding: 0 0 0 10px;
+  color: var(--muted);
+  border-left: 3px solid var(--line);
+}
+.m .md table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.m .md th,
+.m .md td {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+}
+.m .md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.m .md a {
+  color: var(--info);
+}
+.m.you .md a,
+.m.you .md code {
+  color: inherit;
+}
+.m.you .md code,
+.m.you .md pre {
+  background: rgb(255 255 255 / 15%);
+}
+.m .md .fv-md-image {
+  color: var(--muted);
+  font-style: italic;
+}

@@ -5,15 +5,58 @@ import { Text } from './themed-text.js';
 import { useMouseTarget } from '../mouse/index.js';
 import { isEmptySelection, rowSpan, selectionRange } from '../mouse/selection.js';
 import { scrollWindow } from './scroll.js';
-import { fit, sliceCells } from '@otheater/client';
+import { cellWidth, clip, fit, sliceCells } from '@otheater/client';
 import { paint } from './theme.js';
+
+/** A piece of a line with its own style (the markdown of the chat, issue #566). */
+export interface ListSpan {
+  readonly text: string;
+  readonly color?: string | undefined;
+  readonly bold?: boolean | undefined;
+  readonly italic?: boolean | undefined;
+  readonly underline?: boolean | undefined;
+  readonly strikethrough?: boolean | undefined;
+  readonly dim?: boolean | undefined;
+}
 
 /** One line of a list, as it is drawn. */
 export interface ListLine {
+  /** The text of the line; with `spans`, their texts joined (what is copied and selected). */
   readonly text: string;
   readonly color?: string | undefined;
   readonly bold?: boolean | undefined;
   readonly dim?: boolean | undefined;
+  /** The styled pieces of the line, drawn in place of `text` while nothing is selected on it. */
+  readonly spans?: readonly ListSpan[] | undefined;
+}
+
+/** The spans cut to `width` cells. */
+function clipSpans(spans: readonly ListSpan[], width: number): ListSpan[] {
+  const out: ListSpan[] = [];
+  let left = width;
+  for (const span of spans) {
+    if (left <= 0) break;
+    const piece = clip(span.text, left);
+    if (piece !== '') out.push({ ...span, text: piece });
+    left -= cellWidth(piece);
+  }
+  return out;
+}
+
+function Spans(props: { readonly spans: readonly ListSpan[] }): ReactNode {
+  return props.spans.map((span, at) => (
+    <Text
+      key={at}
+      {...paint(span.color)}
+      bold={span.bold === true}
+      italic={span.italic === true}
+      underline={span.underline === true}
+      strikethrough={span.strikethrough === true}
+      dimColor={span.dim === true}
+    >
+      {span.text}
+    </Text>
+  ));
 }
 
 export interface ScrollListProps {
@@ -77,7 +120,11 @@ export function ScrollList(props: ScrollListProps): ReactNode {
         : index === last && window.more.below
           ? marks.below
           : '';
-    return { plain, text: mark === '' ? plain : `${fit(row.text, width - 1)}${mark}` };
+    return {
+      plain,
+      mark,
+      text: mark === '' ? plain : `${fit(row.text, width - 1)}${mark}`,
+    };
   });
   // The wheel scrolls the list and the drag selects inside it (N34, N36).
   const ref = useRef<DOMElement>(null);
@@ -93,7 +140,19 @@ export function ScrollList(props: ScrollListProps): ReactNode {
     <Box ref={ref} flexDirection="column" width={width} height={height} overflow="hidden">
       {window.rows.map((row, index) => {
         const text = shown[index]?.text ?? '';
+        const mark = shown[index]?.mark ?? '';
         const span = range === undefined ? undefined : rowSpan(range, index, width);
+        if (span === undefined && row.spans !== undefined && row.spans.length > 0) {
+          const room = mark === '' ? width : width - 1;
+          const spans = clipSpans(row.spans, room);
+          const free = room - spans.reduce((total, piece) => total + cellWidth(piece.text), 0);
+          return (
+            <Text key={index} {...paint(row.color)} bold={row.bold === true} wrap="truncate">
+              <Spans spans={spans} />
+              {mark === '' ? null : `${' '.repeat(Math.max(0, free))}${mark}`}
+            </Text>
+          );
+        }
         return (
           <Text
             key={index}

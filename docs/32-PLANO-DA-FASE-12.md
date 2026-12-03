@@ -188,6 +188,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `scenarios.chat_trajectory` | `full` (os turnos do Diretor no chat vão à trajetória do cenário: texto, pensamentos, ferramentas e plano), `tools` (só as chamadas de ferramenta), `off` (nada) | issue #568, N419 | padrão `full` do dono; o que cada modo guarda é [proposta] |
 | `ui.chat.directorFooter` | `on` (a linha Diretor, modelo, esforço e Executor sob a caixa), `off` | P7 | [proposta] (o rodapé é da N242) |
 | `ui.chat.working` | `spinner` (a linha viva acima da caixa, com o quadro que gira e os segundos do turno), `text` (sem girar), `off` | issue #564 | [proposta] |
+| `ui.chat.markdown` | `director` (as respostas do Diretor saem com o markdown desenhado: negrito, itálico, código, listas, tarefas, citações, tabelas e links; na TUI com os estilos do terminal, na web pelo `renderMarkdown` seguro), `all` (também as mensagens do Produtor), `off` (texto cru) | issue #566 | [proposta] |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |
