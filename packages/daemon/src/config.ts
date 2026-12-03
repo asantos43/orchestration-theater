@@ -545,6 +545,18 @@ export type DirectorFailoverMode = (typeof DIRECTOR_FAILOVER_MODES)[number];
 export const CONSULTANT_WEB_MODES = ['native', 'policy', 'off'] as const;
 export type ConsultantWebMode = (typeof CONSULTANT_WEB_MODES)[number];
 /**
+ * `scenarios.chat_trajectory` (issue #568, N419; default chosen by the owner): what the Director
+ * writes to the log of its turns, so the Trajectories tab shows the chat as it shows a play (the
+ * entry "Chat"). `full` (default) writes every update of its session (messages, thoughts, tool
+ * calls, plan) and the end of each turn; `tools` writes only the tool calls and the end of each
+ * turn; `off` writes none of them, as before. With `full` and `tools` the framework tools the
+ * Director calls (`tool.*`) also land in the trajectory of the chat. The sessions of the other roles
+ * the Director calls (consultations, ideas, agents of a workflow) run with the scenario as their
+ * play, so they are in that trajectory whatever the mode.
+ */
+export const CHAT_TRAJECTORY_MODES = ['full', 'tools', 'off'] as const;
+export type ChatTrajectoryMode = (typeof CHAT_TRAJECTORY_MODES)[number];
+/**
  * `scenarios.director_switch.in_turn` (P14, N242, [proposta]): what a manual switch of the Director
  * does when the Director is in the middle of a turn. `wait` (default): the switch waits for the
  * turn to end; `interrupt`: the turn is interrupted (as `/stop` does) and the switch happens now.
@@ -4182,6 +4194,8 @@ export const DaemonConfigSchema = z
      * the Producer to read; `discard` drops them (the consultant only answers).
      * [proposta] `consultant_web` (issue #563, N418) is whether the consultant gets the web search and
      * fetch of its client: `native` (default), `policy` or `off` (see {@link CONSULTANT_WEB_MODES}).
+     * `chat_trajectory` (issue #568, N419) is what the Director writes of its turns for the
+     * trajectory of the chat: `full` (default), `tools` or `off` (see {@link CHAT_TRAJECTORY_MODES}).
      * [proposta] `director_failover` (P20) is what the daemon does when the session of the
      * Director fails: `next` (default) opens a new session with the next Executor of the `director`
      * role when the cause is a quota or a spending cap (`quota_exhausted`, `spend_cap`), a provider
@@ -4205,6 +4219,7 @@ export const DaemonConfigSchema = z
         consultant_alternatives: z.array(PlayExecutorSchema).default([]),
         consultant_writes: z.enum(['merge', 'keep', 'discard']).prefault('merge'),
         consultant_web: z.enum(CONSULTANT_WEB_MODES).prefault('native'),
+        chat_trajectory: z.enum(CHAT_TRAJECTORY_MODES).prefault('full'),
         director_failover: z.enum(DIRECTOR_FAILOVER_MODES).prefault('next'),
         director_switch: z
           .strictObject({

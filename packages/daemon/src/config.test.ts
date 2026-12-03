@@ -1385,6 +1385,16 @@ describe('parseConfig, scenarios (architecture 5.20)', () => {
     expect(() => parseConfig('scenarios:\n  consultant_web: always\n')).toThrow(/consultant_web/);
   });
 
+  it('chat_trajectory defaults to full and takes full, tools and off (#568, N419)', () => {
+    expect(parseConfig('').scenarios.chat_trajectory).toBe('full');
+    for (const mode of ['full', 'tools', 'off'] as const) {
+      expect(
+        parseConfig(`scenarios:\n  chat_trajectory: ${mode}\n`).scenarios.chat_trajectory,
+      ).toBe(mode);
+    }
+    expect(() => parseConfig('scenarios:\n  chat_trajectory: all\n')).toThrow(/chat_trajectory/);
+  });
+
   it('director_failover defaults to next and takes next, quota_only and off (P20)', () => {
     expect(parseConfig('').scenarios.director_failover).toBe('next');
     for (const mode of ['next', 'quota_only', 'off'] as const) {

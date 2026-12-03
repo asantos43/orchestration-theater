@@ -415,6 +415,74 @@ describe('the Trajectories in the api data mode', () => {
   });
 });
 
+describe('the Chat entry of the Trajectories in the api data mode (#568, N419)', () => {
+  /** The turns of the Director as the log keeps them: the scenario is the play. */
+  function chatEvents(scenarioId: string): TrajectoryEvent[] {
+    const event = (
+      id: number,
+      type: string,
+      payload: TrajectoryEvent['payload'],
+      attemptId: string,
+    ): TrajectoryEvent => ({
+      id,
+      type,
+      timestamp: 2_000 + id * 100,
+      payload,
+      playId: scenarioId,
+      attemptId,
+    });
+    const director = `director/${scenarioId}`;
+    return [
+      event(
+        21,
+        'session.update',
+        {
+          update: {
+            kind: 'agent_message_chunk',
+            content: { type: 'text', text: 'Hello, Producer' },
+          },
+        },
+        director,
+      ),
+      event(22, 'session.prompt_finished', { stopReason: 'end_turn' }, director),
+    ];
+  }
+
+  function withChat(daemon: FakeDaemon, scenarioId: string): FakeDaemon {
+    daemon.answers.set(`/v1/scenarios/${scenarioId}/trajectory`, {
+      items: chatEvents(scenarioId).map((item) => ({ ...item, schemaVersion: 1 })),
+      nextCursor: null,
+    });
+    return daemon;
+  }
+
+  it('without a play, the pane shows the chat: the turns of the Director', async () => {
+    const container = await mountSelected(withChat(withTrajectory(), 'S2'), 'Vazio');
+    const trajectories = pane(container, 'trajectories');
+    await settle(() => trajectories.textContent.includes('Hello, Producer'), 'the chat');
+    expect(trajectories.textContent).toContain('no play yet');
+    expect(query(trajectories, '.att button:not(.btn) b').textContent).toBe('Director');
+    expect(query(trajectories, '[role="tab"][aria-selected="true"]').textContent).toBe('Chat');
+    expect(query(trajectories, '.att button.btn')).toHaveProperty('disabled', true);
+  });
+
+  it('with a play, the pane follows the play, and the Chat entry switches to the chat', async () => {
+    const container = await mountSelected(withChat(withTrajectory(), 'S1'));
+    const trajectories = pane(container, 'trajectories');
+    await settle(
+      () => trajectories.querySelector('.att button:not(.btn) b')?.textContent === 'D1 · attempt 1',
+      'the play',
+    );
+    const tabs = [...trajectories.querySelectorAll('[role="tab"]')];
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Chat', 'Play P1']);
+    const chatTab = tabs[0];
+    if (!(chatTab instanceof HTMLElement)) throw new Error('no Chat entry');
+    click(chatTab);
+    await settle(() => trajectories.textContent.includes('Hello, Producer'), 'the chat');
+    expect(trajectories.textContent).not.toContain('Demand transitions');
+  });
+});
+
 describe('the Trajectories in the sample data mode', () => {
   it('keeps the mockup look: attempts at the left, steps at the right', async () => {
     app = await mountApp({ locale: 'en' });
