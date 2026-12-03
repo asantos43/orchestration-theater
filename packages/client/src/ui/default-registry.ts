@@ -31,8 +31,10 @@ export function claudeMacCombo(combo: string): string {
 /**
  * The keys of the web in the three presets of `app.keymap.preset` (N39, P10 of docs/32). `claude`
  * is the table of N39 without what a browser reserves (Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab). The two
- * others are the terminal's; an action the terminal has no key for is palette-only in them
- * [proposta].
+ * others start from the terminal's. The actions only the web has (P10b, N416, the owner's table of
+ * 2026-12-03): `classic` takes the keys of `claude`, which do not collide with its own; `agents`
+ * takes the Alt family (Alt+N, Alt+R, Alt+L, Alt+O, Alt+[ and Alt+], Alt+1 to Alt+9, and Alt+Shift
+ * for the rest), away from Alt+D, Alt+E and Alt+F, which a browser may keep for its menus [N].
  */
 function webKeys(spec: {
   readonly claude?: WebCombos;
@@ -60,7 +62,11 @@ function bothKeys(
 
 const WEB_AND_DESKTOP = ['web', 'desktop'] as const;
 
-/** `Ctrl+1` to `Ctrl+9`: go to the scenario of that position in the side bar (N39). */
+/**
+ * `Ctrl+1` to `Ctrl+9` (`claude`, `classic`) and `Alt+1` to `Alt+9` (`agents`, P10b, N416): go to the
+ * scenario of that position in the side bar (N39). A browser may keep these for its own tabs [N]:
+ * `app.keymap.digits: off` takes them away in every preset.
+ */
 const GO_TO_SCENARIOS = Array.from({ length: 9 }, (_, index) => ({
   id: `scenarios.go${String(index + 1)}`,
   textKey: `actions.scenarios.go${String(index + 1)}`,
@@ -68,7 +74,11 @@ const GO_TO_SCENARIOS = Array.from({ length: 9 }, (_, index) => ({
   surfaces: [...WEB_AND_DESKTOP],
   // [proposta] Nine lines in the palette would only repeat the scenarios section, which already lists them.
   palette: false,
-  keys: webKeys({ claude: [`Ctrl+${String(index + 1)}`] }),
+  keys: webKeys({
+    claude: [`Ctrl+${String(index + 1)}`],
+    agents: [`Alt+${String(index + 1)}`],
+    classic: [`Ctrl+${String(index + 1)}`],
+  }),
 }));
 
 /** The text box actions: id, keys in `agents` and keys in `classic`. */
@@ -362,7 +372,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       id: 'overview',
       textKey: 'tabs.overview',
       order: 10,
-      keys: webKeys({ claude: ['Ctrl+Alt+N'] }),
+      keys: webKeys({ claude: ['Ctrl+Alt+N'], agents: ['Alt+O'], classic: ['Ctrl+Alt+N'] }),
     },
     { id: 'trajectories', textKey: 'tabs.trajectories', order: 20, keys: {} },
     { id: 'usage', textKey: 'tabs.usage', order: 30, keys: {} },
@@ -409,7 +419,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       textKey: 'actions.layout.closePanel',
       group: 'layout',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+\\'] }),
+      keys: webKeys({ claude: ['Ctrl+\\'], agents: ['Alt+Shift+J'], classic: ['Ctrl+\\'] }),
     },
     {
       id: 'layout.narrowChat',
@@ -474,7 +484,11 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'tabs',
       surfaces: [...WEB_AND_DESKTOP],
       section: 'screens',
-      keys: webKeys({ claude: ['Ctrl+Shift+F'] }),
+      keys: webKeys({
+        claude: ['Ctrl+Shift+F'],
+        agents: ['Alt+Shift+F'],
+        classic: ['Ctrl+Shift+F'],
+      }),
     },
     {
       id: 'scenarios.new',
@@ -482,7 +496,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
       // N39: Ctrl+N is the browser's; on the web a new scenario is Ctrl+Shift+O.
-      keys: webKeys({ claude: ['Ctrl+Shift+O'] }),
+      keys: webKeys({ claude: ['Ctrl+Shift+O'], agents: ['Alt+N'], classic: ['Ctrl+Shift+O'] }),
     },
     {
       id: 'scenarios.next',
@@ -490,14 +504,14 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
       // N39: Ctrl+Tab is the browser's; on the web, Ctrl+Shift+] and Ctrl+Shift+[.
-      keys: webKeys({ claude: ['Ctrl+Shift+]'] }),
+      keys: webKeys({ claude: ['Ctrl+Shift+]'], agents: ['Alt+]'], classic: ['Ctrl+Shift+]'] }),
     },
     {
       id: 'scenarios.prev',
       textKey: 'actions.scenarios.prev',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Shift+['] }),
+      keys: webKeys({ claude: ['Ctrl+Shift+['], agents: ['Alt+['], classic: ['Ctrl+Shift+['] }),
     },
     ...GO_TO_SCENARIOS,
     {
@@ -506,49 +520,61 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       textKey: 'actions.scenarios.reopen',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Shift+T'] }),
+      keys: webKeys({
+        claude: ['Ctrl+Shift+T'],
+        agents: ['Alt+Shift+T'],
+        classic: ['Ctrl+Shift+T'],
+      }),
     },
     {
       id: 'scenarios.rename',
       textKey: 'actions.scenarios.rename',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Alt+R'] }),
+      keys: webKeys({ claude: ['Ctrl+Alt+R'], agents: ['Alt+R'], classic: ['Ctrl+Alt+R'] }),
     },
     {
       id: 'scenarios.archive',
       textKey: 'actions.scenarios.archive',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Shift+Backspace', 'Ctrl+Alt+A'] }),
+      keys: webKeys({
+        claude: ['Ctrl+Shift+Backspace', 'Ctrl+Alt+A'],
+        agents: ['Alt+Shift+A'],
+        classic: ['Ctrl+Shift+Backspace', 'Ctrl+Alt+A'],
+      }),
     },
     {
       id: 'scenarios.copyLink',
       textKey: 'actions.scenarios.copyLink',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Alt+L'] }),
+      keys: webKeys({ claude: ['Ctrl+Alt+L'], agents: ['Alt+L'], classic: ['Ctrl+Alt+L'] }),
     },
     {
       id: 'navigation.search',
       textKey: 'actions.navigation.search',
       group: 'navigation',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Shift+K'] }),
+      keys: webKeys({
+        claude: ['Ctrl+Shift+K'],
+        agents: ['Alt+Shift+K'],
+        classic: ['Ctrl+Shift+K'],
+      }),
     },
     {
       id: 'navigation.back',
       textKey: 'actions.navigation.back',
       group: 'navigation',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Alt+Left'] }),
+      keys: webKeys({ claude: ['Alt+Left'], agents: ['Alt+Left'], classic: ['Alt+Left'] }),
     },
     {
       id: 'navigation.forward',
       textKey: 'actions.navigation.forward',
       group: 'navigation',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Alt+Right'] }),
+      keys: webKeys({ claude: ['Alt+Right'], agents: ['Alt+Right'], classic: ['Alt+Right'] }),
     },
     {
       id: 'chat.scrollUp',
