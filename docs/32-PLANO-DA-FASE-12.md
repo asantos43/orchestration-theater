@@ -188,6 +188,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `ui.chat.directorFooter` | `on` (a linha Diretor, modelo, esforço e Executor sob a caixa), `off` | P7 | [proposta] (o rodapé é da N242) |
 | `ui.chat.working` | `spinner` (a linha viva acima da caixa, com o quadro que gira e os segundos do turno), `text` (sem girar), `off` | issue #564 | [proposta] |
 | `ui.chat.markdown` | `director` (as respostas do Diretor saem com o markdown desenhado: negrito, itálico, código, listas, tarefas, citações, tabelas e links; na TUI com os estilos do terminal, na web pelo `renderMarkdown` seguro), `all` (também as mensagens do Produtor), `off` (texto cru) | issue #566 | [proposta] |
+| `ui.chat.tools` | `collapsed` (cada ferramenta do turno do Diretor numa linha, com a marca do estado; o pensamento resumido; do plano, só o passo em curso), `expanded` (também os arquivos de cada ferramenta, o pensamento inteiro e o plano todo), `hidden` (sem as ferramentas; o texto, o pensamento e o plano ficam) | issue #570, N420 | [proposta] |
+| `ui.chat.turnFooter` | `full` (duração, hora, tokens e custo do turno, cada um só quando existe), `time` (duração e hora), `off` | issue #570, N420 | [proposta] |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |
