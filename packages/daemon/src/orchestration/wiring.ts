@@ -191,6 +191,8 @@ export function startOrchestration(input: OrchestrationInput): Orchestration {
                 tools: [...reply.generated.tools],
                 ...(reply.generated.playId === null ? {} : { playId: reply.generated.playId }),
               }),
+          // #570: the figures of the turn, for the footer of the reply.
+          ...(reply.turn === undefined ? {} : { turn: reply.turn }),
         },
         { scenarioId },
       );

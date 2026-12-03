@@ -742,6 +742,10 @@ class ChatSession {
                 ...(payload.data.tools === undefined ? {} : { tools: payload.data.tools }),
                 ...(payload.data.playId === undefined ? {} : { playId: payload.data.playId }),
               }),
+          // #570: the figures of the turn; `at` is when the reply was written.
+          ...(payload.data.turn === undefined
+            ? {}
+            : { turn: { at: event.timestamp, ...payload.data.turn } }),
         });
         return;
       }

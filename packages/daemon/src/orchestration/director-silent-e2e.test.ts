@@ -119,6 +119,8 @@ describeWithLauncher('the silent turn of the Director (N183)', { timeout: 180_00
         text: LEAD,
         generated: true,
         tools: [],
+        // #570: the turn ran under the clock of the daemon, so its duration is known.
+        turn: { durationMs: expect.any(Number) as unknown },
       });
       const silent = await waitForEvent(harness, scenarioId, 'chat.director_silent');
       expect(silent.payload).toEqual({ tools: [], playId: null, mode: 'notice' });
@@ -137,7 +139,12 @@ describeWithLauncher('the silent turn of the Director (N183)', { timeout: 180_00
       // A later turn that does speak is reply 1: the silent one took no number.
       await harness.producer.send(scenarioId, '#ot-chat hello');
       const reply = await waitForEvent(harness, scenarioId, 'chat.director_reply');
-      expect(reply.payload).toEqual({ replyId: 1, to: 'producer', text: 'answer: hello' });
+      expect(reply.payload).toEqual({
+        replyId: 1,
+        to: 'producer',
+        text: 'answer: hello',
+        turn: { durationMs: expect.any(Number) as unknown },
+      });
       expect(await eventsOf(harness, scenarioId, 'chat.director_reply')).toHaveLength(1);
     });
   });
@@ -147,7 +154,12 @@ describeWithLauncher('the silent turn of the Director (N183)', { timeout: 180_00
       const scenarioId = await harness.openGenericChat('talk');
       await harness.producer.send(scenarioId, '#ot-chat hello');
       const reply = await waitForEvent(harness, scenarioId, 'chat.director_reply');
-      expect(reply.payload).toEqual({ replyId: 1, to: 'producer', text: 'answer: hello' });
+      expect(reply.payload).toEqual({
+        replyId: 1,
+        to: 'producer',
+        text: 'answer: hello',
+        turn: { durationMs: expect.any(Number) as unknown },
+      });
       expect(await eventsOf(harness, scenarioId, 'chat.director_silent')).toEqual([]);
     });
   });
