@@ -110,7 +110,9 @@ describe('the Trajectories tab', () => {
   it('opens and closes each step with Enter, one at a time with the arrows, and keeps it in the layout', async () => {
     const { app, online } = await open({});
     await focusPanel(app);
-    // The cursor is on the attempt: Enter folds it, with its turns and its diff.
+    // The cursor starts on the Chat section (#568), folded under a play; Down goes to the attempt,
+    // and Enter folds it, with its turns and its diff.
+    await key(app, '\x1b[B');
     let frame = await key(app, '\r');
     expect(frame).not.toContain('Turn 1');
     expect(frame).not.toContain('+written by the fake Actor');
@@ -195,6 +197,106 @@ describe('the Trajectories tab', () => {
     online.stores.loadTrajectory = vi.fn(() => Promise.resolve());
     online.stores.plays.setState({ byId: { P9: running } } as never);
     await app.waitForText('Play P9');
+  });
+});
+
+/** The turns of the Director (#568) as the log keeps them: the scenario is the play. */
+function chatEvents(scenarioId: string) {
+  const director = `director/${scenarioId}`;
+  return [
+    trajectoryEvent(
+      101,
+      'session.update',
+      {
+        update: { kind: 'agent_message_chunk', content: { type: 'text', text: 'Hello, Producer' } },
+      },
+      director,
+      scenarioId,
+    ),
+    trajectoryEvent(
+      102,
+      'session.prompt_finished',
+      { stopReason: 'end_turn' },
+      director,
+      scenarioId,
+    ),
+    trajectoryEvent(
+      103,
+      'session.update',
+      {
+        update: {
+          kind: 'agent_message_chunk',
+          content: { type: 'text', text: 'The consultant says yes' },
+        },
+      },
+      `consult/${scenarioId}/1`,
+      scenarioId,
+    ),
+  ];
+}
+
+describe('the Chat entry of the Trajectories tab (#568, N419)', () => {
+  async function openChat(withPlay: boolean): Promise<{ app: RenderedApp; online: FakeOnline }> {
+    const online = fakeOnline();
+    const { stores } = online;
+    const loadChat = vi.fn(() => Promise.resolve());
+    stores.loadChatTrajectory = loadChat;
+    stores.loadTrajectory = vi.fn(() => Promise.resolve());
+    stores.loadDemandDiff = () => Promise.resolve();
+    const only = scenario('Billing API');
+    stores.scenarios.setState({ byId: { [only.id]: only } } as never);
+    const held: Record<string, unknown> = {
+      [only.id]: { load: 'loaded', events: chatEvents(only.id), dropped: 0, error: undefined },
+    };
+    if (withPlay) {
+      stores.plays.setState({ byId: { P1: play(only.id, { id: 'P1' }) } } as never);
+      held.P1 = { load: 'loaded', events: fakePlayEvents(), dropped: 0, error: undefined };
+    }
+    stores.trajectories.setState({ plays: held, diffs: {} } as never);
+    const app = await renderApp({
+      connector: online.connector,
+      size: { columns: 140, rows: 60 },
+      settings: settings('last'),
+    });
+    await app.waitForText('Billing API');
+    const layout = online.layouts[0];
+    if (layout === undefined) throw new Error('the layout was not opened');
+    layout.update({ openTabs: ['overview', 'trajectories'] });
+    saveActiveTab(layout, 'trajectories');
+    await app.waitForText('Chat');
+    expect(loadChat).toHaveBeenCalledWith(only.id);
+    return { app, online };
+  }
+
+  it('without a play, the chat is open: the turns of the Director and the sessions of the roles it called', async () => {
+    const { app } = await openChat(false);
+    let frame = await app.waitForText('The consultant says yes');
+    expect(frame).toContain('▾ Chat');
+    expect(frame).toContain('2 sessions');
+    expect(frame).toContain('This scenario has no play yet.');
+    // `last` opens only the last session of the chat; Down goes from Chat to the Director.
+    expect(frame).toContain('▸ Director');
+    await focusPanel(app);
+    await key(app, '\x1b[B');
+    frame = await key(app, '\r');
+    expect(frame).toContain('▾ Director');
+    // Its turn is not the last of the last session, so it starts folded too.
+    await key(app, '\x1b[B');
+    frame = await key(app, '\r');
+    expect(frame).toContain('Hello, Producer');
+  });
+
+  it('with a play, the chat starts folded above it, and Enter opens it', async () => {
+    const { app } = await openChat(true);
+    let frame = await app.waitForText('Play P1');
+    expect(frame).toContain('▸ Chat');
+    expect(frame).not.toContain('▸ Director');
+    await focusPanel(app);
+    frame = await key(app, '\r');
+    expect(frame).toContain('▾ Chat');
+    expect(frame).toContain('▸ Director');
+    expect(frame).toContain('The consultant says yes');
+    expect(frame).toContain('Play P1');
   });
 });
 

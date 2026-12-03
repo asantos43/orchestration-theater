@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import {
   DEFAULT_TRAJECTORIES,
   diffLines,
+  isDirectorAttempt,
   type ApiClient,
   type DaemonStores,
   type DemandDiffState,
@@ -14,7 +15,7 @@ import { useSelectedScenario } from '../../selected-scenario.js';
 import { formatClock } from '../format.js';
 import { downloadJson } from './export.js';
 import { attemptFigures, stepOf, type Step, type StepSay } from './steps.js';
-import { useTrajectoryData } from './use-trajectory.js';
+import { useTrajectoryData, type TrajectoryView } from './use-trajectory.js';
 
 /*
  * The Trajectories with the daemon's data (P8 of docs/32): the attempts of the latest play of the
@@ -158,7 +159,13 @@ function Transitions(props: { readonly trajectory: Trajectory }) {
   );
 }
 
-function attemptTitle(attempt: TrajectoryAttempt, number: number, t: TFunction): string {
+function attemptTitle(
+  attempt: TrajectoryAttempt,
+  number: number,
+  t: TFunction,
+  chat: boolean,
+): string {
+  if (chat && isDirectorAttempt(attempt.attemptId)) return t('trajectories.director');
   return attempt.demandId === undefined
     ? t('trajectories.session', { n: number })
     : t('trajectories.attempt', { n: number, demand: attempt.demandId });
@@ -171,11 +178,12 @@ export function ApiTrajectories(props: {
   const { t } = useTranslation();
   const { selected } = useSelectedScenario();
   const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const [view, setView] = useState<TrajectoryView | undefined>(undefined);
   const [exportError, setExportError] = useState<string | undefined>(undefined);
   const [exporting, setExporting] = useState(false);
 
-  const data = useTrajectoryData(props.stores, selected, chosen);
-  const { subject, held, trajectory, index } = data;
+  const data = useTrajectoryData(props.stores, selected, chosen, view);
+  const { subject, followed, held, trajectory, index } = data;
   const attempts = trajectory?.attempts ?? [];
   const number = index + 1;
 
@@ -183,17 +191,63 @@ export function ApiTrajectories(props: {
     t(`trajectories.entry.${key}`, bytes === undefined ? {} : { bytes });
 
   if (subject === undefined) {
+    return <p className="pane-note">{t('trajectories.noScenario')}</p>;
+  }
+  const isChat = subject.kind === 'chat';
+  const followedTitle =
+    followed === undefined
+      ? undefined
+      : t(followed.kind === 'direct' ? 'trajectories.direct' : 'trajectories.play', {
+          id: followed.id,
+        });
+  // The entries of the pane (#568): the chat of the scenario, always, and the followed subject;
+  // without a play nor a direct session, the pane says so above the chat, as the TUI does.
+  const entries = (
+    <>
+      <div className="seg" role="tablist" style={{ marginBottom: '8px' }}>
+        <button
+          role="tab"
+          aria-selected={isChat}
+          className={isChat ? 'on' : undefined}
+          onClick={() => {
+            setView('chat');
+            setChosen(undefined);
+          }}
+        >
+          {t('trajectories.chat')}
+        </button>
+        {followedTitle === undefined ? null : (
+          <button
+            role="tab"
+            aria-selected={!isChat}
+            className={isChat ? undefined : 'on'}
+            onClick={() => {
+              setView('followed');
+              setChosen(undefined);
+            }}
+          >
+            {followedTitle}
+          </button>
+        )}
+      </div>
+      {followed === undefined ? <p className="pane-note">{t('trajectories.noPlay')}</p> : null}
+    </>
+  );
+  if (held === undefined || (held.load === 'loading' && held.events.length === 0)) {
     return (
-      <p className="pane-note">
-        {t(selected === undefined ? 'trajectories.noScenario' : 'trajectories.noPlay')}
-      </p>
+      <>
+        {entries}
+        <p className="pane-note">{t('trajectories.loading')}</p>
+      </>
     );
   }
-  if (held === undefined || (held.load === 'loading' && held.events.length === 0)) {
-    return <p className="pane-note">{t('trajectories.loading')}</p>;
-  }
   if (held.load === 'failed' && held.events.length === 0) {
-    return <p className="pane-note err">{t('trajectories.failed', { error: held.error ?? '' })}</p>;
+    return (
+      <>
+        {entries}
+        <p className="pane-note err">{t('trajectories.failed', { error: held.error ?? '' })}</p>
+      </>
+    );
   }
 
   const attempt = index >= 0 ? attempts[index] : undefined;
@@ -202,7 +256,7 @@ export function ApiTrajectories(props: {
   const diffState = demandId === undefined ? undefined : data.diffs[`${subject.id}/${demandId}`];
 
   const exportAtif = (): void => {
-    if (props.client === undefined || isDirect || exporting) return;
+    if (props.client === undefined || isDirect || isChat || exporting) return;
     setExporting(true);
     setExportError(undefined);
     props.client
@@ -221,6 +275,7 @@ export function ApiTrajectories(props: {
   const figures = attempt === undefined ? undefined : attemptFigures(attempt);
   return (
     <>
+      {entries}
       {held.dropped > 0 ? (
         <p className="pane-note warn">{t('trajectories.dropped', { count: held.dropped })}</p>
       ) : null}
@@ -240,7 +295,7 @@ export function ApiTrajectories(props: {
                 setChosen(item.attemptId);
               }}
             >
-              <b>{attemptTitle(item, position + 1, t)}</b>
+              <b>{attemptTitle(item, position + 1, t, isChat)}</b>
               <small>
                 {t(`trajectories.state.${item.state}`)} ·{' '}
                 {t('trajectories.turns', { count: item.turns.length })}
@@ -250,7 +305,7 @@ export function ApiTrajectories(props: {
           <button
             className="btn sm"
             style={{ textAlign: 'center' }}
-            disabled={isDirect || props.client === undefined || exporting}
+            disabled={isDirect || isChat || props.client === undefined || exporting}
             onClick={exportAtif}
           >
             {t('trajectories.export')}
@@ -268,12 +323,14 @@ export function ApiTrajectories(props: {
               fontSize: '12.5px',
             }}
           >
-            <b>{t(isDirect ? 'trajectories.direct' : 'trajectories.play', { id: subject.id })}</b>
+            <b>{isChat ? t('trajectories.chat') : followedTitle}</b>
             {attempt === undefined || figures === undefined ? (
-              <span className="muted">{t('trajectories.empty')}</span>
+              <span className="muted">
+                {t(isChat ? 'trajectories.chatEmpty' : 'trajectories.empty')}
+              </span>
             ) : (
               <>
-                <span className="muted">{attemptTitle(attempt, number, t)}</span>
+                <span className="muted">{attemptTitle(attempt, number, t, isChat)}</span>
                 <span className="muted">{t('trajectories.turns', { count: figures.turns })}</span>
                 <span className="muted">
                   {t('trajectories.entries', { count: figures.entries })}
@@ -289,7 +346,7 @@ export function ApiTrajectories(props: {
               diff={<DiffBody state={diffState} />}
             />
           )}
-          {trajectory === undefined ? null : <Transitions trajectory={trajectory} />}
+          {trajectory === undefined || isChat ? null : <Transitions trajectory={trajectory} />}
         </div>
       </div>
     </>

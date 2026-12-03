@@ -87,6 +87,23 @@ export function followedSubject(
   return { kind: 'play', id: playId };
 }
 
+/**
+ * [proposta] Issue #568 (N419): what the Trajectories tab lists: the "Chat" entry, always (the turns
+ * of the Director and the sessions of the roles it called, kept under the scenario id), and the
+ * play or direct session it follows, when there is one.
+ */
+export type TrajectorySubject = FollowedSubject | { readonly kind: 'chat'; readonly id: string };
+
+/** The entries of the tab, in order: the chat first, then the followed subject. */
+export function trajectorySubjects(
+  scenarioId: string | undefined,
+  followed: FollowedSubject | undefined,
+): TrajectorySubject[] {
+  if (scenarioId === undefined) return [];
+  const chat: TrajectorySubject = { kind: 'chat', id: scenarioId };
+  return followed === undefined ? [chat] : [chat, followed];
+}
+
 const built = new WeakMap<readonly TrajectoryEvent[], Map<string, Trajectory>>();
 
 /** The trajectory of a play from its events; kept per list of events, so a render does not fold twice. */
@@ -104,15 +121,30 @@ export function trajectoryOf(playId: string, events: readonly TrajectoryEvent[])
   return trajectory;
 }
 
+/**
+ * Which trajectory a section belongs to: the followed play or direct session (`subject`), or the
+ * chat of the scenario (`chat`, #568). Their ids differ, so both can be on screen at once.
+ */
+export type SectionScope = 'subject' | 'chat';
+
+const SCOPE_LETTER: Readonly<Record<SectionScope, string>> = { subject: 'a', chat: 'c' };
+
 // The ids are short: the layout keeps them in `collapsedSections` (64 characters at most) and
 // they are numbered by position, not by the id of the attempt.
-export function attemptSectionId(attempt: number): string {
-  return `trajectories.a${String(attempt)}`;
+export function attemptSectionId(attempt: number, scope: SectionScope = 'subject'): string {
+  return `trajectories.${SCOPE_LETTER[scope]}${String(attempt)}`;
 }
 
-export function turnSectionId(attempt: number, turn: number): string {
-  return `trajectories.a${String(attempt)}.t${String(turn)}`;
+export function turnSectionId(
+  attempt: number,
+  turn: number,
+  scope: SectionScope = 'subject',
+): string {
+  return `${attemptSectionId(attempt, scope)}.t${String(turn)}`;
 }
+
+/** The section of the chat of the scenario (#568), around its attempts. */
+export const CHAT_SECTION_ID = 'trajectories.chat';
 
 export function diffSectionId(attempt: number): string {
   return `trajectories.a${String(attempt)}.diff`;
@@ -129,14 +161,16 @@ export function startsFolded(
   id: string,
   mode: TrajectoryOpenMode,
   trajectory: Trajectory,
+  scope: SectionScope = 'subject',
 ): boolean {
   if (mode === 'all') return false;
   if (mode === 'none') return true;
   const lastAttempt = trajectory.attempts.length;
   const last = trajectory.attempts[lastAttempt - 1];
   if (last === undefined) return true;
-  if (id === attemptSectionId(lastAttempt) || id === diffSectionId(lastAttempt)) return false;
-  return id !== turnSectionId(lastAttempt, last.turns.length);
+  if (id === attemptSectionId(lastAttempt, scope)) return false;
+  if (scope === 'subject' && id === diffSectionId(lastAttempt)) return false;
+  return id !== turnSectionId(lastAttempt, last.turns.length, scope);
 }
 
 /** Folded now: the default, flipped by the sections the person toggled (`LayoutStore.collapsedSections`). */
@@ -145,8 +179,68 @@ export function isFolded(
   mode: TrajectoryOpenMode,
   trajectory: Trajectory,
   toggled: ReadonlySet<string>,
+  scope: SectionScope = 'subject',
 ): boolean {
-  return startsFolded(id, mode, trajectory) !== toggled.has(id);
+  return startsFolded(id, mode, trajectory, scope) !== toggled.has(id);
+}
+
+/**
+ * [proposta] Whether the Chat section starts folded: by `ui.trajectories.open`, `all` opens it and
+ * `none` folds it; `last` opens it only when the tab follows no play nor direct session (then it
+ * is all there is), and folds it under one, which is what the tab showed before #568.
+ */
+export function chatStartsFolded(mode: TrajectoryOpenMode, followsSubject: boolean): boolean {
+  if (mode === 'all') return false;
+  if (mode === 'none') return true;
+  return followsSubject;
+}
+
+/** The sections of the chat the cursor can walk: the Chat section, and inside it, when open, its attempts and turns. */
+export function chatSections(
+  chat: Trajectory | undefined,
+  mode: TrajectoryOpenMode,
+  toggled: ReadonlySet<string>,
+  followsSubject: boolean,
+): string[] {
+  const ids = [CHAT_SECTION_ID];
+  if (chatStartsFolded(mode, followsSubject) !== toggled.has(CHAT_SECTION_ID)) return ids;
+  if (chat === undefined) return ids;
+  chat.attempts.forEach((attempt, index) => {
+    const number = index + 1;
+    const own = attemptSectionId(number, 'chat');
+    ids.push(own);
+    if (isFolded(own, mode, chat, toggled, 'chat')) return;
+    for (const turn of attempt.turns) ids.push(turnSectionId(number, turn.index, 'chat'));
+  });
+  return ids;
+}
+
+/** The folded set of the chat sections, resolved, to join the one of {@link foldedSet}. */
+export function chatFoldedSet(
+  chat: Trajectory | undefined,
+  mode: TrajectoryOpenMode,
+  toggled: ReadonlySet<string>,
+  followsSubject: boolean,
+): ReadonlySet<string> {
+  const folded = new Set<string>();
+  if (chatStartsFolded(mode, followsSubject) !== toggled.has(CHAT_SECTION_ID)) {
+    folded.add(CHAT_SECTION_ID);
+  }
+  if (chat === undefined) return folded;
+  chat.attempts.forEach((attempt, index) => {
+    const number = index + 1;
+    const ids = [
+      attemptSectionId(number, 'chat'),
+      ...attempt.turns.map((turn) => turnSectionId(number, turn.index, 'chat')),
+    ];
+    for (const id of ids) if (isFolded(id, mode, chat, toggled, 'chat')) folded.add(id);
+  });
+  return folded;
+}
+
+/** The attempt of the Director in the chat trajectory (`director/<scenario>`, see the daemon). */
+export function isDirectorAttempt(attemptId: string): boolean {
+  return attemptId.startsWith('director/');
 }
 
 /** The folded set the `Section` components take: every section of the tab, resolved. */

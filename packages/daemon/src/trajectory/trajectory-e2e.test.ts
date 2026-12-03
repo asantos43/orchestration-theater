@@ -145,4 +145,42 @@ describeWithLauncher('the trajectory of a play (P14)', { timeout: 180_000 }, () 
       expect(noPlay.status).toBe(404);
     });
   });
+
+  it('keeps the turns of the Director as the trajectory of the chat of the scenario (#568)', async () => {
+    await withPlay(async (harness, get) => {
+      const scenarioId = await harness.openChat();
+      await harness.producer.send(scenarioId, 'hello, Director');
+      const director = `director/${scenarioId}`;
+      const read = async (): Promise<TrajectoryEvent[]> => {
+        const items: TrajectoryEvent[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await get(
+            `/v1/scenarios/${scenarioId}/trajectory?limit=2${cursor === null ? '' : `&after=${cursor}`}`,
+          );
+          expect(page.status, page.text).toBe(200);
+          items.push(...page.json.items);
+          cursor = page.json.nextCursor;
+        } while (cursor !== null);
+        return items;
+      };
+      const items = await waitFor('the end of the turn of the Director', async () => {
+        const all = await read();
+        return all.some(
+          (event) => event.type === 'session.prompt_finished' && event.attemptId === director,
+        )
+          ? all
+          : undefined;
+      });
+      expect(items.every((event) => event.playId === scenarioId)).toBe(true);
+      expect(items.some((event) => event.type === 'session.update')).toBe(true);
+      const folded = buildTrajectory(scenarioId, items);
+      const turns = folded.attempts.find((attempt) => attempt.attemptId === director)?.turns;
+      expect(turns?.length).toBeGreaterThan(0);
+      expect(turns?.some((turn) => turn.entries.length > 0)).toBe(true);
+
+      const stranger = await get('/v1/scenarios/nope/trajectory');
+      expect(stranger.status).toBe(404);
+    });
+  });
 });
