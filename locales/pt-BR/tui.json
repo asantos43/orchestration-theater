@@ -570,6 +570,10 @@
         "closed": "desconectado"
       },
       "confirmLine": "{{command}}: {{prompt}} Enter confirma, Esc cancela.",
+      "options": {
+        "title": "Escolha uma das opções da resposta",
+        "hint": "A resposta tem opções para escolher. {{key}} as abre."
+      },
       "card": {
         "title": {
           "default": "O Diretor precisa de uma decisão",

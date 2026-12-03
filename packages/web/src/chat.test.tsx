@@ -545,6 +545,32 @@ describe('the chat in the api data mode', () => {
     expect(socket.frames('answer')[0]).toMatchObject({ type: 'answer', decisionId: 'D1' });
   });
 
+  it('picks an option of the last reply and sends it as a message (#570, N421)', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    const socket = await connect(app);
+    act(() => {
+      socket.receive({
+        type: 'director_reply',
+        eventId: 1,
+        replyId: 1,
+        text: 'I can go on in two ways:\n\n1. Open the play\n2. Stop here',
+        final: false,
+      });
+      socket.receive({ type: 'director_reply', eventId: 2, replyId: 1, text: '', final: true });
+    });
+    await settle(() => app.container.querySelector('.reply-options') !== null, 'the options');
+    const option = [
+      ...app.container.querySelectorAll<HTMLElement>('.reply-options .chat-opt'),
+    ].find((node) => node.textContent.includes('Stop here'));
+    if (option === undefined) throw new Error('no option Stop here');
+    expect(option.textContent).toContain('2. Stop here');
+    click(option);
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    expect(socket.frames('message')[0]).toMatchObject({ type: 'message', text: '2. Stop here' });
+    await settle(() => app.container.querySelector('.reply-options') === null, 'the options gone');
+  });
+
   it('suggests the commands when a slash is typed', async () => {
     const { fetch } = chatDaemon();
     const app = await mountChat(fetch);

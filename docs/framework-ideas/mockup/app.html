@@ -155,6 +155,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .live .working kbd{font-family:var(--mono);font-size:10.5px;padding:0 5px;border:1px solid var(--line-2);border-radius:4px;color:var(--muted)}
 .turnfoot{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:8px;padding-top:6px;border-top:1px dashed var(--line-2)}
 .turnfoot .ok{color:var(--ok)}
+/* #570 parte 2: as opções da última resposta (ui.chat.options: list [proposta]); o visual do card de decisão */
+.decision.reply-options{border-color:var(--accent);background:var(--panel-2)} .decision.reply-options h4{color:var(--accent)}
+.reply-options .opts.col{flex-direction:column;align-items:stretch}
+.reply-options .chat-opt{text-align:left;white-space:normal} .reply-options .chat-opt small{display:block;color:var(--muted);font-size:11.5px}
+.reply-options .foot{font-size:11.5px;color:var(--muted);margin-top:8px}
 .decision{border:1px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:12px 14px}
 .decision h4{margin:0 0 4px;font-size:13px;color:var(--warn)}
 .decision p{margin:0 0 10px}
@@ -755,6 +760,17 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
         <details class="tl"><summary><span class="st ok">✓</span><span class="x">6 ok · 4 s</span>Rodou <b>pnpm test db</b></summary><div>✓ migração 0007 sobe e desce · ✓ email único · … 4 testes</div></details>
         <div class="say">Sim: a D1 entregou 6 testes da migração, todos passando, inclusive o de descer a versão.</div>
         <div class="turnfoot"><span class="ok">✓</span> turno de 18 s · terminou 09:43 · 5,2 mil tokens (4,8 mil entrada · 0,4 mil saída) · US$ 0,01</div>
+      </div>
+      <!-- #570 parte 2: quando a última resposta termina numa lista numerada, ela vira opções; some com qualquer mensagem do Produtor. Aqui como exemplo do estado depois de um turno (no fluxo real, só a última resposta tem a lista). -->
+      <div class="m orq">Posso seguir de três jeitos:<br><br>1. Abrir uma demanda curta — separa OAUTH_REDIRECT do Google e do GitHub<br>2. Abrir o PR assim — o redirect do GitHub fica para depois<br>3. Esperar — eu mesmo ajusto a configuração<div class="meta">09:43</div></div>
+      <div class="decision reply-options" id="reply-options">
+        <h4>Escolha uma das opções da resposta</h4>
+        <div class="opts col" role="listbox" aria-label="Escolha uma das opções da resposta">
+          <button class="btn chat-opt" role="option" aria-selected="false" data-reply="1. Abrir uma demanda curta">1. Abrir uma demanda curta<small>separa OAUTH_REDIRECT do Google e do GitHub</small></button>
+          <button class="btn chat-opt" role="option" aria-selected="false" data-reply="2. Abrir o PR assim">2. Abrir o PR assim<small>o redirect do GitHub fica para depois</small></button>
+          <button class="btn chat-opt" role="option" aria-selected="false" data-reply="3. Esperar">3. Esperar<small>eu mesmo ajusto a configuração</small></button>
+        </div>
+        <div class="foot">Um clique ou um número a envia; outra resposta vai na caixa.</div>
       </div>
       <div class="m you">Revise a D2 e me diga se o OAuth está pronto para o PR.</div>
       <div class="m orq live" aria-live="polite">
@@ -1506,6 +1522,9 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   document.querySelectorAll('.side .item').forEach(i=>i.addEventListener('click',()=>{i.parentElement.querySelectorAll('.item').forEach(x=>x.classList.toggle('on',x===i));}));
 
   /* ---------- decisão do produtor ---------- */
+  document.querySelectorAll('[data-reply]').forEach(b=>b.addEventListener('click',()=>{
+    const box=document.getElementById('reply-options'),m=document.createElement('div');m.className='m you';m.textContent=b.dataset.reply;box.replaceWith(m);
+  }));
   document.querySelectorAll('[data-decide]').forEach(b=>b.addEventListener('click',()=>{
     const d=document.getElementById('decision');d.classList.add('done');
     d.querySelector('h4').textContent='✓ Decisão respondida · D2';

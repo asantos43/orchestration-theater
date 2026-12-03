@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient, DaemonStores } from '@otheater/client';
+import { replyOptionsOf, type ApiClient, type DaemonStores } from '@otheater/client';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiConnection, useStoreState } from '../../api-context.js';
 import { useFileIndicationSink } from './chat-context.js';
 import { ChatHeader } from './ChatHeader.js';
 import { Composer } from './Composer.js';
 import { DecisionCard } from './DecisionCard.js';
+import { ReplyOptions } from './ReplyOptions.js';
 import { Thread } from './Thread.js';
 import { useChatSession } from './use-chat-session.js';
 import { useChatSettings } from './use-chat-settings.js';
@@ -65,6 +67,16 @@ export function ChatLive(props: ChatLiveProps) {
     session.answer(decisionId, body, summary);
   };
 
+  // Issue #570, part 2 (N421): the numbered list the last reply ends with, as options to pick.
+  const replyList = useMemo(
+    () => (settings.chat.options === 'list' ? replyOptionsOf(state) : undefined),
+    [settings.chat.options, state],
+  );
+  const pick = (text: string): void => {
+    if (session === undefined) throw new Error(t('chat.noConnection'));
+    session.submit(text);
+  };
+
   return (
     <section className="chat">
       <ChatHeader
@@ -116,7 +128,7 @@ export function ChatLive(props: ChatLiveProps) {
       ) : (
         <Thread
           entries={state.entries}
-          tail={state.asks.length}
+          tail={state.asks.length + (replyList === undefined ? 0 : 1)}
           notes={notes}
           markdown={settings.chat.markdown}
           tools={settings.chat.tools}
@@ -131,6 +143,9 @@ export function ChatLive(props: ChatLiveProps) {
               onAnswer={answer}
             />
           ))}
+          {replyList === undefined ? null : (
+            <ReplyOptions key={replyList.entryId} list={replyList} onPick={pick} />
+          )}
         </Thread>
       )}
       <Working phase={working} mode={settings.chat.working} />

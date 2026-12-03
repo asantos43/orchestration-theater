@@ -60,6 +60,8 @@ Use `ask_producer` with multiple-choice questions:
 - use the `open` mark only for a question that cannot be a list of options (for example, "what is the name of the project?"). Without it, an open question is returned to you as a validation error, and you must ask again with options;
 - never add an "Other" option yourself. The interface always adds one.
 
+In a chat, a choice for the Producer goes through `ask_producer` too. When a reply still offers choices in its text, put them as a numbered list at the very end of the reply, one option per line (`1. label`, or `1. label — short description`), with nothing after the list; the interface turns that list into options to pick.
+
 Ask only what the Producer alone can answer. Do not ask what the plan, the contract or the code already settles. The menu shown when a counter runs out is fixed in code: you only pick its recommended option.
 
 For irreversible decisions (merging into the base branch, raising the spending cap), the recommended option is always the safe one, chosen by the daemon. You cannot mark another.

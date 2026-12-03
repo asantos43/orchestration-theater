@@ -161,6 +161,10 @@
       "retrying": "reconectando",
       "closed": "desconectado"
     },
+    "options": {
+      "title": "Escolha uma das opções da resposta",
+      "hint": "Um clique ou um número a envia; outra resposta vai na caixa."
+    },
     "card": {
       "title": {
         "default": "O Diretor precisa de uma decisão",
