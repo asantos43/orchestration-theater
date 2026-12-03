@@ -62,6 +62,8 @@ lacks is a warning, never an error. Ids ending in `[1m]` get a 1,000,000 token w
 | `settingSources` | `clients.claude-code.setting_sources` | `none`, `project`, `user` | `none` |
 | `utilizationUnit` | `clients.claude-code.utilization_unit` | `ignore`, `fraction`, `percent`, `auto` (see Quota probe) | `ignore` |
 | `quotaStatusline` | `clients.claude-code.quota_statusline` | `file`, `off` | `file` |
+| `statuslineShell` | `clients.claude-code.statusline_shell` | `auto`, `posix` (single quotes for `sh`), `windows` (double quotes and forward slashes, read the same by `cmd.exe` and Git Bash) | `auto`: `windows` on Windows, `posix` elsewhere |
+| `statuslineRunner` | (none: the daemon gives it) | `{ command, args }` that runs the statusline script: the Node of a checkout, or the single executable in its `run-adapter` mode (#565) | `process.execPath` |
 | `accountEnv` | `clients.claude-code.account_env` | `strip`, `keep` | `strip` |
 | `modelCatalog.source` | `clients.claude-code.model_catalog` | `session`, `reserve`, `session_or_reserve` | `session_or_reserve` |
 | `modelCatalog.cacheMs` | `clients.claude-code.model_catalog_cache_ms` | milliseconds, `0` for none | `300000` |
