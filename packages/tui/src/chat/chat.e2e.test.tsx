@@ -236,7 +236,9 @@ describe.skipIf(NO_LAUNCHER)(
         expect(frame).toContain('/status');
         const events = (await daemon.events()).filter((event) => event.id > before);
         expect(events.filter((event) => event.type === 'prompt.queued')).toEqual([]);
-        expect(app.frame()).not.toContain('Director in a turn');
+        // The line of work follows the busy state of the scenario, which a slow machine can still hold
+        // from the opening of the Director (#584): it has to leave, with no turn queued above.
+        await gone(app, 'Director in a turn');
       });
     }, 120_000);
 
