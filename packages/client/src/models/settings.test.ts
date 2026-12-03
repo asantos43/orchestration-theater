@@ -46,6 +46,7 @@ describe('parseUiSettings', () => {
         history: 40,
         noScenario: 'open',
         working: 'spinner',
+        markdown: 'director',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -135,7 +136,10 @@ describe('parseUiSettings', () => {
       history: 12,
       noScenario: 'notice',
       working: 'text',
+      markdown: 'director',
     });
+    expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
+    expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
     expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');
     expect(parseUiSettings({ chat: { directorFooter: 'off' } }).chat.directorFooter).toBe('off');
     expect(parseUiSettings({ chat: { directorFooter: 'maybe' } }).chat.directorFooter).toBe('on');

@@ -372,6 +372,11 @@ export const UI_CHAT_NO_SCENARIO_MODES = ['open', 'notice'] as const;
  * shows nothing (only the state line of the header says it).
  */
 export const UI_CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
+/**
+ * Which messages of the chat are drawn as markdown (issue #566): `director` (default) styles the
+ * replies of the Director, `all` also the messages of the Producer, `off` shows the text as it came.
+ */
+export const UI_CHAT_MARKDOWN_MODES = ['director', 'all', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -386,7 +391,8 @@ export const UI_CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
  *   opens on a scenario that already talked (40); `0` opens it empty, as before. The most is
  *   `CHAT_HISTORY_MAX` (200), the limit of the `history` message of the socket;
  * - `noScenario` (N329): `open` (default) or `notice`;
- * - `working` (issue #564): `spinner` (default), `text` or `off`.
+ * - `working` (issue #564): `spinner` (default), `text` or `off`;
+ * - `markdown` (issue #566): `director` (default), `all` or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -398,6 +404,7 @@ export const UiChatConfigSchema = z.strictObject({
   history: z.int().min(0).max(200).default(40),
   noScenario: z.enum(UI_CHAT_NO_SCENARIO_MODES).default('open'),
   working: z.enum(UI_CHAT_WORKING_MODES).default('spinner'),
+  markdown: z.enum(UI_CHAT_MARKDOWN_MODES).default('director'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 
