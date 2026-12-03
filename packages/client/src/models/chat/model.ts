@@ -34,7 +34,9 @@ type ToolCallUpdate = Extract<TurnUpdate, { kind: 'tool_call' }>;
 type PlanUpdate = Extract<TurnUpdate, { kind: 'plan' }>;
 
 /** The figures of a turn for its footer (#570), with the time it ended. */
-export type TurnFigures = NonNullable<Extract<ChatServerMessage, { type: 'director_reply' }>['turn']>;
+export type TurnFigures = NonNullable<
+  Extract<ChatServerMessage, { type: 'director_reply' }>['turn']
+>;
 
 /**
  * One line of a turn of the Director in the chat (#570): its text and thoughts as they stream,
@@ -375,7 +377,9 @@ export function turnItemsWith(items: readonly TurnItem[], update: TurnUpdate): r
     case 'plan': {
       const at = items.findIndex((item) => item.kind === 'plan');
       const plan: TurnItem = { kind: 'plan', entries: update.entries };
-      return at === -1 ? [...items, plan] : items.map((item, index) => (index === at ? plan : item));
+      return at === -1
+        ? [...items, plan]
+        : items.map((item, index) => (index === at ? plan : item));
     }
     default:
       // The usage, the commands, the options... are not lines of the turn.
