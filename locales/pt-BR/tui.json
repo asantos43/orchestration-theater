@@ -539,6 +539,11 @@
         "active": "Diretor ativo",
         "admission": "Diretor esperando"
       },
+      "working": {
+        "turn": "Diretor pensando… {{seconds}}s",
+        "turnStop": "Diretor pensando… {{seconds}}s ({{key}} para)",
+        "waiting": "Diretor esperando para abrir… {{seconds}}s"
+      },
       "directorFooter": {
         "line": "Diretor: {{executor}}{{settings}} ({{source}}){{wait}}  {{key}}",
         "none": "Diretor: ainda não escolhido  {{key}}",

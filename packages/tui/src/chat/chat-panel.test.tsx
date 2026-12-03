@@ -113,6 +113,17 @@ describe('the conversation', () => {
     await app.waitForText('Director active');
   });
 
+  it('shows a live line above the box while the Director is in a turn (#564)', async () => {
+    const { app, socket } = await open();
+    await app.waitForText('Director active');
+    expect(app.frame()).not.toContain('Director thinking');
+    socket().emit({ type: 'busy', eventId: 1, busy: true });
+    await app.waitForText('Director thinking… 0s');
+    socket().emit({ type: 'busy', eventId: 2, busy: false });
+    await app.waitForText('Director active');
+    expect(await app.settle()).not.toContain('Director thinking');
+  });
+
   it('shows the connection state when the socket drops and comes back', async () => {
     const { app, socket } = await open();
     socket().setState('retrying');

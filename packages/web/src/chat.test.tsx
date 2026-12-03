@@ -387,6 +387,23 @@ describe('the chat in the api data mode', () => {
     expect(texts(app, '.m.orq').filter((text) => text.includes('Sure, on it.'))).toHaveLength(1);
   });
 
+  it('shows a live line above the composer while the Director is in a turn (#564)', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    const socket = await connect(app);
+    expect(app.container.querySelector('.chat-working')).toBeNull();
+    act(() => {
+      socket.receive({ type: 'busy', eventId: 1, busy: true });
+    });
+    await settle(() => app.container.querySelector('.chat-working') !== null, 'the live line');
+    expect(query(app.container, '.chat-working').getAttribute('data-phase')).toBe('turn');
+    expect(app.container.querySelector('.chat-working .spin')).not.toBeNull();
+    act(() => {
+      socket.receive({ type: 'busy', eventId: 2, busy: false });
+    });
+    await settle(() => app.container.querySelector('.chat-working') === null, 'the line gone');
+  });
+
   it('stops the reply in course and queues what is typed meanwhile', async () => {
     const { fetch } = chatDaemon();
     const app = await mountChat(fetch);

@@ -386,6 +386,11 @@
       "holdHint": "Ficam retidas até o Diretor terminar o turno; seguem nesta ordem.",
       "sentHint": "Enviadas já; o Diretor as lê nesta ordem."
     },
+    "working": {
+      "turn": "Diretor pensando…",
+      "waiting": "Diretor esperando para abrir…",
+      "seconds": "{{seconds}}s"
+    },
     "stopReply": "Parar a resposta (Esc)",
     "targetLive": "↳ {{name}}",
     "tray": {
