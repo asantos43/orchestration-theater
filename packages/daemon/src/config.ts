@@ -458,6 +458,12 @@ export const MCP_SKILLS_MODES = ['off', 'role_prompts'] as const;
  * declares it and the question goes to the Producer's approval queue, never to the client.
  */
 export const MCP_ELICITATION_MODES = ['off', 'producer'] as const;
+/**
+ * `mcp.progress.mode` (#563) [proposta]: what the framework MCP server sends while a tool call
+ * lasts. `auto` (default): `notifications/progress` when the call carries a `progressToken`, a
+ * `notifications/message` otherwise; `progress`: only with a `progressToken`; `off`: nothing.
+ */
+export const MCP_PROGRESS_MODES = ['auto', 'progress', 'off'] as const;
 export const RESUME_PRESET_NAMES = ['balanced', 'patient', 'agile'] as const;
 
 /**
@@ -2605,6 +2611,17 @@ export const DaemonConfigSchema = z
         skills: z.enum(MCP_SKILLS_MODES).default('off'),
         /** `off` (default) or `producer`: the plugin elicitation goes through the Producer's approval queue. */
         elicitation: z.enum(MCP_ELICITATION_MODES).default('off'),
+        /**
+         * #563 [proposta]: while a tool call lasts, the server tells the client it is alive every
+         * `interval` (see `MCP_PROGRESS_MODES`), so a client that drops a silent HTTP call (Claude
+         * Code: a fixed fetch timeout and an idle timeout [S]) keeps a long `consult`.
+         */
+        progress: z
+          .strictObject({
+            mode: z.enum(MCP_PROGRESS_MODES).default('auto'),
+            interval: DurationSchema.prefault('15s'),
+          })
+          .prefault({}),
         /**
          * The MCP tasks (`mcp.long_calls` other than `block`). [proposta] `ttl`: how long a task
          * stays readable after it began (the client's `tasks/get` after it answers `not found`);

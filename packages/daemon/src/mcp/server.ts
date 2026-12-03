@@ -48,6 +48,7 @@ import { resolveSelfCommand } from '../sea/self-command.js';
 import type { McpAccess, McpGrant, McpGrantInput, PluginToolsQuery } from './access.js';
 import { producerQuestionErrors, type ProducerQuestionMode } from './ask-producer.js';
 import { notImplemented, ToolFailure, ToolHandlers, ToolWithImage } from './handlers.js';
+import { withHeartbeat, type HeartbeatRequest, type McpProgressSettings } from './heartbeat.js';
 import { describeIssues, isSubmitTool, runSubmit, type ToolReply } from './submit.js';
 import { SHIM_AUTHORIZATION_ENV, SHIM_SOCKET_ENV, STDIO_SHIM_PATH } from './stdio-shim.js';
 import {
@@ -161,6 +162,12 @@ export interface FrameworkMcpOptions {
    * plugin asks goes `input_required` until the Producer answers. Default: none watched.
    */
   readonly elicitations?: Pick<PluginElicitations, 'watch'>;
+  /**
+   * `mcp.progress` (#563): the notifications a framework or plugin tool call sends while it lasts,
+   * so an HTTP client does not drop a long call (see `withHeartbeat`). A getter, read at each call.
+   * Default: `off`.
+   */
+  readonly progress?: () => McpProgressSettings;
 }
 
 /** The framework tools whose call can last: they wait for the Director (P13). */
@@ -644,7 +651,12 @@ export class FrameworkMcpServer implements McpAccess {
     return createMcpHandler(
       async (context) => {
         const record = context.authInfo?.extra?.record as GrantRecord | undefined;
-        const server = new McpServer({ name: 'otheater', version });
+        // `logging`: the `mcp.progress` heartbeat without a progressToken is a `notifications/message`,
+        // which the SDK only sends when the server declares it (#563).
+        const server = new McpServer(
+          { name: 'otheater', version },
+          { capabilities: { logging: {} } },
+        );
         if (record === undefined) return server;
         const hidden = this.#options.hiddenTools?.() ?? new Set<string>();
         for (const tool of this.#options.registries.tools.list()) {
@@ -655,10 +667,12 @@ export class FrameworkMcpServer implements McpAccess {
             tool.name,
             { description: describe(tool), inputSchema: deferred(tool.input) },
             async (args, context) =>
-              await this.#withNotices(
-                record,
-                tool,
-                asResult(await this.#call(record, tool, args, context.mcpReq.signal)),
+              await this.#beating(context.mcpReq, tool.name, async () =>
+                this.#withNotices(
+                  record,
+                  tool,
+                  asResult(await this.#call(record, tool, args, context.mcpReq.signal)),
+                ),
               ),
           );
         }
@@ -666,7 +680,10 @@ export class FrameworkMcpServer implements McpAccess {
           server.registerTool(
             binding.name,
             { description: binding.description, inputSchema: pluginSchema(binding.inputSchema) },
-            async (args) => await this.#callPlugin(record, binding, args),
+            async (args, context) =>
+              await this.#beating(context.mcpReq, binding.name, async () =>
+                this.#callPlugin(record, binding, args),
+              ),
           );
         }
         return server;
@@ -677,6 +694,14 @@ export class FrameworkMcpServer implements McpAccess {
         },
       },
     );
+  }
+
+  /** Runs one tool call under `mcp.progress` (#563): the call tells the client it is alive. */
+  async #beating<T>(request: HeartbeatRequest, label: string, work: () => Promise<T>): Promise<T> {
+    const settings = this.#options.progress?.() ?? { mode: 'off', intervalMs: 0 };
+    return await withHeartbeat(request, settings, label, work, (error) => {
+      this.#options.logger.debug({ err: error, tool: label }, 'MCP progress not sent');
+    });
   }
 
   /**

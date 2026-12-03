@@ -1299,6 +1299,7 @@ describe('parseConfig, mcp and submit_retries (P3)', () => {
       long_calls: 'block',
       skills: 'off',
       elicitation: 'off',
+      progress: { mode: 'auto', interval: 15_000 },
       task: { ttl: 3_600_000, poll_interval: 2000 },
     });
     expect(parseConfig('mcp:\n  port: auto\n').mcp.port).toBe('auto');
