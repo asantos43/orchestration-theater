@@ -45,6 +45,7 @@ describe('parseUiSettings', () => {
         directorFooter: 'on',
         history: 40,
         noScenario: 'open',
+        working: 'spinner',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -120,6 +121,7 @@ describe('parseUiSettings', () => {
         esc: 'off',
         history: 12,
         noScenario: 'notice',
+        working: 'text',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -132,7 +134,9 @@ describe('parseUiSettings', () => {
       directorFooter: 'on',
       history: 12,
       noScenario: 'notice',
+      working: 'text',
     });
+    expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');
     expect(parseUiSettings({ chat: { directorFooter: 'off' } }).chat.directorFooter).toBe('off');
     expect(parseUiSettings({ chat: { directorFooter: 'maybe' } }).chat.directorFooter).toBe('on');
     expect(parseUiSettings({ chat: { decisionClick: 'double' } }).chat.decisionClick).toBe(

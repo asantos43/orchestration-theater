@@ -386,6 +386,11 @@
       "holdHint": "Held until the Director ends the turn; sent in this order.",
       "sentHint": "Sent now; the Director reads them in this order."
     },
+    "working": {
+      "turn": "Director thinking…",
+      "waiting": "Director waiting to open…",
+      "seconds": "{{seconds}}s"
+    },
     "stopReply": "Stop the reply (Esc)",
     "targetLive": "↳ {{name}}",
     "tray": {

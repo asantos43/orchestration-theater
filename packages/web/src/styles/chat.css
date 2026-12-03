@@ -480,3 +480,35 @@
     max-width: 46vw;
   }
 }
+/* Issue #564: the live line above the composer while the Director works (`ui.chat.working`). */
+.chat-working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 12.5px;
+}
+.chat-working time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.chat-working .spin {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-working .spin {
+    animation: chat-working-spin 0.9s linear infinite;
+  }
+}
+@keyframes chat-working-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

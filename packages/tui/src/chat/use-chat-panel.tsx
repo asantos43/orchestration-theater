@@ -61,6 +61,7 @@ import {
   type DirectorPickView,
 } from './director-picker.js';
 import { messagesOf, waitReason, type Translate } from './lines.js';
+import { useWorkingClock, workingText, type WorkingPhase } from './working.js';
 
 /** What the shell hands to the chat: the connection and the settings. */
 export interface ChatPanelConfig {
@@ -423,6 +424,22 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   }, [plays, scenarioId]);
   const stopKey = keyLabel(keymap, 'chat.stop') ?? '';
   const openKey = keyLabel(keymap, 'decision.open') ?? '';
+  // Issue #564: a live line above the text box while the Director is in a turn or waits to open.
+  const directorWaiting = state.waits.some(
+    (wait) => wait.role === 'director' && wait.playId === null,
+  );
+  const workingPhase: WorkingPhase | undefined =
+    scenarioState === 'asleep'
+      ? undefined
+      : directorWaiting
+        ? 'waiting'
+        : state.busy
+          ? 'turn'
+          : undefined;
+  const workingElapsed = useWorkingClock(
+    workingPhase !== undefined && config.chat.working !== 'off',
+    config.chat.working,
+  );
   const stateParts = useMemo((): string[] => {
     const parts: string[] = [];
     // First, so a line the width of the chat cuts does not hide that the socket is down.
@@ -448,7 +465,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
     if (pending > 0) parts.push(t('layout.chat.pending', { count: pending }));
     if (scenarioState === 'asleep') parts.push(t('layout.chat.director.asleep'));
     // N417 (issue #562): the Director waits (the session pool, or an Executor), not in a turn.
-    else if (state.waits.some((wait) => wait.role === 'director' && wait.playId === null)) {
+    else if (directorWaiting) {
       parts.push(t('layout.chat.director.admission'));
     } else if (state.busy) {
       parts.push(
@@ -718,6 +735,16 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
     showCard && !cardFocused
       ? clip(t('layout.chat.card.hint', { key: openKey, count: state.asks.length }), props.width)
       : undefined;
+  const working =
+    workingPhase === undefined
+      ? undefined
+      : workingText(t, {
+          mode: config.chat.working,
+          phase: workingPhase,
+          elapsedMs: workingElapsed,
+          stopKey: config.chat.esc === 'stop' ? stopKey : undefined,
+        });
+  const workingLine = working === undefined ? undefined : clip(working, props.width);
   const confirmLine =
     state.confirm === undefined
       ? undefined
@@ -731,6 +758,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   const visible =
     suggestions.length > 0 && !cardFocused && !pickerFocused && state.confirm === undefined;
   const inputRows =
+    (workingLine === undefined ? 0 : 1) +
     Math.max(1, boxRows) +
     lines.length +
     (hint === undefined ? 0 : 1) +
@@ -740,6 +768,11 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
 
   const input = (
     <Box flexDirection="column" width={props.width}>
+      {workingLine !== undefined && (
+        <Text wrap="truncate" color={TOKEN.accent}>
+          {workingLine}
+        </Text>
+      )}
       {lines.map((line, index) => {
         const text = (
           <Text

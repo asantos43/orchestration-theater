@@ -11,6 +11,7 @@ import { useChatSession } from './use-chat-session.js';
 import { useChatSettings } from './use-chat-settings.js';
 import { useDirector } from './use-director.js';
 import { useIndicationNotes } from './use-indication-notes.js';
+import { Working, type WorkingPhase } from './Working.js';
 import { useSecurityBanner, useUpdateHint } from './use-notices.js';
 
 export interface ChatLiveProps {
@@ -48,6 +49,15 @@ export function ChatLive(props: ChatLiveProps) {
 
   const current = director.view?.current ?? null;
   const connection = scenarioId === undefined ? 'closed' : state.connection;
+  // Issue #564: the Director waits to open (N417), or is in a turn; nothing while it sleeps.
+  const working: WorkingPhase | undefined =
+    scenarioId === undefined || scenario?.directorState === 'asleep'
+      ? undefined
+      : state.waits.some((wait) => wait.role === 'director' && wait.playId === null)
+        ? 'waiting'
+        : state.busy
+          ? 'turn'
+          : undefined;
 
   // A failure to send is shown by the card itself (it keeps its picks and the Producer tries again).
   const answer = (decisionId: string, body: Record<string, unknown>, summary: string): void => {
@@ -116,6 +126,7 @@ export function ChatLive(props: ChatLiveProps) {
           ))}
         </Thread>
       )}
+      <Working phase={working} mode={settings.chat.working} />
       <Composer
         key={scenarioId ?? 'none'}
         client={client}
