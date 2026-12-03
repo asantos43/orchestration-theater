@@ -357,6 +357,12 @@ export const UI_CHAT_ESC_MODES = ['stop', 'off'] as const;
  * scenario opens; `notice` only says that there is no scenario and keeps the text in the box.
  */
 export const UI_CHAT_NO_SCENARIO_MODES = ['open', 'notice'] as const;
+/**
+ * The line the chat shows while the Director is in a turn or waits to open (issue #564):
+ * `spinner` (default) turns and counts the seconds, `text` says the same without turning, `off`
+ * shows nothing (only the state line of the header says it).
+ */
+export const UI_CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -370,7 +376,8 @@ export const UI_CHAT_NO_SCENARIO_MODES = ['open', 'notice'] as const;
  * - `history` (P26, N203 item 2): how many of the last events of the scenario the chat shows when it
  *   opens on a scenario that already talked (40); `0` opens it empty, as before. The most is
  *   `CHAT_HISTORY_MAX` (200), the limit of the `history` message of the socket;
- * - `noScenario` (N329): `open` (default) or `notice`.
+ * - `noScenario` (N329): `open` (default) or `notice`;
+ * - `working` (issue #564): `spinner` (default), `text` or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -381,6 +388,7 @@ export const UiChatConfigSchema = z.strictObject({
   directorFooter: z.enum(UI_CHAT_DIRECTOR_FOOTER_MODES).default('on'),
   history: z.int().min(0).max(200).default(40),
   noScenario: z.enum(UI_CHAT_NO_SCENARIO_MODES).default('open'),
+  working: z.enum(UI_CHAT_WORKING_MODES).default('spinner'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

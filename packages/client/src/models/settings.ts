@@ -159,6 +159,9 @@ export const CHAT_ESC_MODES = ['stop', 'off'] as const;
 export type ChatEscMode = (typeof CHAT_ESC_MODES)[number];
 export const CHAT_NO_SCENARIO_MODES = ['open', 'notice'] as const;
 export type ChatNoScenarioMode = (typeof CHAT_NO_SCENARIO_MODES)[number];
+/** `ui.chat.working` (issue #564): the line shown while the Director works. */
+export const CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
+export type ChatWorkingMode = (typeof CHAT_WORKING_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -175,6 +178,8 @@ export interface UiChatSettings {
   readonly history: number;
   /** A message sent with no scenario (N329): `open` opens the prompt and keeps it; `notice` only warns. */
   readonly noScenario: ChatNoScenarioMode;
+  /** The line shown while the Director is in a turn (issue #564): `spinner`, `text` or `off`. */
+  readonly working: ChatWorkingMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -457,6 +462,7 @@ export const DEFAULT_CHAT: UiChatSettings = {
   directorFooter: 'on',
   history: 40,
   noScenario: 'open',
+  working: 'spinner',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -776,6 +782,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
       ),
       history: integer(field(chat, 'history'), 0, 200, DEFAULT_CHAT.history),
       noScenario: oneOf(field(chat, 'noScenario'), CHAT_NO_SCENARIO_MODES, DEFAULT_CHAT.noScenario),
+      working: oneOf(field(chat, 'working'), CHAT_WORKING_MODES, DEFAULT_CHAT.working),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),
