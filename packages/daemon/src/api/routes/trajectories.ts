@@ -6,7 +6,8 @@ import { decodeCursor, encodeCursor } from './paging.js';
 /**
  * The read routes of the trajectory of a play (P14 of docs/18): the events it is built from, by
  * the cursor of the log (the key of a page is the id of the last event examined, so a page may
- * come with fewer than `limit` items and still have a next one), and the diff of a demand.
+ * come with fewer than `limit` items and still have a next one), the diff of a demand and the
+ * diff of the integration branch (P11 of docs/32).
  */
 export function registerTrajectoryRoutes(handlers: ApiHandlers, deps: ReadRouteDeps): void {
   const { trajectory } = deps;
@@ -34,6 +35,11 @@ export function registerTrajectoryRoutes(handlers: ApiHandlers, deps: ReadRouteD
   handlers.register('getDemandDiff', async ({ params }) => {
     if (trajectory === undefined) throw unavailable();
     return trajectory.diff(params.playId, params.demandId);
+  });
+
+  handlers.register('getIntegrationDiff', async ({ params }) => {
+    if (trajectory === undefined) throw unavailable();
+    return trajectory.integrationDiff(params.playId);
   });
 }
 

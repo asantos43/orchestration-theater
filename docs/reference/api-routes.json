@@ -11575,6 +11575,91 @@
       }
     },
     {
+      "id": "getIntegrationDiff",
+      "method": "GET",
+      "path": "/v1/plays/:playId/integration/diff",
+      "kind": "json",
+      "summary": "The diff of the integration branch of a play against the branch of the play",
+      "pathParams": [
+        "playId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "playId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_vcs",
+                  "no_repo",
+                  "no_branch"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diff": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "playId",
+          "available",
+          "unavailable",
+          "diff",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "playId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "playId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "pausePlay",
       "method": "POST",
       "path": "/v1/plays/:playId/pause",

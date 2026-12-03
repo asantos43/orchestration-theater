@@ -32,6 +32,25 @@ export const ApiDemandDiffSchema = z.strictObject({
 });
 export type ApiDemandDiff = z.infer<typeof ApiDemandDiffSchema>;
 
+/**
+ * [proposta] P11 of docs/32. Why the diff of the integration is not there: `no_vcs` (the adapter
+ * cannot show one), `no_repo` (the scenario of the play has no repository registered), `no_branch`
+ * (the integration branch does not exist: no demand was integrated yet, or it was cleaned up).
+ */
+export const INTEGRATION_DIFF_UNAVAILABLE = ['no_vcs', 'no_repo', 'no_branch'] as const;
+
+export const ApiIntegrationDiffSchema = z.strictObject({
+  playId: z.string().min(1),
+  /** The diff is there (`diff` may still be empty: nothing was integrated yet). */
+  available: z.boolean(),
+  unavailable: z.enum(INTEGRATION_DIFF_UNAVAILABLE).nullable(),
+  /** `git diff <play branch>...<integration branch>`: what the integrated demands did together. */
+  diff: z.string(),
+  /** The text was cut at `tools.output_max_bytes`. */
+  truncated: z.boolean(),
+});
+export type ApiIntegrationDiff = z.infer<typeof ApiIntegrationDiffSchema>;
+
 export const listPlayTrajectory = defineRoute({
   id: 'listPlayTrajectory',
   method: 'GET',
@@ -75,8 +94,20 @@ export const getDemandDiff = defineRoute({
   errors: ['not_found', 'unavailable'],
 });
 
+/** [proposta] P11 of docs/32: the Changes panel shows what the integration branch holds, besides the diff of each demand. */
+export const getIntegrationDiff = defineRoute({
+  id: 'getIntegrationDiff',
+  method: 'GET',
+  path: '/v1/plays/:playId/integration/diff',
+  summary: 'The diff of the integration branch of a play against the branch of the play',
+  params: PlayParamsSchema,
+  response: ApiIntegrationDiffSchema,
+  errors: ['not_found', 'unavailable'],
+});
+
 export const TRAJECTORY_ROUTES = defineRoutes(
   listPlayTrajectory,
   getDemandDiff,
+  getIntegrationDiff,
   listDirectTrajectory,
 );

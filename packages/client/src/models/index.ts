@@ -3,6 +3,7 @@ export * from './settings.js';
 export * from './input/settings.js';
 export * from './input/attachments.js';
 export * from './input/indications.js';
+export * from './diff.js';
 export * from './input/editor.js';
 export * from './input/layout.js';
 export * from './tabs/settings.js';

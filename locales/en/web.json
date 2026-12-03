@@ -10,6 +10,7 @@
     "terminal": "Terminal",
     "settings": "Settings",
     "plugins": "Plugins",
+    "changes": "Changes",
     "workflows": "Workflows",
     "files": "Files",
     "close": "Close tab",
@@ -1654,6 +1655,47 @@
       "stopped": "Turn of {{executor}} stopped.",
       "toDemand": "Result sent to the demand queue.",
       "toPiece": "Piece opened with the result."
+    }
+  },
+  "changes": {
+    "filesChanged_one": "{{count}} file changed",
+    "filesChanged_other": "{{count}} files changed",
+    "unified": "Unified",
+    "sideBySide": "Side by side",
+    "hintBefore": "Hover a line and use «＋ comment». The comment becomes a ",
+    "hintAfter": " in the chat.",
+    "comment": "＋ comment",
+    "commentLine": "Comment on line {{line}}",
+    "commentOn": "Comment on",
+    "becomes": "· becomes a code_snippet in the chat",
+    "placeholder": "Write the comment…",
+    "send": "Send to chat",
+    "cancel": "Cancel",
+    "sent": "sent to the chat",
+    "hunkOf": "hunk {{n}} of {{total}}",
+    "summary": "(summary)",
+    "prevHunk": "Previous hunk (p)",
+    "nextHunk": "Next hunk (n)",
+    "status": {
+      "added": "new",
+      "deleted": "deleted",
+      "renamed": "renamed",
+      "binary": "binary"
+    },
+    "binaryNote": "Binary file: the diff shows no lines.",
+    "noLines": "No lines to show for this file.",
+    "source": "Diff source",
+    "integration": "Integration (the whole play)",
+    "refresh": "Refresh",
+    "noScenario": "Pick a scenario to see its changes.",
+    "noPlay": "This scenario has no play yet.",
+    "empty": "No changes in this diff.",
+    "truncated": "The diff was cut by the size limit; only the start is shown.",
+    "unavailable": {
+      "no_vcs": "The scenario has no version control that gives a diff.",
+      "no_repo": "The scenario has no repository.",
+      "no_branch": "The branch of the play or of the integration does not exist yet.",
+      "no_attempt": "The demand has no attempt with a diff yet."
     }
   },
   "palette": {

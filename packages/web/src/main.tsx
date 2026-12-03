@@ -19,6 +19,7 @@ import './styles/files.css';
 import './styles/session.css';
 import './styles/chat.css';
 import './styles/p8-panes.css';
+import './styles/changes.css';
 import './styles/palette.css';
 import '@xterm/xterm/css/xterm.css';
 import './styles/terminal.css';

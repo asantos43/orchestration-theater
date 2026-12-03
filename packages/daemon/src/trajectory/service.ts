@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   NotFound,
+  integrationBranch,
   playBranch,
   supportsDiff,
   truncateText,
@@ -13,6 +14,7 @@ import {
   isDirectTrajectoryEvent,
   isTrajectoryEvent,
   type ApiDemandDiff,
+  type ApiIntegrationDiff,
   type Page,
   type Trajectory,
 } from '@otheater/protocol';
@@ -166,6 +168,45 @@ export class TrajectoryService {
     } catch (error) {
       if (error instanceof NotFound) {
         return { ...found, available: false, unavailable: 'no_branch' };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * [proposta] P11 of docs/32: the diff of the integration branch of a play against the branch of
+   * the play, in the repository of its scenario (the first one registered, as the effects of the
+   * play pick it). The reasons it may be missing are the ones of {@link diff}, with `no_repo`.
+   */
+  async integrationDiff(playId: string): Promise<ApiIntegrationDiff> {
+    const { store, vcs } = this.#deps;
+    const play = await store.plays.get(playId);
+    if (play === undefined) throw new NotFound(`There is no play "${playId}"`);
+    const base = { playId, diff: '', truncated: false };
+    if (vcs === undefined || !supportsDiff(vcs)) {
+      return { ...base, available: false, unavailable: 'no_vcs' };
+    }
+    const repo = (await store.scenarioRepos.list(play.scenarioId))[0];
+    if (repo === undefined) return { ...base, available: false, unavailable: 'no_repo' };
+    const { output_max_bytes, truncate } = this.#deps.config().tools;
+    try {
+      const diff = await vcs.diffBetween(
+        repo.path,
+        playBranch(playId),
+        integrationBranch(playId),
+        output_max_bytes * 4,
+      );
+      const cut = truncateText(diff.text, output_max_bytes, truncate);
+      return {
+        ...base,
+        available: true,
+        unavailable: null,
+        diff: cut.text,
+        truncated: cut.truncated || diff.truncated,
+      };
+    } catch (error) {
+      if (error instanceof NotFound) {
+        return { ...base, available: false, unavailable: 'no_branch' };
       }
       throw error;
     }

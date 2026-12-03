@@ -28,6 +28,7 @@ export const TAB_IDS = [
   'workflows',
   'bundles',
   'direct',
+  'changes',
   'files',
   'shortcuts',
   'settings',

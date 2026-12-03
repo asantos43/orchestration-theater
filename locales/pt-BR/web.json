@@ -10,6 +10,7 @@
     "terminal": "Terminal",
     "settings": "Configurações",
     "plugins": "Plugins",
+    "changes": "Mudanças",
     "workflows": "Workflows",
     "files": "Arquivos",
     "close": "Fechar aba",
@@ -1654,6 +1655,47 @@
       "stopped": "Turno de {{executor}} interrompido.",
       "toDemand": "Resultado enviado à fila de demandas.",
       "toPiece": "Peça aberta com o resultado."
+    }
+  },
+  "changes": {
+    "filesChanged_one": "{{count}} arquivo alterado",
+    "filesChanged_other": "{{count}} arquivos alterados",
+    "unified": "Unificado",
+    "sideBySide": "Lado a lado",
+    "hintBefore": "Passe o mouse numa linha e use «＋ comentar». O comentário vira um ",
+    "hintAfter": " no chat.",
+    "comment": "＋ comentar",
+    "commentLine": "Comentar a linha {{line}}",
+    "commentOn": "Comentário em",
+    "becomes": "· vira um code_snippet no chat",
+    "placeholder": "Escreva o comentário…",
+    "send": "Enviar ao chat",
+    "cancel": "Cancelar",
+    "sent": "enviado ao chat",
+    "hunkOf": "trecho {{n}} de {{total}}",
+    "summary": "(resumo)",
+    "prevHunk": "Trecho anterior (p)",
+    "nextHunk": "Próximo trecho (n)",
+    "status": {
+      "added": "novo",
+      "deleted": "apagado",
+      "renamed": "renomeado",
+      "binary": "binário"
+    },
+    "binaryNote": "Arquivo binário: o diff não mostra linhas.",
+    "noLines": "Sem linhas para mostrar neste arquivo.",
+    "source": "Origem do diff",
+    "integration": "Integração (a jogada inteira)",
+    "refresh": "Atualizar",
+    "noScenario": "Escolha um cenário para ver as mudanças.",
+    "noPlay": "Este cenário ainda não tem jogada.",
+    "empty": "Sem mudanças neste diff.",
+    "truncated": "O diff foi cortado pelo limite de tamanho; só o começo aparece.",
+    "unavailable": {
+      "no_vcs": "O cenário não usa um sistema de versões que dê diff.",
+      "no_repo": "O cenário não tem repositório.",
+      "no_branch": "A branch da jogada ou da integração ainda não existe.",
+      "no_attempt": "A demanda ainda não tem tentativa com diff."
     }
   },
   "palette": {

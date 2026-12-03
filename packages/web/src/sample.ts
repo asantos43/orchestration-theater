@@ -543,6 +543,87 @@ export const SAMPLE_FILES_TEXTS: Readonly<Record<string, string>> = {
     '# loja-api\n\nAPI da loja de exemplo.\n\n## Login\nGoogle e GitHub via OAuth (peça #14).',
 };
 
+/** A line of the example diff: its sign (`+`, `-` or a space) and the text. Code, not translated. */
+export type SampleChangeLine = readonly ['+' | '-' | ' ', string];
+
+/** A file of the "3. Mudanças" screen: one hunk each, and the figures the mockup shows (`MOCK.mudancas`). */
+export interface SampleChangeFile {
+  readonly path: string;
+  readonly added: number;
+  readonly removed: number;
+  /** The file is new (the mockup's `novo`). */
+  readonly isNew: boolean;
+  /** The first line of the hunk in the old and in the new file (`ini`). */
+  readonly start: readonly [number, number];
+  readonly lines: readonly SampleChangeLine[];
+}
+
+export const SAMPLE_CHANGE_FILES: readonly SampleChangeFile[] = [
+  {
+    path: 'src/auth/oauth.ts',
+    added: 118,
+    removed: 0,
+    isNew: true,
+    start: [0, 1],
+    lines: [
+      ['+', 'export class OAuthService {'],
+      ['+', '  constructor(private providers: ProviderRegistry, private users: UserRepo) {}'],
+      ['+', ''],
+      ['+', "  authorize(provider: 'google' | 'github', state: string): URL {"],
+      ['+', '    const p = this.providers.get(provider);'],
+      ['+', '    return p.authorizeUrl({ state, scope: p.defaultScope });'],
+      ['+', '  }'],
+      ['+', ''],
+      ['+', '  async callback(provider: string, code: string, state: string): Promise<Session> {'],
+      ['+', '    const token = await this.providers.get(provider).exchange(code);'],
+      ['+', '    const user = await this.users.findOrCreateByProvider(provider, token.profile);'],
+      ['+', '    return Session.create(user, state);'],
+      ['+', '  }'],
+      ['+', '}'],
+    ],
+  },
+  {
+    path: 'src/auth/session.ts',
+    added: 22,
+    removed: 4,
+    isNew: false,
+    start: [8, 8],
+    lines: [
+      [' ', 'export class Session {'],
+      [' ', '  static create(user: User, state: string): Session {'],
+      ['-', '    const ttl = 3600;'],
+      ['-', '    return new Session(user.id, ttl);'],
+      ['+', '    const ttl = config.sessionTtl ?? 3600;'],
+      ['+', '    const s = new Session(user.id, ttl);'],
+      ['+', '    s.state = state;'],
+      ['+', '    return s;'],
+      [' ', '  }'],
+      ['-', '  refresh() { return this; }'],
+      ['+', '  refresh(): Session { return this.expiresSoon() ? Session.renew(this) : this; }'],
+      [' ', '}'],
+    ],
+  },
+  {
+    path: 'tests/oauth.spec.ts',
+    added: 40,
+    removed: 0,
+    isNew: true,
+    start: [0, 1],
+    lines: [
+      ['+', "import { describe, it, expect } from 'vitest';"],
+      ['+', "import { OAuthService } from '../src/auth/oauth';"],
+      ['+', ''],
+      ['+', "describe('oauth.callback', () => {"],
+      ['+', "  it('troca o código por token (google)', async () => {"],
+      ['+', '    const svc = new OAuthService(fakeProviders(), fakeUsers());'],
+      ['+', "    const s = await svc.callback('google', 'abc', 'st1');"],
+      ['+', '    expect(s.user.id).toBeDefined();'],
+      ['+', '  });'],
+      ['+', '});'],
+    ],
+  },
+];
+
 // ---- The tab Workflows (P15b), `MOCK.workflows` of the mockup ----------------------------------
 
 /** A row of the library of the mockup. */
