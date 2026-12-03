@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import { clockOf, entryTextOf, type ChatEntry, type EntryText } from '@otheater/client';
-import { Fragment, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  clockOf,
+  entryTextOf,
+  type ChatEntry,
+  type ChatMarkdownMode,
+  type EntryText,
+} from '@otheater/client';
+import { renderMarkdown } from '@otheater/file-viewers';
+import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { entryTranslate, type ChatTranslate } from './texts.js';
 import type { IndicationNote } from './use-indication-notes.js';
@@ -61,12 +68,41 @@ function Terminal(props: { readonly text: EntryText }) {
   );
 }
 
+/**
+ * A link of a message opens in a new tab: followed in place, it would take the page of the chat
+ * away. `renderMarkdown` keeps only web and mail addresses, so nothing else reaches here.
+ */
+function openLink(event: MouseEvent<HTMLDivElement>): void {
+  const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
+  const href = target?.getAttribute('href');
+  if (href === null || href === undefined) return;
+  event.preventDefault();
+  window.open(href, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * The text of a message as markdown (issue #566). The HTML comes from `renderMarkdown`, which shows
+ * raw HTML as text, keeps only web and mail links and loads no picture.
+ */
+function Markdown(props: { readonly text: string }) {
+  const html = useMemo(() => renderMarkdown(props.text, { breaks: true }), [props.text]);
+  // The links inside are what takes the focus; Enter on one fires this click too.
+  return <div className="md" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** Whether a message of `who` is drawn as markdown under `mode` (the lines of the system never are). */
+export function isMarkdown(mode: ChatMarkdownMode, who: ChatEntry['who']): boolean {
+  return mode === 'all' ? who !== 'system' : mode === 'director' && who === 'director';
+}
+
 function Line(props: {
   readonly entry: ChatEntry;
   readonly text: EntryText;
   readonly t: ChatTranslate;
+  readonly markdown: ChatMarkdownMode;
 }) {
   const { entry, text, t } = props;
+  const body = isMarkdown(props.markdown, entry.who) ? <Markdown text={text.text} /> : text.text;
   if (text.terminal !== undefined) {
     return (
       <div className="m orq">
@@ -76,12 +112,12 @@ function Line(props: {
     );
   }
   if (entry.who === 'you') {
-    return <div className={entry.queued === true ? 'm you q' : 'm you'}>{text.text}</div>;
+    return <div className={entry.queued === true ? 'm you q' : 'm you'}>{body}</div>;
   }
   if (entry.who === 'director') {
     return (
       <div className="m orq">
-        {text.text}
+        {body}
         <div className="meta">{text.at}</div>
       </div>
     );
@@ -126,6 +162,8 @@ export interface ThreadProps {
   readonly tail: number;
   /** The lines of the indications that went to the tray, each after the entry it followed. */
   readonly notes?: readonly IndicationNote[] | undefined;
+  /** `ui.chat.markdown` (issue #566): which messages are drawn as markdown; `director` when absent. */
+  readonly markdown?: ChatMarkdownMode | undefined;
 }
 
 /**
@@ -175,7 +213,12 @@ export function Thread(props: ThreadProps) {
           return (
             <Fragment key={entry.id}>
               {text === undefined ? null : (
-                <Line entry={entry} text={text} t={t as ChatTranslate} />
+                <Line
+                  entry={entry}
+                  text={text}
+                  t={t as ChatTranslate}
+                  markdown={props.markdown ?? 'director'}
+                />
               )}
               {notesAfter(at + 1, at + 1 === props.entries.length)}
             </Fragment>
