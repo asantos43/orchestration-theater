@@ -109,8 +109,17 @@ export type AppKeymapPreset = (typeof APP_KEYMAP_PRESETS)[number];
  * list, empty list takes the shortcut away), checked by the daemon against the registry of the
  * interface with the same conflict check as the terminal's.
  */
+/**
+ * `app.keymap.digits` (P10b, N416) [proposta]: `on` (default) keeps the keys that go to the scenario
+ * of a position (Ctrl+1 to Ctrl+9, Alt+1 to Alt+9 in `agents`); `off` takes them away in every preset,
+ * for a browser that keeps them for its own tabs [N: only a real browser confirms which ones do].
+ */
+export const APP_KEYMAP_DIGITS_MODES = ['on', 'off'] as const;
+export type AppKeymapDigitsMode = (typeof APP_KEYMAP_DIGITS_MODES)[number];
+
 export const AppKeymapConfigSchema = z.strictObject({
   preset: z.enum(APP_KEYMAP_PRESETS).default('claude'),
+  digits: z.enum(APP_KEYMAP_DIGITS_MODES).default('on'),
   overrides: z
     .record(z.string().min(1), z.union([KeyComboTextSchema, z.array(KeyComboTextSchema)]))
     .default({}),

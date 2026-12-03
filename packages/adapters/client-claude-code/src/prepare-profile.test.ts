@@ -88,7 +88,7 @@ describe('writeProfileSettings', () => {
       settingsPath,
       JSON.stringify({
         theme: 'dark',
-        permissions: { allow: ['Bash(ls:*)'], deny: ['Read', 'WebFetch', 'Bash(rm:*)'] },
+        permissions: { allow: ['Bash(ls:*)'], deny: ['Read', 'NotebookEdit', 'Bash(rm:*)'] },
       }),
     );
     await writeProfileSettings(profile, policy);
@@ -97,7 +97,7 @@ describe('writeProfileSettings', () => {
     const permissions = settings.permissions as Record<string, unknown>;
     expect(permissions.allow).toEqual(['Bash(ls:*)']);
     // `Read` is granted by this policy, so it leaves `deny`; the entries that are not ours stay.
-    expect(permissions.deny).toEqual(['WebFetch', 'Bash(rm:*)', ...deniedTools(policy)]);
+    expect(permissions.deny).toEqual(['NotebookEdit', 'Bash(rm:*)', ...deniedTools(policy)]);
   });
 
   it('is idempotent', async () => {

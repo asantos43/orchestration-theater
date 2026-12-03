@@ -537,6 +537,14 @@ export const QUOTA_PROBE_DELIVERY_MODES = ['both', 'push', 'poll'] as const;
 export const DIRECTOR_FAILOVER_MODES = ['next', 'quota_only', 'off'] as const;
 export type DirectorFailoverMode = (typeof DIRECTOR_FAILOVER_MODES)[number];
 /**
+ * `scenarios.consultant_web` (issue #563, N418, [proposta]): whether the consultant of the chat gets
+ * the native tool `web` (the web search and fetch of its client). `native` (default) adds it to the
+ * policy of the role; `policy` leaves the policy as the layers settle it (`roles.consultant.policy`
+ * and the scenario); `off` takes it out. The other roles never get it from here.
+ */
+export const CONSULTANT_WEB_MODES = ['native', 'policy', 'off'] as const;
+export type ConsultantWebMode = (typeof CONSULTANT_WEB_MODES)[number];
+/**
  * `scenarios.director_switch.in_turn` (P14, N242, [proposta]): what a manual switch of the Director
  * does when the Director is in the middle of a turn. `wait` (default): the switch waits for the
  * turn to end; `interrupt`: the turn is interrupted (as `/stop` does) and the switch happens now.
@@ -4172,6 +4180,8 @@ export const DaemonConfigSchema = z
      * its worktree of the chat folder: `merge` (default) puts them in the folder, after the check
      * that each stays inside it; `keep` leaves them on a branch `play/<scenario>/attempts/consult-<n>/1` for
      * the Producer to read; `discard` drops them (the consultant only answers).
+     * [proposta] `consultant_web` (issue #563, N418) is whether the consultant gets the web search and
+     * fetch of its client: `native` (default), `policy` or `off` (see {@link CONSULTANT_WEB_MODES}).
      * [proposta] `director_failover` (P20) is what the daemon does when the session of the
      * Director fails: `next` (default) opens a new session with the next Executor of the `director`
      * role when the cause is a quota or a spending cap (`quota_exhausted`, `spend_cap`), a provider
@@ -4194,6 +4204,7 @@ export const DaemonConfigSchema = z
         attachment_read_max: SizeSchema.prefault('8MB'),
         consultant_alternatives: z.array(PlayExecutorSchema).default([]),
         consultant_writes: z.enum(['merge', 'keep', 'discard']).prefault('merge'),
+        consultant_web: z.enum(CONSULTANT_WEB_MODES).prefault('native'),
         director_failover: z.enum(DIRECTOR_FAILOVER_MODES).prefault('next'),
         director_switch: z
           .strictObject({

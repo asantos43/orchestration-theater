@@ -14,12 +14,13 @@ import {
   type Profile,
   type PromptSource,
   type Registries,
+  type RolePolicy,
   ShellToolRefusal,
   type Store,
   supportsMerge,
   type Vcs,
 } from '@otheater/core';
-import type { DaemonConfig, PlayExecutor } from '../config.js';
+import type { ConsultantWebMode, DaemonConfig, PlayExecutor } from '../config.js';
 import type { AttemptRunner } from '../execution/attempt-runner.js';
 import type { Logger } from '../logger.js';
 import { situationSubject, situationText, writeSituation } from '../situations.js';
@@ -52,6 +53,17 @@ export interface ConsultantChoice {
   readonly executor: PlayExecutor;
   /** Why this one, for the event and the Director. */
   readonly reason: string;
+}
+
+/**
+ * The policy of a consultation after `scenarios.consultant_web` (issue #563, N418) [proposta]:
+ * `native` adds the native tool `web` (the web search and fetch of the client), `policy` keeps what
+ * the layers settled, `off` takes `web` out. The Director has no web: it asks the consultant.
+ */
+export function withConsultantWeb(policy: RolePolicy, mode: ConsultantWebMode): RolePolicy {
+  if (mode === 'policy') return policy;
+  const others = policy.nativeTools.filter((tool) => tool !== 'web');
+  return { ...policy, nativeTools: mode === 'native' ? [...others, 'web'] : others };
 }
 
 /**
@@ -356,10 +368,13 @@ export class ConsultService {
       base: baseSha ?? base,
       profile,
       executor: settings,
-      policy: await resolveRolePolicy(
-        { config, scenarios: store.scenarios, tools: () => registries.tools.list() },
-        CONSULTANT_ROLE,
-        scenarioId,
+      policy: withConsultantWeb(
+        await resolveRolePolicy(
+          { config, scenarios: store.scenarios, tools: () => registries.tools.list() },
+          CONSULTANT_ROLE,
+          scenarioId,
+        ),
+        config.scenarios.consultant_web,
       ),
       prompt: `${prefix}\n${body}`,
       role: CONSULTANT_ROLE,

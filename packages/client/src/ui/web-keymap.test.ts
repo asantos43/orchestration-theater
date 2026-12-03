@@ -80,8 +80,39 @@ describe('the keymap of the web', () => {
     expect(webKeymap('agents').bindings.get('layout.toggleSidebar')).toEqual(['Alt+S']);
     expect(webKeymap('classic').bindings.get('layout.toggleSidebar')).toEqual(['Ctrl+B']);
     expect(webKeymap('classic').bindings.get('palette.open')).toEqual(['Ctrl+K', 'F1']);
-    // A web action the terminal has no key for is palette-only there [proposta].
-    expect(webKeymap('agents').bindings.get('scenarios.new')).toEqual([]);
+  });
+
+  it('gives the actions only the web has keys in `agents` and `classic` (P10b, N416)', () => {
+    const agents = webKeymap('agents').bindings;
+    const classic = webKeymap('classic').bindings;
+    const claude = webKeymap('claude').bindings;
+    // The owner's table of 2026-12-03: `agents` takes the Alt family.
+    const table: Record<string, readonly string[]> = {
+      'layout.closePanel': ['Alt+Shift+J'],
+      'tabs.openFiles': ['Alt+Shift+F'],
+      'scenarios.new': ['Alt+N'],
+      'scenarios.next': ['Alt+]'],
+      'scenarios.prev': ['Alt+['],
+      'scenarios.go1': ['Alt+1'],
+      'scenarios.go9': ['Alt+9'],
+      'scenarios.reopen': ['Alt+Shift+T'],
+      'scenarios.rename': ['Alt+R'],
+      'scenarios.archive': ['Alt+Shift+A'],
+      'scenarios.copyLink': ['Alt+L'],
+      'navigation.search': ['Alt+Shift+K'],
+      'navigation.back': ['Alt+Left'],
+      'navigation.forward': ['Alt+Right'],
+      'tabs.open.overview': ['Alt+O'],
+    };
+    for (const [id, combos] of Object.entries(table)) {
+      expect(agents.get(id), id).toEqual(combos);
+      // `classic` takes the keys of `claude` for them.
+      expect(classic.get(id), id).toEqual(claude.get(id));
+      expect(classic.get(id)?.length, id).toBeGreaterThan(0);
+    }
+    // Away from what a browser may keep for its menus [N].
+    for (const combos of agents.values())
+      for (const combo of combos) expect(['Alt+D', 'Alt+E', 'Alt+F']).not.toContain(combo);
   });
 
   it('matches a key press to its action', () => {
