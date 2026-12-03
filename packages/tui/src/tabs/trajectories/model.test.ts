@@ -2,15 +2,23 @@
 import type { ApiPlay } from '@otheater/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_SECTION_ID,
+  attemptSectionId,
+  chatFoldedSet,
+  chatSections,
+  chatStartsFolded,
   diffLines,
   diffOwners,
   entryLines,
   followedSubject,
   foldedSet,
+  isDirectorAttempt,
   isFolded,
   latestDirectId,
   latestPlayId,
   trajectoryOf,
+  trajectorySubjects,
+  turnSectionId,
   visibleSections,
   wantedDiffs,
   type TrajectorySay as Say,
@@ -235,5 +243,70 @@ describe('the entries of a direct session turn (P27)', () => {
     expect(
       entryLines({ kind: 'prompt', at, text: '/compact', command: true }, 80, say)[0]?.text,
     ).toBe('trajectories.entry.command /compact');
+  });
+});
+
+describe('the Chat entry (#568, N419)', () => {
+  const director = 'director/S1';
+  const chat = trajectoryOf('S1', [
+    trajectoryEvent(
+      1,
+      'session.update',
+      { update: { kind: 'agent_message_chunk', content: { type: 'text', text: 'hi' } } },
+      director,
+      'S1',
+    ),
+    trajectoryEvent(2, 'session.prompt_finished', { stopReason: 'end_turn' }, director, 'S1'),
+    trajectoryEvent(
+      3,
+      'session.update',
+      { update: { kind: 'agent_message_chunk', content: { type: 'text', text: 'yes' } } },
+      'consult/S1/1',
+      'S1',
+    ),
+  ]);
+
+  it('the chat is one more subject, always first', () => {
+    expect(trajectorySubjects('S1', undefined)).toEqual([{ kind: 'chat', id: 'S1' }]);
+    expect(trajectorySubjects('S1', { kind: 'play', id: 'P1' })).toEqual([
+      { kind: 'chat', id: 'S1' },
+      { kind: 'play', id: 'P1' },
+    ]);
+  });
+
+  it('the sections of the chat have ids of their own, apart from the ones of the subject', () => {
+    expect(attemptSectionId(1)).toBe('trajectories.a1');
+    expect(attemptSectionId(1, 'chat')).toBe('trajectories.c1');
+    expect(turnSectionId(2, 1, 'chat')).not.toBe(turnSectionId(2, 1));
+    expect(isDirectorAttempt(director)).toBe(true);
+    expect(isDirectorAttempt('consult/S1/1')).toBe(false);
+  });
+
+  it('[proposta] all opens the chat, none folds it, last folds it only under a followed subject', () => {
+    expect(chatStartsFolded('all', true)).toBe(false);
+    expect(chatStartsFolded('none', false)).toBe(true);
+    expect(chatStartsFolded('last', false)).toBe(false);
+    expect(chatStartsFolded('last', true)).toBe(true);
+  });
+
+  it('the cursor walks into the chat only when it is open, and the last session opens alone', () => {
+    expect(chatSections(chat, 'last', new Set(), true)).toEqual([CHAT_SECTION_ID]);
+    const open = chatSections(chat, 'last', new Set(), false);
+    expect(open[0]).toBe(CHAT_SECTION_ID);
+    expect(open).toContain(attemptSectionId(1, 'chat'));
+    expect(open).toContain(attemptSectionId(2, 'chat'));
+    expect(open).not.toContain(turnSectionId(1, 1, 'chat'));
+    expect(open).toContain(turnSectionId(2, 1, 'chat'));
+    // What the person toggled flips the start, as in the subject.
+    expect(chatSections(chat, 'last', new Set([CHAT_SECTION_ID]), true)).toEqual(open);
+  });
+
+  it('the folded set of the chat joins the one of the subject without clashing', () => {
+    const folded = chatFoldedSet(chat, 'last', new Set(), false);
+    expect(folded.has(CHAT_SECTION_ID)).toBe(false);
+    expect(folded.has(attemptSectionId(1, 'chat'))).toBe(true);
+    expect(folded.has(attemptSectionId(2, 'chat'))).toBe(false);
+    expect(chatFoldedSet(undefined, 'none', new Set(), false)).toEqual(new Set([CHAT_SECTION_ID]));
+    expect(chatFoldedSet(chat, 'all', new Set(), true).size).toBe(0);
   });
 });

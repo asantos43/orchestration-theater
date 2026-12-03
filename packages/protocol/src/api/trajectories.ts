@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { PageQuerySchema, pageOf } from './page.js';
 import { PlayParamsSchema } from './plays.js';
 import { defineRoute, defineRoutes } from './route.js';
+import { ScenarioParamsSchema } from './scenarios.js';
 
 /**
  * The trajectory of a play (architecture 5.11 and 5.13, P14 of docs/18). [proposta] Two reads: the
@@ -84,6 +85,23 @@ export const listDirectTrajectory = defineRoute({
   errors: ['not_found', 'unavailable'],
 });
 
+/**
+ * [proposta] Issue #568 (N419): the events the trajectory of the chat of a scenario is built from
+ * (the turns of its Director, the framework tools it called and the sessions of the other roles it
+ * called), by cursor. The subject of that trajectory is the scenario id.
+ */
+export const listScenarioTrajectory = defineRoute({
+  id: 'listScenarioTrajectory',
+  method: 'GET',
+  path: '/v1/scenarios/:scenarioId/trajectory',
+  summary:
+    'The events the trajectory of the chat of a scenario is built from (Director turns, tools, the roles it called), oldest first, by cursor',
+  params: ScenarioParamsSchema,
+  query: PageQuerySchema,
+  response: pageOf(EventEnvelopeSchema),
+  errors: ['not_found', 'unavailable'],
+});
+
 export const getDemandDiff = defineRoute({
   id: 'getDemandDiff',
   method: 'GET',
@@ -110,4 +128,5 @@ export const TRAJECTORY_ROUTES = defineRoutes(
   getDemandDiff,
   getIntegrationDiff,
   listDirectTrajectory,
+  listScenarioTrajectory,
 );

@@ -54,7 +54,7 @@ async function rig(options: { readonly vcs?: Vcs | undefined; readonly withRepo?
   });
   const config = parseConfig('');
   const service = new TrajectoryService({ store, config: () => config, vcs: options.vcs });
-  return { service, config };
+  return { service, config, store };
 }
 
 describe('the diff of the integration branch', () => {
@@ -131,5 +131,44 @@ describe('the diff of the integration branch', () => {
   it('is `NotFound` for a play that does not exist', async () => {
     const { service } = await rig({ vcs: diffingVcs(() => ({ text: '', truncated: false })) });
     await expect(service.integrationDiff('nope')).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+describe('the trajectory of the chat (#568)', () => {
+  it('pages the trajectory events whose subject is the scenario, and only them', async () => {
+    const { service, store } = await rig({});
+    const append = (type: string, playId: string | undefined, attemptId?: string) =>
+      store.events.append({
+        type,
+        schemaVersion: 1,
+        payload: {},
+        scenarioId: 's1',
+        ...(playId === undefined ? {} : { playId }),
+        ...(attemptId === undefined ? {} : { attemptId }),
+      });
+    await append('session.update', 's1', 'director/s1');
+    await append('session.update', 'p1', 'p1/a/1');
+    await append('chat.message', undefined);
+    await append('session.prompt_finished', 's1', 'director/s1');
+    await append('session.update', 's1', 'consult/1');
+
+    const first = await service.chatEvents('s1', 0, 2);
+    expect(first.items.map((event) => [event.type, event.attemptId])).toEqual([
+      ['session.update', 'director/s1'],
+      ['session.prompt_finished', 'director/s1'],
+    ]);
+    expect(first.nextId).not.toBeNull();
+    const rest = await service.chatEvents('s1', first.nextId ?? 0, 2);
+    expect(rest.items.map((event) => event.attemptId)).toEqual(['consult/1']);
+    expect(rest.nextId).toBeNull();
+    // The play keeps its own trajectory, without the chat.
+    const play = await service.events('p1', 0, 10);
+    expect(play.items.map((event) => event.attemptId)).toEqual(['p1/a/1']);
+  });
+
+  it('is `NotFound` for a scenario that does not exist, and an empty page for a quiet one', async () => {
+    const { service } = await rig({});
+    await expect(service.chatEvents('nope', 0, 10)).rejects.toBeInstanceOf(NotFound);
+    await expect(service.chatEvents('s1', 0, 10)).resolves.toEqual({ items: [], nextId: null });
   });
 });

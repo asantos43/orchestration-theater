@@ -32,6 +32,17 @@ export function registerTrajectoryRoutes(handlers: ApiHandlers, deps: ReadRouteD
     };
   });
 
+  // [proposta] #568 (N419): the trajectory of the chat of a scenario.
+  handlers.register('listScenarioTrajectory', async ({ params, query }) => {
+    if (trajectory === undefined) throw unavailable();
+    const after = query.after === undefined ? 0 : Number(decodeCursor(query.after, [0])[0]);
+    const page = await trajectory.chatEvents(params.scenarioId, after, query.limit);
+    return {
+      items: page.items,
+      nextCursor: page.nextId === null ? null : encodeCursor([page.nextId]),
+    };
+  });
+
   handlers.register('getDemandDiff', async ({ params }) => {
     if (trajectory === undefined) throw unavailable();
     return trajectory.diff(params.playId, params.demandId);
