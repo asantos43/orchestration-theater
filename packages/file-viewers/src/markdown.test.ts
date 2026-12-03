@@ -62,6 +62,16 @@ describe('renderMarkdown', () => {
   });
 });
 
+describe('breaks (the messages of the chat, issue #566)', () => {
+  it('makes a single line break a break only when asked, and keeps the safety of the rest', () => {
+    expect(renderMarkdown('a\nb')).not.toContain('<br>');
+    expect(renderMarkdown('a\nb', { breaks: true })).toContain('<br>');
+    const html = renderMarkdown('<b>x</b>\n[a](javascript:alert(1))', { breaks: true });
+    expect(html).not.toContain('<b>');
+    expect(html).not.toContain('javascript:');
+  });
+});
+
 describe('isSafeLink', () => {
   it('accepts web and mail addresses only', () => {
     expect(isSafeLink('https://example.com')).toBe(true);

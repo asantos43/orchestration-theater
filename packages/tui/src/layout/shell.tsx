@@ -1035,6 +1035,7 @@ function ShellBody(props: ShellProps): ReactNode {
                 : undefined
             }
             title={selectedRow?.name ?? t('layout.header.noScenario')}
+            markdown={props.chat.chat.markdown}
             empty={
               selectedRow === undefined
                 ? t(

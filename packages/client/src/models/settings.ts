@@ -162,6 +162,9 @@ export type ChatNoScenarioMode = (typeof CHAT_NO_SCENARIO_MODES)[number];
 /** `ui.chat.working` (issue #564): the line shown while the Director works. */
 export const CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
 export type ChatWorkingMode = (typeof CHAT_WORKING_MODES)[number];
+/** `ui.chat.markdown` (issue #566): which messages are drawn as markdown. */
+export const CHAT_MARKDOWN_MODES = ['director', 'all', 'off'] as const;
+export type ChatMarkdownMode = (typeof CHAT_MARKDOWN_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -180,6 +183,8 @@ export interface UiChatSettings {
   readonly noScenario: ChatNoScenarioMode;
   /** The line shown while the Director is in a turn (issue #564): `spinner`, `text` or `off`. */
   readonly working: ChatWorkingMode;
+  /** Which messages are drawn as markdown (issue #566): `director`, `all` or `off`. */
+  readonly markdown: ChatMarkdownMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -463,6 +468,7 @@ export const DEFAULT_CHAT: UiChatSettings = {
   history: 40,
   noScenario: 'open',
   working: 'spinner',
+  markdown: 'director',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -783,6 +789,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
       history: integer(field(chat, 'history'), 0, 200, DEFAULT_CHAT.history),
       noScenario: oneOf(field(chat, 'noScenario'), CHAT_NO_SCENARIO_MODES, DEFAULT_CHAT.noScenario),
       working: oneOf(field(chat, 'working'), CHAT_WORKING_MODES, DEFAULT_CHAT.working),
+      markdown: oneOf(field(chat, 'markdown'), CHAT_MARKDOWN_MODES, DEFAULT_CHAT.markdown),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),
