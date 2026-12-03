@@ -27,8 +27,11 @@ import type { QuotaProbe } from './quota-probe.js';
  * will run in, told without starting anything, so the daemon can refuse to run a `terminal` login
  * it cannot hand a terminal to. An adapter of `0.3.2` leaves it out, and the daemon starts the
  * login to learn the mode. [proposta]
+ * `0.4.0` (issue #563, N418): `RolePolicy.nativeTools` has the category `web` (the client's own
+ * web search and fetch). A client adapter of `0.3.x` does not know it and could neither grant nor
+ * remove those tools, so the range `^0.3.3` no longer vouches for it. [proposta]
  */
-export const CLIENT_ADAPTER_PORT_VERSION = '0.3.3';
+export const CLIENT_ADAPTER_PORT_VERSION = '0.4.0';
 
 /**
  * The tools of one MCP server that a role may call: the names, or `all` for a server whose tools
@@ -43,8 +46,12 @@ export type McpToolSet = readonly string[] | 'all';
  * (N99), so `bypass`, the native shell of the client and `writeScope` keep a single value here.
  */
 export interface RolePolicy {
-  /** Native tools that exist; the others are removed. */
-  readonly nativeTools: readonly ('read' | 'search' | 'edit' | 'write')[];
+  /**
+   * Native tools that exist; the others are removed. `web` (issue #563, N418) is the client's own
+   * web search and fetch: the adapter lets them run with no request, because layer 2 rejects every
+   * `fetch` outside `network.allow` (N99) and a search has no host to match. [proposta]
+   */
+  readonly nativeTools: readonly ('read' | 'search' | 'edit' | 'write' | 'web')[];
   /**
    * `none`: the role has no shell at all. `shells`: the role also gets the shells of the daemon
    * (5.8, `restricted_shell`, `run_tests`...), which reach the client as MCP tools listed in

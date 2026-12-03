@@ -21,11 +21,18 @@ export const DEFAULT_SHELL_KEYS: readonly string[] = ['bash'];
 const SEARCH_TOOLS = ['glob', 'grep', 'list'] as const;
 
 /**
- * Tools that are not among the native tools of a role (`read`, `search`, `edit`, `write`): the
- * role does not get them. Names come from the OpenCode permission docs [S]; none was measured in
- * Phase 0 [N], which is why the real test opens a session with this very environment.
+ * Tools of OpenCode that the native tool `web` stands for (issue #563, N418). Names from the
+ * OpenCode permission docs [S]; not measured [N]. A role with `web` gets them as `allow`, with no
+ * request: layer 2 rejects a fetch outside `network.allow` and a search has no host at all.
  */
-const REMOVED_TOOLS = ['task', 'webfetch', 'websearch', 'skill'] as const;
+const WEB_TOOLS = ['webfetch', 'websearch'] as const;
+
+/**
+ * Tools that are not among the native tools of a role (`read`, `search`, `edit`, `write`, `web`):
+ * the role does not get them. Names come from the OpenCode permission docs [S]; none was measured
+ * in Phase 0 [N], which is why the real test opens a session with this very environment.
+ */
+const REMOVED_TOOLS = ['task', 'skill'] as const;
 
 /**
  * Tools of OpenCode that only touch the state of the session itself (its to-do list) and reach no
@@ -61,6 +68,7 @@ export function mcpToolPrefix(serverName: string): string {
  *   when `editInWorktree` is `allow` (the default of the roles that write); with `ask` (or absent)
  *   it gets `edit: ask`, so the request reaches layer 2, which answers it like it does for the other
  *   clients. Not measured against the real client [N]; `ask` is the default action of this map.
+ *   `web` (issue #563, N418) turns `webfetch` and `websearch` into `allow`.
  * - `nativeShell: none`: the shell keys are `deny`.
  * - `mcpServers` and `mcpTools`: each tool the role may call is `allow` by name
  *   (`<server>_<tool>`), or `<server>_*` for a server whose tools are `all`; the other tools of the
@@ -93,6 +101,7 @@ export function opencodePermission(
   for (const key of options.shellKeys ?? DEFAULT_SHELL_KEYS) rules[key] = 'deny';
   rules.external_directory = 'deny';
   for (const tool of REMOVED_TOOLS) rules[tool] = 'deny';
+  for (const tool of WEB_TOOLS) rules[tool] = tools.has('web') ? 'allow' : 'deny';
   for (const tool of options.internalTools ?? DEFAULT_INTERNAL_TOOLS) {
     // A name that is also a native tool or the shell keeps the rule given above.
     if (!(tool in rules)) rules[tool] = 'allow';

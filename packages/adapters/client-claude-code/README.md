@@ -15,6 +15,7 @@ metadata), **[N]** not confirmed (read in code or inferred; nothing here ran aga
 | Policy field | Claude Code key | Layers | Source |
 | --- | --- | --- | --- |
 | `nativeTools` | `tools` in `_meta.claudeCode.options` | client | [V] |
+| `nativeTools: web` (issue #563, N418) | `WebSearch` and `WebFetch` in `tools`, `allowedTools` and `permissions.allow`, so they run with no request (layer 2 rejects a fetch outside `network.allow`, and a search has no host); a role without `web` has them in `disallowedTools` and `permissions.deny` | client | [S] names (code.claude.com/docs/en/tools-reference, read 2026-12-03); [N] a real session, and whether the sandbox lets `WebFetch` out |
 | `nativeShell: 'none'` or `'shells'` | `Bash` out of `tools`, in `disallowedTools` and in `permissions.deny`, in both values: `shells` are the daemon's own tools and come in as MCP tools | client | [V] |
 | `mcpServers` | `strictMcpConfig: true`; servers go through `session/new` | client | [V] |
 | `mcpTools` | `allowedTools` and `permissions.allow` with one `mcp__<server>__<tool>` rule per tool of the role (`mcp__<server>` only for `all`); a tool outside the list asks and layer 2 rejects it | client, daemon (the grant lists only these tools) | [S] rule form (code.claude.com/docs/en/permissions, read 2026-11-17); [N] that a real session runs the tool with no request |

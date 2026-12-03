@@ -51,6 +51,10 @@ export const CLAUDE_TOOL_NAMES = {
   search: ['Glob', 'Grep'],
   edit: ['Edit'],
   write: ['Write'],
+  // Issue #563, N418: the tool names of the permission rules [S: the table of
+  // https://code.claude.com/docs/en/tools-reference, read on 2026-12-03]; where each one runs
+  // (provider or client) was not measured here [N].
+  web: ['WebSearch', 'WebFetch'],
 } as const satisfies Record<RolePolicy['nativeTools'][number], readonly string[]>;
 
 /** The native shell of Claude Code. It is removed whatever `nativeShell` says (`shells` is the daemon's own). */
@@ -121,6 +125,22 @@ function claudeMcpName(name: string): string {
 }
 
 /**
+ * The native tools that run with no request when the policy grants them: the web tools (issue
+ * #563, N418). Claude Code asks before a web search or fetch, and layer 2 would reject it: a
+ * `fetch` outside `network.allow` is always rejected (N99) and a search has no host. The role that
+ * has `web` gets the client's own web, not the daemon's network: `network.allow` still fences
+ * `http_get` and the sandbox. [proposta]
+ */
+export function allowedNativeRules(policy: RolePolicy): string[] {
+  return policy.nativeTools.includes('web') ? [...CLAUDE_TOOL_NAMES.web] : [];
+}
+
+/** The rules of the tools that run with no request: {@link allowedNativeRules}, then {@link allowedMcpRules}. */
+export function allowedRules(policy: RolePolicy): string[] {
+  return [...allowedNativeRules(policy), ...allowedMcpRules(policy)];
+}
+
+/**
  * The permission rules that let the MCP tools of the role run without a request: one
  * `mcp__<server>__<tool>` rule per tool of the policy (`mcp__<server>` for a server whose tools
  * are `all`), in the order of the policy, without repeats. Never a native tool, never the shell.
@@ -149,7 +169,7 @@ export function permissionSettings(policy: RolePolicy): {
 } {
   return {
     disableBypassPermissionsMode: 'disable',
-    allow: allowedMcpRules(policy),
+    allow: allowedRules(policy),
     deny: deniedTools(policy),
   };
 }
@@ -158,7 +178,7 @@ export function permissionSettings(policy: RolePolicy): {
 export interface ClaudeAcpOptions {
   readonly tools: readonly string[];
   readonly disallowedTools: readonly string[];
-  /** Tools that run with no permission request: the MCP tools of the role (`mcp__<server>__<tool>`). */
+  /** Tools that run with no permission request: the web tools of a role with `web`, then the MCP tools of the role (`mcp__<server>__<tool>`). */
   readonly allowedTools: readonly string[];
   readonly strictMcpConfig: true;
   readonly allowDangerouslySkipPermissions: false;
@@ -170,7 +190,7 @@ export function acpOptions(policy: RolePolicy, sources: SettingSourcesMode): Cla
   return {
     tools: allowedTools(policy),
     disallowedTools: deniedTools(policy),
-    allowedTools: allowedMcpRules(policy),
+    allowedTools: allowedRules(policy),
     strictMcpConfig: true,
     allowDangerouslySkipPermissions: false,
     settingSources: [...SETTING_SOURCES[sources]],
@@ -183,11 +203,11 @@ export function acpOptions(policy: RolePolicy, sources: SettingSourcesMode): Cla
  * from `docs/08` part 2, checked against `--help` of 2.1.319 on 2026-11-08 [V], except
  * `--setting-sources` and `--verbose` (stream-json needs it with `-p`), which are not in that
  * table [N]: they come from the public CLI reference. `--allowedTools` is there only when the
- * policy lists an MCP tool, with the same `mcp__<server>__<tool>` rules as the ACP setup. Nothing here
+ * policy lists an MCP tool or has `web`, with the same rules as the ACP setup. Nothing here
  * ran against the real client.
  */
 export function headlessArgs(policy: RolePolicy, sources: SettingSourcesMode): string[] {
-  const allowed = allowedMcpRules(policy);
+  const allowed = allowedRules(policy);
   return [
     '-p',
     '--output-format',
