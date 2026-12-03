@@ -723,7 +723,24 @@
           "connectionLost": "A conexão com o daemon caiu; tentando de novo.",
           "sendFailed": "Não foi possível enviar: {{message}}"
         },
-        "queued": "(na fila)"
+        "queued": "(na fila)",
+        "turn": {
+          "locale": "pt-BR",
+          "thought": "Pensou: {{text}}",
+          "plan": "Plano {{done}} de {{count}}",
+          "seconds": "{{seconds}} s",
+          "minutes": "{{minutes}} min {{seconds}} s",
+          "took": "turno de {{duration}}",
+          "ended": "terminou {{time}}",
+          "tokens": "{{total}} tokens ({{input}} entrada · {{output}} saída)",
+          "costEquivalent": "{{cost}} (equivalente na API)",
+          "stopped": {
+            "max_tokens": "O turno parou: a resposta chegou ao limite de tokens.",
+            "max_turn_requests": "O turno parou: pedidos demais num turno.",
+            "refusal": "O turno parou: o modelo recusou.",
+            "cancelled": "O turno foi interrompido."
+          }
+        }
       },
       "stageName": {
         "NEED": "necessidade",

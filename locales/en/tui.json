@@ -723,7 +723,24 @@
           "connectionLost": "Lost the connection to the daemon; trying again.",
           "sendFailed": "Could not send: {{message}}"
         },
-        "queued": "(queued)"
+        "queued": "(queued)",
+        "turn": {
+          "locale": "en",
+          "thought": "Thought: {{text}}",
+          "plan": "Plan {{done}} of {{count}}",
+          "seconds": "{{seconds}} s",
+          "minutes": "{{minutes}} min {{seconds}} s",
+          "took": "turn of {{duration}}",
+          "ended": "ended {{time}}",
+          "tokens": "{{total}} tokens ({{input}} in · {{output}} out)",
+          "costEquivalent": "{{cost}} (API equivalent)",
+          "stopped": {
+            "max_tokens": "The turn stopped: the answer reached the token limit.",
+            "max_turn_requests": "The turn stopped: too many requests in one turn.",
+            "refusal": "The turn stopped: the model refused.",
+            "cancelled": "The turn was stopped."
+          }
+        }
       },
       "stageName": {
         "NEED": "need",

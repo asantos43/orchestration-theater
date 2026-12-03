@@ -4,7 +4,10 @@ import {
   entryTextOf,
   type ChatEntry,
   type ChatMarkdownMode,
+  type ChatToolsMode,
+  type ChatTurnFooterMode,
   type EntryText,
+  type TurnRow,
 } from '@otheater/client';
 import { renderMarkdown } from '@otheater/file-viewers';
 import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
@@ -95,6 +98,28 @@ export function isMarkdown(mode: ChatMarkdownMode, who: ChatEntry['who']): boole
   return mode === 'all' ? who !== 'system' : mode === 'director' && who === 'director';
 }
 
+/**
+ * The live turn of the Director (issue #570): one line per row, the mark in the color of its tone and
+ * the depth as an indent, as the TUI draws it.
+ */
+function Turn(props: { readonly rows: readonly TurnRow[] }) {
+  return (
+    <div className="turn">
+      {props.rows.map((row, index) => (
+        <div
+          // The rows of a turn have no identity of their own: the position is stable.
+          key={index}
+          className={`tr t-${row.tone}`}
+          style={row.depth > 0 ? { paddingLeft: `${String(row.depth * 1.2)}em` } : undefined}
+        >
+          {row.mark === '' ? null : <span className="mk">{row.mark}</span>}
+          {row.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Line(props: {
   readonly entry: ChatEntry;
   readonly text: EntryText;
@@ -114,10 +139,19 @@ function Line(props: {
   if (entry.who === 'you') {
     return <div className={entry.queued === true ? 'm you q' : 'm you'}>{body}</div>;
   }
+  if (text.turn !== undefined) {
+    return (
+      <div className="m orq">
+        <Turn rows={text.turn} />
+        <div className="meta">{text.at}</div>
+      </div>
+    );
+  }
   if (entry.who === 'director') {
     return (
       <div className="m orq">
         {body}
+        {text.footer === undefined ? null : <div className="meta turn-foot">{text.footer}</div>}
         <div className="meta">{text.at}</div>
       </div>
     );
@@ -164,6 +198,10 @@ export interface ThreadProps {
   readonly notes?: readonly IndicationNote[] | undefined;
   /** `ui.chat.markdown` (issue #566): which messages are drawn as markdown; `director` when absent. */
   readonly markdown?: ChatMarkdownMode | undefined;
+  /** `ui.chat.tools` (issue #570): how the tool calls of a live turn are drawn; `collapsed` when absent. */
+  readonly tools?: ChatToolsMode | undefined;
+  /** `ui.chat.turnFooter` (issue #570): what the footer of a reply of the Director says; `full` when absent. */
+  readonly turnFooter?: ChatTurnFooterMode | undefined;
 }
 
 /**
@@ -178,9 +216,10 @@ export function Thread(props: ThreadProps) {
   const atEnd = useRef(true);
   const texts = useMemo(() => {
     const translate = entryTranslate(t as ChatTranslate);
-    return props.entries.map((entry) => entryTextOf(translate, entry));
+    const options = { tools: props.tools ?? 'collapsed', turnFooter: props.turnFooter ?? 'full' };
+    return props.entries.map((entry) => entryTextOf(translate, entry, options));
     // `i18n.language` makes the words follow the language that changes without a new `t`.
-  }, [props.entries, t, i18n.language]);
+  }, [props.entries, props.tools, props.turnFooter, t, i18n.language]);
 
   useEffect(() => {
     const node = element.current;

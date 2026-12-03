@@ -350,7 +350,7 @@ function dollars(locale: string | undefined, value: number): string {
 }
 
 /**
- * The footer of a turn (#570) as `ui.chat.turn_footer` says: `full` the duration, the time it
+ * The footer of a turn (#570) as `ui.chat.turnFooter` says: `full` the duration, the time it
  * ended, the tokens and the cost, each only when known; `time` the first two; `off` none. The
  * cost of a subscription is what the API would have charged, and the footer says so.
  */
@@ -381,9 +381,7 @@ export function turnFooterText(
     }
     if (turn.costUsd !== undefined) {
       const cost = dollars(locale, turn.costUsd);
-      parts.push(
-        turn.costKind === 'api_equivalent' ? t('turn.costEquivalent', { cost }) : cost,
-      );
+      parts.push(turn.costKind === 'api_equivalent' ? t('turn.costEquivalent', { cost }) : cost);
     }
   }
   return `✓ ${parts.join(' · ')}`;
@@ -443,7 +441,9 @@ export function bodyText(t: EntryTranslate, body: EntryBody): string {
       return t(`local.${body.key}`, body.params);
     case 'turn':
       return turnRows(t, body)
-        .map((row) => `${'  '.repeat(row.depth)}${row.mark === '' ? '' : `${row.mark} `}${row.text}`)
+        .map(
+          (row) => `${'  '.repeat(row.depth)}${row.mark === '' ? '' : `${row.mark} `}${row.text}`,
+        )
         .join('\n');
   }
 }
@@ -458,7 +458,7 @@ export interface EntryText {
   readonly terminal?: ShellBlock | undefined;
   /** A turn of the Director (#570): drawn as rows, not as wrapped text. */
   readonly turn?: readonly TurnRow[] | undefined;
-  /** The footer of the reply that closed a turn (#570), as `ui.chat.turn_footer` says. */
+  /** The footer of the reply that closed a turn (#570), as `ui.chat.turnFooter` says. */
   readonly footer?: string | undefined;
 }
 

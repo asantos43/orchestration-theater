@@ -8,6 +8,7 @@ import {
   waitReason as clientWaitReason,
   type ChatEntry,
   type EntryBody,
+  type EntryTextOptions,
 } from '@otheater/client';
 
 /**
@@ -42,10 +43,19 @@ export function shellBlock(
 }
 
 /** The entry as the message the layout draws: the time, the text, and the `!` block when it is one. */
-export function messageOf(t: Translate, entry: ChatEntry): ChatMessage {
-  return entryTextOf(scoped(t), entry);
+export function messageOf(
+  t: Translate,
+  entry: ChatEntry,
+  options: EntryTextOptions = {},
+): ChatMessage {
+  return entryTextOf(scoped(t), entry, options);
 }
 
-export function messagesOf(t: Translate, entries: readonly ChatEntry[]): ChatMessage[] {
-  return entries.map((entry) => messageOf(t, entry));
+/** The messages of the chat; `options` are `ui.chat.tools` and `ui.chat.turnFooter` (#570). */
+export function messagesOf(
+  t: Translate,
+  entries: readonly ChatEntry[],
+  options: EntryTextOptions = {},
+): ChatMessage[] {
+  return entries.map((entry) => messageOf(t, entry, options));
 }

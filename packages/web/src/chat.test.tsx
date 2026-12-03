@@ -405,6 +405,47 @@ describe('the chat in the api data mode', () => {
     await settle(() => app.container.querySelector('.chat-working') === null, 'the line gone');
   });
 
+  it('draws the live turn of the Director and the footer of its reply (#570)', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    const socket = await connect(app);
+    act(() => {
+      socket.receive({
+        type: 'turn_update',
+        eventId: 1,
+        sessionId: 'S1',
+        update: {
+          kind: 'tool_call',
+          toolCallId: 'T1',
+          title: 'Read a.ts',
+          toolKind: 'read',
+          status: 'in_progress',
+        },
+      });
+    });
+    await settle(() => app.container.querySelector('.m.orq .turn') !== null, 'the live turn');
+    expect(query(app.container, '.m.orq .turn .t-run').textContent).toContain('Read a.ts');
+    act(() => {
+      socket.receive({
+        type: 'turn_update',
+        eventId: 2,
+        sessionId: 'S1',
+        update: { kind: 'tool_call_update', toolCallId: 'T1', status: 'completed' },
+      });
+      socket.receive({
+        type: 'director_reply',
+        eventId: 3,
+        replyId: 1,
+        text: 'done',
+        final: true,
+        turn: { at: Date.now(), durationMs: 6000, inputTokens: 1000, outputTokens: 200 },
+      });
+    });
+    await settle(() => app.container.querySelector('.m.orq .turn-foot') !== null, 'the footer');
+    expect(query(app.container, '.m.orq .turn .t-ok').textContent).toContain('Read a.ts');
+    expect(query(app.container, '.m.orq .turn-foot').textContent).toMatch(/^✓ .*6 s/);
+  });
+
   it('draws the reply of the Director as markdown and opens its links in a new tab (#566)', async () => {
     const { fetch } = chatDaemon();
     const app = await mountChat(fetch);
