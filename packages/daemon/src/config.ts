@@ -699,6 +699,14 @@ export const CLAUDE_UTILIZATION_UNITS = ['ignore', 'fraction', 'percent', 'auto'
 export const CLAUDE_QUOTA_STATUSLINES = ['file', 'off'] as const;
 export const CLAUDE_ACCOUNT_ENV = ['strip', 'keep'] as const;
 export const CLAUDE_MODEL_CATALOG_SOURCES = ['session', 'reserve', 'session_or_reserve'] as const;
+/**
+ * `clients.claude-code.mcp_timeouts` (#563) [proposta]: the deadlines Claude Code gives an MCP tool
+ * call of the daemon, such as a long `consult`. `set` (default) passes `tool` as `MCP_TOOL_TIMEOUT`
+ * and `idle` as `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` (`0` turns the idle deadline off; it never
+ * exceeds `tool`); `keep` passes nothing and the client keeps its own (5 minutes of silence over
+ * HTTP [S]). A variable in `env` or `env_allow` wins over the key.
+ */
+export const CLAUDE_MCP_TIMEOUT_MODES = ['set', 'keep'] as const;
 export const CODEX_PROCESS_MODELS = ['multi-session', 'process-per-session'] as const;
 /**
  * [proposta] Where the Codex model list comes from: `session` opens a session of the profile
@@ -1809,6 +1817,13 @@ export const ClaudeCodeClientSchema = z.strictObject({
   account_env: z.enum(CLAUDE_ACCOUNT_ENV).default('strip'),
   model_catalog: z.enum(CLAUDE_MODEL_CATALOG_SOURCES).default('session_or_reserve'),
   model_catalog_cache: DurationSchema.or(z.literal(0)).prefault('5m'),
+  mcp_timeouts: z
+    .strictObject({
+      mode: z.enum(CLAUDE_MCP_TIMEOUT_MODES).default('set'),
+      tool: DurationSchema.prefault('30m'),
+      idle: DurationSchema.or(z.literal(0)).prefault('10m'),
+    })
+    .prefault({}),
 });
 
 /** `clients.codex` (keys of `CodexAdapterOptions`). */

@@ -157,6 +157,17 @@ describe('the process it launches', () => {
     expect(launcher.launched[0]?.options.env).toHaveProperty('ANTHROPIC_API_KEY');
   });
 
+  it('passes the MCP deadlines of mcp_timeouts, beneath a variable the operator passes (#563)', async () => {
+    await build({
+      baseEnv: { PATH: '/usr/bin', MCP_TOOL_TIMEOUT: '5' },
+      mcpTimeouts: { mode: 'set', toolMs: 1_800_000, idleMs: 600_000 },
+    }).openSession(profile, policy, '/work', via);
+    expect(launcher.launched[0]?.options.env).toMatchObject({
+      MCP_TOOL_TIMEOUT: '5',
+      CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '600000',
+    });
+  });
+
   it('writes the profile settings before it launches', async () => {
     await build().openSession(profile, policy, '/work', via);
     const settings = JSON.parse(await readFile(join(profile.dir, 'settings.json'), 'utf8')) as {
