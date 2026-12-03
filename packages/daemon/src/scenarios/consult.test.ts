@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import type { ClientAdapter } from '@otheater/core';
+import type { ClientAdapter, RolePolicy } from '@otheater/core';
 import type { PlayExecutor } from '../config.js';
-import { acceptsImages, chooseConsultant } from './consult.js';
+import { acceptsImages, chooseConsultant, withConsultantWeb } from './consult.js';
 
 const main: PlayExecutor = { client: 'claude-code', profile: 'p', model: 'm' };
 const vision: PlayExecutor = { client: 'vision', profile: 'p', model: 'm' };
@@ -22,6 +22,28 @@ describe('chooseConsultant', () => {
   it('is undefined when nobody accepts the image, and when there are no candidates', () => {
     expect(chooseConsultant([main], true, accepts)).toBeUndefined();
     expect(chooseConsultant([], false, accepts)).toBeUndefined();
+  });
+});
+
+describe('withConsultantWeb (#563, N418)', () => {
+  const policy: RolePolicy = {
+    nativeTools: ['read', 'search'],
+    nativeShell: 'none',
+    mcpServers: [],
+    mcpTools: {},
+    onAsk: 'reject',
+    bypass: 'forbidden',
+    writeScope: 'worktree',
+    network: { allow: [] },
+  };
+
+  it('native adds web once; off takes it out; policy keeps the layers', () => {
+    expect(withConsultantWeb(policy, 'native').nativeTools).toEqual(['read', 'search', 'web']);
+    const withWeb: RolePolicy = { ...policy, nativeTools: ['web', 'read'] };
+    expect(withConsultantWeb(withWeb, 'native').nativeTools).toEqual(['read', 'web']);
+    expect(withConsultantWeb(withWeb, 'off').nativeTools).toEqual(['read']);
+    expect(withConsultantWeb(withWeb, 'policy')).toBe(withWeb);
+    expect(withConsultantWeb(policy, 'native').network).toEqual({ allow: [] });
   });
 });
 

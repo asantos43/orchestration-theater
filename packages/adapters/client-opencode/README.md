@@ -44,8 +44,9 @@ matching rule wins [V]:
   has no tool allowed (fail closed) [proposta];
 - everything else is `ask`, and the base answers `session/request_permission` with `reject_once`
   (layer 2); there is no bypass through ACP [V];
-- `external_directory`: `deny` (`writeScope: worktree`); `task`, `webfetch`, `websearch` and `skill`
-  are `deny` [S].
+- `external_directory`: `deny` (`writeScope: worktree`); `task` and `skill` are `deny` [S];
+- `webfetch` and `websearch` are `allow` for a role with the native tool `web` (issue #563, N418)
+  and `deny` for the others [S for the names; N, not measured].
 
 `profileEnv(profile)` receives no policy, but `prepareProfile(profile, policy)` does. So the adapter
 keeps the permission of a launch in a slot per profile directory: `prepareProfile` takes a turn

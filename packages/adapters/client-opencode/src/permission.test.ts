@@ -82,7 +82,16 @@ describe('opencodePermission', () => {
     expect(rules.edit).toBe('deny');
   });
 
-  it('always denies the shell, the tools outside the four native ones and external directories', () => {
+  it('web (#563, N418) allows webfetch and websearch; without it they are deny', () => {
+    expect(opencodePermission(policy({ nativeTools: ['read', 'web'] }))).toMatchObject({
+      webfetch: 'allow',
+      websearch: 'allow',
+      task: 'deny',
+      skill: 'deny',
+    });
+  });
+
+  it('always denies the shell, the tools outside the five native ones and external directories', () => {
     for (const nativeTools of [[], ['read', 'search', 'edit', 'write']] as const) {
       const rules = opencodePermission(policy({ nativeTools }));
       expect(rules).toMatchObject({
