@@ -10,11 +10,14 @@ import { ScrollList, type ListLine } from './scroll-list.js';
 import {
   breakLine,
   wrapText,
+  type ChatColorsMode,
+  type ChatLinksMode,
   type ChatMarkdownMode,
   type TurnRow,
   type TurnRowTone,
 } from '@otheater/client';
 import { markdownLines } from '../chat/markdown.js';
+import { chatColors } from '../chat/chat-colors.js';
 import { TOKEN } from './theme.js';
 
 /** A line under the output of a command: how it ended, what was left out, what became of it. */
@@ -78,6 +81,11 @@ export interface ChatProps {
   readonly headerRows?: number | undefined;
   /** `ui.chat.markdown` (issue #566): which messages are drawn as markdown; `director` when absent. */
   readonly markdown?: ChatMarkdownMode | undefined;
+  /** `ui.chat.colors` (issue #570, N422); `auto` when absent. */
+  readonly colors?: ChatColorsMode | undefined;
+  /** `ui.chat.links` (issue #570, N422): `click` hands the address of a clicked link to `onLink`. */
+  readonly links?: ChatLinksMode | undefined;
+  readonly onLink?: ((url: string) => void) | undefined;
 }
 
 /** Whether a message of `who` is drawn as markdown under `mode` (the system lines never are). */
@@ -95,14 +103,17 @@ const NOTE_COLOR: Readonly<Record<ChatTerminalNote['tone'], string | undefined>>
   dim: undefined,
 };
 
-/** The rows of a `!` command: its line, the output behind a bar, then the notes. */
+/** The rows of a `!` command: its line, the output behind a bar on its own background, then the notes. */
 export function terminalLines(terminal: ChatTerminal, width: number): readonly ListLine[] {
   const bar = '│ ';
   const room = Math.max(1, width - bar.length);
   return [
     ...wrapText(terminal.header, width).map((text) => ({ text, bold: true, color: TOKEN.accent })),
     ...terminal.output.flatMap((line) =>
-      breakLine(line, room).map((text) => ({ text: `${bar}${text}` })),
+      breakLine(line, room).map((text) => ({
+        text: `${bar}${text}`,
+        background: TOKEN.codeBackground,
+      })),
     ),
     ...terminal.notes.flatMap((note) =>
       wrapText(note.text, width).map((text) => ({
@@ -114,11 +125,12 @@ export function terminalLines(terminal: ChatTerminal, width: number): readonly L
   ];
 }
 
+/** The mark of a row by its state (#570): green done, red failed, yellow running or waiting [proposta]. */
 const TURN_COLOR: Readonly<Record<TurnRowTone, string | undefined>> = {
   ok: TOKEN.ok,
-  run: TOKEN.accent,
+  run: TOKEN.warn,
   fail: TOKEN.error,
-  wait: TOKEN.dim,
+  wait: TOKEN.warn,
   dim: TOKEN.dim,
   plain: undefined,
 };
@@ -164,12 +176,13 @@ export function Chat(props: ChatProps): ReactNode {
   const rows = chatMessageRows(props.height, props.inputRows, props.headerRows ?? 0);
   const { messages } = props;
   const markdown = props.markdown ?? 'director';
+  const colors = props.colors ?? 'auto';
   const lines = useMemo(
     () =>
       (index: number, width: number): readonly ListLine[] => {
         const message = messages[index];
         if (message === undefined) return [{ text: '' }];
-        return [
+        const body: readonly ListLine[] = [
           {
             text: `${t(`layout.chat.who.${message.who}`)} · ${message.at}`,
             color: WHO_COLOR[message.who],
@@ -185,10 +198,15 @@ export function Chat(props: ChatProps): ReactNode {
           ...(message.footer === undefined
             ? []
             : wrapText(message.footer, width).map((text) => ({ text, color: TOKEN.dim }))),
-          { text: '' },
         ];
+        // The message of the Producer on its own background, apart from the replies (#570).
+        const banded =
+          message.who === 'you'
+            ? body.map((line) => ({ ...line, background: TOKEN.youBackground }))
+            : body;
+        return [...chatColors(banded, colors), { text: '' }];
       },
-    [messages, t, markdown],
+    [messages, t, markdown, colors],
   );
   // The right border is what the mouse drags to widen or narrow the chat.
   const edgeRef = useRef<DOMElement>(null);
@@ -244,6 +262,8 @@ export function Chat(props: ChatProps): ReactNode {
           offset={props.offset}
           lines={lines}
           onOffset={props.onOffset}
+          onLink={props.links === 'click' ? props.onLink : undefined}
+          hyperlinks={props.links === 'osc8'}
         />
       )}
       <Box {...edgeMargin(pad)}>

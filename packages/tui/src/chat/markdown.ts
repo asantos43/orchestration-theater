@@ -56,7 +56,9 @@ function sameStyle(a: Style, b: Style): boolean {
     a.italic === b.italic &&
     a.underline === b.underline &&
     a.strikethrough === b.strikethrough &&
-    a.dim === b.dim
+    a.dim === b.dim &&
+    a.background === b.background &&
+    a.url === b.url
   );
 }
 
@@ -264,12 +266,24 @@ function inline(tokens: readonly Token[], style: Style): Row {
         return [{ text: '\n' }];
       case 'link': {
         const link = token as Tokens.Link;
-        const label = inline(link.tokens, { ...style, underline: true, color: TOKEN.accent });
+        const url = link.href === '' ? undefined : link.href;
+        const label = inline(link.tokens, {
+          ...style,
+          underline: true,
+          color: TOKEN.accent,
+          url,
+        });
         const shown = label.map((span) => span.text).join('');
-        // The address is shown after the label when they differ: a terminal cannot follow a label.
-        return shown === link.href || link.href === ''
+        // The address is shown after the label when they differ, so it is seen before it is opened
+        // (#570: a click on the label or on the address opens it).
+        return shown === link.href || url === undefined
           ? label
-          : [...label, { text: ` (${link.href})`, dim: true }];
+          : [
+              ...label,
+              { text: ' (', dim: true },
+              { text: link.href, dim: true, url },
+              { text: ')', dim: true },
+            ];
       }
       case 'image': {
         const image = token as Tokens.Image;

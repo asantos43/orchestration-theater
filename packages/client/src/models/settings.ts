@@ -174,6 +174,12 @@ export type ChatTurnFooterMode = (typeof CHAT_TURN_FOOTER_MODES)[number];
 /** `ui.chat.options` (issue #570, N421): the numbered list at the end of the last reply. */
 export const CHAT_OPTIONS_MODES = ['list', 'text'] as const;
 export type ChatOptionsMode = (typeof CHAT_OPTIONS_MODES)[number];
+/** `ui.chat.colors` (issue #570, N422): the colours of the chat. */
+export const CHAT_COLORS_MODES = ['auto', 'mono', 'high-contrast'] as const;
+export type ChatColorsMode = (typeof CHAT_COLORS_MODES)[number];
+/** `ui.chat.links` (issue #570, N422): what a link of the chat is in the TUI. */
+export const CHAT_LINKS_MODES = ['click', 'osc8', 'off'] as const;
+export type ChatLinksMode = (typeof CHAT_LINKS_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -200,6 +206,10 @@ export interface UiChatSettings {
   readonly turnFooter: ChatTurnFooterMode;
   /** The numbered list at the end of the last reply (issue #570): `list` to pick from, or `text`. */
   readonly options: ChatOptionsMode;
+  /** The colours of the chat (issue #570): `auto` (the theme), `mono` or `high-contrast`. */
+  readonly colors: ChatColorsMode;
+  /** A link of the chat in the TUI (issue #570): `click` opens it, `osc8` is a terminal hyperlink, `off` text. */
+  readonly links: ChatLinksMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -487,6 +497,8 @@ export const DEFAULT_CHAT: UiChatSettings = {
   tools: 'collapsed',
   turnFooter: 'full',
   options: 'list',
+  colors: 'auto',
+  links: 'click',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -811,6 +823,8 @@ export function parseUiSettings(ui: unknown): UiSettings {
       tools: oneOf(field(chat, 'tools'), CHAT_TOOLS_MODES, DEFAULT_CHAT.tools),
       turnFooter: oneOf(field(chat, 'turnFooter'), CHAT_TURN_FOOTER_MODES, DEFAULT_CHAT.turnFooter),
       options: oneOf(field(chat, 'options'), CHAT_OPTIONS_MODES, DEFAULT_CHAT.options),
+      colors: oneOf(field(chat, 'colors'), CHAT_COLORS_MODES, DEFAULT_CHAT.colors),
+      links: oneOf(field(chat, 'links'), CHAT_LINKS_MODES, DEFAULT_CHAT.links),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),

@@ -6,7 +6,7 @@ import { TOKEN } from './theme.js';
 /* The rows of a live turn of the Director (issue #570) as the chat of the TUI draws them. */
 
 describe('turnLines', () => {
-  it('puts the mark in front, indents by the depth and colors by the tone', () => {
+  it('puts the mark in front, indents by the depth and colors by the tone (running in yellow)', () => {
     const lines = turnLines(
       [
         { mark: '✓', tone: 'ok', depth: 0, text: 'Read a.ts' },
@@ -22,7 +22,7 @@ describe('turnLines', () => {
       { text: '  → a.ts', color: TOKEN.dim },
       { text: 'the answer', color: undefined },
       { text: '✗ refused', color: TOKEN.error },
-      { text: '⠹ Run tests', color: TOKEN.accent },
+      { text: '⠹ Run tests', color: TOKEN.warn },
     ]);
   });
 

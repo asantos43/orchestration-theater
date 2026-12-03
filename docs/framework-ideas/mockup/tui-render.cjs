@@ -826,7 +826,8 @@ function drawFila() {
 
 /* --- #570 parte 1: o turno ao vivo do Diretor (texto aos poucos, pensamento, ferramentas, consultas, plano, rodapé) --- */
 // ui.chat.tools [proposta]: collapsed (padrão, escolha do dono), expanded, hidden. ^T alterna recolhido e aberto [proposta].
-const LIVE_ICON = { ok: ['✓', 'ok'], run: ['⠹', 'acc'], fail: ['✗', 'err'], wait: ['○', 'dim'] };
+// Desde a parte 3 (N422), em curso e à espera em amarelo [proposta].
+const LIVE_ICON = { ok: ['✓', 'ok'], run: ['⠹', 'warn'], fail: ['✗', 'err'], wait: ['○', 'warn'] };
 function liveRow(ix, y, iw, open, state, verb, what, extra, sel) {
   const [g, gk] = LIVE_ICON[state];
   if (sel) fill(ix - 1, y, iw + 1, 'sel');
@@ -939,6 +940,43 @@ function drawOptions(mode) {
     hint: mode === 'hint' ? [['enter', 'key'], [' envia  ', 'hint'], ['^O', 'key'], [' abre as opções  ', 'hint'], ['/', 'key'], [' comandos', 'hint']]
       : [['1-3', 'key'], [' escolhe  ', 'hint'], ['esc', 'key'], [' fecha e volta à caixa', 'hint']] });
   footV(mode === 'hint' ? [['^O', 'opções'], ['^P', 'paleta']] : [['1-3', 'escolhe'], ['esc', 'fecha'], ['^P', 'paleta']]);
+}
+
+/* --- #570 parte 3: cores e texto (ui.chat.colors: auto, mono, high-contrast; ui.chat.links: click, osc8, off) --- */
+// Escolhas do dono de 2026-12-03: todos os itens, a chave ui.chat.colors e o clique no link (xdg-open). Os tons são [proposta].
+function bodyColors(mono) {
+  // Em mono, as cores e os fundos saem; ficam negrito e sublinhado.
+  const k = (cls) => (!mono ? cls : { 'you-bgh': 'bold', 'you-bg': '', 'code-bg': '', 'code-bgd': '', lnk: 'und', lnkd: 'und', acc: 'bold', you: 'bold' }[cls] ?? (cls === 'bold' || cls === 'und' ? cls : ''));
+  return (ix, y, iw) => {
+    const band = (parts) => { fill(ix, y, iw, k('you-bg')); seg(ix, y++, parts.map(([t, c]) => [t, k(c)])); };
+    band([['você', 'you-bgh'], [' · 09:41', 'you-bg']]);
+    band([['Rode os testes de auth e me mande o link do PR quando passar.', 'you-bg']]);
+    y++;
+    seg(ix, y++, [['diretor', k('acc')], [' · 09:42', k('dim')]]);
+    y = liveRow(ix, y, iw, false, 'ok', 'Leu', 'packages/api/src/auth/oauth.ts', '118 linhas');
+    if (mono) recolor(ix, y - 1, iw, '');
+    y = liveRow(ix, y, iw, false, 'run', 'Rodando', 'pnpm test auth', '12 s');
+    if (mono) recolor(ix, y - 1, iw, '');
+    y = liveRow(ix, y, iw, false, 'fail', 'Rodou', 'pnpm lint', '1 aviso tratado como erro');
+    if (mono) recolor(ix, y - 1, iw, '');
+    y++;
+    seg(ix, y++, [['! pnpm test auth', 'bold']]);
+    ['│  ✓ oauth › google › troca o code pelo token', '│  ✓ oauth › github › redireciona para /auth/github', '│  12 passed (12) · 2.1 s'].forEach((l) => { fill(ix, y, iw, k('code-bg')); put(ix, y++, l, k('code-bg')); });
+    seg(ix, y++, [['Terminou com o código 0 em 3 s.', k('ok')]]);
+    y++;
+    seg(ix, y++, [['O PR ficou em ', ''], ['#42', k('lnk')], [' (', k('dim')], ['https://github.com/loja/api/pull/42', k('lnkd')], [')', k('dim')], ['; o clique no link o abre no navegador.', '']]);
+    y++;
+    seg(ix, y++, [['⚠ ', k('warn')], ['Esc de novo interrompe o turno do Diretor.', k('warn')]]);
+  };
+}
+function drawColors(mono) {
+  reset(); header('');
+  sideRail();
+  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyColors(mono),
+    hint: [['clique', 'key'], [' no link abre o navegador  ', 'hint'], ['enter', 'key'], [' envia  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
+  // A linha do Diretor e do modo, numa cor própria (info); em mono, esmaecida.
+  recolor(7, 38, 131, mono ? 'dim' : 'info');
+  footV([['enter', 'envia'], ['^P', 'paleta']]);
 }
 
 /* --- V5 e V6: permissão com diff e três escolhas (3a), diff recolhível no chat (3b), unificado e lado a lado (3c) --- */
@@ -1285,6 +1323,8 @@ const SCREENS = {
   opcoes: { label: 'Opções da resposta', desc: 'A última resposta do Diretor termina numa lista numerada: o chat a mostra como opções no estilo do card de decisão; um dígito ou enter envia "N. rótulo" como mensagem', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('list'); } },
   opcoesout: { label: 'Opções (Outra)', desc: 'Uma letra na lista abre a Outra com o texto já começado; enter envia a resposta livre e esc volta à lista', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('other'); } },
   opcoesdica: { label: 'Opções (fechadas)', desc: 'Com esc a lista fecha e a caixa volta; uma linha avisa que há opções e ^O as reabre. Qualquer mensagem do Produtor faz a lista sumir', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('hint'); } },
+  cores: { label: 'Cores do chat', desc: 'ui.chat.colors: auto. A mensagem do Produtor numa faixa de fundo, a saída do ! num bloco de fundo, os marcadores em verde, amarelo e vermelho, o link sublinhado com o endereço ao lado, o aviso em amarelo e a linha do Diretor em azul', src: '#570 (parte 3) e as escolhas do dono de 2026-12-03 (todos os itens, a chave ui.chat.colors, o clique com xdg-open). A web já tinha o fundo da mensagem, o código e os links [V]. As chaves ui.chat.colors (auto, mono, high-contrast) e ui.chat.links (click, osc8, off), os tons dos fundos (youBackground, codeBackground) e o amarelo do em curso são [proposta].', draw() { drawColors(false); } },
+  coresmono: { label: 'Cores do chat (mono)', desc: 'ui.chat.colors: mono. Sem cor nem fundo: o que separa as partes é o negrito e o sublinhado; a linha do Diretor fica esmaecida', src: '#570 (parte 3) e as escolhas do dono de 2026-12-03 (todos os itens, a chave ui.chat.colors, o clique com xdg-open). As chaves ui.chat.colors (auto, mono, high-contrast) e ui.chat.links (click, osc8, off) são [proposta]; o high-contrast troca o texto esmaecido pelo forte e os fundos pelos mais fortes do tema.', draw() { drawColors(true); } },
 };
 
 /* ---------------- render ---------------- */
@@ -1300,7 +1340,7 @@ function render() {
 
 const keys = Object.keys(SCREENS);
 // as quatro primeiras telas usam F2 a F5; as novas usam 1 a 9, 0, - e = (F6 em diante pertencem ao navegador)
-const NEWKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's', 'd', 'f'];
+const NEWKEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'z', 'x', 'c'];
 const keyOf = i => i < 4 ? 'F' + (i + 2) : NEWKEYS[i - 4];
 const sections = keys.map((id, i) => {
   SCREENS[id].draw();
@@ -1350,7 +1390,9 @@ pre.term{margin:0;background:#11141a;color:#c9ced6;font:13px/normal Menlo,Monaco
 .b{color:#3a4150}.b-on{color:#7d8cff}.ti{color:#e6e8ec;font-weight:700}.ti-on{color:#aab4ff;font-weight:700}
 .dim{color:#6b7380}.wk{opacity:.6}.acc{color:#8f9cff}.ok{color:#4fc98f}.warn{color:#e8a948}.err{color:#ef6b6b}.sys{color:#b4a6ff}
 .cortina{color:#c23b47}.piso{color:#7a5634}.g0{color:#e8a948}.g1{color:#e3a36a}.g2{color:#d99d8a}.g3{color:#cd9aa8}.g4{color:#c19bc4}.g5{color:#b79fdc}.g6{color:#aca3f0}.g7{color:#a3a8ff}
-.you{color:#7cc4ff;font-weight:700}.bold{color:#e6e8ec;font-weight:700}
+.you{color:#7cc4ff;font-weight:700}.info{color:#5aa8e6}.und{text-decoration:underline}
+.you-bg{background:#182233;color:#c9ced6}.you-bgh{background:#182233;color:#7cc4ff;font-weight:700}.code-bg{background:#1a1e27;color:#c9ced6}
+.lnk{color:#5aa8e6;text-decoration:underline}.lnkd{color:#6b7380;text-decoration:underline}.bold{color:#e6e8ec;font-weight:700}
 .hdr{background:#3a46a8;color:#fff}.hdr-k{background:#3a46a8;color:#ffd479;font-weight:700}
 .sel{background:#232a44;color:#fff}.sel-acc{background:#232a44;color:#8f9cff}
 .tab-on{background:#232a44;color:#fff;font-weight:700}

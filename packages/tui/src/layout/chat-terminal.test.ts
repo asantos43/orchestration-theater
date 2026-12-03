@@ -44,6 +44,15 @@ describe('the rows of a ! command (P18)', () => {
     expect(rows[0]?.bold).toBe(true);
   });
 
+  it('draws the output on the background of a block of code, and the other rows on none (#570)', () => {
+    const rows = terminalLines(block, 40);
+    const output = rows.filter((row) => row.text.startsWith('│'));
+    expect(output).toHaveLength(3);
+    for (const row of output) expect(row.background).toBe(TOKEN.codeBackground);
+    for (const row of rows.filter((r) => !r.text.startsWith('│')))
+      expect(row.background).toBeUndefined();
+  });
+
   it('breaks a long output line at the width, indentation kept, behind a bar each time', () => {
     const rows = terminalLines({ header: '!', output: ['  0123456789abcdef'], notes: [] }, 10).map(
       (row) => row.text,

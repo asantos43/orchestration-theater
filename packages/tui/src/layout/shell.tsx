@@ -64,6 +64,7 @@ import { Header } from './header.js';
 import { openProjectFolders } from './folder-picker.js';
 import { initialRepo, NewProjectPrompt, type NewScenarioRequest } from './new-project.js';
 import { AboutOverlay } from '../about/about-overlay.js';
+import { openUrl, runOpenCommand, type OpenOutcome } from '../open-url.js';
 import { HelpOverlay, PaletteOverlay, TabPickerOverlay, ThemeOverlay, chipOf } from './overlays.js';
 import { useThemeControl } from './theme-context.js';
 import { DensityProvider, frameInner, useDensity } from './density-context.js';
@@ -127,6 +128,8 @@ export interface ShellProps {
   /** [P13] The REST client and the settings the tabs read (see `tab-host.tsx`). */
   readonly client?: ApiClient | undefined;
   readonly settings?: UiSettings | undefined;
+  /** Opens the address of a link of the chat (`ui.chat.links: click`, #570); tests pass a fake one. */
+  readonly openLink?: ((url: string) => Promise<OpenOutcome>) | undefined;
   /** The clock of the tabs (epoch ms); tests pass a fake one. */
   readonly now?: (() => number) | undefined;
   /** [P17] The routes of the setup assistant; default: the ones of `client`. Tests pass a fake. */
@@ -614,6 +617,28 @@ function ShellBody(props: ShellProps): ReactNode {
   );
   useMouseCopy(copyNotice);
 
+  // A click on a link of the chat (`ui.chat.links: click`, #570): the browser of the system opens it.
+  const openLinkWith = props.openLink;
+  const openLink = useCallback(
+    (url: string): void => {
+      const open =
+        openLinkWith ??
+        ((address: string) =>
+          openUrl(address, {
+            run: runOpenCommand,
+            environment: { platform: process.platform, env: process.env },
+          }));
+      void open(url).then((outcome) => {
+        setNotice(
+          outcome.ok
+            ? t('layout.chat.link.opened', { command: outcome.command })
+            : t(`layout.chat.link.failed.${outcome.reason}`, { command: outcome.command ?? '' }),
+        );
+      });
+    },
+    [openLinkWith, t],
+  );
+
   const runAction = (id: string): void => {
     if (id.startsWith('tabs.open.')) {
       const tab = id.slice('tabs.open.'.length);
@@ -1035,6 +1060,9 @@ function ShellBody(props: ShellProps): ReactNode {
             }
             title={selectedRow?.name ?? t('layout.header.noScenario')}
             markdown={props.chat.chat.markdown}
+            colors={props.chat.chat.colors}
+            links={props.chat.chat.links}
+            onLink={openLink}
             empty={
               selectedRow === undefined
                 ? t(

@@ -84,6 +84,8 @@ interface DaemonOptions {
   readonly security?: { layer3: boolean; unenforced: 'refuse' | 'warn' | 'allow' };
   readonly update?: { found: string | null; ready: string | null; effectiveMode: string };
   readonly director?: boolean;
+  /** The `ui` of the config the daemon gives (`{}` when absent). */
+  readonly ui?: Record<string, unknown>;
 }
 
 const UPDATE_BASE = {
@@ -150,7 +152,9 @@ function chatDaemon(options: DaemonOptions = {}): {
       return Promise.resolve(Response.json({ ticket: 't'.repeat(32), expiresInMs: 60_000 }));
     }
     if (pathname === '/v1/config') {
-      return Promise.resolve(Response.json({ config: { ui: {} }, redactedPaths: [] }));
+      return Promise.resolve(
+        Response.json({ config: { ui: options.ui ?? {} }, redactedPaths: [] }),
+      );
     }
     if (pathname === '/v1/commands') {
       return Promise.resolve(
@@ -569,6 +573,21 @@ describe('the chat in the api data mode', () => {
     await settle(() => socket.frames('message').length === 1, 'the message frame');
     expect(socket.frames('message')[0]).toMatchObject({ type: 'message', text: '2. Stop here' });
     await settle(() => app.container.querySelector('.reply-options') === null, 'the options gone');
+  });
+
+  it('marks the chat with the colours of ui.chat.colors (#570, N422)', async () => {
+    const plain = await mountChat(chatDaemon().fetch);
+    await settle(
+      () => plain.container.querySelector('section.chat')?.getAttribute('data-colors') === 'auto',
+      'the colours auto',
+    );
+    plain.unmount();
+    mounted = undefined;
+    const app = await mountChat(chatDaemon({ ui: { chat: { colors: 'mono' } } }).fetch);
+    await settle(
+      () => app.container.querySelector('section.chat')?.getAttribute('data-colors') === 'mono',
+      'the colours mono',
+    );
   });
 
   it('suggests the commands when a slash is typed', async () => {

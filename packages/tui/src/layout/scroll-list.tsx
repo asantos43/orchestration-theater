@@ -7,6 +7,7 @@ import { isEmptySelection, rowSpan, selectionRange } from '../mouse/selection.js
 import { scrollWindow } from './scroll.js';
 import { cellWidth, clip, fit, sliceCells } from '@otheater/client';
 import { paint } from './theme.js';
+import { hyperlink } from '../open-url.js';
 
 /** A piece of a line with its own style (the markdown of the chat, issue #566). */
 export interface ListSpan {
@@ -17,6 +18,10 @@ export interface ListSpan {
   readonly underline?: boolean | undefined;
   readonly strikethrough?: boolean | undefined;
   readonly dim?: boolean | undefined;
+  /** The background of the piece; without it, the one of its line. */
+  readonly background?: string | undefined;
+  /** The piece is a link to this address (#570): a click opens it, or it is a hyperlink of the terminal. */
+  readonly url?: string | undefined;
 }
 
 /** One line of a list, as it is drawn. */
@@ -26,6 +31,8 @@ export interface ListLine {
   readonly color?: string | undefined;
   readonly bold?: boolean | undefined;
   readonly dim?: boolean | undefined;
+  /** The background of the whole row, to its last cell (the message of the Producer, #570). */
+  readonly background?: string | undefined;
   /** The styled pieces of the line, drawn in place of `text` while nothing is selected on it. */
   readonly spans?: readonly ListSpan[] | undefined;
 }
@@ -43,18 +50,42 @@ function clipSpans(spans: readonly ListSpan[], width: number): ListSpan[] {
   return out;
 }
 
-function Spans(props: { readonly spans: readonly ListSpan[] }): ReactNode {
+/** The address of the link under cell `col` of a row of spans, if there is one. */
+export function linkAt(spans: readonly ListSpan[], col: number): string | undefined {
+  let from = 0;
+  for (const span of spans) {
+    const to = from + cellWidth(span.text);
+    if (col >= from && col < to) return span.url;
+    from = to;
+  }
+  return undefined;
+}
+
+/** A short id of an address, so the pieces of one link on several rows are one hyperlink (OSC 8). */
+function linkId(url: string): string {
+  let hash = 0;
+  for (let at = 0; at < url.length; at += 1) hash = (hash * 31 + url.charCodeAt(at)) >>> 0;
+  return `ot${hash.toString(36)}`;
+}
+
+function Spans(props: {
+  readonly spans: readonly ListSpan[];
+  readonly background: string | undefined;
+  readonly hyperlinks: boolean;
+}): ReactNode {
   return props.spans.map((span, at) => (
     <Text
       key={at}
-      {...paint(span.color)}
+      {...paint(span.color, span.background ?? props.background)}
       bold={span.bold === true}
       italic={span.italic === true}
       underline={span.underline === true}
       strikethrough={span.strikethrough === true}
       dimColor={span.dim === true}
     >
-      {span.text}
+      {props.hyperlinks && span.url !== undefined
+        ? hyperlink(span.text, span.url, linkId(span.url))
+        : span.text}
     </Text>
   ));
 }
@@ -77,11 +108,16 @@ export interface ScrollListProps {
   readonly onOffset?: ((offset: number) => void) | undefined;
   /** The text of the mark that tells there is more above, and below. */
   readonly marks?: { readonly above: string; readonly below: string } | undefined;
+  /** A click on a piece that is a link (`ListSpan.url`) hands its address here (`ui.chat.links: click`). */
+  readonly onLink?: ((url: string) => void) | undefined;
+  /** The pieces that are links are drawn as hyperlinks of the terminal (`ui.chat.links: osc8`). */
+  readonly hyperlinks?: boolean | undefined;
 }
 
 /** A window over a long list that is anchored at its end (the chat follows the last message). */
 export function ScrollList(props: ScrollListProps): ReactNode {
-  const { count, width, height, offset, lines, onOffset } = props;
+  const { count, width, height, offset, lines, onOffset, onLink } = props;
+  const hyperlinks = props.hyperlinks === true;
   const anchor = props.anchor ?? 'bottom';
   const marks = props.marks ?? { above: '▲', below: '▼' };
   const cache = useMemo(() => new Map<number, readonly ListLine[]>(), [lines, width]);
@@ -133,6 +169,14 @@ export function ScrollList(props: ScrollListProps): ReactNode {
       onOffset?.(Math.max(0, window.offset + (anchor === 'bottom' ? -lines : lines)));
     },
     rows: () => shown.map((row) => row.plain),
+    onClick:
+      onLink === undefined
+        ? undefined
+        : (point) => {
+            const spans = window.rows[point.y]?.spans;
+            const url = spans === undefined ? undefined : linkAt(spans, point.x);
+            if (url !== undefined) onLink(url);
+          },
   });
   const range =
     selection === undefined || isEmptySelection(selection) ? undefined : selectionRange(selection);
@@ -146,26 +190,34 @@ export function ScrollList(props: ScrollListProps): ReactNode {
           const room = mark === '' ? width : width - 1;
           const spans = clipSpans(row.spans, room);
           const free = room - spans.reduce((total, piece) => total + cellWidth(piece.text), 0);
+          const fill = row.background !== undefined || mark !== '';
           return (
-            <Text key={index} {...paint(row.color)} bold={row.bold === true} wrap="truncate">
-              <Spans spans={spans} />
-              {mark === '' ? null : `${' '.repeat(Math.max(0, free))}${mark}`}
+            <Text
+              key={index}
+              {...paint(row.color, row.background)}
+              bold={row.bold === true}
+              wrap="truncate"
+            >
+              <Spans spans={spans} background={row.background} hyperlinks={hyperlinks} />
+              {fill ? `${' '.repeat(Math.max(0, free))}${mark}` : null}
             </Text>
           );
         }
+        // A row with a background is drawn to its last cell, so the band is as wide as the list.
+        const full = row.background !== undefined && mark === '' ? fit(row.text, width) : text;
         return (
           <Text
             key={index}
-            {...paint(row.color)}
+            {...paint(row.color, row.background)}
             bold={row.bold === true}
             dimColor={row.dim === true}
             wrap="truncate"
           >
             {span === undefined ? (
-              text === '' ? (
+              full === '' ? (
                 ' '
               ) : (
-                text
+                full
               )
             ) : (
               <>

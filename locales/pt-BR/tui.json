@@ -764,7 +764,15 @@
       },
       "noScenario": "Sem cenário. Escreva para abrir um chat, ou {{key}} na barra lateral para escolher o tipo.",
       "noScenarioNotice": "Sem cenário. Abra um com {{key}} na barra lateral.",
-      "noScenarioSend": "não há cenário aberto. Abra um com {{key}} na barra lateral."
+      "noScenarioSend": "não há cenário aberto. Abra um com {{key}} na barra lateral.",
+      "link": {
+        "opened": "Link aberto com {{command}}.",
+        "failed": {
+          "bad_url": "Este link não é um endereço http(s) que o navegador possa receber.",
+          "remote": "Por SSH o navegador abriria na outra máquina: copie o endereço do link.",
+          "failed": "Não foi possível abrir o link ({{command}})."
+        }
+      }
     },
     "panel": {
       "empty": "Esta aba ainda não tem conteúdo.",
