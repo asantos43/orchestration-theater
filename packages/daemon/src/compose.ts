@@ -144,6 +144,7 @@ import {
   type AdapterManagerOptions,
   type ManagedClientId,
 } from './adapters/manager.js';
+import { resolveScriptRunner } from './sea/self-command.js';
 import { faultsArmed, storeCommitHooks } from './chaos/crash-points.js';
 import { DiskGuard, diskSettingsOf } from './disk/index.js';
 import { resolveClientVersioning, type ClientVersioning } from './client-version.js';
@@ -1909,12 +1910,20 @@ function claudeCode(
     settingSources: section.setting_sources,
     utilizationUnit: section.utilization_unit,
     quotaStatusline: section.quota_statusline,
+    // The single executable runs the statusline script with itself; a checkout, with its Node (#565).
+    statuslineRunner: resolveScriptRunner(),
+    statuslineShell: section.statusline_shell,
     profileDir: (ref) => profileDirOf(parts.paths, ref),
     accountEnv: section.account_env,
     modelCatalog: {
       source: section.model_catalog,
       cacheMs: section.model_catalog_cache,
       ...(reader === undefined ? {} : { reader }),
+    },
+    mcpTimeouts: {
+      mode: section.mcp_timeouts.mode,
+      toolMs: section.mcp_timeouts.tool,
+      idleMs: section.mcp_timeouts.idle,
     },
   });
   own.adapter = adapter;

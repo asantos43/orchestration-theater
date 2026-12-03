@@ -89,23 +89,73 @@ process.stdin.on('end', () => {
 });
 `;
 
-function shellQuote(value: string): string {
+/**
+ * `clients.claude-code.statusline_shell` (#565) [proposta]: how the statusline command line is
+ * quoted. `posix` quotes each part for `sh` (single quotes); `windows` puts each part in double
+ * quotes with forward slashes, a line that both `cmd.exe` and Git Bash read the same way, since
+ * which of them Claude Code uses on Windows to run the statusline is [N]; `auto` (default) is
+ * `windows` on Windows and `posix` elsewhere.
+ */
+export const STATUSLINE_SHELLS = ['auto', 'posix', 'windows'] as const;
+export type StatuslineShell = (typeof STATUSLINE_SHELLS)[number];
+
+/**
+ * What runs the statusline script: a program and the arguments that come before the script. A
+ * checkout gives the Node that runs the daemon and no argument; the single executable has no `node`
+ * of its own to give, so it gives itself and its `run-adapter` mode (#565).
+ */
+export interface StatuslineRunner {
+  readonly command: string;
+  readonly args?: readonly string[] | undefined;
+}
+
+export interface StatuslineSettingOptions {
+  /** Default: `process.execPath`, without arguments. */
+  readonly runner?: StatuslineRunner | undefined;
+  /** Default `auto`. */
+  readonly shell?: StatuslineShell | undefined;
+  /** What `auto` looks at. Default: `process.platform`. */
+  readonly platform?: NodeJS.Platform | undefined;
+}
+
+function posixQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 /**
+ * A Windows path cannot hold `"`, and Windows takes `/` as a separator, so the part needs no escape
+ * inside double quotes; `%` and `!` are the only marks `cmd.exe` could still expand there.
+ */
+function windowsQuote(value: string): string {
+  return `"${value.replaceAll('\\', '/')}"`;
+}
+
+/** The shell `auto` stands for on `platform`. */
+export function statuslineShellOf(
+  shell: StatuslineShell,
+  platform: NodeJS.Platform = process.platform,
+): Exclude<StatuslineShell, 'auto'> {
+  if (shell !== 'auto') return shell;
+  return platform === 'win32' ? 'windows' : 'posix';
+}
+
+/**
  * The `statusLine` setting that runs {@link STATUSLINE_SCRIPT}: `{ type: 'command', command }`.
- * `node` is the one that runs the daemon unless the caller says another; both paths are quoted
- * for `sh`. The path is not part of any file of the repository: it is written at run time.
+ * The runner is the one that runs the daemon unless the caller says another; every part is quoted
+ * for the shell of {@link StatuslineSettingOptions.shell}. The paths are not part of any file of the
+ * repository: they are written at run time.
  */
 export function statuslineSetting(
   profileDir: string,
-  nodePath: string = process.execPath,
+  options: StatuslineSettingOptions = {},
 ): { type: 'command'; command: string } {
-  return {
-    type: 'command',
-    command: `${shellQuote(nodePath)} ${shellQuote(join(profileDir, STATUSLINE_SCRIPT_FILE))}`,
-  };
+  const runner = options.runner ?? { command: process.execPath };
+  const quote =
+    statuslineShellOf(options.shell ?? 'auto', options.platform) === 'windows'
+      ? windowsQuote
+      : posixQuote;
+  const parts = [runner.command, ...(runner.args ?? []), join(profileDir, STATUSLINE_SCRIPT_FILE)];
+  return { type: 'command', command: parts.map(quote).join(' ') };
 }
 
 /** Whether a `statusLine` value is the one {@link statuslineSetting} writes (it names our script). */

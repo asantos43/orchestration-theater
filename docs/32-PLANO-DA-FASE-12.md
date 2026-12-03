@@ -181,6 +181,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.side_chat.dock` e `web.side_chat.context` | `auto` (acopla ao lado quando a largura deixa), `tab`, `off`; e `active_tab` (a conversa leva o contexto da aba ativa), `none` | P9b | [proposta] |
 | `web.setup.git_init` | `ask` (pergunta ao escolher uma pasta sem git), `always`, `never` | P9b | [proposta] |
 | `scenarios.director_switch.in_turn` | `wait` (a troca do Diretor durante o turno vale no fim dele), `interrupt` | P7 | [proposta] (a troca em si é a N242) |
+| `mcp.progress.mode` e `mcp.progress.interval` | `auto` (`notifications/progress` quando a chamada traz `progressToken`, `notifications/message` quando não traz), `progress` (só a primeira), `off`; intervalo padrão `15s`. Mantém viva uma ferramenta longa como o `consult`: no protocolo 2026-07-28 a resposta passa a SSE no primeiro sinal [V] | issue #563 | [proposta] |
+| `clients.claude-code.mcp_timeouts` | `mode`: `set` (passa `tool`, padrão `30m`, como `MCP_TOOL_TIMEOUT`, e `idle`, padrão `10m`, como `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, abaixo de uma variável que o operador já passe), `keep` (os prazos do cliente) | issue #563 | [proposta]; variáveis [S] |
 | `ui.chat.directorFooter` | `on` (a linha Diretor, modelo, esforço e Executor sob a caixa), `off` | P7 | [proposta] (o rodapé é da N242) |
 | `ui.chat.working` | `spinner` (a linha viva acima da caixa, com o quadro que gira e os segundos do turno), `text` (sem girar), `off` | issue #564 | [proposta] |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
@@ -196,6 +198,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `discovery.owner` | `same_user` (padrão), `any` | P19 | §5.12 (N381 e N395) |
 | `discovery.tags` | lista, vazia por padrão | P19 | §5.12 (N381 e N395) |
 | `discovery.interval` | padrão `60s` | P19 | §5.12 (N381 e N395) |
+| `clients.claude-code.statusline_shell` | `auto` (aspas do Windows no Windows e do `sh` nos outros), `posix`, `windows` (aspas duplas e barras normais, que o `cmd.exe` e o Git Bash leem igual) | issue #565 | [proposta] |
 
 ## Eventos
 

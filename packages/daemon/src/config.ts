@@ -458,6 +458,12 @@ export const MCP_SKILLS_MODES = ['off', 'role_prompts'] as const;
  * declares it and the question goes to the Producer's approval queue, never to the client.
  */
 export const MCP_ELICITATION_MODES = ['off', 'producer'] as const;
+/**
+ * `mcp.progress.mode` (#563) [proposta]: what the framework MCP server sends while a tool call
+ * lasts. `auto` (default): `notifications/progress` when the call carries a `progressToken`, a
+ * `notifications/message` otherwise; `progress`: only with a `progressToken`; `off`: nothing.
+ */
+export const MCP_PROGRESS_MODES = ['auto', 'progress', 'off'] as const;
 export const RESUME_PRESET_NAMES = ['balanced', 'patient', 'agile'] as const;
 
 /**
@@ -699,8 +705,22 @@ export const CLAUDE_UTILIZATION_UNITS = ['ignore', 'fraction', 'percent', 'auto'
  * so the probe has no reading and the profile stays `unknown` until a signal arrives.
  */
 export const CLAUDE_QUOTA_STATUSLINES = ['file', 'off'] as const;
+/**
+ * `clients.claude-code.statusline_shell` (#565) [proposta]: how the statusline command is quoted.
+ * `auto` (default) quotes for Windows on Windows and for `sh` elsewhere; `posix` and `windows` fix
+ * it. The Windows form (double quotes, forward slashes) reads the same in `cmd.exe` and Git Bash.
+ */
+export const CLAUDE_STATUSLINE_SHELLS = ['auto', 'posix', 'windows'] as const;
 export const CLAUDE_ACCOUNT_ENV = ['strip', 'keep'] as const;
 export const CLAUDE_MODEL_CATALOG_SOURCES = ['session', 'reserve', 'session_or_reserve'] as const;
+/**
+ * `clients.claude-code.mcp_timeouts` (#563) [proposta]: the deadlines Claude Code gives an MCP tool
+ * call of the daemon, such as a long `consult`. `set` (default) passes `tool` as `MCP_TOOL_TIMEOUT`
+ * and `idle` as `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` (`0` turns the idle deadline off; it never
+ * exceeds `tool`); `keep` passes nothing and the client keeps its own (5 minutes of silence over
+ * HTTP [S]). A variable in `env` or `env_allow` wins over the key.
+ */
+export const CLAUDE_MCP_TIMEOUT_MODES = ['set', 'keep'] as const;
 export const CODEX_PROCESS_MODELS = ['multi-session', 'process-per-session'] as const;
 /**
  * [proposta] Where the Codex model list comes from: `session` opens a session of the profile
@@ -1808,9 +1828,17 @@ export const ClaudeCodeClientSchema = z.strictObject({
   setting_sources: z.enum(CLAUDE_SETTING_SOURCES).default('none'),
   utilization_unit: z.enum(CLAUDE_UTILIZATION_UNITS).default('ignore'),
   quota_statusline: z.enum(CLAUDE_QUOTA_STATUSLINES).default('file'),
+  statusline_shell: z.enum(CLAUDE_STATUSLINE_SHELLS).default('auto'),
   account_env: z.enum(CLAUDE_ACCOUNT_ENV).default('strip'),
   model_catalog: z.enum(CLAUDE_MODEL_CATALOG_SOURCES).default('session_or_reserve'),
   model_catalog_cache: DurationSchema.or(z.literal(0)).prefault('5m'),
+  mcp_timeouts: z
+    .strictObject({
+      mode: z.enum(CLAUDE_MCP_TIMEOUT_MODES).default('set'),
+      tool: DurationSchema.prefault('30m'),
+      idle: DurationSchema.or(z.literal(0)).prefault('10m'),
+    })
+    .prefault({}),
 });
 
 /** `clients.codex` (keys of `CodexAdapterOptions`). */
@@ -2613,6 +2641,17 @@ export const DaemonConfigSchema = z
         skills: z.enum(MCP_SKILLS_MODES).default('off'),
         /** `off` (default) or `producer`: the plugin elicitation goes through the Producer's approval queue. */
         elicitation: z.enum(MCP_ELICITATION_MODES).default('off'),
+        /**
+         * #563 [proposta]: while a tool call lasts, the server tells the client it is alive every
+         * `interval` (see `MCP_PROGRESS_MODES`), so a client that drops a silent HTTP call (Claude
+         * Code: a fixed fetch timeout and an idle timeout [S]) keeps a long `consult`.
+         */
+        progress: z
+          .strictObject({
+            mode: z.enum(MCP_PROGRESS_MODES).default('auto'),
+            interval: DurationSchema.prefault('15s'),
+          })
+          .prefault({}),
         /**
          * The MCP tasks (`mcp.long_calls` other than `block`). [proposta] `ttl`: how long a task
          * stays readable after it began (the client's `tasks/get` after it answers `not found`);

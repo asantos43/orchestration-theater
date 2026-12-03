@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isSeaMode,
   resolveAdapterCommand,
+  resolveScriptRunner,
   resolveSelfCommand,
   seaModeArgument,
   SEA_MODES,
@@ -104,5 +105,21 @@ describe('resolveAdapterCommand', () => {
     expect(
       resolveAdapterCommand('/d/adapters/a/index.js', { sea: false, execPath: '/usr/bin/node' }),
     ).toEqual({ command: '/usr/bin/node', args: ['/d/adapters/a/index.js'] });
+  });
+});
+
+describe('resolveScriptRunner (#565)', () => {
+  it('is the executable in run-adapter mode inside the single executable', () => {
+    expect(resolveScriptRunner({ sea: true, execPath: '/opt/ot/otheater' })).toEqual({
+      command: '/opt/ot/otheater',
+      args: ['--ot-internal=run-adapter'],
+    });
+  });
+
+  it('is the Node that runs this, without arguments, in a checkout', () => {
+    expect(resolveScriptRunner({ sea: false, execPath: '/usr/bin/node' })).toEqual({
+      command: '/usr/bin/node',
+      args: [],
+    });
   });
 });

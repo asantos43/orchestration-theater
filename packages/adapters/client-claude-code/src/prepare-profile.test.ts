@@ -10,6 +10,7 @@ import {
   STATUSLINE_SCRIPT,
   STATUSLINE_SCRIPT_FILE,
   statuslineSetting,
+  statuslineShellOf,
 } from './quota-statusline.js';
 
 const policy: RolePolicy = {
@@ -136,9 +137,13 @@ describe('writeProfileSettings', () => {
 
 describe('writeProfileSettings, the quota statusline (P6)', () => {
   const nodePath = '/opt/node/bin/node';
+  const statusline = {
+    statuslineRunner: { command: nodePath },
+    statuslineShell: 'posix',
+  } as const;
 
   it('by default writes the statusLine command and the script next to the settings', async () => {
-    await writeProfileSettings(profile, policy, { nodePath });
+    await writeProfileSettings(profile, policy, statusline);
     const settings = await read();
     expect(settings.statusLine).toEqual({
       type: 'command',
@@ -155,21 +160,21 @@ describe('writeProfileSettings, the quota statusline (P6)', () => {
       settingsPath,
       JSON.stringify({ statusLine: { type: 'command', command: 'echo hi' } }),
     );
-    await writeProfileSettings(profile, policy, { nodePath });
+    await writeProfileSettings(profile, policy, statusline);
     expect((await read()).statusLine).toMatchObject({
       command: expect.stringContaining(STATUSLINE_SCRIPT_FILE) as string,
     });
   });
 
   it('is idempotent with the statusline on', async () => {
-    await writeProfileSettings(profile, policy, { nodePath });
+    await writeProfileSettings(profile, policy, statusline);
     const first = await readFile(settingsPath, 'utf8');
-    await writeProfileSettings(profile, policy, { nodePath });
+    await writeProfileSettings(profile, policy, statusline);
     expect(await readFile(settingsPath, 'utf8')).toBe(first);
   });
 
   it('with `off` writes no script and takes out a statusLine of ours, keeping another', async () => {
-    await writeProfileSettings(profile, policy, { nodePath });
+    await writeProfileSettings(profile, policy, statusline);
     await writeProfileSettings(profile, policy, { quotaStatusline: 'off' });
     expect(await read()).not.toHaveProperty('statusLine');
 
@@ -181,11 +186,49 @@ describe('writeProfileSettings, the quota statusline (P6)', () => {
     expect((await read()).statusLine).toEqual({ type: 'command', command: 'echo hi' });
   });
 
-  // The command is a sh line with POSIX paths; how Windows runs the statusline is not measured.
+  // `join` gives backslashes on Windows, which the sh form keeps as they are.
   it.skipIf(process.platform === 'win32')('quotes a path with a space or a quote for sh', () => {
-    const setting = statuslineSetting("/tmp/it's here/p", '/opt/my node/node');
+    const setting = statuslineSetting("/tmp/it's here/p", {
+      runner: { command: '/opt/my node/node' },
+      shell: 'posix',
+    });
     expect(setting.command).toBe(
       "'/opt/my node/node' '/tmp/it'\\''s here/p/otheater-statusline.mjs'",
     );
+  });
+
+  // #565: the single executable runs the script in its run-adapter mode, and Windows gets a line
+  // that cmd.exe and Git Bash read the same way. How Claude Code runs it on Windows is [N].
+  it('puts the runner arguments before the script and quotes for Windows (#565)', () => {
+    const setting = statuslineSetting('C:\\Users\\me\\AppData\\otheater\\p', {
+      runner: {
+        command: 'C:\\Program Files\\OTheater\\otheater.exe',
+        args: ['--ot-internal=run-adapter'],
+      },
+      shell: 'windows',
+    });
+    expect(setting.command).toMatch(
+      /^"C:\/Program Files\/OTheater\/otheater\.exe" "--ot-internal=run-adapter" "C:\/Users\/me\/AppData\/otheater\/p[\\/]otheater-statusline\.mjs"$/,
+    );
+    expect(setting.command).not.toContain('\\');
+  });
+
+  it('picks the quoting of the platform in auto (#565)', () => {
+    expect(statuslineShellOf('auto', 'win32')).toBe('windows');
+    expect(statuslineShellOf('auto', 'linux')).toBe('posix');
+    expect(statuslineShellOf('auto', 'darwin')).toBe('posix');
+    expect(statuslineShellOf('posix', 'win32')).toBe('posix');
+    const auto = statuslineSetting('/p', { runner: { command: '/n' }, platform: 'win32' });
+    expect(auto.command).toBe('"/n" "/p/otheater-statusline.mjs"');
+  });
+
+  it('writes the runner the adapter is given into the settings (#565)', async () => {
+    await writeProfileSettings(profile, policy, {
+      statuslineRunner: { command: '/opt/ot/otheater', args: ['--ot-internal=run-adapter'] },
+      statuslineShell: 'posix',
+    });
+    const command = ((await read()).statusLine as { command: string }).command;
+    expect(command.startsWith("'/opt/ot/otheater' '--ot-internal=run-adapter' '")).toBe(true);
+    expect(command.endsWith("otheater-statusline.mjs'")).toBe(true);
   });
 });

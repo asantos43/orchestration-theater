@@ -30,9 +30,11 @@ describe('clients.* and security.* of the config', () => {
       setting_sources: 'none',
       utilization_unit: 'ignore',
       quota_statusline: 'file',
+      statusline_shell: 'auto',
       account_env: 'strip',
       model_catalog: 'session_or_reserve',
       model_catalog_cache: 300_000,
+      mcp_timeouts: { mode: 'set', tool: 1_800_000, idle: 600_000 },
     });
     expect(clients.codex).toEqual({
       ...common,
@@ -117,6 +119,7 @@ describe('clients.* and security.* of the config', () => {
         '    setting_sources: project',
         '    model_catalog: reserve',
         '    model_catalog_cache: 0',
+        '    mcp_timeouts: { mode: keep, idle: 0 }',
         '  codex:',
         '    enabled: true',
         '    client_version: 0.139.0',
@@ -144,6 +147,7 @@ describe('clients.* and security.* of the config', () => {
       setting_sources: 'project',
       model_catalog: 'reserve',
       model_catalog_cache: 0,
+      mcp_timeouts: { mode: 'keep', tool: 1_800_000, idle: 0 },
     });
     expect(config.clients.codex).toMatchObject({
       enabled: true,
