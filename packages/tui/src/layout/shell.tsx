@@ -991,7 +991,6 @@ function ShellBody(props: ShellProps): ReactNode {
               folded={folded}
               selectedId={selectedRow?.id}
               cursor={cursorInSide}
-              address={props.address}
               live={live}
               keys={{
                 toggle: keyLabel(tuiKeymap, 'layout.toggleSidebar'),
@@ -1035,6 +1034,7 @@ function ShellBody(props: ShellProps): ReactNode {
                 : undefined
             }
             title={selectedRow?.name ?? t('layout.header.noScenario')}
+            markdown={props.chat.chat.markdown}
             empty={
               selectedRow === undefined
                 ? t(

@@ -510,8 +510,7 @@
       "fiveHour": "5h",
       "week": "7d",
       "settings": "Configurações",
-      "plugins": "Plugins",
-      "daemon": "daemon {{address}}"
+      "plugins": "Plugins"
     },
     "chat": {
       "title": "Chat",
