@@ -46,6 +46,8 @@ describe('parseUiSettings', () => {
         history: 40,
         noScenario: 'open',
         working: 'spinner',
+        tools: 'collapsed',
+        turnFooter: 'full',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -122,6 +124,8 @@ describe('parseUiSettings', () => {
         history: 12,
         noScenario: 'notice',
         working: 'text',
+        tools: 'expanded',
+        turnFooter: 'time',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -135,8 +139,12 @@ describe('parseUiSettings', () => {
       history: 12,
       noScenario: 'notice',
       working: 'text',
+      tools: 'expanded',
+      turnFooter: 'time',
     });
     expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');
+    expect(parseUiSettings({ chat: { tools: 'all' } }).chat.tools).toBe('collapsed');
+    expect(parseUiSettings({ chat: { turnFooter: 'long' } }).chat.turnFooter).toBe('full');
     expect(parseUiSettings({ chat: { directorFooter: 'off' } }).chat.directorFooter).toBe('off');
     expect(parseUiSettings({ chat: { directorFooter: 'maybe' } }).chat.directorFooter).toBe('on');
     expect(parseUiSettings({ chat: { decisionClick: 'double' } }).chat.decisionClick).toBe(

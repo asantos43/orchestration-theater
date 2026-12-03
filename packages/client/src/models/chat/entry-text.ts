@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ChatWait, ScenarioSystemMessagePayload } from '@otheater/protocol';
 import { oneLine, outputLines, SHELL_COMMAND_SHOWN } from './shell.js';
-import type { ChatEntry, EntryBody } from './model.js';
+import type { ChatToolsMode, ChatTurnFooterMode } from '../settings.js';
+import type { ChatEntry, EntryBody, TurnFigures, TurnItem } from './model.js';
 
 /**
  * From the entries of the chat state to the words each interface draws (the TUI in `chat/lines.ts`,
@@ -196,6 +197,198 @@ export function shellBlock(
   };
 }
 
+/** The tone of a row of a turn: how an interface colors it (and whether its mark turns). */
+export type TurnRowTone = 'ok' | 'run' | 'fail' | 'wait' | 'dim' | 'plain';
+
+/**
+ * One row of a turn of the Director (#570): a tool call with its state, a thought, the plan and its
+ * steps, the text as it streams. `depth` indents it under the row before it. [proposta] The marks
+ * follow the mockup of `docs/32` (`✓` done, `⠹` running, `✗` failed, `○` waiting, `∴` thought, `☰`
+ * plan); an interface may turn the mark of a `run` row.
+ */
+export interface TurnRow {
+  readonly mark: string;
+  readonly text: string;
+  readonly tone: TurnRowTone;
+  readonly depth: number;
+}
+
+/** What a thought shows in `collapsed`: its first words in one line. */
+const THOUGHT_SHOWN = 100;
+
+const TOOL_MARK = {
+  completed: ['✓', 'ok'],
+  in_progress: ['⠹', 'run'],
+  pending: ['○', 'wait'],
+  failed: ['✗', 'fail'],
+} as const;
+
+const PLAN_MARK = {
+  completed: ['✓', 'ok'],
+  in_progress: ['◐', 'run'],
+  pending: ['○', 'wait'],
+} as const;
+
+function toolRows(
+  item: Extract<TurnItem, { kind: 'tool' }>,
+  tools: ChatToolsMode,
+): readonly TurnRow[] {
+  const [mark, tone] = TOOL_MARK[item.status];
+  const title = item.title === '' ? item.toolKind : item.title;
+  const head: TurnRow = { mark, tone, depth: 0, text: oneLine(title, SHELL_COMMAND_SHOWN) };
+  if (tools !== 'expanded') return [head];
+  return [
+    head,
+    ...item.locations.map((place) => ({ mark: '→', tone: 'dim' as const, depth: 1, text: place })),
+  ];
+}
+
+function planRows(
+  t: EntryTranslate,
+  item: Extract<TurnItem, { kind: 'plan' }>,
+  tools: ChatToolsMode,
+): readonly TurnRow[] {
+  const done = item.entries.filter((entry) => entry.status === 'completed').length;
+  const head: TurnRow = {
+    mark: '☰',
+    tone: 'dim',
+    depth: 0,
+    text: t('turn.plan', { done, count: item.entries.length }),
+  };
+  // `collapsed` shows only the step in progress; `expanded` and `hidden` (which hides the tools,
+  // not the plan) show them all.
+  const steps = item.entries.filter(
+    (entry) => tools !== 'collapsed' || entry.status === 'in_progress',
+  );
+  return [
+    head,
+    ...steps.map((entry) => {
+      const [mark, tone] = PLAN_MARK[entry.status];
+      return { mark, tone, depth: 1, text: oneLine(entry.content, SHELL_COMMAND_SHOWN) };
+    }),
+  ];
+}
+
+/**
+ * The rows of a turn of the Director (#570), with the tool calls as `ui.chat.tools` says. A turn
+ * that ended without its reply (cancelled, refused, out of tokens) says how it ended.
+ */
+export function turnRows(
+  t: EntryTranslate,
+  body: Extract<EntryBody, { kind: 'turn' }>,
+  tools: ChatToolsMode = 'collapsed',
+): readonly TurnRow[] {
+  const rows = body.items.flatMap((item): readonly TurnRow[] => {
+    switch (item.kind) {
+      case 'text':
+        return [{ mark: '', tone: 'plain', depth: 0, text: item.text }];
+      case 'thought':
+        return [
+          {
+            mark: '∴',
+            tone: 'dim',
+            depth: 0,
+            text:
+              tools === 'expanded'
+                ? t('turn.thought', { text: item.text.trim() })
+                : t('turn.thought', { text: oneLine(item.text, THOUGHT_SHOWN) }),
+          },
+        ];
+      case 'tool':
+        return tools === 'hidden' ? [] : toolRows(item, tools);
+      case 'plan':
+        return planRows(t, item, tools);
+    }
+  });
+  const { ended } = body;
+  if (ended !== undefined && ended.stopReason !== 'end_turn') {
+    rows.push({
+      mark: '✗',
+      tone: 'fail',
+      depth: 0,
+      text: t(`turn.stopped.${ended.stopReason}`, { defaultValue: ended.stopReason }),
+    });
+  }
+  return rows;
+}
+
+/** `1 min 32 s`, `6 s`. */
+export function turnDuration(t: EntryTranslate, ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return t('turn.seconds', { seconds });
+  return t('turn.minutes', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
+}
+
+/** The locale of the numbers of the footer, from the catalog (`pt-BR`, `en`). */
+function localeOf(t: EntryTranslate): string | undefined {
+  const locale = t('turn.locale');
+  return locale === '' || locale === 'turn.locale' ? undefined : locale;
+}
+
+function compact(locale: string | undefined, value: number): string {
+  try {
+    return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
+      value,
+    );
+  } catch {
+    return String(value);
+  }
+}
+
+function dollars(locale: string | undefined, value: number): string {
+  const digits = value > 0 && value < 0.01 ? 4 : 2;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: digits,
+    }).format(value);
+  } catch {
+    return `US$ ${value.toFixed(digits)}`;
+  }
+}
+
+/**
+ * The footer of a turn (#570) as `ui.chat.turn_footer` says: `full` the duration, the time it
+ * ended, the tokens and the cost, each only when known; `time` the first two; `off` none. The
+ * cost of a subscription is what the API would have charged, and the footer says so.
+ */
+export function turnFooterText(
+  t: EntryTranslate,
+  turn: TurnFigures,
+  mode: ChatTurnFooterMode = 'full',
+): string | undefined {
+  if (mode === 'off') return undefined;
+  const locale = localeOf(t);
+  const parts: string[] = [];
+  if (turn.durationMs !== undefined) {
+    parts.push(t('turn.took', { duration: turnDuration(t, turn.durationMs) }));
+  }
+  parts.push(t('turn.ended', { time: clockOf(turn.at) }));
+  if (mode === 'full') {
+    const { inputTokens, outputTokens } = turn;
+    if (inputTokens !== undefined || outputTokens !== undefined) {
+      const input = inputTokens ?? 0;
+      const output = outputTokens ?? 0;
+      parts.push(
+        t('turn.tokens', {
+          total: compact(locale, input + output),
+          input: compact(locale, input),
+          output: compact(locale, output),
+        }),
+      );
+    }
+    if (turn.costUsd !== undefined) {
+      const cost = dollars(locale, turn.costUsd);
+      parts.push(
+        turn.costKind === 'api_equivalent' ? t('turn.costEquivalent', { cost }) : cost,
+      );
+    }
+  }
+  return `✓ ${parts.join(' · ')}`;
+}
+
 function terminalText(block: ShellBlock): string {
   return [block.header, ...block.output, ...block.notes.map((note) => note.text)].join('\n');
 }
@@ -248,6 +441,10 @@ export function bodyText(t: EntryTranslate, body: EntryBody): string {
       return t('error', { message: body.error.message });
     case 'local':
       return t(`local.${body.key}`, body.params);
+    case 'turn':
+      return turnRows(t, body)
+        .map((row) => `${'  '.repeat(row.depth)}${row.mark === '' ? '' : `${row.mark} `}${row.text}`)
+        .join('\n');
   }
 }
 
@@ -259,13 +456,46 @@ export interface EntryText {
   readonly at: string;
   readonly text: string;
   readonly terminal?: ShellBlock | undefined;
+  /** A turn of the Director (#570): drawn as rows, not as wrapped text. */
+  readonly turn?: readonly TurnRow[] | undefined;
+  /** The footer of the reply that closed a turn (#570), as `ui.chat.turn_footer` says. */
+  readonly footer?: string | undefined;
 }
 
-export function entryTextOf(t: EntryTranslate, entry: ChatEntry): EntryText {
-  let text = bodyText(t, entry.body);
+/** How the chat draws the turns of the Director (`ui.chat.tools`, `ui.chat.turn_footer`). */
+export interface EntryTextOptions {
+  readonly tools?: ChatToolsMode | undefined;
+  readonly turnFooter?: ChatTurnFooterMode | undefined;
+}
+
+export function entryTextOf(
+  t: EntryTranslate,
+  entry: ChatEntry,
+  options: EntryTextOptions = {},
+): EntryText {
+  const { body } = entry;
+  if (body.kind === 'turn') {
+    const rows = turnRows(t, body, options.tools);
+    return {
+      id: entry.id,
+      who: entry.who,
+      at: clockOf(entry.at),
+      text: bodyText(t, body),
+      turn: rows,
+    };
+  }
+  let text = bodyText(t, body);
   if (entry.queued === true) text = `${text} ${t('queued')}`;
   if (entry.partial === true) text = `${text} …`;
-  const message: EntryText = { id: entry.id, who: entry.who, at: clockOf(entry.at), text };
-  if (entry.body.kind !== 'shellStarted' && entry.body.kind !== 'shellFinished') return message;
-  return { ...message, terminal: shellBlock(t, entry.body) };
+  const footer =
+    entry.turn === undefined ? undefined : turnFooterText(t, entry.turn, options.turnFooter);
+  const message: EntryText = {
+    id: entry.id,
+    who: entry.who,
+    at: clockOf(entry.at),
+    text,
+    ...(footer === undefined ? {} : { footer }),
+  };
+  if (body.kind !== 'shellStarted' && body.kind !== 'shellFinished') return message;
+  return { ...message, terminal: shellBlock(t, body) };
 }

@@ -372,6 +372,18 @@ export const UI_CHAT_NO_SCENARIO_MODES = ['open', 'notice'] as const;
  * shows nothing (only the state line of the header says it).
  */
 export const UI_CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
+/**
+ * The tool calls of a live turn of the Director in the chat (issue #570): `collapsed` (default) one
+ * line each, with the state and the place; `expanded` with what the tool read or wrote; `hidden`
+ * none (the text and the thoughts still show).
+ */
+export const UI_CHAT_TOOLS_MODES = ['collapsed', 'expanded', 'hidden'] as const;
+/**
+ * The footer under the reply of a turn of the Director (issue #570): `full` (default) the duration,
+ * the time it ended, the tokens and the cost, each only when known; `time` the duration and the time;
+ * `off` none.
+ */
+export const UI_CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -386,7 +398,9 @@ export const UI_CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
  *   opens on a scenario that already talked (40); `0` opens it empty, as before. The most is
  *   `CHAT_HISTORY_MAX` (200), the limit of the `history` message of the socket;
  * - `noScenario` (N329): `open` (default) or `notice`;
- * - `working` (issue #564): `spinner` (default), `text` or `off`.
+ * - `working` (issue #564): `spinner` (default), `text` or `off`;
+ * - `tools` (issue #570): `collapsed` (default), `expanded` or `hidden`;
+ * - `turnFooter` (issue #570): `full` (default), `time` or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -398,6 +412,8 @@ export const UiChatConfigSchema = z.strictObject({
   history: z.int().min(0).max(200).default(40),
   noScenario: z.enum(UI_CHAT_NO_SCENARIO_MODES).default('open'),
   working: z.enum(UI_CHAT_WORKING_MODES).default('spinner'),
+  tools: z.enum(UI_CHAT_TOOLS_MODES).default('collapsed'),
+  turnFooter: z.enum(UI_CHAT_TURN_FOOTER_MODES).default('full'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

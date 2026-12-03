@@ -47,6 +47,25 @@ export type ChatToolCall = z.infer<typeof ChatToolCallSchema>;
  * own language. All three are absent from a reply of the Director itself, so the events written
  * before N183 stay valid.
  */
+/** Whether the cost of a turn was spent (a profile of API) or is what the same tokens would cost by API. */
+export const CHAT_TURN_COST_KINDS = ['real', 'api_equivalent'] as const;
+
+/**
+ * What the footer of a turn of the Director shows in the chat (#570, `ui.chat.turn_footer`): how
+ * long it took and, when the usage of the turn was known, its tokens and cost. Every field is
+ * optional: each part of the footer shows only when its figure is there. The time of the turn is
+ * the `timestamp` of the event. [proposta]
+ */
+export const ChatTurnFiguresSchema = z.strictObject({
+  durationMs: z.int().min(0).optional(),
+  inputTokens: z.int().min(0).optional(),
+  outputTokens: z.int().min(0).optional(),
+  costUsd: z.number().min(0).optional(),
+  /** With `costUsd`; absent when the turn had calls whose cost nobody could work out. */
+  costKind: z.enum(CHAT_TURN_COST_KINDS).optional(),
+});
+export type ChatTurnFigures = z.infer<typeof ChatTurnFiguresSchema>;
+
 export const ChatDirectorReplyPayloadSchema = z.strictObject({
   replyId: z.int().min(1),
   to: z.enum(PROMPT_QUEUE_SOURCES),
@@ -54,6 +73,8 @@ export const ChatDirectorReplyPayloadSchema = z.strictObject({
   generated: z.literal(true).optional(),
   tools: z.array(ChatToolCallSchema).optional(),
   playId: z.string().min(1).optional(),
+  /** The figures of the turn (#570): absent from the replies written before it. [proposta] */
+  turn: ChatTurnFiguresSchema.optional(),
 });
 
 /** What `chat.silent_turn` was when the turn ended (the modes of the key, see the daemon config). */
