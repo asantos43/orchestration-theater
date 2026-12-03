@@ -7,7 +7,8 @@ import { useMouseTarget, type DragInfo } from '../mouse/index.js';
 import { edgeMargin, frameInner, useDensity } from './density-context.js';
 import { Frame } from './frame.js';
 import { ScrollList, type ListLine } from './scroll-list.js';
-import { breakLine, wrapText } from '@otheater/client';
+import { breakLine, wrapText, type ChatMarkdownMode } from '@otheater/client';
+import { markdownLines } from '../chat/markdown.js';
 import { TOKEN } from './theme.js';
 
 /** A line under the output of a command: how it ended, what was left out, what became of it. */
@@ -65,6 +66,13 @@ export interface ChatProps {
   readonly header?: ReactNode;
   /** Rows the `header` takes; the messages have that much less room. */
   readonly headerRows?: number | undefined;
+  /** `ui.chat.markdown` (issue #566): which messages are drawn as markdown; `director` when absent. */
+  readonly markdown?: ChatMarkdownMode | undefined;
+}
+
+/** Whether a message of `who` is drawn as markdown under `mode` (the system lines never are). */
+export function isMarkdown(mode: ChatMarkdownMode, who: ChatMessage['who']): boolean {
+  return mode === 'all' ? who !== 'system' : mode === 'director' && who === 'director';
 }
 
 /** Rows of the input region when nothing is open: the text box of one line, and its status line. */
@@ -118,6 +126,7 @@ export function Chat(props: ChatProps): ReactNode {
   const inner = Math.max(1, frameInner(props.width, pad));
   const rows = chatMessageRows(props.height, props.inputRows, props.headerRows ?? 0);
   const { messages } = props;
+  const markdown = props.markdown ?? 'director';
   const lines = useMemo(
     () =>
       (index: number, width: number): readonly ListLine[] => {
@@ -129,13 +138,15 @@ export function Chat(props: ChatProps): ReactNode {
             color: WHO_COLOR[message.who],
             bold: true,
           },
-          ...(message.terminal === undefined
-            ? wrapText(message.text, width).map((text) => ({ text }))
-            : terminalLines(message.terminal, width)),
+          ...(message.terminal !== undefined
+            ? terminalLines(message.terminal, width)
+            : isMarkdown(markdown, message.who)
+              ? markdownLines(message.text, width)
+              : wrapText(message.text, width).map((text) => ({ text }))),
           { text: '' },
         ];
       },
-    [messages, t],
+    [messages, t, markdown],
   );
   // The right border is what the mouse drags to widen or narrow the chat.
   const edgeRef = useRef<DOMElement>(null);

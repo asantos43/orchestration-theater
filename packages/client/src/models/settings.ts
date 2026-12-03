@@ -162,6 +162,9 @@ export type ChatNoScenarioMode = (typeof CHAT_NO_SCENARIO_MODES)[number];
 /** `ui.chat.working` (issue #564): the line shown while the Director works. */
 export const CHAT_WORKING_MODES = ['spinner', 'text', 'off'] as const;
 export type ChatWorkingMode = (typeof CHAT_WORKING_MODES)[number];
+/** `ui.chat.markdown` (issue #566): which messages are drawn as markdown. */
+export const CHAT_MARKDOWN_MODES = ['director', 'all', 'off'] as const;
+export type ChatMarkdownMode = (typeof CHAT_MARKDOWN_MODES)[number];
 /** `ui.chat.tools` (issue #570): the tool calls of a live turn of the Director. */
 export const CHAT_TOOLS_MODES = ['collapsed', 'expanded', 'hidden'] as const;
 export type ChatToolsMode = (typeof CHAT_TOOLS_MODES)[number];
@@ -186,6 +189,8 @@ export interface UiChatSettings {
   readonly noScenario: ChatNoScenarioMode;
   /** The line shown while the Director is in a turn (issue #564): `spinner`, `text` or `off`. */
   readonly working: ChatWorkingMode;
+  /** Which messages are drawn as markdown (issue #566): `director`, `all` or `off`. */
+  readonly markdown: ChatMarkdownMode;
   /** The tool calls of a live turn (issue #570): `collapsed` (one line each), `expanded` or `hidden`. */
   readonly tools: ChatToolsMode;
   /** The footer of a turn (issue #570): `full` (duration, time, tokens, cost), `time` or `off`. */
@@ -473,6 +478,7 @@ export const DEFAULT_CHAT: UiChatSettings = {
   history: 40,
   noScenario: 'open',
   working: 'spinner',
+  markdown: 'director',
   tools: 'collapsed',
   turnFooter: 'full',
 };
@@ -795,6 +801,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
       history: integer(field(chat, 'history'), 0, 200, DEFAULT_CHAT.history),
       noScenario: oneOf(field(chat, 'noScenario'), CHAT_NO_SCENARIO_MODES, DEFAULT_CHAT.noScenario),
       working: oneOf(field(chat, 'working'), CHAT_WORKING_MODES, DEFAULT_CHAT.working),
+      markdown: oneOf(field(chat, 'markdown'), CHAT_MARKDOWN_MODES, DEFAULT_CHAT.markdown),
       tools: oneOf(field(chat, 'tools'), CHAT_TOOLS_MODES, DEFAULT_CHAT.tools),
       turnFooter: oneOf(field(chat, 'turnFooter'), CHAT_TURN_FOOTER_MODES, DEFAULT_CHAT.turnFooter),
     },

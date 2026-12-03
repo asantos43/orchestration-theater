@@ -46,6 +46,7 @@ describe('parseUiSettings', () => {
         history: 40,
         noScenario: 'open',
         working: 'spinner',
+        markdown: 'director',
         tools: 'collapsed',
         turnFooter: 'full',
       },
@@ -139,9 +140,12 @@ describe('parseUiSettings', () => {
       history: 12,
       noScenario: 'notice',
       working: 'text',
+      markdown: 'director',
       tools: 'expanded',
       turnFooter: 'time',
     });
+    expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
+    expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
     expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');
     expect(parseUiSettings({ chat: { tools: 'all' } }).chat.tools).toBe('collapsed');
     expect(parseUiSettings({ chat: { turnFooter: 'long' } }).chat.turnFooter).toBe('full');

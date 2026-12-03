@@ -114,7 +114,12 @@ export function ChatLive(props: ChatLiveProps) {
           </div>
         </div>
       ) : (
-        <Thread entries={state.entries} tail={state.asks.length} notes={notes}>
+        <Thread
+          entries={state.entries}
+          tail={state.asks.length}
+          notes={notes}
+          markdown={settings.chat.markdown}
+        >
           {state.asks.map((ask) => (
             <DecisionCard
               key={ask.decisionId}

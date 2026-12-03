@@ -436,6 +436,7 @@ describe('parseConfig', () => {
       history: 40,
       noScenario: 'open',
       working: 'spinner',
+      markdown: 'director',
       tools: 'collapsed',
       turnFooter: 'full',
     });
@@ -451,6 +452,7 @@ describe('parseConfig', () => {
       history: 40,
       noScenario: 'open',
       working: 'spinner',
+      markdown: 'director',
       tools: 'collapsed',
       turnFooter: 'full',
     });

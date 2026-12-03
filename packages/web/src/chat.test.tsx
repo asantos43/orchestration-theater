@@ -11,10 +11,11 @@ import {
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiContext } from './api-context.js';
 import { Chat } from './components/Chat.js';
 import { ChatRuntimeContext, IndicationsContext } from './components/chat/chat-context.js';
+import { isMarkdown } from './components/chat/Thread.js';
 import { emitFileIndication } from './files/indications.js';
 import { createWebI18n } from './i18n.js';
 import {
@@ -402,6 +403,52 @@ describe('the chat in the api data mode', () => {
       socket.receive({ type: 'busy', eventId: 2, busy: false });
     });
     await settle(() => app.container.querySelector('.chat-working') === null, 'the line gone');
+  });
+
+  it('draws the reply of the Director as markdown and opens its links in a new tab (#566)', async () => {
+    const { fetch } = chatDaemon();
+    const app = await mountChat(fetch);
+    const socket = await connect(app);
+    write(app, 'a **plain** note');
+    click(sendButton(app));
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    act(() => {
+      socket.receive({
+        type: 'director_reply',
+        eventId: 1,
+        replyId: 1,
+        text: '**Plan**\n- one\n- two\n\nsee [docs](https://example.com/d) <b>raw</b>',
+        final: true,
+      });
+    });
+    await settle(() => app.container.querySelector('.m.orq .md') !== null, 'the markdown');
+    const reply = query(app.container, '.m.orq .md');
+    expect(reply.querySelector('strong')?.textContent).toBe('Plan');
+    expect([...reply.querySelectorAll('li')].map((node) => node.textContent)).toEqual([
+      'one',
+      'two',
+    ]);
+    // Raw HTML is text, and the Producer's message stays as typed under the default `director`.
+    expect(reply.querySelector('b')).toBeNull();
+    expect(reply.textContent).toContain('<b>raw</b>');
+    expect(texts(app, '.m.you')).toEqual(['a **plain** note']);
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const link = query(reply, 'a');
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    act(() => {
+      link.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(open).toHaveBeenCalledWith('https://example.com/d', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
+
+  it('picks the messages drawn as markdown by ui.chat.markdown (#566)', () => {
+    expect(isMarkdown('director', 'director')).toBe(true);
+    expect(isMarkdown('director', 'you')).toBe(false);
+    expect(isMarkdown('all', 'you')).toBe(true);
+    expect(isMarkdown('all', 'system')).toBe(false);
+    expect(isMarkdown('off', 'director')).toBe(false);
   });
 
   it('stops the reply in course and queues what is typed meanwhile', async () => {
