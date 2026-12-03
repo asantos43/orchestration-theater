@@ -102,7 +102,6 @@ export interface SidebarProps {
   readonly selectedId: string | undefined;
   /** What the cursor is on (a scenario id or a section id). */
   readonly cursor: string | undefined;
-  readonly address: string;
   readonly live: boolean;
   /** The keys, as the person reads them. */
   readonly keys: {
@@ -323,7 +322,6 @@ function Expanded(props: SidebarProps): ReactNode {
   const quotaLegend = `█${t('layout.sidebar.fiveHour')} ━${t('layout.sidebar.week')}`;
   const settings = t('layout.sidebar.settings');
   const plugins = t('layout.sidebar.plugins');
-  const daemon = t('layout.sidebar.daemon', { address: props.address });
   const activate = (item: SidebarItem): (() => void) | undefined =>
     props.onActivate === undefined
       ? undefined
@@ -434,10 +432,6 @@ function Expanded(props: SidebarProps): ReactNode {
         inner={inner}
         onClick={props.onPlugins}
       />
-      <Text wrap="truncate">
-        <Text color={props.live ? TOKEN.ok : TOKEN.warn}>●</Text>{' '}
-        <Text dimColor>{fit(daemon, Math.max(1, inner - 2))}</Text>
-      </Text>
     </>
   );
 }
