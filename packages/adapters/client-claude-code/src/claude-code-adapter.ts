@@ -51,7 +51,7 @@ import { acpOptions, headlessArgs, sessionModeOf, type SettingSourcesMode } from
 import { shCRejectProbe, type ShCRejectProbeOptions } from './probes.js';
 import { writeProfileSettings } from './prepare-profile.js';
 import { ClaudeQuotaProbe } from './quota-probe.js';
-import type { QuotaStatuslineMode } from './quota-statusline.js';
+import type { QuotaStatuslineMode, StatuslineRunner, StatuslineShell } from './quota-statusline.js';
 
 /** Id of this client, as `KNOWN_CLIENT_IDS` and the configuration name it. */
 export const CLAUDE_CODE_CLIENT_ID = 'claude-code';
@@ -133,6 +133,10 @@ export interface ClaudeCodeAdapterOptions extends Omit<ClientAdapterOptions, 'ad
   readonly utilizationUnit?: UtilizationUnit;
   /** [proposta] key `clients.claude-code.quota_statusline`. Default `file`: the profile settings get the quota statusline (P6). */
   readonly quotaStatusline?: QuotaStatuslineMode;
+  /** What runs the statusline script (#565). Default: the Node that runs the daemon. The single executable gives itself in its `run-adapter` mode. */
+  readonly statuslineRunner?: StatuslineRunner;
+  /** [proposta] key `clients.claude-code.statusline_shell` (#565). Default `auto`: Windows quoting on Windows, `sh` elsewhere. */
+  readonly statuslineShell?: StatuslineShell;
   /** The directory of a profile, where the statusline command writes and the quota probe reads. Without it the probe reads nothing. */
   readonly profileDir?: (profile: ProfileRef) => string;
   /** Clock of the quota probe (the time a reading is held back to). Default: the system clock. */
@@ -187,6 +191,8 @@ export class ClaudeCodeAdapter extends ClientAdapter {
   readonly #sources: SettingSourcesMode;
   readonly #utilization: UtilizationUnit;
   readonly #quotaStatusline: QuotaStatuslineMode;
+  readonly #statuslineRunner: StatuslineRunner | undefined;
+  readonly #statuslineShell: StatuslineShell;
   readonly #probe: ShCRejectProbeOptions | undefined;
   readonly #launcher: ProcessLauncher;
   readonly #baseEnv: Readonly<Record<string, string>>;
@@ -210,6 +216,8 @@ export class ClaudeCodeAdapter extends ClientAdapter {
     this.#sources = options.settingSources ?? 'none';
     this.#utilization = options.utilizationUnit ?? 'ignore';
     this.#quotaStatusline = options.quotaStatusline ?? 'file';
+    this.#statuslineRunner = options.statuslineRunner;
+    this.#statuslineShell = options.statuslineShell ?? 'auto';
     this.quota = new ClaudeQuotaProbe({
       ...(options.profileDir === undefined ? {} : { profileDir: options.profileDir }),
       ...(options.quotaClock === undefined ? {} : { clock: options.quotaClock }),
@@ -241,7 +249,11 @@ export class ClaudeCodeAdapter extends ClientAdapter {
   }
 
   protected prepareProfile(profile: Profile, policy: RolePolicy): Promise<void> {
-    return writeProfileSettings(profile, policy, { quotaStatusline: this.#quotaStatusline });
+    return writeProfileSettings(profile, policy, {
+      quotaStatusline: this.#quotaStatusline,
+      statuslineRunner: this.#statuslineRunner,
+      statuslineShell: this.#statuslineShell,
+    });
   }
 
   protected sessionSetup(policy: RolePolicy, via: TransportId): SessionSetup {

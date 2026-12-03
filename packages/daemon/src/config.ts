@@ -691,6 +691,12 @@ export const CLAUDE_UTILIZATION_UNITS = ['ignore', 'fraction', 'percent', 'auto'
  * so the probe has no reading and the profile stays `unknown` until a signal arrives.
  */
 export const CLAUDE_QUOTA_STATUSLINES = ['file', 'off'] as const;
+/**
+ * `clients.claude-code.statusline_shell` (#565) [proposta]: how the statusline command is quoted.
+ * `auto` (default) quotes for Windows on Windows and for `sh` elsewhere; `posix` and `windows` fix
+ * it. The Windows form (double quotes, forward slashes) reads the same in `cmd.exe` and Git Bash.
+ */
+export const CLAUDE_STATUSLINE_SHELLS = ['auto', 'posix', 'windows'] as const;
 export const CLAUDE_ACCOUNT_ENV = ['strip', 'keep'] as const;
 export const CLAUDE_MODEL_CATALOG_SOURCES = ['session', 'reserve', 'session_or_reserve'] as const;
 export const CODEX_PROCESS_MODELS = ['multi-session', 'process-per-session'] as const;
@@ -1800,6 +1806,7 @@ export const ClaudeCodeClientSchema = z.strictObject({
   setting_sources: z.enum(CLAUDE_SETTING_SOURCES).default('none'),
   utilization_unit: z.enum(CLAUDE_UTILIZATION_UNITS).default('ignore'),
   quota_statusline: z.enum(CLAUDE_QUOTA_STATUSLINES).default('file'),
+  statusline_shell: z.enum(CLAUDE_STATUSLINE_SHELLS).default('auto'),
   account_env: z.enum(CLAUDE_ACCOUNT_ENV).default('strip'),
   model_catalog: z.enum(CLAUDE_MODEL_CATALOG_SOURCES).default('session_or_reserve'),
   model_catalog_cache: DurationSchema.or(z.literal(0)).prefault('5m'),
