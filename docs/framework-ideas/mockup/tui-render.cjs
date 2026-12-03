@@ -74,10 +74,10 @@ function sideExpanded() {
   }
   y++;
   seg(2, y, [['▸ ', 'acc'], ['PLUGINS (3)', 'dim']]); y++;
-  put(1, 36, '─'.repeat(28), 'b');
-  seg(2, 37, [['⚙ ', 'acc'], [pad('Configurações', 22), 'bold'], ['F5', 'key']]);
-  seg(2, 38, [['◫ ', 'acc'], [pad('Plugins', 22), ''], ['F6', 'key']]);
-  seg(2, 39, [['● ', 'ok'], ['daemon 127.0.0.1:7420', 'dim']]);
+  // O endereço do daemon fica só na barra azul do topo (#567): o rodapé desce uma linha.
+  put(1, 37, '─'.repeat(28), 'b');
+  seg(2, 38, [['⚙ ', 'acc'], [pad('Configurações', 22), 'bold'], ['F5', 'key']]);
+  seg(2, 39, [['◫ ', 'acc'], [pad('Plugins', 22), ''], ['F6', 'key']]);
 }
 function sideRail() {
   box(0, 1, 5, 40, '', false);

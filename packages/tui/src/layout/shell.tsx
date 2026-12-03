@@ -991,7 +991,6 @@ function ShellBody(props: ShellProps): ReactNode {
               folded={folded}
               selectedId={selectedRow?.id}
               cursor={cursorInSide}
-              address={props.address}
               live={live}
               keys={{
                 toggle: keyLabel(tuiKeymap, 'layout.toggleSidebar'),
