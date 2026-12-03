@@ -11,6 +11,14 @@ const MODERN = '2026-07-28';
 const registries = buildDaemonRegistries();
 const running: FrameworkMcpServer[] = [];
 
+/**
+ * How long the handler takes (#582): far longer than a beat of 40 ms, so a loaded CI still sends
+ * the first beat well before the result, and the bounds below keep a wide margin on both sides.
+ */
+const HANDLER_MS = 1_000;
+const BEAT_BOUND_MS = 700;
+const END_BOUND_MS = 900;
+
 afterEach(async () => {
   await Promise.all(running.splice(0).map((server) => server.stop()));
 });
@@ -19,14 +27,14 @@ async function start(
   progress: McpProgressSettings | undefined,
 ): Promise<{ server: FrameworkMcpServer; grant: McpGrant }> {
   const { logger } = captureLogger();
-  // A handler that answers after 300 ms: long enough for a heartbeat of 40 ms.
+  // A handler that answers after HANDLER_MS: long enough for a heartbeat of 40 ms.
   const handlers = new ToolHandlers().register(
     'read_blackboard',
     () =>
       new Promise((resolve) =>
         setTimeout(() => {
           resolve({ value: 7 });
-        }, 300),
+        }, HANDLER_MS),
       ),
   );
   const server = await FrameworkMcpServer.start({
@@ -110,7 +118,7 @@ describe('mcp.progress on the framework server (#563)', () => {
     const { server, grant } = await start({ mode: 'auto', intervalMs: 40 });
     const { type, headersMs, messages } = await call(server, grant, 'tok');
     expect(type).toContain('text/event-stream');
-    expect(headersMs).toBeLessThan(250);
+    expect(headersMs).toBeLessThan(BEAT_BOUND_MS);
     const progress = messages.filter((m) => m.method === 'notifications/progress');
     expect(progress.length).toBeGreaterThanOrEqual(1);
     expect(progress[0]?.params).toMatchObject({ progressToken: 'tok', progress: 1 });
@@ -134,7 +142,7 @@ describe('mcp.progress on the framework server (#563)', () => {
       const { server, grant } = await start(progress);
       const { type, headersMs, messages } = await call(server, grant, 'tok');
       expect(type).toContain('application/json');
-      expect(headersMs).toBeGreaterThanOrEqual(250);
+      expect(headersMs).toBeGreaterThanOrEqual(END_BOUND_MS);
       expect(messages).toHaveLength(1);
       expect(resultOf(messages)).toEqual({ value: 7 });
     }
