@@ -30,8 +30,13 @@ import { roleExecutorKeys, rolesBlockKeys } from './role-executors-config.js';
  * them is refused with a message that says so, and not ignored in silence.
  */
 
-/** Native tools of a role (the neutral names of `RolePolicy.nativeTools`). */
-export const POLICY_NATIVE_TOOLS = ['read', 'search', 'edit', 'write'] as const;
+/**
+ * Native tools of a role (the neutral names of `RolePolicy.nativeTools`). `web` (issue #563, N418)
+ * is the web search and fetch of the client itself, granted with no request: layer 2 would reject a
+ * fetch outside `network.allow`, and a search has no host. No default role has it; the consultant of
+ * the chat gets it through `scenarios.consultant_web` [proposta].
+ */
+export const POLICY_NATIVE_TOOLS = ['read', 'search', 'edit', 'write', 'web'] as const;
 
 /** `none`: no shell. `shells`: the shells of the daemon (P3). The shell of the client is never a value. */
 export const POLICY_NATIVE_SHELL_MODES = ['none', 'shells'] as const;
