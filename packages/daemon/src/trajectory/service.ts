@@ -62,6 +62,33 @@ export class TrajectoryService {
     limit: number,
   ): Promise<{ readonly items: EventEnvelope[]; readonly nextId: number | null }> {
     await this.#assertPlay(playId);
+    return this.#scan(playId, afterId, limit);
+  }
+
+  /**
+   * [proposta] The events of the trajectory of the chat of a scenario (issue #568, N419) after
+   * `afterId`, with the cursor of {@link events}: the turns of its Director, the framework tools it
+   * called and the sessions of the other roles it called, which all have the scenario as their
+   * play. A scenario that does not exist is `NotFound`; one whose Director never wrote anything is
+   * an empty page.
+   */
+  async chatEvents(
+    scenarioId: string,
+    afterId: number,
+    limit: number,
+  ): Promise<{ readonly items: EventEnvelope[]; readonly nextId: number | null }> {
+    if ((await this.#deps.store.scenarios.get(scenarioId)) === undefined) {
+      throw new NotFound(`There is no scenario "${scenarioId}"`);
+    }
+    return this.#scan(scenarioId, afterId, limit);
+  }
+
+  /** The trajectory events whose play (the envelope's) is `subject`, from the cursor. */
+  async #scan(
+    subject: string,
+    afterId: number,
+    limit: number,
+  ): Promise<{ readonly items: EventEnvelope[]; readonly nextId: number | null }> {
     const { events } = this.#deps.store;
     const items: EventEnvelope[] = [];
     let cursor = afterId;
@@ -70,7 +97,7 @@ export class TrajectoryService {
       if (block.length === 0) return { items, nextId: null };
       for (const event of block) {
         cursor = event.id;
-        if (event.playId !== playId || !isTrajectoryEvent(event.type)) continue;
+        if (event.playId !== subject || !isTrajectoryEvent(event.type)) continue;
         items.push(event);
         if (items.length >= limit) return { items, nextId: cursor };
       }

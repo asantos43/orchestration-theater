@@ -32,6 +32,7 @@ import {
   renderStateSummary,
   stateSummaryOf,
   type SessionCommand,
+  type StopReason,
   type Store,
 } from '@otheater/core';
 import type { DaemonConfig } from '../config.js';
@@ -52,6 +53,7 @@ import {
   type DirectorFailure,
 } from './director-failover.js';
 import { silentReplyText, TurnTools } from './director-silence.js';
+import { ChatTrajectoryTurn } from './director-trajectory.js';
 import { TurnFigures } from './director-turn-figures.js';
 import {
   matchExecutor,
@@ -818,8 +820,14 @@ export class DirectorSessions {
       role: DIRECTOR_ROLE,
       ...(tools === 'all' ? {} : { tools }),
       correlation: {},
+      // #568 (N419): the framework tools of the Director land in the trajectory of the chat, whose
+      // subject is the scenario. The correlation stays empty: `promote` reads the play from it.
       record: async (event) => {
-        await store.events.append(event);
+        await store.events.append(
+          config.scenarios.chat_trajectory === 'off' || event.playId !== undefined
+            ? event
+            : { ...event, playId: scenarioId },
+        );
       },
     });
     try {
@@ -980,17 +988,31 @@ export class DirectorSessions {
     let failedWith: unknown;
     let ended = false;
     const tools = new TurnTools();
+    const { store, logger, config, clock } = this.#options;
+    // #568 (N419): what the Director does in the turn goes to the trajectory of the chat.
+    const trajectory = new ChatTrajectoryTurn({
+      store,
+      logger,
+      mode: config.scenarios.chat_trajectory,
+      scenarioId: session.scenarioId,
+      attemptId: directorAttemptId(session.scenarioId),
+      sessionId: lease.session.sessionId,
+    });
     const figures = new TurnFigures();
-    const turnStarted = this.#options.clock?.now();
+    const turnStarted = clock?.now();
+    let stopReason: StopReason = 'cancelled';
     const subscription = lease.session.onUpdate((update) => {
       reply += textOf(update);
       tools.note(update);
+      trajectory.update(update);
       figures.note(update);
     });
     const limit = this.#turnLimit(session, lease);
     try {
       const prompt = lease.session.prompt([{ type: 'text', text }]);
-      await (limit === undefined ? prompt : Promise.race([prompt, limit.expired]));
+      ({ stopReason } = await (limit === undefined
+        ? prompt
+        : Promise.race([prompt, limit.expired])));
       // A turn cut by the removal of its profile (P21b) may come back as if it had ended: what it
       // said is not the answer, so the prompt goes back to the queue like after an error.
       if (session.leaving) throw LEAVING_ERROR;
@@ -1009,6 +1031,10 @@ export class DirectorSessions {
     } finally {
       limit?.stop();
       subscription.dispose();
+      await trajectory.finished(
+        stopReason,
+        turnStarted === undefined || clock === undefined ? undefined : clock.now() - turnStarted,
+      );
       session.active = false;
       const turn = await this.#figuresOf(session, lease, figures, turnStarted);
       if (reply.trim() !== '') {

@@ -972,6 +972,11 @@
   "trajectories": {
     "play": "Play {{id}}",
     "direct": "Direct session {{id}}",
+    "chat": "Chat",
+    "chatEmpty": "The Director has recorded nothing in the chat yet.",
+    "director": "Director",
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
     "noScenario": "Select a scenario to see its trajectory.",
     "noPlay": "This scenario has no play yet.",
     "loading": "Reading the trajectory...",

@@ -338,6 +338,25 @@ export class DaemonStores {
     );
   }
 
+  /**
+   * [proposta] The same for the chat of a scenario (issue #568, N419): the history comes from
+   * `GET /v1/scenarios/:scenarioId/trajectory` and is kept under the scenario id, which is the
+   * subject of the events of its Director and of the roles it called.
+   */
+  async loadChatTrajectory(
+    scenarioId: string,
+    options: { readonly force?: boolean } = {},
+  ): Promise<void> {
+    const signal = this.#abort.signal;
+    return this.#loadTrajectory(scenarioId, options, (query) =>
+      this.#client.call(API_ROUTES.listScenarioTrajectory, {
+        params: { scenarioId },
+        query,
+        signal,
+      }),
+    );
+  }
+
   async #loadTrajectory(
     key: string,
     options: { readonly force?: boolean },

@@ -786,4 +786,29 @@ describeWithLauncher('the chat WebSocket with the fake agent (P7)', { timeout: 1
       await client.close();
     });
   });
+  it('streams a real turn of the Director before its reply (#570, N419)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openChat();
+      const client = await ChatClient.open(harness, scenarioId);
+      client.send({ type: 'message', text: '#ot-chat hello' });
+      const reply = await replyWith(client, 'answer: hello');
+      const updates = client.of('turn_update');
+      const said = updates
+        .map(({ update }) =>
+          update.kind === 'agent_message_chunk' && update.content.type === 'text'
+            ? update.content.text
+            : '',
+        )
+        .join('');
+      expect(said).toContain('answer: hello');
+      const [finished] = client.of('turn_finished');
+      expect(finished).toMatchObject({ stopReason: 'end_turn' });
+      // The turn comes before the reply that closes it, and all of it from one session.
+      expect(finished?.eventId).toBeLessThan(reply.eventId);
+      expect(new Set(updates.map(({ sessionId }) => sessionId))).toEqual(
+        new Set([finished?.sessionId]),
+      );
+      await client.close();
+    });
+  });
 });
