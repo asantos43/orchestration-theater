@@ -8,12 +8,17 @@ import {
   type KeymapNotice,
   type ResolvedKeymap,
 } from '@otheater/client';
-import { API_ROUTES, APP_KEYMAP_PRESETS, type AppKeymapPreset } from '@otheater/protocol';
+import {
+  API_ROUTES,
+  APP_KEYMAP_PRESETS,
+  type AppKeymapDigitsMode,
+  type AppKeymapPreset,
+} from '@otheater/protocol';
 import { useEffect, useState } from 'react';
 import { useApiClient } from '../api-context.js';
 
 /*
- * The keymap of the web (P10 of docs/32): the two keys `app.keymap.preset` and `app.keymap.overrides`
+ * The keymap of the web (P10 of docs/32): the keys `app.keymap.preset`, `app.keymap.digits` and `app.keymap.overrides`
  * read from `GET /v1/config`, and the keymap they give for the `web` surface. The resolution is the
  * client's (`resolveKeymapOrPreset`), the same the terminal runs, so a key means the same thing in
  * both interfaces and a bad override falls back to the plain preset with the reasons.
@@ -22,11 +27,17 @@ import { useApiClient } from '../api-context.js';
 /** What the person set for the keymap. */
 export interface KeymapSettings {
   readonly preset: AppKeymapPreset;
+  /** `app.keymap.digits` (P10b): `off` takes away the keys of the scenario positions 1 to 9. */
+  readonly digits: AppKeymapDigitsMode;
   readonly overrides: Readonly<Record<string, string | readonly string[]>>;
 }
 
 /** [proposta] `claude` is the default of the web: it is the map that follows the table of N39. */
-export const DEFAULT_KEYMAP_SETTINGS: KeymapSettings = { preset: 'claude', overrides: {} };
+export const DEFAULT_KEYMAP_SETTINGS: KeymapSettings = {
+  preset: 'claude',
+  digits: 'on',
+  overrides: {},
+};
 
 export function isKeymapPreset(value: unknown): value is AppKeymapPreset {
   return (APP_KEYMAP_PRESETS as readonly unknown[]).includes(value);
@@ -56,7 +67,8 @@ export function keymapSettingsFromConfig(
         overrides[id] = value;
     }
   }
-  return { preset, overrides };
+  const digits = keymap.digits === 'off' ? 'off' : 'on';
+  return { preset, digits, overrides };
 }
 
 /** The system the page runs on: macOS takes Cmd where the map says Ctrl. [proposta] `userAgent` reads it. */
@@ -117,6 +129,25 @@ export interface WebKeymap {
   readonly warnings: readonly KeymapNotice[];
 }
 
+/** The ids of the nine "go to the scenario of a position" actions (`scenarios.go1` to `go9`). */
+const GO_TO_SCENARIO_IDS = Array.from(
+  { length: 9 },
+  (_, index) => `scenarios.go${String(index + 1)}`,
+);
+
+/**
+ * The overrides with `app.keymap.digits` applied: `off` takes the keys of the nine positions away,
+ * except where the person wrote an override for one of them (theirs wins).
+ */
+export function withDigits(
+  settings: KeymapSettings,
+): Readonly<Record<string, string | readonly string[]>> {
+  if (settings.digits === 'on') return settings.overrides;
+  const overrides: Record<string, string | readonly string[]> = {};
+  for (const id of GO_TO_SCENARIO_IDS) overrides[id] = [];
+  return { ...overrides, ...settings.overrides };
+}
+
 /** The keymap of the `web` surface for these settings, on this system. */
 export function resolveWebKeymap(
   settings: KeymapSettings,
@@ -125,7 +156,7 @@ export function resolveWebKeymap(
   return resolveKeymapOrPreset(DEFAULT_UI_REGISTRY, {
     surface: 'web',
     preset: settings.preset,
-    overrides: settings.overrides,
+    overrides: withDigits(settings),
     environment,
   });
 }

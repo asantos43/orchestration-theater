@@ -197,7 +197,7 @@ abstract class ClientAdapter {
 
 /** Política do papel, neutra: não cita chave de nenhum cliente. Versão 2 (porta 0.3.0, v0.73, N102). */
 interface RolePolicy {
-  nativeTools: Array<'read' | 'search' | 'edit' | 'write'>;  // ferramentas nativas que existem; o resto é removido
+  nativeTools: Array<'read' | 'search' | 'edit' | 'write' | 'web'>;  // ferramentas nativas que existem; o resto é removido. 'web' (porta 0.4.0, N418): a busca e a leitura de páginas do próprio cliente, liberadas sem pedido
   nativeShell: 'none' | 'shells';                            // 'shells' libera só as cascas do daemon (5.8); o shell do cliente nunca é um valor (N99)
   mcpServers: string[];                                      // só os MCPs do papel (estrito)
   mcpTools: Record<string, string[] | 'all'>;                // as ferramentas do papel por servidor MCP; servidor sem entrada = nenhuma (v0.73, N102)
@@ -245,6 +245,7 @@ Regras da hierarquia, para a base não virar o lugar onde tudo se acumula:
 | `onAsk: reject` (e `rules`, que só muda a resposta da camada 2 na base) | modo `default` + camada 2 | `ask` + camada 2 | `approval_policy` + camada 2, só nos modos `workspace-write` e `read-only`; no modo `agent` o pedido não chega ao cliente (v0.45) |
 | `bypass: forbidden` | `allowDangerouslySkipPermissions: false` | não há bypass pelo ACP (o `--auto` é só do `opencode run`); `OPENCODE_PERMISSION` fixado e `OPENCODE_DISABLE_PROJECT_CONFIG=1` (v0.45) | garantia `daemon`: modo inicial `workspace-write` e veto do daemon ao `set_config_option` para `agent` e `agent-full-access`, que não saem do catálogo (v0.45) |
 | `writeScope`, `network` | camada 3 | `external_directory` negado + camada 3 | sandbox do Codex + camada 3 (o sandbox deixa `/tmp` gravável) |
+| `nativeTools: web` (issue #563, N418) | `WebSearch` e `WebFetch` em `tools`, `allowedTools` e `permissions.allow`; sem `web`, em `disallowedTools` e `permissions.deny` [S: nomes da tabela de code.claude.com/docs/en/tools-reference, lida em 2026-12-03] | `webfetch` e `websearch` como `allow`; sem `web`, `deny` [S: nomes da documentação de permissões] | sem chave: o adaptador não tira nem dá ferramenta nativa [N] |
 
 **Garantia por campo.** Antes de abrir a sessão, `guarantee()` junta, para cada campo da política, as camadas que o garantem: as do cliente (`enforcement()`), a do daemon e a do sistema operacional disponível na máquina. Se algum campo ficar com menos camadas que `security.min_layers`, vale `security.unenforced`. A garantia `daemon` conta para `onAsk` (camada 2) e para `bypass` quando o modo só muda por pedido do próprio daemon, como no Codex (v0.45). Ela não conta para os outros campos: recusar um pedido não impede uma ferramenta que nunca pede.
 
@@ -265,7 +266,7 @@ security:
 roles:                      # objeto fechado: um item por papel do registro; um nome fora dele é recusado (N102)
   actor:
     policy:                 # todas as chaves são opcionais; o que falta vem do padrão do papel
-      native_tools: [read, search, edit, write]   # read | search | edit | write; o Ator edita e escreve no worktree, os outros só leem e buscam
+      native_tools: [read, search, edit, write]   # read | search | edit | write | web; o Ator edita e escreve no worktree, os outros só leem e buscam; nenhum papel tem web por padrão, e o consultor do chat a recebe por scenarios.consultant_web (N418)
       native_shell: shells  # none | shells; padrão do Ator: shells (N101); dos outros papéis: none. O shell do cliente nunca é um valor (N99)
       network:
         allow: []           # domínios (example.com ou *.example.com); um "*" solto é recusado; garantido pela camada 3
@@ -1760,7 +1761,8 @@ Até a v0.99, a lista trazia o assistant-ui, os padrões de IA do shadcn/ui e o 
 - **O mapa é dado, não código** (P14). Ele fica no registro de interface do `packages/client` (5.18), com uma entrada por ação: id, descrição, grupo e as combinações por plataforma e por superfície, na mesma forma do registro do Claude. Ação nova é uma entrada nova. O menu nativo do desktop, a paleta, a ajuda e a tela de atalhos são gerados do registro e sempre mostram as teclas ativas.
 - **Chaves:**
   - `app.keymap.preset`: `claude` (padrão no app), `agents` ou `classic` (os presets que a TUI já tem, com os atalhos Alt, também no app; N398);
-  - `app.keymap.overrides`: ação → combinação, com a mesma checagem de conflito da TUI.
+  - `app.keymap.overrides`: ação → combinação, com a mesma checagem de conflito da TUI;
+  - `app.keymap.digits`: `on` (padrão) ou `off`, que tira as teclas das posições 1 a 9 do cenário em todos os presets, para o navegador que as guarda para as abas (N416, P10b da Fase 12) [proposta].
 - **Acompanhar o Claude:** o preset `claude` guarda a versão de referência. Ao abrir a Fase 13, e depois a cada versão do OTheater, uma conferência compara o preset com o Claude Desktop instalado e lista as diferenças para o dono decidir. O preset não muda sozinho.
 - **Não depende da escolha Electron × Tauri (N7):** os dois têm aceleradores de menu e atalho global. No Tauri, o atalho global vem do plugin oficial `global-shortcut` **[S]**.
 

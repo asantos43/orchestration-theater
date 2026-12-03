@@ -51,13 +51,13 @@ describe('allowedTools and deniedTools', () => {
     const denied = deniedTools(policy);
     expect(allowed.filter((name) => denied.includes(name))).toEqual([]);
     expect([...allowed, ...denied].sort()).toEqual(
-      ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write'].sort(),
+      ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'WebFetch', 'WebSearch', 'Write'].sort(),
     );
   });
 
   it('with no tool at all, deny every managed tool', () => {
     expect(allowedTools({ ...base, nativeTools: [] })).toEqual([]);
-    expect(deniedTools({ ...base, nativeTools: [] })).toHaveLength(6);
+    expect(deniedTools({ ...base, nativeTools: [] })).toHaveLength(8);
   });
 });
 
@@ -66,7 +66,8 @@ describe('isManagedToolName', () => {
     expect(isManagedToolName('Bash')).toBe(true);
     expect(isManagedToolName('Read')).toBe(true);
     expect(isManagedToolName('Bash(touch:*)')).toBe(false);
-    expect(isManagedToolName('WebFetch')).toBe(false);
+    expect(isManagedToolName('WebFetch')).toBe(true);
+    expect(isManagedToolName('NotebookEdit')).toBe(false);
     expect(isManagedToolName(42)).toBe(false);
   });
 });
@@ -267,6 +268,17 @@ describe('sessionModeOf (N180, N182)', () => {
     expect(deniedTools(policy)).toContain('Bash');
     expect(headlessArgs(policy, 'none')).not.toContain('--allowedTools');
   });
+
+  it('web (#563, N418) is allowed with no request, in the settings, the options and the flags', () => {
+    const policy: RolePolicy = { ...base, nativeTools: ['read', 'web'] };
+    expect(allowedTools(policy)).toEqual(['Read', 'WebSearch', 'WebFetch']);
+    expect(acpOptions(policy, 'none').allowedTools).toEqual(['WebSearch', 'WebFetch']);
+    expect(permissionSettings(policy).allow).toEqual(['WebSearch', 'WebFetch']);
+    const args = headlessArgs(policy, 'none');
+    expect(args[args.indexOf('--allowedTools') + 1]).toContain('WebFetch');
+    expect(deniedTools(policy)).not.toContain('WebFetch');
+    expect(deniedTools(base)).toEqual(expect.arrayContaining(['WebSearch', 'WebFetch']));
+  });
 });
 
 describe('headlessArgs', () => {
@@ -317,49 +329,49 @@ const ROLE_TABLE: readonly {
     nativeTools: ['read', 'search'],
     tools: ['next_action', 'ask_producer'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'author',
     nativeTools: ['read', 'search'],
     tools: ['submit_plan'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'reviewer',
     nativeTools: ['read', 'search'],
     tools: ['submit_plan_review'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'scriptwriter',
     nativeTools: ['read', 'search'],
     tools: ['submit_script'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'actor',
     nativeTools: ['read', 'search', 'edit', 'write'],
     tools: ['submit', 'read_blackboard'],
     allowed: ['Read', 'Glob', 'Grep', 'Edit', 'Write'],
-    denied: ['Bash'],
+    denied: ['Bash', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'critic',
     nativeTools: ['read', 'search'],
     tools: ['submit_critique'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
   {
     role: 'consultant',
     nativeTools: ['read', 'search'],
     tools: ['read_blackboard'],
     allowed: ['Read', 'Glob', 'Grep'],
-    denied: ['Bash', 'Edit', 'Write'],
+    denied: ['Bash', 'Edit', 'Write', 'WebSearch', 'WebFetch'],
   },
 ];
 

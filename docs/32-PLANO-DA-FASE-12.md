@@ -84,7 +84,7 @@ Lido no código em 2026-12-01 [V]:
 | P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | feito (#559) |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | feito (branch `fase12/p10-mapa-de-teclas`) |
-| P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | a fazer |
+| P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | feito |
 | P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
 | P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | feito na branch `fase12/p11-mudancas` (PR a abrir; testes só rodam na CI) |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
@@ -168,6 +168,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `ui.paletteLayout` | `sections` (padrão: TELAS, COMANDOS, CENÁRIOS e AGENTES), `flat` | P22e | N403, N409 |
 | `app.keymap.preset` | `claude` (novo), `agents`, `classic` | P10 | §5.13 (N39); o padrão da web é [proposta] |
 | `app.keymap.overrides` | ação → combinação, vazio por padrão, com a checagem de conflito da TUI | P10 | §5.13 (N39) |
+| `app.keymap.digits` | `on` (padrão: as teclas das posições 1 a 9 do cenário), `off` (sem elas, em todos os presets; um `override` continua valendo) | P10b | §5.13 (N416); [proposta] |
 | `app.files.edit` | `idle_only`, `always`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `actors.show_file` | `auto`, `ask`, `off` | P12b | §10 (N376); os outros modos são [proposta] |
 | `app.terminal` | `sandbox`, `host`, `off` (já existe) | P13 | §5.13 |
@@ -183,6 +184,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `scenarios.director_switch.in_turn` | `wait` (a troca do Diretor durante o turno vale no fim dele), `interrupt` | P7 | [proposta] (a troca em si é a N242) |
 | `mcp.progress.mode` e `mcp.progress.interval` | `auto` (`notifications/progress` quando a chamada traz `progressToken`, `notifications/message` quando não traz), `progress` (só a primeira), `off`; intervalo padrão `15s`. Mantém viva uma ferramenta longa como o `consult`: no protocolo 2026-07-28 a resposta passa a SSE no primeiro sinal [V] | issue #563 | [proposta] |
 | `clients.claude-code.mcp_timeouts` | `mode`: `set` (passa `tool`, padrão `30m`, como `MCP_TOOL_TIMEOUT`, e `idle`, padrão `10m`, como `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, abaixo de uma variável que o operador já passe), `keep` (os prazos do cliente) | issue #563 | [proposta]; variáveis [S] |
+| `scenarios.consultant_web` | `native` (o Consultor do chat recebe a categoria nativa `web`, WebSearch e WebFetch, além da política do papel), `policy` (só a política de `roles.consultant`), `off` (sem web) | issue #563, N418 | [proposta]; nomes das ferramentas [S] |
 | `ui.chat.directorFooter` | `on` (a linha Diretor, modelo, esforço e Executor sob a caixa), `off` | P7 | [proposta] (o rodapé é da N242) |
 | `ui.chat.working` | `spinner` (a linha viva acima da caixa, com o quadro que gira e os segundos do turno), `text` (sem girar), `off` | issue #564 | [proposta] |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
@@ -535,6 +537,13 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - Perguntas ao dono:
   - o que "fixar" e "marcar como lido" fazem num cenário (rota, campo e onde aparece)? Se vão existir, ficam para um passo com o desenho;
   - [N] `Ctrl+Shift+T`, `Ctrl+Shift+K` e `Alt+Left` chegam à página em todos os navegadores? Só um navegador de verdade confirma (o e2e usa o Chromium do Playwright, que não reserva essas teclas).
+
+**Como ficou (P10b)** (2026-12-03; [V] com os testes locais de `client`, `web`, `protocol` e a config do daemon; tabela decidida pelo dono por múltipla escolha, igual à recomendação, N416):
+
+- `classic` recebe, para as ações só da web, as mesmas teclas do `claude`, que não colidem com as dele (Ctrl+B, Ctrl+J, F6, Ctrl+K, F1, Ctrl+/, Ctrl+,).
+- `agents` recebe a família Alt: fechar painel `Alt+Shift+J`, arquivos `Alt+Shift+F`, novo cenário `Alt+N`, próximo e anterior `Alt+]` e `Alt+[`, ir ao 1 a 9 `Alt+1` a `Alt+9`, reabrir `Alt+Shift+T`, renomear `Alt+R`, arquivar `Alt+Shift+A`, copiar link `Alt+L`, busca `Alt+Shift+K`, voltar e avançar `Alt+Left` e `Alt+Right`, visão geral `Alt+O`. Fica longe de `Alt+D`, `Alt+E` e `Alt+F`, que um navegador pode usar nos menus [N].
+- Chave nova `app.keymap.digits: on | off` (padrão `on`) [proposta]: `off` tira as teclas das posições 1 a 9 em todos os presets; um `override` de uma delas continua valendo. [N] Se `Alt+1` a `Alt+9` (Linux) e `Ctrl+1` a `Ctrl+9` chegam à página depende do navegador; só um navegador de verdade confirma.
+- Código: `default-registry.ts` (`webKeys` com `agents` e `classic`), `ui-config.ts` (`APP_KEYMAP_DIGITS_MODES`), `keymap-config.ts` da web (`withDigits`); testes em `web-keymap.test.ts`, `keymap-logic.test.ts` e `config.test.ts`. A aba Atalhos lê o registro e não mudou.
 
 ### P11 a P15. Os painéis novos (depois do ok do dono no P1)
 

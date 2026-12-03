@@ -1375,6 +1375,16 @@ describe('parseConfig, scenarios (architecture 5.20)', () => {
     );
   });
 
+  it('consultant_web defaults to native and takes native, policy and off (#563, N418)', () => {
+    expect(parseConfig('').scenarios.consultant_web).toBe('native');
+    for (const mode of ['native', 'policy', 'off'] as const) {
+      expect(parseConfig(`scenarios:\n  consultant_web: ${mode}\n`).scenarios.consultant_web).toBe(
+        mode,
+      );
+    }
+    expect(() => parseConfig('scenarios:\n  consultant_web: always\n')).toThrow(/consultant_web/);
+  });
+
   it('director_failover defaults to next and takes next, quota_only and off (P20)', () => {
     expect(parseConfig('').scenarios.director_failover).toBe('next');
     for (const mode of ['next', 'quota_only', 'off'] as const) {
@@ -1744,7 +1754,7 @@ describe('the ! command (N43, N187)', () => {
         wrap: 'off',
         zoom: 'auto',
       },
-      keymap: { preset: 'claude', overrides: {} },
+      keymap: { preset: 'claude', digits: 'on', overrides: {} },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
@@ -3178,7 +3188,12 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
 
 describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
   it('starts with the `claude` preset and no override [proposta]', () => {
-    expect(parseConfig('').app.keymap).toEqual({ preset: 'claude', overrides: {} });
+    expect(parseConfig('').app.keymap).toEqual({ preset: 'claude', digits: 'on', overrides: {} });
+  });
+
+  it('takes `digits: on | off` (P10b, N416) and refuses another mode', () => {
+    expect(parseConfig('app:\n  keymap: { digits: off }\n').app.keymap.digits).toBe('off');
+    expect(() => parseConfig('app:\n  keymap: { digits: maybe }\n')).toThrow(InvalidInput);
   });
 
   it('takes the three presets and refuses one that does not exist', () => {
