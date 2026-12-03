@@ -51,14 +51,21 @@ export function seaModeArgument(mode: SeaMode): string {
 }
 
 /**
- * How to run the JavaScript entry script of a managed ACP adapter (P13) [proposta]: in the single
- * executable, itself in the `run-adapter` mode (it has no `node` of its own to give); in a checkout,
- * the Node that runs this. Either way the command is absolute and no `PATH` is consulted.
+ * What runs a JavaScript module of ours outside the daemon (an adapter's entry script, the Claude
+ * statusline script, #565) [proposta]: in the single executable, itself in the `run-adapter` mode
+ * (it has no `node` of its own to give); in a checkout, the Node that runs this. The command is
+ * absolute and no `PATH` is consulted. The script goes after {@link SelfCommand.args}.
  */
-export function resolveAdapterCommand(entry: string, deps: SelfCommandDeps = {}): SelfCommand {
+export function resolveScriptRunner(deps: SelfCommandDeps = {}): SelfCommand {
   const command = deps.execPath ?? process.execPath;
   const sea = deps.sea ?? isSeaProcess();
-  return { command, args: sea ? [seaModeArgument('run-adapter'), entry] : [entry] };
+  return { command, args: sea ? [seaModeArgument('run-adapter')] : [] };
+}
+
+/** How to run the JavaScript entry script of a managed ACP adapter (P13): {@link resolveScriptRunner}. */
+export function resolveAdapterCommand(entry: string, deps: SelfCommandDeps = {}): SelfCommand {
+  const runner = resolveScriptRunner(deps);
+  return { command: runner.command, args: [...runner.args, entry] };
 }
 
 /**

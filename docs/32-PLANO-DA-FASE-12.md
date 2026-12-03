@@ -195,6 +195,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `discovery.owner` | `same_user` (padrão), `any` | P19 | §5.12 (N381 e N395) |
 | `discovery.tags` | lista, vazia por padrão | P19 | §5.12 (N381 e N395) |
 | `discovery.interval` | padrão `60s` | P19 | §5.12 (N381 e N395) |
+| `clients.claude-code.statusline_shell` | `auto` (aspas do Windows no Windows e do `sh` nos outros), `posix`, `windows` (aspas duplas e barras normais, que o `cmd.exe` e o Git Bash leem igual) | issue #565 | [proposta] |
 
 ## Eventos
 

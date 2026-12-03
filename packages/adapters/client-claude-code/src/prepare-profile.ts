@@ -10,6 +10,8 @@ import {
   STATUSLINE_SCRIPT_FILE,
   statuslineSetting,
   type QuotaStatuslineMode,
+  type StatuslineRunner,
+  type StatuslineShell,
 } from './quota-statusline.js';
 import { sweepTemporaries, temporaryPathOf } from './temporaries.js';
 
@@ -48,8 +50,10 @@ export interface ProfileSettingsOptions {
    * is written next to them. `off`: no command; a `statusLine` that is ours is taken out.
    */
   readonly quotaStatusline?: QuotaStatuslineMode;
-  /** The `node` that runs the statusline script. Default: the one that runs the daemon. */
-  readonly nodePath?: string;
+  /** What runs the statusline script. Default: the Node that runs the daemon (#565). */
+  readonly statuslineRunner?: StatuslineRunner | undefined;
+  /** [proposta] key `clients.claude-code.statusline_shell` (#565). Default `auto`. */
+  readonly statuslineShell?: StatuslineShell | undefined;
 }
 
 /** The temporary of {@link writeAtomically}: `<file>.<pid>.<8 hex>.tmp` (N306). */
@@ -114,7 +118,10 @@ export async function writeProfileSettings(
   const mode = options.quotaStatusline ?? 'file';
   let statusLine: unknown;
   if (mode === 'file') {
-    statusLine = statuslineSetting(profile.dir, options.nodePath);
+    statusLine = statuslineSetting(profile.dir, {
+      runner: options.statuslineRunner,
+      shell: options.statuslineShell,
+    });
     await writeAtomically(join(profile.dir, STATUSLINE_SCRIPT_FILE), STATUSLINE_SCRIPT);
   } else if (previous !== undefined && !isOurStatusline(previous)) {
     statusLine = previous;
