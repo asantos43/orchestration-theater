@@ -207,7 +207,12 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   );
   const state = useSyncExternalStore(subscribe, () => session?.state ?? NO_STATE);
 
-  const messages = useMemo(() => messagesOf(t, state.entries), [t, state.entries]);
+  const tools = config.chat.tools;
+  const turnFooter = config.chat.turnFooter;
+  const messages = useMemo(
+    () => messagesOf(t, state.entries, { tools, turnFooter }),
+    [t, state.entries, tools, turnFooter],
+  );
 
   // ---- The decision card ----------------------------------------------------------------------
   const ask = state.asks[0];

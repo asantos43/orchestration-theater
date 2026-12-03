@@ -437,6 +437,8 @@ describe('parseConfig', () => {
       noScenario: 'open',
       working: 'spinner',
       markdown: 'director',
+      tools: 'collapsed',
+      turnFooter: 'full',
     });
     const yaml =
       'ui:\n  chat:\n    queue: hold\n    suggestions: 0\n    esc: off\n    decisionClick: select\n';
@@ -451,6 +453,8 @@ describe('parseConfig', () => {
       noScenario: 'open',
       working: 'spinner',
       markdown: 'director',
+      tools: 'collapsed',
+      turnFooter: 'full',
     });
     expect(parseConfig('ui:\n  chat:\n    directorFooter: off\n').ui.chat.directorFooter).toBe(
       'off',

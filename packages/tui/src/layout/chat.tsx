@@ -7,7 +7,13 @@ import { useMouseTarget, type DragInfo } from '../mouse/index.js';
 import { edgeMargin, frameInner, useDensity } from './density-context.js';
 import { Frame } from './frame.js';
 import { ScrollList, type ListLine } from './scroll-list.js';
-import { breakLine, wrapText, type ChatMarkdownMode } from '@otheater/client';
+import {
+  breakLine,
+  wrapText,
+  type ChatMarkdownMode,
+  type TurnRow,
+  type TurnRowTone,
+} from '@otheater/client';
 import { markdownLines } from '../chat/markdown.js';
 import { TOKEN } from './theme.js';
 
@@ -36,6 +42,10 @@ export interface ChatMessage {
   readonly text: string;
   /** The message is a `!` command: drawn as a block, not as wrapped text. */
   readonly terminal?: ChatTerminal | undefined;
+  /** The message is a live turn of the Director (#570): drawn as rows, not as wrapped text. */
+  readonly turn?: readonly TurnRow[] | undefined;
+  /** The footer of the reply that closed a turn (#570): duration, time, tokens and cost. */
+  readonly footer?: string | undefined;
 }
 
 export interface ChatProps {
@@ -104,6 +114,33 @@ export function terminalLines(terminal: ChatTerminal, width: number): readonly L
   ];
 }
 
+const TURN_COLOR: Readonly<Record<TurnRowTone, string | undefined>> = {
+  ok: TOKEN.ok,
+  run: TOKEN.accent,
+  fail: TOKEN.error,
+  wait: TOKEN.dim,
+  dim: TOKEN.dim,
+  plain: undefined,
+};
+
+/**
+ * The rows of a live turn of the Director (#570): each row behind its mark, indented by its depth,
+ * the lines that wrap aligned under the text. The text rows are the reply as it streams.
+ */
+export function turnLines(rows: readonly TurnRow[], width: number): readonly ListLine[] {
+  return rows.flatMap((row) => {
+    const lead = `${'  '.repeat(row.depth)}${row.mark === '' ? '' : `${row.mark} `}`;
+    const room = Math.max(1, width - lead.length);
+    const color = TURN_COLOR[row.tone];
+    return row.text.split('\n').flatMap((part, partAt) =>
+      wrapText(part, room).map((text, at) => ({
+        text: `${partAt === 0 && at === 0 ? lead : ' '.repeat(lead.length)}${text}`,
+        color,
+      })),
+    );
+  });
+}
+
 const WHO_COLOR: Readonly<Record<ChatMessage['who'], string>> = {
   you: TOKEN.you,
   director: TOKEN.accent,
@@ -140,9 +177,14 @@ export function Chat(props: ChatProps): ReactNode {
           },
           ...(message.terminal !== undefined
             ? terminalLines(message.terminal, width)
-            : isMarkdown(markdown, message.who)
-              ? markdownLines(message.text, width)
-              : wrapText(message.text, width).map((text) => ({ text }))),
+            : message.turn !== undefined
+              ? turnLines(message.turn, width)
+              : isMarkdown(markdown, message.who)
+                ? markdownLines(message.text, width)
+                : wrapText(message.text, width).map((text) => ({ text }))),
+          ...(message.footer === undefined
+            ? []
+            : wrapText(message.footer, width).map((text) => ({ text, color: TOKEN.dim }))),
           { text: '' },
         ];
       },

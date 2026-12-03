@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
+import { NormalizedUpdateSchema, StopReasonSchema } from '@otheater/core';
 import { z } from 'zod';
-import { CHAT_ASK_CLOSED_STATES, ChatToolCallSchema } from '../chat-events.js';
+import {
+  CHAT_ASK_CLOSED_STATES,
+  ChatToolCallSchema,
+  ChatTurnFiguresSchema,
+} from '../chat-events.js';
 import { IdeaQueueHeldPayloadSchema } from '../idea-events.js';
 import { ScenarioSystemMessagePayloadSchema } from '../scenario-events.js';
 import {
@@ -126,6 +131,32 @@ export const ChatServerMessageSchema = z.discriminatedUnion('type', [
     generated: z.literal(true).optional(),
     tools: z.array(ChatToolCallSchema).optional(),
     playId: z.string().min(1).optional(),
+    /**
+     * The figures of the turn for its footer (#570): the duration, the tokens and the cost, each
+     * when known, and `at`, the time the turn ended (epoch ms, the `timestamp` of the event).
+     * Absent from a reply written before #570. [proposta]
+     */
+    turn: ChatTurnFiguresSchema.extend({ at: z.int().min(0) }).optional(),
+  }),
+  /**
+   * What the Director does while its turn runs (#570): one update of its session (text, thought,
+   * tool call, plan), from the trajectory of the chat (`scenarios.chat_trajectory`, #568). With
+   * `tools` only the tool calls come; with `off`, none. The `director_reply` that follows closes
+   * the turn. [proposta]
+   */
+  z.strictObject({
+    type: z.literal('turn_update'),
+    eventId,
+    sessionId: z.string().min(1),
+    update: NormalizedUpdateSchema,
+  }),
+  /** The turn of the Director ended (#570): before its `director_reply`. [proposta] */
+  z.strictObject({
+    type: z.literal('turn_finished'),
+    eventId,
+    sessionId: z.string().min(1),
+    stopReason: StopReasonSchema,
+    durationMs: z.int().min(0).optional(),
   }),
   /** A question or a menu waiting for the Producer's answer. */
   z.strictObject({

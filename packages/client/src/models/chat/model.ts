@@ -28,8 +28,54 @@ import type { ShellAsk } from './shell.js';
  *   line carry their own mark (`source: 'shell'`, N205), so neither is guessed.
  */
 
+/** One update of the Director's session, as the `turn_update` frame brings it (#570). */
+export type TurnUpdate = Extract<ChatServerMessage, { type: 'turn_update' }>['update'];
+type ToolCallUpdate = Extract<TurnUpdate, { kind: 'tool_call' }>;
+type PlanUpdate = Extract<TurnUpdate, { kind: 'plan' }>;
+
+/** The figures of a turn for its footer (#570), with the time it ended. */
+export type TurnFigures = NonNullable<
+  Extract<ChatServerMessage, { type: 'director_reply' }>['turn']
+>;
+
+/**
+ * One line of a turn of the Director in the chat (#570): its text and thoughts as they stream,
+ * each tool call it makes (one item per `toolCallId`, changed in place by its updates) and its
+ * plan (one item, replaced by each new plan). [proposta]
+ */
+export type TurnItem =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'thought'; readonly text: string }
+  | {
+      readonly kind: 'tool';
+      readonly toolCallId: string;
+      readonly title: string;
+      readonly toolKind: ToolCallUpdate['toolKind'];
+      readonly status: ToolCallUpdate['status'];
+      readonly locations: readonly string[];
+    }
+  | { readonly kind: 'plan'; readonly entries: PlanUpdate['entries'] };
+
+/** How a turn of the Director ended (the `turn_finished` frame). */
+export interface TurnEnd {
+  readonly stopReason: Extract<ChatServerMessage, { type: 'turn_finished' }>['stopReason'];
+  readonly durationMs: number | undefined;
+}
+
 export type EntryBody =
   | { readonly kind: 'text'; readonly text: string }
+  /**
+   * A turn of the Director (#570): live while `closed` is false; its reply (the `director_reply`
+   * that follows) closes it, and its text then lives in the reply, so a closed turn keeps only
+   * its thoughts, tools and plan.
+   */
+  | {
+      readonly kind: 'turn';
+      readonly sessionId: string;
+      readonly items: readonly TurnItem[];
+      readonly ended: TurnEnd | undefined;
+      readonly closed: boolean;
+    }
   | {
       readonly kind: 'generated';
       readonly tools: readonly ChatToolCall[];
@@ -80,6 +126,8 @@ export interface ChatEntry {
   readonly replyId?: number | undefined;
   /** More parts of this reply are still to come. */
   readonly partial?: boolean | undefined;
+  /** The figures of the turn of a reply, for its footer (#570). */
+  readonly turn?: TurnFigures | undefined;
 }
 
 export interface PendingAsk {
@@ -203,7 +251,8 @@ function reply(
   const entries = state.entries.map((entry) =>
     entry.queued === true && entry.held !== true ? { ...entry, queued: false } : entry,
   );
-  const base = { ...state, replies, entries };
+  const base = { ...state, replies, entries: frame.final ? closeTurns(entries) : entries };
+  const figures = frame.turn === undefined ? {} : { turn: frame.turn };
   if (frame.generated === true) {
     return push(
       base,
@@ -212,6 +261,7 @@ function reply(
         at,
         replyId: frame.replyId,
         body: { kind: 'generated', tools: frame.tools ?? [], playId: frame.playId },
+        ...figures,
       },
       {},
     );
@@ -225,6 +275,7 @@ function reply(
       ...existing,
       body: { kind: 'text', text: existing.body.text + frame.text },
       partial: !frame.final,
+      ...figures,
     };
     return {
       ...base,
@@ -237,7 +288,142 @@ function reply(
     replyId: frame.replyId,
     partial: !frame.final,
     body: { kind: 'text', text: frame.text },
+    ...figures,
   });
+}
+
+/**
+ * The reply of the Director came: the turns still open are closed. Their text is the reply's
+ * now, so they keep only the thoughts, the tools and the plan; a turn left with nothing goes.
+ */
+function closeTurns(entries: readonly ChatEntry[]): ChatEntry[] {
+  const out: ChatEntry[] = [];
+  for (const entry of entries) {
+    if (entry.body.kind !== 'turn' || entry.body.closed) {
+      out.push(entry);
+      continue;
+    }
+    const items = entry.body.items.filter((item) => item.kind !== 'text');
+    if (items.length === 0) continue;
+    out.push({ ...entry, body: { ...entry.body, items, closed: true } });
+  }
+  return out;
+}
+
+/** The open turn of this session, as an index of the entries; -1 when none. */
+function openTurn(state: ChatState, sessionId: string): number {
+  for (let index = state.entries.length - 1; index >= 0; index -= 1) {
+    const body = state.entries[index]?.body;
+    if (body?.kind === 'turn' && !body.closed && body.sessionId === sessionId) return index;
+  }
+  return -1;
+}
+
+/** The items of a turn with one more update of its session. */
+export function turnItemsWith(items: readonly TurnItem[], update: TurnUpdate): readonly TurnItem[] {
+  switch (update.kind) {
+    case 'agent_message_chunk':
+    case 'agent_thought_chunk': {
+      const kind = update.kind === 'agent_message_chunk' ? 'text' : 'thought';
+      const text = update.content.type === 'text' ? update.content.text : '';
+      if (text === '') return items;
+      const last = items.at(-1);
+      // A chunk goes on the text (or the thought) it follows; anything between starts another.
+      if (last?.kind === kind) return [...items.slice(0, -1), { kind, text: last.text + text }];
+      return [...items, { kind, text }];
+    }
+    case 'tool_call':
+      return [
+        ...items.filter((item) => item.kind !== 'tool' || item.toolCallId !== update.toolCallId),
+        {
+          kind: 'tool',
+          toolCallId: update.toolCallId,
+          title: update.title,
+          toolKind: update.toolKind,
+          status: update.status,
+          locations: (update.locations ?? []).map((location) => location.path),
+        },
+      ];
+    case 'tool_call_update': {
+      const at = items.findIndex(
+        (item) => item.kind === 'tool' && item.toolCallId === update.toolCallId,
+      );
+      const found = items[at];
+      if (found?.kind !== 'tool') {
+        // An update of a call the chat did not see start (a resume in the middle): it starts it.
+        return [
+          ...items,
+          {
+            kind: 'tool',
+            toolCallId: update.toolCallId,
+            title: update.title ?? '',
+            toolKind: update.toolKind ?? 'other',
+            status: update.status ?? 'pending',
+            locations: (update.locations ?? []).map((location) => location.path),
+          },
+        ];
+      }
+      const changed: TurnItem = {
+        ...found,
+        ...(update.title === undefined ? {} : { title: update.title }),
+        ...(update.toolKind === undefined ? {} : { toolKind: update.toolKind }),
+        ...(update.status === undefined ? {} : { status: update.status }),
+        ...(update.locations === undefined
+          ? {}
+          : { locations: update.locations.map((location) => location.path) }),
+      };
+      return items.map((item, index) => (index === at ? changed : item));
+    }
+    case 'plan': {
+      const at = items.findIndex((item) => item.kind === 'plan');
+      const plan: TurnItem = { kind: 'plan', entries: update.entries };
+      return at === -1
+        ? [...items, plan]
+        : items.map((item, index) => (index === at ? plan : item));
+    }
+    default:
+      // The usage, the commands, the options... are not lines of the turn.
+      return items;
+  }
+}
+
+function turnUpdate(
+  state: ChatState,
+  frame: Extract<ChatServerMessage, { type: 'turn_update' }>,
+  at: number,
+): ChatState {
+  const index = openTurn(state, frame.sessionId);
+  const entry = state.entries[index];
+  if (entry?.body.kind !== 'turn') {
+    const items = turnItemsWith([], frame.update);
+    if (items.length === 0) return state;
+    return push(state, {
+      who: 'director',
+      at,
+      body: { kind: 'turn', sessionId: frame.sessionId, items, ended: undefined, closed: false },
+    });
+  }
+  const items = turnItemsWith(entry.body.items, frame.update);
+  if (items === entry.body.items) return state;
+  const changed: ChatEntry = { ...entry, body: { ...entry.body, items } };
+  return { ...state, entries: state.entries.map((item, at$) => (at$ === index ? changed : item)) };
+}
+
+function turnFinished(
+  state: ChatState,
+  frame: Extract<ChatServerMessage, { type: 'turn_finished' }>,
+): ChatState {
+  const index = openTurn(state, frame.sessionId);
+  const entry = state.entries[index];
+  if (entry?.body.kind !== 'turn') return state;
+  const changed: ChatEntry = {
+    ...entry,
+    body: {
+      ...entry.body,
+      ended: { stopReason: frame.stopReason, durationMs: frame.durationMs },
+    },
+  };
+  return { ...state, entries: state.entries.map((item, at$) => (at$ === index ? changed : item)) };
 }
 
 /** An event-like frame: applied once, in the order of the log. */
@@ -272,6 +458,10 @@ function applyFrame(state: ChatState, frame: ChatServerMessage, at: number): Cha
   switch (frame.type) {
     case 'director_reply':
       return reply(state, frame, at);
+    case 'turn_update':
+      return once(state, frame.eventId, (next) => turnUpdate(next, frame, at));
+    case 'turn_finished':
+      return once(state, frame.eventId, (next) => turnFinished(next, frame));
     case 'ask': {
       if (state.closed.includes(frame.decisionId)) return state;
       if (state.asks.some((ask) => ask.decisionId === frame.decisionId)) return state;

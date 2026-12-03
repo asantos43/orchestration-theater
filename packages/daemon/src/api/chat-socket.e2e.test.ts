@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import {
+  buildDaemonEvent,
   ChatServerMessageSchema,
   type ChatClientMessage,
   type ChatServerMessage,
@@ -24,6 +25,7 @@ import {
   type PlayHarness,
   type PlayHarnessOptions,
 } from '../orchestration/e2e-fixture.js';
+import { directorAttemptId } from '../orchestration/director.js';
 import { DECISION_KINDS } from '../orchestration/play-effects.js';
 import { dataPaths } from '../paths.js';
 
@@ -727,6 +729,85 @@ describeWithLauncher('the chat WebSocket with the fake agent (P7)', { timeout: 1
       const said = await replyWith(client, 'answer: hello');
       expect(said).not.toHaveProperty('generated');
       expect(said).not.toHaveProperty('tools');
+      await client.close();
+    });
+  });
+  it('streams the turn of the Director live, and only the Director (#570)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openChat();
+      const client = await ChatClient.open(harness, scenarioId);
+      // The feed starts after the first state: what is written before it is history.
+      await client.next(
+        'the first state',
+        (frame): frame is Extract<ChatServerMessage, { type: 'busy' }> => frame.type === 'busy',
+      );
+      const append = async (attemptId: string, text: string): Promise<void> => {
+        const correlation = { scenarioId, playId: scenarioId, attemptId };
+        await harness.daemon.store.events.append({
+          ...buildDaemonEvent('session.update', {
+            sessionId: 'turn-session',
+            update: { kind: 'agent_message_chunk', content: { type: 'text', text } },
+            playId: scenarioId,
+            attemptId,
+          }),
+          ...correlation,
+        });
+        await harness.daemon.store.events.append({
+          ...buildDaemonEvent('session.prompt_finished', {
+            sessionId: 'turn-session',
+            stopReason: 'end_turn',
+            durationMs: 1200,
+            playId: scenarioId,
+            attemptId,
+          }),
+          ...correlation,
+        });
+      };
+      // A role the Director called is in the trajectory, not in the chat.
+      await append('role/other', 'not for the chat');
+      await append(directorAttemptId(scenarioId), 'thinking aloud');
+      const finished = await client.next(
+        'the end of the turn',
+        (frame): frame is Extract<ChatServerMessage, { type: 'turn_finished' }> =>
+          frame.type === 'turn_finished',
+      );
+      expect(finished).toMatchObject({
+        sessionId: 'turn-session',
+        stopReason: 'end_turn',
+        durationMs: 1200,
+      });
+      const updates = client.of('turn_update');
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).toMatchObject({
+        sessionId: 'turn-session',
+        update: { kind: 'agent_message_chunk', content: { type: 'text', text: 'thinking aloud' } },
+      });
+      expect(client.of('turn_finished')).toHaveLength(1);
+      await client.close();
+    });
+  });
+  it('streams a real turn of the Director before its reply (#570, N419)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openChat();
+      const client = await ChatClient.open(harness, scenarioId);
+      client.send({ type: 'message', text: '#ot-chat hello' });
+      const reply = await replyWith(client, 'answer: hello');
+      const updates = client.of('turn_update');
+      const said = updates
+        .map(({ update }) =>
+          update.kind === 'agent_message_chunk' && update.content.type === 'text'
+            ? update.content.text
+            : '',
+        )
+        .join('');
+      expect(said).toContain('answer: hello');
+      const [finished] = client.of('turn_finished');
+      expect(finished).toMatchObject({ stopReason: 'end_turn' });
+      // The turn comes before the reply that closes it, and all of it from one session.
+      expect(finished?.eventId).toBeLessThan(reply.eventId);
+      expect(new Set(updates.map(({ sessionId }) => sessionId))).toEqual(
+        new Set([finished?.sessionId]),
+      );
       await client.close();
     });
   });

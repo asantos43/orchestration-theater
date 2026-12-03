@@ -165,6 +165,12 @@ export type ChatWorkingMode = (typeof CHAT_WORKING_MODES)[number];
 /** `ui.chat.markdown` (issue #566): which messages are drawn as markdown. */
 export const CHAT_MARKDOWN_MODES = ['director', 'all', 'off'] as const;
 export type ChatMarkdownMode = (typeof CHAT_MARKDOWN_MODES)[number];
+/** `ui.chat.tools` (issue #570): the tool calls of a live turn of the Director. */
+export const CHAT_TOOLS_MODES = ['collapsed', 'expanded', 'hidden'] as const;
+export type ChatToolsMode = (typeof CHAT_TOOLS_MODES)[number];
+/** `ui.chat.turn_footer` (issue #570): the footer under the reply of a turn of the Director. */
+export const CHAT_TURN_FOOTER_MODES = ['full', 'time', 'off'] as const;
+export type ChatTurnFooterMode = (typeof CHAT_TURN_FOOTER_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -185,6 +191,10 @@ export interface UiChatSettings {
   readonly working: ChatWorkingMode;
   /** Which messages are drawn as markdown (issue #566): `director`, `all` or `off`. */
   readonly markdown: ChatMarkdownMode;
+  /** The tool calls of a live turn (issue #570): `collapsed` (one line each), `expanded` or `hidden`. */
+  readonly tools: ChatToolsMode;
+  /** The footer of a turn (issue #570): `full` (duration, time, tokens, cost), `time` or `off`. */
+  readonly turnFooter: ChatTurnFooterMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -469,6 +479,8 @@ export const DEFAULT_CHAT: UiChatSettings = {
   noScenario: 'open',
   working: 'spinner',
   markdown: 'director',
+  tools: 'collapsed',
+  turnFooter: 'full',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -790,6 +802,8 @@ export function parseUiSettings(ui: unknown): UiSettings {
       noScenario: oneOf(field(chat, 'noScenario'), CHAT_NO_SCENARIO_MODES, DEFAULT_CHAT.noScenario),
       working: oneOf(field(chat, 'working'), CHAT_WORKING_MODES, DEFAULT_CHAT.working),
       markdown: oneOf(field(chat, 'markdown'), CHAT_MARKDOWN_MODES, DEFAULT_CHAT.markdown),
+      tools: oneOf(field(chat, 'tools'), CHAT_TOOLS_MODES, DEFAULT_CHAT.tools),
+      turnFooter: oneOf(field(chat, 'turnFooter'), CHAT_TURN_FOOTER_MODES, DEFAULT_CHAT.turnFooter),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),

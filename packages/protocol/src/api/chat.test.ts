@@ -28,6 +28,27 @@ const clientMessages = [
 const serverMessages = [
   { type: 'director_reply', eventId: 5, replyId: 1, text: 'part', final: false },
   { type: 'director_reply', eventId: 6, replyId: 1, text: 'end', final: true },
+  {
+    type: 'director_reply',
+    eventId: 14,
+    replyId: 2,
+    text: 'done',
+    final: true,
+    turn: { at: 1_700_000_000_000, durationMs: 1200, inputTokens: 10, outputTokens: 4 },
+  },
+  {
+    type: 'turn_update',
+    eventId: 15,
+    sessionId: 'sess-1',
+    update: { kind: 'agent_message_chunk', content: { type: 'text', text: 'thinking' } },
+  },
+  {
+    type: 'turn_finished',
+    eventId: 16,
+    sessionId: 'sess-1',
+    stopReason: 'end_turn',
+    durationMs: 900,
+  },
   { type: 'ask', eventId: 7, decisionId: 'D4', kind: 'producer_question', playId: null, input: {} },
   { type: 'ask_closed', eventId: 9, decisionId: 'D4', state: 'decided' },
   {

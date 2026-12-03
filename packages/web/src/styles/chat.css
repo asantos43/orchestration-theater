@@ -320,6 +320,32 @@
 .m .term .n-dim {
   color: var(--faint);
 }
+.m .turn {
+  font: 12.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m .turn .mk {
+  display: inline-block;
+  width: 1.4em;
+}
+.m .turn .t-ok .mk {
+  color: var(--ok);
+}
+.m .turn .t-run .mk {
+  color: var(--accent);
+}
+.m .turn .t-fail,
+.m .turn .t-fail .mk {
+  color: var(--err);
+}
+.m .turn .t-wait .mk,
+.m .turn .t-dim {
+  color: var(--faint);
+}
+.m .turn-foot {
+  color: var(--faint);
+}
 .m.orq,
 .m.you {
   white-space: pre-wrap;

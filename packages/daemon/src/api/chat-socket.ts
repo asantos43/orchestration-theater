@@ -20,6 +20,8 @@ import {
   ScenarioSystemMessagePayloadSchema,
   ShellCommandFinishedPayloadSchema,
   ShellCommandStartedPayloadSchema,
+  SessionPromptFinishedPayloadSchema,
+  SessionUpdatePayloadSchema,
   apiError,
   apiErrorCodeOf,
   invalidInputDetails,
@@ -33,6 +35,7 @@ import type { WebSocket } from 'ws';
 import type { EventHub } from '../events/event-hub.js';
 import type { Logger } from '../logger.js';
 import type { ProducerChannel } from '../orchestration/channel.js';
+import { directorAttemptId } from '../orchestration/director.js';
 import {
   commandOf as shellCommandOf,
   isShellCommand,
@@ -98,7 +101,16 @@ const FEED_TYPES = [
   'idea.queue_held',
   'play.transitioned',
   'chat.shell_command',
+  // #570: the turn of the Director as it runs, from the trajectory of the chat (#568).
+  'session.update',
+  'session.prompt_finished',
 ] as const;
+
+/**
+ * The events of the turn of the Director (#570): many, and none changes the state of the chat, so
+ * they do not make the feed read the state again.
+ */
+const TURN_TYPES: ReadonlySet<string> = new Set(['session.update', 'session.prompt_finished']);
 
 /** Events read per page when a resume looks for the questions the replay will bring. */
 const ASK_SCAN_PAGE = 500;
@@ -686,7 +698,7 @@ class ChatSession {
         await this.#step(event, async () => {
           await this.#deliver(event);
           this.#cursor = event.id;
-          await this.#pushState(false);
+          if (!TURN_TYPES.has(event.type)) await this.#pushState(false);
         });
       }
     } catch (error) {
@@ -742,6 +754,10 @@ class ChatSession {
                 ...(payload.data.tools === undefined ? {} : { tools: payload.data.tools }),
                 ...(payload.data.playId === undefined ? {} : { playId: payload.data.playId }),
               }),
+          // #570: the figures of the turn; `at` is when the reply was written.
+          ...(payload.data.turn === undefined
+            ? {}
+            : { turn: { at: event.timestamp, ...payload.data.turn } }),
         });
         return;
       }
@@ -836,9 +852,46 @@ class ChatSession {
         this.#send({ type: 'play_state', eventId, playId: event.playId, state: to });
         return;
       }
+      case 'session.update':
+      case 'session.prompt_finished':
+        this.#deliverTurn(event);
+        return;
       default:
         return;
     }
+  }
+
+  /**
+   * #570: an event of the turn of the Director goes out as `turn_update` or `turn_finished`. Only
+   * the session of the Director counts (its attempt is `director/<scenario>`): the sessions of the
+   * plays and of the roles it calls are in the trajectory, not in the chat. [proposta]
+   */
+  #deliverTurn(event: EventEnvelope): void {
+    if (event.attemptId !== directorAttemptId(this.#scenarioId)) return;
+    const eventId = event.id;
+    if (event.type === 'session.update') {
+      const payload = SessionUpdatePayloadSchema.safeParse(event.payload);
+      if (!payload.success) {
+        this.#skipped(event);
+        return;
+      }
+      const { sessionId, update } = payload.data;
+      this.#send({ type: 'turn_update', eventId, sessionId, update });
+      return;
+    }
+    const payload = SessionPromptFinishedPayloadSchema.safeParse(event.payload);
+    if (!payload.success) {
+      this.#skipped(event);
+      return;
+    }
+    const { sessionId, stopReason, durationMs } = payload.data;
+    this.#send({
+      type: 'turn_finished',
+      eventId,
+      sessionId,
+      stopReason,
+      ...(durationMs === undefined ? {} : { durationMs }),
+    });
   }
 
   #skipped(event: EventEnvelope): void {

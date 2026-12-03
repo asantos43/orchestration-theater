@@ -3,6 +3,7 @@ import {
   buildDaemonEvent,
   type ChatDirectorSilentPayload,
   type ChatToolCall,
+  type ChatTurnFigures,
   type DirectorSwitchForm,
   type InterruptionCause,
   type ScenarioDirectorAdmissionNotice,
@@ -53,6 +54,7 @@ import {
 } from './director-failover.js';
 import { silentReplyText, TurnTools } from './director-silence.js';
 import { ChatTrajectoryTurn } from './director-trajectory.js';
+import { TurnFigures } from './director-turn-figures.js';
 import {
   matchExecutor,
   readDirectorOverride,
@@ -87,6 +89,8 @@ export interface DirectorReply {
    * `chat.silent_turn: notice`); absent from what the Director itself said.
    */
   readonly generated?: GeneratedReply;
+  /** The figures of the turn for the footer of the reply (#570); absent when none was known. */
+  readonly turn?: ChatTurnFigures;
 }
 
 /** What a reply the daemon generated for a silent turn is made from (N183). */
@@ -209,6 +213,11 @@ interface DirectorSession {
    * never goes back to what just failed. Cleared by a turn that works and when nobody is left.
    */
   readonly failedExecutors: Set<string>;
+  /**
+   * The cost of the open session the last turn saw (#570): the cost a client reports is the one of
+   * the session so far, so a turn costs what it grew since. Kept with the session it belongs to.
+   */
+  costSeen: { readonly sessionId: string; readonly usd: number } | undefined;
   /** The failover the opening in course belongs to; `undefined` for an ordinary wake. */
   failover: PendingFailover | undefined;
   /**
@@ -908,6 +917,7 @@ export class DirectorSessions {
       openFailure: undefined,
       executor: undefined,
       failedExecutors: new Set(),
+      costSeen: undefined,
       failover: undefined,
       leaving: false,
       left: undefined,
@@ -988,12 +998,14 @@ export class DirectorSessions {
       attemptId: directorAttemptId(session.scenarioId),
       sessionId: lease.session.sessionId,
     });
+    const figures = new TurnFigures();
     const turnStarted = clock?.now();
     let stopReason: StopReason = 'cancelled';
     const subscription = lease.session.onUpdate((update) => {
       reply += textOf(update);
       tools.note(update);
       trajectory.update(update);
+      figures.note(update);
     });
     const limit = this.#turnLimit(session, lease);
     try {
@@ -1024,11 +1036,12 @@ export class DirectorSessions {
         turnStarted === undefined || clock === undefined ? undefined : clock.now() - turnStarted,
       );
       session.active = false;
+      const turn = await this.#figuresOf(session, lease, figures, turnStarted);
       if (reply.trim() !== '') {
-        this.#keep(session, item, reply.trim());
+        this.#keep(session, item, reply.trim(), undefined, turn);
       } else if (ended) {
         // N183: a turn that worked and said nothing. A failed turn always has its error in `reply`.
-        await this.#silent(session, item, tools.list(), startedAt);
+        await this.#silent(session, item, tools.list(), startedAt, turn);
       }
       // P20: replaced once the reply is kept; the error still goes up, so the prompt stays in the
       // queue and the pump stops (`PromptDispatcher`): the new session restarts it.
@@ -1107,6 +1120,7 @@ export class DirectorSessions {
     item: PromptQueueItem,
     text: string,
     generated?: GeneratedReply,
+    turn?: ChatTurnFigures,
   ): void {
     session.seq += 1;
     const kept: DirectorReply = {
@@ -1114,6 +1128,7 @@ export class DirectorSessions {
       to: item.source,
       text,
       ...(generated === undefined ? {} : { generated }),
+      ...(turn === undefined ? {} : { turn }),
     };
     session.replies.push(kept);
     try {
@@ -1139,6 +1154,7 @@ export class DirectorSessions {
     item: PromptQueueItem,
     tools: readonly ChatToolCall[],
     startedAt: number | undefined,
+    turn?: ChatTurnFigures,
   ): Promise<void> {
     const { scenarioId } = session;
     const mode = this.#options.config.chat.silent_turn;
@@ -1156,7 +1172,42 @@ export class DirectorSessions {
       );
     }
     if (mode === 'none') return;
-    this.#keep(session, item, silentReplyText(tools, playId), { tools, playId });
+    this.#keep(session, item, silentReplyText(tools, playId), { tools, playId }, turn);
+  }
+
+  /**
+   * The figures of a turn that ended (#570), and the cost of the session it saw, for the next one.
+   * The kind of the cost comes from the profile; a profile the store does not know is taken as a
+   * subscription, like the usage service does. Nothing here may fail the turn.
+   */
+  async #figuresOf(
+    session: DirectorSession,
+    lease: SessionLease,
+    figures: TurnFigures,
+    turnStarted: number | undefined,
+  ): Promise<ChatTurnFigures | undefined> {
+    const { clock, store, logger } = this.#options;
+    const sessionId = lease.session.sessionId;
+    const costBefore = session.costSeen?.sessionId === sessionId ? session.costSeen.usd : undefined;
+    const seen = figures.costSeen;
+    if (seen !== undefined) session.costSeen = { sessionId, usd: seen };
+    let api = false;
+    if (seen !== undefined) {
+      try {
+        api = (await store.profiles.get(lease.profileId))?.kind === 'api';
+      } catch (error) {
+        logger.warn(
+          { err: error, scenarioId: session.scenarioId },
+          'the profile of the Director could not be read for the cost of the turn',
+        );
+      }
+    }
+    return figures.figures({
+      durationMs:
+        clock === undefined || turnStarted === undefined ? undefined : clock.now() - turnStarted,
+      costBefore,
+      costKind: api ? 'real' : 'api_equivalent',
+    });
   }
 
   async #lastEventId(): Promise<number | undefined> {

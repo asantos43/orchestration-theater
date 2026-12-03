@@ -119,6 +119,8 @@ export function ChatLive(props: ChatLiveProps) {
           tail={state.asks.length}
           notes={notes}
           markdown={settings.chat.markdown}
+          tools={settings.chat.tools}
+          turnFooter={settings.chat.turnFooter}
         >
           {state.asks.map((ask) => (
             <DecisionCard
