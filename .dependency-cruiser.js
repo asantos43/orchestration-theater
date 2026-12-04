@@ -72,7 +72,7 @@ export default {
     {
       name: 'client-only-protocol-and-zod',
       comment:
-        'packages/client/src runs in Node and in a browser (Phase 12): it may import only itself, @otheater/protocol, @otheater/core (types), zod and zustand (the stores, P11), plus @otheater/workflows (pure logic: the validator and the step types) and yaml (the Workflows tab model, P15b) [proposta]. No daemon, no adapter, no fake-agent, and no Node built-in outside src/node/ [proposta]. Tests may import the test runner and Node.',
+        'packages/client/src runs in Node and in a browser (Phase 12): it may import only itself, @otheater/protocol, @otheater/core (types), zod and zustand (the stores, P11), plus @otheater/workflows (pure logic: the validator and the step types), yaml (the Workflows tab model, P15b) and the pure lezer parsers (@lezer/*: syntax colours of the chat, issue #570, N424) [proposta]. No daemon, no adapter, no fake-agent, and no Node built-in outside src/node/ [proposta]. Tests may import the test runner and Node.',
       severity: 'error',
       from: {
         path: '^packages/client/src/',
@@ -86,6 +86,7 @@ export default {
           '^packages/workflows/(src|dist)/',
           '(^|/)node_modules/@otheater/workflows/(src|dist)/',
           '(^|/)node_modules/yaml/',
+          '(^|/)node_modules/@lezer/',
           '^packages/core/(src|dist)/(?!testing/)',
           '(^|/)node_modules/@otheater/core/(src|dist)/(?!testing/)',
           '(^|/)node_modules/zod/',
