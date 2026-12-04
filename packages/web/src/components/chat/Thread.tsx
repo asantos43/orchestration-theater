@@ -2,6 +2,7 @@
 import {
   clockOf,
   entryTextOf,
+  type ChatDiffMode,
   type ChatEntry,
   type ChatMarkdownMode,
   type ChatToolsMode,
@@ -202,6 +203,8 @@ export interface ThreadProps {
   readonly tools?: ChatToolsMode | undefined;
   /** `ui.chat.turnFooter` (issue #570): what the footer of a reply of the Director says; `full` when absent. */
   readonly turnFooter?: ChatTurnFooterMode | undefined;
+  /** `ui.chat.diff` (issue #570, N423): the diffs of the edit tools; `color` when absent. */
+  readonly diff?: ChatDiffMode | undefined;
 }
 
 /**
@@ -216,10 +219,14 @@ export function Thread(props: ThreadProps) {
   const atEnd = useRef(true);
   const texts = useMemo(() => {
     const translate = entryTranslate(t as ChatTranslate);
-    const options = { tools: props.tools ?? 'collapsed', turnFooter: props.turnFooter ?? 'full' };
+    const options = {
+      tools: props.tools ?? 'collapsed',
+      turnFooter: props.turnFooter ?? 'full',
+      diff: props.diff ?? 'color',
+    };
     return props.entries.map((entry) => entryTextOf(translate, entry, options));
     // `i18n.language` makes the words follow the language that changes without a new `t`.
-  }, [props.entries, props.tools, props.turnFooter, t, i18n.language]);
+  }, [props.entries, props.tools, props.turnFooter, props.diff, t, i18n.language]);
 
   useEffect(() => {
     const node = element.current;

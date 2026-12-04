@@ -3,6 +3,8 @@ import { buildDaemonEvent } from '@otheater/protocol';
 import type { NormalizedUpdate, StopReason, Store } from '@otheater/core';
 import type { ChatTrajectoryMode } from '../config.js';
 import type { Logger } from '../logger.js';
+import type { ToolDiffSettings } from '../execution/settings.js';
+import { toolDiffForLog } from '../execution/tool-diff.js';
 
 /**
  * The trajectory of the chat (issue #568, N419): what the Director does in a turn goes to the log as
@@ -26,6 +28,9 @@ const FULL_KINDS: ReadonlySet<NormalizedUpdate['kind']> = new Set([
   'plan',
 ]);
 
+/** What a writer without settings does with the diffs: the defaults of `events.tool_diff*`. */
+const DEFAULT_TOOL_DIFF: ToolDiffSettings = { mode: 'truncated', maxLines: 200 };
+
 const TOOL_KINDS: ReadonlySet<NormalizedUpdate['kind']> = new Set([
   'tool_call',
   'tool_call_update',
@@ -45,6 +50,8 @@ export interface ChatTrajectoryTurnDeps {
   readonly scenarioId: string;
   readonly attemptId: string;
   readonly sessionId: string;
+  /** `events.tool_diff*` (#570 part 4, N423): the diffs of the tools as the attempts write them. */
+  readonly toolDiff?: ToolDiffSettings | undefined;
 }
 
 /**
@@ -64,7 +71,12 @@ export class ChatTrajectoryTurn {
     if (!chatTrajectoryKeeps(this.#deps.mode, update)) return;
     const { sessionId, scenarioId, attemptId } = this.#deps;
     this.#write('session.update', () =>
-      buildDaemonEvent('session.update', { sessionId, update, playId: scenarioId, attemptId }),
+      buildDaemonEvent('session.update', {
+        sessionId,
+        update: toolDiffForLog(update, this.#deps.toolDiff ?? DEFAULT_TOOL_DIFF),
+        playId: scenarioId,
+        attemptId,
+      }),
     );
   }
 

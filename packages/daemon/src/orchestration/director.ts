@@ -68,6 +68,7 @@ import {
 } from './director-switch.js';
 import { resolveRolePolicy } from './role-policy.js';
 import type { RoleSelection, SelectedExecutor } from './role-selection.js';
+import { toolDiffSettingsOf } from '../execution/settings.js';
 
 /** The role the session of the Director plays. */
 export const DIRECTOR_ROLE = 'director';
@@ -994,6 +995,7 @@ export class DirectorSessions {
       store,
       logger,
       mode: config.scenarios.chat_trajectory,
+      toolDiff: toolDiffSettingsOf(config),
       scenarioId: session.scenarioId,
       attemptId: directorAttemptId(session.scenarioId),
       sessionId: lease.session.sessionId,

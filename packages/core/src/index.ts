@@ -39,6 +39,7 @@ export * from './ports/secret-vault.js';
 export * from './ports/service-credential-source.js';
 export * from './disposable.js';
 export * from './normalized-update.js';
+export * from './tool-diff.js';
 export * from './terminal-output.js';
 export * from './ports/executor.js';
 export * from './ports/process-launcher.js';

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { z } from 'zod';
+import { ToolDiffSchema } from './tool-diff.js';
 
 /**
  * The normalized conversation of an Executor (architecture 5.2, "Casca de agente"): what the shell
@@ -140,7 +141,8 @@ const messageChunk = {
  * - `agent_message_chunk`, `agent_thought_chunk`: streamed text (ACP `agent_message_chunk` and
  *   `agent_thought_chunk`).
  * - `tool_call`, `tool_call_update`: a tool call starts, then changes (ACP `tool_call`,
- *   `tool_call_update`). The update carries only what changed.
+ *   `tool_call_update`). The update carries only what changed. `diffs` (#570, N423) is the ACP
+ *   `diff` content as unified diff lines (see `ToolDiffSchema`); an update that has it replaces it.
  * - `plan`: the agent's plan, always the full list (ACP `plan`).
  * - `usage`: tokens and cost of a turn or a model call. [proposta] Besides the token counters it
  *   may carry the context window use (`contextUsed`, `contextSize`), which is what the ACP
@@ -165,6 +167,8 @@ export const NormalizedUpdateSchema = z.discriminatedUnion('kind', [
     toolKind: ToolKindSchema,
     status: ToolCallStatusSchema,
     locations: z.array(ToolLocationSchema).optional(),
+    /** The files the call changed, as unified diffs (#570, N423) [proposta]. */
+    diffs: z.array(ToolDiffSchema).optional(),
   }),
   z.strictObject({
     kind: z.literal('tool_call_update'),
@@ -173,6 +177,8 @@ export const NormalizedUpdateSchema = z.discriminatedUnion('kind', [
     toolKind: ToolKindSchema.optional(),
     status: ToolCallStatusSchema.optional(),
     locations: z.array(ToolLocationSchema).optional(),
+    /** The files the call changed, as unified diffs (#570, N423) [proposta]. */
+    diffs: z.array(ToolDiffSchema).optional(),
   }),
   z.strictObject({ kind: z.literal('plan'), entries: z.array(PlanEntrySchema) }),
   z

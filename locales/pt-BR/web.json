@@ -328,6 +328,8 @@
         "locale": "pt-BR",
         "thought": "Pensou: {{text}}",
         "plan": "Plano {{done}} de {{count}}",
+        "diffOmitted_one": "… {{count}} linha cortada (events.tool_diff_max_lines)",
+        "diffOmitted_other": "… {{count}} linhas cortadas (events.tool_diff_max_lines)",
         "seconds": "{{seconds}} s",
         "minutes": "{{minutes}} min {{seconds}} s",
         "took": "turno de {{duration}}",

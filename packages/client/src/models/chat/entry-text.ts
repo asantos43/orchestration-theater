@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ChatWait, ScenarioSystemMessagePayload } from '@otheater/protocol';
 import { oneLine, outputLines, SHELL_COMMAND_SHOWN } from './shell.js';
-import type { ChatToolsMode, ChatTurnFooterMode } from '../settings.js';
+import type { ChatDiffMode, ChatToolsMode, ChatTurnFooterMode } from '../settings.js';
 import type { ChatEntry, EntryBody, TurnFigures, TurnItem } from './model.js';
 
 /**
@@ -198,7 +198,17 @@ export function shellBlock(
 }
 
 /** The tone of a row of a turn: how an interface colors it (and whether its mark turns). */
-export type TurnRowTone = 'ok' | 'run' | 'fail' | 'wait' | 'dim' | 'plain';
+export type TurnRowTone =
+  | 'ok'
+  | 'run'
+  | 'fail'
+  | 'wait'
+  | 'dim'
+  | 'plain'
+  /** A line of a diff (N423): added, removed, or the `@@` head of a hunk. */
+  | 'add'
+  | 'del'
+  | 'hunk';
 
 /**
  * One row of a turn of the Director (#570): a tool call with its state, a thought, the plan and its
@@ -211,6 +221,8 @@ export interface TurnRow {
   readonly text: string;
   readonly tone: TurnRowTone;
   readonly depth: number;
+  /** A line of code (a diff, N423): an interface keeps every space when it breaks it. */
+  readonly verbatim?: boolean | undefined;
 }
 
 /** What a thought shows in `collapsed`: its first words in one line. */
@@ -229,17 +241,65 @@ const PLAN_MARK = {
   pending: ['○', 'wait'],
 } as const;
 
+/** The tone of a line of a diff under `ui.chat.diff: color`, by its first character. */
+function diffTone(line: string): TurnRowTone {
+  if (line.startsWith('@@')) return 'hunk';
+  if (line.startsWith('+')) return 'add';
+  if (line.startsWith('-')) return 'del';
+  return 'dim';
+}
+
+/**
+ * The rows of the diffs of a tool call (#570, N423): the path of each file, then its lines as they
+ * came (the mark `+`, `-` or space stays at the start of the text, so `plain` still reads as a
+ * diff), then how many lines the daemon cut, if any.
+ */
+function diffRows(
+  t: EntryTranslate,
+  item: Extract<TurnItem, { kind: 'tool' }>,
+  diff: ChatDiffMode,
+): readonly TurnRow[] {
+  if (diff === 'off') return [];
+  return item.diffs.flatMap((file): readonly TurnRow[] => [
+    { mark: '±', tone: 'dim', depth: 1, text: file.path },
+    ...file.lines.map((line): TurnRow => ({
+      mark: '',
+      tone: diff === 'color' ? diffTone(line) : 'plain',
+      depth: 2,
+      text: line,
+      verbatim: true,
+    })),
+    ...(file.omitted === undefined
+      ? []
+      : [
+          {
+            mark: '',
+            tone: 'dim' as const,
+            depth: 2,
+            text: t('turn.diffOmitted', { count: file.omitted }),
+          },
+        ]),
+  ]);
+}
+
 function toolRows(
+  t: EntryTranslate,
   item: Extract<TurnItem, { kind: 'tool' }>,
   tools: ChatToolsMode,
+  diff: ChatDiffMode,
 ): readonly TurnRow[] {
   const [mark, tone] = TOOL_MARK[item.status];
   const title = item.title === '' ? item.toolKind : item.title;
   const head: TurnRow = { mark, tone, depth: 0, text: oneLine(title, SHELL_COMMAND_SHOWN) };
   if (tools !== 'expanded') return [head];
+  // A file the diff names is not repeated as a place.
+  const changed = new Set(diff === 'off' ? [] : item.diffs.map((file) => file.path));
   return [
     head,
-    ...item.locations.map((place) => ({ mark: '→', tone: 'dim' as const, depth: 1, text: place })),
+    ...item.locations
+      .filter((place) => !changed.has(place))
+      .map((place) => ({ mark: '→', tone: 'dim' as const, depth: 1, text: place })),
+    ...diffRows(t, item, diff),
   ];
 }
 
@@ -270,13 +330,15 @@ function planRows(
 }
 
 /**
- * The rows of a turn of the Director (#570), with the tool calls as `ui.chat.tools` says. A turn
- * that ended without its reply (cancelled, refused, out of tokens) says how it ended.
+ * The rows of a turn of the Director (#570), with the tool calls as `ui.chat.tools` says and the
+ * diffs of the edit tools as `ui.chat.diff` says. A turn that ended without its reply (cancelled,
+ * refused, out of tokens) says how it ended.
  */
 export function turnRows(
   t: EntryTranslate,
   body: Extract<EntryBody, { kind: 'turn' }>,
   tools: ChatToolsMode = 'collapsed',
+  diff: ChatDiffMode = 'color',
 ): readonly TurnRow[] {
   const rows = body.items.flatMap((item): readonly TurnRow[] => {
     switch (item.kind) {
@@ -295,7 +357,7 @@ export function turnRows(
           },
         ];
       case 'tool':
-        return tools === 'hidden' ? [] : toolRows(item, tools);
+        return tools === 'hidden' ? [] : toolRows(t, item, tools, diff);
       case 'plan':
         return planRows(t, item, tools);
     }
@@ -462,9 +524,10 @@ export interface EntryText {
   readonly footer?: string | undefined;
 }
 
-/** How the chat draws the turns of the Director (`ui.chat.tools`, `ui.chat.turn_footer`). */
+/** How the chat draws the turns of the Director (`ui.chat.tools`, `ui.chat.turn_footer`, `ui.chat.diff`). */
 export interface EntryTextOptions {
   readonly tools?: ChatToolsMode | undefined;
+  readonly diff?: ChatDiffMode | undefined;
   readonly turnFooter?: ChatTurnFooterMode | undefined;
 }
 
@@ -475,7 +538,7 @@ export function entryTextOf(
 ): EntryText {
   const { body } = entry;
   if (body.kind === 'turn') {
-    const rows = turnRows(t, body, options.tools);
+    const rows = turnRows(t, body, options.tools, options.diff);
     return {
       id: entry.id,
       who: entry.who,

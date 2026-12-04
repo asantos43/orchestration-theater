@@ -9,6 +9,7 @@ import {
   type RawUpdate,
   type ToolCallStatus,
   type ToolKind,
+  toolDiffsOf,
 } from '@otheater/core';
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -198,6 +199,7 @@ export function normalizeCodexUpdate(raw: RawUpdate): NormalizedUpdate | null {
       const toolCallId = text(update.toolCallId);
       if (toolCallId === undefined || toolCallId.length > 256) return null;
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call',
         toolCallId,
@@ -205,6 +207,7 @@ export function normalizeCodexUpdate(raw: RawUpdate): NormalizedUpdate | null {
         toolKind: toolKindOf(update.kind),
         status: statusOf(update.status) ?? 'pending',
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'tool_call_update': {
@@ -212,6 +215,7 @@ export function normalizeCodexUpdate(raw: RawUpdate): NormalizedUpdate | null {
       if (toolCallId === undefined || toolCallId.length > 256) return null;
       const status = statusOf(update.status);
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call_update',
         toolCallId,
@@ -219,6 +223,7 @@ export function normalizeCodexUpdate(raw: RawUpdate): NormalizedUpdate | null {
         ...(typeof update.kind === 'string' ? { toolKind: toolKindOf(update.kind) } : {}),
         ...(status === undefined ? {} : { status }),
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'plan':

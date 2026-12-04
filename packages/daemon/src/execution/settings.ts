@@ -11,6 +11,7 @@ import {
   type WHEN_UNSTARTED_MODES,
   type QUOTA_WAIT_MISSED_MODES,
   type TurnTimeoutMode,
+  type ToolDiffMode,
   type PACKAGE_SHORT_OUTPUT_MODES,
   type PACKAGE_SUMMARIZE_MODES,
   CLIENT_IDS,
@@ -126,6 +127,15 @@ export interface ExecutionSettings {
   readonly package: PackageSettings;
   /** `events.terminal_output` and `events.terminal_output_max` [proposta] (P11 of Phase 8). */
   readonly terminalOutput: TerminalOutputSettings;
+  /** `events.tool_diff` and `events.tool_diff_max_lines` [proposta] (#570 part 4, N423). */
+  readonly toolDiff: ToolDiffSettings;
+}
+
+/** How the diffs of the edit tools go to the log (#570 part 4, N423). */
+export interface ToolDiffSettings {
+  readonly mode: ToolDiffMode;
+  /** With `truncated`: the most diff lines of one tool call that are kept. */
+  readonly maxLines: number;
 }
 
 /** How the live output of a terminal of the Actor goes to the log. */
@@ -205,6 +215,19 @@ export function executionSettingsOf(config: DaemonConfig): ExecutionSettings {
       get maxBytes() {
         return config.events.terminal_output_max;
       },
+    },
+    toolDiff: toolDiffSettingsOf(config),
+  };
+}
+
+/** `events.tool_diff*`, read at each use so `PUT /v1/config` takes effect (#570 part 4, N423). */
+export function toolDiffSettingsOf(config: DaemonConfig): ToolDiffSettings {
+  return {
+    get mode() {
+      return config.events.tool_diff;
+    },
+    get maxLines() {
+      return config.events.tool_diff_max_lines;
     },
   };
 }

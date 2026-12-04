@@ -137,3 +137,30 @@ describe('ChatTrajectoryTurn', () => {
     expect(logger.warn).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('the diffs of the tools in the trajectory of the chat (#570 part 4, N423)', () => {
+  it('cuts them as events.tool_diff says', async () => {
+    const store = new InMemoryStore({ clock: new FakeClock() });
+    const writer = new ChatTrajectoryTurn({
+      store,
+      logger: quietLogger(),
+      mode: 'tools',
+      scenarioId: 's1',
+      attemptId: 'director/s1',
+      sessionId: 'acp-1',
+      toolDiff: { mode: 'truncated', maxLines: 2 },
+    });
+    writer.update({
+      kind: 'tool_call_update',
+      toolCallId: 't1',
+      diffs: [{ path: '/w/a.ts', lines: ['@@ -1 +1 @@', '-a', '+b'] }],
+    });
+    await writer.finished('end_turn', undefined);
+    const [event] = await store.events.readFrom(0, 100);
+    expect((event?.payload as { update: unknown }).update).toEqual({
+      kind: 'tool_call_update',
+      toolCallId: 't1',
+      diffs: [{ path: '/w/a.ts', lines: ['@@ -1 +1 @@', '-a'], omitted: 1 }],
+    });
+  });
+});

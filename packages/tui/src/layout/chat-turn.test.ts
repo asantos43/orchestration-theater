@@ -30,4 +30,24 @@ describe('turnLines', () => {
     const lines = turnLines([{ mark: '∴', tone: 'dim', depth: 0, text: 'one two three\nfour' }], 9);
     expect(lines.map((line) => line.text)).toEqual(['∴ one two', '  three', '  four']);
   });
+
+  it('paints the lines of a diff and breaks them keeping every space (N423)', () => {
+    const lines = turnLines(
+      [
+        { mark: '±', tone: 'dim', depth: 1, text: 'a.ts' },
+        { mark: '', tone: 'hunk', depth: 2, text: '@@ -1 +1 @@', verbatim: true },
+        { mark: '', tone: 'del', depth: 2, text: '-  old', verbatim: true },
+        { mark: '', tone: 'add', depth: 2, text: '+  new  line', verbatim: true },
+      ],
+      12,
+    );
+    expect(lines).toEqual([
+      { text: '  ± a.ts', color: TOKEN.dim },
+      { text: '    @@ -1 +1', color: TOKEN.accent },
+      { text: '     @@', color: TOKEN.accent },
+      { text: '    -  old', color: TOKEN.error },
+      { text: '    +  new  ', color: TOKEN.ok },
+      { text: '    line', color: TOKEN.ok },
+    ]);
+  });
 });
