@@ -3,6 +3,7 @@ import type { ChatWait, ScenarioSystemMessagePayload } from '@otheater/protocol'
 import { oneLine, outputLines, SHELL_COMMAND_SHOWN } from './shell.js';
 import type { ChatDiffMode, ChatToolsMode, ChatTurnFooterMode } from '../settings.js';
 import type { ChatEntry, EntryBody, TurnFigures, TurnItem } from './model.js';
+import { highlightLines, languageOfPath, type CodeSpan } from './highlight.js';
 
 /**
  * From the entries of the chat state to the words each interface draws (the TUI in `chat/lines.ts`,
@@ -223,6 +224,12 @@ export interface TurnRow {
   readonly depth: number;
   /** A line of code (a diff, N423): an interface keeps every space when it breaks it. */
   readonly verbatim?: boolean | undefined;
+  /**
+   * The syntax colours of the code after the first character of `text` (the `+`, `-` or space of a
+   * diff line), with `ui.chat.highlight: on` (N424): an interface paints the spans with a class by
+   * their class and the others in the colour of `tone`.
+   */
+  readonly code?: readonly CodeSpan[] | undefined;
 }
 
 /** What a thought shows in `collapsed`: its first words in one line. */
@@ -250,6 +257,31 @@ function diffTone(line: string): TurnRowTone {
 }
 
 /**
+ * The syntax colours of the lines of a diff (N424), one list per line (`undefined` for a `@@` head):
+ * each hunk is parsed as one piece of code, with the mark taken off each line, so a string or a
+ * comment that spans lines keeps its colour. A file with no known language gets none.
+ */
+function diffCode(path: string, lines: readonly string[]): readonly (CodeSpan[] | undefined)[] {
+  const language = languageOfPath(path);
+  if (language === undefined) return lines.map(() => undefined);
+  const out: (CodeSpan[] | undefined)[] = [];
+  let hunk: string[] = [];
+  const flush = (): void => {
+    if (hunk.length === 0) return;
+    out.push(...highlightLines(hunk.join('\n'), language));
+    hunk = [];
+  };
+  for (const line of lines) {
+    if (line.startsWith('@@')) {
+      flush();
+      out.push(undefined);
+    } else hunk.push(line.slice(1));
+  }
+  flush();
+  return out;
+}
+
+/**
  * The rows of the diffs of a tool call (#570, N423): the path of each file, then its lines as they
  * came (the mark `+`, `-` or space stays at the start of the text, so `plain` still reads as a
  * diff), then how many lines the daemon cut, if any.
@@ -258,28 +290,36 @@ function diffRows(
   t: EntryTranslate,
   item: Extract<TurnItem, { kind: 'tool' }>,
   diff: ChatDiffMode,
+  highlight: boolean,
 ): readonly TurnRow[] {
   if (diff === 'off') return [];
-  return item.diffs.flatMap((file): readonly TurnRow[] => [
-    { mark: '±', tone: 'dim', depth: 1, text: file.path },
-    ...file.lines.map((line): TurnRow => ({
-      mark: '',
-      tone: diff === 'color' ? diffTone(line) : 'plain',
-      depth: 2,
-      text: line,
-      verbatim: true,
-    })),
-    ...(file.omitted === undefined
-      ? []
-      : [
-          {
-            mark: '',
-            tone: 'dim' as const,
-            depth: 2,
-            text: t('turn.diffOmitted', { count: file.omitted }),
-          },
-        ]),
-  ]);
+  return item.diffs.flatMap((file): readonly TurnRow[] => {
+    const code = diff === 'color' && highlight ? diffCode(file.path, file.lines) : [];
+    return [
+      { mark: '±', tone: 'dim', depth: 1, text: file.path },
+      ...file.lines.map((line, index): TurnRow => {
+        const spans = code[index];
+        return {
+          mark: '',
+          tone: diff === 'color' ? diffTone(line) : 'plain',
+          depth: 2,
+          text: line,
+          verbatim: true,
+          ...(spans === undefined ? {} : { code: spans }),
+        };
+      }),
+      ...(file.omitted === undefined
+        ? []
+        : [
+            {
+              mark: '',
+              tone: 'dim' as const,
+              depth: 2,
+              text: t('turn.diffOmitted', { count: file.omitted }),
+            },
+          ]),
+    ];
+  });
 }
 
 function toolRows(
@@ -287,6 +327,7 @@ function toolRows(
   item: Extract<TurnItem, { kind: 'tool' }>,
   tools: ChatToolsMode,
   diff: ChatDiffMode,
+  highlight: boolean,
 ): readonly TurnRow[] {
   const [mark, tone] = TOOL_MARK[item.status];
   const title = item.title === '' ? item.toolKind : item.title;
@@ -299,7 +340,7 @@ function toolRows(
     ...item.locations
       .filter((place) => !changed.has(place))
       .map((place) => ({ mark: '→', tone: 'dim' as const, depth: 1, text: place })),
-    ...diffRows(t, item, diff),
+    ...diffRows(t, item, diff, highlight),
   ];
 }
 
@@ -331,7 +372,8 @@ function planRows(
 
 /**
  * The rows of a turn of the Director (#570), with the tool calls as `ui.chat.tools` says and the
- * diffs of the edit tools as `ui.chat.diff` says. A turn that ended without its reply (cancelled,
+ * diffs of the edit tools as `ui.chat.diff` says, coloured by their language when `highlight`
+ * (`ui.chat.highlight: on`). A turn that ended without its reply (cancelled,
  * refused, out of tokens) says how it ended.
  */
 export function turnRows(
@@ -339,6 +381,7 @@ export function turnRows(
   body: Extract<EntryBody, { kind: 'turn' }>,
   tools: ChatToolsMode = 'collapsed',
   diff: ChatDiffMode = 'color',
+  highlight = true,
 ): readonly TurnRow[] {
   const rows = body.items.flatMap((item): readonly TurnRow[] => {
     switch (item.kind) {
@@ -357,7 +400,7 @@ export function turnRows(
           },
         ];
       case 'tool':
-        return tools === 'hidden' ? [] : toolRows(t, item, tools, diff);
+        return tools === 'hidden' ? [] : toolRows(t, item, tools, diff, highlight);
       case 'plan':
         return planRows(t, item, tools);
     }
@@ -524,10 +567,15 @@ export interface EntryText {
   readonly footer?: string | undefined;
 }
 
-/** How the chat draws the turns of the Director (`ui.chat.tools`, `ui.chat.turn_footer`, `ui.chat.diff`). */
+/**
+ * How the chat draws the turns of the Director (`ui.chat.tools`, `ui.chat.turn_footer`,
+ * `ui.chat.diff`, `ui.chat.highlight`).
+ */
 export interface EntryTextOptions {
   readonly tools?: ChatToolsMode | undefined;
   readonly diff?: ChatDiffMode | undefined;
+  /** Syntax colours in the diffs (N424); on unless `false`. */
+  readonly highlight?: boolean | undefined;
   readonly turnFooter?: ChatTurnFooterMode | undefined;
 }
 
@@ -538,7 +586,7 @@ export function entryTextOf(
 ): EntryText {
   const { body } = entry;
   if (body.kind === 'turn') {
-    const rows = turnRows(t, body, options.tools, options.diff);
+    const rows = turnRows(t, body, options.tools, options.diff, options.highlight ?? true);
     return {
       id: entry.id,
       who: entry.who,

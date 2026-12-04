@@ -72,6 +72,22 @@ describe('breaks (the messages of the chat, issue #566)', () => {
   });
 });
 
+describe('highlight (the code blocks of the chat, N424)', () => {
+  it('puts the HTML the function gives in the block, and leaves the block when it gives none', () => {
+    const highlight = (code: string, lang: string | undefined): string | undefined =>
+      lang === 'ts' ? `<span class="tok-keyword">${code}</span>` : undefined;
+    expect(renderMarkdown('```ts\nconst\n```', { highlight })).toBe(
+      '<pre><code class="language-ts"><span class="tok-keyword">const</span>\n</code></pre>\n',
+    );
+    expect(renderMarkdown('```sh\n<ls>\n```', { highlight })).toBe(
+      '<pre><code class="language-sh">&lt;ls&gt;\n</code></pre>\n',
+    );
+    expect(renderMarkdown('```ts\nconst\n```')).toBe(
+      '<pre><code class="language-ts">const\n</code></pre>\n',
+    );
+  });
+});
+
 describe('isSafeLink', () => {
   it('accepts web and mail addresses only', () => {
     expect(isSafeLink('https://example.com')).toBe(true);

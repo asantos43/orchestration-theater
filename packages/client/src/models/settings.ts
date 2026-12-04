@@ -183,6 +183,9 @@ export type ChatLinksMode = (typeof CHAT_LINKS_MODES)[number];
 /** `ui.chat.diff` (issue #570, N423): the changes an edit tool made, in the open lines of the tool. */
 export const CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
 export type ChatDiffMode = (typeof CHAT_DIFF_MODES)[number];
+/** `ui.chat.highlight` (issue #570, N424): syntax colours in code blocks and diffs. */
+export const CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
+export type ChatHighlightMode = (typeof CHAT_HIGHLIGHT_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -215,6 +218,8 @@ export interface UiChatSettings {
   readonly links: ChatLinksMode;
   /** The diff of an edit tool, with `tools: expanded` (issue #570): `color`, `plain` or `off`. */
   readonly diff: ChatDiffMode;
+  /** Syntax colours in the code blocks and the diffs (issue #570): `on` or `off`. */
+  readonly highlight: ChatHighlightMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -505,6 +510,7 @@ export const DEFAULT_CHAT: UiChatSettings = {
   colors: 'auto',
   links: 'click',
   diff: 'color',
+  highlight: 'on',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -832,6 +838,7 @@ export function parseUiSettings(ui: unknown): UiSettings {
       colors: oneOf(field(chat, 'colors'), CHAT_COLORS_MODES, DEFAULT_CHAT.colors),
       links: oneOf(field(chat, 'links'), CHAT_LINKS_MODES, DEFAULT_CHAT.links),
       diff: oneOf(field(chat, 'diff'), CHAT_DIFF_MODES, DEFAULT_CHAT.diff),
+      highlight: oneOf(field(chat, 'highlight'), CHAT_HIGHLIGHT_MODES, DEFAULT_CHAT.highlight),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),

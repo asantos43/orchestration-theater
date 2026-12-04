@@ -474,6 +474,31 @@ describe('the chat in the api data mode', () => {
     expect(query(app.container, '.m.orq .turn .t-add').textContent).toBe('+new');
   });
 
+  it('colours the code of a diff and of a code block by the language (#570, N424)', async () => {
+    const app = await mountChat(chatDaemon({ ui: { chat: { tools: 'expanded' } } }).fetch);
+    const socket = await connect(app);
+    act(() => {
+      socket.receive({
+        type: 'turn_update',
+        eventId: 1,
+        sessionId: 'S1',
+        update: {
+          kind: 'tool_call',
+          toolCallId: 'T1',
+          title: 'Edit a.ts',
+          toolKind: 'edit',
+          status: 'completed',
+          diffs: [{ path: 'a.ts', lines: ['@@ -1 +1 @@', '+const a = 1;'] }],
+        },
+      });
+    });
+    await settle(() => app.container.querySelector('.m.orq .turn .t-add') !== null, 'the diff');
+    const added = query(app.container, '.m.orq .turn .t-add');
+    expect(added.textContent).toBe('+const a = 1;');
+    expect(added.querySelector('.tok-keyword')?.textContent).toBe('const');
+    expect(added.querySelector('.tok-number')?.textContent).toBe('1');
+  });
+
   it('draws the reply of the Director as markdown and opens its links in a new tab (#566)', async () => {
     const { fetch } = chatDaemon();
     const app = await mountChat(fetch);
@@ -511,6 +536,34 @@ describe('the chat in the api data mode', () => {
     expect(open).toHaveBeenCalledWith('https://example.com/d', '_blank', 'noopener,noreferrer');
     open.mockRestore();
   });
+
+  it.each([
+    ['on', 1],
+    ['off', 0],
+  ] as const)(
+    'colours a code block of the reply by its language under ui.chat.highlight %s (N424)',
+    async (highlight, keywords) => {
+      const app = await mountChat(chatDaemon({ ui: { chat: { highlight } } }).fetch);
+      const socket = await connect(app);
+      write(app, 'show me');
+      click(sendButton(app));
+      await settle(() => socket.frames('message').length === 1, 'the message frame');
+      act(() => {
+        socket.receive({
+          type: 'director_reply',
+          eventId: 1,
+          replyId: 1,
+          text: "```ts\nconst a = '<b>x</b>';\n```",
+          final: true,
+        });
+      });
+      await settle(() => app.container.querySelector('.m.orq .md pre') !== null, 'the code');
+      const code = query(app.container, '.m.orq .md pre code');
+      expect(code.textContent).toBe("const a = '<b>x</b>';\n");
+      expect(code.querySelector('b')).toBeNull();
+      expect(code.querySelectorAll('.tok-keyword')).toHaveLength(keywords);
+    },
+  );
 
   it('picks the messages drawn as markdown by ui.chat.markdown (#566)', () => {
     expect(isMarkdown('director', 'director')).toBe(true);

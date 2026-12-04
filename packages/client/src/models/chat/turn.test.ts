@@ -276,7 +276,7 @@ describe('turnRows', () => {
       locations: ['a.ts', 'b.ts'],
       diffs: [{ path: 'a.ts', lines: ['@@ -1,2 +1,2 @@', ' keep', '-old', '+new'], omitted: 3 }],
     };
-    expect(turnRows(t, body([edit]), 'expanded', 'color')).toEqual([
+    expect(turnRows(t, body([edit]), 'expanded', 'color', false)).toEqual([
       { mark: '✓', tone: 'ok', depth: 0, text: 'Edit a.ts' },
       { mark: '→', tone: 'dim', depth: 1, text: 'b.ts' },
       { mark: '±', tone: 'dim', depth: 1, text: 'a.ts' },
@@ -300,6 +300,35 @@ describe('turnRows', () => {
       { tools: 'expanded', diff: 'off' },
     );
     expect(text.turn).toHaveLength(3);
+  });
+
+  it('colours the code of a diff by the language of the file, hunk by hunk (N424)', () => {
+    const edit = {
+      ...tool,
+      title: 'Edit a.ts',
+      diffs: [
+        { path: 'a.ts', lines: ['@@ -1 +1 @@', '-let a = 1;', '+const a = "x";'] },
+        { path: 'notes.txt', lines: ['@@ -1 +1 @@', '+const'] },
+      ],
+    };
+    const rows = turnRows(t, body([edit]), 'expanded', 'color');
+    const line = (text: string) => rows.find((row) => row.text === text);
+    expect(line('@@ -1 +1 @@')?.code).toBeUndefined();
+    const added = line('+const a = "x";')?.code ?? [];
+    expect(added.map((span) => span.text).join('')).toBe('const a = "x";');
+    expect(added.find((span) => span.text === 'const')?.classes).toContain('tok-keyword');
+    expect(added.find((span) => span.text === '"x"')?.classes).toContain('tok-string');
+    expect(line('-let a = 1;')?.code?.[0]?.classes).toContain('tok-keyword');
+    // A file with no known language, `ui.chat.diff: plain` and `ui.chat.highlight: off` get none.
+    expect(line('+const')?.code).toBeUndefined();
+    const plain = turnRows(t, body([edit]), 'expanded', 'plain');
+    expect(plain.some((row) => row.code !== undefined)).toBe(false);
+    const text = entryTextOf(
+      t,
+      { id: 'e1', who: 'director', at: 0, body: body([edit]) },
+      { tools: 'expanded', highlight: false },
+    );
+    expect(text.turn?.some((row) => row.code !== undefined)).toBe(false);
   });
 
   it('gives each state of a tool its mark and tone', () => {

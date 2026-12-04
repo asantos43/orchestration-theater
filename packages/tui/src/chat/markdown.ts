@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Lexer, type Token, type Tokens } from 'marked';
-import { breakLine, cellWidth, clip } from '@otheater/client';
+import {
+  breakLine,
+  breakSpans,
+  cellWidth,
+  clip,
+  highlightLines,
+  languageOfTag,
+} from '@otheater/client';
+import { codeListSpans } from './code-colors.js';
 import type { ListLine, ListSpan } from '../layout/scroll-list.js';
 import { TOKEN } from '../layout/theme.js';
 
@@ -22,10 +30,20 @@ const COLUMN_GAP = ' │ ';
 /** Below this many cells a column of a table is not narrowed: the table becomes a list instead. */
 const MIN_COLUMN = 3;
 
+/** How the markdown is drawn: `highlight` colours the code blocks by their language (N424). */
+export interface MarkdownOptions {
+  readonly highlight?: boolean | undefined;
+}
+
 /** The rows of `source` at `width` cells: each with its plain text and its styled spans. */
-export function markdownLines(source: string, width: number): ListLine[] {
+export function markdownLines(
+  source: string,
+  width: number,
+  options: MarkdownOptions = {},
+): ListLine[] {
   const room = Math.max(1, width);
-  const rows = trimBlank(blocks(new Lexer(LEXER_OPTIONS).lex(source), room));
+  const highlight = options.highlight ?? true;
+  const rows = trimBlank(blocks(new Lexer(LEXER_OPTIONS).lex(source), room, highlight));
   return rows.length === 0 ? [{ text: '' }] : rows.map(lineOf);
 }
 
@@ -74,7 +92,7 @@ function trimBlank(rows: Row[]): Row[] {
 
 // ---- Blocks ------------------------------------------------------------------------------------
 
-function blocks(tokens: readonly Token[], width: number): Row[] {
+function blocks(tokens: readonly Token[], width: number, highlight: boolean): Row[] {
   const rows: Row[] = [];
   for (const token of tokens) {
     if (token.type === 'space') {
@@ -82,12 +100,12 @@ function blocks(tokens: readonly Token[], width: number): Row[] {
       if (rows.length > 0 && !isBlank(rows.at(-1) ?? [])) rows.push([]);
       continue;
     }
-    rows.push(...block(token, width));
+    rows.push(...block(token, width, highlight));
   }
   return rows;
 }
 
-function block(token: Token, width: number): Row[] {
+function block(token: Token, width: number, highlight: boolean): Row[] {
   switch (token.type) {
     case 'paragraph':
     case 'text': {
@@ -102,17 +120,17 @@ function block(token: Token, width: number): Row[] {
       return wrapSpans(inline(heading.tokens, { bold: true, color: TOKEN.accent }), width);
     }
     case 'code':
-      return codeBlock(token as Tokens.Code, width);
+      return codeBlock(token as Tokens.Code, width, highlight);
     case 'blockquote': {
       const quote = token as Tokens.Blockquote;
       const room = Math.max(1, width - cellWidth(QUOTE_BAR));
-      return blocks(quote.tokens, room).map((row) => [
+      return blocks(quote.tokens, room, highlight).map((row) => [
         { text: QUOTE_BAR, color: TOKEN.border },
         ...row.map((span) => ({ ...span, italic: true })),
       ]);
     }
     case 'list':
-      return list(token as Tokens.List, width);
+      return list(token as Tokens.List, width, highlight);
     case 'table':
       return table(token as Tokens.Table, width);
     case 'hr':
@@ -129,21 +147,34 @@ function block(token: Token, width: number): Row[] {
   }
 }
 
-function codeBlock(code: Tokens.Code, width: number): Row[] {
+/**
+ * A code block behind its bar: in the colour of code, or coloured by the language of its tag with
+ * `highlight` (N424) [proposta], where a token with no colour keeps the colour of code.
+ */
+function codeBlock(code: Tokens.Code, width: number, highlight: boolean): Row[] {
   const room = Math.max(1, width - cellWidth(CODE_BAR));
   const bar: ListSpan = { text: CODE_BAR, color: TOKEN.border };
   const head: Row[] =
     code.lang === undefined || code.lang === '' ? [] : [[bar, { text: code.lang, dim: true }]];
+  const language = highlight ? languageOfTag(code.lang) : undefined;
+  if (language === undefined) {
+    return [
+      ...head,
+      ...code.text
+        .split('\n')
+        .flatMap((line) => breakLine(line, room))
+        .map((piece): Row => [bar, { text: piece, color: TOKEN.info }]),
+    ];
+  }
   return [
     ...head,
-    ...code.text
-      .split('\n')
-      .flatMap((line) => breakLine(line, room))
-      .map((piece): Row => [bar, { text: piece, color: TOKEN.info }]),
+    ...highlightLines(code.text, language)
+      .flatMap((line) => breakSpans(line, room))
+      .map((piece): Row => [bar, ...codeListSpans(piece, TOKEN.info)]),
   ];
 }
 
-function list(token: Tokens.List, width: number): Row[] {
+function list(token: Tokens.List, width: number, highlight: boolean): Row[] {
   const start = typeof token.start === 'number' ? token.start : 1;
   const markers = token.items.map((item, at) => {
     const base = token.ordered ? `${String(start + at)}. ` : BULLET;
@@ -154,7 +185,7 @@ function list(token: Tokens.List, width: number): Row[] {
   const indent = ' '.repeat(markerWidth);
   const rows: Row[] = [];
   token.items.forEach((item, at) => {
-    const body = trimBlank(blocks(item.tokens, room));
+    const body = trimBlank(blocks(item.tokens, room, highlight));
     const marker = (markers[at] ?? BULLET).padEnd(markerWidth);
     (body.length === 0 ? [[]] : body).forEach((row, line) => {
       rows.push([line === 0 ? { text: marker, color: TOKEN.accent } : { text: indent }, ...row]);

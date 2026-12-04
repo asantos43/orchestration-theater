@@ -1020,6 +1020,41 @@ function drawDiff(mode) {
   footV([['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']]);
 }
 
+/* --- #570 parte 5: realce de sintaxe nos blocos de código e no diff (ui.chat.highlight: on, off) --- */
+// Escolha do dono de 2026-12-04: as gramáticas Lezer, as mesmas do visualizador da web (N424). As cores por classe são [proposta].
+function bodyRealce(on) {
+  // Um trecho de código como segmentos: [texto, classe de sintaxe]; sem realce, tudo na cor base.
+  const code = (parts, base) => parts.map(([t, c]) => [t, on && c !== '' ? c : base]);
+  return (ix, y, iw) => {
+    seg(ix, y++, [['você', 'you'], [' · 09:52', 'dim']]);
+    put(ix, y++, 'Como ficou o redirect?', '');
+    y++;
+    seg(ix, y++, [['diretor', 'acc'], [' · 09:52', 'dim']]);
+    y = liveRow(ix, y, iw, true, 'ok', 'Editou', 'packages/api/src/auth/redirect.ts', '', true);
+    seg(ix + 2, y++, [['± ', 'dim'], ['packages/api/src/auth/redirect.ts', 'dim']]);
+    put(ix + 4, y++, '@@ -10,3 +10,4 @@', 'acc');
+    seg(ix + 4, y++, code([[' ', ''], ['  ', ''], ['export', 'acc'], [' ', ''], ['function', 'acc'], [' redirectOf(provider: ', ''], ['Provider', 'sys'], ['): ', ''], ['string', 'sys'], [' {', '']], 'dim'));
+    seg(ix + 4, y++, code([['-', ''], ['    ', ''], ['return', 'acc'], [' env.', ''], ['OAUTH_REDIRECT', 'info'], [';', '']], 'del'));
+    seg(ix + 4, y++, code([['+', ''], ['    ', ''], ['if', 'acc'], [' (provider === ', ''], ["'github'", 'ok'], [') ', ''], ['return', 'acc'], [' env.', ''], ['GITHUB_REDIRECT', 'info'], [';', '']], 'add'));
+    seg(ix + 4, y++, code([['+', ''], ['    ', ''], ['return', 'acc'], [' env.', ''], ['GOOGLE_REDIRECT', 'info'], [';', '']], 'add'));
+    y++;
+    put(ix, y++, 'Assim fica o uso, com o tempo de espera em segundos:', '');
+    seg(ix, y++, [['│ ', 'dim'], ['ts', 'dim']]);
+    seg(ix, y++, [['│ ', 'dim'], ...code([['// o GitHub tem o próprio redirect', 'dim']], 'info')]);
+    seg(ix, y++, [['│ ', 'dim'], ...code([['const', 'acc'], [' url = redirectOf(', ''], ["'github'", 'ok'], [');', '']], 'info')]);
+    seg(ix, y++, [['│ ', 'dim'], ...code([['await', 'acc'], [' login(url, { timeout: ', ''], ['30', 'warn'], [', retry: ', ''], ['true', 'warn'], [' });', '']], 'info')]);
+    y++;
+    put(ix, y++, on ? 'Palavras-chave no destaque, textos em verde, números em amarelo, tipos em roxo, comentários esmaecidos.' : 'Com off, o código fica numa cor só (o bloco) ou na cor da linha (o diff).', 'dim');
+  };
+}
+function drawRealce(on) {
+  reset(); header('');
+  sideRail();
+  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyRealce(on),
+    hint: [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
+  footV([['↑↓', 'linha'], ['enter', 'expande'], ['^P', 'paleta']]);
+}
+
 /* --- V5 e V6: permissão com diff e três escolhas (3a), diff recolhível no chat (3b), unificado e lado a lado (3c) --- */
 function permDiffCard(ix, iw, sbs) {
   const dw = Math.min(iw, sbs ? 130 : 100);
@@ -1368,6 +1403,8 @@ const SCREENS = {
   coresmono: { label: 'Cores do chat (mono)', desc: 'ui.chat.colors: mono. Sem cor nem fundo: o que separa as partes é o negrito e o sublinhado; a linha do Diretor fica esmaecida', src: '#570 (parte 3) e as escolhas do dono de 2026-12-03 (todos os itens, a chave ui.chat.colors, o clique com xdg-open). As chaves ui.chat.colors (auto, mono, high-contrast) e ui.chat.links (click, osc8, off) são [proposta]; o high-contrast troca o texto esmaecido pelo forte e os fundos pelos mais fortes do tema.', draw() { drawColors(true); } },
   diff: { label: 'Diff das edições', desc: 'ui.chat.diff: color. Com as ferramentas abertas, a edição mostra o diff do arquivo: linhas acrescentadas em verde, removidas em vermelho, cabeças @@ na cor de destaque; o corte diz quantas linhas faltam', src: '#570 (parte 4) e a escolha do dono de 2026-12-04 (o diff vem no update, N423). O adaptador calcula o diff unificado do conteúdo ACP diff; o daemon o mascara e o corta (events.tool_diff, events.tool_diff_max_lines, padrão 200) [V: testes]. A chave ui.chat.diff (color, plain, off), a marca ±, o recuo e o diff só com ui.chat.tools: expanded são [proposta].', draw() { drawDiff('color'); } },
   diffplain: { label: 'Diff das edições (plain)', desc: 'ui.chat.diff: plain. As mesmas linhas, sem cor; os sinais + e - seguem legíveis. Com off, o diff some e fica só o arquivo (→)', src: '#570 (parte 4) e a escolha do dono de 2026-12-04 (o diff vem no update, N423). O adaptador calcula o diff unificado do conteúdo ACP diff; o daemon o mascara e o corta (events.tool_diff, events.tool_diff_max_lines, padrão 200) [V: testes]. A chave ui.chat.diff (color, plain, off), a marca ±, o recuo e o diff só com ui.chat.tools: expanded são [proposta].', draw() { drawDiff('plain'); } },
+  realce: { label: 'Realce de sintaxe', desc: 'ui.chat.highlight: on. O bloco de código da resposta e as linhas do diff ganham as cores da linguagem: palavras-chave, textos, números, tipos, comentários; a marca + e - e o resto ficam na cor da linha', src: '#570 (parte 5) e a escolha do dono de 2026-12-04 (as gramáticas Lezer da web, N424). O cliente colore o código com os parsers Lezer, sem o CodeMirror, para a TUI e a web [V: testes]. A chave ui.chat.highlight (on, off), as cores por classe e o realce do diff por trecho são [proposta].', draw() { drawRealce(true); } },
+  realceoff: { label: 'Realce de sintaxe (off)', desc: 'ui.chat.highlight: off. O bloco de código numa cor só e o diff na cor de cada linha, como antes', src: '#570 (parte 5) e a escolha do dono de 2026-12-04 (as gramáticas Lezer da web, N424). O cliente colore o código com os parsers Lezer, sem o CodeMirror, para a TUI e a web [V: testes]. A chave ui.chat.highlight (on, off), as cores por classe e o realce do diff por trecho são [proposta].', draw() { drawRealce(false); } },
 };
 
 /* ---------------- render ---------------- */
