@@ -328,6 +328,8 @@
         "locale": "en",
         "thought": "Thought: {{text}}",
         "plan": "Plan {{done}} of {{count}}",
+        "diffOmitted_one": "… {{count}} line cut (events.tool_diff_max_lines)",
+        "diffOmitted_other": "… {{count}} lines cut (events.tool_diff_max_lines)",
         "seconds": "{{seconds}} s",
         "minutes": "{{minutes}} min {{seconds}} s",
         "took": "turn of {{duration}}",

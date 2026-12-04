@@ -32,6 +32,8 @@ import type { ShellAsk } from './shell.js';
 export type TurnUpdate = Extract<ChatServerMessage, { type: 'turn_update' }>['update'];
 type ToolCallUpdate = Extract<TurnUpdate, { kind: 'tool_call' }>;
 type PlanUpdate = Extract<TurnUpdate, { kind: 'plan' }>;
+/** The change a tool call made to one file, as unified diff lines (#570 part 4, N423). */
+export type TurnToolDiff = NonNullable<ToolCallUpdate['diffs']>[number];
 
 /** The figures of a turn for its footer (#570), with the time it ended. */
 export type TurnFigures = NonNullable<
@@ -53,6 +55,8 @@ export type TurnItem =
       readonly toolKind: ToolCallUpdate['toolKind'];
       readonly status: ToolCallUpdate['status'];
       readonly locations: readonly string[];
+      /** The changes it made to files (N423): the last update that brought them wins. */
+      readonly diffs: readonly TurnToolDiff[];
     }
   | { readonly kind: 'plan'; readonly entries: PlanUpdate['entries'] };
 
@@ -342,6 +346,7 @@ export function turnItemsWith(items: readonly TurnItem[], update: TurnUpdate): r
           toolKind: update.toolKind,
           status: update.status,
           locations: (update.locations ?? []).map((location) => location.path),
+          diffs: update.diffs ?? [],
         },
       ];
     case 'tool_call_update': {
@@ -360,6 +365,7 @@ export function turnItemsWith(items: readonly TurnItem[], update: TurnUpdate): r
             toolKind: update.toolKind ?? 'other',
             status: update.status ?? 'pending',
             locations: (update.locations ?? []).map((location) => location.path),
+            diffs: update.diffs ?? [],
           },
         ];
       }
@@ -371,6 +377,7 @@ export function turnItemsWith(items: readonly TurnItem[], update: TurnUpdate): r
         ...(update.locations === undefined
           ? {}
           : { locations: update.locations.map((location) => location.path) }),
+        ...(update.diffs === undefined ? {} : { diffs: update.diffs }),
       };
       return items.map((item, index) => (index === at ? changed : item));
     }

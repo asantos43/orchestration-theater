@@ -133,6 +133,10 @@ const TURN_COLOR: Readonly<Record<TurnRowTone, string | undefined>> = {
   wait: TOKEN.warn,
   dim: TOKEN.dim,
   plain: undefined,
+  // A diff (N423): added green, removed red, the `@@` heads in the accent [proposta].
+  add: TOKEN.ok,
+  del: TOKEN.error,
+  hunk: TOKEN.accent,
 };
 
 /**
@@ -145,7 +149,7 @@ export function turnLines(rows: readonly TurnRow[], width: number): readonly Lis
     const room = Math.max(1, width - lead.length);
     const color = TURN_COLOR[row.tone];
     return row.text.split('\n').flatMap((part, partAt) =>
-      wrapText(part, room).map((text, at) => ({
+      (row.verbatim === true ? breakLine(part, room) : wrapText(part, room)).map((text, at) => ({
         text: `${partAt === 0 && at === 0 ? lead : ' '.repeat(lead.length)}${text}`,
         color,
       })),

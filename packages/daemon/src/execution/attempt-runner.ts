@@ -64,6 +64,7 @@ import type { SessionLease, SessionPool } from './pool.js';
 import type { ExecutionSettings } from './settings.js';
 import type { Logger } from '../logger.js';
 import { limitHitOf, type LimitHit, type QuotaService } from '../quota/service.js';
+import { toolDiffForLog } from './tool-diff.js';
 
 /** What an attempt needs to run (the Director fills it in from the demand and the role). */
 export interface AttemptSpec {
@@ -1735,7 +1736,7 @@ export class AttemptRunner {
     void context.journal.write(
       buildDaemonEvent('session.update', {
         sessionId,
-        update,
+        update: toolDiffForLog(update, this.#options.settings.toolDiff),
         ...this.#correlation(context),
       }),
       { lastEventAt: now },

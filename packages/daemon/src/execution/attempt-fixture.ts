@@ -51,6 +51,7 @@ export const QUIET_SETTINGS: ExecutionSettings = {
   continuePrompt: 'carry on',
   package: DEFAULT_PACKAGE_SETTINGS,
   terminalOutput: { mode: 'truncated', maxBytes: 64 * 1024 },
+  toolDiff: { mode: 'truncated', maxLines: 200 },
 };
 
 /** A real git repository with one commit, in a temporary directory. */

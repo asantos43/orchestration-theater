@@ -98,6 +98,7 @@ describe('turnItemsWith', () => {
         toolKind: 'read',
         status: 'completed',
         locations: ['a.ts'],
+        diffs: [],
       },
     ]);
   });
@@ -116,8 +117,30 @@ describe('turnItemsWith', () => {
         toolKind: 'other',
         status: 'failed',
         locations: [],
+        diffs: [],
       },
     ]);
+  });
+
+  it('keeps the diffs of a tool call, replaced by an update that brings them (N423)', () => {
+    const diff = { path: 'a.ts', lines: ['@@ -1 +1 @@', '-a', '+b'] };
+    let items = turnItemsWith([], {
+      kind: 'tool_call',
+      toolCallId: 'T1',
+      title: 'Edit a.ts',
+      toolKind: 'edit',
+      status: 'in_progress',
+      diffs: [diff],
+    });
+    items = turnItemsWith(items, {
+      kind: 'tool_call_update',
+      toolCallId: 'T1',
+      status: 'completed',
+    });
+    expect(items[0]?.kind === 'tool' ? items[0].diffs : []).toEqual([diff]);
+    const next = { path: 'a.ts', lines: ['@@ -1 +1 @@', '-a', '+c'], omitted: 2 };
+    items = turnItemsWith(items, { kind: 'tool_call_update', toolCallId: 'T1', diffs: [next] });
+    expect(items[0]?.kind === 'tool' ? items[0].diffs : []).toEqual([next]);
   });
 
   it('keeps one plan, the last one', () => {
@@ -224,6 +247,7 @@ describe('turnRows', () => {
     toolKind: 'read',
     status: 'completed',
     locations: ['a.ts'],
+    diffs: [],
   } as const;
   const plan: TurnBody['items'][number] = {
     kind: 'plan',
@@ -243,6 +267,39 @@ describe('turnRows', () => {
       { mark: '→', tone: 'dim', depth: 1, text: 'a.ts' },
     ]);
     expect(turnRows(t, body([tool]), 'hidden')).toEqual([]);
+  });
+
+  it('paints the diff of an edit under ui.chat.diff, only when expanded (N423)', () => {
+    const edit = {
+      ...tool,
+      title: 'Edit a.ts',
+      locations: ['a.ts', 'b.ts'],
+      diffs: [{ path: 'a.ts', lines: ['@@ -1,2 +1,2 @@', ' keep', '-old', '+new'], omitted: 3 }],
+    };
+    expect(turnRows(t, body([edit]), 'expanded', 'color')).toEqual([
+      { mark: '✓', tone: 'ok', depth: 0, text: 'Edit a.ts' },
+      { mark: '→', tone: 'dim', depth: 1, text: 'b.ts' },
+      { mark: '±', tone: 'dim', depth: 1, text: 'a.ts' },
+      { mark: '', tone: 'hunk', depth: 2, text: '@@ -1,2 +1,2 @@', verbatim: true },
+      { mark: '', tone: 'dim', depth: 2, text: ' keep', verbatim: true },
+      { mark: '', tone: 'del', depth: 2, text: '-old', verbatim: true },
+      { mark: '', tone: 'add', depth: 2, text: '+new', verbatim: true },
+      { mark: '', tone: 'dim', depth: 2, text: 'turn.diffOmitted {"count":3}' },
+    ]);
+    const plain = turnRows(t, body([edit]), 'expanded', 'plain');
+    expect(plain.slice(3, 7).map((row) => row.tone)).toEqual(['plain', 'plain', 'plain', 'plain']);
+    expect(turnRows(t, body([edit]), 'expanded', 'off')).toEqual([
+      { mark: '✓', tone: 'ok', depth: 0, text: 'Edit a.ts' },
+      { mark: '→', tone: 'dim', depth: 1, text: 'a.ts' },
+      { mark: '→', tone: 'dim', depth: 1, text: 'b.ts' },
+    ]);
+    expect(turnRows(t, body([edit]), 'collapsed', 'color')).toHaveLength(1);
+    const text = entryTextOf(
+      t,
+      { id: 'e1', who: 'director', at: 0, body: body([edit]) },
+      { tools: 'expanded', diff: 'off' },
+    );
+    expect(text.turn).toHaveLength(3);
   });
 
   it('gives each state of a tool its mark and tone', () => {

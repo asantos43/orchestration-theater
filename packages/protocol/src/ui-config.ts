@@ -403,6 +403,13 @@ export const UI_CHAT_COLORS_MODES = ['auto', 'mono', 'high-contrast'] as const;
  * `off` leaves it as text [proposta]. The web always opens them.
  */
 export const UI_CHAT_LINKS_MODES = ['click', 'osc8', 'off'] as const;
+/**
+ * The changes an edit tool made to a file, in the open lines of a tool call of the chat (#570,
+ * N423): `color` (default) paints the added lines green, the removed ones red and the `@@` heads in
+ * the accent; `plain` shows the lines without colour; `off` leaves them out [proposta]. They show only
+ * with `ui.chat.tools: expanded`.
+ */
+export const UI_CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -423,7 +430,8 @@ export const UI_CHAT_LINKS_MODES = ['click', 'osc8', 'off'] as const;
  * - `turnFooter` (issue #570): `full` (default), `time` or `off`;
  * - `options` (issue #570, N421): `list` (default) or `text`;
  * - `colors` (issue #570, N422): `auto` (default), `mono` or `high-contrast`;
- * - `links` (issue #570, N422): `click` (default), `osc8` or `off`.
+ * - `links` (issue #570, N422): `click` (default), `osc8` or `off`;
+ * - `diff` (issue #570, N423): `color` (default), `plain` or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -441,6 +449,7 @@ export const UiChatConfigSchema = z.strictObject({
   options: z.enum(UI_CHAT_OPTIONS_MODES).default('list'),
   colors: z.enum(UI_CHAT_COLORS_MODES).default('auto'),
   links: z.enum(UI_CHAT_LINKS_MODES).default('click'),
+  diff: z.enum(UI_CHAT_DIFF_MODES).default('color'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

@@ -442,6 +442,7 @@ describe('parseConfig', () => {
       options: 'list',
       colors: 'auto',
       links: 'click',
+      diff: 'color',
     });
     const yaml =
       'ui:\n  chat:\n    queue: hold\n    suggestions: 0\n    esc: off\n    decisionClick: select\n';
@@ -461,6 +462,7 @@ describe('parseConfig', () => {
       options: 'list',
       colors: 'auto',
       links: 'click',
+      diff: 'color',
     });
     expect(parseConfig('ui:\n  chat:\n    directorFooter: off\n').ui.chat.directorFooter).toBe(
       'off',

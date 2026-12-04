@@ -6,6 +6,7 @@ import {
   type RawUpdate,
   type ToolCallStatus,
   type ToolKind,
+  toolDiffsOf,
 } from '@otheater/core';
 
 /**
@@ -404,6 +405,7 @@ export function normalizeClaudeUpdate(
       const toolCallId = text(update.toolCallId);
       if (toolCallId === undefined) return null;
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call',
         toolCallId,
@@ -411,6 +413,7 @@ export function normalizeClaudeUpdate(
         toolKind: toolKindOf(update) ?? 'other',
         status: statusOf(update.status) ?? 'pending',
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'tool_call_update': {
@@ -420,6 +423,7 @@ export function normalizeClaudeUpdate(
       const toolKind = toolKindOf(update);
       const status = statusOf(update.status);
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call_update',
         toolCallId,
@@ -427,6 +431,7 @@ export function normalizeClaudeUpdate(
         ...(toolKind === undefined ? {} : { toolKind }),
         ...(status === undefined ? {} : { status }),
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'plan':

@@ -194,6 +194,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `ui.chat.options` | `list` (a lista numerada no fim da última resposta do Diretor vira opções; a escolha envia "N. rótulo"), `text` (a lista fica só no texto) | issue #570, N421 | [proposta] |
 | `ui.chat.colors` | `auto` (as cores do `ui.theme`, com o fundo da mensagem do Produtor e do bloco de comando), `mono` (sem cor nem fundo; negrito, itálico e sublinhado), `high-contrast` (sem texto esmaecido, fundos mais fortes) | issue #570, N422 | [proposta] |
 | `ui.chat.links` | `click` (o clique no link abre o endereço no navegador do sistema), `osc8` (o link vira hyperlink do terminal), `off` (só texto); só na TUI | issue #570, N422 | [proposta] |
+| `ui.chat.diff` | `color` (as linhas do diff das ferramentas de edição, com `ui.chat.tools: expanded`: acrescentadas em verde, removidas em vermelho, cabeças `@@` na cor de destaque), `plain` (sem cor), `off` (sem o diff) | issue #570, N423 | [proposta] |
+| `events.tool_diff` e `events.tool_diff_max_lines` | `truncated` (o diff das ferramentas de edição vai no `session.update`, mascarado e cortado em `tool_diff_max_lines` linhas, padrão 200), `full` (mascarado, sem corte), `off` (sem o diff) | issue #570, N423 | [proposta] |
 | `permissions.async` | `on` (pausa e pergunta), `off` (só a política síncrona de hoje) | P15 | D6 (N390) com os modos [proposta] |
 | `direct.readonly_sandbox` | `sandbox`, `check_writes`, `off` | P15 | D6 com os modos [proposta] |
 | `browser.screencast.quality` e `browser.screencast.max_fps` | padrão `70` e `15` | P16 | [proposta] (o desempenho é [a confirmar], §5.19) |

@@ -450,6 +450,30 @@ describe('the chat in the api data mode', () => {
     expect(query(app.container, '.m.orq .turn-foot').textContent).toMatch(/^✓ .*6 s/);
   });
 
+  it('paints the diff of an edit tool when the tools are expanded (#570, N423)', async () => {
+    const app = await mountChat(chatDaemon({ ui: { chat: { tools: 'expanded' } } }).fetch);
+    const socket = await connect(app);
+    act(() => {
+      socket.receive({
+        type: 'turn_update',
+        eventId: 1,
+        sessionId: 'S1',
+        update: {
+          kind: 'tool_call',
+          toolCallId: 'T1',
+          title: 'Edit a.ts',
+          toolKind: 'edit',
+          status: 'completed',
+          diffs: [{ path: 'a.ts', lines: ['@@ -1 +1 @@', '-old', '+new'] }],
+        },
+      });
+    });
+    await settle(() => app.container.querySelector('.m.orq .turn .t-add') !== null, 'the diff');
+    expect(query(app.container, '.m.orq .turn .t-hunk').textContent).toBe('@@ -1 +1 @@');
+    expect(query(app.container, '.m.orq .turn .t-del').textContent).toBe('-old');
+    expect(query(app.container, '.m.orq .turn .t-add').textContent).toBe('+new');
+  });
+
   it('draws the reply of the Director as markdown and opens its links in a new tab (#566)', async () => {
     const { fetch } = chatDaemon();
     const app = await mountChat(fetch);

@@ -557,6 +557,15 @@ export type ConsultantWebMode = (typeof CONSULTANT_WEB_MODES)[number];
 export const CHAT_TRAJECTORY_MODES = ['full', 'tools', 'off'] as const;
 export type ChatTrajectoryMode = (typeof CHAT_TRAJECTORY_MODES)[number];
 /**
+ * `events.tool_diff` (issue #570, part 4, N423) [proposta]: the diffs of the edit tools the clients
+ * report (the ACP `diff` content), as the unified diff lines of the `diffs` of a `tool_call` in the
+ * `session.update` events. `truncated` (default) keeps at most `events.tool_diff_max_lines` lines of
+ * one call and says how many it left out; `full` keeps all; `off` keeps none. The lines are masked
+ * as the output of a terminal is, in every mode.
+ */
+export const TOOL_DIFF_MODES = ['truncated', 'full', 'off'] as const;
+export type ToolDiffMode = (typeof TOOL_DIFF_MODES)[number];
+/**
  * `scenarios.director_switch.in_turn` (P14, N242, [proposta]): what a manual switch of the Director
  * does when the Director is in the middle of a turn. `wait` (default): the switch waits for the
  * turn to end; `interrupt`: the turn is interrupted (as `/stop` does) and the switch happens now.
@@ -4150,6 +4159,10 @@ export const DaemonConfigSchema = z
           (bytes) => bytes > 0,
           'expected a size above zero',
         ).prefault('64KB'),
+        /** #570 part 4 (N423) [proposta]: the diffs of the edit tools in `session.update`. */
+        tool_diff: z.enum(TOOL_DIFF_MODES).default('truncated'),
+        /** #570 part 4 (N423) [proposta]: the most diff lines of one tool call `tool_diff: truncated` keeps. */
+        tool_diff_max_lines: z.int().min(1).max(100_000).default(200),
         /**
          * P15 of Phase 8 (N222 (a)) [proposta]: a wait of the prompt queue or of the session pool that
          * lasts this long is written as `wait.started` and `wait.ended` (the spans `otheater.wait` are

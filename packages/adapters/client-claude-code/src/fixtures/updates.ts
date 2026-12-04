@@ -111,6 +111,24 @@ export const UPDATE_FIXTURES: readonly UpdateFixture[] = [
     expected: { kind: 'tool_call_update', toolCallId: 'toolu_01', status: 'completed' },
   },
   {
+    name: 'a tool call update with the diff of an edit (#570, N423)',
+    raw: {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'toolu_04',
+      status: 'completed',
+      content: [
+        { type: 'content', content: { type: 'text', text: 'done' } },
+        { type: 'diff', path: '/work/src/a.ts', oldText: 'a\nb\nc\n', newText: 'a\nB\nc\n' },
+      ],
+    },
+    expected: {
+      kind: 'tool_call_update',
+      toolCallId: 'toolu_04',
+      status: 'completed',
+      diffs: [{ path: '/work/src/a.ts', lines: ['@@ -1,3 +1,3 @@', ' a', '-b', '+B', ' c'] }],
+    },
+  },
+  {
     name: 'a plan',
     raw: {
       sessionUpdate: 'plan',

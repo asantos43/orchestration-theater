@@ -344,6 +344,18 @@
 .m .turn .t-dim {
   color: var(--faint);
 }
+/* The lines of a diff of an edit tool (`ui.chat.diff: color`, issue #570, N423) [proposta]. */
+.m .turn .t-add {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.m .turn .t-del {
+  color: var(--err);
+  background: var(--err-soft);
+}
+.m .turn .t-hunk {
+  color: var(--accent);
+}
 .m .turn-foot {
   color: var(--faint);
 }

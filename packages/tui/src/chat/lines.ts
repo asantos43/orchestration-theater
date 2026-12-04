@@ -51,7 +51,7 @@ export function messageOf(
   return entryTextOf(scoped(t), entry, options);
 }
 
-/** The messages of the chat; `options` are `ui.chat.tools` and `ui.chat.turnFooter` (#570). */
+/** The messages of the chat; `options` are `ui.chat.tools`, `ui.chat.turnFooter` and `ui.chat.diff` (#570). */
 export function messagesOf(
   t: Translate,
   entries: readonly ChatEntry[],

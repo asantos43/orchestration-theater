@@ -9,6 +9,7 @@ import {
   type RawUpdate,
   type ToolCallStatus,
   type ToolKind,
+  toolDiffsOf,
 } from '@otheater/core';
 
 /**
@@ -219,6 +220,7 @@ function convert(update: Record<string, unknown>): NormalizedUpdate | null {
       const title = text(update.title);
       if (toolCallId === undefined || title === undefined) return null;
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call',
         toolCallId,
@@ -226,6 +228,7 @@ function convert(update: Record<string, unknown>): NormalizedUpdate | null {
         toolKind: toolKindOf(update.kind),
         status: statusOf(update.status) ?? 'pending',
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'tool_call_update': {
@@ -234,6 +237,7 @@ function convert(update: Record<string, unknown>): NormalizedUpdate | null {
       const title = text(update.title);
       const status = statusOf(update.status);
       const locations = locationsOf(update.locations);
+      const diffs = toolDiffsOf(update.content);
       return {
         kind: 'tool_call_update',
         toolCallId,
@@ -243,6 +247,7 @@ function convert(update: Record<string, unknown>): NormalizedUpdate | null {
           : { toolKind: toolKindOf(update.kind) }),
         ...(status === undefined ? {} : { status }),
         ...(locations === undefined ? {} : { locations }),
+        ...(diffs === undefined ? {} : { diffs }),
       };
     }
     case 'plan': {

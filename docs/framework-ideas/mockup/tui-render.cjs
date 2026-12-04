@@ -979,6 +979,47 @@ function drawColors(mono) {
   footV([['enter', 'envia'], ['^P', 'paleta']]);
 }
 
+/* --- #570 parte 4: o diff das ferramentas de edição (ui.chat.diff: color, plain, off; com ui.chat.tools: expanded) --- */
+// Escolha do dono de 2026-12-04: o diff vem no update (N423). A marca ±, o recuo e as cores são [proposta].
+const DIFF_LINES = [
+  ['@@ -10,4 +10,5 @@', 'acc'],
+  ['   export function redirectOf(provider: Provider): string {', ''],
+  ['-    return env.OAUTH_REDIRECT;', 'del'],
+  ['+    if (provider === "github") return env.GITHUB_REDIRECT;', 'add'],
+  ['+    return env.GOOGLE_REDIRECT;', 'add'],
+  ['   }', ''],
+];
+function bodyDiff(mode) {
+  return (ix, y, iw) => {
+    seg(ix, y++, [['você', 'you'], [' · 09:45', 'dim']]);
+    put(ix, y++, 'Separe o redirect do Google e do GitHub.', '');
+    y++;
+    seg(ix, y++, [['diretor', 'acc'], [' · 09:45', 'dim']]);
+    y = liveRow(ix, y, iw, true, 'ok', 'Editou', 'packages/api/src/auth/redirect.ts', '', true);
+    if (mode !== 'off') {
+      seg(ix + 2, y++, [['± ', 'dim'], ['packages/api/src/auth/redirect.ts', 'dim']]);
+      DIFF_LINES.forEach(([t, c]) => put(ix + 4, y++, t, mode === 'color' ? c : ''));
+    } else put(ix + 4, y++, '→ packages/api/src/auth/redirect.ts', 'dim');
+    y = liveRow(ix, y, iw, true, 'ok', 'Editou', 'packages/api/.env.example', '');
+    if (mode !== 'off') {
+      seg(ix + 2, y++, [['± ', 'dim'], ['packages/api/.env.example', 'dim']]);
+      [['@@ -3,1 +3,2 @@', 'acc'], ['-OAUTH_REDIRECT=http://localhost:3000/cb', 'del'], ['+GOOGLE_REDIRECT=http://localhost:3000/auth/google', 'add'], ['+GITHUB_REDIRECT=http://localhost:3000/auth/github', 'add']]
+        .forEach(([t, c]) => put(ix + 4, y++, t, mode === 'color' ? c : ''));
+      put(ix + 4, y++, '… 37 linhas cortadas (events.tool_diff_max_lines)', 'dim');
+    } else put(ix + 4, y++, '→ packages/api/.env.example', 'dim');
+    y = liveRow(ix, y, iw, false, 'ok', 'Rodou', 'pnpm test auth', '12 ok · 4 s');
+    y++;
+    put(ix, y++, 'Pronto: o GitHub usa GITHUB_REDIRECT e o Google, GOOGLE_REDIRECT. Os 12 testes de auth passam.', '');
+  };
+}
+function drawDiff(mode) {
+  reset(); header('');
+  sideRail();
+  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyDiff(mode),
+    hint: [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['^T', 'key'], [' recolhe tudo  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
+  footV([['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']]);
+}
+
 /* --- V5 e V6: permissão com diff e três escolhas (3a), diff recolhível no chat (3b), unificado e lado a lado (3c) --- */
 function permDiffCard(ix, iw, sbs) {
   const dw = Math.min(iw, sbs ? 130 : 100);
@@ -1325,6 +1366,8 @@ const SCREENS = {
   opcoesdica: { label: 'Opções (fechadas)', desc: 'Com esc a lista fecha e a caixa volta; uma linha avisa que há opções e ^O as reabre. Qualquer mensagem do Produtor faz a lista sumir', src: '#570 (parte 2) e as escolhas do dono de 2026-12-03: o prompt pede o ask_producer e, quando a resposta traz escolhas no texto, uma lista numerada no fim; o cliente a torna selecionável; a escolha envia "N. rótulo"; só a última resposta, até o Produtor mandar outra mensagem [V]. A chave ui.chat.options (list, text), o foco igual ao do card de decisão, a Outra aberta por uma letra, e de 2 a 9 itens são [proposta]; o ^O é a tecla que já abre o card (decision.open) [V].', draw() { drawOptions('hint'); } },
   cores: { label: 'Cores do chat', desc: 'ui.chat.colors: auto. A mensagem do Produtor numa faixa de fundo, a saída do ! num bloco de fundo, os marcadores em verde, amarelo e vermelho, o link sublinhado com o endereço ao lado, o aviso em amarelo e a linha do Diretor em azul', src: '#570 (parte 3) e as escolhas do dono de 2026-12-03 (todos os itens, a chave ui.chat.colors, o clique com xdg-open). A web já tinha o fundo da mensagem, o código e os links [V]. As chaves ui.chat.colors (auto, mono, high-contrast) e ui.chat.links (click, osc8, off), os tons dos fundos (youBackground, codeBackground) e o amarelo do em curso são [proposta].', draw() { drawColors(false); } },
   coresmono: { label: 'Cores do chat (mono)', desc: 'ui.chat.colors: mono. Sem cor nem fundo: o que separa as partes é o negrito e o sublinhado; a linha do Diretor fica esmaecida', src: '#570 (parte 3) e as escolhas do dono de 2026-12-03 (todos os itens, a chave ui.chat.colors, o clique com xdg-open). As chaves ui.chat.colors (auto, mono, high-contrast) e ui.chat.links (click, osc8, off) são [proposta]; o high-contrast troca o texto esmaecido pelo forte e os fundos pelos mais fortes do tema.', draw() { drawColors(true); } },
+  diff: { label: 'Diff das edições', desc: 'ui.chat.diff: color. Com as ferramentas abertas, a edição mostra o diff do arquivo: linhas acrescentadas em verde, removidas em vermelho, cabeças @@ na cor de destaque; o corte diz quantas linhas faltam', src: '#570 (parte 4) e a escolha do dono de 2026-12-04 (o diff vem no update, N423). O adaptador calcula o diff unificado do conteúdo ACP diff; o daemon o mascara e o corta (events.tool_diff, events.tool_diff_max_lines, padrão 200) [V: testes]. A chave ui.chat.diff (color, plain, off), a marca ±, o recuo e o diff só com ui.chat.tools: expanded são [proposta].', draw() { drawDiff('color'); } },
+  diffplain: { label: 'Diff das edições (plain)', desc: 'ui.chat.diff: plain. As mesmas linhas, sem cor; os sinais + e - seguem legíveis. Com off, o diff some e fica só o arquivo (→)', src: '#570 (parte 4) e a escolha do dono de 2026-12-04 (o diff vem no update, N423). O adaptador calcula o diff unificado do conteúdo ACP diff; o daemon o mascara e o corta (events.tool_diff, events.tool_diff_max_lines, padrão 200) [V: testes]. A chave ui.chat.diff (color, plain, off), a marca ±, o recuo e o diff só com ui.chat.tools: expanded são [proposta].', draw() { drawDiff('plain'); } },
 };
 
 /* ---------------- render ---------------- */
