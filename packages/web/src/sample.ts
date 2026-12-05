@@ -401,6 +401,52 @@ export const SAMPLE_BUNDLES: readonly SampleBundle[] = [
   { id: 'fixtures-pt', version: '1.0.0', signature: 'invalid', on: false },
 ];
 
+/** A daemon of the tab Daemons in the example data (the mockup's `MOCK.daemons.achados`; the names are in the catalog). */
+export interface SampleDaemon {
+  readonly id: 'k1' | 'k2' | 'k3';
+  readonly address: string;
+  readonly origin: 'local' | 'tailnet';
+  readonly fingerprint: string;
+  readonly state: 'connected' | 'available' | 'unpaired';
+}
+
+export const SAMPLE_DAEMONS: readonly SampleDaemon[] = [
+  {
+    id: 'k1',
+    address: '127.0.0.1:7420',
+    origin: 'local',
+    fingerprint: '3F:A9:5C:E1:07:B2:9D:44',
+    state: 'connected',
+  },
+  {
+    id: 'k2',
+    address: 'estudio.exemplo.ts.net:7420',
+    origin: 'tailnet',
+    fingerprint: 'B8:12:6E:90:D3:7A:0F:C1',
+    state: 'available',
+  },
+  {
+    id: 'k3',
+    address: 'casa.exemplo.ts.net:7420',
+    origin: 'tailnet',
+    fingerprint: '51:C7:AA:3E:68:F4:12:9B',
+    state: 'unpaired',
+  },
+];
+
+/** The pairing code of the example (it never works: the example has no daemon) and its time left. */
+export const SAMPLE_PAIR_CODE = '482 913';
+export const SAMPLE_PAIR_LEFT = '04:32';
+/** The time left the "new code" button shows in the example (the mockup's `05:00`). */
+export const SAMPLE_PAIR_LEFT_NEW = '05:00';
+
+/** The paired devices of the example (names and "last access" are in the catalog). */
+export const SAMPLE_DEVICES: readonly { readonly id: 'p1' | 'p2' | 'p3' }[] = [
+  { id: 'p1' },
+  { id: 'p2' },
+  { id: 'p3' },
+];
+
 export interface SampleDirectSession {
   readonly id: 'd1' | 'd2';
   readonly executor: string;
