@@ -156,6 +156,16 @@ export const createBrowserTicket = defineRoute({
   errors: ['not_found', 'forbidden', 'recovering'],
 });
 
+/**
+ * The two unions go into the route as plain `ZodType`s of their messages. The route table of the
+ * API (`API_ROUTES`) is compared with `AnyApiRoute` as a whole, and handing it the discriminated
+ * unions as they are made the typed lint of `registry.ts` take 6 GB of memory instead of 1.5 GB
+ * (measured with `eslint packages/protocol/src/api/registry.ts`, Linux, 2026-12-04 [V]), which
+ * broke the `static` job of the CI by running out of the 8 GB heap.
+ */
+const BrowserServerMessageForRoute: z.ZodType<BrowserServerMessage> = BrowserServerMessageSchema;
+const BrowserClientMessageForRoute: z.ZodType<BrowserClientMessage> = BrowserClientMessageSchema;
+
 export const openBrowserSocket = defineRoute({
   id: 'openBrowserSocket',
   method: 'GET',
@@ -165,8 +175,8 @@ export const openBrowserSocket = defineRoute({
     'WebSocket of the browser screen of a scenario (frames and control); authenticated by a ticket',
   params: z.strictObject({ id: ScenarioIdSchema }),
   query: z.strictObject({ [CHAT_TICKET_PARAM]: ChatTicketSchema.shape.ticket }),
-  response: BrowserServerMessageSchema,
-  clientMessage: BrowserClientMessageSchema,
+  response: BrowserServerMessageForRoute,
+  clientMessage: BrowserClientMessageForRoute,
   errors: ['not_found', 'forbidden', 'unavailable'],
 });
 

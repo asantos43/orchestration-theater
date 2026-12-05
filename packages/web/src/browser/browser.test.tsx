@@ -137,9 +137,9 @@ afterEach(() => {
   publishActiveScenarioId(undefined);
 });
 
-async function mount(fetch: FetchLike, scenarioId: string | undefined = 'S1'): Promise<Mounted> {
+async function mount(fetch: FetchLike, scenarioId: string | null = 'S1'): Promise<Mounted> {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  publishActiveScenarioId(scenarioId);
+  publishActiveScenarioId(scenarioId ?? undefined);
   const sockets: TestSocket[] = [];
   class Made extends TestSocket {
     constructor(url: string) {
@@ -303,13 +303,10 @@ describe('the Browser tab in the api mode', () => {
       { type: 'mouse', action: 'down', x: 640, y: 360, button: 'right', clickCount: 2 },
       { type: 'mouse', action: 'up', x: 640, y: 360, button: 'right', clickCount: 1 },
     ]);
-    const wheel = new WheelEvent('wheel', {
-      bubbles: true,
-      cancelable: true,
-      clientX: 640,
-      clientY: 0,
-      deltaY: 120,
-    });
+    // happy-dom's WheelEvent is no MouseEvent (it has no clientX), so a wheel is a mouse event of
+    // the type 'wheel' with the deltas set by hand.
+    const wheel = mouse('wheel', { clientX: 640, clientY: 0 });
+    Object.defineProperties(wheel, { deltaX: { value: 0 }, deltaY: { value: 120 } });
     fire(view, wheel);
     expect(socket.frames('mouse').at(-1)).toMatchObject({
       action: 'wheel',
@@ -444,7 +441,7 @@ describe('the Browser tab in the api mode', () => {
   });
 
   it('asks for a scenario when there is none', async () => {
-    const app = await mount(browserDaemon(), undefined);
+    const app = await mount(browserDaemon(), null);
     expect(app.container.textContent).toContain('Open a scenario');
     expect(app.sockets).toHaveLength(0);
   });
