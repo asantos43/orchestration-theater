@@ -135,7 +135,7 @@ async function mergeBrowserSettings(
  * Producer's own browser (Phase 12): until an adapter for it exists it falls to `browser.fallback`
  * (N40, [proposta]): `shared` (default) runs in the shared profile; `wait` and `fail` both refuse,
  * because nothing can connect in this phase, so waiting would only be a slow refusal. `import`
- * (Phase 12) is refused.
+ * stays refused (`profile_unavailable`) until the owner decides it (Phase 12, P16 part 2).
  */
 export function effectiveProfile(
   config: Pick<BrowserConfig, 'profile' | 'fallback'>,
@@ -147,7 +147,7 @@ export function effectiveProfile(
     case 'import':
       throw new ToolRefusal(
         'profile_unavailable',
-        'browser.profile "import" needs the browser extension (Phase 12) and is not available yet.',
+        'browser.profile "import" is not available: it would have to read the cookies of a real browser profile and the keyring of the system, and the owner has not decided that. Set browser.profile to "shared" or "per_scenario".',
       );
     case 'extension':
       if (config.fallback === 'shared') return 'shared';

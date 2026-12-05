@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type {
+  BrowserElement,
   BrowserScreenMode,
   BrowserScreenPage,
   BrowserServerMessage,
@@ -30,6 +31,18 @@ export interface ScreenModel {
   readonly frame: ScreenFrame | undefined;
   /** The message of the last frame of the client the daemon refused; cleared by the next news. */
   readonly error: string | undefined;
+  /** The last hover answer of the "Indicar" mode (`inspect` with `pick: false`); `undefined` before the first. */
+  readonly hover: ElementAnswer | undefined;
+  /** The last frame of the client that failed was an `inspect`: the mode cannot go on (it is off, or there is no page). */
+  readonly inspectFailed: boolean;
+}
+
+/** What `element` said: `ref` is the one of the `inspect` it answers. */
+export interface ElementAnswer {
+  readonly ref: number;
+  readonly pick: boolean;
+  readonly element: BrowserElement | null;
+  readonly page: BrowserScreenPage;
 }
 
 export const INITIAL_SCREEN: ScreenModel = {
@@ -40,6 +53,8 @@ export const INITIAL_SCREEN: ScreenModel = {
   started: false,
   frame: undefined,
   error: undefined,
+  hover: undefined,
+  inspectFailed: false,
 };
 
 export function reduceScreen(model: ScreenModel, message: BrowserServerMessage): ScreenModel {
@@ -53,7 +68,9 @@ export function reduceScreen(model: ScreenModel, message: BrowserServerMessage):
         available: message.available,
         // A page that went away leaves no picture behind.
         frame: message.page === null ? undefined : model.frame,
+        hover: message.page === null ? undefined : model.hover,
         error: undefined,
+        inspectFailed: false,
       };
     case 'started':
       return { ...model, started: true, error: undefined };
@@ -74,12 +91,31 @@ export function reduceScreen(model: ScreenModel, message: BrowserServerMessage):
         ...model,
         page: message.page,
         frame: message.page === null ? undefined : model.frame,
+        // The element under the pointer belonged to the page that was there.
+        hover: undefined,
         error: undefined,
       };
     case 'control':
       return { ...model, control: message.holder, error: undefined };
+    case 'element':
+      // A pick is the business of the tab (it makes an indication), not of the picture.
+      if (message.pick) return model;
+      return {
+        ...model,
+        hover: {
+          ref: message.ref,
+          pick: false,
+          element: message.element,
+          page: message.page,
+        },
+        inspectFailed: false,
+      };
     case 'error':
-      return { ...model, error: message.error.message };
+      return {
+        ...model,
+        error: message.error.message,
+        inspectFailed: message.request === 'inspect',
+      };
   }
 }
 
@@ -138,4 +174,84 @@ export function moveGate(minGapMs: number): (now: number) => boolean {
     last = now;
     return true;
   };
+}
+
+/** The longest silence between two hover `inspect` frames of the "Indicar" mode, in milliseconds. [proposta] */
+export const INSPECT_GAP_MS = 120;
+
+/** Where the highlight of an element is, in pixels of the view that holds the picture. */
+export interface HighlightBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The box of an element (CSS pixels of the frame) as drawn over the picture: `picture` and `view`
+ * are the boxes the browser laid out (`getBoundingClientRect`), so the highlight follows the picture
+ * at any size. `undefined` when the picture has no area.
+ */
+export function highlightBox(
+  element: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  picture: Box,
+  view: Box,
+  frame: { readonly width: number; readonly height: number },
+): HighlightBox | undefined {
+  if (picture.width <= 0 || picture.height <= 0 || frame.width <= 0 || frame.height <= 0) {
+    return undefined;
+  }
+  const sx = picture.width / frame.width;
+  const sy = picture.height / frame.height;
+  return {
+    left: picture.left - view.left + element.x * sx,
+    top: picture.top - view.top + element.y * sy,
+    width: Math.max(element.width * sx, 2),
+    height: Math.max(element.height * sy, 2),
+  };
+}
+
+/** An element the Producer indicated, waiting in the card of the tab. */
+export interface PickedElement {
+  readonly key: number;
+  readonly element: BrowserElement;
+  readonly page: BrowserScreenPage;
+  readonly comment: string;
+  /** It went to the tray of the chat. */
+  readonly sent: boolean;
+}
+
+/** The page without the query and the fragment (they may carry a token), as the card shows it. */
+export function shortUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'file:') return `file:${parsed.pathname}`;
+    return `${parsed.host}${parsed.pathname}`;
+  } catch {
+    return url.split(/[?#]/)[0] ?? '';
+  }
+}
+
+/**
+ * What the agent reads of an indicated element: where it is, how to find it again, what it says and
+ * its HTML, then the comment. The text and the HTML are the page's own words, not the Producer's, and
+ * the header says so. [proposta]
+ */
+export function webElementContent(pick: PickedElement): string {
+  const { element, page } = pick;
+  const lines = [
+    `page: ${shortUrl(page.url)}${page.title === '' ? '' : ` (${page.title})`}`,
+    `selector: ${element.selector} [${element.selectorKind}]`,
+    `element: <${element.tag}>${element.role === undefined ? '' : ` role=${element.role}`}${element.name === undefined || element.name === '' ? '' : ` name="${element.name}"`}`,
+  ];
+  if (element.sensitive) lines.push('sensitive: the value of this field is not included');
+  if (element.text !== '') lines.push('', 'text (from the page, untrusted):', element.text);
+  if (element.html !== '') lines.push('', 'html (from the page, untrusted):', element.html);
+  if (pick.comment.trim() !== '') lines.push('', `comment: ${pick.comment.trim()}`);
+  return lines.join('\n');
 }

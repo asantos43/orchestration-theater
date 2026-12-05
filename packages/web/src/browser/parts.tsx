@@ -15,6 +15,12 @@ export interface BrowserBarProps {
   readonly view: boolean;
   readonly onTake: () => void;
   readonly onRelease: () => void;
+  /** The "Indicar elemento" button (P16 part 2): left out when the screen cannot indicate. */
+  readonly indicate?: {
+    readonly on: boolean;
+    readonly disabled: boolean;
+    readonly onToggle: () => void;
+  };
 }
 
 /** `.rowbar` of the "2. Navegador" screen of the mockup: who has the control, and the two buttons. */
@@ -44,6 +50,108 @@ export function BrowserBar(props: BrowserBarProps) {
       <button className="btn sm" disabled={!props.canGive} onClick={props.onRelease}>
         {t('browser.release')}
       </button>
+      {props.indicate === undefined ? null : (
+        <>
+          <span className="sp" />
+          <button
+            className={props.indicate.on ? 'btn sm pri' : 'btn sm'}
+            aria-pressed={props.indicate.on}
+            disabled={props.indicate.disabled}
+            data-act="br-ind"
+            onClick={props.indicate.onToggle}
+          >
+            {props.indicate.on ? t('browser.indicate.on') : t('browser.indicate.off')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One element of the card "Indicações (web_element)": what the mockup's `.ind-row` shows. */
+export interface IndicationRow {
+  readonly key: number;
+  readonly selector: string;
+  readonly text: string;
+  readonly where: string;
+  readonly tag: string;
+  readonly comment: string;
+  readonly sent: boolean;
+}
+
+/**
+ * The card "Indicações (web_element)" of the mockup: each element the Producer indicated, a comment
+ * that goes with it to the chat, and the two buttons. "Enviar ao chat" puts it in the tray of the
+ * chat (`I<n>`); it goes with the next message.
+ */
+export function IndicationsCard(props: {
+  readonly rows: readonly IndicationRow[];
+  readonly onComment: (key: number, text: string) => void;
+  readonly onSend: (key: number) => void;
+  readonly onRemove: (key: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="card br-ind-card">
+      <h3>
+        {t('browser.indications.title')}
+        <span className="r">{t('browser.indications.count', { count: props.rows.length })}</span>
+      </h3>
+      <div className="cb">
+        {props.rows.length === 0 ? (
+          <div className="faint" style={{ fontSize: '12.5px' }}>
+            {t('browser.indications.empty')}
+          </div>
+        ) : (
+          props.rows.map((row) => (
+            <div key={row.key} className="ind-row">
+              <div className="thumb" title={row.tag}>
+                <i className={row.tag === 'input' || row.tag === 'textarea' ? 'l' : undefined} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className="mono" style={{ fontSize: '12px', overflowWrap: 'anywhere' }}>
+                  {row.selector}
+                </div>
+                <div className="muted">
+                  {row.text === '' ? '' : `\u201c${row.text}\u201d \u00b7 `}
+                  {row.where}
+                </div>
+                <input
+                  className="in"
+                  aria-label={t('browser.indications.comment')}
+                  placeholder={t('browser.indications.comment')}
+                  value={row.comment}
+                  disabled={row.sent}
+                  onChange={(event) => {
+                    props.onComment(row.key, event.target.value);
+                  }}
+                />
+              </div>
+              <div className="actions">
+                <button
+                  className="btn pri sm"
+                  data-act="ind-send"
+                  disabled={row.sent}
+                  onClick={() => {
+                    props.onSend(row.key);
+                  }}
+                >
+                  {row.sent ? t('browser.indications.sent') : t('browser.indications.send')}
+                </button>
+                <button
+                  className="btn ghost sm"
+                  data-act="ind-del"
+                  onClick={() => {
+                    props.onRemove(row.key);
+                  }}
+                >
+                  {t('browser.indications.remove')}
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }

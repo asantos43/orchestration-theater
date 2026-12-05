@@ -166,6 +166,13 @@ describe('BrowserSocket: frames', () => {
     });
     socket.receive({ type: 'control', holder: 'producer', reason: 'taken' });
     socket.receive({ type: 'page', page: null });
+    socket.receive({
+      type: 'element',
+      ref: 1,
+      pick: false,
+      element: null,
+      page: { url: 'http://localhost:4173/', title: 'App' },
+    });
     socket.receive({ type: 'error', error: { code: 'forbidden', message: 'no' }, request: 'take' });
     expect(messages.map((message) => message.type)).toEqual([
       'state',
@@ -173,6 +180,7 @@ describe('BrowserSocket: frames', () => {
       'frame',
       'control',
       'page',
+      'element',
       'error',
     ]);
   });
@@ -215,12 +223,14 @@ describe('BrowserSocket: sending', () => {
     browser.send({ type: 'key', action: 'down', key: 'Enter' });
     browser.send({ type: 'text', text: 'hello' });
     browser.send({ type: 'navigate', url: 'http://localhost:4173/' });
+    browser.send({ type: 'inspect', ref: 1, x: 3, y: 4, pick: false });
     expect(socket.sentMessages()).toEqual([
       { type: 'take' },
       { type: 'mouse', action: 'down', x: 10, y: 20, button: 'left', clickCount: 1 },
       { type: 'key', action: 'down', key: 'Enter' },
       { type: 'text', text: 'hello' },
       { type: 'navigate', url: 'http://localhost:4173/' },
+      { type: 'inspect', ref: 1, x: 3, y: 4, pick: false },
     ]);
   });
 
@@ -233,6 +243,9 @@ describe('BrowserSocket: sending', () => {
     }).toThrow(ApiInputError);
     expect(() => {
       browser.send({ type: 'mouse', action: 'move', x: -1, y: 0 });
+    }).toThrow(ApiInputError);
+    expect(() => {
+      browser.send({ type: 'inspect', ref: 1, x: -1, y: 0, pick: true });
     }).toThrow(ApiInputError);
     expect(socket.sent).toEqual([]);
   });

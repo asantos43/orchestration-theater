@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   AdapterUnavailable,
+  type BrowserElementInfo,
   Conflict,
   InvalidInput,
   NotFound,
@@ -27,7 +28,12 @@ import {
   realClock,
   type ToolsRig,
 } from '../tools/tools-fixture.js';
-import { BrowserScreenService, type ScreenFrameShare, type ScreenViewer } from './screen.js';
+import {
+  BrowserScreenService,
+  checkedElement,
+  type ScreenFrameShare,
+  type ScreenViewer,
+} from './screen.js';
 import { BrowserTools } from './handlers.js';
 
 /**
@@ -89,6 +95,8 @@ interface SetupOptions {
   readonly browser?: JsonObject;
   /** The `browser:` block of the scenario's own `configOverride`. */
   readonly override?: JsonObject;
+  /** `false`: an adapter with the screen but without `BrowserInspect`. */
+  readonly inspect?: boolean;
 }
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -115,6 +123,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
   const service = new BrowserScreenService({
     tools,
     screen: session,
+    inspect: options.inspect === false ? undefined : session,
     browser: config.browser,
     situations,
     clock: realClock,
@@ -756,5 +765,215 @@ describe('the agent while the Producer holds the page', () => {
     await tick(30);
     s.service.release('s1', viewer);
     await expect(running).resolves.toBeDefined();
+  });
+});
+
+describe('indicating an element (P16 part 2)', () => {
+  const BUTTON: BrowserElementInfo = {
+    selector: 'role=button[name="Save"]',
+    selectorKind: 'role',
+    tag: 'button',
+    role: 'button',
+    name: 'Save',
+    text: 'Save',
+    html: '<button>Save</button>',
+    box: { x: 10, y: 10, width: 80, height: 30 },
+    sensitive: false,
+  };
+  const BODY: BrowserElementInfo = {
+    selector: 'body',
+    selectorKind: 'css',
+    tag: 'body',
+    text: 'Save and more',
+    html: '<body>...</body>',
+    box: { x: 0, y: 0, width: 640, height: 360 },
+    sensitive: false,
+  };
+  const PASSWORD: BrowserElementInfo = {
+    selector: 'input#pw',
+    selectorKind: 'css',
+    tag: 'input',
+    text: 'hunter2-secret',
+    html: '<input id="pw" type="password" value="hunter2-secret">',
+    box: { x: 100, y: 100, width: 100, height: 20 },
+    sensitive: false,
+  };
+
+  async function indicating(options: SetupOptions = {}): Promise<Setup> {
+    const s = await setup(options);
+    await s.openPage();
+    s.session.setElements('s1', [BODY, BUTTON, PASSWORD]);
+    return s;
+  }
+
+  it('a pick answers the socket with the element under the point and does not click the page', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 7, x: 20, y: 20, pick: true });
+    expect(viewer.last('element')).toEqual({
+      type: 'element',
+      ref: 7,
+      pick: true,
+      element: { ...BUTTON },
+      page: { url: PAGE_URL, title: 'App' },
+    });
+    expect(s.session.inputs).toHaveLength(0);
+    expect(s.session.inspected).toHaveLength(1);
+    expect(s.session.inspected[0]).toMatchObject({
+      x: 20,
+      y: 20,
+      options: { maxTextChars: 300, maxHtmlChars: 1200 },
+    });
+  });
+
+  it('works without the control of the page, and while the Producer holds it', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.take('s1', viewer);
+    await s.service.inspect('s1', viewer, { ref: 1, x: 500, y: 300, pick: true });
+    expect(viewer.last('element')?.element?.selector).toBe('body');
+  });
+
+  it('a point with nothing there answers null, and a null pick is not an indication', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 2, x: 5000, y: 5000, pick: true });
+    expect(viewer.last('element')?.element).toBeNull();
+    expect(s.situations.of('browser.annotation.added')).toEqual([]);
+  });
+
+  it('a pick is an event with the host and the kind, never the selector, the text or the path', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 3, x: 20, y: 20, pick: true });
+    expect(s.situations.of('browser.annotation.added')).toEqual([
+      {
+        scenarioId: 's1',
+        kind: 'web_element',
+        host: 'localhost',
+        selectorKind: 'role',
+        tag: 'button',
+        role: 'button',
+        textChars: 4,
+        sensitive: false,
+        ref: 3,
+      },
+    ]);
+    const text = JSON.stringify(s.situations.of('browser.annotation.added'));
+    expect(text).not.toContain('Save');
+    expect(text).not.toContain('/app');
+  });
+
+  it('a hover is never an event', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 4, x: 20, y: 20, pick: false });
+    expect(viewer.last('element')?.pick).toBe(false);
+    expect(s.situations.of('browser.annotation.added')).toEqual([]);
+  });
+
+  it('the value of a password field never comes, and the element says it is sensitive', async () => {
+    const s = await indicating();
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 5, x: 120, y: 110, pick: true });
+    const answer = viewer.last('element');
+    expect(answer?.element).toMatchObject({ tag: 'input', text: '', html: '', sensitive: true });
+    expect(JSON.stringify(viewer.messages)).not.toContain('hunter2-secret');
+    expect(s.situations.of('browser.annotation.added')[0]).toMatchObject({
+      sensitive: true,
+      textChars: 0,
+    });
+  });
+
+  it('browser.indicate.mode off refuses, once as an event, and the page is not asked', async () => {
+    const s = await indicating({ browser: { indicate: { mode: 'off' } } });
+    const viewer = await s.join();
+    for (let n = 0; n < 3; n += 1) {
+      await expect(
+        s.service.inspect('s1', viewer, { ref: n, x: 20, y: 20, pick: true }),
+      ).rejects.toBeInstanceOf(PermissionDenied);
+    }
+    expect(s.session.inspected).toHaveLength(0);
+    expect(s.situations.of('browser.screen.denied')).toEqual([
+      { scenarioId: 's1', reason: 'indicate_off', request: 'inspect' },
+    ]);
+  });
+
+  it('an adapter without BrowserInspect is unsupported', async () => {
+    const s = await setup({ inspect: false });
+    await s.openPage();
+    const viewer = await s.join();
+    await expect(
+      s.service.inspect('s1', viewer, { ref: 1, x: 1, y: 1, pick: true }),
+    ).rejects.toBeInstanceOf(AdapterUnavailable);
+    expect(s.situations.of('browser.screen.denied')).toEqual([
+      { scenarioId: 's1', reason: 'unsupported', request: 'inspect' },
+    ]);
+  });
+
+  it('with no page it is no_page', async () => {
+    const s = await setup();
+    const viewer = await s.join();
+    await expect(
+      s.service.inspect('s1', viewer, { ref: 1, x: 1, y: 1, pick: true }),
+    ).rejects.toBeInstanceOf(NotFound);
+    expect(s.situations.of('browser.screen.denied')).toEqual([
+      { scenarioId: 's1', reason: 'no_page', request: 'inspect' },
+    ]);
+  });
+
+  it('a socket that did not join the scenario is refused', async () => {
+    const s = await indicating();
+    await expect(
+      s.service.inspect('s1', new FakeViewer(), { ref: 1, x: 1, y: 1, pick: true }),
+    ).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it('hovers that come faster than hover_min_ms are dropped, and a pick never is', async () => {
+    const s = await indicating({ browser: { indicate: { hover_min_ms: 5000 } } });
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 1, x: 20, y: 20, pick: false });
+    await s.service.inspect('s1', viewer, { ref: 2, x: 20, y: 20, pick: false });
+    await s.service.inspect('s1', viewer, { ref: 3, x: 20, y: 20, pick: true });
+    const refs = viewer.messages.flatMap((message) =>
+      message.type === 'element' ? [message.ref] : [],
+    );
+    expect(refs).toEqual([1, 3]);
+    expect(s.session.inspected).toHaveLength(2);
+  });
+
+  it('cuts the text and the HTML at browser.indicate.max_*', async () => {
+    const s = await indicating({
+      browser: { indicate: { max_text_chars: 3, max_html_chars: 10 } },
+    });
+    const viewer = await s.join();
+    await s.service.inspect('s1', viewer, { ref: 1, x: 20, y: 20, pick: true });
+    expect(viewer.last('element')?.element).toMatchObject({ text: 'Sav', html: '<button>S' });
+    expect(s.session.inspected[0]?.options).toEqual({ maxTextChars: 3, maxHtmlChars: 10 });
+  });
+
+  it('what the page answers is checked again: too long, wrong types, a secret in the HTML', () => {
+    const limits = { max_text_chars: 5, max_html_chars: 8 };
+    const long = checkedElement(
+      { ...BUTTON, text: 'x'.repeat(50), html: 'y'.repeat(50), name: 'n'.repeat(900) },
+      limits,
+    );
+    expect(long?.text).toHaveLength(5);
+    expect(long?.html).toHaveLength(8);
+    expect(long?.name).toHaveLength(500);
+    const hidden = checkedElement({ ...PASSWORD, text: 'abc', sensitive: false }, limits);
+    expect(hidden).toMatchObject({ sensitive: true, text: '', html: '' });
+    expect(checkedElement({ ...BUTTON, selector: '' }, limits)).toBeNull();
+    expect(checkedElement({ ...BUTTON, tag: '' }, limits)).toBeNull();
+    const odd = checkedElement(
+      {
+        ...BUTTON,
+        selectorKind: 'xpath' as never,
+        box: { x: Number.NaN, y: 1e9, width: -4, height: Number.POSITIVE_INFINITY },
+      },
+      limits,
+    );
+    expect(odd?.selectorKind).toBe('css');
+    expect(odd?.box).toEqual({ x: -100_000, y: 100_000, width: 0, height: 0 });
   });
 });

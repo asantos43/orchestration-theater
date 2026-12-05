@@ -945,6 +945,20 @@
     "live": "● ao vivo · {{width}}×{{height}}",
     "emptyNoPage": "O agente ainda não abriu uma página.",
     "emptyWaiting": "Esperando a primeira imagem da página…",
+    "indicate": {
+      "off": "◎ Indicar elemento",
+      "on": "◎ Indicando… (clique no elemento)"
+    },
+    "indications": {
+      "title": "Indicações (web_element)",
+      "count_one": "{{count}} na fila",
+      "count_other": "{{count}} na fila",
+      "empty": "Nenhuma indicação. Ligue «Indicar elemento» e clique na página.",
+      "comment": "Comentário (vai junto ao chat)",
+      "send": "Enviar ao chat",
+      "sent": "Enviada ✓",
+      "remove": "Remover"
+    },
     "connection": {
       "connecting": "conectando…",
       "open": "conectado",

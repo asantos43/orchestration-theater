@@ -65,6 +65,7 @@ describe('daemon event registry', () => {
       'browser.screen.degraded',
       'browser.screen.socket_closed',
       'browser.control.changed',
+      'browser.annotation.added',
       'files.opened',
       'files.saved',
       'files.shown',

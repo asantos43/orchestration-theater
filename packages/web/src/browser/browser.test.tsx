@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 // SPDX-License-Identifier: MPL-2.0
-import type {
-  FetchLike,
-  WebSocketConstructor,
-  WebSocketEventLike,
-  WebSocketLike,
+import {
+  createIndicationRegistry,
+  type FetchLike,
+  type IndicationRegistry,
+  type WebSocketConstructor,
+  type WebSocketEventLike,
+  type WebSocketLike,
 } from '@otheater/client';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -13,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishActiveScenarioId } from '../active-scenario.js';
 import { ApiContext } from '../api-context.js';
 import { createWebI18n } from '../i18n.js';
+import { IndicationsContext } from '../components/chat/chat-context.js';
 import { BrowserPane } from '../panes/BrowserPane.js';
 import { click, createTestSession, FakeDaemon, query, settle } from '../test-support.js';
 import { BrowserRuntimeContext } from './runtime.js';
@@ -107,6 +110,8 @@ interface Mounted {
 }
 
 let mounted: Mounted | undefined;
+/** The tray of the chat, as the tab sees it; a new one for each test. */
+let tray: IndicationRegistry = createIndicationRegistry();
 
 /** happy-dom lays nothing out: the picture is drawn 640x360 at the corner, for a frame of 1280x720. */
 const PICTURE_BOX = {
@@ -123,6 +128,7 @@ const PICTURE_BOX = {
 let restoreBox: (() => void) | undefined;
 
 beforeEach(() => {
+  tray = createIndicationRegistry();
   const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(PICTURE_BOX);
   restoreBox = () => {
     spy.mockRestore();
@@ -159,9 +165,11 @@ async function mount(fetch: FetchLike, scenarioId: string | null = 'S1'): Promis
       <StrictMode>
         <I18nextProvider i18n={i18n}>
           <ApiContext.Provider value={session}>
-            <BrowserRuntimeContext.Provider value={{ socket: { webSocket, initialDelayMs: 1 } }}>
-              <BrowserPane />
-            </BrowserRuntimeContext.Provider>
+            <IndicationsContext.Provider value={tray}>
+              <BrowserRuntimeContext.Provider value={{ socket: { webSocket, initialDelayMs: 1 } }}>
+                <BrowserPane />
+              </BrowserRuntimeContext.Provider>
+            </IndicationsContext.Provider>
           </ApiContext.Provider>
         </I18nextProvider>
       </StrictMode>,
@@ -444,6 +452,196 @@ describe('the Browser tab in the api mode', () => {
     const app = await mount(browserDaemon(), null);
     expect(app.container.textContent).toContain('Open a scenario');
     expect(app.sockets).toHaveLength(0);
+  });
+});
+
+describe('the "Indicar" mode of the Browser tab (P16 part 2)', () => {
+  const ELEMENT = {
+    selector: 'role=button[name="Save"]',
+    selectorKind: 'role',
+    tag: 'button',
+    role: 'button',
+    name: 'Save',
+    text: 'Save',
+    html: '<button>Save</button>',
+    box: { x: 100, y: 60, width: 200, height: 40 },
+    sensitive: false,
+  };
+
+  function toggle(app: Mounted): HTMLButtonElement {
+    return query(app.container, '[data-act="br-ind"]') as HTMLButtonElement;
+  }
+
+  function answer(socket: TestSocket, pick: boolean, element: unknown = ELEMENT): number {
+    const asked = socket.frames('inspect').filter((frame) => frame.pick === pick);
+    const ref = asked.at(-1)?.ref;
+    if (typeof ref !== 'number') throw new Error('no inspect was asked');
+    socket.receive({ type: 'element', ref, pick, element, page: PAGE });
+    return ref;
+  }
+
+  /** The mode on, the page held by the AGENT (the Producer does not need the control to indicate). */
+  async function indicating(): Promise<{ app: Mounted; socket: TestSocket; view: HTMLElement }> {
+    const app = await mount(browserDaemon());
+    const socket = await connect(app);
+    socket.receive(stateOf());
+    socket.receive(frameOf(1));
+    click(toggle(app));
+    return { app, socket, view: query(app.container, '.br-view') };
+  }
+
+  it('turns on and off with the button, which waits for the picture', async () => {
+    const app = await mount(browserDaemon());
+    const socket = await connect(app);
+    socket.receive(stateOf());
+    expect(toggle(app).disabled).toBe(true);
+    socket.receive(frameOf(1));
+    expect(toggle(app).disabled).toBe(false);
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('false');
+    click(toggle(app));
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('true');
+    expect(toggle(app).textContent).toContain('Indicating');
+    click(toggle(app));
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('asks which element is under the pointer, in the pixels of the frame, without the control', async () => {
+    const { app, socket } = await indicating();
+    const picture = query(app.container, '.br-frame');
+    fire(picture, mouse('mousemove', { clientX: 320, clientY: 180 }));
+    expect(socket.frames('inspect')).toEqual([
+      expect.objectContaining({ type: 'inspect', x: 640, y: 360, pick: false }),
+    ]);
+    expect(socket.frames('mouse')).toHaveLength(0);
+  });
+
+  it('sends a click as a pick, and the click never reaches the page', async () => {
+    const { app, socket } = await indicating();
+    const picture = query(app.container, '.br-frame');
+    fire(picture, mouse('mousedown', { clientX: 320, clientY: 180 }));
+    fire(picture, mouse('mouseup', { clientX: 320, clientY: 180 }));
+    fire(picture, mouse('click', { clientX: 320, clientY: 180 }));
+    expect(socket.frames('mouse')).toHaveLength(0);
+    expect(socket.frames('inspect')).toEqual([
+      expect.objectContaining({ type: 'inspect', x: 640, y: 360, pick: true }),
+    ]);
+  });
+
+  it('does not send the click to the page even when the Producer holds it', async () => {
+    const app = await mount(browserDaemon());
+    const socket = await connect(app);
+    socket.receive(stateOf());
+    socket.receive(frameOf(1));
+    click(buttons(app).take);
+    socket.receive({ type: 'control', holder: 'producer', reason: 'taken' });
+    click(toggle(app));
+    const picture = query(app.container, '.br-frame');
+    fire(picture, mouse('mousedown', { clientX: 10, clientY: 10 }));
+    fire(picture, mouse('click', { clientX: 10, clientY: 10 }));
+    expect(socket.frames('mouse')).toHaveLength(0);
+    expect(socket.frames('inspect').map((frame) => frame.pick)).toEqual([true]);
+  });
+
+  it('draws the box of the element under the pointer over the picture', async () => {
+    const { app, socket } = await indicating();
+    fire(query(app.container, '.br-frame'), mouse('mousemove', { clientX: 5, clientY: 5 }));
+    expect(app.container.querySelector('.br-hl')).toBeNull();
+    answer(socket, false);
+    const box = query(app.container, '.br-hl');
+    // The picture is drawn at half the size of the frame: 100 → 50, 60 → 30, 200 → 100, 40 → 20.
+    expect(box.style.left).toBe('50px');
+    expect(box.style.top).toBe('30px');
+    expect(box.style.width).toBe('100px');
+    expect(box.style.height).toBe('20px');
+    expect(box.textContent).toBe(ELEMENT.selector);
+    answer(socket, false, null);
+    expect(app.container.querySelector('.br-hl')).toBeNull();
+  });
+
+  it('turns a pick into an indication of the card and goes off', async () => {
+    const { app, socket } = await indicating();
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true);
+    const rows = app.container.querySelectorAll('.ind-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.textContent).toContain(ELEMENT.selector);
+    expect(rows[0]?.textContent).toContain('localhost:3000/login');
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('false');
+    // Nothing is in the tray of the chat until the Producer sends it.
+    expect(tray.list()).toHaveLength(0);
+  });
+
+  it('ignores an answer it did not ask for, and keeps the mode when nothing is at the point', async () => {
+    const { app, socket } = await indicating();
+    socket.receive({ type: 'element', ref: 999, pick: true, element: ELEMENT, page: PAGE });
+    expect(app.container.querySelectorAll('.ind-row')).toHaveLength(0);
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true, null);
+    expect(app.container.querySelectorAll('.ind-row')).toHaveLength(0);
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('does not add the same element of the same page twice', async () => {
+    const { app, socket } = await indicating();
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true);
+    click(toggle(app));
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true);
+    expect(app.container.querySelectorAll('.ind-row')).toHaveLength(1);
+  });
+
+  it('sends the indication to the tray of the chat as a web_element, with the comment', async () => {
+    const { app, socket } = await indicating();
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true);
+    const comment = query(app.container, '.ind-row input.in') as HTMLInputElement;
+    act(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setValue?.call(comment, 'make it blue');
+      comment.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const send = query(app.container, '[data-act="ind-send"]') as HTMLButtonElement;
+    click(send);
+    const [added] = tray.list();
+    expect(tray.list()).toHaveLength(1);
+    expect(added).toMatchObject({
+      id: 'I1',
+      kind: 'web_element',
+      label: ELEMENT.selector,
+      detail: 'localhost:3000/login',
+      tab: 'browser',
+    });
+    expect(added?.content).toContain('selector: role=button[name="Save"] [role]');
+    expect(added?.content).toContain('untrusted');
+    expect(added?.content).toContain('comment: make it blue');
+    expect(send.textContent).toContain('Sent');
+    click(send);
+    expect(tray.list()).toHaveLength(1);
+  });
+
+  it('removes an indication from the card', async () => {
+    const { app, socket } = await indicating();
+    fire(query(app.container, '.br-frame'), mouse('click', { clientX: 320, clientY: 180 }));
+    answer(socket, true);
+    click(query(app.container, '[data-act="ind-del"]'));
+    expect(app.container.querySelectorAll('.ind-row')).toHaveLength(0);
+  });
+
+  it('goes off when the daemon refuses the mode, and when the page goes away', async () => {
+    const { app, socket } = await indicating();
+    socket.receive({
+      type: 'error',
+      error: { code: 'forbidden', message: 'The indication is off.' },
+      request: 'inspect',
+    });
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('false');
+    expect(query(app.container, '.note.warn').textContent).toContain('The indication is off.');
+    click(toggle(app));
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('true');
+    socket.receive(stateOf({ page: null }));
+    expect(toggle(app).getAttribute('aria-pressed')).toBe('false');
   });
 });
 

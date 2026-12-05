@@ -27,7 +27,7 @@ import { ToolRefusal, ToolsContext, ToolTimeout, type ToolsDeps } from '../tools
 import type { ToolDone } from '../tools/context.js';
 import { runEffect, type EffectVerdict } from '../workspace/effects.js';
 import { stepFor, stepsOf } from '../workspace/steps.js';
-import { WriteApprovals, type AskApproval } from './approval.js';
+import { WriteApprovals, type AskApproval, type AskBrowserPermission } from './approval.js';
 import { BrowserControl } from './control.js';
 import { FileOrigin, type FileRefusal, type IsSecretPath } from './file-origin.js';
 import { makeGuard, parseOpenUrl, type GuardRefusal } from './guard.js';
@@ -155,6 +155,14 @@ export class BrowserTools {
     this.#context = new ToolsContext(deps);
     this.#approvals = new WriteApprovals(deps.askApproval);
     this.control = deps.control ?? new BrowserControl(deps.clock);
+  }
+
+  /**
+   * Binds the asynchronous permission queue (Phase 12, P15) as a channel of `browser.write_approval`
+   * (`browser.approval_channel`). The daemon builds the queue after these tools, so it comes late.
+   */
+  bindPermission(ask: AskBrowserPermission | undefined): void {
+    this.#approvals.bindPermission(ask);
   }
 
   /** The handlers of the six tools. */
@@ -662,6 +670,7 @@ export class BrowserTools {
     if (config.write_approval !== 'never') {
       await this.#approvals.require({
         mode: config.write_approval,
+        channel: config.approval_channel,
         action,
         scenarioId,
         domain,

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { JsonValue } from '@otheater/core';
+import type { JsonValue, PermissionVerdict } from '@otheater/core';
 import {
   buildDaemonEvent,
   type BrowserAction,
+  type BrowserApprovalChannel,
   type SHELL_ASK_SOURCE,
   type ShellAskMark,
 } from '@otheater/protocol';
 import { ToolFailure } from '../mcp/handlers.js';
 import { ToolRefusal } from '../tools/context.js';
+import type { BrowserApprovalChannelMode } from '../config.js';
 
 /** What `OrchestrationHandlers.openApproval` takes and gives back (the chat prompt queue). */
 export interface ApprovalQuestion {
@@ -31,6 +33,36 @@ export type AskApproval = (
   },
 ) => Promise<{ readonly decisionId: string; readonly answer: Promise<JsonValue> } | undefined>;
 
+/**
+ * What the browser asks the asynchronous permission queue of P15 (`permissions.async: on`): a write
+ * action of the agent waits for the Producer as a request for permission does, with the card, the
+ * notification and the `permission.*` events. [proposta] Nothing of what was typed goes in it.
+ */
+export interface BrowserPermissionRequest {
+  readonly scenarioId: string;
+  /** The tool the agent called, as `browser_click`. */
+  readonly tool: string;
+  /** What the card says in one line: the action in words and the page. */
+  readonly title: string;
+  /** The domain the action is on. */
+  readonly host: string;
+  readonly callId: string;
+  readonly correlation: {
+    readonly playId?: string | undefined;
+    readonly demandId?: string | undefined;
+    readonly attemptId?: string | undefined;
+  };
+}
+
+/**
+ * Asks the permission queue. `undefined` when it is off (`permissions.async: off`): nobody was
+ * asked, and `browser.approval_channel: auto` then goes to the chat's prompt queue. The promise
+ * never rejects.
+ */
+export type AskBrowserPermission = (
+  request: BrowserPermissionRequest,
+) => Promise<PermissionVerdict> | undefined;
+
 export const APPROVE_LABEL = 'Allow';
 export const DENY_LABEL = 'Deny';
 
@@ -52,6 +84,8 @@ export interface ApprovalRequest {
     readonly demandId?: string | undefined;
     readonly attemptId?: string | undefined;
   };
+  /** `browser.approval_channel`: where the question goes. */
+  readonly channel: BrowserApprovalChannelMode;
   /** Writes a `browser.approval` event of the call. */
   readonly emit: (event: ApprovalEvent) => Promise<void>;
 }
@@ -90,16 +124,26 @@ export function isApproval(value: JsonValue): boolean {
  *   scenario (and for the writes already waiting on it). A no does not stick: the next write asks
  *   again, because the Producer may have changed their mind and the agent has been told why it stopped.
  *
- * The call waits with no time limit (a person decides; the wait ends when they answer or the daemon
- * stops). Nobody to ask (the daemon has not started its orchestration) is a refusal, never a yes.
+ * The question goes to the chat's prompt queue (`prompt`) or to the asynchronous permission queue
+ * of P15 (`permission`, Phase 12 P16 part 2); `auto` takes the second when `permissions.async` is
+ * `on` and the first otherwise. In the prompt queue the call waits with no time limit (a person
+ * decides; the wait ends when they answer or the daemon stops); in the permission queue the wait
+ * ends too at `permissions.deadline`, and a question that expired is a refusal (`approval_expired`).
+ * Nobody to ask (the daemon has not started its orchestration) is a refusal, never a yes.
  */
 export class WriteApprovals {
   readonly #ask: AskApproval | undefined;
+  #askPermission: AskBrowserPermission | undefined;
   readonly #granted = new Set<string>();
   readonly #inFlight = new Map<string, Promise<boolean>>();
 
   constructor(ask: AskApproval | undefined) {
     this.#ask = ask;
+  }
+
+  /** Binds the permission queue; the daemon builds it after the browser tools, so it comes late. */
+  bindPermission(ask: AskBrowserPermission | undefined): void {
+    this.#askPermission = ask;
   }
 
   /** Forgets what a scenario was allowed (it ended). */
@@ -145,6 +189,27 @@ export class WriteApprovals {
   }
 
   async #run(request: ApprovalRequest, key: string): Promise<boolean> {
+    if (request.channel !== 'prompt') {
+      const asked = this.#askPermission?.({
+        scenarioId: request.scenarioId,
+        tool: `browser_${request.action}`,
+        title:
+          `Allow the agent to ${request.what} on ${request.domain}? Page: ${request.url}`.slice(
+            0,
+            500,
+          ),
+        host: request.domain,
+        callId: request.callId,
+        correlation: request.correlation,
+      });
+      if (asked !== undefined) return await this.#runPermission(request, key, asked);
+      if (request.channel === 'permission') {
+        throw new ToolRefusal(
+          'approval_unavailable',
+          'This action needs the Producer to approve it, and the permission queue is off (permissions.async).',
+        );
+      }
+    }
     if (this.#ask === undefined) {
       throw new ToolRefusal(
         'approval_unavailable',
@@ -195,10 +260,36 @@ export class WriteApprovals {
     return granted;
   }
 
+  /** The question went to the permission queue: it ends with the Producer, the deadline or the end of the call. */
+  async #runPermission(
+    request: ApprovalRequest,
+    key: string,
+    verdict: Promise<PermissionVerdict>,
+  ): Promise<boolean> {
+    await this.#say(request, 'requested', { channel: 'permission' });
+    const given = await verdict;
+    if (given === 'cancelled') {
+      throw new ToolFailure(
+        'approval_cancelled',
+        'The question to the Producer ended without an answer (cancelled).',
+      );
+    }
+    const granted = given === 'granted';
+    if (granted && request.mode === 'per_domain') this.#granted.add(key);
+    await this.#say(request, granted ? 'granted' : 'denied', { channel: 'permission' });
+    if (given === 'expired') {
+      throw new ToolRefusal(
+        'approval_expired',
+        `The Producer did not answer in time (permissions.deadline), so this ${request.action} on ${request.domain} was not done. Do not try it again unless the task needs it, and then say why.`,
+      );
+    }
+    return granted;
+  }
+
   async #say(
     request: ApprovalRequest,
     state: 'requested' | 'granted' | 'denied',
-    extra: { decisionId?: string; remembered?: boolean },
+    extra: { decisionId?: string; remembered?: boolean; channel?: BrowserApprovalChannel },
   ): Promise<void> {
     await request.emit(
       buildDaemonEvent('browser.approval', {

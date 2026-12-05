@@ -80,3 +80,64 @@ export function isBrowserScreen<T extends object>(session: T): session is T & Br
     typeof candidate.startScreencast === 'function' && typeof candidate.dispatchInput === 'function'
   );
 }
+
+/** How the selector of an indicated element was built, the most stable first (architecture 5.19). */
+export type BrowserSelectorKind = 'role' | 'testid' | 'css';
+
+/** The box of an element on the page, in CSS pixels of the frame (the space of {@link BrowserScreenInput}). */
+export interface BrowserElementBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What the page says about the element at a point (Phase 12, P16 part 2). [proposta] The shape. The
+ * page is hostile until proven otherwise: the daemon cuts and validates every field.
+ *
+ * `sensitive` is true for a field whose value must not leave the browser (a password): `text` and
+ * `html` are then empty and the value never appears.
+ */
+export interface BrowserElementInfo {
+  /** The stable selector: role plus accessible name first, then `data-testid`, then CSS. */
+  readonly selector: string;
+  readonly selectorKind: BrowserSelectorKind;
+  readonly tag: string;
+  readonly role?: string;
+  /** The accessible name (or label) of the element. */
+  readonly name?: string;
+  /** The visible text, cut. */
+  readonly text: string;
+  /** The HTML of the element, cut and without the value of a field. */
+  readonly html: string;
+  readonly box: BrowserElementBox;
+  readonly sensitive: boolean;
+}
+
+/** Limits the adapter cuts the text and the HTML at; the daemon reads them from `browser.indicate.*`. */
+export interface BrowserInspectOptions {
+  readonly maxTextChars: number;
+  readonly maxHtmlChars: number;
+}
+
+/**
+ * Indicating an element on the screen (Phase 12, P16 part 2): an OPTIONAL half of the
+ * `BrowserSession` port, found with {@link isBrowserInspect}. [proposta]
+ *
+ * `elementAt` resolves the element under the point of the frame (CSS pixels) without clicking it:
+ * it does not reach the page as input. `undefined` when there is no element there (a point outside
+ * the page). `NotFound` when the scenario has no page.
+ */
+export interface BrowserInspect {
+  elementAt(
+    scope: BrowserScreenScope,
+    point: { readonly x: number; readonly y: number },
+    options: BrowserInspectOptions,
+  ): Promise<BrowserElementInfo | undefined>;
+}
+
+/** Whether `session` can also indicate an element. */
+export function isBrowserInspect<T extends object>(session: T): session is T & BrowserInspect {
+  return typeof (session as Partial<BrowserInspect>).elementAt === 'function';
+}

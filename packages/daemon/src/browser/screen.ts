@@ -5,6 +5,8 @@ import {
   InvalidInput,
   NotFound,
   PermissionDenied,
+  type BrowserElementInfo,
+  type BrowserInspect,
   type BrowserScreen,
   type BrowserScreenFrame,
   type BrowserScreenInput,
@@ -12,6 +14,7 @@ import {
   type BrowserScreenOptions,
 } from '@otheater/core';
 import type {
+  BrowserElement,
   BrowserScreenDenialReason,
   BrowserScreenMode,
   BrowserScreenPage,
@@ -64,6 +67,8 @@ export type BrowserScreenHost = Pick<
 export interface BrowserScreenServiceOptions {
   readonly tools: BrowserScreenHost;
   readonly screen: BrowserScreen;
+  /** The adapter's way to indicate an element (P16 part 2); without it `inspect` is `unsupported`. */
+  readonly inspect?: BrowserInspect | undefined;
   /** The global `browser` block: `control.idle_release_ms` is read from it. */
   readonly browser: BrowserConfig;
   readonly situations: SituationSink;
@@ -109,6 +114,7 @@ const DENIAL_ERROR: Readonly<Record<BrowserScreenDenialReason, new (message: str
   too_many: AdapterUnavailable,
   bad_input: InvalidInput,
   blocked: PermissionDenied,
+  indicate_off: PermissionDenied,
 };
 
 const DENIAL_TEXT: Readonly<Record<BrowserScreenDenialReason, string>> = {
@@ -122,13 +128,21 @@ const DENIAL_TEXT: Readonly<Record<BrowserScreenDenialReason, string>> = {
   too_many: 'Too many sockets are watching this page (browser.screen.max_viewers).',
   bad_input: 'The browser did not accept this input.',
   blocked: 'A rule of the browser (browser.*) refuses this address.',
+  indicate_off: 'Indicating elements is off (browser.indicate.mode).',
 };
+
+/** What the screen says about a hover, to drop the ones that come too fast. */
+interface HoverState {
+  at: number;
+  busy: boolean;
+}
 
 export class BrowserScreenService {
   readonly #o: BrowserScreenServiceOptions;
   readonly #feeds = new Map<string, Feed>();
   /** Denials already said for a socket, so a stream of refused inputs is one event, not hundreds. */
   readonly #said = new WeakMap<ScreenViewer, Set<string>>();
+  readonly #hovers = new WeakMap<ScreenViewer, HoverState>();
   #unsubscribe: (() => void)[] = [];
   #idle: ReturnType<typeof setInterval> | undefined;
   #stopped = false;
@@ -354,6 +368,84 @@ export class BrowserScreenService {
     this.#setPage(feed, page);
     // A page that did not exist before may have given the screencast something to show.
     await this.#ensureCast(feed);
+  }
+
+  /**
+   * `inspect`: which element is at a point, without clicking it (Phase 12, P16 part 2). It does not
+   * need the control of the page: it is a read, and it goes on while the agent acts. `element`
+   * answers the socket with the same `ref`; `pick` is the Producer's choice and makes a
+   * `browser.annotation.added` event (never one for a hover). A hover that comes sooner than
+   * `browser.indicate.hover_min_ms` after the last, or while the last is still being resolved, is
+   * dropped without an answer; a pick is never dropped. What the page says is cut and checked here:
+   * the page is not trusted.
+   */
+  async inspect(
+    scenarioId: string,
+    viewer: ScreenViewer,
+    request: {
+      readonly ref: number;
+      readonly x: number;
+      readonly y: number;
+      readonly pick: boolean;
+    },
+  ): Promise<void> {
+    const feed = this.#feedOf(scenarioId, viewer);
+    const { indicate } = feed.settings;
+    if (indicate.mode === 'off') this.#deny(scenarioId, viewer, 'indicate_off', 'inspect');
+    const inspector = this.#o.inspect;
+    if (inspector === undefined) this.#deny(scenarioId, viewer, 'unsupported', 'inspect');
+    const now = this.#o.clock.now();
+    let hover = this.#hovers.get(viewer);
+    if (hover === undefined) {
+      hover = { at: -Infinity, busy: false };
+      this.#hovers.set(viewer, hover);
+    }
+    if (!request.pick) {
+      if (hover.busy || now - hover.at < indicate.hover_min_ms) return;
+      hover.at = now;
+      hover.busy = true;
+    }
+    this.#o.tools.keepAlive(scenarioId);
+    try {
+      const page = await this.#o.tools.screenPage(scenarioId);
+      if (page === undefined) this.#deny(scenarioId, viewer, 'no_page', 'inspect');
+      let found: BrowserElementInfo | undefined;
+      try {
+        found = await inspector.elementAt(
+          { scenarioId },
+          { x: request.x, y: request.y },
+          { maxTextChars: indicate.max_text_chars, maxHtmlChars: indicate.max_html_chars },
+        );
+      } catch (error) {
+        if (error instanceof NotFound) this.#deny(scenarioId, viewer, 'no_page', 'inspect');
+        if (error instanceof InvalidInput) {
+          this.#deny(scenarioId, viewer, 'bad_input', 'inspect', error.message);
+        }
+        throw error;
+      }
+      const element = found === undefined ? null : checkedElement(found, indicate);
+      viewer.send({ type: 'element', ref: request.ref, pick: request.pick, element, page });
+      this.#said.get(viewer)?.clear();
+      if (request.pick && element !== null) {
+        this.#o.situations.record(
+          'browser.annotation.added',
+          {
+            scenarioId,
+            kind: 'web_element',
+            host: hostOf(page.url),
+            selectorKind: element.selectorKind,
+            tag: element.tag,
+            ...(element.role === undefined ? {} : { role: element.role }),
+            textChars: element.text.length,
+            sensitive: element.sensitive,
+            ref: request.ref,
+          },
+          { scenarioId },
+        );
+      }
+    } finally {
+      hover.busy = false;
+    }
   }
 
   // ---- inside ----
@@ -625,4 +717,61 @@ export class BrowserScreenService {
     this.#setPage(feed, null);
     void this.#stopCast(feed, 'scenario_ended');
   }
+}
+
+/** The host of a page's address, or an empty string for one that has none (`file:`, `about:blank`). */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host.slice(0, 512);
+  } catch {
+    return '';
+  }
+}
+
+/** A finite number inside `[min, max]`; `min` for anything else. */
+function clampNumber(value: unknown, min: number, max: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : min;
+}
+
+/**
+ * What the page said about an element, as the Producer's socket may get it: every field of the wrong
+ * type or size is cut or dropped, the text and the HTML are cut at the limits of `browser.indicate`,
+ * and a `sensitive` element (a password field) has neither. `null` when there is no selector to
+ * name the element by. The adapter is the one that must not read a value; this is the second lock.
+ */
+export function checkedElement(
+  info: BrowserElementInfo,
+  limits: { readonly max_text_chars: number; readonly max_html_chars: number },
+): BrowserElement | null {
+  const selector = typeof info.selector === 'string' ? info.selector.slice(0, 1024) : '';
+  const tag = typeof info.tag === 'string' ? info.tag.toLowerCase().slice(0, 32) : '';
+  if (selector === '' || tag === '') return null;
+  const sensitive = info.sensitive || (tag === 'input' && /type="?password/i.test(info.html));
+  const kind =
+    info.selectorKind === 'role' || info.selectorKind === 'testid' ? info.selectorKind : 'css';
+  const role =
+    typeof info.role === 'string' && info.role !== '' ? info.role.slice(0, 64) : undefined;
+  const name =
+    typeof info.name === 'string' && info.name !== '' ? info.name.slice(0, 500) : undefined;
+  const { box } = info;
+  return {
+    selector,
+    selectorKind: kind,
+    tag,
+    ...(role === undefined ? {} : { role }),
+    ...(name === undefined ? {} : { name }),
+    text:
+      sensitive || typeof info.text !== 'string' ? '' : info.text.slice(0, limits.max_text_chars),
+    html:
+      sensitive || typeof info.html !== 'string' ? '' : info.html.slice(0, limits.max_html_chars),
+    box: {
+      x: clampNumber(box.x, -100_000, 100_000),
+      y: clampNumber(box.y, -100_000, 100_000),
+      width: clampNumber(box.width, 0, 100_000),
+      height: clampNumber(box.height, 0, 100_000),
+    },
+    sensitive,
+  };
 }
