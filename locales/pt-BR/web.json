@@ -1144,7 +1144,8 @@
         "alias": "O YAML usa âncoras ou apelidos (alias), que o grafo não reescreve: edite no YAML.",
         "shape": "Os nodes ou os edges do YAML não estão num formato que o grafo reescreve: edite no YAML.",
         "edge": "Uma aresta do YAML não está num formato que o grafo entende: edite no YAML."
-      }
+      },
+      "beforeSample": "Há {{count}} comentário(s) dentro de nodes ou edges. Editar o grafo reescreve só os nós e as arestas que você mexer: o comentário na linha de cima acompanha o item, mas os que estão no meio de um nó e os dos itens apagados se perdem. Os de fora de nodes e edges ficam. Revise antes de gravar."
     },
     "problems": {
       "read": "{{nodes}} nós e {{edges}} arestas lidos",
@@ -2106,7 +2107,29 @@
     "hintClose": "Esc fecha",
     "groupScreens": "Abrir",
     "groupScenarios": "Cenários",
-    "groupSetup": "Configuração"
+    "groupSetup": "Configuração",
+    "sample": {
+      "groups": {
+        "layout": "Layout",
+        "appearance": "Aparência",
+        "chat": "Chat"
+      },
+      "sideChat": "Chat lateral",
+      "sidebar": "Mostrar ou ocultar a barra lateral",
+      "panel": "Mostrar ou ocultar o painel",
+      "layoutNormal": "Layout normal",
+      "layoutSplit": "Tela dividida (dois cenários)",
+      "layoutChatRight": "Chat à direita",
+      "theme": "Alternar tema claro e escuro",
+      "dictate": "Ditar (liga e desliga)",
+      "attach": "Anexar arquivo ou imagem",
+      "director": "Trocar o Diretor do cenário",
+      "fork": "Bifurcar a partir da última mensagem",
+      "sideChatOpen": "Abrir o chat lateral",
+      "clearQueue": "Limpar a fila de mensagens",
+      "clearMarks": "Limpar as indicações anexadas",
+      "newProject": "Novo projeto (escolher a pasta)"
+    }
   },
   "rename": {
     "title": "Renomear o cenário",
@@ -2263,6 +2286,15 @@
       "as": "como",
       "withGit": "· com git init",
       "presetBadge": "preset"
+    },
+    "sample": {
+      "firstRun": {
+        "before": "Primeira execução: o daemon já procurou os clientes oficiais neste computador (",
+        "between": ": ",
+        "after": ")."
+      },
+      "version": "versão {{version}}",
+      "families": "Com assinatura, cada família roda pelo seu cliente oficial; com chave de API, qualquer cliente que suporte o modelo. Nada é gravado antes da confirmação no último passo."
     }
   },
   "daemons": {

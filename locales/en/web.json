@@ -1144,7 +1144,8 @@
         "alias": "The YAML uses anchors or aliases, which the graph does not rewrite: edit it in the YAML.",
         "shape": "The nodes or the edges of the YAML are not in a shape the graph rewrites: edit it in the YAML.",
         "edge": "An edge of the YAML is not in a shape the graph understands: edit it in the YAML."
-      }
+      },
+      "beforeSample": "There are {{count}} comment(s) inside nodes or edges. Editing the graph rewrites only the nodes and the edges you touch: the comment on the line above goes with its item, but the ones in the middle of a node and those of deleted items are lost. The ones outside nodes and edges stay. Review before saving."
     },
     "problems": {
       "read": "{{nodes}} nodes and {{edges}} edges read",
@@ -2106,7 +2107,29 @@
     "hintClose": "Esc closes",
     "groupScreens": "Open",
     "groupScenarios": "Scenarios",
-    "groupSetup": "Setup"
+    "groupSetup": "Setup",
+    "sample": {
+      "groups": {
+        "layout": "Layout",
+        "appearance": "Appearance",
+        "chat": "Chat"
+      },
+      "sideChat": "Side chat",
+      "sidebar": "Show or hide the side bar",
+      "panel": "Show or hide the panel",
+      "layoutNormal": "Normal layout",
+      "layoutSplit": "Split screen (two scenarios)",
+      "layoutChatRight": "Chat on the right",
+      "theme": "Switch between the light and the dark theme",
+      "dictate": "Dictate (on and off)",
+      "attach": "Attach a file or an image",
+      "director": "Change the scenario's Director",
+      "fork": "Fork from the last message",
+      "sideChatOpen": "Open the side chat",
+      "clearQueue": "Clear the message queue",
+      "clearMarks": "Clear the attached indications",
+      "newProject": "New project (choose the folder)"
+    }
   },
   "rename": {
     "title": "Rename the scenario",
@@ -2263,6 +2286,15 @@
       "as": "as",
       "withGit": "· with git init",
       "presetBadge": "preset"
+    },
+    "sample": {
+      "firstRun": {
+        "before": "First run: the daemon has already looked for the official clients on this computer (",
+        "between": ": ",
+        "after": ")."
+      },
+      "version": "version {{version}}",
+      "families": "With a subscription, each family runs through its official client; with an API key, any client that supports the model. Nothing is written before the confirmation in the last step."
     }
   },
   "daemons": {

@@ -305,6 +305,9 @@
   bottom: 0;
   background: var(--panel);
 }
+.dlg-f .sp {
+  flex: 1;
+}
 .dopt {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

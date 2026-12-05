@@ -188,6 +188,21 @@ export const SCREENS: readonly Screen[] = [
       web: [{ dispatch: '#layout-toggle' }, { wait: '.app.split' }],
     },
   },
+  // P21d, second round (N440, "sample igual ao mockup"): in the `sample` mode the web draws the lists
+  // and the texts of the mockup; the `api` mode keeps the real ones.
+  { id: 'workflows', mockupTab: 'workflows', webTab: 'workflows' },
+  {
+    id: 'command-palette',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: { mockup: OPEN_PALETTE, web: OPEN_PALETTE },
+  },
+  {
+    id: 'setup-wizard',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: { mockup: OPEN_WIZARD, web: OPEN_WIZARD },
+  },
 ];
 
 /**
@@ -201,25 +216,5 @@ export interface PendingScreen {
   readonly step: string;
 }
 
-/**
- * Pending after P21d (N440): the three screens below were tried and stay out, each for a reason that
- * is a difference of content, not of style. [proposta] `OPEN_PALETTE` and `OPEN_WIZARD` above are
- * ready: the step that settles the reason moves the line to `SCREENS` with them.
- */
-export const PENDING_SCREENS: readonly PendingScreen[] = [
-  {
-    id: 'workflows',
-    mockupTab: 'workflows',
-    step: 'P21d: 1,7 a 6,2% [V]; a paleta de nós do web lista o catálogo real de tipos (mais grupos e tipos que o mockup) e o web tem um parágrafo a mais sobre as execuções em andamento [N: decidir se o mockup ganha o catálogo real]',
-  },
-  {
-    id: 'command-palette',
-    mockupTab: undefined,
-    step: 'P21d: 0,32 a 0,62% [V]; a paleta do web lista o registro de comandos do cliente, o mesmo da TUI (P10), e a do mockup tem uma lista simplificada [N: atualizar a lista do mockup]',
-  },
-  {
-    id: 'setup-wizard',
-    mockupTab: undefined,
-    step: 'P21d: 1,3 a 9,4% [V]; o assistente do web mostra só o que o daemon informa (nome e se está instalado) e o do mockup traz versão dos clientes, nota de primeira execução e texto explicativo [N: o contrato do daemon pode ganhar a versão]',
-  },
-];
+/** Empty after P21d (N440): the mockup's screens are all in `SCREENS`. A screen that cannot be compared again goes back here, with the reason. */
+export const PENDING_SCREENS: readonly PendingScreen[] = [];

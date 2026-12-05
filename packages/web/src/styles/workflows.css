@@ -145,14 +145,14 @@ textarea.in {
 .wpg:first-child {
   margin-left: 0;
 }
-.wp-t {
+.wp .wp-t {
   font-family: var(--mono);
   font-size: 11.5px;
   touch-action: none;
   cursor: grab;
   user-select: none;
 }
-.wp-t:disabled {
+.wp .wp-t:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
