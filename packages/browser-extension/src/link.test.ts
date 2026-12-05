@@ -373,7 +373,10 @@ describe('Link: the daemon proves itself before the token leaves (P21b)', () => 
     expect(env.link.status.state).toBe('unverified');
     env.net.replies.push(answer(), { status: 200, body: { ticket: TICKET } });
     env.net.clock.fireNext();
-    await flush(200);
+    // WebCrypto answers on its own thread, so microtasks alone do not wait for the HMAC.
+    for (let turn = 0; turn < 100 && env.net.sockets.length === 0; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     expect(env.net.sockets).toHaveLength(1);
     expect(tokenSent(env)).toBe(true);
   });
