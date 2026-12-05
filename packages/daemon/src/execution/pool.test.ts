@@ -124,7 +124,8 @@ describe('SessionPool, process per session', () => {
   });
 
   it('asks the adapter for a read-only worktree only when the request says so (P15)', async () => {
-    const { pool, adapter, request } = setup({ shared: false });
+    // `launchSpec` is the path of the shared process; one session per process keeps both apart.
+    const { pool, adapter, request } = setup({ shared: true, k: 1 });
     const spy = vi.spyOn(adapter, 'launchSpec');
     const plain = await pool.acquire(request());
     const readOnly = await pool.acquire({ ...request(), readOnlyWorktree: true });
