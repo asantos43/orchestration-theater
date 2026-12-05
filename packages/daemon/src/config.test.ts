@@ -3249,7 +3249,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       dist_dir: '~/site',
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
       terminal: { input: 'line' },
-      workflows: { editor: 'sync' },
+      workflows: { editor: 'sync', graph_fit: 'mockup', graph_max_height: 430 },
       dictation: { partial: 'show', on_stop: 'insert' },
       setup: { git_init: 'ask', first_run: 'auto' },
       side_chat: { dock: 'auto', context: 'active_tab' },
@@ -3259,7 +3259,11 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
   });
 
   it('web.workflows.editor (P15b, N393): sync by default, graph and yaml by choice', () => {
-    expect(parseConfig('').web.workflows).toEqual({ editor: 'sync' });
+    expect(parseConfig('').web.workflows).toEqual({
+      editor: 'sync',
+      graph_fit: 'mockup',
+      graph_max_height: 430,
+    });
     for (const editor of ['sync', 'graph', 'yaml']) {
       expect(parseConfig(`web:\n  workflows:\n    editor: ${editor}\n`).web.workflows.editor).toBe(
         editor,
@@ -3267,6 +3271,26 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
     expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('web.workflows.graph_fit and graph_max_height (P21e, N441): mockup and 430 by default, the range is checked', () => {
+    for (const graphFit of ['mockup', 'fit']) {
+      expect(
+        parseConfig(`web:\n  workflows:\n    graph_fit: ${graphFit}\n`).web.workflows.graph_fit,
+      ).toBe(graphFit);
+    }
+    expect(() => parseConfig('web:\n  workflows:\n    graph_fit: shrink\n')).toThrow(InvalidInput);
+    for (const height of [120, 430, 2000]) {
+      expect(
+        parseConfig(`web:\n  workflows:\n    graph_max_height: ${String(height)}\n`).web.workflows
+          .graph_max_height,
+      ).toBe(height);
+    }
+    for (const bad of ['119', '2001', '0', '-5', '430.5', 'tall', '"430"']) {
+      expect(() => parseConfig(`web:\n  workflows:\n    graph_max_height: ${bad}\n`)).toThrow(
+        InvalidInput,
+      );
+    }
   });
 
   it('app.dictation (P14): local first by default, the modes, the local engine keys and bad values', () => {

@@ -22,6 +22,8 @@ import {
   workflowRolesOf,
   workflowsApiOf,
   workflowsEditorModeOf,
+  workflowsGraphFitOf,
+  workflowsGraphMaxHeightOf,
   type ApiClient,
   type DaemonStores,
   type EditorIssue,
@@ -29,7 +31,7 @@ import {
   type NodeState,
   type SimulationView,
 } from '@otheater/client';
-import type { WebWorkflowsEditorMode } from '@otheater/protocol';
+import type { WebWorkflowsEditorMode, WebWorkflowsGraphFitMode } from '@otheater/protocol';
 import {
   SAMPLE_WORKFLOW_ROLES,
   SAMPLE_WORKFLOW_YAMLS,
@@ -65,6 +67,10 @@ export type RunningOnChange = 'pin' | 'migrate_at_safe_point';
 export interface BackendSettings {
   /** `web.workflows.editor`: the mode the tab opens in. */
   readonly editor: WebWorkflowsEditorMode;
+  /** `web.workflows.graph_fit` (P21e): how the graph sits in its box. */
+  readonly graphFit: WebWorkflowsGraphFitMode;
+  /** `web.workflows.graph_max_height` (P21e): the tallest the box of the graph grows, in pixels. */
+  readonly graphMaxHeight: number;
   /** `workflows.running_on_change`. */
   readonly running: RunningOnChange;
   /** The ids of the roles a node may name. */
@@ -161,6 +167,8 @@ export function createApiBackend(client: ApiClient, stores: DaemonStores): Workf
         rows,
         settings: {
           editor: workflowsEditorModeOf(config),
+          graphFit: workflowsGraphFitOf(config),
+          graphMaxHeight: workflowsGraphMaxHeightOf(config),
           running: runningOnChangeOf(config),
           roles,
           validate: approval === undefined ? {} : { requireApproval: approval },
@@ -291,7 +299,10 @@ export function createSampleBackend(): WorkflowsBackend {
           bundle: row.bundle,
         })),
         settings: {
+          // The sample mode is the mockup: the defaults, so the fidelity comparison does not move.
           editor: 'sync',
+          graphFit: 'mockup',
+          graphMaxHeight: 430,
           running: 'pin',
           roles: SAMPLE_WORKFLOW_ROLES,
           validate: {},

@@ -85,7 +85,14 @@ type Load =
 type ReadOk = Extract<GraphRead, { readonly ok: true }>;
 
 const EMPTY_GRAPH: WorkflowGraph = { nodes: [], edges: [] };
-const EMPTY_SETTINGS: BackendSettings = { editor: 'sync', running: 'pin', roles: [], validate: {} };
+const EMPTY_SETTINGS: BackendSettings = {
+  editor: 'sync',
+  graphFit: 'mockup',
+  graphMaxHeight: 430,
+  running: 'pin',
+  roles: [],
+  validate: {},
+};
 const EDITOR_MODES: readonly WebWorkflowsEditorMode[] = ['sync', 'graph', 'yaml'];
 const RUNNING_MODES: readonly RunningOnChange[] = ['pin', 'migrate_at_safe_point'];
 /** The names of the config keys the tab writes, shown as they are (not translated). */
@@ -889,6 +896,8 @@ export function WorkflowsPane({ stepMs = 450 }: WorkflowsPaneProps) {
               warn={warn}
               badEdges={badEdges}
               sim={sim}
+              fit={settings.graphFit}
+              maxHeight={settings.graphMaxHeight}
               label={t('workflows.graph.label')}
               boxRef={box}
               over={over}

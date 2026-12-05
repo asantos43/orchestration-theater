@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   WEB_WORKFLOWS_EDITOR_MODES,
+  WEB_WORKFLOWS_GRAPH_FIT_MODES,
+  WEB_WORKFLOWS_GRAPH_MAX_HEIGHT,
   WORKFLOW_LIBRARY_CHANGES,
   type ApiWorkflowIssue,
   type ApiWorkflowVersion,
   type WebWorkflowsEditorMode,
+  type WebWorkflowsGraphFitMode,
   type WorkflowLibraryChange,
 } from '@otheater/protocol';
 import {
@@ -235,6 +238,48 @@ export function workflowsEditorModeOf(config: unknown): WebWorkflowsEditorMode {
   return (
     WEB_WORKFLOWS_EDITOR_MODES.find((mode) => mode === editor) ?? DEFAULT_WORKFLOWS_EDITOR_MODE
   );
+}
+
+/** What `web.workflows.graph_fit` is when the configuration does not say (N441). */
+export const DEFAULT_WORKFLOWS_GRAPH_FIT: WebWorkflowsGraphFitMode = 'mockup';
+
+/** What `web.workflows.graph_max_height` is when the configuration does not say (N441). */
+export const DEFAULT_WORKFLOWS_GRAPH_MAX_HEIGHT: number = WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.default;
+
+function webWorkflowsOf(config: unknown): Record<string, unknown> | undefined {
+  if (typeof config !== 'object' || config === null) return undefined;
+  const web = (config as { web?: unknown }).web;
+  if (typeof web !== 'object' || web === null) return undefined;
+  const workflows = (web as { workflows?: unknown }).workflows;
+  return typeof workflows === 'object' && workflows !== null
+    ? (workflows as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * `web.workflows.graph_fit` of the configuration (`GET /v1/config`): `mockup` draws the graph at its
+ * natural size from the corner of the box, `fit` shrinks it to fit. The daemon only serves a value
+ * its schema accepted, so one that is missing or not understood (an older daemon) is the default.
+ */
+export function workflowsGraphFitOf(config: unknown): WebWorkflowsGraphFitMode {
+  const value = webWorkflowsOf(config)?.graph_fit;
+  return (
+    WEB_WORKFLOWS_GRAPH_FIT_MODES.find((mode) => mode === value) ?? DEFAULT_WORKFLOWS_GRAPH_FIT
+  );
+}
+
+/**
+ * `web.workflows.graph_max_height` of the configuration: the tallest the box of the graph grows, in
+ * pixels. A value that is missing or outside the range the schema accepts is the default.
+ */
+export function workflowsGraphMaxHeightOf(config: unknown): number {
+  const value = webWorkflowsOf(config)?.graph_max_height;
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.min &&
+    value <= WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.max
+    ? value
+    : DEFAULT_WORKFLOWS_GRAPH_MAX_HEIGHT;
 }
 
 /** `workflows.running_on_change` of the configuration: `pin` (default) or `migrate_at_safe_point`. */

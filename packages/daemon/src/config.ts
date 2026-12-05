@@ -4124,6 +4124,10 @@ export const DaemonConfigSchema = z
      * and serves it in `GET /v1/config`, and the web reads it.
      * `workflows.editor` (P15b, N393): `sync` (default) | `graph` | `yaml`, how the graph and the YAML of
      * the Workflows tab edit the same workflow (see `WEB_WORKFLOWS_EDITOR_MODES`).
+     * `workflows.graph_fit` (P21e, N441): `mockup` (default) | `fit`, how the graph sits in its box
+     * (natural size from the corner, or shrunk to fit; see `WEB_WORKFLOWS_GRAPH_FIT_MODES`);
+     * `workflows.graph_max_height` (P21e): the tallest the box of the graph grows, in pixels (default 430,
+     * from 120 to 2000).
      * `setup.git_init` (P9b, [proposta]): `ask` (default) | `always` | `never`, what the new-project dialog
      * does with a folder that has no git (see `WEB_SETUP_GIT_INIT_MODES`); `setup.first_run` (`auto` | `manual`),
      * whether the web opens the setup assistant by itself on a first run. `side_chat.dock` (`auto` |

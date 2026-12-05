@@ -25,6 +25,8 @@ import {
   WEB_SIDE_CHAT_CONTEXT_MODES,
   WEB_SIDE_CHAT_DOCK_MODES,
   WEB_WORKFLOWS_EDITOR_MODES,
+  WEB_WORKFLOWS_GRAPH_FIT_MODES,
+  WEB_WORKFLOWS_GRAPH_MAX_HEIGHT,
   WebDictationConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
@@ -312,9 +314,30 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiSettingsTabConfigSchema.safeParse({ table: true }).success).toBe(false);
   });
 
+  it('has the modes of web.workflows.graph_fit and the range of graph_max_height (P21e of Phase 12, N441)', () => {
+    expect([...WEB_WORKFLOWS_GRAPH_FIT_MODES]).toEqual(['mockup', 'fit']);
+    expect(WEB_WORKFLOWS_GRAPH_MAX_HEIGHT).toEqual({ min: 120, max: 2000, default: 430 });
+    for (const mode of WEB_WORKFLOWS_GRAPH_FIT_MODES) {
+      expect(WebWorkflowsConfigSchema.parse({ graph_fit: mode }).graph_fit).toBe(mode);
+    }
+    expect(WebWorkflowsConfigSchema.safeParse({ graph_fit: 'shrink' }).success).toBe(false);
+    for (const height of [120, 430, 2000]) {
+      expect(WebWorkflowsConfigSchema.parse({ graph_max_height: height }).graph_max_height).toBe(
+        height,
+      );
+    }
+    for (const bad of [119, 2001, 0, -1, 430.5, Number.NaN, '430', null]) {
+      expect(WebWorkflowsConfigSchema.safeParse({ graph_max_height: bad }).success).toBe(false);
+    }
+  });
+
   it('has the three modes of web.workflows.editor, sync first (P15b of Phase 12, N393)', () => {
     expect([...WEB_WORKFLOWS_EDITOR_MODES]).toEqual(['sync', 'graph', 'yaml']);
-    expect(WebWorkflowsConfigSchema.parse({})).toEqual({ editor: 'sync' });
+    expect(WebWorkflowsConfigSchema.parse({})).toEqual({
+      editor: 'sync',
+      graph_fit: 'mockup',
+      graph_max_height: 430,
+    });
     for (const mode of WEB_WORKFLOWS_EDITOR_MODES) {
       expect(WebWorkflowsConfigSchema.parse({ editor: mode }).editor).toBe(mode);
     }
