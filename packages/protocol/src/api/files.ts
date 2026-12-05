@@ -91,6 +91,7 @@ export type ApiFileList = z.infer<typeof ApiFileListSchema>;
 
 export const listFiles = defineRoute({
   id: 'listFiles',
+  scope: 'use', // [proposta] reads the worktree of a demand
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/files',
   summary: 'The entries of one folder of the worktree of a demand, folders first, by cursor',
@@ -135,6 +136,7 @@ export type ApiFileContent = z.infer<typeof ApiFileContentSchema>;
 
 export const getFileContent = defineRoute({
   id: 'getFileContent',
+  scope: 'use', // [proposta] reads the worktree of a demand
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/files/content',
   summary: 'The content of one file of the worktree: text, or base64 for an image or a binary file',
@@ -173,6 +175,7 @@ export const SaveFileRefusalReasonSchema = z.enum(FILES_EDIT_REFUSAL_REASONS);
 
 export const putFileContent = defineRoute({
   id: 'putFileContent',
+  scope: 'operate',
   method: 'PUT',
   path: '/v1/scenarios/:scenarioId/files/content',
   summary:

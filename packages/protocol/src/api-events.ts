@@ -15,7 +15,10 @@ import { DaemonIdSchema } from './api/ids.js';
  * without a valid ticket (missing, used, expired or of another scenario); `message` (P7): a chat
  * message the daemon could not take (not JSON, not in the contract, too big); `transport` (Phase 12,
  * P18a): a request through the reverse proxy of `api.remote: proxy` that did not come in over HTTPS
- * (`X-Forwarded-Proto` is not `https`).
+ * (`X-Forwarded-Proto` is not `https`); `scope` (Phase 12, P21a): the token of a paired device asked for
+ * a route past what `api.remote_device_scope` lets it reach (or one of the owner's); `proxy_port`
+ * (Phase 12, P21a): a request that carries the marks of a reverse proxy came in on the main port,
+ * with `api.proxy.listener: dedicated`, where only a local client belongs.
  */
 export const API_REJECTION_REASONS = [
   'token',
@@ -24,6 +27,8 @@ export const API_REJECTION_REASONS = [
   'ticket',
   'message',
   'transport',
+  'scope',
+  'proxy_port',
 ] as const;
 export const ApiRejectionReasonSchema = z.enum(API_REJECTION_REASONS);
 export type ApiRejectionReason = z.infer<typeof ApiRejectionReasonSchema>;
@@ -39,7 +44,8 @@ export const ApiStartedPayloadSchema = z.strictObject({
 });
 
 /**
- * `api.client_rejected`: a request was refused with 401 (`reason: token`) or 403 (`host`, `origin`).
+ * `api.client_rejected`: a request was refused with 401 (`reason: token`) or 403 (`host`, `origin`,
+ * `transport`, `scope`, `proxy_port`).
  * [proposta] Rate-limited per reason: after one event the next one of the same reason waits for a
  * window to pass, and `suppressed` counts the rejections of that reason the daemon did not write
  * as events in between (they still count in the log). The request line is not in the payload.

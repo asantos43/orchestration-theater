@@ -46,6 +46,7 @@ export type ListPermissionsResult = z.infer<typeof ListPermissionsResultSchema>;
 
 export const listPermissions = defineRoute({
   id: 'listPermissions',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/permissions',
   summary: 'The permission questions of a scenario that wait for the Producer, oldest first',
@@ -72,6 +73,7 @@ export type AnswerPermissionResult = z.infer<typeof AnswerPermissionResultSchema
 
 export const answerPermission = defineRoute({
   id: 'answerPermission',
+  scope: 'use',
   method: 'POST',
   path: '/v1/permissions/:requestId/answer',
   summary:

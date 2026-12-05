@@ -23,6 +23,7 @@ export type GetPlayAtifQuery = z.input<typeof GetPlayAtifQuerySchema>;
 
 export const getPlayAtif = defineRoute({
   id: 'getPlayAtif',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/atif',
   summary:

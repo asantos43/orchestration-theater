@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { InvalidInput } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
-import { API_REMOTE_MODES, API_TOKEN_MODES, parseConfig } from './config.js';
+import {
+  API_PROXY_LISTENER_MODES,
+  API_REMOTE_DEVICE_SCOPES,
+  API_REMOTE_MODES,
+  API_TOKEN_MODES,
+  parseConfig,
+} from './config.js';
 
 describe('parseConfig, the api block (P3 of docs/17)', () => {
   it('defaults: auto port, persistent token, remote off, no CORS origin, 1 MiB body', () => {
@@ -11,9 +17,10 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       remote: 'off',
       vpn_interface: 'auto',
       vpn: { port: 7443, hosts: [], cert_validity: 315_360_000_000 },
-      proxy: { forwarded_proto: 'require' },
+      proxy: { forwarded_proto: 'require', port: 'auto', listener: 'dedicated' },
       pair: { ttl: 120_000, max_attempts: 5, max_devices: 16 },
       remote_owner_token: 'refuse',
+      remote_device_scope: 'use',
       cors: { origins: [] },
       max_body_bytes: 1_048_576,
       rejection_events: { every: 10_000 },
@@ -74,6 +81,8 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
     expect(ok.proxy).toEqual({
       public_url: 'https://ot.example.com',
       forwarded_proto: 'require',
+      port: 'auto',
+      listener: 'dedicated',
     });
     for (const bad of [
       'http://ot.example.com',
@@ -127,6 +136,29 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       'accept',
     );
     expect(() => parseConfig('api:\n  remote_owner_token: maybe\n')).toThrow(/remote_owner_token/);
+  });
+
+  it('takes api.remote_device_scope as use, operate or full, and nothing else (P21a)', () => {
+    expect(API_REMOTE_DEVICE_SCOPES).toEqual(['use', 'operate', 'full']);
+    for (const scope of API_REMOTE_DEVICE_SCOPES) {
+      expect(parseConfig(`api:\n  remote_device_scope: ${scope}\n`).api.remote_device_scope).toBe(
+        scope,
+      );
+    }
+    expect(() => parseConfig('api:\n  remote_device_scope: owner\n')).toThrow(
+      /remote_device_scope/,
+    );
+  });
+
+  it('takes api.proxy.listener and api.proxy.port: dedicated or shared, auto or a port from 1024 (P21a)', () => {
+    expect(API_PROXY_LISTENER_MODES).toEqual(['dedicated', 'shared']);
+    const proxy = parseConfig('api:\n  proxy:\n    listener: shared\n    port: 8443\n').api.proxy;
+    expect(proxy.listener).toBe('shared');
+    expect(proxy.port).toBe(8443);
+    expect(() => parseConfig('api:\n  proxy:\n    listener: both\n')).toThrow(/listener/);
+    for (const bad of ['80', '70000', 'any']) {
+      expect(() => parseConfig(`api:\n  proxy:\n    port: ${bad}\n`)).toThrow(/port/);
+    }
   });
 
   it('takes a list of origins, and rejects a path, a wildcard or a bare host', () => {

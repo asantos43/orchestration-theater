@@ -116,6 +116,10 @@ export async function runPairCommand(
       ? context.t('pair.proxyCertificate')
       : context.t('pair.fingerprint', { fingerprint: colonFingerprint(code.fingerprint) }),
   );
+  // Phase 12, P21a: the reverse proxy must call the port of its own, so the person is told which one it is.
+  if (code.mode === 'proxy' && discovery.info.proxyPort !== undefined) {
+    context.out(context.t('pair.proxyPort', { port: discovery.info.proxyPort }));
+  }
   return EXIT_OK;
 }
 

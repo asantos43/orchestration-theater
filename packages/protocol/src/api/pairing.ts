@@ -37,6 +37,7 @@ export type PairCode = z.infer<typeof PairCodeSchema>;
 
 export const createPairCode = defineRoute({
   id: 'createPairCode',
+  scope: 'owner',
   method: 'POST',
   path: '/v1/pair/codes',
   summary: 'Code of six digits to pair a device (owner token only; a new one replaces the last)',
@@ -75,6 +76,7 @@ export type PairRedeemed = z.infer<typeof PairRedeemedSchema>;
  */
 export const redeemPairCode = defineRoute({
   id: 'redeemPairCode',
+  scope: 'use', // [proposta] needs no token, so no device is ever checked on it
   method: 'POST',
   path: '/v1/pair/redeem',
   summary: 'Trade the code of six digits for the token of a device; needs no token',
@@ -99,6 +101,7 @@ export type DeviceList = z.infer<typeof DeviceListSchema>;
 
 export const listDevices = defineRoute({
   id: 'listDevices',
+  scope: 'owner',
   method: 'GET',
   path: '/v1/devices',
   summary: 'The paired devices (owner token only)',
@@ -111,6 +114,7 @@ export type DeviceRevoked = z.infer<typeof DeviceRevokedSchema>;
 
 export const revokeDevice = defineRoute({
   id: 'revokeDevice',
+  scope: 'owner',
   method: 'DELETE',
   path: '/v1/devices/:id',
   summary: 'Revoke a device: its token stops working and its streams and sockets close',

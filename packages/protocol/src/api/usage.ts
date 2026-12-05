@@ -59,6 +59,7 @@ export type UsageQuery = z.input<typeof UsageQuerySchema>;
 
 export const getUsage = defineRoute({
   id: 'getUsage',
+  scope: 'use',
   method: 'GET',
   path: '/v1/usage',
   summary: 'Consumption totals, optionally split by session, play, profile or Executor',
@@ -100,6 +101,7 @@ export type ApiBudget = z.infer<typeof ApiBudgetSchema>;
 
 export const getBudget = defineRoute({
   id: 'getBudget',
+  scope: 'use',
   method: 'GET',
   path: '/v1/budget',
   summary: 'The spending caps (per profile and per Executor) with what each has spent',

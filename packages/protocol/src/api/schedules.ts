@@ -126,6 +126,7 @@ export type RunScheduleResult = z.infer<typeof RunScheduleResultSchema>;
 
 export const createSchedule = defineRoute({
   id: 'createSchedule',
+  scope: 'operate', // [proposta] a schedule runs work on its own later
   method: 'POST',
   path: '/v1/schedules',
   summary:
@@ -138,6 +139,7 @@ export const createSchedule = defineRoute({
 
 export const listSchedules = defineRoute({
   id: 'listSchedules',
+  scope: 'use',
   method: 'GET',
   path: '/v1/schedules',
   summary: 'The schedules, the oldest first, optionally by state and by target',
@@ -148,6 +150,7 @@ export const listSchedules = defineRoute({
 
 export const getSchedule = defineRoute({
   id: 'getSchedule',
+  scope: 'use',
   method: 'GET',
   path: '/v1/schedules/:scheduleId',
   summary: 'One schedule',
@@ -158,6 +161,7 @@ export const getSchedule = defineRoute({
 
 export const updateSchedule = defineRoute({
   id: 'updateSchedule',
+  scope: 'operate', // [proposta] like createSchedule
   method: 'PATCH',
   path: '/v1/schedules/:scheduleId',
   summary:
@@ -171,6 +175,7 @@ export const updateSchedule = defineRoute({
 
 export const pauseSchedule = defineRoute({
   id: 'pauseSchedule',
+  scope: 'use', // [proposta] stops activity: allowed to a device
   method: 'POST',
   path: '/v1/schedules/:scheduleId/pause',
   summary: 'Stops a schedule from firing, keeping it; pausing a paused schedule changes nothing',
@@ -182,6 +187,7 @@ export const pauseSchedule = defineRoute({
 
 export const resumeSchedule = defineRoute({
   id: 'resumeSchedule',
+  scope: 'use', // [proposta] restarts a schedule that already exists
   method: 'POST',
   path: '/v1/schedules/:scheduleId/resume',
   summary: 'Makes a paused schedule fire again; the next moment is calculated from now',
@@ -193,6 +199,7 @@ export const resumeSchedule = defineRoute({
 
 export const deleteSchedule = defineRoute({
   id: 'deleteSchedule',
+  scope: 'operate', // [proposta] like createSchedule
   method: 'DELETE',
   path: '/v1/schedules/:scheduleId',
   summary: 'Removes a schedule and the history of its moments',
@@ -204,6 +211,7 @@ export const deleteSchedule = defineRoute({
 
 export const runSchedule = defineRoute({
   id: 'runSchedule',
+  scope: 'operate', // [proposta] like createSchedule
   method: 'POST',
   path: '/v1/schedules/:scheduleId/run',
   summary:
@@ -216,6 +224,7 @@ export const runSchedule = defineRoute({
 
 export const listScheduleRuns = defineRoute({
   id: 'listScheduleRuns',
+  scope: 'use',
   method: 'GET',
   path: '/v1/schedules/:scheduleId/runs',
   summary:

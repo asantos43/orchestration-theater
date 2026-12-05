@@ -141,6 +141,8 @@ describe('the events of the chat WebSocket (P7 of docs/17)', () => {
       'ticket',
       'message',
       'transport',
+      'scope',
+      'proxy_port',
     ]);
   });
 });

@@ -45,6 +45,7 @@ function clientOf(started: TestDaemon, extra: { timeoutMs?: number } = {}): ApiC
 /** A route with a query, a list answer and a command header: none of the first routes has them yet. */
 const listThings = defineRoute({
   id: 'listThings',
+  scope: 'use',
   method: 'GET',
   path: '/v1/things/:kind',
   summary: 'test route',
@@ -54,6 +55,7 @@ const listThings = defineRoute({
 });
 const createThing = defineRoute({
   id: 'createThing',
+  scope: 'use',
   method: 'POST',
   path: '/v1/things',
   summary: 'test route',

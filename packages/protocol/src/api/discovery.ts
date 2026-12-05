@@ -29,5 +29,10 @@ export const ApiDiscoverySchema = z.strictObject({
   pid: z.int().min(1),
   /** `API_VERSION` the daemon speaks. */
   apiVersion: z.int().min(1),
+  /**
+   * Phase 12, P21a [proposta]: the loopback port of the reverse proxy (`api.proxy.listener:
+   * dedicated`), the one the proxy is set to call. Absent when there is none. Loopback only, like `url`.
+   */
+  proxyPort: z.int().min(1).max(65535).optional(),
 });
 export type ApiDiscovery = z.infer<typeof ApiDiscoverySchema>;

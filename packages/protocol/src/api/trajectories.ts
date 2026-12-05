@@ -54,6 +54,7 @@ export type ApiIntegrationDiff = z.infer<typeof ApiIntegrationDiffSchema>;
 
 export const listPlayTrajectory = defineRoute({
   id: 'listPlayTrajectory',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/trajectory',
   summary:
@@ -75,6 +76,7 @@ export const DirectTrajectoryParamsSchema = z.strictObject({
  */
 export const listDirectTrajectory = defineRoute({
   id: 'listDirectTrajectory',
+  scope: 'use',
   method: 'GET',
   path: '/v1/direct/:sessionId/trajectory',
   summary:
@@ -92,6 +94,7 @@ export const listDirectTrajectory = defineRoute({
  */
 export const listScenarioTrajectory = defineRoute({
   id: 'listScenarioTrajectory',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/trajectory',
   summary:
@@ -104,6 +107,7 @@ export const listScenarioTrajectory = defineRoute({
 
 export const getDemandDiff = defineRoute({
   id: 'getDemandDiff',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/demands/:demandId/diff',
   summary: 'The diff of the latest attempt of a demand against the branch of its play',
@@ -115,6 +119,7 @@ export const getDemandDiff = defineRoute({
 /** [proposta] P11 of docs/32: the Changes panel shows what the integration branch holds, besides the diff of each demand. */
 export const getIntegrationDiff = defineRoute({
   id: 'getIntegrationDiff',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/integration/diff',
   summary: 'The diff of the integration branch of a play against the branch of the play',

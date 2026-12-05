@@ -120,6 +120,7 @@ export type ApiUpdateStatus = z.infer<typeof ApiUpdateStatusSchema>;
 
 export const getUpdateStatus = defineRoute({
   id: 'getUpdateStatus',
+  scope: 'use',
   method: 'GET',
   path: '/v1/updates',
   summary:
@@ -130,6 +131,7 @@ export const getUpdateStatus = defineRoute({
 
 export const checkUpdates = defineRoute({
   id: 'checkUpdates',
+  scope: 'admin', // [proposta] an outbound search; kept with applyUpdate
   method: 'POST',
   path: '/v1/updates/check',
   summary:
@@ -151,6 +153,7 @@ export type ApplyUpdateBody = z.infer<typeof ApplyUpdateBodySchema>;
 
 export const applyUpdate = defineRoute({
   id: 'applyUpdate',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/updates/apply',
   summary:

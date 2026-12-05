@@ -34,6 +34,7 @@ export type ApiAttachmentContent = z.infer<typeof ApiAttachmentContentSchema>;
 
 export const listAttachments = defineRoute({
   id: 'listAttachments',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/attachments',
   summary: 'Attachments of a scenario (metadata only), in the order they came, by cursor',
@@ -45,6 +46,7 @@ export const listAttachments = defineRoute({
 
 export const getAttachment = defineRoute({
   id: 'getAttachment',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/attachments/:attachmentId',
   summary: 'Metadata of one attachment',
@@ -55,6 +57,7 @@ export const getAttachment = defineRoute({
 
 export const getAttachmentContent = defineRoute({
   id: 'getAttachmentContent',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/attachments/:attachmentId/content',
   summary: 'The content of one attachment: text, or base64 for an image or a binary file',
@@ -83,6 +86,7 @@ export type AddAttachmentBody = z.input<typeof AddAttachmentBodySchema>;
 
 export const addAttachment = defineRoute({
   id: 'addAttachment',
+  scope: 'operate', // [proposta] reads a file of the machine by path
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/attachments',
   summary: 'Attaches a file of the daemon machine or a pasted text to a scenario; idempotent',

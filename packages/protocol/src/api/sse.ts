@@ -90,6 +90,7 @@ export function sseMessageOf(envelope: EventEnvelope, daemonId: DaemonId): ApiSs
 
 export const streamEvents = defineRoute({
   id: 'streamEvents',
+  scope: 'use',
   method: 'GET',
   path: '/v1/events',
   kind: 'sse',

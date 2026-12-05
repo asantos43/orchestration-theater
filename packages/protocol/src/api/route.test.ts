@@ -13,6 +13,7 @@ import {
 
 const base = {
   method: 'GET',
+  scope: 'use',
   summary: 's',
   response: z.strictObject({ ok: z.boolean() }),
 } as const;
@@ -73,6 +74,13 @@ describe('defineRoute', () => {
     expect(() => defineRoute({ ...base, id: 'g', path: '/v1/g', kind: 'websocket' })).toThrow(
       /clientMessage/,
     );
+  });
+
+  it('keeps the scope of the route and refuses an unknown one (P21a)', () => {
+    expect(defineRoute({ ...base, id: 'i', path: '/v1/i', scope: 'admin' }).scope).toBe('admin');
+    expect(() =>
+      defineRoute({ ...base, id: 'j', path: '/v1/j', scope: 'root' as unknown as 'use' }),
+    ).toThrow(/unknown scope/);
   });
 });
 

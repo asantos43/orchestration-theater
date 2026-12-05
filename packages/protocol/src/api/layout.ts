@@ -217,6 +217,7 @@ const LayoutParamsSchema = z.strictObject({ interface: LayoutInterfaceSchema });
 
 export const getLayout = defineRoute({
   id: 'getLayout',
+  scope: 'use',
   method: 'GET',
   path: '/v1/layout/:interface',
   summary: 'Layout preferences of an interface (the default when none was saved)',
@@ -226,6 +227,7 @@ export const getLayout = defineRoute({
 
 export const putLayout = defineRoute({
   id: 'putLayout',
+  scope: 'use',
   method: 'PUT',
   path: '/v1/layout/:interface',
   summary: 'Replaces the layout preferences of an interface',
