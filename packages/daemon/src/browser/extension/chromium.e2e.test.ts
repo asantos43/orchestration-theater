@@ -375,6 +375,8 @@ async function startWorld(): Promise<World> {
   expect(paired.ok).toBe(true);
   await until('the extension connected', () => hub.connectedCount === 1);
   await until('the extension ready', () => situations.of('browser.extension.connected').length > 0);
+  // The socket counts from its opening; a command needs the `hello` too (slower on a busy runner).
+  await until('the extension said hello', () => hub.usableCount === 1);
 
   const pageSession = async (): Promise<{ cdp: Cdp; sessionId: string }> => {
     const target = await until('the page tab', async () => {
@@ -454,6 +456,7 @@ describe.skipIf(!HAS_CHROMIUM && !MUST_RUN)(
       const { situations, gateway, hub } = need();
       expect(gateway.devices.size).toBe(1);
       expect(hub.connectedCount).toBe(1);
+      expect(hub.usableCount).toBe(1);
       expect(situations.of('browser.extension.paired')).toEqual([
         expect.objectContaining({ devices: 1 }),
       ]);
