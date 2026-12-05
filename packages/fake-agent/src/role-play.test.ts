@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   directorHangs,
   directorQuotaFailure,
+  fixIndicated,
   playRolePlay,
   type RolePlayHost,
 } from './role-play.js';
@@ -592,6 +593,65 @@ describe('the tokens of the Actor (P23)', () => {
     const other = host(prompt('go #actor-refused:alpha', 'beta', 1));
     await playRolePlay(other.host);
     expect(other.asked).toEqual([]);
+  });
+
+  it('opens a page and shows a file before it writes (P21: #actor-browse, #actor-show)', async () => {
+    const need = 'go #actor-browse:alpha=http://127.0.0.1:9/app #actor-show:alpha=docs/a.md:7';
+    const run = host(prompt(need));
+    await playRolePlay(run.host);
+    expect(run.calls.map((call) => [call.tool, call.args])).toEqual([
+      ['browser_open', { url: 'http://127.0.0.1:9/app' }],
+      ['show_file', { path: 'docs/a.md', line: 7 }],
+      ['submit', { result: { file: 'alpha.txt' } }],
+    ]);
+    const plain = host(prompt('go #actor-show:alpha=a.md'));
+    await playRolePlay(plain.host);
+    expect(plain.calls[0]).toEqual({ tool: 'show_file', args: { path: 'a.md' } });
+  });
+
+  it('corrects only the indicated elements of a file (P21: #actor-fix)', async () => {
+    const page =
+      '<h1 id="titulo" data-bug="1">A</h1>\n<p id="texto" data-bug="1">B</p>\n<p id="outro" data-bug="1">C</p>\n';
+    await writeFile(join(sandbox, 'page.html'), page);
+    const run = host(prompt('go #actor-fix:alpha=page.html:titulo,texto'));
+    await playRolePlay(run.host);
+    expect(await readFile(join(sandbox, 'page.html'), 'utf8')).toBe(
+      '<h1 id="titulo" data-fixed="1">A</h1>\n<p id="texto" data-fixed="1">B</p>\n<p id="outro" data-bug="1">C</p>\n',
+    );
+    expect(fixIndicated('<p id="x" data-bug="1">data-bug="1"</p>', ['x'])).toBe(
+      '<p id="x" data-fixed="1">data-bug="1"</p>',
+    );
+    const escape = host(prompt('go #actor-fix:alpha=../outside.html:titulo'));
+    await playRolePlay(escape.host);
+    expect(escape.said.some((line) => line.includes('is not a file of the worktree'))).toBe(true);
+  });
+
+  it('the Director reads the indicated elements and opens a play that corrects them (P21)', async () => {
+    const attachments = [
+      '- A1: I1-web_element.txt (text/plain, 80 bytes)',
+      '- A2: I2-web_element.txt (text/plain, 80 bytes)',
+      '- A3: notes.txt (text/plain, 3 bytes)',
+    ].join('\n');
+    const run = host(`#ot-fix-indicated page.html\n\nAttachments:\n${attachments}`, {
+      read_attachment: {
+        kind: 'text',
+        content: 'I1 [web_element] #titulo (page)\n\n<h1 id="titulo" data-bug="1">A</h1>',
+      },
+    });
+    await playRolePlay(run.host);
+    expect(run.calls.map((entry) => entry.tool)).toEqual([
+      'read_attachment',
+      'read_attachment',
+      'open_play',
+    ]);
+    expect(run.calls.slice(0, 2).map((entry) => entry.args)).toEqual([{ id: 'A1' }, { id: 'A2' }]);
+    // both replies carry the same element here, so the play names it once
+    expect(run.calls[2]?.args).toEqual({
+      need: 'Correct the indicated elements of page.html #actor-fix:alpha=page.html:titulo #outcome:approved',
+    });
+    const none = host('#ot-fix-indicated page.html');
+    await playRolePlay(none.host);
+    expect(none.calls).toEqual([]);
   });
 
   it('goes on after a denial when the marker says anyway (N181)', async () => {
