@@ -23,6 +23,8 @@ export interface ChatHeaderProps {
   readonly stores: DaemonStores;
   readonly scenarioId: string | undefined;
   readonly state: ChatState;
+  /** The permissions an Actor asks that wait for the Producer: they count as pending decisions. */
+  readonly permissionCount?: number | undefined;
   readonly esc: 'stop' | 'off';
   readonly workOn: boolean;
   readonly onToggleWork: () => void;
@@ -59,7 +61,9 @@ export function ChatHeader(props: ChatHeaderProps) {
   const decisions = useStoreState(stores.decisions);
   const scenario = scenarioId === undefined ? undefined : scenarios?.byId[scenarioId];
   const play = useMemo(() => openPlayOf(plays?.byId ?? {}, scenarioId), [plays, scenarioId]);
-  const pending = scenarioId === undefined ? 0 : (decisions?.byScenario[scenarioId]?.length ?? 0);
+  const pending =
+    (scenarioId === undefined ? 0 : (decisions?.byScenario[scenarioId]?.length ?? 0)) +
+    (props.permissionCount ?? 0);
   const controls = playControls(play, new Set());
   const [confirming, setConfirming] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);

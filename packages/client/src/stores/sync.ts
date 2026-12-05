@@ -7,6 +7,7 @@ import {
   type ApiPlay,
   type ApiQuotaStatus,
   type ApiScenario,
+  type ListPermissionsResult,
   type TrajectoryEvent,
 } from '@otheater/protocol';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -14,7 +15,7 @@ import type { ApiClient } from '../client.js';
 import { systemClock, type Clock, type ConnectionState } from '../connection.js';
 import { ApiRequestError } from '../errors.js';
 import type { EventStream, EventStreamOptions } from '../event-stream.js';
-import { applyEvent, type EventReducer, type SyncFields } from './core.js';
+import { applyEvent, markStale, type EventReducer, type SyncFields } from './core.js';
 import {
   initialActivity,
   installActivity,
@@ -44,6 +45,12 @@ import {
   settleOrder,
   type OrdersState,
 } from './orders.js';
+import {
+  initialPermissions,
+  reducePermissions,
+  settlePermissions,
+  type PermissionsState,
+} from './permissions.js';
 import { initialPlays, installPlays, reducePlays, settlePlay, type PlaysState } from './plays.js';
 import {
   DEFAULT_EVENTS_KEEP,
@@ -217,6 +224,13 @@ export class DaemonStores {
   readonly quotas: StoreApi<QuotasState> = createStore<QuotasState>(() => initialQuotas());
   /** The orders of the Producer (P15 of docs/18), kept by the `directive.*` events. */
   readonly orders: StoreApi<OrdersState> = createStore<OrdersState>(() => initialOrders());
+  /**
+   * The permission questions that wait for the Producer, by scenario (P15, D6): kept by the
+   * `permission.*` events; a screen reads the scenario with {@link DaemonStores.loadPermissions}.
+   */
+  readonly permissions: StoreApi<PermissionsState> = createStore<PermissionsState>(() =>
+    initialPermissions(),
+  );
   readonly events: StoreApi<RecentEventsState> = createStore<RecentEventsState>(() =>
     initialRecentEvents(),
   );
@@ -476,6 +490,16 @@ export class DaemonStores {
     }
   }
 
+  /**
+   * Reads the permission questions of a scenario (`GET /v1/scenarios/:id/permissions`) and keeps
+   * them with the events from then on (P15, D6). Resolves when the list is in; a failed read is a
+   * `refresh_failed` problem, not a throw. Needs live stores.
+   */
+  async loadPermissions(scenarioId: string): Promise<void> {
+    this.permissions.setState((state) => markStale(state, scenarioId), true);
+    await this.whenIdle();
+  }
+
   /** Resolves when no read is in flight (those that gave up stay stale). For tests and screens. */
   whenIdle(): Promise<void> {
     this.#pump();
@@ -713,6 +737,7 @@ export class DaemonStores {
     this.decisions.setState((s) => applyEvent(s, event, reduceDecisions), true);
     this.quotas.setState((s) => applyEvent(s, event, reduceQuotas), true);
     this.orders.setState((s) => applyEvent(s, event, reduceOrders), true);
+    this.permissions.setState((s) => applyEvent(s, event, reducePermissions), true);
     this.events.setState((s) => applyEvent(s, event, this.#reduceEvents), true);
     const keep = this.#trajectoryKeep();
     this.trajectories.setState((s) => reduceTrajectories(s, event, keep), true);
@@ -811,6 +836,15 @@ export class DaemonStores {
         },
         settle: (key, revision, value) => {
           this.quotas.setState((s) => settleQuota(s, key, revision, value), true);
+        },
+      }),
+      target<ListPermissionsResult>({
+        name: 'permissions',
+        store: this.permissions,
+        read: (key, signal) =>
+          notFound(() => call(API_ROUTES.listPermissions, { params: { scenarioId: key }, signal })),
+        settle: (key, revision, value) => {
+          this.permissions.setState((s) => settlePermissions(s, key, revision, value), true);
         },
       }),
       target<ApiOrder>({

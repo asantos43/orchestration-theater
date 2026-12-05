@@ -93,7 +93,7 @@ Lido no código em 2026-12-01 [V]:
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito (#573); o `!` interativo da TUI é o P13c (N414) |
 | P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | feito (#596) |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | feito (branch `fase12/p14-ditado`, N434) |
-| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (#599); a parte 2 (cartões da TUI e da web) em curso (branch `fase12/p15-parte2-cartoes`) |
+| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (#599); a parte 2 (cartões da TUI e da web, N435) feita (branch `fase12/p15-parte2-cartoes`) |
 | P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | feito (#571) |
 | P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | P16 parte 1 (screencast do CDP, controle do Produtor e aba Navegador na web, N431) feito (#601); a parte 2 (modo indicar, `web_element` e aprovação de escrita pela porta do P15) em curso (branch `fase12/p16-parte2-indicar`) |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
@@ -748,8 +748,30 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - **Onde pergunta.** Tentativas (`attempt-runner`: um `AbortController` por tentativa, fechado no `finally`, e também em parar, sair do perfil e interromper) e sessões diretas com worktree. A sessão direta em `readonly` nunca pergunta: escrever é recusado, como antes.
 - **Sandbox no `readonly` [V: tsc; testes só na CI].** `direct_session.readonly_sandbox` (padrão `sandbox`): a sessão `readonly` abre sob o launcher com `readOnlyWorktree: true`, que vai de `PoolRequest` por `launchSpec` e `launchWrapper` até o `filesystemRules` da `sandbox-srt` (o worktree sai do `allowWrite` e entra no `denyWrite`; o `commandIdFor` inclui a marca, para não reaproveitar o processo). `check_writes` não usa a sandbox: confere o `git diff` da pasta ao abrir, depois de cada turno e ao fechar, e avisa uma vez por mudança com `scenario.notice` de tipo novo `direct_readonly_written`. `off` é a sessão `readonly` de antes. Nenhum teste roda a sandbox real: os testes usam o launcher falso e o `RecordingSandbox`.
 - **`browser.write_approval` [N].** Não foi ligado: o navegador é o P16. A porta já serve (`PermissionAsk` aceita `host`), então o P16 só precisa chamar `AsyncPermission.ask` para os modos `per_domain` e `always`.
-- **Parte 2 (não feita) [N].** O cartão de permissão na TUI (o modelo puro `variants/permission.ts` do P22d continua sem ligação) e o painel na web, nos modos `sample` e `api`. Os métodos do client já estão prontos para os dois.
+- **Parte 2 [N].** O cartão de permissão na TUI e na web: ver o bloco "Feito no P15, parte 2", abaixo.
 - **Testes (só na CI).** `async-permission-broker.test.ts`, `client-adapter-base.test.ts`, `permission-rules.test.ts`, `permissions/service.test.ts`, `permission-async-events.test.ts`, os de `sandbox-srt/policy.test.ts`, `sandbox-wiring.test.ts`, `pool.test.ts`, `config.test.ts` e sete casos novos no `direct.e2e.test.ts` com o fake-agent (liberar, recusar, prazo com o `FakeClock`, fechar a sessão, `async: off`, `readonly` sem pergunta, `check_writes`).
+
+**Feito no P15, parte 2** (2026-12-05, branch `fase12/p15-parte2-cartoes`; os cartões da permissão assíncrona na TUI e na web. Os testes vitest só rodam na Agent CI, não foram rodados na máquina [N]; [V] verificado localmente = `tsc -b`, eslint e prettier nos arquivos tocados):
+
+- **Client [V: tsc; testes só na CI].**
+  - O store `permissions` (`stores/permissions.ts`) segue os eventos `permission.requested/granted/denied/expired`. Como o evento não traz o título (pode ter segredo), o item entra com `title: ''` e o cenário é marcado como velho, para a leitura de `listPermissions` trazer o título.
+  - `loadPermissions(scenarioId)` está no `DaemonStores`.
+  - O modelo `models/permissions` é o mesmo da TUI e da web: `permissionCards`, `scenarioPermissionCards`, `deadlineText`, `deadlineShare`, `answerPermissionCard` (o `not_found` do `answerPermission` conta como resolvido: outro cliente respondeu ou o prazo passou). A pergunta some no prazo pelo relógio do cliente, sem esperar o `permission.expired`.
+- **TUI [V: tsc; testes só na CI].**
+  - O modelo do P22d (`variants/permission.ts`) ganhou `permissionRequestOf` e `permissionRequestLines` (moldura, título, caminhos, host, prazo e teclas), ligados ao `use-chat-panel` e à coluna de atenção (`variants/context-column.tsx`).
+  - Teclas: `a` ou `1` aprova uma vez; `r` ou `2` nega; `decision.aside` (Esc) põe o cartão de lado e `decision.open` (Ctrl+O) o reabre. São letras literais mais as duas ações que o cartão de decisão já usa, então não há colisão com o mapa de teclas. Enquanto aparece, o cartão de permissão tem a vez sobre o cartão de decisão.
+  - Sem evento novo: os quatro `permission.*` do P15 bastam, e as contagens dos registros ficam como estão. Textos em `locales/{en,pt-BR}/tui.json` (`variants.permission.*`, `variants.attention.perm*`, `layout.chat.permission.hint`).
+- **Web [V: tsc; testes só na CI].**
+  - `PermissionCard.tsx` (`.decision.perm` do mockup) e `use-permission-cards.ts`, ligados ao `ChatLive` (antes das decisões) e ao pill de pendências do `ChatHeader`. Nos dois modos: `api` (dados do daemon) e `sample` (os dois cartões `pm1` e `pm2` do mockup, que ao responder viram "respondida" e baixam o contador, como o `updPend` do mockup).
+  - Textos em `locales/{en,pt-BR}/web.json` (`chat.permission.*`, `sample.chat.permissions.*`); a chave `sample.chat.pills.pending` saiu, porque o pill agora é calculado. As regras `.decision.perm .meta` e `.decision.perm code` do mockup entraram em `styles/chat.css`.
+  - A checagem de fidelidade não mudou: a tela `chat-permission-card` segue em `PENDING_SCREENS` [N: o relatório dela só sai na CI].
+- **[proposta].**
+  - Só há "Aprovar uma vez" e "Negar", porque a API só tem `allow` e `reject`; as opções "sempre neste domínio" e "para a sessão" do mockup ficam de fora.
+  - O cartão da TUI não tem mouse. O "Enter responde" da barra de atalhos do contexto `decision` não vale para o cartão de permissão.
+  - O contador do pill soma as decisões e as permissões.
+  - A web conta o prazo de 1 em 1 segundo só enquanto há pergunta.
+- **Não testado [N].** Nenhuma rodada com o daemon real e um Executor de verdade (só o fake-daemon e o fake-agent); o visual da web e da TUI não foi olhado; `permissions.async` continua `off` por padrão, então nada aparece sem o dono ligar a chave.
+- **Testes (só na CI).** `stores/permissions.test.ts` e `models/permissions/model.test.ts` (client), `chat/permission-card.test.tsx` e quatro casos novos em `variants/permission.test.ts` (TUI, com `ink-testing-library` e o `fakeOnline`), `chat-permission.test.tsx` (web, com happy-dom: lista, aprovar, negar, falha, evento, prazo e o modo `sample`).
 
 ### P15b. Aba Workflows com o editor em grafo (N393)
 
