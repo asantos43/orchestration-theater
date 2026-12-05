@@ -25,6 +25,7 @@ import { registerOrderRoutes } from './orders.js';
 import { registerPlayCommands } from './play-commands.js';
 import { registerPluginCommands, registerPluginRoutes } from './plugins.js';
 import { registerProfileCommands } from './profile-commands.js';
+import { registerPermissionCommands, registerPermissionRoutes } from './permissions.js';
 import { registerProfileRoutes } from './profiles.js';
 import { registerScheduleCommands, registerScheduleRoutes } from './schedules.js';
 import { registerScenarioCommands } from './scenario-commands.js';
@@ -61,6 +62,7 @@ export function registerReadRoutes(handlers: ApiHandlers, deps: ReadRouteDeps): 
   registerSlashRoutes(handlers, deps);
   registerSetupRoutes(handlers, deps);
   registerDirectRoutes(handlers, deps);
+  registerPermissionRoutes(handlers, deps);
   registerTrajectoryRoutes(handlers, deps);
   registerAtifRoutes(handlers, deps);
   registerAnalysisRoutes(handlers, deps);
@@ -99,6 +101,7 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerSlashCommands(register, deps);
   registerSetupCommands(register, deps);
   registerDirectCommands(register, deps);
+  registerPermissionCommands(register, deps);
   registerPluginCommands(register, deps);
   registerAppliedChangeCommands(register, deps);
   registerUpdateCommands(register, deps);

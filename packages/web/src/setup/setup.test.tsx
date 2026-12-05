@@ -1,0 +1,848 @@
+// @vitest-environment happy-dom
+// SPDX-License-Identifier: MPL-2.0
+import {
+  apiError,
+  type SetupPrompt,
+  type SetupRunView,
+  type SetupStepId,
+} from '@otheater/protocol';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  click,
+  createTestSession,
+  FakeDaemon,
+  fakeEvent,
+  fakeScenario,
+  keydown,
+  mountApp,
+  query,
+  settle,
+  type FakeRouteCall,
+  type MountedApp,
+} from '../test-support.js';
+import { sampleInspect } from './api.js';
+
+/**
+ * The setup assistant and the new-project dialog (P9b of docs/32) in the page: over the example data
+ * (`sample`, no daemon) and over a fake daemon (`api`, routes of `/v1/setup/*`, `/v1/folders/inspect`,
+ * `/v1/scenarios` and the login). Nothing real runs: no client, no login, no network.
+ */
+
+let app: MountedApp | undefined;
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+});
+
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+});
+
+// ---- helpers ---------------------------------------------------------------------------------------
+
+/** Types into a controlled input the way a person does: the native setter, then the `input` event. */
+function typeInto(input: HTMLElement, value: string): void {
+  act(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the setter is called with `.call`
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function pressOn(element: Element, key: string): void {
+  act(() => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+}
+
+function buttonWith(root: ParentNode, text: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent.trim() === text,
+  );
+  if (found === undefined) throw new Error(`No button with the text "${text}"`);
+  return found;
+}
+
+function names(container: HTMLElement): string[] {
+  return [...container.querySelectorAll('[data-sec="cen"] .item .nm > div')].map(
+    (node) => node.textContent,
+  );
+}
+
+function openPalette(): void {
+  keydown({ key: 'k', code: 'KeyK', ctrlKey: true });
+}
+
+function newProjectKey(): void {
+  keydown({ key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true });
+}
+
+function plus(container: HTMLElement): HTMLElement {
+  return query(container, '[data-sec="cen"] .sec-h .add');
+}
+
+function pathInput(container: HTMLElement): HTMLElement {
+  return query(container, '.wiz-path input');
+}
+
+/** Types a folder and presses Enter; resolves when the folder was inspected. */
+async function chooseFolder(container: HTMLElement, folder: string): Promise<void> {
+  typeInto(pathInput(container), folder);
+  pressOn(pathInput(container), 'Enter');
+  await settle(
+    () => container.querySelector('.note.info')?.textContent.includes(folder) === true,
+    `the folder ${folder}`,
+  );
+}
+
+function submitProject(container: HTMLElement): void {
+  const form = query(container, '#project-ovl form');
+  act(() => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+}
+
+function currentStep(container: HTMLElement): string {
+  return query(container, '#wiz-ovl .pipe .st.cur span').textContent;
+}
+
+async function waitForStep(container: HTMLElement, step: string): Promise<void> {
+  await settle(
+    () => container.querySelector('#wiz-ovl .pipe .st.cur span')?.textContent === step,
+    `the step ${step}`,
+  );
+}
+
+function next(container: HTMLElement): void {
+  const button = query(container, '#wiz-next') as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  click(button);
+}
+
+// ---- the sample data mode ----------------------------------------------------------------------------
+
+describe('the new project in the sample data mode', () => {
+  it('opens from the + of the side bar and lists the folders of the example data', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    expect(container.querySelector('#project-ovl')).toBeNull();
+    click(plus(container));
+    expect(container.querySelector('#project-ovl')).not.toBeNull();
+    const folders = [...container.querySelectorAll('#project-ovl .tree button.tr')].map(
+      (node) => node.textContent,
+    );
+    expect(folders.join(' ')).toContain('/home/dev/projetos/loja-api');
+    expect((query(container, '#project-go') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('opens with Ctrl+Shift+O and closes with Esc', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    newProjectKey();
+    const dialog = query(container, '#project-ovl');
+    pressOn(dialog, 'Escape');
+    expect(container.querySelector('#project-ovl')).toBeNull();
+  });
+
+  it('opens a folder with git: the name is the folder, no git switch, the notice says so', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    click(plus(container));
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    expect((query(container, '#project-ovl .form input') as HTMLInputElement).value).toBe(
+      'loja-api',
+    );
+    expect(container.querySelector('#project-ovl [role="switch"]')).toBeNull();
+    expect((query(container, '#project-go') as HTMLButtonElement).disabled).toBe(false);
+    submitProject(container);
+    await settle(() => container.querySelector('#project-ovl') === null, 'the dialog to close');
+    expect(query(container, '.keys-note').textContent).toBe('Projeto loja-api aberto.');
+  });
+
+  it('shows the git switch for a folder with no git and lets the person turn it off', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    click(plus(container));
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    expect(query(container, '#project-ovl .kv .badge').textContent).toBe('sem git');
+    const toggle = query(container, '#project-ovl [role="switch"]');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('says what is wrong with an empty path and keeps the button shut', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    click(plus(container));
+    pressOn(pathInput(container), 'Enter');
+    expect(query(container, '#project-ovl .note.err').textContent).toBe(
+      'Digite o caminho de uma pasta.',
+    );
+    expect((query(container, '#project-go') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('picks a folder from the list and makes a new one inside it', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    click(plus(container));
+    const dialog = query(container, '#project-ovl');
+    const folder = [...dialog.querySelectorAll('.tree button.tr')].find((node) =>
+      node.textContent.endsWith('/home/dev/projetos'),
+    );
+    if (folder === undefined) throw new Error('No folder in the list');
+    click(folder);
+    await settle(() => dialog.querySelector('.note.info') !== null, 'the folder');
+    click(buttonWith(dialog, '+ Nova pasta aqui'));
+    typeInto(query(dialog, 'input[aria-label="Nome da pasta nova"]'), 'loja-nova');
+    click(buttonWith(dialog, 'Criar'));
+    await settle(
+      () => dialog.querySelector('.note.info')?.textContent.includes('loja-nova') === true,
+      'the new folder',
+    );
+    expect((query(dialog, '.form input') as HTMLInputElement).value).toBe('loja-nova');
+  });
+});
+
+describe('the setup assistant in the sample data mode', () => {
+  async function openWizard(container: HTMLElement): Promise<void> {
+    openPalette();
+    click(query(container, '#pal-l [data-id="setup:wizard"]'));
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+  }
+
+  it('goes through the five steps and opens the project', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    await openWizard(container);
+    const wizard = query(container, '#wiz-ovl');
+    expect(currentStep(container)).toBe('Detectar');
+    expect([...wizard.querySelectorAll('.cli-row b')].map((node) => node.textContent)).toEqual([
+      'claude-code',
+      'codex',
+      'opencode',
+    ]);
+
+    // Contas: shut until one account is logged in.
+    next(container);
+    expect(currentStep(container)).toBe('Contas');
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(wizard.textContent).toContain('Faça o login de ao menos uma conta');
+    const login = wizard.querySelector('.cli-row button.btn.sm');
+    if (login === null) throw new Error('No login button');
+    click(login);
+    await settle(() => wizard.querySelector('.lgn') !== null, 'the login box');
+    typeInto(query(wizard, '.lgn input'), 'code-from-the-page');
+    click(buttonWith(wizard, 'Confirmar código'));
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the account to be ready',
+    );
+    expect(wizard.textContent).toContain('login válido');
+
+    // Projeto.
+    next(container);
+    expect(currentStep(container)).toBe('Projeto');
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    next(container);
+    await waitForStep(container, 'Preset');
+
+    // Preset: the middle one is there from the start.
+    const presets = [...wizard.querySelectorAll('.seg button')];
+    expect(presets.map((node) => node.textContent)).toEqual([
+      'Qualidade',
+      'Equilibrado',
+      'Econômico',
+    ]);
+    expect(wizard.querySelector('.seg button.on')?.textContent).toBe('Equilibrado');
+    click(buttonWith(wizard, 'Econômico'));
+    expect(wizard.querySelector('.seg button.on')?.textContent).toBe('Econômico');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+
+    // Confirmar.
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('/home/dev/projetos/loja-api');
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('1 de 3');
+    expect(buttonWith(wizard, 'Confirmar e começar').disabled).toBe(false);
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(query(container, '.keys-note').textContent).toBe('Projeto loja-api aberto.');
+  });
+
+  it('goes back from the preset to the project and from there to the accounts', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    await openWizard(container);
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn') !== null, 'the login box');
+    typeInto(query(wizard, '.lgn input'), 'x');
+    click(buttonWith(wizard, 'Confirmar código'));
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the account',
+    );
+    next(container);
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    next(container);
+    await waitForStep(container, 'Preset');
+
+    click(query(container, '#wiz-back'));
+    await waitForStep(container, 'Projeto');
+    // The folder is still there.
+    expect(wizard.querySelector('.note.info')?.textContent).toContain(
+      '/home/dev/projetos/loja-api',
+    );
+    click(query(container, '#wiz-back'));
+    await waitForStep(container, 'Contas');
+    expect(wizard.textContent).toContain('login válido');
+  });
+
+  it('shows the three modes of the login: terminal, device code and browser code', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    await openWizard(container);
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    const buttons = [...wizard.querySelectorAll<HTMLElement>('.cli-row button.btn.sm')];
+    expect(buttons.length).toBe(3);
+
+    // opencode: a command for the terminal.
+    const opencode = buttons[2];
+    if (opencode === undefined) throw new Error('No third account');
+    click(opencode);
+    await settle(() => wizard.querySelector('.lgn code') !== null, 'the terminal login');
+    expect(query(wizard, '.lgn code').textContent).toBe('ot profile exec opencode/zen login');
+
+    // codex: the code to type in the page of the client.
+    const codex = [...wizard.querySelectorAll<HTMLElement>('button')].filter(
+      (node) => node.textContent.trim() === 'Entrar (login oficial)',
+    )[1];
+    if (codex === undefined) throw new Error('No codex button');
+    click(codex);
+    await settle(() => wizard.textContent.includes('WXYZ-1234'), 'the device code');
+    expect(wizard.textContent).toContain('Aguardando a confirmação da página oficial');
+    // The address is a link only because it is https.
+    expect(wizard.querySelector('.lgn a')?.getAttribute('href')).toBe(
+      'https://example.invalid/device',
+    );
+
+    // The terminal login ends by the person's word.
+    click(buttonWith(wizard, 'Já fiz o login'));
+    expect(wizard.textContent).toContain('login válido');
+  });
+
+  it('asks for the code before sending it', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    await openWizard(container);
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn input') !== null, 'the login box');
+    click(buttonWith(wizard, 'Confirmar código'));
+    expect(query(wizard, '.lgn .note.err').textContent).toBe(
+      'Cole o código que a página oficial mostrou.',
+    );
+  });
+
+  it('leaves with Esc at the first step and with the close button', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    await openWizard(container);
+    pressOn(query(container, '#wiz-ovl'), 'Escape');
+    expect(container.querySelector('#wiz-ovl')).toBeNull();
+    await openWizard(container);
+    click(query(container, '#wiz-ovl .dlg-h button.ib'));
+    expect(container.querySelector('#wiz-ovl')).toBeNull();
+  });
+});
+
+// ---- the api data mode ---------------------------------------------------------------------------------
+
+const RUN_STEPS: readonly SetupStepId[] = ['detect', 'preset', 'executors', 'review'];
+
+function promptOf(step: SetupStepId): SetupPrompt {
+  switch (step) {
+    case 'detect':
+      return {
+        step: 'detect',
+        clients: [{ client: 'claude-code', installed: true }],
+        profiles: [
+          {
+            profileId: 'claude-code/main',
+            client: 'claude-code',
+            kind: 'token_plan',
+            state: 'active',
+            hasSecret: false,
+            login: 'logged_out',
+            usable: false,
+          },
+          {
+            profileId: 'codex/api',
+            client: 'codex',
+            kind: 'api',
+            state: 'active',
+            hasSecret: false,
+            login: null,
+            usable: false,
+          },
+        ],
+      };
+    case 'preset':
+      return {
+        step: 'preset',
+        current: 'balanced',
+        options: ['quality', 'balanced', 'economical'],
+      };
+    case 'executors':
+      return {
+        step: 'executors',
+        apiProfiles: [],
+        suggestedBudget: { dailyUsd: 5, monthlyUsd: 100 },
+      };
+    default:
+      return {
+        step: 'review',
+        plan: {
+          flow: 'first_run',
+          preset: 'balanced',
+          roles: [{ role: 'author', executors: ['claude-code/main'], whenExhausted: 'next' }],
+          executors: [],
+          budgets: [],
+          writes: ['roles.preset'],
+          notes: [],
+        },
+      };
+  }
+}
+
+/** The routes of the assistant, the folder check, the opening of a scenario and the login, in memory. */
+class FakeSetupRoutes {
+  step: SetupStepId | undefined;
+  finished = false;
+  firstRunNeeded = true;
+  /** In the order the daemon got them: `start`, `submit:detect`, `scenario`, `confirm`, `login:<id>`, ... */
+  readonly calls: string[] = [];
+  readonly submitted: unknown[] = [];
+  readonly scenarioBodies: unknown[] = [];
+  readonly codes: string[] = [];
+
+  attach(daemon: FakeDaemon): this {
+    daemon.routes.push((call) => this.#answer(daemon, call));
+    return this;
+  }
+
+  #view(): SetupRunView {
+    const step = this.step ?? 'detect';
+    return {
+      id: 'SR1',
+      flow: 'first_run',
+      state: this.finished ? 'confirmed' : 'active',
+      step,
+      steps: [...RUN_STEPS],
+      done: [],
+      prompt: this.finished ? null : promptOf(step),
+      result: this.finished
+        ? { preset: 'balanced', executors: [], written: ['roles.preset'] }
+        : null,
+      createdAt: 0,
+      updatedAt: 0,
+      finishedAt: this.finished ? 0 : null,
+    };
+  }
+
+  #move(delta: number): void {
+    const at = RUN_STEPS.indexOf(this.step ?? 'detect');
+    this.step = RUN_STEPS[Math.min(RUN_STEPS.length - 1, Math.max(0, at + delta))];
+  }
+
+  #answer(daemon: FakeDaemon, { method, url, body }: FakeRouteCall): Response | undefined {
+    const path = url.pathname;
+    if (method === 'GET' && path === '/v1/setup') {
+      return Response.json({
+        firstRunNeeded: this.firstRunNeeded,
+        flows: [
+          {
+            flow: 'first_run',
+            steps: [...RUN_STEPS],
+            active: this.step === undefined ? null : this.#view(),
+            lastFinished: null,
+          },
+        ],
+      });
+    }
+    if (method === 'POST' && path === '/v1/setup/first_run/start') {
+      this.calls.push('start');
+      this.step = 'detect';
+      return Response.json(this.#view());
+    }
+    if (method === 'POST' && path === '/v1/setup/SR1/step') {
+      const submission = body as { step: string };
+      this.calls.push(`submit:${submission.step}`);
+      this.submitted.push(body);
+      this.#move(1);
+      return Response.json(this.#view());
+    }
+    if (method === 'POST' && path === '/v1/setup/SR1/back') {
+      this.calls.push('back');
+      this.#move(-1);
+      return Response.json(this.#view());
+    }
+    if (method === 'POST' && path === '/v1/setup/SR1/confirm') {
+      this.calls.push('confirm');
+      this.finished = true;
+      return Response.json(this.#view());
+    }
+    if (method === 'POST' && path === '/v1/folders/inspect') {
+      return Response.json(sampleInspect((body as { path: string }).path));
+    }
+    if (method === 'POST' && path === '/v1/scenarios') {
+      this.calls.push('scenario');
+      this.scenarioBodies.push(body);
+      const made = body as { repo: string; name?: string };
+      const scenario = fakeScenario('S-new', {
+        name: made.name ?? 'sem-nome',
+        folder: made.repo,
+        updatedAt: 99,
+      });
+      daemon.scenarios.push(scenario);
+      return Response.json({ scenario, cursor: 0, lastEventId: 0 });
+    }
+    const login = /^\/v1\/profiles\/([^/]+)\/([^/]+)\/login(\/code|\/cancel)?$/.exec(path);
+    if (method === 'POST' && login !== null) {
+      const profileId = `${login[1] ?? ''}/${login[2] ?? ''}`;
+      if (login[3] === '/code') {
+        this.codes.push((body as { code: string }).code);
+        return Response.json({ profileId, submitted: true });
+      }
+      if (login[3] === '/cancel') return Response.json({ profileId, cancelled: true });
+      this.calls.push(`login:${profileId}`);
+      return Response.json({
+        status: 'started',
+        profileId,
+        mode: 'browser',
+        url: 'https://example.invalid/login',
+        code: null,
+        takesCode: true,
+      });
+    }
+    return undefined;
+  }
+}
+
+function seeded(config: Record<string, unknown> = {}): {
+  daemon: FakeDaemon;
+  routes: FakeSetupRoutes;
+} {
+  const daemon = new FakeDaemon();
+  daemon.head = 5;
+  daemon.scenarios = [fakeScenario('S1', { name: 'Loja', updatedAt: 3 })];
+  daemon.config = config;
+  const routes = new FakeSetupRoutes().attach(daemon);
+  return { daemon, routes };
+}
+
+async function idle(ticks: number): Promise<void> {
+  for (let tick = 0; tick < ticks; tick += 1) {
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    });
+  }
+}
+
+async function mountApi(daemon: FakeDaemon): Promise<HTMLElement> {
+  app = await mountApp({ locale: 'pt-BR', session: createTestSession(daemon.fetch) });
+  const { container } = app;
+  await settle(() => names(container).includes('Loja'), 'the scenarios');
+  await settle(
+    () => daemon.requests.some((request) => request.path === '/v1/events'),
+    'the stream',
+  );
+  await settle(
+    () => daemon.requests.some((request) => request.path === '/v1/config'),
+    'the configuration',
+  );
+  // The keys are read from the answer: give the page a moment to take them.
+  await idle(3);
+  return container;
+}
+
+function scenarioRequests(daemon: FakeDaemon): readonly Headers[] {
+  return daemon.requests
+    .filter((request) => request.method === 'POST' && request.path === '/v1/scenarios')
+    .map((request) => request.headers);
+}
+
+describe('the new project in the api data mode', () => {
+  it('opens the folder with an Idempotency-Key and the git start of the default mode', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { first_run: 'manual' } } });
+    const container = await mountApi(daemon);
+    // The folders offered are the ones of the scenarios of the daemon.
+    click(plus(container));
+    expect(
+      [...container.querySelectorAll('#project-ovl .tree button.tr')].map((n) => n.textContent),
+    ).toContain('▸/work/S1');
+
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    submitProject(container);
+    await settle(() => names(container).includes('site-novo'), 'the new project');
+    expect(container.querySelector('#project-ovl')).toBeNull();
+    expect(routes.scenarioBodies).toEqual([
+      {
+        type: 'project',
+        repo: '/home/dev/projetos/site-novo',
+        name: 'site-novo',
+        init: 'empty_repo',
+      },
+    ]);
+    const headers = scenarioRequests(daemon);
+    expect(headers.length).toBe(1);
+    expect(headers[0]?.get('idempotency-key')).toMatch(/\S+/);
+    expect(query(container, '.keys-note').textContent).toBe('Projeto site-novo aberto.');
+  });
+
+  it('sends no init when the person turns the git switch off', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { first_run: 'manual' } } });
+    const container = await mountApi(daemon);
+    newProjectKey();
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    click(query(container, '#project-ovl [role="switch"]'));
+    typeInto(query(container, '#project-ovl .form input'), 'Meu site');
+    submitProject(container);
+    await settle(() => names(container).includes('Meu site'), 'the new project');
+    expect(routes.scenarioBodies).toEqual([
+      { type: 'project', repo: '/home/dev/projetos/site-novo', name: 'Meu site' },
+    ]);
+  });
+
+  it('follows web.setup.git_init: never (no switch, nothing started)', async () => {
+    const { daemon, routes } = seeded({
+      web: { setup: { git_init: 'never', first_run: 'manual' } },
+    });
+    const container = await mountApi(daemon);
+    click(plus(container));
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    expect(container.querySelector('#project-ovl [role="switch"]')).toBeNull();
+    expect(query(container, '#project-ovl .kv').textContent).toContain('web.setup.git_init: never');
+    submitProject(container);
+    await settle(() => routes.scenarioBodies.length === 1, 'the scenario to be asked');
+    expect(routes.scenarioBodies[0]).not.toHaveProperty('init');
+  });
+
+  it('follows web.setup.git_init: always (no switch, the repository is started)', async () => {
+    const { daemon, routes } = seeded({
+      web: { setup: { git_init: 'always', first_run: 'manual' } },
+    });
+    const container = await mountApi(daemon);
+    click(plus(container));
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    expect(container.querySelector('#project-ovl [role="switch"]')).toBeNull();
+    submitProject(container);
+    await settle(() => routes.scenarioBodies.length === 1, 'the scenario to be asked');
+    expect(routes.scenarioBodies[0]).toHaveProperty('init', 'empty_repo');
+  });
+
+  it('says what the daemon answered when it refuses the project', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { first_run: 'manual' } } });
+    daemon.routes.unshift((call) =>
+      call.method === 'POST' && call.url.pathname === '/v1/scenarios'
+        ? Response.json(
+            apiError('invalid_input', 'a folder with no git', {
+              reason: 'needs_init',
+              choices: ['empty_repo', 'empty_commit'],
+              state: 'files',
+            }),
+            { status: 400 },
+          )
+        : undefined,
+    );
+    const container = await mountApi(daemon);
+    click(plus(container));
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    submitProject(container);
+    await settle(
+      () => container.querySelector('#project-ovl .dlg-b .note.err') !== null,
+      'the error',
+    );
+    expect(query(container, '#project-ovl .dlg-b .note.err').textContent).toContain(
+      'O daemon quer saber o que fazer com esta pasta sem git',
+    );
+    expect(container.querySelector('#project-ovl')).not.toBeNull();
+    expect(routes.scenarioBodies).toEqual([]);
+  });
+});
+
+describe('the setup assistant in the api data mode', () => {
+  it('opens by itself when the daemon says a first run is needed', async () => {
+    const { daemon } = seeded();
+    const container = await mountApi(daemon);
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    expect(currentStep(container)).toBe('Detectar');
+    expect(container.querySelector('#wiz-ovl .cli-row b')?.textContent).toBe('claude-code');
+  });
+
+  it('does not open by itself with web.setup.first_run: manual', async () => {
+    const { daemon } = seeded({ web: { setup: { first_run: 'manual' } } });
+    const container = await mountApi(daemon);
+    // Let the page settle: the key was read, so the overview would have been asked by now.
+    await idle(5);
+    expect(daemon.requests.some((request) => request.path === '/v1/setup')).toBe(false);
+    expect(container.querySelector('#wiz-ovl')).toBeNull();
+    // The palette still opens it.
+    openPalette();
+    click(query(container, '#pal-l [data-id="setup:wizard"]'));
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+  });
+
+  it('does not open when no first run is needed', async () => {
+    const { daemon, routes } = seeded();
+    routes.firstRunNeeded = false;
+    const container = await mountApi(daemon);
+    await settle(
+      () => daemon.requests.some((request) => request.path === '/v1/setup'),
+      'the overview',
+    );
+    await idle(3);
+    expect(container.querySelector('#wiz-ovl')).toBeNull();
+  });
+
+  it('goes from the login on the stream to the project, and confirms after the project is open', async () => {
+    const { daemon, routes } = seeded();
+    const container = await mountApi(daemon);
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    const wizard = query(container, '#wiz-ovl');
+
+    next(container);
+    expect(currentStep(container)).toBe('Contas');
+    // The API account has no login button: it needs a key in the vault.
+    const rows = [...wizard.querySelectorAll('.cli-row')];
+    expect(rows.length).toBe(2);
+    expect(rows[1]?.querySelector('button')).toBeNull();
+    expect(rows[1]?.textContent).toContain('Falta a chave de API no cofre');
+
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn input') !== null, 'the login box');
+    expect(wizard.querySelector('button')).not.toBeNull();
+    // The page is not simulated: no button says the login ended.
+    expect(
+      [...wizard.querySelectorAll('button')].some((b) => b.textContent.startsWith('Simular')),
+    ).toBe(false);
+    typeInto(query(wizard, '.lgn input'), 'abc-123');
+    click(buttonWith(wizard, 'Confirmar código'));
+    await settle(() => routes.codes.length === 1, 'the code');
+    expect(routes.codes).toEqual(['abc-123']);
+    // Still waiting: only the stream says it worked.
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+
+    daemon.push(
+      fakeEvent(6, 'profile.login.completed', {
+        profileId: 'claude-code/main',
+        mode: 'browser',
+        durationMs: 12,
+      }),
+    );
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the login to end',
+    );
+    expect(wizard.textContent).toContain('login válido');
+
+    next(container);
+    await chooseFolder(container, '/home/dev/projetos/site-novo');
+    next(container);
+    await waitForStep(container, 'Preset');
+    click(buttonWith(wizard, 'Qualidade'));
+    next(container);
+    await waitForStep(container, 'Confirmar');
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('com git init');
+
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+
+    // The answers, in order: the project is opened before the run is confirmed.
+    expect(routes.calls).toEqual([
+      'start',
+      'login:claude-code/main',
+      'submit:detect',
+      'submit:preset',
+      'submit:executors',
+      'scenario',
+      'confirm',
+    ]);
+    expect(routes.submitted).toEqual([
+      { step: 'detect', input: { accounts: ['claude-code/main'] } },
+      { step: 'preset', input: { preset: 'quality' } },
+      { step: 'executors', input: { executors: [], budgets: [], exclude: [], roles: [] } },
+    ]);
+    expect(routes.scenarioBodies).toEqual([
+      {
+        type: 'project',
+        repo: '/home/dev/projetos/site-novo',
+        name: 'site-novo',
+        init: 'empty_repo',
+      },
+    ]);
+    expect(scenarioRequests(daemon)[0]?.get('idempotency-key')).toMatch(/\S+/);
+    await settle(() => names(container).includes('site-novo'), 'the new project in the side bar');
+  });
+
+  it('says why a login failed and keeps the account shut', async () => {
+    const { daemon } = seeded();
+    const container = await mountApi(daemon);
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn input') !== null, 'the login box');
+    daemon.push(
+      fakeEvent(6, 'profile.login.failed', {
+        profileId: 'claude-code/main',
+        mode: 'browser',
+        reason: 'refused',
+        durationMs: 12,
+      }),
+    );
+    await settle(() => wizard.querySelector('.note.err') !== null, 'the failure');
+    expect(query(wizard, '.note.err').textContent).toBe(
+      'O login de claude-code/main não deu certo (refused).',
+    );
+    expect(wizard.querySelector('.lgn')).toBeNull();
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('brings the run back when the person goes back from the preset', async () => {
+    const { daemon, routes } = seeded();
+    const container = await mountApi(daemon);
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn input') !== null, 'the login box');
+    daemon.push(
+      fakeEvent(6, 'profile.login.completed', {
+        profileId: 'claude-code/main',
+        mode: 'browser',
+        durationMs: 1,
+      }),
+    );
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the login to end',
+    );
+    next(container);
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    next(container);
+    await waitForStep(container, 'Preset');
+    click(query(container, '#wiz-back'));
+    await waitForStep(container, 'Projeto');
+    expect(routes.calls.at(-1)).toBe('back');
+    expect(routes.step).toBe('detect');
+  });
+});

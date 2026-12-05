@@ -49,6 +49,8 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebSetupConfigSchema,
+  WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
   UiAboutConfigSchema,
   UiSecurityConfigSchema,
@@ -97,6 +99,11 @@ import {
   KEEP_AWAKE_WAIT_MAX_MS,
 } from './keep-awake/settings.js';
 import {
+  ELEVATION_TIMEOUT_MAX_MS,
+  ELEVATION_TIMEOUT_MIN_MS,
+  UPDATE_ELEVATION_MODES,
+} from './updates/setup/settings.js';
+import {
   FS_RETRY_MODES,
   FS_RETRY_TIMEOUT_MAX_MS,
   FS_RETRY_TIMEOUT_MIN_MS,
@@ -122,8 +129,13 @@ import {
   DIRECT_IDLE_TIMEOUT_DEFAULT,
   DIRECT_ON_CLOSE_MODES,
   DIRECT_ORPHANS_MODES,
+  DIRECT_READONLY_SANDBOX_MODES,
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
+import {
+  ASYNC_PERMISSION_MODES,
+  PERMISSION_DEADLINE_DEFAULT,
+} from './permissions/permissions-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
 import { ChatUnansweredConfigSchema, UnattendedDecisionConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
@@ -2072,6 +2084,15 @@ const DirectSessionConfigSchema = z
     closed_kept: z.int().min(0).default(10),
     idle_timeout: OffOrDurationSchema.prefault(DIRECT_IDLE_TIMEOUT_DEFAULT),
     orphans: z.enum(DIRECT_ORPHANS_MODES).default('on_close'),
+    readonly_sandbox: z.enum(DIRECT_READONLY_SANDBOX_MODES).default('sandbox'),
+  })
+  .prefault({});
+
+/** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+const PermissionsConfigSchema = z
+  .strictObject({
+    async: z.enum(ASYNC_PERMISSION_MODES).default('off'),
+    deadline: OffOrDurationSchema.prefault(PERMISSION_DEADLINE_DEFAULT),
   })
   .prefault({});
 
@@ -2400,6 +2421,16 @@ export const UPDATES_MIN_CHECK_INTERVAL_MS = 5 * 60_000;
  *   is checked, so a daemon that is up to date does not complain when the latest release ages.
  * - `health_timeout` (P8; default `60s`): how long the applier waits for the new daemon to answer
  *   `GET /v1/health`; then it watches 30 s more without a drop.
+ * - `elevation` (Phase 12, P23b; N413; [proposta] default `prompt`): only for an install for all users on
+ *   Windows (`InstallScope` `all`), whose update runs the new setup.exe as the administrator (UAC).
+ *   `auto` asks for the UAC when the version is applied by itself (`updates.mode: auto`), the
+ *   dialog showing up when `apply_when` says; `prompt` asks only when the Producer asks
+ *   (`POST /v1/updates/apply`), and before that only tells (`update_needs_elevation`); `never`
+ *   never asks (the new setup is run by hand). An install only for me, and every other system,
+ *   do not read it: no UAC, the executable is swapped as before.
+ * - `elevation_timeout` (P23b; default `2m`): how long to wait for the person to answer the UAC.
+ *   [proposta] Between 10s and 30m. After it nothing is done and the version stays ready
+ *   (`daemon.update` `failed`, reason `elevation_failed`).
  * - `apply` (N305): how the applier treats a file the system refuses for a moment (Windows holds
  *   a file while the antivirus or the indexer looks at it: `EPERM`, `EBUSY`, `EACCES`). A group
  *   of its own, as the decision names the keys; the keys above are flat.
@@ -2436,6 +2467,11 @@ export const UpdatesConfigSchema = z
     health_timeout: DurationSchema.refine((value) => value >= 1000, {
       message: 'the shortest health_timeout is 1s',
     }).prefault('60s'),
+    elevation: z.enum(UPDATE_ELEVATION_MODES).default('prompt'),
+    elevation_timeout: DurationSchema.refine(
+      (value) => value >= ELEVATION_TIMEOUT_MIN_MS && value <= ELEVATION_TIMEOUT_MAX_MS,
+      { message: 'updates.elevation_timeout must be between 10s and 30m' },
+    ).prefault('2m'),
     apply: z
       .strictObject({
         fs_retry: z.enum(FS_RETRY_MODES).default('auto'),
@@ -3587,6 +3623,8 @@ export const DaemonConfigSchema = z
     terminal: TerminalConfigSchema,
     /** [proposta] The direct session with an Actor (architecture 5.20): see `direct/direct-config.ts`. */
     direct_session: DirectSessionConfigSchema,
+    /** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+    permissions: PermissionsConfigSchema,
     /** [proposta] The ATIF export of the trajectories (architecture 5.11, N219): see `atif/atif-config.ts`. */
     atif: AtifConfigSchema,
     /** [proposta] The analysis of the system (architecture 5.11, N55 and N217): see `analysis/analysis-config.ts`. */
@@ -3882,6 +3920,10 @@ export const DaemonConfigSchema = z
      * and serves it in `GET /v1/config`, and the web reads it.
      * `workflows.editor` (P15b, N393): `sync` (default) | `graph` | `yaml`, how the graph and the YAML of
      * the Workflows tab edit the same workflow (see `WEB_WORKFLOWS_EDITOR_MODES`).
+     * `setup.git_init` (P9b, [proposta]): `ask` (default) | `always` | `never`, what the new-project dialog
+     * does with a folder that has no git (see `WEB_SETUP_GIT_INIT_MODES`); `setup.first_run` (`auto` | `manual`),
+     * whether the web opens the setup assistant by itself on a first run. `side_chat.dock` (`auto` |
+     * `tab` | `off`) and `side_chat.context` (`active_tab` | `none`) are the keys of the side chat.
      */
     web: z
       .strictObject({
@@ -3907,6 +3949,8 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         workflows: WebWorkflowsConfigSchema.prefault({}),
+        setup: WebSetupConfigSchema.prefault({}),
+        side_chat: WebSideChatConfigSchema.prefault({}),
       })
       .prefault({}),
     /**

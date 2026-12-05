@@ -28,6 +28,12 @@ import { DIRECT_WORKSPACES, type DirectWorkspace } from '@otheater/protocol';
  *   (`recovery.notice` `direct_orphan_found`); `discard`: it removes the worktree and its branch
  *   (`direct_orphan_removed`); `off`: it does not look. Only `direct-<id>` folders under
  *   `<data>/worktrees/direct` are ever touched.
+ * - `direct_session.readonly_sandbox` (default `sandbox`; Phase 12, P15, N390; [proposta]): how a
+ *   session in `workspace: readonly` keeps its promise of not writing. `sandbox`: the client
+ *   launches under layer 3 with the folder of the scenario read-only (the operating system refuses
+ *   the write, besides layer 2); `check_writes`: no sandbox, and after each turn the daemon looks
+ *   at the folder and tells (`scenario.notice`, `direct_readonly_written`) if it changed;
+ *   `off`: only layer 2 refuses, as before.
  */
 export { DIRECT_WORKSPACES };
 export type { DirectWorkspace };
@@ -41,6 +47,9 @@ export type DirectOnCloseMode = (typeof DIRECT_ON_CLOSE_MODES)[number];
 export const DIRECT_ORPHANS_MODES = ['on_close', 'keep', 'discard', 'off'] as const;
 export type DirectOrphansMode = (typeof DIRECT_ORPHANS_MODES)[number];
 
+export const DIRECT_READONLY_SANDBOX_MODES = ['sandbox', 'check_writes', 'off'] as const;
+export type DirectReadonlySandboxMode = (typeof DIRECT_READONLY_SANDBOX_MODES)[number];
+
 /** The `direct_session` section once parsed; `idle_timeout` is milliseconds, `null` for `off`. */
 export interface DirectSessionConfig {
   readonly workspace: DirectWorkspace;
@@ -51,6 +60,7 @@ export interface DirectSessionConfig {
   readonly closed_kept: number;
   readonly idle_timeout: number | null;
   readonly orphans: DirectOrphansMode;
+  readonly readonly_sandbox: DirectReadonlySandboxMode;
 }
 
 export const DIRECT_IDLE_TIMEOUT_DEFAULT = '30m';

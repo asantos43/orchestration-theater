@@ -103,6 +103,12 @@ export interface PoolRequest {
    */
   readonly permissions?: SessionPermissions;
   /**
+   * The OS lets the client process read `cwd` but not write it (layer 3; Phase 12, P15, a direct
+   * session in `readonly` with `direct_session.readonly_sandbox: sandbox`). It starts a process of
+   * its own: the confinement differs from the one of a writable session. [proposta]
+   */
+  readonly readOnlyWorktree?: boolean;
+  /**
    * The session is the Director's (or a short judgement of it): on a local instance it may use the
    * slots reserved for it (`reserve_for_director`), which any other session may not. [proposta]
    */
@@ -864,6 +870,7 @@ export class SessionPool {
     const options: SessionStartOptions = {
       ...(request.mcpServers === undefined ? {} : { mcpServers: request.mcpServers }),
       ...(request.permissions === undefined ? {} : { permissions: request.permissions }),
+      ...(request.readOnlyWorktree === true ? { readOnlyWorktree: true } : {}),
       ...(prepared === undefined ? {} : { otel: prepared.session }),
     };
     const extra: [SessionStartOptions] | [] = Object.keys(options).length === 0 ? [] : [options];
@@ -930,6 +937,7 @@ export class SessionPool {
       via.id,
       'work',
       prepared?.process,
+      request.readOnlyWorktree === true,
     );
     const key = `${adapter.id}|${sharedProcessKey(request.profile, spec)}`;
     const k = sessionsPerProcessFor(this.#settings, adapter.id);

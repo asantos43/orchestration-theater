@@ -80,6 +80,15 @@ export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
  * - `interrupted`: the applier died half-way and the next start of `ot` finished or undid the swap;
  * - `hash_changed`: the file in the staging folder is not the one that was checked (it changed on
  *   disk after the download), so nothing was applied.
+ *
+ * The reasons below are the ones of the install for all users on Windows, where the update runs
+ * the new `setup.exe` as the administrator (P23b; N413; [proposta] the names):
+ * - `elevation_denied`: the person refused the UAC (or the dialog was dismissed), so nothing was
+ *   done and the version stays ready for the next try;
+ * - `elevation_failed`: the request for the administrator could not be made (no PowerShell, no
+ *   answer in `updates.elevation_timeout`, an error of the system), so nothing was done;
+ * - `setup_failed`: the setup ran as the administrator and ended with an error code, or its copy
+ *   did not match the checked file; what it left is told by the daemon that comes back.
  */
 export const UPDATE_REASONS = [
   'signature',
@@ -101,6 +110,9 @@ export const UPDATE_REASONS = [
   'backup_failed',
   'interrupted',
   'hash_changed',
+  'elevation_denied',
+  'elevation_failed',
+  'setup_failed',
 ] as const;
 export type UpdateReason = (typeof UPDATE_REASONS)[number];
 

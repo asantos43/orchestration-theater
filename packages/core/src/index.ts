@@ -58,6 +58,8 @@ export * from './ports/agent-session.js';
 export * from './ports/client-adapter.js';
 export * from './ports/client-otel.js';
 export * from './ports/sandbox.js';
+export * from './ports/async-permission.js';
+export * from './async-permission-broker.js';
 export * from './secret-paths.js';
 export * from './managed-agent-session.js';
 export * from './shared-process.js';

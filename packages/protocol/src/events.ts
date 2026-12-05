@@ -193,6 +193,10 @@ import { UsageNoticePayloadSchema, UsageRecordedPayloadSchema } from './usage-ev
 import {
   PermissionAnsweredPayloadSchema,
   PermissionAskedPayloadSchema,
+  PermissionDeniedPayloadSchema,
+  PermissionExpiredPayloadSchema,
+  PermissionGrantedPayloadSchema,
+  PermissionRequestedPayloadSchema,
 } from './permission-events.js';
 import {
   IdeaAddedPayloadSchema,
@@ -566,6 +570,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'permission.answered',
     schemaVersion: 1,
     payload: PermissionAnsweredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.requested',
+    schemaVersion: 1,
+    payload: PermissionRequestedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.granted',
+    schemaVersion: 1,
+    payload: PermissionGrantedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.denied',
+    schemaVersion: 1,
+    payload: PermissionDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.expired',
+    schemaVersion: 1,
+    payload: PermissionExpiredPayloadSchema,
   }),
   defineEventType({
     type: 'attempt.checkpoint',
@@ -1980,6 +2004,10 @@ export type SessionTurnTimeoutPayload = DaemonEventPayloads['session.turn_timeou
 export type SessionClosedPayload = DaemonEventPayloads['session.closed'];
 export type PermissionAskedPayload = DaemonEventPayloads['permission.asked'];
 export type PermissionAnsweredPayload = DaemonEventPayloads['permission.answered'];
+export type PermissionRequestedPayload = DaemonEventPayloads['permission.requested'];
+export type PermissionGrantedPayload = DaemonEventPayloads['permission.granted'];
+export type PermissionDeniedPayload = DaemonEventPayloads['permission.denied'];
+export type PermissionExpiredPayload = DaemonEventPayloads['permission.expired'];
 export type AttemptCheckpointPayload = DaemonEventPayloads['attempt.checkpoint'];
 export type AttemptSubmittedPayload = DaemonEventPayloads['attempt.submitted'];
 export type AttemptSubmitFailedPayload = DaemonEventPayloads['attempt.submit_failed'];

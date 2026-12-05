@@ -416,6 +416,25 @@ export const UI_CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
  * in one colour [proposta].
  */
 export const UI_CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
+/**
+ * What `!` does in the TUI (P13c of docs/32) [proposta]: `auto` (default) opens the interactive
+ * shell of the `TerminalSession` port (the same one the Terminal tab of the web uses) on a bare `!`
+ * and keeps the one-line run of `!comando` in the chat; `interactive` opens the shell for every `!`
+ * and types the command as its first line; `line` keeps only the one-line run (before P13c).
+ */
+export const UI_CHAT_BANG_MODES = ['auto', 'interactive', 'line'] as const;
+/**
+ * What happens to the shell of `!` when the Producer leaves it (P13c) [proposta]: `close` (default)
+ * ends it; `keep` only detaches, and the next `!` of the scenario attaches to the shell that is
+ * still running in the daemon.
+ */
+export const UI_CHAT_BANG_SESSION_MODES = ['close', 'keep'] as const;
+/**
+ * How the keys of the Producer reach the shell of `!` (P13c) [proposta], as `web.terminal.input`
+ * does for the web: `auto` (default) sends each key when the session has a pseudo-terminal and edits
+ * a line in the TUI when it has none; `line` always edits a line; `raw` always sends each key.
+ */
+export const UI_CHAT_BANG_INPUT_MODES = ['auto', 'line', 'raw'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -438,7 +457,10 @@ export const UI_CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
  * - `colors` (issue #570, N422): `auto` (default), `mono` or `high-contrast`;
  * - `links` (issue #570, N422): `click` (default), `osc8` or `off`;
  * - `diff` (issue #570, N423): `color` (default), `plain` or `off`;
- * - `highlight` (issue #570, N424): `on` (default) or `off`.
+ * - `highlight` (issue #570, N424): `on` (default) or `off`;
+ * - `bang` (P13c): `auto` (default), `interactive` or `line`;
+ * - `bangSession` (P13c): `close` (default) or `keep`;
+ * - `bangInput` (P13c): `auto` (default), `line` or `raw`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -458,6 +480,9 @@ export const UiChatConfigSchema = z.strictObject({
   links: z.enum(UI_CHAT_LINKS_MODES).default('click'),
   diff: z.enum(UI_CHAT_DIFF_MODES).default('color'),
   highlight: z.enum(UI_CHAT_HIGHLIGHT_MODES).default('on'),
+  bang: z.enum(UI_CHAT_BANG_MODES).default('auto'),
+  bangSession: z.enum(UI_CHAT_BANG_SESSION_MODES).default('close'),
+  bangInput: z.enum(UI_CHAT_BANG_INPUT_MODES).default('auto'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 
@@ -780,6 +805,54 @@ export const WebWorkflowsConfigSchema = z.strictObject({
   editor: z.enum(WEB_WORKFLOWS_EDITOR_MODES).default('sync'),
 });
 export type WebWorkflowsConfig = z.output<typeof WebWorkflowsConfigSchema>;
+
+// ---- The setup assistant, the new project and the side chat of the web (P9b of Phase 12) --------
+
+/**
+ * `web.setup.git_init` [proposta] (P9b): what the new-project dialog does when the chosen folder has
+ * no git. `ask` (default) shows the "start a git repository" switch, on; `always` starts the
+ * repository without asking; `never` does not start it (the daemon then answers `needs_init` if it
+ * needs one, and the dialog says so).
+ */
+export const WEB_SETUP_GIT_INIT_MODES = ['ask', 'always', 'never'] as const;
+export type WebSetupGitInitMode = (typeof WEB_SETUP_GIT_INIT_MODES)[number];
+
+/**
+ * `web.setup.first_run` [proposta] (P9b): what the web does when the daemon says a first run is
+ * needed (`GET /v1/setup`, `firstRunNeeded`). `auto` (default) opens the setup assistant by itself;
+ * `manual` leaves it to the palette entry ("Setup assistant").
+ */
+export const WEB_SETUP_FIRST_RUN_MODES = ['auto', 'manual'] as const;
+export type WebSetupFirstRunMode = (typeof WEB_SETUP_FIRST_RUN_MODES)[number];
+
+/** `web.setup` (P9b of Phase 12). */
+export const WebSetupConfigSchema = z.strictObject({
+  git_init: z.enum(WEB_SETUP_GIT_INIT_MODES).default('ask'),
+  first_run: z.enum(WEB_SETUP_FIRST_RUN_MODES).default('auto'),
+});
+export type WebSetupConfig = z.output<typeof WebSetupConfigSchema>;
+
+/**
+ * `web.side_chat.dock` [proposta] (P9b): where the side chat (the conversation that runs beside the
+ * main one, with no effect on it) opens. `auto` (default) docks it beside the work panel when the
+ * width allows and opens it as a tab when not; `tab` always as a tab; `off` has no side chat.
+ */
+export const WEB_SIDE_CHAT_DOCK_MODES = ['auto', 'tab', 'off'] as const;
+export type WebSideChatDockMode = (typeof WEB_SIDE_CHAT_DOCK_MODES)[number];
+
+/**
+ * `web.side_chat.context` [proposta] (P9b): what the side chat carries. `active_tab` (default) the
+ * context of the tab that is active; `none` only what the person types.
+ */
+export const WEB_SIDE_CHAT_CONTEXT_MODES = ['active_tab', 'none'] as const;
+export type WebSideChatContextMode = (typeof WEB_SIDE_CHAT_CONTEXT_MODES)[number];
+
+/** `web.side_chat` (P9b of Phase 12). */
+export const WebSideChatConfigSchema = z.strictObject({
+  dock: z.enum(WEB_SIDE_CHAT_DOCK_MODES).default('auto'),
+  context: z.enum(WEB_SIDE_CHAT_CONTEXT_MODES).default('active_tab'),
+});
+export type WebSideChatConfig = z.output<typeof WebSideChatConfigSchema>;
 
 // ---- The tab Agenda ------------------------------------------------------------------------------
 

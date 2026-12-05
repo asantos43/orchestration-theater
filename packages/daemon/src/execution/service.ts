@@ -60,6 +60,8 @@ export interface ExecutionOptions {
   readonly handoff?: HandoffPort;
   /** Where the clients send their telemetry (P2); absent: the sessions start with none. */
   readonly telemetry?: SessionTelemetry;
+  /** The asynchronous approval of permissions (P15, D6, N390); absent or off: the policy stays synchronous. */
+  readonly permissions?: AttemptRunnerOptions['permissions'];
 }
 
 /**
@@ -102,6 +104,7 @@ export class Execution {
       ...(options.quota === undefined ? {} : { quota: options.quota }),
       ...(options.handoff === undefined ? {} : { handoff: options.handoff }),
       ...(options.exhaustion === undefined ? {} : { exhaustion: options.exhaustion }),
+      ...(options.permissions === undefined ? {} : { permissions: options.permissions }),
     });
   }
 

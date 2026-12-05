@@ -48,3 +48,4 @@ export * from './tabs/usage/panels-model.js';
 export * from './tabs/workflows/api.js';
 export * from './tabs/workflows/graph.js';
 export * from './tabs/workflows/model.js';
+export * from './terminal/session.js';

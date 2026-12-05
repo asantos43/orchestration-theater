@@ -96,6 +96,16 @@ const detail = z.string().min(1).max(512).nullable();
  *   the embedded key that names the executable it points to), so nothing was done with it
  *   (`subject`: the version it names, or `none`; `detail`: the reason, `file`, `no_proof`,
  *   `proof_mismatch`, `bad_signature`, ...).
+ * - `update_needs_elevation` (Phase 12, P23b; N413; [proposta]): the version is ready, but this is an
+ *   install for all users on Windows, whose update runs the new `setup.exe` as the administrator
+ *   (UAC), and `updates.elevation` says it is not done by itself (`subject`: the version; `detail`:
+ *   `prompt`, which waits for the Producer to ask with `POST /v1/updates/apply`, or `never`, which
+ *   never asks: the setup is run by hand). A refused UAC and a setup that failed are `update_failed`
+ *   (`detail`: `elevation_denied`, `elevation_failed` or `setup_failed`).
+ * - `update_setup_warning` (Phase 12, P23b; N413; [proposta]): the new setup.exe ended with the code
+ *   of a warning (24 to 26: the service with no login was not whole), so the version is in place
+ *   (`update_applied` is told too) but something is left to do (`subject`: the version; `detail`: the
+ *   exit code of the setup).
  * - The managed ACP adapters (Phase 10, P13; N254 revised; [proposta]); `subject` is the adapter
  *   (`claude-agent-acp`, `codex-acp`) and `detail` says the rest:
  *   - `adapter_installing`: the official client is on `PATH`, the adapter is not installed and
@@ -201,6 +211,8 @@ export const DAEMON_NOTICE_KINDS = [
   'update_ask',
   'update_no_expiry',
   'update_untrusted_journal',
+  'update_needs_elevation',
+  'update_setup_warning',
   'adapter_installing',
   'adapter_installed',
   'adapter_install_failed',
@@ -287,6 +299,7 @@ export const RecoveryNoticePayloadSchema = z.strictObject({
  * - `consult_files_refused`: the files of a consultant were not merged (`subject`: the branch; `detail`: why);
  * - `conventions_not_confirmed`: the confirmation of the conventions of the project failed;
  * - `direct_worktree_stayed`: the worktree of a direct session could not be removed (P19; `subject`: the branch);
+ * - `direct_readonly_written` [proposta] (P15, N390): the folder changed while a readonly direct session ran, under `direct_session.readonly_sandbox: check_writes` (`subject`: the session);
  * - `init_ignored` [proposta] (N332): the `init` of an open was ignored because the folder already is a repository (`subject`: the folder).
  */
 export const SCENARIO_NOTICE_KINDS = [
@@ -296,6 +309,7 @@ export const SCENARIO_NOTICE_KINDS = [
   'consult_files_refused',
   'conventions_not_confirmed',
   'direct_worktree_stayed',
+  'direct_readonly_written',
   'init_ignored',
 ] as const;
 export type ScenarioNoticeKind = (typeof SCENARIO_NOTICE_KINDS)[number];
