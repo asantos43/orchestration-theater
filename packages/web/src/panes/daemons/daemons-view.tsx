@@ -35,6 +35,8 @@ export interface FoundRow {
 
 /** The table "Daemons encontrados" (Daemon, Origem, Impressão digital, Estado and the action of each). */
 export function FoundDaemonsCard(props: {
+  /** The id of the card; the default is the table of the daemons of the page. */
+  readonly id?: string;
   readonly title: string;
   readonly aside: string;
   readonly rows: readonly FoundRow[];
@@ -43,7 +45,12 @@ export function FoundDaemonsCard(props: {
 }) {
   const { t } = useTranslation();
   return (
-    <Card id="daemons.found" title={props.title} aside={props.aside} bodyClassName="tw">
+    <Card
+      id={props.id ?? 'daemons.found'}
+      title={props.title}
+      aside={props.aside}
+      bodyClassName="tw"
+    >
       <table>
         <thead>
           <tr>

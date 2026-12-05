@@ -1862,6 +1862,9 @@
     "localName": "este computador",
     "thisTitle": "Este daemon",
     "thisAside": "o que serve esta página",
+    "tailnetTitle": "Daemons achados na tailnet",
+    "tailnetNoPair": "pareie pela TUI ou pelo ot",
+    "discoveryUnavailable": "A descoberta da tailnet não está disponível agora (motivo: {{reason}}). Confira se o Tailscale está rodando e o discovery.socket.",
     "degraded": {
       "no_interface": "O acesso remoto não subiu: não há interface de VPN. O daemon segue só no endereço local.",
       "bind_failed": "O acesso remoto não subiu: o endereço ou a porta não pôde ser usado. O daemon segue só no endereço local.",

@@ -93,11 +93,16 @@ interface Mounted {
 }
 
 async function mountApi(
-  options: { readonly remote?: string; readonly devices?: FakeDevice[] } = {},
+  options: {
+    readonly remote?: string;
+    readonly devices?: FakeDevice[];
+    readonly discovery?: unknown;
+  } = {},
 ): Promise<Mounted> {
   const daemon = new FakeDaemon();
   daemon.config = { api: { remote: options.remote ?? 'vpn' } };
   const fake = new FakeDevices(options.devices ?? seedDevices()).attach(daemon);
+  fake.discovery = options.discovery;
   const session = createTestSession(daemon.fetch);
   app = await mountApp({ session, registry: registry(), locale: 'en' });
   openTab(app);
@@ -321,6 +326,64 @@ describe('the tab Daemons over the fake daemon', () => {
     daemon.push(fake.revokedEvent(1, 'd2'));
     await settle(() => !textOf().includes('Tablet'), 'the list');
     expect(textOf()).toContain('1 device');
+  });
+
+  it('lists the daemons the discovery found on the tailnet, with the fingerprint', async () => {
+    await mountApi({
+      discovery: {
+        mode: 'tailnet',
+        state: 'ok',
+        reason: null,
+        lastScanAt: 1,
+        nodes: 2,
+        daemons: [
+          {
+            daemonId: '22222222-2222-4222-8222-222222222222',
+            version: '1.0.0',
+            host: 'studio-node',
+            address: '100.64.0.2',
+            port: 7443,
+            fingerprint: 'ab'.repeat(32),
+            owner: 'same_user',
+            foundAt: 1,
+            seenAt: 1,
+          },
+        ],
+      },
+    });
+    await settle(() => textOf().includes('Daemons found on the tailnet'), 'the tailnet card');
+    expect(textOf()).toContain('studio-node');
+    expect(textOf()).toContain('100.64.0.2:7443');
+    expect(textOf()).toContain(FAKE_FINGERPRINT_COLONS);
+  });
+
+  it('says so when the discovery is unavailable, and shows no card when it is off', async () => {
+    await mountApi({
+      discovery: {
+        mode: 'tailnet',
+        state: 'unavailable',
+        reason: 'no_socket',
+        lastScanAt: 1,
+        nodes: 0,
+        daemons: [],
+      },
+    });
+    await settle(() => textOf().includes('reason: no_socket'), 'the warning');
+    expect(textOf()).not.toContain('Daemons found on the tailnet');
+    app?.unmount();
+    app = undefined;
+    await mountApi({
+      discovery: {
+        mode: 'off',
+        state: 'off',
+        reason: null,
+        lastScanAt: null,
+        nodes: 0,
+        daemons: [],
+      },
+    });
+    expect(textOf()).not.toContain('Daemons found on the tailnet');
+    expect(textOf()).not.toContain('reason:');
   });
 
   it('warns when the daemon fell back to the loopback', async () => {

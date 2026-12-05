@@ -69,6 +69,11 @@ export interface RemoteGatewayOptions {
   readonly devices: DeviceStore;
   readonly pairCodes: PairCodes;
   readonly maxDevices: number;
+  /**
+   * Whether `GET /v1/discovery/beacon` is answered with no token on the VPN channel (Phase 12, P19;
+   * `discovery.beacon`). [proposta] Default `false`.
+   */
+  readonly beacon?: boolean;
   /** `api.rejection_events.every`: the window of the rate limit of `api.pair.rejected`, in ms. */
   readonly rejectionWindowMs: number;
   readonly now: () => number;
@@ -89,9 +94,12 @@ const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   'createWebCode',
   'createWebSession',
   'deleteWebSession',
+  // Phase 12, P19 [proposta]: the list of the nodes of the tailnet (names and addresses) is administration.
+  'getDiscovery',
 ]);
 
 const REDEEM_PATH = '/v1/pair/redeem';
+const BEACON_PATH = '/v1/discovery/beacon';
 
 /** The headers a reverse proxy adds; one of them makes a request on the loopback a `proxy` request. */
 const PROXY_HEADERS = [
@@ -244,6 +252,21 @@ export class RemoteGateway {
   /** `POST /v1/pair/redeem`: the one route a remote channel lets in with no token (the code is the credential). */
   isRedeem(request: Request): boolean {
     return request.method === 'POST' && new URL(request.url).pathname === REDEEM_PATH;
+  }
+
+  /**
+   * `GET /v1/discovery/beacon` on the VPN channel, while `discovery.beacon` allows it (Phase 12, P19): the
+   * probe another daemon of the tailnet makes, which has no token to show yet. [proposta] It says the
+   * daemon id, the version and the fingerprint of the certificate, which the handshake shows anyway.
+   * Never on a proxy.
+   */
+  isBeacon(request: Request): boolean {
+    return (
+      this.#options.beacon === true &&
+      this.mode === 'vpn' &&
+      request.method === 'GET' &&
+      new URL(request.url).pathname === BEACON_PATH
+    );
   }
 
   /** `api.pair.rejected`, at most once per reason and window, with the count of the ones held back. */

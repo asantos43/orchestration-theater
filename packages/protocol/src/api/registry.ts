@@ -36,6 +36,7 @@ import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 import { WEB_ROUTES } from './web.js';
 import { PAIRING_ROUTES } from './pairing.js';
+import { DISCOVERY_ROUTES } from './tailnet-discovery.js';
 
 /**
  * Every route of the daemon API, keyed by `id`. A resource keeps its routes in its own file of
@@ -80,6 +81,7 @@ export const API_ROUTES = {
   ...HEALTH_ROUTES,
   ...WEB_ROUTES,
   ...PAIRING_ROUTES,
+  ...DISCOVERY_ROUTES,
 } as const;
 
 export type ApiRouteId = keyof typeof API_ROUTES;

@@ -1761,6 +1761,11 @@
             "summary": "Revoke the token of a device"
           }
         }
+      },
+      "discover": {
+        "summary": "List the daemons this daemon found on the tailnet",
+        "description": "Ask the running daemon which daemons it found on the tailnet (discovery.mode: tailnet) and show one per line, with the address and the fingerprint of the certificate to check when pairing. It says why when the discovery is off or unavailable.",
+        "usage": "ot discover"
       }
     }
   },
@@ -1837,5 +1842,17 @@
     "noDevices": "No paired devices.",
     "device": "{{id}}  {{name}}  paired {{createdAt}}  last seen {{lastSeen}}",
     "never": "never"
+  },
+  "discover": {
+    "noApi": "No daemon is running on this data directory, or its API is off or its api.json is stale. Start it with \"ot daemon\" and try again.",
+    "noToken": "The api-token file is missing or cannot be read, so the daemon cannot be asked.",
+    "unreachable": "Could not reach the daemon API at {{url}}.",
+    "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
+    "failed": "The daemon could not answer (HTTP {{status}}).",
+    "off": "Discovery is off. Set discovery.mode to tailnet and restart the daemon.",
+    "pending": "The first scan of the tailnet has not finished yet. Try again in a moment.",
+    "unavailable": "Discovery is not available right now (reason: {{reason}}). Check that Tailscale is running and that discovery.socket points to its socket.",
+    "none": "No daemon found ({{nodes}} nodes on the tailnet).",
+    "daemon": "{{id}}  {{host}}  {{address}}:{{port}}  version {{version}}\n  fingerprint (SHA-256): {{fingerprint}}"
   }
 }
