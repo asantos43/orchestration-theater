@@ -1744,7 +1744,8 @@
     "hintRun": "Enter executa",
     "hintClose": "Esc fecha",
     "groupScreens": "Abrir",
-    "groupScenarios": "Cenários"
+    "groupScenarios": "Cenários",
+    "groupSetup": "Configuração"
   },
   "rename": {
     "title": "Renomear o cenário",
@@ -1771,6 +1772,137 @@
     "noKey": "sem tecla",
     "or": "ou",
     "saveFailed": "Não foi possível salvar o mapa na configuração."
+  },
+  "setup": {
+    "title": "Assistente de configuração",
+    "saved": "passos salvos no daemon",
+    "close": "Fechar",
+    "loading": "Abrindo o assistente…",
+    "back": "Voltar",
+    "exit": "Sair",
+    "next": "Continuar",
+    "confirm": "Confirmar e começar",
+    "footer": "passo {{step}} de {{total}} · Esc volta um passo",
+    "created": "Projeto {{name}} aberto.",
+    "palette": {
+      "wizard": "Assistente de configuração (primeira execução)"
+    },
+    "steps": {
+      "detect": "Detectar",
+      "accounts": "Contas",
+      "project": "Projeto",
+      "preset": "Preset",
+      "review": "Confirmar"
+    },
+    "gate": {
+      "accounts": "Faça o login de ao menos uma conta para continuar.",
+      "project": "Escolha a pasta do projeto para continuar.",
+      "preset": "Escolha um preset para continuar."
+    },
+    "detect": {
+      "intro": "Estes são os clientes oficiais que o OTheater usa como Executores. Ele só olha se estão instalados; nada é lido deles.",
+      "none": "Nenhum cliente informado pelo daemon.",
+      "found": "encontrado",
+      "missing": "não encontrado"
+    },
+    "accounts": {
+      "intro": "Ligue ao menos uma conta. O login é o oficial de cada cliente: o OTheater não vê a sua senha.",
+      "none": "O daemon ainda não tem contas cadastradas. Cadastre uma nas Configurações e volte aqui.",
+      "openSettings": "Abrir as Configurações",
+      "login": "Entrar (login oficial)",
+      "needsKey": "Falta a chave de API no cofre. Cadastre-a nas Configurações.",
+      "kind": {
+        "token_plan": "assinatura",
+        "api": "chave de API"
+      },
+      "state": {
+        "key": "chave no cofre",
+        "logged_in": "login válido",
+        "pending": "aguardando o login",
+        "unknown": "login não verificado",
+        "logged_out": "sem login"
+      }
+    },
+    "login": {
+      "title": "Login de {{profile}}",
+      "terminal": "Rode este comando num terminal e volte aqui:",
+      "terminalDone": "Já fiz o login",
+      "noUrl": "(o cliente não informou o endereço)",
+      "open": "Abra",
+      "typeCode": "e digite o código:",
+      "waiting": "Aguardando a confirmação da página oficial…",
+      "simulate": "Simular: a página aceitou",
+      "simulateTitle": "Só nos dados de exemplo: sem daemon, nada diz que o login acabou.",
+      "step1": "1. Abra a página oficial:",
+      "step2": "2. Entre com a sua conta e autorize.",
+      "step3": "3. Cole aqui o código que a página mostrar.",
+      "codeLabel": "Código da página oficial",
+      "codePlaceholder": "código",
+      "confirmCode": "Confirmar código",
+      "codeEmpty": "Cole o código que a página oficial mostrou.",
+      "failed": "O login de {{profile}} não deu certo ({{reason}})."
+    },
+    "project": {
+      "title": "Novo projeto",
+      "go": "Abrir o projeto",
+      "intro": "Escolha a pasta do projeto: digite o caminho, suba pelo caminho ou use uma das pastas dos seus projetos.",
+      "pathLabel": "Caminho da pasta",
+      "pathPlaceholder": "/caminho/da/pasta",
+      "pathEmpty": "Digite o caminho de uma pasta.",
+      "crumbs": "Caminho",
+      "noSuggestions": "Ainda não há projetos. Digite o caminho de uma pasta.",
+      "newFolder": "+ Nova pasta aqui",
+      "newFolderLabel": "Nome da pasta nova",
+      "newFolderPlaceholder": "nome da pasta nova",
+      "newFolderCreate": "Criar",
+      "use": "Usar esta pasta",
+      "chosen": "Pasta escolhida:",
+      "name": "Nome do projeto",
+      "noGit": "sem git",
+      "gitSwitch": "Iniciar um repositório git nesta pasta",
+      "git": {
+        "ask": "Iniciar um repositório git nesta pasta",
+        "always": "Um repositório git será iniciado nesta pasta (web.setup.git_init: always)",
+        "never": "Nenhum git será iniciado pelo assistente (web.setup.git_init: never)"
+      },
+      "state": {
+        "missing": "a pasta será criada",
+        "empty": "pasta vazia",
+        "files": "pasta com arquivos",
+        "repo": "repositório git",
+        "inside_repo": "dentro de um repositório git"
+      },
+      "refused": "O daemon não abre uma pasta sem git (projects.init.mode ou projects.init.empty_mode: refuse). Ligue o git acima ou mude a chave.",
+      "asks": "O daemon pergunta antes de abrir uma pasta sem git. Ligue o git acima ou mude projects.init.mode.",
+      "needsInit": "O daemon quer saber o que fazer com esta pasta sem git. Volte e ligue o git, ou mude projects.init.mode."
+    },
+    "preset": {
+      "intro": "O preset (roles.preset) escolhe o Executor de cada papel a partir das contas que você ligou.",
+      "label": "Preset",
+      "name": {
+        "quality": "Qualidade",
+        "balanced": "Equilibrado",
+        "economical": "Econômico"
+      },
+      "desc": {
+        "quality": "Os modelos mais capazes em cada papel; gasta mais da cota.",
+        "balanced": "Um meio-termo entre qualidade e cota.",
+        "economical": "Modelos menores onde dá; poupa a cota."
+      },
+      "warn": "Avisar quando faltar a camada 3 de segurança",
+      "warnHint": "Só aparece quando o daemon diz que a camada 3 não está ativa."
+    },
+    "review": {
+      "intro": "Revise. Nada vai para o config.yaml antes de você confirmar.",
+      "ok": "ok",
+      "clients": "{{count}} clientes oficiais detectados",
+      "accountsBadge": "{{ready}} de {{total}}",
+      "accounts": "contas prontas; as demais ficam para depois (nas Configurações)",
+      "projectBadge": "projeto",
+      "as": "como",
+      "withGit": "· com git init",
+      "presetBadge": "preset"
+    }
   },
   "daemons": {
     "col": {

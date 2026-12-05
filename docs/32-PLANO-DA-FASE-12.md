@@ -513,6 +513,16 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - o `web.fidelity.mode` continua `report` e volta para `fail` no merge do P15b (N415, dono, 2026-12-02), e o `+` de cenário da lateral continua inerte (é do P7).
 
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
+
+  **Feito no P9b** (2026-12-04, branch `fase12/p9b-assistente`; os testes só rodam na CI leve, não foram rodados na máquina [N]; o build e o `pnpm deps` passaram [V]):
+  - o assistente (`#wiz-ovl`) segue o `first_run` do daemon em cinco páginas (Detectar, Contas, Projeto, Preset, Confirmar) e abre sozinho quando `GET /v1/setup` diz que a primeira execução é necessária; a paleta tem a entrada "Assistente de configuração" (`setup:wizard`);
+  - o novo projeto (`#project-ovl`) abre pelo `+` da lateral e por `scenarios.new` (Ctrl+Shift+O no preset `claude`), com o campo de pasta, as sugestões tiradas dos cenários que já existem e `POST /v1/folders/inspect`; o daemon cria a pasta, então "Nova pasta aqui" só acrescenta um nome;
+  - o login oficial da página Contas usa `/v1/profiles/:c/:n/login*` nos três modos (terminal, código de dispositivo e navegador) e termina pelos eventos `profile.login.completed` e `profile.login.failed`;
+  - os dois modos de dados funcionam: em `sample` há uma API em memória e um botão "Simular"; em `api` tudo passa pelo `ApiClient`;
+  - chaves novas: `web.setup.git_init` (`ask|always|never`), `web.setup.first_run` (`auto|manual`), `web.side_chat.dock` (`auto|tab|off`) e `web.side_chat.context` (`active_tab|none`); as duas do chat lateral só estão registradas, sem tela [proposta];
+  - [proposta] `git_init`: com git não se manda `init`; sem git, `empty_commit` para pasta com arquivos e `empty_repo` para pasta vazia ou inexistente; em `never` nada é mandado e, se o daemon responder `needs_init`, a tela explica; em `always` o interruptor some;
+  - [proposta] a página Preset leva o interruptor de segurança "warn" (desligado por padrão) e responde `executors` vazio; só `key` ou `logged_in` contam como conta pronta; fechar o assistente mantém a rodada;
+  - [N] a resolução de `~` pelo `inspect`, a abertura automática com o daemon fora do ar (falha em silêncio) e o login com clientes reais não foram testados.
 - **P10:** as ações do mapa de teclas que ainda não têm rota (buscar, reabrir, voltar e avançar, renomear, fixar, marcar como lido, arquivar e o link do cenário, com rota por URL na web); o preset `claude` na superfície `web`, a paleta, a ajuda, a tela de atalhos e um e2e do Playwright para cada atalho.
 
 **Feito no P10** (2026-12-02, branch `fase12/p10-mapa-de-teclas`; [V] verificado localmente, [N] não confirmado):

@@ -3213,6 +3213,8 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
       terminal: { input: 'line' },
       workflows: { editor: 'sync' },
+      setup: { git_init: 'ask', first_run: 'auto' },
+      side_chat: { dock: 'auto', context: 'active_tab' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
     expect(parseConfig('web:\n  terminal:\n    input: raw\n').web.terminal.input).toBe('raw');
@@ -3227,6 +3229,24 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
     expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('web.setup.git_init and web.side_chat (P9b, [proposta]): defaults, modes and bad values', () => {
+    expect(parseConfig('').web.setup).toEqual({ git_init: 'ask', first_run: 'auto' });
+    expect(parseConfig('web:\n  setup:\n    first_run: manual\n').web.setup.first_run).toBe(
+      'manual',
+    );
+    expect(() => parseConfig('web:\n  setup:\n    first_run: later\n')).toThrow(InvalidInput);
+    expect(parseConfig('').web.side_chat).toEqual({ dock: 'auto', context: 'active_tab' });
+    for (const mode of ['ask', 'always', 'never']) {
+      expect(parseConfig(`web:\n  setup:\n    git_init: ${mode}\n`).web.setup.git_init).toBe(mode);
+    }
+    const chat = parseConfig('web:\n  side_chat:\n    dock: tab\n    context: none\n').web
+      .side_chat;
+    expect(chat).toEqual({ dock: 'tab', context: 'none' });
+    expect(() => parseConfig('web:\n  setup:\n    git_init: maybe\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  side_chat:\n    dock: float\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  side_chat:\n    context: all\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {
