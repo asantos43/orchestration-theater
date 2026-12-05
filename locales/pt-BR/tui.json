@@ -594,6 +594,9 @@
         "title": "Escolha uma das opções da resposta",
         "hint": "A resposta tem opções para escolher. {{key}} as abre."
       },
+      "permission": {
+        "hint": "Permissão esperando você ({{count}}). {{key}} abre."
+      },
       "card": {
         "title": {
           "default": "O Diretor precisa de uma decisão",
@@ -2298,7 +2301,10 @@
       "legendWarning": "Aviso: segue; dá para dispensar.",
       "hint": "enter abre  ·  x dispensa o aviso",
       "waitTitle": "{{demand}} espera um Executor",
-      "waitDetail": "sem vaga para o papel pedido"
+      "waitDetail": "sem vaga para o papel pedido",
+      "permTitle": "{{kind}} pede permissão",
+      "permDetail": "prazo até {{at}}",
+      "permDetailNone": "sem prazo"
     },
     "diff": {
       "before": "antes",
@@ -2313,6 +2319,15 @@
       "paused": "sessão do Ator pausada",
       "deadline": "prazo",
       "onTimeout": "sem resposta: nega",
+      "noDeadline": "sem prazo",
+      "aside": "deixar de lado",
+      "reading": "lendo o pedido...",
+      "more": "mais {{count}} caminhos",
+      "host": "rede: {{host}}",
+      "who": {
+        "attempt": "{{demand}} ({{position}} de {{total}})",
+        "direct": "sessão direta ({{position}} de {{total}})"
+      },
       "once": "Aprovar uma vez",
       "session": "Aprovar nesta sessão",
       "deny": "Negar"

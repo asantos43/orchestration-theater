@@ -132,6 +132,22 @@
     "stage": "etapa: {{state}}",
     "pendingOne": "{{n}} decisão pendente",
     "pendingMany": "{{n}} decisões pendentes",
+    "permission": {
+      "label": "Permissão pedida por um Ator",
+      "title": "⚑ Permissão · {{who}} · {{kind}}",
+      "doneTitle": "✓ Permissão respondida · {{who}} · {{kind}}",
+      "direct": "sessão direta",
+      "reading": "lendo o pedido...",
+      "more": "mais {{count}} caminhos",
+      "host": "rede:",
+      "chose": "Você escolheu:",
+      "approve": "Aprovar uma vez",
+      "deny": "Negar",
+      "deadline": "faltam {{time}}",
+      "noDeadline": "sem prazo",
+      "position": "{{n}} de {{total}}",
+      "failed": "A resposta não foi enviada. Tente de novo."
+    },
     "director": {
       "asleep": "Diretor adormecido",
       "turn": "Diretor em turno",
@@ -1188,8 +1204,15 @@
         "running": "● Execução",
         "critic": "Crítico 0/2",
         "plan": "Plano 1/2",
-        "elapsed": "38 min",
-        "pending": "1 decisão pendente"
+        "elapsed": "38 min"
+      },
+      "permissions": {
+        "pm1": {
+          "title": "O Ator da D2 quer abrir o domínio para testar o callback."
+        },
+        "pm2": {
+          "title": "O Ator da D3 quer escrever fora da worktree, na raiz do projeto."
+        }
       },
       "system": {
         "author": {

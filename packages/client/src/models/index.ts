@@ -9,6 +9,7 @@ export * from './input/layout.js';
 export * from './tabs/settings.js';
 export * from './layout/text.js';
 export * from './layout/scenario-rows.js';
+export * from './permissions/model.js';
 export * from './agenda/api.js';
 export * from './agenda/model.js';
 export * from './bundles/api.js';
