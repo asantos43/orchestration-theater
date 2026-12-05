@@ -12,11 +12,19 @@ import { escapeHtml } from './highlight.js';
  * not loaded (nothing leaves the computer, and a path in the file is not one the page can reach): its description is shown
  * in its place.
  */
-function make(links: 'safe' | 'none', breaks: boolean): Marked {
+function make(links: 'safe' | 'none', breaks: boolean, highlight?: CodeHighlight): Marked {
   return new Marked({
     gfm: true,
     breaks,
     renderer: {
+      code: (token: Tokens.Code): string | false => {
+        const html = highlight?.(token.text, token.lang);
+        if (html === undefined) return false;
+        const lang = (token.lang ?? '').trim().split(/\s/)[0] ?? '';
+        const attr = lang === '' ? '' : ` class="language-${escapeHtml(lang)}"`;
+        // The same shape as the parser's own block, with its last line break.
+        return `<pre><code${attr}>${html}\n</code></pre>\n`;
+      },
       html: (token: Tokens.HTML | Tokens.Tag): string => escapeHtml(token.text),
       image: (token: Tokens.Image): string => {
         const alt = escapeHtml(unescapeHtml(token.text));
@@ -51,23 +59,37 @@ function unescapeHtml(text: string): string {
     .replaceAll('&amp;', '&');
 }
 
+/**
+ * The HTML of the code of a code block, already escaped (with its `<span class="tok-…">`), or
+ * `undefined` to leave the block as the parser makes it (issue #570, N424).
+ */
+export type CodeHighlight = (code: string, lang: string | undefined) => string | undefined;
+
 const renderers = new Map<string, Marked>();
+const highlighted = new WeakMap<CodeHighlight, Map<string, Marked>>();
 
 /**
  * The HTML of a Markdown text. `links: 'safe'` (the default) keeps web and mail addresses; `'none'` keeps none.
  * `breaks: true` makes a single line break a break (a message of a chat, issue #566); a file keeps the rule of Markdown.
+ * `highlight` colours the code blocks (the chat, N424).
  */
 export function renderMarkdown(
   text: string,
-  options: { links?: 'safe' | 'none'; breaks?: boolean } = {},
+  options: { links?: 'safe' | 'none'; breaks?: boolean; highlight?: CodeHighlight } = {},
 ): string {
   const links = options.links === 'none' ? 'none' : 'safe';
   const breaks = options.breaks === true;
   const key = `${links}|${String(breaks)}`;
-  let renderer = renderers.get(key);
+  const { highlight } = options;
+  let cache = renderers;
+  if (highlight !== undefined) {
+    cache = highlighted.get(highlight) ?? new Map<string, Marked>();
+    highlighted.set(highlight, cache);
+  }
+  let renderer = cache.get(key);
   if (renderer === undefined) {
-    renderer = make(links, breaks);
-    renderers.set(key, renderer);
+    renderer = make(links, breaks, highlight);
+    cache.set(key, renderer);
   }
   return renderer.parse(text, { async: false });
 }

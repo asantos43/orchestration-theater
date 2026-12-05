@@ -66,6 +66,17 @@ describe('blocks', () => {
     expect(texts('```ts\nconst  a = 1;\n```')).toEqual(['│ ts', '│ const  a = 1;']);
   });
 
+  it('colours a code block by the language of its tag, unless highlight is off (N424)', () => {
+    const [, line] = markdownLines('```ts\nconst a = "x";\n```', 40);
+    expect(line?.text).toBe('│ const a = "x";');
+    expect(line?.spans?.find((span) => span.text === 'const')?.color).toBe(TOKEN.accent);
+    expect(line?.spans?.find((span) => span.text === '"x"')?.color).toBe(TOKEN.ok);
+    const [, off] = markdownLines('```ts\nconst a;\n```', 40, { highlight: false });
+    expect(off?.spans?.at(-1)).toEqual({ text: 'const a;', color: TOKEN.info });
+    const [, unknown] = markdownLines('```sh\nls -l\n```', 40);
+    expect(unknown?.spans?.at(-1)).toEqual({ text: 'ls -l', color: TOKEN.info });
+  });
+
   it('draws a quote and a rule', () => {
     expect(texts('> said', 20)).toEqual(['▎ said']);
     expect(texts('a\n\n---\n\nb', 5)).toEqual(['a', '', '─────', '', 'b']);

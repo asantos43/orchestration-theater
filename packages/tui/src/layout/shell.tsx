@@ -1061,6 +1061,7 @@ function ShellBody(props: ShellProps): ReactNode {
             title={selectedRow?.name ?? t('layout.header.noScenario')}
             markdown={props.chat.chat.markdown}
             colors={props.chat.chat.colors}
+            highlight={props.chat.chat.highlight === 'on'}
             links={props.chat.chat.links}
             onLink={openLink}
             empty={

@@ -31,6 +31,36 @@ describe('turnLines', () => {
     expect(lines.map((line) => line.text)).toEqual(['∴ one two', '  three', '  four']);
   });
 
+  it('paints the code of a diff line by its tokens, the mark and the rest in the tone (N424)', () => {
+    const lines = turnLines(
+      [
+        {
+          mark: '',
+          tone: 'add',
+          depth: 1,
+          text: '+const a',
+          verbatim: true,
+          code: [
+            { text: 'const', classes: 'tok-keyword' },
+            { text: ' a', classes: '' },
+          ],
+        },
+      ],
+      7,
+    );
+    expect(lines.map((line) => line.text)).toEqual(['  +cons', '  t a']);
+    expect(lines[0]?.spans).toEqual([
+      { text: '  ' },
+      { text: '+', color: TOKEN.ok },
+      { text: 'cons', color: TOKEN.accent },
+    ]);
+    expect(lines[1]?.spans).toEqual([
+      { text: '  ' },
+      { text: 't', color: TOKEN.accent },
+      { text: ' a', color: TOKEN.ok },
+    ]);
+  });
+
   it('paints the lines of a diff and breaks them keeping every space (N423)', () => {
     const lines = turnLines(
       [

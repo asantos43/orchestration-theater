@@ -53,6 +53,7 @@ describe('parseUiSettings', () => {
         colors: 'auto',
         links: 'click',
         diff: 'color',
+        highlight: 'on',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -135,6 +136,7 @@ describe('parseUiSettings', () => {
         colors: 'mono',
         links: 'osc8',
         diff: 'plain',
+        highlight: 'off',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -155,7 +157,9 @@ describe('parseUiSettings', () => {
       colors: 'mono',
       links: 'osc8',
       diff: 'plain',
+      highlight: 'off',
     });
+    expect(parseUiSettings({ chat: { highlight: 'rainbow' } }).chat.highlight).toBe('on');
     expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
     expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
     expect(parseUiSettings({ chat: { working: 'loud' } }).chat.working).toBe('spinner');

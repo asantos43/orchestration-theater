@@ -9,8 +9,10 @@ import { Frame } from './frame.js';
 import { ScrollList, type ListLine } from './scroll-list.js';
 import {
   breakLine,
+  breakSpans,
   wrapText,
   type ChatColorsMode,
+  type CodeSpan,
   type ChatLinksMode,
   type ChatMarkdownMode,
   type TurnRow,
@@ -18,6 +20,7 @@ import {
 } from '@otheater/client';
 import { markdownLines } from '../chat/markdown.js';
 import { chatColors } from '../chat/chat-colors.js';
+import { codeListSpans } from '../chat/code-colors.js';
 import { TOKEN } from './theme.js';
 
 /** A line under the output of a command: how it ended, what was left out, what became of it. */
@@ -83,6 +86,8 @@ export interface ChatProps {
   readonly markdown?: ChatMarkdownMode | undefined;
   /** `ui.chat.colors` (issue #570, N422); `auto` when absent. */
   readonly colors?: ChatColorsMode | undefined;
+  /** `ui.chat.highlight` (issue #570, N424): the code blocks coloured by language; on when absent. */
+  readonly highlight?: boolean | undefined;
   /** `ui.chat.links` (issue #570, N422): `click` hands the address of a clicked link to `onLink`. */
   readonly links?: ChatLinksMode | undefined;
   readonly onLink?: ((url: string) => void) | undefined;
@@ -148,12 +153,35 @@ export function turnLines(rows: readonly TurnRow[], width: number): readonly Lis
     const lead = `${'  '.repeat(row.depth)}${row.mark === '' ? '' : `${row.mark} `}`;
     const room = Math.max(1, width - lead.length);
     const color = TURN_COLOR[row.tone];
+    if (row.code !== undefined) return codeRowLines(row, row.code, lead, room, color);
     return row.text.split('\n').flatMap((part, partAt) =>
       (row.verbatim === true ? breakLine(part, room) : wrapText(part, room)).map((text, at) => ({
         text: `${partAt === 0 && at === 0 ? lead : ' '.repeat(lead.length)}${text}`,
         color,
       })),
     );
+  });
+}
+
+/**
+ * A diff line with its syntax colours (N424): its mark (`+`, `-`, space) in the colour of the line,
+ * then the code by its tokens, a token with no colour in the colour of the line; broken where the
+ * width ends, keeping every space.
+ */
+function codeRowLines(
+  row: TurnRow,
+  code: readonly CodeSpan[],
+  lead: string,
+  room: number,
+  color: string | undefined,
+): readonly ListLine[] {
+  const mark = Array.from(row.text)[0] ?? '';
+  const spans = [{ text: mark, classes: '' }, ...code];
+  return breakSpans(spans, room).map((piece, at) => {
+    const pieces = codeListSpans(piece, color);
+    const head = at === 0 ? lead : ' '.repeat(lead.length);
+    const all = [{ text: head }, ...pieces];
+    return { text: all.map((span) => span.text).join(''), color, spans: all };
   });
 }
 
@@ -181,6 +209,7 @@ export function Chat(props: ChatProps): ReactNode {
   const { messages } = props;
   const markdown = props.markdown ?? 'director';
   const colors = props.colors ?? 'auto';
+  const highlight = props.highlight ?? true;
   const lines = useMemo(
     () =>
       (index: number, width: number): readonly ListLine[] => {
@@ -197,7 +226,7 @@ export function Chat(props: ChatProps): ReactNode {
             : message.turn !== undefined
               ? turnLines(message.turn, width)
               : isMarkdown(markdown, message.who)
-                ? markdownLines(message.text, width)
+                ? markdownLines(message.text, width, { highlight })
                 : wrapText(message.text, width).map((text) => ({ text }))),
           ...(message.footer === undefined
             ? []
@@ -210,7 +239,7 @@ export function Chat(props: ChatProps): ReactNode {
             : body;
         return [...chatColors(banded, colors), { text: '' }];
       },
-    [messages, t, markdown, colors],
+    [messages, t, markdown, colors, highlight],
   );
   // The right border is what the mouse drags to widen or narrow the chat.
   const edgeRef = useRef<DOMElement>(null);

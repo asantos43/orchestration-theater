@@ -71,7 +71,7 @@ export {
   textFrame,
   type FrameTheme,
 } from './frame.js';
-export { isSafeLink, renderMarkdown } from './markdown.js';
+export { isSafeLink, renderMarkdown, type CodeHighlight } from './markdown.js';
 export { highlightToHtml } from './highlight.js';
 export {
   clearPdfPasswords,

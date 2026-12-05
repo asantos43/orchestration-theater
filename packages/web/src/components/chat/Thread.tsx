@@ -2,7 +2,10 @@
 import {
   clockOf,
   entryTextOf,
+  highlightLines,
+  languageOfTag,
   type ChatDiffMode,
+  type CodeSpan,
   type ChatEntry,
   type ChatMarkdownMode,
   type ChatToolsMode,
@@ -10,7 +13,7 @@ import {
   type EntryText,
   type TurnRow,
 } from '@otheater/client';
-import { renderMarkdown } from '@otheater/file-viewers';
+import { renderMarkdown, type CodeHighlight } from '@otheater/file-viewers';
 import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { entryTranslate, type ChatTranslate } from './texts.js';
@@ -84,12 +87,47 @@ function openLink(event: MouseEvent<HTMLDivElement>): void {
   window.open(href, '_blank', 'noopener,noreferrer');
 }
 
+const escapeHtml = (text: string): string =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+/**
+ * The code of a code block of the chat coloured by the language of its tag (N424), as the
+ * `tok-*` spans the code viewer styles; `undefined` (a block as it is) when the tag names none.
+ */
+const codeHtml: CodeHighlight = (code, lang) => {
+  const language = languageOfTag(lang);
+  if (language === undefined) return undefined;
+  return highlightLines(code, language)
+    .map((line) =>
+      line
+        .map((span) =>
+          span.classes === ''
+            ? escapeHtml(span.text)
+            : `<span class="${escapeHtml(span.classes)}">${escapeHtml(span.text)}</span>`,
+        )
+        .join(''),
+    )
+    .join('\n');
+};
+
 /**
  * The text of a message as markdown (issue #566). The HTML comes from `renderMarkdown`, which shows
- * raw HTML as text, keeps only web and mail links and loads no picture.
+ * raw HTML as text, keeps only web and mail links and loads no picture. With `highlight`
+ * (`ui.chat.highlight: on`, N424) the code blocks are coloured by their language.
  */
-function Markdown(props: { readonly text: string }) {
-  const html = useMemo(() => renderMarkdown(props.text, { breaks: true }), [props.text]);
+function Markdown(props: { readonly text: string; readonly highlight: boolean }) {
+  const html = useMemo(
+    () =>
+      renderMarkdown(props.text, {
+        breaks: true,
+        ...(props.highlight ? { highlight: codeHtml } : {}),
+      }),
+    [props.text, props.highlight],
+  );
   // The links inside are what takes the focus; Enter on one fires this click too.
   return <div className="md" onClick={openLink} dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -114,10 +152,32 @@ function Turn(props: { readonly rows: readonly TurnRow[] }) {
           style={row.depth > 0 ? { paddingLeft: `${String(row.depth * 1.2)}em` } : undefined}
         >
           {row.mark === '' ? null : <span className="mk">{row.mark}</span>}
-          {row.text}
+          {row.code === undefined ? row.text : <Code text={row.text} code={row.code} />}
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * A diff line with its syntax colours (N424): the mark (`+`, `-`, space) as it is, then the tokens as
+ * `tok-*` spans; a token with no class keeps the colour of the line.
+ */
+function Code(props: { readonly text: string; readonly code: readonly CodeSpan[] }) {
+  return (
+    <>
+      {Array.from(props.text)[0] ?? ''}
+      {props.code.map((span, index) =>
+        span.classes === '' ? (
+          // The spans of a line have no identity of their own: the position is stable.
+          <Fragment key={index}>{span.text}</Fragment>
+        ) : (
+          <span key={index} className={span.classes}>
+            {span.text}
+          </span>
+        ),
+      )}
+    </>
   );
 }
 
@@ -126,9 +186,14 @@ function Line(props: {
   readonly text: EntryText;
   readonly t: ChatTranslate;
   readonly markdown: ChatMarkdownMode;
+  readonly highlight: boolean;
 }) {
   const { entry, text, t } = props;
-  const body = isMarkdown(props.markdown, entry.who) ? <Markdown text={text.text} /> : text.text;
+  const body = isMarkdown(props.markdown, entry.who) ? (
+    <Markdown text={text.text} highlight={props.highlight} />
+  ) : (
+    text.text
+  );
   if (text.terminal !== undefined) {
     return (
       <div className="m orq">
@@ -205,6 +270,8 @@ export interface ThreadProps {
   readonly turnFooter?: ChatTurnFooterMode | undefined;
   /** `ui.chat.diff` (issue #570, N423): the diffs of the edit tools; `color` when absent. */
   readonly diff?: ChatDiffMode | undefined;
+  /** `ui.chat.highlight` (issue #570, N424): syntax colours in code blocks and diffs; on when absent. */
+  readonly highlight?: boolean | undefined;
 }
 
 /**
@@ -223,10 +290,11 @@ export function Thread(props: ThreadProps) {
       tools: props.tools ?? 'collapsed',
       turnFooter: props.turnFooter ?? 'full',
       diff: props.diff ?? 'color',
+      highlight: props.highlight ?? true,
     };
     return props.entries.map((entry) => entryTextOf(translate, entry, options));
     // `i18n.language` makes the words follow the language that changes without a new `t`.
-  }, [props.entries, props.tools, props.turnFooter, props.diff, t, i18n.language]);
+  }, [props.entries, props.tools, props.turnFooter, props.diff, props.highlight, t, i18n.language]);
 
   useEffect(() => {
     const node = element.current;
@@ -264,6 +332,7 @@ export function Thread(props: ThreadProps) {
                   text={text}
                   t={t as ChatTranslate}
                   markdown={props.markdown ?? 'director'}
+                  highlight={props.highlight ?? true}
                 />
               )}
               {notesAfter(at + 1, at + 1 === props.entries.length)}

@@ -16,6 +16,7 @@ export * from './bundles/model.js';
 export * from './chat/card.js';
 export * from './chat/director.js';
 export * from './chat/entry-text.js';
+export * from './chat/highlight.js';
 export * from './chat/model.js';
 export * from './chat/notices.js';
 export * from './chat/session.js';

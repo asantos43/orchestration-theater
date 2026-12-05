@@ -410,6 +410,12 @@ export const UI_CHAT_LINKS_MODES = ['click', 'osc8', 'off'] as const;
  * with `ui.chat.tools: expanded`.
  */
 export const UI_CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
+/**
+ * Syntax colours in the chat (#570, N424): `on` (default) colours the code blocks of the markdown
+ * and the lines of a diff by the language (Lezer grammars, colours of the theme); `off` leaves them
+ * in one colour [proposta].
+ */
+export const UI_CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -431,7 +437,8 @@ export const UI_CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
  * - `options` (issue #570, N421): `list` (default) or `text`;
  * - `colors` (issue #570, N422): `auto` (default), `mono` or `high-contrast`;
  * - `links` (issue #570, N422): `click` (default), `osc8` or `off`;
- * - `diff` (issue #570, N423): `color` (default), `plain` or `off`.
+ * - `diff` (issue #570, N423): `color` (default), `plain` or `off`;
+ * - `highlight` (issue #570, N424): `on` (default) or `off`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -450,6 +457,7 @@ export const UiChatConfigSchema = z.strictObject({
   colors: z.enum(UI_CHAT_COLORS_MODES).default('auto'),
   links: z.enum(UI_CHAT_LINKS_MODES).default('click'),
   diff: z.enum(UI_CHAT_DIFF_MODES).default('color'),
+  highlight: z.enum(UI_CHAT_HIGHLIGHT_MODES).default('on'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 

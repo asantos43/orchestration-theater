@@ -214,9 +214,10 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   const tools = config.chat.tools;
   const turnFooter = config.chat.turnFooter;
   const diff = config.chat.diff;
+  const highlight = config.chat.highlight === 'on';
   const messages = useMemo(
-    () => messagesOf(t, state.entries, { tools, turnFooter, diff }),
-    [t, state.entries, tools, turnFooter, diff],
+    () => messagesOf(t, state.entries, { tools, turnFooter, diff, highlight }),
+    [t, state.entries, tools, turnFooter, diff, highlight],
   );
 
   // ---- The decision card ----------------------------------------------------------------------
