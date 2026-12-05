@@ -19,6 +19,21 @@ export function shellCommandOf(text: string): string {
 }
 
 /**
+ * What a `!` line does in the TUI (P13c of docs/32), by `ui.chat.bang`: the one-line run of the
+ * chat (`line`), or the interactive shell of the `TerminalSession` port (`shell`), which may start
+ * with `first`, the command typed as its first line. `line` for a line that is not a `!` command.
+ */
+export type BangPlan =
+  { readonly kind: 'line' } | { readonly kind: 'shell'; readonly first: string | undefined };
+
+export function bangPlanFor(mode: 'auto' | 'interactive' | 'line', text: string): BangPlan {
+  if (mode === 'line' || !isShellLine(text)) return { kind: 'line' };
+  const command = shellCommandOf(text);
+  if (mode === 'auto' && command !== '') return { kind: 'line' };
+  return { kind: 'shell', first: command === '' ? undefined : command };
+}
+
+/**
  * The labels of the two options of the question of `chat.shell_command.context: ask`. They are what
  * the daemon compares the answer with (`SEND_LABEL` and `KEEP_LABEL` of `shell/service.ts`), so the
  * card answers with them whatever it shows.

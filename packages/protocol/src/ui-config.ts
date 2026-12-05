@@ -416,6 +416,25 @@ export const UI_CHAT_DIFF_MODES = ['color', 'plain', 'off'] as const;
  * in one colour [proposta].
  */
 export const UI_CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
+/**
+ * What `!` does in the TUI (P13c of docs/32) [proposta]: `auto` (default) opens the interactive
+ * shell of the `TerminalSession` port (the same one the Terminal tab of the web uses) on a bare `!`
+ * and keeps the one-line run of `!comando` in the chat; `interactive` opens the shell for every `!`
+ * and types the command as its first line; `line` keeps only the one-line run (before P13c).
+ */
+export const UI_CHAT_BANG_MODES = ['auto', 'interactive', 'line'] as const;
+/**
+ * What happens to the shell of `!` when the Producer leaves it (P13c) [proposta]: `close` (default)
+ * ends it; `keep` only detaches, and the next `!` of the scenario attaches to the shell that is
+ * still running in the daemon.
+ */
+export const UI_CHAT_BANG_SESSION_MODES = ['close', 'keep'] as const;
+/**
+ * How the keys of the Producer reach the shell of `!` (P13c) [proposta], as `web.terminal.input`
+ * does for the web: `auto` (default) sends each key when the session has a pseudo-terminal and edits
+ * a line in the TUI when it has none; `line` always edits a line; `raw` always sends each key.
+ */
+export const UI_CHAT_BANG_INPUT_MODES = ['auto', 'line', 'raw'] as const;
 
 /**
  * `ui.chat` (P12). Every default is [proposta], since the architecture fixes the behavior and not
@@ -438,7 +457,10 @@ export const UI_CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
  * - `colors` (issue #570, N422): `auto` (default), `mono` or `high-contrast`;
  * - `links` (issue #570, N422): `click` (default), `osc8` or `off`;
  * - `diff` (issue #570, N423): `color` (default), `plain` or `off`;
- * - `highlight` (issue #570, N424): `on` (default) or `off`.
+ * - `highlight` (issue #570, N424): `on` (default) or `off`;
+ * - `bang` (P13c): `auto` (default), `interactive` or `line`;
+ * - `bangSession` (P13c): `close` (default) or `keep`;
+ * - `bangInput` (P13c): `auto` (default), `line` or `raw`.
  */
 export const UiChatConfigSchema = z.strictObject({
   queue: z.enum(UI_CHAT_QUEUE_MODES).default('daemon'),
@@ -458,6 +480,9 @@ export const UiChatConfigSchema = z.strictObject({
   links: z.enum(UI_CHAT_LINKS_MODES).default('click'),
   diff: z.enum(UI_CHAT_DIFF_MODES).default('color'),
   highlight: z.enum(UI_CHAT_HIGHLIGHT_MODES).default('on'),
+  bang: z.enum(UI_CHAT_BANG_MODES).default('auto'),
+  bangSession: z.enum(UI_CHAT_BANG_SESSION_MODES).default('close'),
+  bangInput: z.enum(UI_CHAT_BANG_INPUT_MODES).default('auto'),
 });
 export type UiChatConfig = z.output<typeof UiChatConfigSchema>;
 
