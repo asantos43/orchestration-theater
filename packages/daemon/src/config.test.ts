@@ -2761,8 +2761,35 @@ describe('updates (Phase 10, P7) [proposta]', () => {
       backup_before_migration: true,
       manifest_expiry: 'enforce',
       health_timeout: 60_000,
+      elevation: 'prompt',
+      elevation_timeout: 120_000,
       apply: { fs_retry: 'auto', fs_retry_timeout: 15_000 },
     });
+  });
+
+  it('takes each mode of updates.elevation and a wait between 10s and 30m (P23b) [proposta]', () => {
+    for (const mode of ['auto', 'prompt', 'never']) {
+      expect(parseConfig(`updates:\n  elevation: ${mode}\n`).updates.elevation).toBe(mode);
+    }
+    for (const [text, ms] of [
+      ['10s', 10_000],
+      ['5m', 300_000],
+      ['30m', 1_800_000],
+    ] as const) {
+      expect(
+        parseConfig(`updates:\n  elevation_timeout: ${text}\n`).updates.elevation_timeout,
+      ).toBe(ms);
+    }
+    for (const bad of [
+      'updates:\n  elevation: always\n',
+      'updates:\n  elevation: true\n',
+      'updates:\n  elevation_timeout: 9s\n',
+      'updates:\n  elevation_timeout: 31m\n',
+      'updates:\n  elevation_timeout: off\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+    expect(() => parseConfig('updates:\n  elevation_timeout: 9s\n')).toThrow(/between 10s and 30m/);
   });
 
   it('takes each mode of each key', () => {

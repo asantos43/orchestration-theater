@@ -10,9 +10,21 @@ import type {
 } from '@otheater/protocol';
 import type { UpdatesConfig } from '../../config.js';
 import type { Logger } from '../../logger.js';
-import { situationSubject, type SituationSink } from '../../situations.js';
+import { situationSubject, situationText, type SituationSink } from '../../situations.js';
 import { phaseOf, UpdateStop } from '../errors.js';
-import { assetFor, parseManifest, type UpdateManifest } from '../manifest.js';
+import { assetFor, parseManifest, type UpdateAssetKind, type UpdateManifest } from '../manifest.js';
+import { classifySetupExit, setupArguments, type SetupAutostart } from '../setup/args.js';
+import type { SetupLaunch, SetupLauncher, SetupLaunchHandle } from '../setup/launcher.js';
+import {
+  clearSetupFiles,
+  markAbandoned,
+  readSetupResult,
+  setupFilesOf,
+  writeSetupResult,
+  type SetupFiles,
+  type SetupResult,
+} from '../setup/result.js';
+import type { InstallInfo } from '../setup/scope.js';
 import type { StagedUpdate, UpdateStaging } from '../staging.js';
 import { sha256Hex, sha256OfFile, verifySignature, type PublicKeyResult } from '../verify.js';
 import { checkManifestPolicy } from '../policy.js';
@@ -71,6 +83,20 @@ export type BackupResult =
 
 type EffectiveMode = 'auto' | 'notify' | 'check' | 'off';
 
+/**
+ * The update of an install for all users on Windows (Phase 12, P23b; N413): the new `setup.exe` runs
+ * with the administrator instead of the applier swapping `ot.exe` (which would need no UAC but cannot
+ * write to `Program Files`). Present only when the registry says the running executable is the
+ * install for all users; `undefined` keeps the swap of the executable.
+ */
+export interface SetupRoute {
+  readonly info: InstallInfo;
+  /** The elevated launch; the tests give a fake that writes the result file as the script would. */
+  readonly launcher: SetupLauncher;
+  /** `service.autostart`: the setup keeps the service the person chose. */
+  readonly autostart: SetupAutostart;
+}
+
 export interface ApplyCoordinatorOptions {
   readonly settings: UpdatesConfig;
   /** The installed version. */
@@ -107,6 +133,8 @@ export interface ApplyCoordinatorOptions {
   readonly stableMs?: number | undefined;
   /** The pid the journal calls the old daemon. Default: this process. */
   readonly pid?: number | undefined;
+  /** The route of an install for all users (see {@link SetupRoute}); `undefined`: the applier swap. */
+  readonly setup?: SetupRoute | undefined;
 }
 
 const IDLE_POLL_MS = 5000;
@@ -133,6 +161,8 @@ export class ApplyCoordinator {
   /** Versions the Producer asked for by hand, which the journal of an earlier failure does not stop. */
   readonly #allowed = new Set<string>();
   #reporter: Promise<void> | undefined;
+  /** The version the notice "this update needs the administrator" was told for. */
+  #elevationNoticed: string | null = null;
 
   constructor(options: ApplyCoordinatorOptions) {
     this.#o = options;
@@ -178,6 +208,11 @@ export class ApplyCoordinator {
     this.#version = version;
     this.#set('none');
     if (this.#o.effectiveMode() !== 'auto') return;
+    if (this.#o.setup !== undefined && this.#o.settings.elevation !== 'auto') {
+      // The update needs the UAC and the person did not ask for it to come up by itself: told, not applied.
+      this.#needElevation(version);
+      return;
+    }
     if (await this.#blocked(version)) {
       this.#o.logger.warn(
         { version },
@@ -216,6 +251,12 @@ export class ApplyCoordinator {
       throw new ApplyRefusal(
         'conflict',
         `updates.mode acts as ${mode}: no version is downloaded to apply`,
+      );
+    }
+    if (this.#o.setup !== undefined && this.#o.settings.elevation === 'never') {
+      throw new ApplyRefusal(
+        'conflict',
+        'This install is for all users and updates.elevation is never: the update needs the administrator, which it does not ask for. Run the new setup by hand',
       );
     }
     if (this.#state === 'applying') {
@@ -363,7 +404,10 @@ export class ApplyCoordinator {
   }
 
   /** The staged version, checked again: it sat on disk since the search, and the apply trusts nothing. */
-  async #verifyStaged(version: string): Promise<{
+  async #verifyStaged(
+    version: string,
+    kind: UpdateAssetKind = 'exe',
+  ): Promise<{
     staged: StagedUpdate;
     manifest: UpdateManifest;
     manifestBytes: Buffer;
@@ -389,7 +433,7 @@ export class ApplyCoordinator {
       throw new UpdateStop('signature', 'the stored manifest does not check any more', version);
     }
     const manifest = parseManifest(manifestBytes);
-    const asset = assetFor(manifest, this.#o.platform);
+    const asset = assetFor(manifest, this.#o.platform, kind);
     if (manifest.version !== version || asset === undefined) {
       throw new UpdateStop('bad_manifest', 'the stored manifest is not the version', version);
     }
@@ -422,11 +466,29 @@ export class ApplyCoordinator {
     );
   }
 
+  /** The backup the new version may need (`null`: none is needed); a store that cannot make one stops the apply. */
+  async #backupFor(manifest: UpdateManifest, version: string): Promise<string | null> {
+    if (!this.#needsBackup(manifest)) return null;
+    const made = await this.#o.backup?.();
+    if (made?.ok !== true) {
+      throw new UpdateStop(
+        'backup_failed',
+        made === undefined ? 'this store cannot make a backup' : made.detail,
+        version,
+      );
+    }
+    return made.dir;
+  }
+
   async #applyNow(): Promise<void> {
     const layout = this.#o.layout;
     const version = this.#version;
     if (layout === undefined || version === null) {
       this.#giveUp();
+      return;
+    }
+    if (this.#o.setup !== undefined) {
+      await this.#applySetup(layout, version, this.#o.setup);
       return;
     }
     const { logger } = this.#o;
@@ -447,18 +509,7 @@ export class ApplyCoordinator {
       }
       const { staged, manifest, manifestBytes, signature } = await this.#verifyStaged(version);
       applierExe = staged.file;
-      let backup: string | null = null;
-      if (this.#needsBackup(manifest)) {
-        const made = await this.#o.backup?.();
-        if (made?.ok !== true) {
-          throw new UpdateStop(
-            'backup_failed',
-            made === undefined ? 'this store cannot make a backup' : made.detail,
-            version,
-          );
-        }
-        backup = made.dir;
-      }
+      const backup = await this.#backupFor(manifest, version);
       await rm(layout.stagingDir, { recursive: true, force: true });
       await mkdir(layout.stagingDir, { recursive: true, mode: 0o755 });
       await copyFile(staged.file, layout.stagingExe);
@@ -519,6 +570,301 @@ export class ApplyCoordinator {
     await this.#o.shutdown();
   }
 
+  /**
+   * `updates.elevation` is `prompt` or `never` on an install for all users: the version is ready, but
+   * the update needs the administrator and is not to start by itself. Told once per version.
+   */
+  #needElevation(version: string): void {
+    if (this.#elevationNoticed === version) return;
+    this.#elevationNoticed = version;
+    const how = this.#o.settings.elevation;
+    this.#o.logger.warn(
+      { version, elevation: how },
+      how === 'never'
+        ? 'update: this install is for all users and needs the administrator; updates.elevation is never, so run the new setup by hand'
+        : 'update: this install is for all users and needs the administrator; apply it from the Producer (POST /v1/updates/apply) to get the UAC',
+    );
+    this.#o.situations.record('daemon.notice', {
+      kind: 'update_needs_elevation',
+      subject: situationSubject(version),
+      detail: how,
+    });
+  }
+
+  /**
+   * The update of an install for all users: the new `setup.exe` runs as the administrator (P23b).
+   * The setup stops this daemon, so the end is read from the result file the script leaves (the new
+   * daemon reads it too: `#reportSetup`). Only what the UAC and the setup answer is told here.
+   */
+  async #applySetup(layout: InstallLayout, version: string, setup: SetupRoute): Promise<void> {
+    const files = setupFilesOf(this.#o.dataDir);
+    let launch: SetupLaunch;
+    try {
+      const { staged, manifest } = await this.#verifyStaged(version, 'setup');
+      await this.#backupFor(manifest, version);
+      const args = setupArguments({
+        installDir: setup.info.installDir,
+        autostart: setup.autostart,
+      });
+      await mkdir(files.dir, { recursive: true });
+      await clearSetupFiles(files);
+      launch = {
+        setupFile: staged.file,
+        sha256: staged.asset.sha256,
+        args,
+        version,
+        from: this.#o.version,
+        resultFile: files.result,
+        abandonedFile: files.abandoned,
+        restartExe: layout.exe,
+      };
+    } catch (error) {
+      await this.#refused(error, version);
+      return;
+    }
+
+    this.#tell('applying', version, null);
+    this.#o.situations.record('service.elevation_requested', {
+      platform: 'windows',
+      method: 'uac',
+      purpose: 'update_setup',
+    });
+    let handle: SetupLaunchHandle;
+    try {
+      handle = await setup.launcher(launch);
+    } catch (error) {
+      const noHelper = (error as NodeJS.ErrnoException).code === 'ENOENT';
+      await this.#elevationFailed(
+        files,
+        version,
+        noHelper ? 'no_helper' : 'failed',
+        error instanceof Error ? error.message : String(error),
+      );
+      return;
+    }
+    this.#o.logger.info(
+      { from: this.#o.version, to: version },
+      'update: the setup was asked to run as the administrator (UAC)',
+    );
+
+    let result: SetupResult | 'timeout' | 'stuck';
+    try {
+      result = await this.#awaitSetup(files, version);
+    } catch (error) {
+      if (error instanceof Cancelled) {
+        // The daemon is stopping: a UAC still waiting for an answer must not run the setup later.
+        await markAbandoned(files).catch(() => undefined);
+        handle.cancel();
+        return;
+      }
+      throw error;
+    }
+    if (result === 'timeout') {
+      await markAbandoned(files).catch(() => undefined);
+      handle.cancel();
+      await this.#elevationFailed(files, version, 'failed', 'the UAC was not answered in time');
+      return;
+    }
+    if (result === 'stuck') {
+      await this.#refused(
+        new UpdateStop('setup_failed', 'the setup did not end in time', version),
+        version,
+      );
+      return;
+    }
+    await this.#settleSetup(files, result, true);
+  }
+
+  /** Waits for the script: the UAC answer (bounded by `elevation_timeout`), then the end of the setup. */
+  async #awaitSetup(
+    files: SetupFiles,
+    version: string,
+  ): Promise<SetupResult | 'timeout' | 'stuck'> {
+    const { clock, settings } = this.#o;
+    const startedAt = clock.now();
+    let elevatedAt: number | null = null;
+    for (;;) {
+      const result = await readSetupResult(files.result);
+      if (result?.to === version) {
+        if (result.outcome !== 'elevated') return result;
+        elevatedAt ??= clock.now();
+      }
+      const now = clock.now();
+      if (elevatedAt === null && now - startedAt >= settings.elevation_timeout) return 'timeout';
+      // [proposta] Once the administrator said yes, the setup has `health_timeout` to end.
+      if (elevatedAt !== null && now - elevatedAt >= settings.health_timeout) return 'stuck';
+      await clock.sleep(this.#o.reportPollMs ?? REPORT_POLL_MS, this.#abort.signal);
+    }
+  }
+
+  /**
+   * What the script said. `live`: the old daemon is still here and hears it; otherwise it is the
+   * daemon that started after the setup, and it tells what the old one could not.
+   */
+  async #settleSetup(files: SetupFiles, result: SetupResult, live: boolean): Promise<void> {
+    const version = result.to;
+    const judged = this.#judgeSetup(result);
+    if (judged.kind === 'pending') return;
+    if (!live) {
+      // Only the daemon the end is about tells it: the new version for a success, either for a failure.
+      const current = this.#o.version;
+      const mine =
+        judged.kind === 'applied'
+          ? current === version
+          : current === version || current === result.from;
+      if (!mine) return;
+    }
+    if (judged.kind === 'failed') {
+      if (live && (result.outcome === 'denied' || result.outcome === 'request_failed')) {
+        await this.#elevationFailed(
+          files,
+          version,
+          result.outcome === 'denied' ? 'denied' : 'failed',
+          result.detail ?? '',
+        );
+        return;
+      }
+      await this.#markSetupReported(files, result);
+      if (live) {
+        await this.#refused(new UpdateStop(judged.reason, judged.detail, version), version);
+        return;
+      }
+      this.#last = {
+        outcome: 'failed',
+        version,
+        reason: judged.reason,
+        at: new Date(result.at).toISOString(),
+      };
+      this.#tell('failed', version, judged.reason);
+      this.#o.situations.record('daemon.notice', {
+        kind: 'update_failed',
+        subject: situationSubject(version),
+        detail: judged.reason,
+      });
+      return;
+    }
+    // The new version is in place.
+    await this.#markSetupReported(files, result);
+    this.#last = {
+      outcome: 'applied',
+      version,
+      reason: null,
+      at: new Date(result.at).toISOString(),
+    };
+    this.#tell('applied', version, null);
+    this.#o.situations.record('daemon.notice', {
+      kind: 'update_applied',
+      subject: situationSubject(version),
+      detail: situationSubject(result.from ?? this.#o.version),
+    });
+    if (judged.warning !== null) {
+      this.#o.logger.warn(
+        { version, exitCode: judged.warning },
+        'update: the setup ended, but the service that starts at boot is not whole',
+      );
+      this.#o.situations.record('daemon.notice', {
+        kind: 'update_setup_warning',
+        subject: situationSubject(version),
+        detail: `exit ${String(judged.warning)}`,
+      });
+    }
+    await this.#o.staging.drop(version);
+    this.#o.forget(version);
+    if (live) {
+      this.#version = null;
+      this.#o.logger.info(
+        { version },
+        'update: the setup is done; this daemon still runs the old version until it is restarted',
+      );
+      this.#giveUp();
+    }
+  }
+
+  /** What an end of the setup is, for the one that tells it. `pending`: nothing to tell (yet). */
+  #judgeSetup(
+    result: SetupResult,
+  ):
+    | { kind: 'applied'; warning: number | null }
+    | { kind: 'failed'; reason: UpdateReason; detail: string }
+    | { kind: 'pending' } {
+    if (result.outcome === 'elevated') {
+      // Only the daemon that is the new version can tell the setup is done (the end was not written).
+      return this.#o.version === result.to
+        ? { kind: 'applied', warning: null }
+        : { kind: 'pending' };
+    }
+    if (result.outcome === 'denied') {
+      return { kind: 'failed', reason: 'elevation_denied', detail: 'the UAC was refused' };
+    }
+    if (result.outcome === 'request_failed') {
+      return {
+        kind: 'failed',
+        reason: 'elevation_failed',
+        detail: result.detail ?? 'the request for the administrator failed',
+      };
+    }
+    const code = result.exitCode ?? -1;
+    const kind = classifySetupExit(code);
+    if (kind === 'ok') return { kind: 'applied', warning: null };
+    if (kind === 'warning') return { kind: 'applied', warning: code };
+    if (kind === 'abandoned') {
+      return { kind: 'failed', reason: 'elevation_failed', detail: 'the request was abandoned' };
+    }
+    if (kind === 'verify_failed') {
+      return {
+        kind: 'failed',
+        reason: 'setup_failed',
+        detail: 'the copy of the setup did not match the signed manifest',
+      };
+    }
+    return { kind: 'failed', reason: 'setup_failed', detail: `exit ${String(code)}` };
+  }
+
+  /** The request for the administrator was refused or failed: the event, the warning and the notice. */
+  async #elevationFailed(
+    files: SetupFiles,
+    version: string,
+    kind: 'denied' | 'no_helper' | 'failed',
+    text: string,
+  ): Promise<void> {
+    const detail = text === '' ? undefined : (situationText(text, 512) ?? undefined);
+    this.#o.situations.record('service.elevation_failed', {
+      platform: 'windows',
+      method: 'uac',
+      purpose: 'update_setup',
+      reason: kind,
+      ...(detail === undefined ? {} : { detail }),
+    });
+    // What was answered is kept: it holds the next tries back (`#blocked`) and is not told twice.
+    const known = await readSetupResult(files.result);
+    if (known?.to === version) {
+      await this.#markSetupReported(files, known);
+    } else {
+      await writeSetupResult(files.result, {
+        v: 1,
+        to: version,
+        from: this.#o.version,
+        outcome: kind === 'denied' ? 'denied' : 'request_failed',
+        detail: detail ?? null,
+        at: this.#o.clock.now(),
+        reported: true,
+      }).catch(() => undefined);
+    }
+    await this.#refused(
+      new UpdateStop(
+        kind === 'denied' ? 'elevation_denied' : 'elevation_failed',
+        detail ?? 'the request for the administrator failed',
+        version,
+      ),
+      version,
+    );
+  }
+
+  async #markSetupReported(files: SetupFiles, result: SetupResult): Promise<void> {
+    if (result.reported === true) return;
+    await writeSetupResult(files.result, { ...result, reported: true }).catch(() => undefined);
+  }
+
   /** The apply stopped before anything moved: what is told, and what is left for the next try. */
   async #refused(error: unknown, version: string): Promise<void> {
     const stop =
@@ -558,6 +904,13 @@ export class ApplyCoordinator {
   async #blocked(version: string): Promise<boolean> {
     const layout = this.#o.layout;
     if (layout === undefined || this.#allowed.has(version)) return false;
+    // An update through the setup that was refused, failed or ended badly is not asked for again by itself.
+    const left = await readSetupResult(setupFilesOf(this.#o.dataDir).result);
+    if (left?.to === version && left.outcome !== 'elevated') {
+      if (left.outcome !== 'exited') return true;
+      const ended = classifySetupExit(left.exitCode ?? -1);
+      if (ended !== 'ok' && ended !== 'warning') return true;
+    }
     const reading = await readJournal(layout.journal);
     if (reading.kind !== 'ok') return false;
     const { journal } = reading;
@@ -569,11 +922,13 @@ export class ApplyCoordinator {
   /** Starts reading the journal: what a swap left, and what the one now under way is doing. */
   start(): void {
     if (this.#reporter !== undefined || this.#o.layout === undefined) return;
-    this.#reporter = this.#report().catch((error: unknown) => {
-      if (!this.#abort.signal.aborted && !(error instanceof Cancelled)) {
-        this.#o.logger.warn({ err: error }, 'update: the journal of the swap could not be read');
-      }
-    });
+    this.#reporter = this.#reportSetup()
+      .then(() => this.#report())
+      .catch((error: unknown) => {
+        if (!this.#abort.signal.aborted && !(error instanceof Cancelled)) {
+          this.#o.logger.warn({ err: error }, 'update: the journal of the swap could not be read');
+        }
+      });
   }
 
   async stop(): Promise<void> {
@@ -582,6 +937,14 @@ export class ApplyCoordinator {
     this.#o.work?.release();
     await this.#reporter;
     await Promise.allSettled([...this.#loops]);
+  }
+
+  /** What an update through the setup left (the daemon that started it is gone; this is the one after). */
+  async #reportSetup(): Promise<void> {
+    const files = setupFilesOf(this.#o.dataDir);
+    const result = await readSetupResult(files.result);
+    if (result === undefined || result.reported === true) return;
+    await this.#settleSetup(files, result, false);
   }
 
   async #report(): Promise<void> {

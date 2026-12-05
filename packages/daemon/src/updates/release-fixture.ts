@@ -72,6 +72,8 @@ export interface ReleaseSpec {
   readonly version: string;
   readonly channel?: 'stable' | 'beta';
   readonly platform?: string;
+  /** What the asset is: the executable (default) or the setup of an install for all users (P23b). */
+  readonly kind?: 'exe' | 'setup';
   /** The bytes of the executable that is served. */
   readonly exe?: Buffer;
   /** What the manifest says about the executable, when it must differ from the bytes served. */
@@ -108,7 +110,7 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
     assets: [
       {
         platform: spec.platform ?? 'linux-x64',
-        kind: 'exe',
+        kind: spec.kind ?? 'exe',
         name,
         size: spec.size ?? exe.length,
         sha256: spec.sha256 ?? createHash('sha256').update(exe).digest('hex'),
