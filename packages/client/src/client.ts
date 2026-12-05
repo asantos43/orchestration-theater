@@ -33,6 +33,7 @@ import {
 import { ChatSocket, type ChatSocketOptions, type WebSocketConstructor } from './chat-socket.js';
 import { EventStream, type EventStreamOptions } from './event-stream.js';
 import { networkDetail, parseJsonText, retryAfterSeconds, type FetchLike } from './http.js';
+import { BrowserSocket, type BrowserSocketOptions } from './browser-socket.js';
 import { TerminalSocket, type TerminalSocketOptions } from './terminal-socket.js';
 
 /**
@@ -769,6 +770,31 @@ export class ApiClient {
     );
   }
 
+  /**
+   * The browser screen socket of a scenario of this daemon (Phase 12, P16): the frames of the page
+   * the agent works in, and the control of it. It is not started: add the listeners, then call
+   * `start()` and `send({ type: 'watch' })`. Each connection gets its ticket by
+   * `POST /v1/browser-tickets` with this client's token (or its cookie), as the chat does.
+   * `webSocket` replaces the runtime's `WebSocket` (tests, or a runtime that has none). [proposta]
+   */
+  browser(
+    scenarioId: string,
+    options: BrowserSocketOptions & { readonly webSocket?: WebSocketConstructor | undefined } = {},
+  ): BrowserSocket {
+    const { webSocket, ...rest } = options;
+    return new BrowserSocket(
+      {
+        url: this.url,
+        daemonId: this.daemonId,
+        webSocket,
+        createTicket: (id, signal) =>
+          this.call(API_ROUTES.createBrowserTicket, { body: { scenarioId: id }, signal }),
+      },
+      scenarioId,
+      rest,
+    );
+  }
+
   // ---- direct sessions with an Actor (Phase 7, P19) ----
 
   /** `POST /v1/scenarios/:scenarioId/direct`: opens a session, or asks to confirm `scenario`. */
@@ -824,6 +850,28 @@ export class ApiClient {
     return this.call(API_ROUTES.runDirectCommand, {
       params: { sessionId },
       body: { text },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
+  /** `GET /v1/scenarios/:scenarioId/permissions`: the permission questions that wait for the Producer (P15, D6). */
+  listPermissions(
+    scenarioId: string,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listPermissions>> {
+    return this.call(API_ROUTES.listPermissions, { params: { scenarioId }, ...options });
+  }
+
+  /** `POST /v1/permissions/:requestId/answer`: the Producer allows (once) or rejects; the session resumes (P15, D6). */
+  answerPermission(
+    requestId: string,
+    answer: 'allow' | 'reject',
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.answerPermission>> {
+    return this.call(API_ROUTES.answerPermission, {
+      params: { requestId },
+      body: { answer },
       ...commandHeaders(options),
       ...callControlOf(options),
     });

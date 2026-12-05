@@ -49,11 +49,13 @@ export function readDenies(
  * read everything except the secret paths. A worktree or profile folder that lies INSIDE a secret
  * path (the data directory of the daemon holds both) is read again by `allowRead`, which beats
  * `denyRead` for the same path in the library. So is a `readPaths` folder (the managed ACP
- * adapters, P13), which is read but never written.
+ * adapters, P13), which is read but never written. With `readOnlyWorktree` (Phase 12, P15) the
+ * worktree is read like the rest but is not writable: it leaves `allowWrite` and goes to `denyWrite`.
  */
 export function filesystemRules(request: SandboxRequest, tempDir: string): FilesystemRules {
+  const readOnly = request.readOnlyWorktree === true;
   const writable = unique([
-    request.worktree,
+    ...(readOnly ? [] : [request.worktree]),
     ...request.profileDirs,
     ...request.extraWritePaths,
     tempDir,
@@ -65,7 +67,7 @@ export function filesystemRules(request: SandboxRequest, tempDir: string): Files
     denyRead: readDenies(request.secretPaths, [request.worktree, ...request.extraWritePaths]),
     allowRead: unique(reopened),
     allowWrite: writable,
-    denyWrite: [],
+    denyWrite: readOnly ? [request.worktree] : [],
   };
 }
 
@@ -181,6 +183,7 @@ export function commandIdFor(secret: Buffer, request: SandboxRequest, tempDir: s
     [...request.secretPaths].sort(),
     [...allowedDomains(request)].sort(),
     request.policy.writeScope,
+    request.readOnlyWorktree === true,
     bridgePorts(request),
     tempDir,
   ]);

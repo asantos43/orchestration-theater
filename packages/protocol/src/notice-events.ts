@@ -317,6 +317,7 @@ export const RecoveryNoticePayloadSchema = z.strictObject({
  * - `consult_files_refused`: the files of a consultant were not merged (`subject`: the branch; `detail`: why);
  * - `conventions_not_confirmed`: the confirmation of the conventions of the project failed;
  * - `direct_worktree_stayed`: the worktree of a direct session could not be removed (P19; `subject`: the branch);
+ * - `direct_readonly_written` [proposta] (P15, N390): the folder changed while a readonly direct session ran, under `direct_session.readonly_sandbox: check_writes` (`subject`: the session);
  * - `init_ignored` [proposta] (N332): the `init` of an open was ignored because the folder already is a repository (`subject`: the folder).
  */
 export const SCENARIO_NOTICE_KINDS = [
@@ -326,6 +327,7 @@ export const SCENARIO_NOTICE_KINDS = [
   'consult_files_refused',
   'conventions_not_confirmed',
   'direct_worktree_stayed',
+  'direct_readonly_written',
   'init_ignored',
 ] as const;
 export type ScenarioNoticeKind = (typeof SCENARIO_NOTICE_KINDS)[number];

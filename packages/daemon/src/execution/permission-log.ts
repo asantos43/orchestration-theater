@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { realpathSync } from 'node:fs';
 import { basename, dirname, join, parse } from 'node:path';
-import type { NewEvent, PermissionOutcome } from '@otheater/core';
+import type { NewEvent, PermissionOutcome, PermissionRequest } from '@otheater/core';
 import { buildDaemonEvent, PERMISSION_EVENT_MAX_PATHS } from '@otheater/protocol';
 
 /**
@@ -29,18 +29,23 @@ function hostOf(url: string | undefined): string | undefined {
   }
 }
 
-/** The two events of one request; `permission.asked` first. */
-export function permissionEventsOf(
-  outcome: PermissionOutcome,
-  scope: PermissionScope,
-): [NewEvent, NewEvent] {
-  const { request } = outcome;
+/** What a request is about, as the events tell it (without the session and the correlation). */
+export interface RequestFields {
+  readonly toolCallId?: string;
+  readonly tool: string;
+  readonly kind?: string;
+  readonly paths: string[];
+  readonly pathCount: number;
+  readonly host?: string;
+}
+
+/** The fields of a request the events carry: the tool, the kind, the paths (cut) and the host. */
+export function requestFieldsOf(request: PermissionRequest): RequestFields {
   const paths = (request.locations ?? [])
     .filter((path) => path.length > 0)
     .map((path) => path.slice(0, 1024));
   const host = hostOf(request.url);
-  const common = {
-    sessionId: scope.sessionId,
+  return {
     ...(request.toolCallId === undefined || request.toolCallId === ''
       ? {}
       : { toolCallId: request.toolCallId.slice(0, 256) }),
@@ -51,6 +56,17 @@ export function permissionEventsOf(
     paths: paths.slice(0, PERMISSION_EVENT_MAX_PATHS),
     pathCount: paths.length,
     ...(host === undefined ? {} : { host }),
+  };
+}
+
+/** The two events of one request; `permission.asked` first. */
+export function permissionEventsOf(
+  outcome: PermissionOutcome,
+  scope: PermissionScope,
+): [NewEvent, NewEvent] {
+  const common = {
+    sessionId: scope.sessionId,
+    ...requestFieldsOf(outcome.request),
     playId: scope.playId,
     demandId: scope.demandId,
     attemptId: scope.attemptId,

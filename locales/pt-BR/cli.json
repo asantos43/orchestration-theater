@@ -1778,6 +1778,11 @@
             "summary": "Revogar o token de um aparelho"
           }
         }
+      },
+      "discover": {
+        "summary": "Listar os daemons que o daemon achou na tailnet",
+        "description": "Pergunta ao daemon em execução quais daemons ele achou na tailnet (discovery.mode: tailnet) e mostra um por linha, com o endereço e a impressão digital do certificado para conferir ao parear. Diz o motivo quando a descoberta está desligada ou indisponível.",
+        "usage": "ot discover"
       }
     }
   },
@@ -1854,5 +1859,17 @@
     "noDevices": "Nenhum aparelho pareado.",
     "device": "{{id}}  {{name}}  pareado em {{createdAt}}  visto por último {{lastSeen}}",
     "never": "nunca"
+  },
+  "discover": {
+    "noApi": "Nenhum daemon roda nesta pasta de dados, ou a API dele está desligada ou o api.json está velho. Inicie com \"ot daemon\" e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para perguntar ao daemon.",
+    "unreachable": "Não foi possível alcançar a API do daemon em {{url}}.",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode estar velho: confira se é deste daemon.",
+    "failed": "O daemon não pôde responder (HTTP {{status}}).",
+    "off": "A descoberta está desligada. Ponha discovery.mode em tailnet e reinicie o daemon.",
+    "pending": "A primeira varredura da tailnet ainda não terminou. Tente de novo em instantes.",
+    "unavailable": "A descoberta não está disponível agora (motivo: {{reason}}). Confira se o Tailscale está rodando e se discovery.socket aponta para o socket dele.",
+    "none": "Nenhum daemon achado ({{nodes}} nós na tailnet).",
+    "daemon": "{{id}}  {{host}}  {{address}}:{{port}}  versão {{version}}\n  impressão digital (SHA-256): {{fingerprint}}"
   }
 }

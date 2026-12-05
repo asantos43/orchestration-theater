@@ -129,7 +129,7 @@ export function buildSandboxWiring(input: SandboxWiringInput): SandboxWiring {
     capabilities: sandbox.capabilities(),
     launchWrapper:
       (loopback = () => []) =>
-      ({ profile, policy, cwd, spec }) => {
+      ({ profile, policy, cwd, spec, readOnlyWorktree }) => {
         const own = loopback()
           .map(loopbackRule)
           .filter((rule): rule is string => rule !== undefined);
@@ -156,6 +156,7 @@ export function buildSandboxWiring(input: SandboxWiringInput): SandboxWiring {
           domains: [...provider, ...extraDomains, ...own],
           ...(ports.length === 0 ? {} : { loopbackPorts: ports }),
           ...(nested ? { allowNestedUserNamespaces: true } : {}),
+          ...(readOnlyWorktree === true ? { readOnlyWorktree: true } : {}),
         });
       },
     // [proposta] A command of the tools writes only in its worktree and reaches only the domains

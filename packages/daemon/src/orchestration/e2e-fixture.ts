@@ -10,6 +10,7 @@ import type {
   Adapter,
   AdapterImplements,
   BranchTarget,
+  BrowserSession,
   ClientAdapter,
   Clock,
   CodeHost,
@@ -187,6 +188,8 @@ export interface PlayHarnessOptions {
    * go on with the Director already open. The tests of the background opening say `background`.
    */
   readonly openDirector?: 'background' | 'wait';
+  /** P16: the browser of the agent the daemon runs with (the fake session); absent: the Playwright adapter. */
+  readonly browser?: BrowserSession;
   /**
    * The admission by RAM (N417, issue #562): the pool reads this probe, with `pool.admission.mode:
    * ram` and the `min_free_mb` and `director` given. Without it the fixture counts slots.
@@ -266,6 +269,7 @@ ${options.extra ?? ''}
       ...(options.codeHostMode === undefined ? { codeHost: realHead } : {}),
       ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
       ...(ram === undefined ? {} : { memory: ram.memory }),
+      ...(options.browser === undefined ? {} : { browser: options.browser }),
     },
     clients: (parts) => [
       ...productionClients(config, NO_CLIENTS)(parts),

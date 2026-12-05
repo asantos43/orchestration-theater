@@ -49,6 +49,8 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebSetupConfigSchema,
+  WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
   UiAboutConfigSchema,
   UiSecurityConfigSchema,
@@ -127,8 +129,13 @@ import {
   DIRECT_IDLE_TIMEOUT_DEFAULT,
   DIRECT_ON_CLOSE_MODES,
   DIRECT_ORPHANS_MODES,
+  DIRECT_READONLY_SANDBOX_MODES,
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
+import {
+  ASYNC_PERMISSION_MODES,
+  PERMISSION_DEADLINE_DEFAULT,
+} from './permissions/permissions-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
 import { ChatUnansweredConfigSchema, UnattendedDecisionConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
@@ -880,6 +887,33 @@ export type ApiProxyForwardedProtoMode = (typeof API_PROXY_FORWARDED_PROTO_MODES
  */
 export const API_REMOTE_OWNER_TOKEN_MODES = ['refuse', 'accept'] as const;
 export type ApiRemoteOwnerTokenMode = (typeof API_REMOTE_OWNER_TOKEN_MODES)[number];
+
+/**
+ * `discovery.mode` (Phase 12, P19; N381) [proposta]: `off` (default) looks for no other daemon;
+ * `tailnet` asks the local Tailscale which nodes are on the network and probes the online ones.
+ */
+export const DISCOVERY_MODES = ['off', 'tailnet'] as const;
+export type DiscoveryMode = (typeof DISCOVERY_MODES)[number];
+
+/**
+ * `discovery.owner` [proposta]: `same_user` (default) lists only the nodes of the same Tailscale user as
+ * this one (the `UserID` of the peer equals the one of `Self`, so no `whois` call is needed); `any`
+ * lists every online node of the tailnet, shared ones included.
+ */
+export const DISCOVERY_OWNER_MODES = ['same_user', 'any'] as const;
+export type DiscoveryOwnerMode = (typeof DISCOVERY_OWNER_MODES)[number];
+
+/**
+ * `discovery.beacon` [proposta]: whether this daemon answers the probe of another one
+ * (`GET /v1/discovery/beacon`, no token, on the VPN address only). `auto` (default) answers only while
+ * `discovery.mode` is `tailnet`, so a daemon that does not look for others is not looked for either;
+ * `on` answers always; `off` never.
+ */
+export const DISCOVERY_BEACON_MODES = ['auto', 'on', 'off'] as const;
+export type DiscoveryBeaconMode = (typeof DISCOVERY_BEACON_MODES)[number];
+
+/** A Tailscale tag as the LocalAPI writes it: `tag:` and a name. */
+const TAILSCALE_TAG_PATTERN = /^tag:[A-Za-z][A-Za-z0-9-]{0,62}$/;
 
 /** A host name or an address of the VPN as a `Host` header names it (no port, no scheme, no path). */
 const VPN_HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
@@ -1642,6 +1676,8 @@ export const BROWSER_LOCAL_URL_MODES = ['allow', 'deny'] as const;
 export const BROWSER_FILE_URL_MODES = ['except_secrets', 'any', 'scenario', 'deny'] as const;
 export const BROWSER_WRITE_APPROVAL_MODES = ['never', 'per_domain', 'always'] as const;
 export const BROWSER_SCREENSHOT_MODES = ['writes', 'all', 'none'] as const;
+export const BROWSER_SCREEN_CONFIG_MODES = ['off', 'view', 'control'] as const;
+export const BROWSER_CONTROL_AGENT_MODES = ['refuse', 'wait'] as const;
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
 
@@ -1690,6 +1726,45 @@ export const BrowserConfigSchema = z
      * the browser with it when it was the last one); `0` never closes. Global only.
      */
     idle_close_ms: z.int().min(0).default(600_000),
+    /**
+     * [proposta] The browser on the screen of the Producer (Phase 12, P16). Global only: it is the
+     * owner's machine and screen, not what the agent may do. `mode`: `off` shows nothing, `view`
+     * shows the page and the Producer cannot touch it, `control` (default) also lets the Producer
+     * take the mouse and the keyboard. The rest is the screencast (CDP `Page.startScreencast`):
+     * JPEG `quality`, one frame in `every_nth_frame`, frames no bigger than `max_width` x
+     * `max_height`; `max_viewers` sockets per scenario (`0` is no limit).
+     */
+    screen: z
+      .strictObject({
+        mode: z.enum(BROWSER_SCREEN_CONFIG_MODES).default('control'),
+        quality: z.int().min(1).max(100).default(60),
+        every_nth_frame: z.int().min(1).default(2),
+        max_width: z.int().min(1).default(1280),
+        max_height: z.int().min(1).default(720),
+        max_viewers: z.int().min(0).default(4),
+        /** A socket with this many bytes still waiting is skipped: the frame is dropped, not queued. */
+        busy_bytes: z.int().min(0).default(262_144),
+        /** A socket with this many bytes waiting is too slow and is closed. */
+        slow_bytes: z.int().min(1).default(4_194_304),
+        /** How often the address and the title of the page are looked at while someone watches. */
+        page_poll_ms: z.int().min(100).default(1000),
+      })
+      .prefault({}),
+    /**
+     * [proposta] Who holds the page when the Producer takes control (P16). `idle_release_ms`: the
+     * control goes back to the agent after this long without an input (`0` never). While the
+     * Producer holds it, the agent's writes (`open`, `click`, `fill`, `press_key`) are `refuse`d
+     * (`producer_in_control`, default) or `wait`ed for up to `wait_ms`, then refused. The agent's
+     * reads and screenshots are not held. A project or a scenario may override `agent_while_producer`
+     * and `wait_ms`; `idle_release_ms` is global only.
+     */
+    control: z
+      .strictObject({
+        idle_release_ms: z.int().min(0).default(120_000),
+        agent_while_producer: z.enum(BROWSER_CONTROL_AGENT_MODES).default('refuse'),
+        wait_ms: z.int().min(0).default(30_000),
+      })
+      .prefault({}),
     /**
      * [proposta] An alias of `security.secret_paths` (same `add`/`remove`, same list: the Sandbox and
      * `browser_open` share it, 5.19). Write it in one place: both with entries is refused. Global only.
@@ -2061,6 +2136,15 @@ const DirectSessionConfigSchema = z
     closed_kept: z.int().min(0).default(10),
     idle_timeout: OffOrDurationSchema.prefault(DIRECT_IDLE_TIMEOUT_DEFAULT),
     orphans: z.enum(DIRECT_ORPHANS_MODES).default('on_close'),
+    readonly_sandbox: z.enum(DIRECT_READONLY_SANDBOX_MODES).default('sandbox'),
+  })
+  .prefault({});
+
+/** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+const PermissionsConfigSchema = z
+  .strictObject({
+    async: z.enum(ASYNC_PERMISSION_MODES).default('off'),
+    deadline: OffOrDurationSchema.prefault(PERMISSION_DEADLINE_DEFAULT),
   })
   .prefault({});
 
@@ -3591,6 +3675,8 @@ export const DaemonConfigSchema = z
     terminal: TerminalConfigSchema,
     /** [proposta] The direct session with an Actor (architecture 5.20): see `direct/direct-config.ts`. */
     direct_session: DirectSessionConfigSchema,
+    /** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+    permissions: PermissionsConfigSchema,
     /** [proposta] The ATIF export of the trajectories (architecture 5.11, N219): see `atif/atif-config.ts`. */
     atif: AtifConfigSchema,
     /** [proposta] The analysis of the system (architecture 5.11, N55 and N217): see `analysis/analysis-config.ts`. */
@@ -3886,6 +3972,10 @@ export const DaemonConfigSchema = z
      * and serves it in `GET /v1/config`, and the web reads it.
      * `workflows.editor` (P15b, N393): `sync` (default) | `graph` | `yaml`, how the graph and the YAML of
      * the Workflows tab edit the same workflow (see `WEB_WORKFLOWS_EDITOR_MODES`).
+     * `setup.git_init` (P9b, [proposta]): `ask` (default) | `always` | `never`, what the new-project dialog
+     * does with a folder that has no git (see `WEB_SETUP_GIT_INIT_MODES`); `setup.first_run` (`auto` | `manual`),
+     * whether the web opens the setup assistant by itself on a first run. `side_chat.dock` (`auto` |
+     * `tab` | `off`) and `side_chat.context` (`active_tab` | `none`) are the keys of the side chat.
      */
     web: z
       .strictObject({
@@ -3911,6 +4001,8 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         workflows: WebWorkflowsConfigSchema.prefault({}),
+        setup: WebSetupConfigSchema.prefault({}),
+        side_chat: WebSideChatConfigSchema.prefault({}),
       })
       .prefault({}),
     /**
@@ -4171,6 +4263,56 @@ export const DaemonConfigSchema = z
       .refine((api) => api.remote !== 'proxy' || api.proxy.public_url !== undefined, {
         path: ['proxy', 'public_url'],
         message: 'api.remote proxy needs api.proxy.public_url (the address the proxy answers on)',
+      })
+      .prefault({}),
+    /**
+     * Autodiscovery of the daemons on the tailnet (Phase 12, P19; N381). [proposta] The names and the
+     * defaults. Off by default: the daemon does not touch the LocalAPI of Tailscale nor probe anyone.
+     * Finding a daemon is not trusting it: a client still pairs (`ot pair`) before it keeps it.
+     */
+    discovery: z
+      .strictObject({
+        mode: z.enum(DISCOVERY_MODES).default('off'),
+        owner: z.enum(DISCOVERY_OWNER_MODES).default('same_user'),
+        /**
+         * Tailscale tags (`tag:otheater`) that limit the probe: when the list is not empty only a node
+         * that carries one of them is probed (a tagged node has no user, so `owner` does not apply to
+         * it). Empty (default): every node `owner` lets in.
+         */
+        tags: z
+          .array(
+            z.string().refine((tag) => TAILSCALE_TAG_PATTERN.test(tag), {
+              message: 'expected a Tailscale tag such as tag:otheater',
+            }),
+          )
+          .default([]),
+        /** [proposta: 60s, at least 5s] How often the nodes are listed and probed again. */
+        interval: DurationSchema.refine((ms) => ms >= 5000, {
+          message: 'discovery.interval must be at least 5s',
+        }).prefault('60s'),
+        /**
+         * `auto` (default): the socket of the LocalAPI of the system (`/var/run/tailscale/tailscaled.sock`
+         * on Linux, `/var/run/tailscaled.socket` on macOS, the named pipe on Windows); or a path.
+         */
+        socket: z
+          .string()
+          .min(1)
+          .max(512)
+          // eslint-disable-next-line no-control-regex -- the point is to refuse control characters
+          .refine((text) => !/[\u0000-\u001f\u007f]/.test(text), {
+            message: 'expected auto or the path of the socket',
+          })
+          .default('auto'),
+        /**
+         * `auto` (default): the port of this daemon's own VPN listener (`api.vpn.port`, 7443), on the
+         * idea that the daemons of one person are set up alike; or the port the other daemons listen on.
+         */
+        port: z.union([z.literal('auto'), z.int().min(1).max(65535)]).default('auto'),
+        beacon: z.enum(DISCOVERY_BEACON_MODES).default('auto'),
+        /** [proposta: 3s] How long the LocalAPI, and each probe, may take to answer. */
+        timeout: DurationSchema.prefault('3s'),
+        /** [proposta: 8] Nodes probed at the same time. */
+        concurrency: z.int().min(1).max(64).default(8),
       })
       .prefault({}),
     events: z
