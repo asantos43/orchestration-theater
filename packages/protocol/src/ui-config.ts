@@ -800,9 +800,34 @@ export type UiWorkflowsTabConfig = z.output<typeof UiWorkflowsTabConfigSchema>;
 export const WEB_WORKFLOWS_EDITOR_MODES = ['sync', 'graph', 'yaml'] as const;
 export type WebWorkflowsEditorMode = (typeof WEB_WORKFLOWS_EDITOR_MODES)[number];
 
-/** `web.workflows` (P15b of Phase 12). */
+/**
+ * `web.workflows.graph_fit` (P21e of Phase 12, N441, the modes were decided by the owner): how the
+ * graph of the Workflows tab sits in its box. `mockup` (default) draws it at its natural size (zoom
+ * 1) from the top left corner of the box, as the mockup does, and puts it back there when the layout
+ * changes (what does not fit is cut, and the person can pan and zoom from there); `fit` shrinks it
+ * to fit the box (the `fitView` of React Flow) and fits it again when the layout changes.
+ */
+export const WEB_WORKFLOWS_GRAPH_FIT_MODES = ['mockup', 'fit'] as const;
+export type WebWorkflowsGraphFitMode = (typeof WEB_WORKFLOWS_GRAPH_FIT_MODES)[number];
+
+/**
+ * `web.workflows.graph_max_height` (P21e, N441): the tallest the box of the graph grows, in pixels.
+ * The default (430) is the `max-height` of `.gbox` in the mockup. The floor (120) keeps one row of
+ * nodes with room around it, so the box never hides the graph; the ceiling (2000) is taller than any
+ * screen the tab is shown on, so it is "no limit" in practice. A value outside the range is a
+ * validation error.
+ */
+export const WEB_WORKFLOWS_GRAPH_MAX_HEIGHT = { min: 120, max: 2000, default: 430 } as const;
+
+/** `web.workflows` (P15b of Phase 12; `graph_fit` and `graph_max_height` by P21e). */
 export const WebWorkflowsConfigSchema = z.strictObject({
   editor: z.enum(WEB_WORKFLOWS_EDITOR_MODES).default('sync'),
+  graph_fit: z.enum(WEB_WORKFLOWS_GRAPH_FIT_MODES).default('mockup'),
+  graph_max_height: z
+    .int()
+    .min(WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.min)
+    .max(WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.max)
+    .default(WEB_WORKFLOWS_GRAPH_MAX_HEIGHT.default),
 });
 export type WebWorkflowsConfig = z.output<typeof WebWorkflowsConfigSchema>;
 

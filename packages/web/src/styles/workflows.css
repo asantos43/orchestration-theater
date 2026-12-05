@@ -168,7 +168,7 @@ textarea.in {
 }
 .gbox {
   position: relative;
-  /* The height comes from the graph (GraphView), up to the 430 px of the mockup. */
+  /* The height comes from the graph (GraphView), up to `web.workflows.graph_max_height` (430 px, the mockup). */
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);

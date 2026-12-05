@@ -3,7 +3,7 @@
 import { EditorView } from '@codemirror/view';
 import { checkYaml } from '@otheater/client';
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TabRegistry } from '../../registry.js';
 import { SAMPLE_WORKFLOW_YAMLS, SAMPLE_WORKFLOWS, sampleWorkflowStub } from '../../sample.js';
 import {
@@ -16,7 +16,42 @@ import {
   type MountedApp,
 } from '../../test-support.js';
 import { FakeWorkflows } from '../../workflows.test-support.js';
+import { graphBoxHeight } from './GraphView.js';
 import { WorkflowsPane } from './WorkflowsPane.js';
+
+/*
+ * What the graph asks xyflow to do with the viewport (P21e): `fitView` is the `fit` mode of
+ * `web.workflows.graph_fit`, `setViewport` is the `mockup` mode (the `Home`). happy-dom has no
+ * layout, so the tests count the calls instead of reading the viewport. Everything else is real.
+ */
+const viewport = vi.hoisted(() => ({ fit: 0, home: 0 }));
+
+vi.mock('@xyflow/react', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@xyflow/react')>();
+  const wrapped = new WeakMap<object, ReturnType<typeof real.useReactFlow>>();
+  return {
+    ...real,
+    useReactFlow: () => {
+      const flow = real.useReactFlow();
+      let counted = wrapped.get(flow);
+      if (counted === undefined) {
+        counted = {
+          ...flow,
+          fitView: (options) => {
+            viewport.fit += 1;
+            return flow.fitView(options);
+          },
+          setViewport: (next, options) => {
+            viewport.home += 1;
+            return flow.setViewport(next, options);
+          },
+        };
+        wrapped.set(flow, counted);
+      }
+      return counted;
+    },
+  };
+});
 
 /*
  * The tab Workflows (P15b of Phase 12), in the `api` data mode over the fake daemon and in the `sample`
@@ -29,6 +64,8 @@ let app: MountedApp | undefined;
 
 beforeEach(() => {
   localStorage.clear();
+  viewport.fit = 0;
+  viewport.home = 0;
 });
 
 afterEach(() => {
@@ -485,6 +522,94 @@ describe('the editor mode (web.workflows.editor)', () => {
     expect(writes).toEqual([
       { set: [{ path: ['workflows', 'running_on_change'], value: 'migrate_at_safe_point' }] },
     ]);
+  });
+});
+
+describe('the graph in its box (web.workflows.graph_fit and graph_max_height, P21e)', () => {
+  /** A graph taller than the smallest box: one node fans out to five. */
+  const FAN = [
+    'id: notes',
+    'version: 1.1.0',
+    "engine: '>=1 <2'",
+    'nodes:',
+    '  first: { step: fetch_issue }',
+    '  a: { step: fetch_issue }',
+    '  b: { step: fetch_issue }',
+    '  c: { step: fetch_issue }',
+    '  d: { step: fetch_issue }',
+    '  e: { step: fetch_issue }',
+    'edges:',
+    '  - first -> a',
+    '  - first -> b',
+    '  - first -> c',
+    '  - first -> d',
+    '  - first -> e',
+    '  - a -> done',
+    '  - b -> done',
+    '  - c -> done',
+    '  - d -> done',
+    '  - e -> done',
+    '',
+  ].join('\n');
+
+  function boxHeight(container: HTMLElement): string {
+    return query(container, '.gbox').style.height;
+  }
+
+  it('mockup (the default) puts the graph at zoom 1 in the corner and never fits it', async () => {
+    const { container } = await mountApi();
+    expect(viewport.home).toBeGreaterThan(0);
+    expect(viewport.fit).toBe(0);
+    const before = viewport.home;
+    click(query(container, 'button.chip.wp-t[data-tipo="fetch_issue"]'));
+    await settle(() => viewport.home > before, 'the graph back at home after the layout changed');
+    expect(viewport.fit).toBe(0);
+  });
+
+  it('fit calls the fit of xyflow, again when the layout changes, and never goes home', async () => {
+    const fake = library();
+    fake.config = { web: { workflows: { graph_fit: 'fit' } } };
+    const { container } = await mountApi(fake);
+    expect(viewport.fit).toBeGreaterThan(0);
+    expect(viewport.home).toBe(0);
+    const before = viewport.fit;
+    click(query(container, 'button.chip.wp-t[data-tipo="fetch_issue"]'));
+    await settle(() => viewport.fit > before, 'the graph fitted again after the layout changed');
+    expect(viewport.home).toBe(0);
+  });
+
+  it('the sample mode keeps the mockup: zoom 1 from the corner, 430 px at most', async () => {
+    app = await mountApp({ registry: workflowsRegistry(), locale: 'en' });
+    openTab(app);
+    await settle(() => app?.container.querySelector('.cm-editor') != null, 'the editor');
+    expect(viewport.home).toBeGreaterThan(0);
+    expect(viewport.fit).toBe(0);
+    expect(Number.parseInt(boxHeight(app.container), 10)).toBeLessThanOrEqual(430);
+  });
+
+  it('graph_max_height limits the box, 430 px by default', async () => {
+    const small = library();
+    small.config = { web: { workflows: { graph_max_height: 120 } } };
+    const first = await mountApi(small);
+    setYaml(first.container, FAN);
+    await settle(() => boxHeight(first.container) === '120px', 'the box at 120 px');
+    first.app.unmount();
+    app = undefined;
+
+    const { container } = await mountApi();
+    setYaml(container, FAN);
+    await settle(() => container.querySelectorAll('.wnode:not(.n-end)').length === 6, 'the fan');
+    const height = Number.parseInt(boxHeight(container), 10);
+    expect(height).toBeGreaterThan(120);
+    expect(height).toBeLessThanOrEqual(430);
+  });
+
+  it('is as tall as the graph and its border, up to the limit', () => {
+    expect(graphBoxHeight(100, 430)).toBe(102);
+    expect(graphBoxHeight(900, 430)).toBe(430);
+    expect(graphBoxHeight(900, 1000)).toBe(902);
+    expect(graphBoxHeight(100, 120)).toBe(102);
+    expect(graphBoxHeight(500, 120)).toBe(120);
   });
 });
 

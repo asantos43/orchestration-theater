@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { GraphLayout, NodeState, WorkflowGraph } from '@otheater/client';
+import type { WebWorkflowsGraphFitMode } from '@otheater/protocol';
 import {
   type Connection,
   type Edge,
@@ -47,6 +48,10 @@ export interface GraphViewProps {
   /** Edges the validator found an error in. */
   readonly badEdges: ReadonlySet<number>;
   readonly sim: GraphSim | undefined;
+  /** `web.workflows.graph_fit` (P21e): `mockup` draws at zoom 1 from the corner, `fit` shrinks to fit. */
+  readonly fit: WebWorkflowsGraphFitMode;
+  /** `web.workflows.graph_max_height` (P21e): the tallest the box grows, in pixels. */
+  readonly maxHeight: number;
   readonly label: string;
   /** The box that holds the graph (the palette drops onto it). */
   readonly boxRef?: Ref<HTMLDivElement> | undefined;
@@ -161,20 +166,35 @@ const NODE_TYPES = { wnode: WNode };
 const EDGE_TYPES = { wedge: WEdge };
 
 /**
- * The mockup draws the graph at its natural size (scale 1), from the top left corner of the box, and
- * what does not fit is cut (the box scrolls there). So the view starts at zoom 1, origin 0,0, and goes
- * back there whenever the layout changes; the person can still pan and zoom from that point.
+ * `graph_fit: mockup` (default): the mockup draws the graph at its natural size (scale 1), from the top
+ * left corner of the box, and what does not fit is cut (the box scrolls there). So the view starts at
+ * zoom 1, origin 0,0, and goes back there whenever the layout changes; the person can still pan and
+ * zoom from that point.
  */
 const HOME = { x: 0, y: 0, zoom: 1 } as const;
 
-/** The tallest the box of the graph grows, in pixels (`.gbox` of the mockup, `max-height`). */
-const BOX_MAX = 430;
+/** `graph_fit: fit`: the `fitView` of React Flow, shrinking the graph (never past 0.4) to fit the box. */
+const FIT = { padding: 0.08, maxZoom: 1, minZoom: 0.4 } as const;
+
+/** The height of the box: as tall as the graph (and the 2 px of its border), up to `maxHeight`. */
+export function graphBoxHeight(layoutHeight: number, maxHeight: number): number {
+  return Math.min(layoutHeight + 2, maxHeight);
+}
 
 function Home({ signature }: { readonly signature: string }) {
   const { setViewport } = useReactFlow();
   useEffect(() => {
     void setViewport(HOME);
   }, [setViewport, signature]);
+  return null;
+}
+
+/** Fits the graph into the box again whenever the layout (or the box) changes. */
+function Fit({ signature }: { readonly signature: string }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    void fitView(FIT);
+  }, [fitView, signature]);
   return null;
 }
 
@@ -303,6 +323,8 @@ function Flow(props: GraphViewProps) {
       minZoom={0.4}
       maxZoom={1.5}
       defaultViewport={HOME}
+      fitView={props.fit === 'fit'}
+      fitViewOptions={FIT}
       onNodeClick={(_event, node) => {
         if (props.link !== undefined && props.link !== node.id) props.onLink(props.link, node.id);
         else props.onPickNode(node.id);
@@ -314,7 +336,11 @@ function Flow(props: GraphViewProps) {
       onPaneClick={props.onClear}
       onConnect={connect}
     >
-      <Home signature={signature} />
+      {props.fit === 'fit' ? (
+        <Fit signature={`${signature}:${String(props.maxHeight)}`} />
+      ) : (
+        <Home signature={signature} />
+      )}
     </ReactFlow>
   );
 }
@@ -329,8 +355,12 @@ export function GraphView(props: GraphViewProps) {
       tabIndex={0}
       role="group"
       aria-label={props.label}
-      // The box is as tall as the graph (and the 2 px of its border), up to the limit of the mockup.
-      style={empty ? { height: 'auto' } : { height: Math.min(props.layout.height + 2, BOX_MAX) }}
+      // The box is as tall as the graph, up to `web.workflows.graph_max_height` (430 in the mockup).
+      style={
+        empty
+          ? { height: 'auto' }
+          : { height: graphBoxHeight(props.layout.height, props.maxHeight) }
+      }
       onKeyDown={props.onKey}
     >
       {empty ? (
