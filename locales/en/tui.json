@@ -69,7 +69,8 @@
       "suggestNext": "Next command suggestion",
       "suggestPrev": "Previous command suggestion",
       "stop": "Stop the Director's reply",
-      "director": "Choose the Executor, model and effort of the Director"
+      "director": "Choose the Executor, model and effort of the Director",
+      "dictate": "Dictate: start, or stop and insert the text"
     },
     "edge": {
       "narrow": "Make the chat narrower (border focused)",

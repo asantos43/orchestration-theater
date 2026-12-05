@@ -1787,6 +1787,13 @@ describe('the ! command (N43, N187)', () => {
         zoom: 'auto',
       },
       keymap: { preset: 'claude', digits: 'on', overrides: {} },
+      dictation: {
+        engine: 'auto',
+        fallback: 'warn',
+        language: 'auto',
+        max_duration: 120_000,
+        local: { threads: 4, timeout: 60_000, partial_interval: 2_000 },
+      },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
@@ -3243,6 +3250,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
       terminal: { input: 'line' },
       workflows: { editor: 'sync' },
+      dictation: { partial: 'show', on_stop: 'insert' },
       setup: { git_init: 'ask', first_run: 'auto' },
       side_chat: { dock: 'auto', context: 'active_tab' },
     });
@@ -3259,6 +3267,56 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
     expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('app.dictation (P14): local first by default, the modes, the local engine keys and bad values', () => {
+    expect(parseConfig('').app.dictation).toEqual({
+      engine: 'auto',
+      fallback: 'warn',
+      language: 'auto',
+      max_duration: 120_000,
+      local: { threads: 4, timeout: 60_000, partial_interval: 2_000 },
+    });
+    for (const engine of ['auto', 'local', 'browser', 'off']) {
+      expect(parseConfig(`app:\n  dictation:\n    engine: ${engine}\n`).app.dictation.engine).toBe(
+        engine,
+      );
+    }
+    const local = parseConfig(
+      'app:\n  dictation:\n    fallback: deny\n    language: pt-BR\n    max_duration: 30s\n    local:\n      binary: /opt/whisper/whisper-cli\n      model: /opt/whisper/ggml-base.bin\n      threads: 2\n      timeout: 20s\n      partial_interval: off\n',
+    ).app.dictation;
+    expect(local.fallback).toBe('deny');
+    expect(local.language).toBe('pt-BR');
+    expect(local.max_duration).toBe(30_000);
+    expect(local.local).toEqual({
+      binary: '/opt/whisper/whisper-cli',
+      model: '/opt/whisper/ggml-base.bin',
+      threads: 2,
+      timeout: 20_000,
+      partial_interval: null,
+    });
+    expect(() => parseConfig('app:\n  dictation:\n    engine: cloud\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('app:\n  dictation:\n    fallback: ask\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('app:\n  dictation:\n    local:\n      threads: 0\n')).toThrow(
+      InvalidInput,
+    );
+    expect(() => parseConfig('app:\n  dictation:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('web.dictation (P14, [proposta]): partial and on_stop, defaults, modes and bad values', () => {
+    expect(parseConfig('').web.dictation).toEqual({ partial: 'show', on_stop: 'insert' });
+    for (const partial of ['show', 'hide']) {
+      expect(
+        parseConfig(`web:\n  dictation:\n    partial: ${partial}\n`).web.dictation.partial,
+      ).toBe(partial);
+    }
+    for (const onStop of ['insert', 'send', 'discard']) {
+      expect(
+        parseConfig(`web:\n  dictation:\n    on_stop: ${onStop}\n`).web.dictation.on_stop,
+      ).toBe(onStop);
+    }
+    expect(() => parseConfig('web:\n  dictation:\n    on_stop: ask\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  dictation:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('web.setup.git_init and web.side_chat (P9b, [proposta]): defaults, modes and bad values', () => {

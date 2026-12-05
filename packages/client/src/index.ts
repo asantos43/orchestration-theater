@@ -3,6 +3,7 @@
 // `@otheater/client/node`).
 export * from './errors.js';
 export * from './client.js';
+export * from './dictation/index.js';
 export * from './directory.js';
 export * from './refs.js';
 export {

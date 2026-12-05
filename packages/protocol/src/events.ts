@@ -287,6 +287,12 @@ import {
   TerminalSocketClosedPayloadSchema,
   TerminalToolUsedPayloadSchema,
 } from './terminal-session-events.js';
+import {
+  DictationFailedPayloadSchema,
+  DictationFallbackPayloadSchema,
+  DictationStartedPayloadSchema,
+  DictationStoppedPayloadSchema,
+} from './dictation-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
   PluginDisabledPayloadSchema,
@@ -755,6 +761,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'terminal.socket_closed',
     schemaVersion: 1,
     payload: TerminalSocketClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.started',
+    schemaVersion: 1,
+    payload: DictationStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.stopped',
+    schemaVersion: 1,
+    payload: DictationStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.failed',
+    schemaVersion: 1,
+    payload: DictationFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.fallback',
+    schemaVersion: 1,
+    payload: DictationFallbackPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -2113,6 +2139,10 @@ export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
 export type TerminalToolUsedPayload = DaemonEventPayloads['terminal.tool_used'];
 export type TerminalDegradedPayload = DaemonEventPayloads['terminal.degraded'];
 export type TerminalSocketClosedPayload = DaemonEventPayloads['terminal.socket_closed'];
+export type DictationStartedPayload = DaemonEventPayloads['dictation.started'];
+export type DictationStoppedPayload = DaemonEventPayloads['dictation.stopped'];
+export type DictationFailedPayload = DaemonEventPayloads['dictation.failed'];
+export type DictationFallbackPayload = DaemonEventPayloads['dictation.fallback'];
 export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
 export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
 export type FilesShownPayload = DaemonEventPayloads['files.shown'];

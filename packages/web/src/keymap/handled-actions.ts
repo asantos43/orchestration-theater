@@ -52,6 +52,8 @@ export const HANDLED_ACTIONS: ReadonlySet<string> = new Set([
   'navigation.search',
   'navigation.back',
   'navigation.forward',
+  // The dictation of the composer (P14): the keymap raises an event, the composer answers it.
+  'chat.dictate',
 ]);
 
 /** Keys that must not fire while the person types in a box: they are the caret's own (`Alt+Left` moves by word). */

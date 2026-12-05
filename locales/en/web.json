@@ -2047,5 +2047,48 @@
       "tls_failed": "Remote access did not come up: the certificate could not be made or read. The daemon goes on with the local address only.",
       "no_public_url": "Remote access did not come up: the proxy's public address is missing. The daemon goes on with the local address only."
     }
+  },
+  "dictation": {
+    "mic": "Dictate ({{key}})",
+    "micStop": "Stop dictating ({{key}})",
+    "recording": "Recording",
+    "listening": "listening…",
+    "starting": "Starting…",
+    "transcribing": "Transcribing…",
+    "partialTitle": "Partial transcript (web.dictation.partial: show)",
+    "stopInsert": "Stop and insert",
+    "stopInsertTitle": "web.dictation.on_stop: insert",
+    "stopSend": "Stop and send",
+    "stopSendTitle": "web.dictation.on_stop: send",
+    "stopDiscard": "Stop and discard",
+    "stopDiscardTitle": "web.dictation.on_stop: discard",
+    "cancel": "Cancel",
+    "unavailable": "Dictation unavailable",
+    "retry": "Try again",
+    "close": "Close",
+    "warning": {
+      "lead": "No local engine ({{why}}): the browser listens, and your audio leaves this machine for the browser's speech service.",
+      "why": {
+        "binary_not_configured": "whisper.cpp is not set up (app.dictation.local.binary)",
+        "binary_missing": "the whisper.cpp binary was not found",
+        "model_not_configured": "no model is set up (app.dictation.local.model)",
+        "model_missing": "the model file was not found",
+        "failed": "the local engine failed"
+      }
+    },
+    "fail": {
+      "off": "Dictation is turned off (app.dictation.engine: off).",
+      "no_engine": "There is no dictation engine. Set up whisper.cpp (app.dictation.local.binary and app.dictation.local.model) or use a browser with speech recognition.",
+      "local_unavailable": "The local engine (whisper.cpp) is not available and the fallback to the browser is denied (app.dictation.fallback: deny).",
+      "permission_denied": "The browser blocked the microphone. Allow access in the site permissions and try again.",
+      "not_supported": "This browser has no speech recognition or microphone capture.",
+      "no_microphone": "No microphone was found.",
+      "transcribe_failed": "The transcription failed. Try again.",
+      "timeout": "The transcription took too long.",
+      "bad_audio": "The audio could not be read.",
+      "busy": "Another dictation is already in course.",
+      "network": "The speech service of the browser could not be reached.",
+      "unknown": "The dictation failed for an unknown reason."
+    }
   }
 }
