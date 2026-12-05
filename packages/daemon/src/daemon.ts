@@ -40,6 +40,7 @@ import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
 import { startRemoteGateway } from './api/remote/start.js';
+import { registerDiscoveryRoutes, startDiscovery } from './discovery/start.js';
 import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
@@ -1253,6 +1254,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     }
     return { status: 'ok' as const, version, pid: process.pid };
   });
+  // Phase 12, P19 (N381): the autodiscovery on the tailnet. `discovery.mode: off` (the default) starts
+  // nothing and `GET /v1/discovery` says `off`. The first scan does not hold the start of the daemon.
+  const discoveryService = startDiscovery(config, {
+    daemonId,
+    logger,
+    situations: composition.situations,
+    now: () => clock.now(),
+  });
+  registerDiscoveryRoutes(api.handlers, { daemonId, version, service: discoveryService, remote });
   // N323: the stop through the API, for a daemon the service manager does not reach. The answer
   // goes out first; the stop starts on the next turn of the event loop. Not held by the recovery
   // gate: a daemon still reconciling must be stoppable too.
@@ -2110,6 +2120,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
         }
       };
       // First: no new request reaches a service that is about to stop (and `api.json` goes away).
+      await attempt('discovery', async () => discoveryService?.stop());
       await attempt('api', () => api.stop());
       // Phase 11, P5: the check of the disk ends (and the notices on their way are written) first.
       await attempt('disk guard', () => composition.disk.stop());

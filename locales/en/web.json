@@ -1994,6 +1994,9 @@
     "localName": "this computer",
     "thisTitle": "This daemon",
     "thisAside": "the one that serves this page",
+    "tailnetTitle": "Daemons found on the tailnet",
+    "tailnetNoPair": "pair it from the TUI or ot",
+    "discoveryUnavailable": "The discovery of the tailnet is not available right now (reason: {{reason}}). Check that Tailscale is running and discovery.socket.",
     "degraded": {
       "no_interface": "Remote access did not come up: there is no VPN interface. The daemon goes on with the local address only.",
       "bind_failed": "Remote access did not come up: the address or the port could not be used. The daemon goes on with the local address only.",

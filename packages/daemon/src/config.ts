@@ -877,6 +877,33 @@ export type ApiProxyForwardedProtoMode = (typeof API_PROXY_FORWARDED_PROTO_MODES
 export const API_REMOTE_OWNER_TOKEN_MODES = ['refuse', 'accept'] as const;
 export type ApiRemoteOwnerTokenMode = (typeof API_REMOTE_OWNER_TOKEN_MODES)[number];
 
+/**
+ * `discovery.mode` (Phase 12, P19; N381) [proposta]: `off` (default) looks for no other daemon;
+ * `tailnet` asks the local Tailscale which nodes are on the network and probes the online ones.
+ */
+export const DISCOVERY_MODES = ['off', 'tailnet'] as const;
+export type DiscoveryMode = (typeof DISCOVERY_MODES)[number];
+
+/**
+ * `discovery.owner` [proposta]: `same_user` (default) lists only the nodes of the same Tailscale user as
+ * this one (the `UserID` of the peer equals the one of `Self`, so no `whois` call is needed); `any`
+ * lists every online node of the tailnet, shared ones included.
+ */
+export const DISCOVERY_OWNER_MODES = ['same_user', 'any'] as const;
+export type DiscoveryOwnerMode = (typeof DISCOVERY_OWNER_MODES)[number];
+
+/**
+ * `discovery.beacon` [proposta]: whether this daemon answers the probe of another one
+ * (`GET /v1/discovery/beacon`, no token, on the VPN address only). `auto` (default) answers only while
+ * `discovery.mode` is `tailnet`, so a daemon that does not look for others is not looked for either;
+ * `on` answers always; `off` never.
+ */
+export const DISCOVERY_BEACON_MODES = ['auto', 'on', 'off'] as const;
+export type DiscoveryBeaconMode = (typeof DISCOVERY_BEACON_MODES)[number];
+
+/** A Tailscale tag as the LocalAPI writes it: `tag:` and a name. */
+const TAILSCALE_TAG_PATTERN = /^tag:[A-Za-z][A-Za-z0-9-]{0,62}$/;
+
 /** A host name or an address of the VPN as a `Host` header names it (no port, no scheme, no path). */
 const VPN_HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 
@@ -4184,6 +4211,56 @@ export const DaemonConfigSchema = z
       .refine((api) => api.remote !== 'proxy' || api.proxy.public_url !== undefined, {
         path: ['proxy', 'public_url'],
         message: 'api.remote proxy needs api.proxy.public_url (the address the proxy answers on)',
+      })
+      .prefault({}),
+    /**
+     * Autodiscovery of the daemons on the tailnet (Phase 12, P19; N381). [proposta] The names and the
+     * defaults. Off by default: the daemon does not touch the LocalAPI of Tailscale nor probe anyone.
+     * Finding a daemon is not trusting it: a client still pairs (`ot pair`) before it keeps it.
+     */
+    discovery: z
+      .strictObject({
+        mode: z.enum(DISCOVERY_MODES).default('off'),
+        owner: z.enum(DISCOVERY_OWNER_MODES).default('same_user'),
+        /**
+         * Tailscale tags (`tag:otheater`) that limit the probe: when the list is not empty only a node
+         * that carries one of them is probed (a tagged node has no user, so `owner` does not apply to
+         * it). Empty (default): every node `owner` lets in.
+         */
+        tags: z
+          .array(
+            z.string().refine((tag) => TAILSCALE_TAG_PATTERN.test(tag), {
+              message: 'expected a Tailscale tag such as tag:otheater',
+            }),
+          )
+          .default([]),
+        /** [proposta: 60s, at least 5s] How often the nodes are listed and probed again. */
+        interval: DurationSchema.refine((ms) => ms >= 5000, {
+          message: 'discovery.interval must be at least 5s',
+        }).prefault('60s'),
+        /**
+         * `auto` (default): the socket of the LocalAPI of the system (`/var/run/tailscale/tailscaled.sock`
+         * on Linux, `/var/run/tailscaled.socket` on macOS, the named pipe on Windows); or a path.
+         */
+        socket: z
+          .string()
+          .min(1)
+          .max(512)
+          // eslint-disable-next-line no-control-regex -- the point is to refuse control characters
+          .refine((text) => !/[\u0000-\u001f\u007f]/.test(text), {
+            message: 'expected auto or the path of the socket',
+          })
+          .default('auto'),
+        /**
+         * `auto` (default): the port of this daemon's own VPN listener (`api.vpn.port`, 7443), on the
+         * idea that the daemons of one person are set up alike; or the port the other daemons listen on.
+         */
+        port: z.union([z.literal('auto'), z.int().min(1).max(65535)]).default('auto'),
+        beacon: z.enum(DISCOVERY_BEACON_MODES).default('auto'),
+        /** [proposta: 3s] How long the LocalAPI, and each probe, may take to answer. */
+        timeout: DurationSchema.prefault('3s'),
+        /** [proposta: 8] Nodes probed at the same time. */
+        concurrency: z.int().min(1).max(64).default(8),
       })
       .prefault({}),
     events: z

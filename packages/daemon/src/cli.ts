@@ -11,6 +11,7 @@ import { FOLDER_INIT_CHOICES, type FolderInitChoice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
 import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
+import { runDiscoverCommand } from './commands-discover.js';
 import { runApiFingerprintCommand, runPairCommand } from './commands-pair.js';
 import { runWebCommand } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
@@ -209,6 +210,7 @@ export const COMMANDS = [
   'tui',
   'web',
   'pair',
+  'discover',
   'run',
   'plugin',
   'service',
@@ -443,6 +445,10 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           return await runPairCommand(context, 'revoke', id, fetchImpl);
         }
         return usageError(t('usage.unknownPairAction', { action }));
+      }
+      case 'discover': {
+        if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+        return await runDiscoverCommand(context, deps.pairFetch);
       }
       case 'directives': {
         const [action, ...args] = rest;

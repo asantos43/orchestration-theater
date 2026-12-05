@@ -369,6 +369,13 @@ import {
   ApiRemoteStartedPayloadSchema,
   ApiTlsGeneratedPayloadSchema,
 } from './remote-events.js';
+import {
+  DiscoveryAvailablePayloadSchema,
+  DiscoveryFoundPayloadSchema,
+  DiscoveryLostPayloadSchema,
+  DiscoveryRejectedPayloadSchema,
+  DiscoveryUnavailablePayloadSchema,
+} from './discovery-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -1738,6 +1745,32 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ApiDeviceRevokedPayloadSchema,
   }),
+  // The autodiscovery of the daemons on the tailnet (plan of Phase 12, P19).
+  defineEventType({
+    type: 'discovery.found',
+    schemaVersion: 1,
+    payload: DiscoveryFoundPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.lost',
+    schemaVersion: 1,
+    payload: DiscoveryLostPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.rejected',
+    schemaVersion: 1,
+    payload: DiscoveryRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.unavailable',
+    schemaVersion: 1,
+    payload: DiscoveryUnavailablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.available',
+    schemaVersion: 1,
+    payload: DiscoveryAvailablePayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -2189,6 +2222,11 @@ export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
 export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
 export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
 export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
+export type DiscoveryFoundPayload = DaemonEventPayloads['discovery.found'];
+export type DiscoveryLostPayload = DaemonEventPayloads['discovery.lost'];
+export type DiscoveryRejectedPayload = DaemonEventPayloads['discovery.rejected'];
+export type DiscoveryUnavailablePayload = DaemonEventPayloads['discovery.unavailable'];
+export type DiscoveryAvailablePayload = DaemonEventPayloads['discovery.available'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];
