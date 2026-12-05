@@ -191,6 +191,27 @@ export default {
       },
     },
     {
+      name: 'browser-extension-isolated',
+      comment:
+        "The browser extension (Phase 12, P17 part a) runs in the Producer's browser, not in Node: outside its tests, no file of packages/browser-extension/src imports anything but itself (the daemon talks to it only through the WebSocket link, whose frames the extension validates by hand) [proposta].",
+      severity: 'error',
+      from: { path: '^packages/browser-extension/src/', pathNot: '\\.test\\.tsx?$' },
+      to: { pathNot: '^packages/browser-extension/src/' },
+    },
+    {
+      name: 'browser-extension-tests-only-protocol',
+      comment:
+        'The tests of the browser extension import the extension itself and @otheater/protocol (to check that its frames conform): never the daemon, the core, the client, an adapter, the TUI or the web app [proposta].',
+      severity: 'error',
+      from: { path: '^packages/browser-extension/' },
+      to: {
+        path: [
+          '^packages/(daemon|adapters|fake-agent|core|client|tui|web)/',
+          '(^|/)node_modules/@otheater/(daemon|adapter-|fake-agent|core|client|tui|web)',
+        ],
+      },
+    },
+    {
       name: 'tui-launcher-only-from-cli',
       comment:
         'The daemon loads the TUI only through its light launcher, from cli.ts: nothing else of the daemon imports the package (a cycle with the app would follow).',

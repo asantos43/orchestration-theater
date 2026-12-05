@@ -5871,6 +5871,755 @@
       }
     },
     {
+      "id": "listExtensionDevices",
+      "method": "GET",
+      "path": "/v1/extension/devices",
+      "kind": "json",
+      "summary": "The paired browser extensions and which are connected (owner token only)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                },
+                "createdAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lastSeenAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "connected": {
+                  "type": "boolean"
+                },
+                "stopped": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "createdAt",
+                "lastSeenAt",
+                "connected",
+                "stopped"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "connected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "devices",
+          "connected"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
+      "id": "revokeExtensionDevice",
+      "method": "DELETE",
+      "path": "/v1/extension/devices/:id",
+      "kind": "json",
+      "summary": "Revoke an extension: its token stops working and its socket closes",
+      "pathParams": [
+        "id"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "revoked": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "pairExtension",
+      "method": "POST",
+      "path": "/v1/extension/pair",
+      "kind": "json",
+      "summary": "Trade the code of six digits for the token of an extension; needs no token",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "token": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          },
+          "daemonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "deviceId",
+          "token",
+          "daemonId"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "createExtensionPairCode",
+      "method": "POST",
+      "path": "/v1/extension/pair-codes",
+      "kind": "json",
+      "summary": "Code of six digits to pair the browser extension (owner token only)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "expiresInMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "code",
+          "expiresInMs",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
+      "id": "openExtensionSocket",
+      "method": "GET",
+      "path": "/v1/extension/socket",
+      "kind": "websocket",
+      "summary": "WebSocket of the browser extension (commands and answers); authenticated by a ticket",
+      "pathParams": [],
+      "response": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ready"
+              },
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "daemonId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "stopped": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "version",
+              "daemonId",
+              "stopped"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ensure_tab"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "tabs": {
+                "type": "string",
+                "enum": [
+                  "group",
+                  "any"
+                ]
+              },
+              "guard": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "scenarioId",
+              "tabs",
+              "guard"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "cdp"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "method": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z]+\\.[a-z][A-Za-z]+$"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "scenarioId",
+              "method",
+              "params"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "tab_info"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "scenarioId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "close_tab"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "scenarioId"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "__schema0": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "__schema1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "query": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "additionalProperties": false
+      },
+      "clientMessage": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "hello"
+              },
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "browser": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "extensionVersion": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "stopped": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "version",
+              "browser",
+              "extensionVersion",
+              "stopped"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "result"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "result": {}
+            },
+            "required": [
+              "type",
+              "id",
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "part"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4095
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 4096
+              },
+              "data": {
+                "type": "string",
+                "maxLength": 400000
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "index",
+              "count",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "failure"
+              },
+              "id": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "no_tab",
+                  "stopped",
+                  "detached",
+                  "cdp_error",
+                  "tab_lost",
+                  "denied"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "event"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "method": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Za-z]+\\.[a-z][A-Za-z]+$"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId",
+              "method",
+              "params"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "stop"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "button",
+                  "shortcut"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "resume"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "touch"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "detached"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "tab_closed"
+              },
+              "scenarioId": {
+                "$ref": "#/$defs/__schema1"
+              }
+            },
+            "required": [
+              "type",
+              "scenarioId"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "__schema0": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "__schema1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    {
+      "id": "createExtensionTicket",
+      "method": "POST",
+      "path": "/v1/extension/tickets",
+      "kind": "json",
+      "summary": "One-use ticket to open the extension socket (valid for 30 s); takes the token of the extension",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 256
+          },
+          "expiresInMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "ticket",
+          "expiresInMs"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      }
+    },
+    {
       "id": "inspectFolder",
       "method": "POST",
       "path": "/v1/folders/inspect",

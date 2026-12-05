@@ -22,6 +22,7 @@ import {
   type ToolsRig,
   type ToolsRigOptions,
 } from '../tools/tools-fixture.js';
+import { ExtensionStopped } from './extension/errors.js';
 import { BrowserTools, type BrowserToolsDeps } from './handlers.js';
 import type { AskApproval, AskBrowserPermission, BrowserPermissionRequest } from './approval.js';
 
@@ -43,6 +44,8 @@ interface SetupOptions extends ToolsRigOptions {
   readonly browser?: string;
   readonly askApproval?: AskApproval | undefined;
   readonly isSecret?: BrowserToolsDeps['isSecret'];
+  /** The profile resolver of the browser extension (P17); none means the profile of the config. */
+  readonly profile?: BrowserToolsDeps['profile'];
 }
 
 async function setup(options: SetupOptions = {}): Promise<Setup> {
@@ -62,6 +65,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     dataDir,
     askApproval: options.askApproval,
     isSecret: options.isSecret,
+    profile: options.profile,
   });
   const handlers = tools.handlers();
   cleanups.push(async () => {
@@ -685,5 +689,44 @@ describe('the life of a scenario', () => {
     s.session.open = () => Promise.reject(new AdapterUnavailable('no chromium'));
     const failure = await s.fail('browser_open', { url: PAGE_URL });
     expect(failure.code).toBe('unavailable');
+  });
+});
+
+describe('the profile resolver of the browser extension (P17)', () => {
+  it('asks the resolver with the config and the scenario, and runs the page in the profile it says', async () => {
+    const asked: { scenarioId: string; fallback: string }[] = [];
+    const s = await setup({
+      browser: '  fallback: wait',
+      profile: (config, scenarioId) => {
+        asked.push({ scenarioId, fallback: config.fallback });
+        return Promise.resolve('shared');
+      },
+    });
+    withPage(s);
+    await s.call('browser_open', { url: PAGE_URL });
+    expect(asked).toEqual([{ scenarioId: 's1', fallback: 'wait' }]);
+    expect(s.session.calls.find((c) => c.method === 'open')?.scenarioId).toBe('s1');
+  });
+
+  it('tells a stop of the Producer apart from a rule: its own code, extension_stopped', async () => {
+    const s = await setup({ profile: () => Promise.reject(new ExtensionStopped()) });
+    withPage(s);
+    const failure = await s.fail('browser_open', { url: PAGE_URL });
+    expect(failure).toBeInstanceOf(ToolRefusal);
+    expect(failure.code).toBe('extension_stopped');
+    expect(failure.message).toContain('Producer stopped');
+    expect(s.session.callCount('open')).toBe(0);
+  });
+
+  it('hands on the refusal of a resolver that has no extension (profile_unavailable) as it is', async () => {
+    const s = await setup({
+      profile: () =>
+        Promise.reject(new ToolRefusal('profile_unavailable', 'No extension is connected.')),
+    });
+    withPage(s);
+    const failure = await s.fail('browser_open', { url: PAGE_URL });
+    expect(failure).toBeInstanceOf(ToolRefusal);
+    expect(failure.code).toBe('profile_unavailable');
+    expect(s.session.callCount('open')).toBe(0);
   });
 });

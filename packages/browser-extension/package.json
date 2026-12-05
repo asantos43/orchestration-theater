@@ -1,0 +1,14 @@
+{
+  "name": "@otheater/browser-extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "scripts": {
+    "bundle": "node build.ts"
+  },
+  "devDependencies": {
+    "@otheater/protocol": "workspace:*",
+    "esbuild": "0.28.2"
+  }
+}

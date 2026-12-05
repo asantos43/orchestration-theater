@@ -246,6 +246,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   { name: 'restore', group: 'system' },
   { name: 'api', group: 'system', actions: ['rotate-token', 'fingerprint'] },
   { name: 'pair', group: 'system', actions: ['list', 'revoke'] },
+  { name: 'extension', group: 'system', actions: ['pair-code', 'list', 'revoke'] },
   { name: 'discover', group: 'system' },
 ];
 

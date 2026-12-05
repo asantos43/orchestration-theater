@@ -12,6 +12,7 @@ import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
 import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
 import { runDiscoverCommand } from './commands-discover.js';
+import { runExtensionCommand } from './commands-extension.js';
 import { runApiFingerprintCommand, runPairCommand } from './commands-pair.js';
 import { runWebCommand } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
@@ -210,6 +211,7 @@ export const COMMANDS = [
   'tui',
   'web',
   'pair',
+  'extension',
   'discover',
   'run',
   'plugin',
@@ -446,6 +448,22 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           return await runPairCommand(context, 'revoke', id, fetchImpl);
         }
         return usageError(t('usage.unknownPairAction', { action }));
+      }
+      case 'extension': {
+        const [action, ...args] = rest;
+        const fetchImpl = deps.pairFetch;
+        if (action === undefined) return usageError(t('usage.missingExtensionAction'));
+        if (action === 'pair-code' || action === 'list') {
+          if (args.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          return await runExtensionCommand(context, action, undefined, fetchImpl);
+        }
+        if (action === 'revoke') {
+          const [id, ...extra] = args;
+          if (id === undefined) return usageError(t('usage.missingExtensionDevice'));
+          if (extra.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+          return await runExtensionCommand(context, 'revoke', id, fetchImpl);
+        }
+        return usageError(t('usage.unknownExtensionAction', { action }));
       }
       case 'discover': {
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));

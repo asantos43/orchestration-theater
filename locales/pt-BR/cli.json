@@ -125,7 +125,10 @@
       "one": "dê exatamente um gatilho: --cron, --at, --every ou --after-reset"
     },
     "missingPairDevice": "\"ot pair revoke\" precisa do id de um aparelho (veja \"ot pair list\").",
-    "unknownPairAction": "Ação desconhecida \"{{action}}\" para \"ot pair\" (list ou revoke)."
+    "unknownPairAction": "Ação desconhecida \"{{action}}\" para \"ot pair\" (list ou revoke).",
+    "missingExtensionAction": "\"ot extension\" precisa de uma ação: pair-code, list ou revoke.",
+    "missingExtensionDevice": "\"ot extension revoke\" precisa do id de uma extensão (veja \"ot extension list\").",
+    "unknownExtensionAction": "Ação desconhecida \"{{action}}\" para \"ot extension\" (pair-code, list ou revoke)."
   },
   "daemon": {
     "running": "Daemon do OTheater em execução (pid {{pid}}), dados em {{dataDir}}. Pressione Ctrl+C para parar.",
@@ -1779,6 +1782,22 @@
           }
         }
       },
+      "extension": {
+        "summary": "Parear a extensão do navegador com este daemon",
+        "description": "Gerencia a extensão que deixa o agente trabalhar no seu próprio navegador (browser.profile: extension). \"pair-code\" pede ao daemon em execução um código de seis dígitos (vale uma vez e expira em poucos minutos) e o mostra com o endereço para digitar no popup da extensão. \"list\" mostra as extensões pareadas e quais estão conectadas, e \"revoke\" corta uma delas. A extensão fala com o daemon só pelo loopback.",
+        "usage": "ot extension <pair-code | list | revoke <id>>",
+        "actions": {
+          "pair-code": {
+            "summary": "Mostrar um código para parear uma extensão"
+          },
+          "list": {
+            "summary": "Listar as extensões pareadas"
+          },
+          "revoke": {
+            "summary": "Revogar o token de uma extensão"
+          }
+        }
+      },
       "discover": {
         "summary": "Listar os daemons que o daemon achou na tailnet",
         "description": "Pergunta ao daemon em execução quais daemons ele achou na tailnet (discovery.mode: tailnet) e mostra um por linha, com o endereço e a impressão digital do certificado para conferir ao parear. Diz o motivo quando a descoberta está desligada ou indisponível.",
@@ -1858,6 +1877,24 @@
     "revoked": "Aparelho revogado. O token dele não vale mais e os fluxos abertos foram fechados.",
     "noDevices": "Nenhum aparelho pareado.",
     "device": "{{id}}  {{name}}  pareado em {{createdAt}}  visto por último {{lastSeen}}",
+    "never": "nunca"
+  },
+  "extension": {
+    "noApi": "Nenhum daemon roda nesta pasta de dados, ou a API dele está desligada ou o api.json está velho. Inicie com \"ot daemon\" e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para pedir o código ao daemon.",
+    "unreachable": "Não foi possível alcançar a API do daemon em {{url}}.",
+    "off": "A extensão do navegador está desligada: ponha browser.extension.mode em on e reinicie o daemon.",
+    "noSuchDevice": "Essa extensão não existe, ou a extensão do navegador está desligada (browser.extension.mode).",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode estar velho: confira se é deste daemon.",
+    "failed": "O daemon não pôde responder (HTTP {{status}}).",
+    "code": "Código de pareamento: {{code}}\nVale uma vez e expira em {{seconds}} s. Digite no popup da extensão; ele não é guardado em lugar nenhum.",
+    "address": "Endereço para o popup: {{url}}",
+    "revoked": "Extensão revogada. O token dela não vale mais e o socket foi fechado.",
+    "noDevices": "Nenhuma extensão pareada.",
+    "device": "{{id}}  {{name}}  {{state}}  pareada em {{createdAt}}  vista por último {{lastSeen}}",
+    "connected": "conectada",
+    "offline": "não conectada",
+    "stopped": "parada pelo Produtor",
     "never": "nunca"
   },
   "discover": {
