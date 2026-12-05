@@ -2,6 +2,7 @@
 import type { BrowserProfileMode, ScenarioRecord, Store } from '@otheater/core';
 import { z } from 'zod';
 import {
+  BROWSER_CONTROL_AGENT_MODES,
   BROWSER_DOMAIN_MODES,
   BROWSER_FALLBACK_MODES,
   BROWSER_FILE_URL_MODES,
@@ -32,6 +33,12 @@ export const BrowserOverrideSchema = z.strictObject({
   write_approval: z.enum(BROWSER_WRITE_APPROVAL_MODES).optional(),
   action_screenshots: z.enum(BROWSER_SCREENSHOT_MODES).optional(),
   read_max_chars: z.int().min(1).optional(),
+  control: z
+    .strictObject({
+      agent_while_producer: z.enum(BROWSER_CONTROL_AGENT_MODES).optional(),
+      wait_ms: z.int().min(0).optional(),
+    })
+    .optional(),
 });
 export type BrowserOverride = z.infer<typeof BrowserOverrideSchema>;
 
@@ -82,6 +89,30 @@ export async function resolveBrowserSettings(
       'The browser belongs to a scenario, and this session is not tied to one.',
     );
   }
+  return { ...(await mergeBrowserSettings(base, store, own)), playId: play.id };
+}
+
+/**
+ * The settings of one scenario with no play in hand (the screen of the Producer, P16): the same
+ * merge, without the play. A scenario that does not exist is refused (`no_scenario`).
+ */
+export async function resolveScenarioBrowserSettings(
+  base: BrowserConfig,
+  store: BrowserSettingsStore,
+  scenarioId: string,
+): Promise<Pick<BrowserSettings, 'config' | 'scenario'>> {
+  const own = await store.scenarios.get(scenarioId);
+  if (own === undefined) {
+    throw new ToolFailure('no_scenario', `Scenario "${scenarioId}" does not exist.`);
+  }
+  return mergeBrowserSettings(base, store, own);
+}
+
+async function mergeBrowserSettings(
+  base: BrowserConfig,
+  store: BrowserSettingsStore,
+  own: ScenarioRecord,
+): Promise<Pick<BrowserSettings, 'config' | 'scenario'>> {
   const origin =
     own.originScenarioId === null ? undefined : await store.scenarios.get(own.originScenarioId);
   let merged: Plain = base;
@@ -96,7 +127,7 @@ export async function resolveBrowserSettings(
       `The "browser" settings of this scenario are invalid: ${z.prettifyError(checked.error)}`,
     );
   }
-  return { config: checked.data, scenario: own, playId: play.id };
+  return { config: checked.data, scenario: own };
 }
 
 /**
