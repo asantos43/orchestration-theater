@@ -275,11 +275,13 @@ textarea.in {
 .wfg .react-flow__handle.connectingto {
   opacity: 1;
 }
+/* React Flow centres the handle on the side of the padding box (translate 50%); that side is 0.75 px
+   inside the node's box (inset -0.75 plus the 1.5 border), so -0.75 puts the centre on the edge. */
 .wfg .react-flow__handle-right {
-  right: -5.75px;
+  right: -0.75px;
 }
 .wfg .react-flow__handle-left {
-  left: -5.75px;
+  left: -0.75px;
   opacity: 0;
 }
 /* The mockup strokes a 1.5 px line centred on the rectangle, so the box grows 0.75 px on every side. */
