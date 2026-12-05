@@ -57,6 +57,11 @@ export const ExtensionServerMessageSchema = z.discriminatedUnion('type', [
     version: z.literal(EXTENSION_LINK_VERSION),
     daemonId: z.string().min(1).max(64),
     stopped: z.boolean(),
+    /**
+     * `browser.extension.max_frame` (N438): the most characters of base64 a mirror frame may have.
+     * Without it the extension keeps its own default (700000).
+     */
+    maxFrameChars: z.int().min(1024).max(1_000_000).optional(),
   }),
   /** Finds or makes the tab of the scenario (in its group) and attaches the debugger to it. */
   z.strictObject({
@@ -125,7 +130,11 @@ export const ExtensionClientMessageSchema = z.discriminatedUnion('type', [
     code: z.enum(EXTENSION_FAILURE_CODES),
     message: Text(500),
   }),
-  /** A CDP event the daemon asked for (today only `Fetch.requestPaused`, for the guard). */
+  /**
+   * A CDP event the daemon asked for: `Fetch.requestPaused` (the guard) and, since P17b,
+   * `Page.screencastFrame` (the mirror of the tab) and the extension's own `OTheater.picked` (the
+   * Producer clicked an element in the tab in indicate mode) and `OTheater.frameDropped`.
+   */
   z.strictObject({
     type: z.literal('event'),
     scenarioId: ScenarioKey,

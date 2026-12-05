@@ -24,7 +24,9 @@ export type PageElement = BrowserElementInfo;
  * `elementFromPoint`); the daemon treats the answer as untrusted data for that reason.
  */
 export function describeElementInPage(input: {
-  readonly point: { readonly x: number; readonly y: number };
+  readonly point?: { readonly x: number; readonly y: number };
+  /** The element itself (a pick made in the browser, P17b); `point` is then ignored. */
+  readonly element?: Element;
   readonly limits: { readonly maxText: number; readonly maxHtml: number };
 }): PageElement | null {
   const { point, limits } = input;
@@ -34,7 +36,7 @@ export function describeElementInPage(input: {
   let doc: Document = document;
   let offsetX = 0;
   let offsetY = 0;
-  let found: Element | null = doc.elementFromPoint(point.x, point.y);
+  let found: Element | null = null;
   const innerOf = (frame: Element): Document | null => {
     try {
       return (frame as HTMLIFrameElement).contentDocument;
@@ -42,18 +44,40 @@ export function describeElementInPage(input: {
       return null;
     }
   };
-  for (let depth = 0; depth < 5 && found !== null && found.tagName === 'IFRAME'; depth += 1) {
-    const inner = innerOf(found);
-    if (inner === null) break;
-    const frameBox = found.getBoundingClientRect();
-    const nextX = offsetX + frameBox.left + found.clientLeft;
-    const nextY = offsetY + frameBox.top + found.clientTop;
-    const inside = inner.elementFromPoint(point.x - nextX, point.y - nextY);
-    if (inside === null) break;
-    offsetX = nextX;
-    offsetY = nextY;
-    doc = inner;
-    found = inside;
+  if (input.element !== undefined) {
+    // The browser already knows the element: only where it sits in the page is left to find, through
+    // the same-origin frames that hold it.
+    found = input.element;
+    doc = found.ownerDocument;
+    let win: Window | null = doc.defaultView;
+    for (let depth = 0; depth < 5 && win !== null && win !== win.parent; depth += 1) {
+      let frame: Element | null;
+      try {
+        frame = win.frameElement;
+      } catch {
+        frame = null;
+      }
+      if (frame === null) break;
+      const frameBox = frame.getBoundingClientRect();
+      offsetX += frameBox.left + frame.clientLeft;
+      offsetY += frameBox.top + frame.clientTop;
+      win = frame.ownerDocument.defaultView;
+    }
+  } else if (point !== undefined) {
+    found = doc.elementFromPoint(point.x, point.y);
+    for (let depth = 0; depth < 5 && found !== null && found.tagName === 'IFRAME'; depth += 1) {
+      const inner = innerOf(found);
+      if (inner === null) break;
+      const frameBox = found.getBoundingClientRect();
+      const nextX = offsetX + frameBox.left + found.clientLeft;
+      const nextY = offsetY + frameBox.top + found.clientTop;
+      const inside = inner.elementFromPoint(point.x - nextX, point.y - nextY);
+      if (inside === null) break;
+      offsetX = nextX;
+      offsetY = nextY;
+      doc = inner;
+      found = inside;
+    }
   }
   if (found === null) return null;
   const el: Element = found;

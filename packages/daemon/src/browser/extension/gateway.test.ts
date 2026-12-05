@@ -464,7 +464,7 @@ describe('ExtensionGateway: the socket', () => {
     const { connected, hub, situations, call } = await harness();
     const { device, socket } = await connected();
     expect(socket.sent).toEqual([
-      { type: 'ready', version: 1, daemonId: 'daemon-1', stopped: false },
+      { type: 'ready', version: 1, daemonId: 'daemon-1', stopped: false, maxFrameChars: 700_000 },
     ]);
     expect(hub.connectedCount).toBe(1);
     expect(hub.usableCount).toBe(1);

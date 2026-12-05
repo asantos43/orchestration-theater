@@ -28,6 +28,8 @@ export interface ExtensionSocketOptions {
   readonly logger: Logger;
   readonly daemonId: string;
   readonly heartbeatMs: number;
+  /** `browser.extension.max_frame`: told to the extension in `ready`. */
+  readonly maxFrameChars: number;
   /** The most frames that may wait to be handled. */
   readonly maxQueuedMessages: number;
 }
@@ -176,6 +178,7 @@ export class ExtensionSocket implements ExtensionLink {
       version: EXTENSION_LINK_VERSION,
       daemonId: this.#options.daemonId,
       stopped: hub.stateOf(this.deviceId).stopped,
+      maxFrameChars: this.#options.maxFrameChars,
     });
   }
 

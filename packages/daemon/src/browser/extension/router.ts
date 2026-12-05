@@ -2,15 +2,34 @@
 import {
   AdapterUnavailable,
   BROWSER_SESSION_PORT_VERSION,
+  NotFound,
+  isBrowserInspect,
+  isBrowserScreen,
   type AdapterImplements,
   type BrowserCapabilities,
+  type BrowserElementInfo,
+  type BrowserInspect,
+  type BrowserInspectOptions,
   type BrowserPageState,
   type BrowserRead,
   type BrowserReadOptions,
   type BrowserScope,
+  type BrowserScreen,
+  type BrowserScreenFrame,
+  type BrowserScreenInput,
+  type BrowserScreenOptions,
+  type BrowserScreenScope,
+  type BrowserScreencast,
   type BrowserSession,
   type BrowserShot,
 } from '@otheater/core';
+
+/**
+ * The extension's side of the router: a `BrowserSession` that may also have the mirror and the
+ * indicate mode (P17b), and that says whether it holds the tab of a scenario.
+ */
+export type ExtensionSide = BrowserSession &
+  Partial<BrowserScreen & BrowserInspect> & { holds?(scenarioId: string): boolean };
 
 /**
  * The browser the tools talk to once the extension exists (Phase 12, P17 part a). [proposta] It is a
@@ -25,20 +44,21 @@ import {
  *   (`browser_open` again), never a click on a page that is not there.
  * - `state` asks the extension first and then the other adapter; `closeScenario` and `close` go to
  *   both, so nothing is left open.
- * - It has no screen: the mirror of the Producer's screen (`BrowserScreen`) stays on the Playwright
- *   adapter, and the extension's mirror is P17b.
+ * - The mirror and the indicate mode (P17b) go to the adapter that holds the scenario's page: a call
+ *   of the mirror carries only the scenario (no profile), so the extension is asked first
+ *   (`holds`), and the other adapter has it otherwise. A scenario that neither holds is `NotFound`.
  */
-export class ProfileRouter implements BrowserSession {
+export class ProfileRouter implements BrowserSession, BrowserScreen, BrowserInspect {
   readonly id = 'profile-router';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
     range: `^${BROWSER_SESSION_PORT_VERSION}`,
   };
 
-  readonly #extension: BrowserSession;
+  readonly #extension: ExtensionSide;
   readonly #other: BrowserSession | undefined;
 
-  constructor(extension: BrowserSession, other: BrowserSession | undefined) {
+  constructor(extension: ExtensionSide, other: BrowserSession | undefined) {
     this.#extension = extension;
     this.#other = other;
   }
@@ -93,6 +113,40 @@ export class ProfileRouter implements BrowserSession {
       this.#extension.close().catch(() => undefined),
       this.#other?.close().catch(() => undefined),
     ]);
+  }
+
+  startScreencast(
+    scope: BrowserScreenScope,
+    options: BrowserScreenOptions,
+    onFrame: (frame: BrowserScreenFrame) => void | Promise<void>,
+  ): Promise<BrowserScreencast> {
+    return this.#screenOf(scope.scenarioId).startScreencast(scope, options, onFrame);
+  }
+
+  dispatchInput(scope: BrowserScreenScope, input: BrowserScreenInput): Promise<void> {
+    return this.#screenOf(scope.scenarioId).dispatchInput(scope, input);
+  }
+
+  elementAt(
+    scope: BrowserScreenScope,
+    point: { readonly x: number; readonly y: number },
+    options: BrowserInspectOptions,
+  ): Promise<BrowserElementInfo | undefined> {
+    return this.#inspectOf(scope.scenarioId).elementAt(scope, point, options);
+  }
+
+  #screenOf(scenarioId: string): BrowserScreen {
+    const extension = this.#extension;
+    if (extension.holds?.(scenarioId) === true && isBrowserScreen(extension)) return extension;
+    if (this.#other !== undefined && isBrowserScreen(this.#other)) return this.#other;
+    throw new NotFound('No page is open for this scenario: call browser_open first.');
+  }
+
+  #inspectOf(scenarioId: string): BrowserInspect {
+    const extension = this.#extension;
+    if (extension.holds?.(scenarioId) === true && isBrowserInspect(extension)) return extension;
+    if (this.#other !== undefined && isBrowserInspect(this.#other)) return this.#other;
+    throw new NotFound('No page is open for this scenario: call browser_open first.');
   }
 
   #for(scope: BrowserScope): BrowserSession {

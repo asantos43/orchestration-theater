@@ -22,6 +22,8 @@ export interface Words {
   readonly unpair: string;
   readonly share: string;
   readonly unshare: string;
+  readonly indicate: string;
+  readonly indicateOff: string;
   readonly stoppedHint: string;
   readonly runningHint: string;
   readonly state: Readonly<Record<LinkState, string>>;
@@ -37,6 +39,8 @@ const EN: Words = {
   unpair: 'Unpair',
   share: 'Share this tab with the agent',
   unshare: 'Stop sharing this tab',
+  indicate: 'Indicate an element to the agent',
+  indicateOff: 'Cancel indicating',
   stoppedHint: 'The agent is stopped: it has no tab in this browser.',
   runningHint: 'Press Stop (or the shortcut) to take the browser back at once.',
   state: {
@@ -58,6 +62,8 @@ const PT: Words = {
   unpair: 'Desparear',
   share: 'Compartilhar esta aba com o agente',
   unshare: 'Parar de compartilhar esta aba',
+  indicate: 'Indicar um elemento ao agente',
+  indicateOff: 'Cancelar a indicação',
   stoppedHint: 'O agente está parado: não tem nenhuma aba neste navegador.',
   runningHint: 'Aperte Parar (ou o atalho) para retomar o navegador na hora.',
   state: {

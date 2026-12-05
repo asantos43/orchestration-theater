@@ -174,6 +174,14 @@ import type { CommandRunner } from './service/command-runner.js';
 import type { SimulationEnvironment } from './workflows/simulate-run.js';
 import type { CollaboratorCheck, PullRequestLister } from './workflows/triggers/types.js';
 
+/**
+ * The in-page function that describes an element, the one the Playwright adapter runs. The extension's
+ * session (Phase 12, P17 part b) sends its source to the Producer's browser, so there is one list of
+ * what is sensitive; only this file may import an adapter, hence the door here. [proposta]
+ * `chromiumPath` is the same door for the test that loads the extension in a real Chromium.
+ */
+export { chromiumPath, describeElementInPage } from '@otheater/adapter-browser-playwright';
+
 /** The ports the daemon composes. */
 export type PortName =
   | 'Store'

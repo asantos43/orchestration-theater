@@ -25,6 +25,7 @@ describe('browser.extension', () => {
       max_sockets: 2,
       max_devices: 8,
       max_result: 16_777_216,
+      max_frame: 700_000,
       heartbeat: 15_000,
       touch_hold: 5_000,
     });
@@ -42,6 +43,15 @@ describe('browser.extension', () => {
     });
   });
 
+  it('takes max_frame at its bounds (N438)', () => {
+    for (const value of [1024, 500_000, 1_000_000]) {
+      expect(
+        parseConfig(`browser:\n  extension:\n    max_frame: ${String(value)}\n`).browser.extension
+          .max_frame,
+      ).toBe(value);
+    }
+  });
+
   it('refuses a value out of range, a mode it does not know and a key that does not exist', () => {
     for (const bad of [
       'mode: maybe',
@@ -50,6 +60,9 @@ describe('browser.extension', () => {
       'max_sockets: 0',
       'max_devices: 0',
       'max_result: 0',
+      'max_frame: 1023',
+      'max_frame: 1000001',
+      'max_frame: 1.5',
       'heartbeat: 0',
       'touch_hold: -5',
       'wait_timeout: 1.5',

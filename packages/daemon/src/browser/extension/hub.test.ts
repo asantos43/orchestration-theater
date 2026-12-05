@@ -573,6 +573,53 @@ describe('ExtensionHub: Parar', () => {
   });
 });
 
+describe('ExtensionHub: what the mirror needs (P17b)', () => {
+  it('onStop hears the scenarios the stopped extension held, and a listener that throws breaks nothing', () => {
+    const { hub, situations } = makeHub();
+    const link = connect(hub);
+    void settle(ask(hub, 's1'));
+    void settle(ask(hub, 's2'));
+    const heard: (readonly string[])[] = [];
+    hub.onStop(() => {
+      throw new Error('listener bug');
+    });
+    hub.onStop((scenarioIds) => heard.push(scenarioIds));
+    hub.receive(link, { type: 'stop', source: 'button' });
+    expect(heard).toEqual([['s1', 's2']]);
+    expect(situations.of('browser.extension.stopped')).toHaveLength(1);
+  });
+
+  it('onStop gives back a way to stop listening', () => {
+    const { hub } = makeHub();
+    const link = connect(hub);
+    void settle(ask(hub, 's1'));
+    const heard: string[] = [];
+    const forget = hub.onStop((scenarioIds) => heard.push(...scenarioIds));
+    forget();
+    hub.receive(link, { type: 'stop', source: 'button' });
+    expect(heard).toEqual([]);
+  });
+
+  it('reportDegraded says it with the scenario and the command, for a scenario a device holds', () => {
+    const { hub, situations } = makeHub();
+    connect(hub);
+    void settle(ask(hub, 's1'));
+    hub.reportDegraded('s1', 'frame_too_big', 'screencast');
+    hub.reportDegraded('s1', 'invalid_response');
+    expect(situations.of('browser.extension.degraded')).toEqual([
+      { deviceId: 'dev-1', reason: 'frame_too_big', scenarioId: 's1', command: 'screencast' },
+      { deviceId: 'dev-1', reason: 'invalid_response', scenarioId: 's1' },
+    ]);
+  });
+
+  it('reportDegraded says nothing for a scenario no extension holds', () => {
+    const { hub, situations } = makeHub();
+    connect(hub);
+    hub.reportDegraded('nobody', 'frame_too_big', 'screencast');
+    expect(situations.of('browser.extension.degraded')).toEqual([]);
+  });
+});
+
 describe('ExtensionHub: events of the page', () => {
   it('hands a CDP event to the session with the device that sent it', () => {
     const { hub } = makeHub();
