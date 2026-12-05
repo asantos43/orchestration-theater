@@ -145,13 +145,29 @@ export const ExtensionClientMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ExtensionClientMessage = z.infer<typeof ExtensionClientMessageSchema>;
 
-/** The `type`s of a frame, per direction. */
-export const EXTENSION_SERVER_MESSAGE_TYPES = ExtensionServerMessageSchema.options.map(
-  (option) => option.shape.type.value,
-);
-export const EXTENSION_CLIENT_MESSAGE_TYPES = ExtensionClientMessageSchema.options.map(
-  (option) => option.shape.type.value,
-);
+/**
+ * The `type`s of a frame, per direction. Written out (not derived from `.options`: that derivation
+ * made the typed lint of this package pass 12 GB of heap); a test compares them with the schemas.
+ */
+export const EXTENSION_SERVER_MESSAGE_TYPES = [
+  'ready',
+  'ensure_tab',
+  'cdp',
+  'tab_info',
+  'close_tab',
+] as const satisfies readonly ExtensionServerMessage['type'][];
+export const EXTENSION_CLIENT_MESSAGE_TYPES = [
+  'hello',
+  'result',
+  'part',
+  'failure',
+  'event',
+  'stop',
+  'resume',
+  'touch',
+  'detached',
+  'tab_closed',
+] as const satisfies readonly ExtensionClientMessage['type'][];
 
 // ---- the answers the daemon accepts to its commands (the page and the extension are untrusted) ----
 

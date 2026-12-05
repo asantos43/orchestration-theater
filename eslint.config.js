@@ -50,6 +50,14 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    // Phase 12, P17a [proposta]: `API_ROUTES` is one object type with every route of the API. With the
+    // six routes of the extension, `no-unsafe-enum-assignment` ran `eslint packages/protocol` past 12 GB
+    // of heap on this file (measured locally, 2026-12-05); with the rule off it takes 1.8 GB. The rule
+    // only guards TypeScript `enum`s, and the repository has none (`as const` lists everywhere).
+    files: ['packages/protocol/src/api/registry.ts'],
+    rules: { '@typescript-eslint/no-unsafe-enum-assignment': 'off' },
+  },
+  {
     // Phase 12, P22a: the fidelity check of the TUI. `tsc -b` type-checks it (tsconfig.fidelity.json);
     // linting it with types would load one more program with the sources of the TUI, the client and the
     // test supports, and `eslint .` already runs near the heap limit of the `static` job.

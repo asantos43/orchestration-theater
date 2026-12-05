@@ -118,20 +118,19 @@ async function harness(
     await tmp.dispose();
   });
 
-  const call = (id: string, parts: Record<string, unknown> = {}): Promise<unknown> => {
+  /** A handler may throw before it returns a promise: both come out as a rejection. */
+  const call = async (id: string, parts: Record<string, unknown> = {}): Promise<unknown> => {
     const entry = handlers.get(id);
-    if (entry === undefined) return Promise.reject(new Error(`No handler for ${id}`));
-    return Promise.resolve(
-      entry.handler({
-        params: undefined,
-        query: undefined,
-        headers: undefined,
-        body: undefined,
-        request: new Request('http://127.0.0.1:4242/v1/extension/x', { method: 'POST' }),
-        signal: new AbortController().signal,
-        ...parts,
-      }),
-    );
+    if (entry === undefined) throw new Error(`No handler for ${id}`);
+    return await entry.handler({
+      params: undefined,
+      query: undefined,
+      headers: undefined,
+      body: undefined,
+      request: new Request('http://127.0.0.1:4242/v1/extension/x', { method: 'POST' }),
+      signal: new AbortController().signal,
+      ...parts,
+    });
   };
 
   /** Pairs an extension with the owner's code; the token comes back once. */

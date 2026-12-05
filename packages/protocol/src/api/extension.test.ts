@@ -102,7 +102,13 @@ describe('the browser extension routes (Phase 12, P17 part a)', () => {
 });
 
 describe('the frames of the extension link (Phase 12, P17 part a)', () => {
-  it('name every frame of both directions', () => {
+  it('name every frame of both directions, as the schemas do', () => {
+    expect(EXTENSION_SERVER_MESSAGE_TYPES).toEqual(
+      ExtensionServerMessageSchema.options.map((option) => option.shape.type.value),
+    );
+    expect(EXTENSION_CLIENT_MESSAGE_TYPES).toEqual(
+      ExtensionClientMessageSchema.options.map((option) => option.shape.type.value),
+    );
     expect(EXTENSION_SERVER_MESSAGE_TYPES).toEqual([
       'ready',
       'ensure_tab',

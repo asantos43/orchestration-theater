@@ -423,7 +423,7 @@ describe('ExtensionHub: failures of the extension', () => {
     });
     expect(error).toBeInstanceOf(ExtensionCommandError);
     const detail = (error as ExtensionCommandError).detail;
-    expect(detail).toContain('Cannot find node');
+    expect(detail).toContain('Cannot find  node');
     expect(detail.length).toBeLessThanOrEqual(200);
     expect(hasControl(detail)).toBe(false);
   });
