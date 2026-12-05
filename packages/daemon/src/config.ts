@@ -1665,6 +1665,8 @@ export const BROWSER_LOCAL_URL_MODES = ['allow', 'deny'] as const;
 export const BROWSER_FILE_URL_MODES = ['except_secrets', 'any', 'scenario', 'deny'] as const;
 export const BROWSER_WRITE_APPROVAL_MODES = ['never', 'per_domain', 'always'] as const;
 export const BROWSER_SCREENSHOT_MODES = ['writes', 'all', 'none'] as const;
+export const BROWSER_SCREEN_CONFIG_MODES = ['off', 'view', 'control'] as const;
+export const BROWSER_CONTROL_AGENT_MODES = ['refuse', 'wait'] as const;
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
 
@@ -1713,6 +1715,45 @@ export const BrowserConfigSchema = z
      * the browser with it when it was the last one); `0` never closes. Global only.
      */
     idle_close_ms: z.int().min(0).default(600_000),
+    /**
+     * [proposta] The browser on the screen of the Producer (Phase 12, P16). Global only: it is the
+     * owner's machine and screen, not what the agent may do. `mode`: `off` shows nothing, `view`
+     * shows the page and the Producer cannot touch it, `control` (default) also lets the Producer
+     * take the mouse and the keyboard. The rest is the screencast (CDP `Page.startScreencast`):
+     * JPEG `quality`, one frame in `every_nth_frame`, frames no bigger than `max_width` x
+     * `max_height`; `max_viewers` sockets per scenario (`0` is no limit).
+     */
+    screen: z
+      .strictObject({
+        mode: z.enum(BROWSER_SCREEN_CONFIG_MODES).default('control'),
+        quality: z.int().min(1).max(100).default(60),
+        every_nth_frame: z.int().min(1).default(2),
+        max_width: z.int().min(1).default(1280),
+        max_height: z.int().min(1).default(720),
+        max_viewers: z.int().min(0).default(4),
+        /** A socket with this many bytes still waiting is skipped: the frame is dropped, not queued. */
+        busy_bytes: z.int().min(0).default(262_144),
+        /** A socket with this many bytes waiting is too slow and is closed. */
+        slow_bytes: z.int().min(1).default(4_194_304),
+        /** How often the address and the title of the page are looked at while someone watches. */
+        page_poll_ms: z.int().min(100).default(1000),
+      })
+      .prefault({}),
+    /**
+     * [proposta] Who holds the page when the Producer takes control (P16). `idle_release_ms`: the
+     * control goes back to the agent after this long without an input (`0` never). While the
+     * Producer holds it, the agent's writes (`open`, `click`, `fill`, `press_key`) are `refuse`d
+     * (`producer_in_control`, default) or `wait`ed for up to `wait_ms`, then refused. The agent's
+     * reads and screenshots are not held. A project or a scenario may override `agent_while_producer`
+     * and `wait_ms`; `idle_release_ms` is global only.
+     */
+    control: z
+      .strictObject({
+        idle_release_ms: z.int().min(0).default(120_000),
+        agent_while_producer: z.enum(BROWSER_CONTROL_AGENT_MODES).default('refuse'),
+        wait_ms: z.int().min(0).default(30_000),
+      })
+      .prefault({}),
     /**
      * [proposta] An alias of `security.secret_paths` (same `add`/`remove`, same list: the Sandbox and
      * `browser_open` share it, 5.19). Write it in one place: both with entries is refused. Global only.

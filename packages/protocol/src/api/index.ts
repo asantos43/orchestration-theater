@@ -9,6 +9,7 @@ export * from './tailnet-discovery.js';
 export * from './sse.js';
 export * from './chat.js';
 export * from './terminal.js';
+export * from './browser.js';
 export * from './layout.js';
 export * from './admin.js';
 export * from './web.js';

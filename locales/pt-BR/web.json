@@ -8,6 +8,7 @@
     "trajectories": "Trajetórias",
     "usage": "Consumo",
     "terminal": "Terminal",
+    "browser": "Navegador",
     "settings": "Configurações",
     "plugins": "Plugins",
     "changes": "Mudanças",
@@ -922,6 +923,49 @@
       "closed": "desconectado"
     },
     "empty": "Nenhuma sessão aberta. Use “+ nova sessão”."
+  },
+  "browser": {
+    "control": "controle:",
+    "holder": {
+      "agent": "Agente",
+      "producer": "você"
+    },
+    "take": "Assumir o controle",
+    "release": "Devolver",
+    "viewOnly": "A tela é só para ver (browser.screen.mode: view).",
+    "address": "Endereço",
+    "addressPlaceholder": "Digite um endereço e tecle Enter",
+    "viewLabel": "Página do navegador do agente",
+    "noScenario": "Abra um cenário para ver o navegador dele.",
+    "off": "A tela do navegador está desligada (browser.screen.mode: off).",
+    "unavailable": "Este daemon não consegue mostrar a tela",
+    "noPage": "nenhuma página aberta",
+    "waiting": "esperando a imagem…",
+    "youControl": "● você está no controle",
+    "live": "● ao vivo · {{width}}×{{height}}",
+    "emptyNoPage": "O agente ainda não abriu uma página.",
+    "emptyWaiting": "Esperando a primeira imagem da página…",
+    "connection": {
+      "connecting": "conectando…",
+      "open": "conectado",
+      "retrying": "reconectando…",
+      "closed": "desconectado"
+    },
+    "sample": {
+      "shop": "Loja",
+      "products": "Produtos",
+      "cart": "Carrinho",
+      "help": "Ajuda",
+      "loginTitle": "Entrar",
+      "loginText": "Use uma conta para acompanhar seus pedidos.",
+      "email": "E-mail",
+      "password": "Senha",
+      "signIn": "Entrar",
+      "signInGoogle": "Entrar com Google",
+      "doneTitle": "Conta conectada",
+      "doneText": "Bem-vindo, usuário de teste. Sessão criada pelo provedor Google (mock).",
+      "toShop": "Ir para a loja"
+    }
   },
   "workflows": {
     "loading": "Lendo a biblioteca...",

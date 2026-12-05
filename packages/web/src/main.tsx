@@ -24,6 +24,7 @@ import './styles/palette.css';
 import './styles/setup.css';
 import '@xterm/xterm/css/xterm.css';
 import './styles/terminal.css';
+import './styles/browser.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<

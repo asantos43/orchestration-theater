@@ -18,6 +18,12 @@ import {
   type BrowserRead,
   type BrowserReadOptions,
   type BrowserScope,
+  type BrowserScreen,
+  type BrowserScreencast,
+  type BrowserScreenFrame,
+  type BrowserScreenInput,
+  type BrowserScreenOptions,
+  type BrowserScreenScope,
   type BrowserSession,
   type BrowserVerdict,
   type BrowserShot,
@@ -42,6 +48,7 @@ import {
   type RunningChromium,
 } from './chromium.js';
 import { redactPasswordValues } from './redact.js';
+import { dispatchScreenInput, ScreenFeed } from './screen.js';
 
 /** Defaults of {@link PlaywrightBrowserOptions}; the daemon's `browser` block overrides each of them. */
 export const DEFAULT_MIN_FREE_MEMORY_BYTES = 1024 * 1024 * 1024;
@@ -116,6 +123,8 @@ interface ScenarioState {
   blockedAt: number | undefined;
   /** Calls of one scenario run one after the other. */
   chain: Promise<unknown>;
+  /** The screencasts of the page (P16): they follow the page when a popup replaces it. */
+  readonly screens: Set<ScreenFeed>;
 }
 
 /**
@@ -133,7 +142,7 @@ interface ScenarioState {
  * - Refs: the `ref` of an element is the one `ariaSnapshot({mode: 'ai'})` printed on the last `read`.
  * - Nothing here reads a cookie or returns the value of a password field.
  */
-export class PlaywrightBrowserSession implements BrowserSession {
+export class PlaywrightBrowserSession implements BrowserSession, BrowserScreen {
   readonly id = 'playwright';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
@@ -263,6 +272,69 @@ export class PlaywrightBrowserSession implements BrowserSession {
     });
   }
 
+  /**
+   * The screen of the page (P16): a CDP screencast of the page of the scenario. It needs the page
+   * to exist (`open` first) and follows the page when a popup replaces it.
+   */
+  async startScreencast(
+    scope: BrowserScreenScope,
+    options: BrowserScreenOptions,
+    onFrame: (frame: BrowserScreenFrame) => void | Promise<void>,
+  ): Promise<BrowserScreencast> {
+    const state = this.#screenState(scope);
+    const feed = new ScreenFeed(state.instance.context, options, onFrame);
+    state.screens.add(feed);
+    try {
+      await feed.attach(state.page);
+    } catch (error) {
+      state.screens.delete(feed);
+      await feed.stop();
+      throw this.#failure(state, error, 'screencast');
+    }
+    return {
+      stop: async () => {
+        state.screens.delete(feed);
+        await feed.stop();
+      },
+    };
+  }
+
+  /**
+   * The Producer's mouse and keyboard on the page of the scenario. It counts as an action in
+   * progress, so a popup the click opens is judged by the rule of the scenario (see `#judges`).
+   */
+  async dispatchInput(scope: BrowserScreenScope, input: BrowserScreenInput): Promise<void> {
+    const state = this.#screenState(scope);
+    state.acting += 1;
+    try {
+      await dispatchScreenInput(state.page, input);
+    } catch (error) {
+      throw this.#failure(state, error, 'screen input');
+    } finally {
+      state.acting -= 1;
+    }
+  }
+
+  #screenState(scope: BrowserScreenScope): ScenarioState {
+    if (this.#closed) throw new AdapterUnavailable('The browser adapter is closed.');
+    const state = this.#states.get(scope.scenarioId);
+    if (state === undefined || state.instance.closed) {
+      throw new NotFound('No page is open for this scenario: call browser_open first.');
+    }
+    return state;
+  }
+
+  /** The screencasts of a scenario move to `page` (it became the page of the scenario). */
+  #followPage(state: ScenarioState, page: Page): void {
+    for (const feed of state.screens) {
+      void feed.attach(page).catch((error: unknown) => {
+        this.#options.onWarning?.(
+          `The screencast could not follow the page: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    }
+  }
+
   async state(scenarioId: string): Promise<BrowserPageState | undefined> {
     const state = this.#states.get(scenarioId);
     if (state === undefined || state.instance.closed) return undefined;
@@ -278,6 +350,8 @@ export class PlaywrightBrowserSession implements BrowserSession {
     if (state === undefined) return;
     this.#states.delete(scenarioId);
     await state.chain.catch(() => undefined);
+    await Promise.all([...state.screens].map((feed) => feed.stop()));
+    state.screens.clear();
     const { instance } = state;
     instance.scenarios.delete(scenarioId);
     for (const page of state.pages) {
@@ -426,6 +500,7 @@ export class PlaywrightBrowserSession implements BrowserSession {
       lastRefusal: undefined,
       blockedAt: undefined,
       chain: Promise.resolve(),
+      screens: new Set(),
     };
     instance.owners.set(page, state);
     instance.scenarios.add(scope.scenarioId);
@@ -548,7 +623,21 @@ export class PlaywrightBrowserSession implements BrowserSession {
     owner.popup = page;
     owner.popupPending = false;
     page.setDefaultTimeout(this.#timeout());
-    page.on('close', () => owner.pages.delete(page));
+    // With a screen watching, the popup is the page of the scenario at once (an action of the
+    // agent would make it so at its next settle): the Producer sees, and types into, the same page.
+    if (owner.screens.size > 0) {
+      owner.page = page;
+      owner.popup = undefined;
+      this.#followPage(owner, page);
+    }
+    page.on('close', () => {
+      owner.pages.delete(page);
+      const next = [...owner.pages].at(-1);
+      if (owner.page === page && owner.screens.size > 0 && next !== undefined) {
+        owner.page = next;
+        this.#followPage(owner, next);
+      }
+    });
   }
 
   /** The one gate: every request of every page of the browser is decided here. */

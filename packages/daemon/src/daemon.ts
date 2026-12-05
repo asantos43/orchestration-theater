@@ -6,6 +6,7 @@ import {
   AdapterUnavailable,
   hasErrorCode,
   hasStoreMaintenance,
+  isBrowserScreen,
   isLockableSecretVault,
   PermissionDenied,
   assertValidPrompts,
@@ -120,7 +121,13 @@ import {
 import { BudgetService, budgetSettingsOf } from './budget/index.js';
 import { UsageAudit, UsageService, usageAuditSettingsOf, usageSettingsOf } from './usage/index.js';
 import { ToolFailure, ToolHandlers } from './mcp/handlers.js';
-import { registerBrowserTools, secretPathCheck, type BrowserTools } from './browser/index.js';
+import {
+  BrowserScreenService,
+  registerBrowserScreenRoutes,
+  registerBrowserTools,
+  secretPathCheck,
+  type BrowserTools,
+} from './browser/index.js';
 import { nodePathHost, registerWorkTools, type ToolsDeps } from './tools/index.js';
 import { hiddenBundleDocsTools, registerBundleDocsTools } from './mcp/docs-tools.js';
 import { registerReadTools } from './mcp/read-tools.js';
@@ -1759,6 +1766,37 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     heartbeatMs: config.api.chat.heartbeat,
     slowClientBytes: Math.max(1024 * 1024, config.terminal.session.buffer_size * 2),
   });
+  // Phase 12, P16: the browser on the screen of the Producer. Only an adapter that has a screen
+  // (Playwright, the fake) gets the routes; without one the routes stay unregistered.
+  let browserScreen: BrowserScreenService | undefined;
+  if (
+    input.browserTools !== undefined &&
+    composition.browser !== undefined &&
+    isBrowserScreen(composition.browser)
+  ) {
+    browserScreen = new BrowserScreenService({
+      tools: input.browserTools,
+      screen: composition.browser,
+      browser: config.browser,
+      situations: composition.situations,
+      clock,
+      logger,
+    });
+    browserScreen.start();
+    registerBrowserScreenRoutes({
+      api,
+      store,
+      screen: browserScreen,
+      situations: composition.situations,
+      logger,
+      now: () => clock.now(),
+      ticketTtlMs: config.api.chat.ticket_ttl,
+      maxTickets: config.api.chat.max_tickets,
+      maxSockets: config.api.chat.max_sockets,
+      maxQueuedMessages: config.api.chat.max_queued_messages,
+      heartbeatMs: config.api.chat.heartbeat,
+    });
+  }
   // The machines of the plays come back from their snapshots; the orders were recomputed by
   // `directives.start()` above (it emits the transitions the stop made it miss).
   const diskRunner = orchestration?.runner;
@@ -2182,6 +2220,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       });
       // After the clients ended (`execution`): their last batches have arrived or never will.
       await attempt('telemetry', async () => telemetry?.stop());
+      await attempt('browser screen', async () => browserScreen?.stop());
       await attempt('browser', async () => browserTools?.close());
       // The timers of the waits that are still going on stop; they write nothing from here on.
       composition.waitEvents?.close();

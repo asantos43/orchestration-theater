@@ -14,7 +14,7 @@ import {
   type JsonObject,
   type SideEffectRecord,
 } from '@otheater/core';
-import { buildDaemonEvent, type BrowserAction } from '@otheater/protocol';
+import { buildDaemonEvent, type BrowserAction, type BrowserScreenPage } from '@otheater/protocol';
 import type { BrowserConfig } from '../config.js';
 import {
   ToolFailure,
@@ -28,9 +28,15 @@ import type { ToolDone } from '../tools/context.js';
 import { runEffect, type EffectVerdict } from '../workspace/effects.js';
 import { stepFor, stepsOf } from '../workspace/steps.js';
 import { WriteApprovals, type AskApproval } from './approval.js';
+import { BrowserControl } from './control.js';
 import { FileOrigin, type FileRefusal, type IsSecretPath } from './file-origin.js';
 import { makeGuard, parseOpenUrl, type GuardRefusal } from './guard.js';
-import { effectiveProfile, resolveBrowserSettings, type BrowserSettings } from './settings.js';
+import {
+  effectiveProfile,
+  resolveBrowserSettings,
+  resolveScenarioBrowserSettings,
+  type BrowserSettings,
+} from './settings.js';
 
 /** What the browser tools need of the daemon, over the work tools' own (`ToolsDeps`). */
 export interface BrowserToolsDeps extends ToolsDeps {
@@ -46,6 +52,11 @@ export interface BrowserToolsDeps extends ToolsDeps {
    * `file_urls: except_secrets` then opens no file at all (fail closed).
    */
   readonly isSecret?: IsSecretPath | undefined;
+  /**
+   * Who holds the page, shared with the screen of the Producer (P16). `undefined`: the tools make
+   * their own, which nothing else sees (the Producer cannot take the page).
+   */
+  readonly control?: BrowserControl | undefined;
 }
 
 export const BROWSER_TOOL_NAMES = [
@@ -56,6 +67,9 @@ export const BROWSER_TOOL_NAMES = [
   'browser_fill',
   'browser_press_key',
 ] as const;
+
+/** The actions that change the page: the ones held back while the Producer holds it (P16). */
+const HELD_ACTIONS: ReadonlySet<BrowserAction> = new Set(['open', 'click', 'fill', 'press_key']);
 
 /** The tools by their name: the action each one is. */
 const ACTION_OF: Readonly<Record<(typeof BROWSER_TOOL_NAMES)[number], BrowserAction>> = {
@@ -130,6 +144,8 @@ export class BrowserTools {
   readonly #context: ToolsContext;
   readonly #approvals: WriteApprovals;
   readonly #states = new Map<string, ScenarioState>();
+  /** Who holds the page of each scenario: the agent, or the Producer who took it on the screen (P16). */
+  readonly control: BrowserControl;
   #files: Promise<FileOrigin> | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #closed = false;
@@ -138,6 +154,7 @@ export class BrowserTools {
     this.#deps = deps;
     this.#context = new ToolsContext(deps);
     this.#approvals = new WriteApprovals(deps.askApproval);
+    this.control = deps.control ?? new BrowserControl(deps.clock);
   }
 
   /** The handlers of the six tools. */
@@ -192,6 +209,7 @@ export class BrowserTools {
   async endScenario(scenarioId: string): Promise<void> {
     this.#states.delete(scenarioId);
     this.#approvals.forget(scenarioId);
+    this.control.forget(scenarioId);
     const files = await this.#files?.catch(() => undefined);
     files?.revoke(scenarioId);
     await this.#deps.session.closeScenario(scenarioId).catch((error: unknown) => {
@@ -210,6 +228,83 @@ export class BrowserTools {
     const files = await this.#files?.catch(() => undefined);
     await files?.stop().catch(() => undefined);
     this.#files = undefined;
+  }
+
+  // ---- what the screen of the Producer asks of the tools (P16) ----
+
+  /** The `browser` settings of a scenario, as the screen sees them (no play: no call is being made). */
+  async screenSettings(scenarioId: string): Promise<BrowserConfig> {
+    const { config } = await resolveScenarioBrowserSettings(
+      this.#deps.browser,
+      this.#deps.store,
+      scenarioId,
+    );
+    return config;
+  }
+
+  /** The page of a scenario as the Producer is shown it (a file of the daemon's origin as `file:`), or `undefined`. */
+  async screenPage(scenarioId: string): Promise<BrowserScreenPage | undefined> {
+    const page = await this.#deps.session.state(scenarioId).catch(() => undefined);
+    if (page === undefined) return undefined;
+    const files = await this.#files?.catch(() => undefined);
+    return {
+      url: (files?.presentUrl(page.url) ?? page.url).slice(0, 4096),
+      title: page.title.slice(0, 500),
+    };
+  }
+
+  /** Someone is watching the page: the idle sweep does not close it. */
+  keepAlive(scenarioId: string): void {
+    this.#state(scenarioId).lastUsed = this.#deps.clock.now();
+  }
+
+  /**
+   * The Producer typed an address. [proposta] It follows the rules about what a page may reach
+   * (`blocked_domains`, `local_urls`, `file_urls`) but not `domains: allowlist`, which is the agent's
+   * role's `network.allow`: the Producer has no role, and is the one who decides where the browser
+   * goes. Only `http` and `https`: a file is opened by the agent, through the daemon's origin.
+   * A refusal comes out as `PermissionDenied`, a typo as `InvalidInput`.
+   */
+  async producerOpen(scenarioId: string, typed: string): Promise<BrowserScreenPage> {
+    const { config } = await resolveScenarioBrowserSettings(
+      this.#deps.browser,
+      this.#deps.store,
+      scenarioId,
+    );
+    const target = parseOpenUrl(typed);
+    if (target.kind === 'invalid') throw new InvalidInput(target.reason);
+    if (target.kind === 'file') {
+      throw new InvalidInput('Only http and https addresses can be typed on the screen.');
+    }
+    let profile: ReturnType<typeof effectiveProfile>;
+    try {
+      profile = effectiveProfile(config);
+    } catch (error) {
+      throw error instanceof ToolFailure ? new PermissionDenied(error.message) : error;
+    }
+    const files = await this.#fileOrigin().catch((error: unknown) => {
+      throw new AdapterUnavailable(error instanceof Error ? error.message : 'No file origin.');
+    });
+    let refused: string | undefined;
+    const guard = makeGuard(
+      { scenarioId, config: { ...config, domains: 'any' }, networkAllow: [], files },
+      (refusal) => {
+        refused = refusal.reason;
+      },
+    );
+    const scope: BrowserScope = { scenarioId, profile, guard };
+    try {
+      const page = await this.#serial(scenarioId, () => this.#deps.session.open(scope, target.url));
+      return {
+        url: files.presentUrl(page.url).slice(0, 4096),
+        title: page.title.slice(0, 500),
+      };
+    } catch (error) {
+      if (error instanceof PermissionDenied && refused !== undefined) {
+        throw new PermissionDenied(refused);
+      }
+      throw error;
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -321,7 +416,9 @@ export class BrowserTools {
     let failure: Error | undefined;
     let done: ToolDone | undefined;
     try {
-      done = await this.#serial(scenarioId, () => this.#perform(ctx, settings));
+      done = await this.#held(ctx, settings, () =>
+        this.#serial(scenarioId, () => this.#perform(ctx, settings)),
+      );
     } catch (error) {
       failure = this.#mapError(error, ctx);
     }
@@ -344,6 +441,41 @@ export class BrowserTools {
     if (done === undefined)
       throw new ToolFailure('internal_error', 'The browser call gave no result.');
     return done;
+  }
+
+  /**
+   * The gate of the Producer's control (P16): the actions that change the page do not run while the
+   * Producer holds it. `browser.control.agent_while_producer`: `refuse` (default) refuses at once with
+   * `producer_in_control`; `wait` waits up to `wait_ms` for the page to be given back, then refuses.
+   * Reads and screenshots go through. The agent's write counts as running from here to its end, so
+   * the Producer cannot take the page in the middle of it.
+   */
+  async #held(
+    ctx: CallState,
+    settings: BrowserSettings,
+    work: () => Promise<ToolDone>,
+  ): Promise<ToolDone> {
+    const { scenarioId } = ctx;
+    if (!HELD_ACTIONS.has(ctx.action)) return work();
+    const { control } = this;
+    if (control.holder(scenarioId) === 'producer') {
+      const { agent_while_producer: mode, wait_ms: waitMs } = settings.config.control;
+      if (mode === 'wait') await control.waitReleased(scenarioId, waitMs);
+      if (control.holder(scenarioId) === 'producer') {
+        throw new ToolRefusal(
+          'producer_in_control',
+          mode === 'wait'
+            ? `The Producer is driving the page and did not give it back in ${String(waitMs)} ms. Try again later, or ask in the chat.`
+            : 'The Producer is driving the page right now. Read it (browser_read) if you need to see it, and try again later.',
+        );
+      }
+    }
+    control.beginAgent(scenarioId);
+    try {
+      return await work();
+    } finally {
+      control.endAgent(scenarioId);
+    }
   }
 
   #actionEvent(

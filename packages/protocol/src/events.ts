@@ -265,6 +265,14 @@ import {
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
 import {
+  BrowserControlChangedPayloadSchema,
+  BrowserScreenDegradedPayloadSchema,
+  BrowserScreenDeniedPayloadSchema,
+  BrowserScreenSocketClosedPayloadSchema,
+  BrowserScreenStartedPayloadSchema,
+  BrowserScreenStoppedPayloadSchema,
+} from './browser-screen-events.js';
+import {
   FilesEditRefusedPayloadSchema,
   FilesOpenedPayloadSchema,
   FilesSavedPayloadSchema,
@@ -660,6 +668,36 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'browser.approval',
     schemaVersion: 1,
     payload: BrowserApprovalPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.started',
+    schemaVersion: 1,
+    payload: BrowserScreenStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.stopped',
+    schemaVersion: 1,
+    payload: BrowserScreenStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.denied',
+    schemaVersion: 1,
+    payload: BrowserScreenDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.degraded',
+    schemaVersion: 1,
+    payload: BrowserScreenDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.socket_closed',
+    schemaVersion: 1,
+    payload: BrowserScreenSocketClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.control.changed',
+    schemaVersion: 1,
+    payload: BrowserControlChangedPayloadSchema,
   }),
   defineEventType({
     type: 'files.opened',
@@ -2020,6 +2058,12 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type BrowserScreenStartedPayload = DaemonEventPayloads['browser.screen.started'];
+export type BrowserScreenStoppedPayload = DaemonEventPayloads['browser.screen.stopped'];
+export type BrowserScreenDeniedPayload = DaemonEventPayloads['browser.screen.denied'];
+export type BrowserScreenDegradedPayload = DaemonEventPayloads['browser.screen.degraded'];
+export type BrowserScreenSocketClosedPayload = DaemonEventPayloads['browser.screen.socket_closed'];
+export type BrowserControlChangedPayload = DaemonEventPayloads['browser.control.changed'];
 export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
 export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
 export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
