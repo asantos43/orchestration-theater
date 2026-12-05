@@ -680,7 +680,7 @@ export class ApiServer {
   #checkRemoteToken(request: Request): Response | undefined {
     const remote = this.#options.remote;
     if (remote === undefined) return this.#checkToken(request);
-    if (remote.isRedeem(request)) return undefined;
+    if (remote.isRedeem(request) || remote.isBeacon(request)) return undefined;
     const match = /^Bearer +(\S+)$/i.exec(request.headers.get('authorization') ?? '');
     const given = match?.[1];
     if (given !== undefined) {

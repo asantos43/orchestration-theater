@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { isShellLine, oneLine, outputLines, shellCommandOf } from './shell.js';
+import { bangPlanFor, isShellLine, oneLine, outputLines, shellCommandOf } from './shell.js';
 
 describe('a line that is a ! command', () => {
   it('is the line whose first character that is not blank is !', () => {
@@ -44,5 +44,27 @@ describe('the lines of the output', () => {
     expect(
       outputLines('\u001b[31mred\u001b[0m\n\u001b]0;title\u0007ok\u0000\u0007\r\nend'),
     ).toEqual(['red', 'ok', 'end']);
+  });
+});
+
+describe('what a ! line does (ui.chat.bang)', () => {
+  it('auto opens the shell on a bare ! and runs a command in one line', () => {
+    expect(bangPlanFor('auto', '!')).toEqual({ kind: 'shell', first: undefined });
+    expect(bangPlanFor('auto', '  !  ')).toEqual({ kind: 'shell', first: undefined });
+    expect(bangPlanFor('auto', '!ls -la')).toEqual({ kind: 'line' });
+  });
+
+  it('interactive opens the shell for every !, with the command as its first line', () => {
+    expect(bangPlanFor('interactive', '!')).toEqual({ kind: 'shell', first: undefined });
+    expect(bangPlanFor('interactive', '!git status')).toEqual({
+      kind: 'shell',
+      first: 'git status',
+    });
+  });
+
+  it('line keeps the one-line run, and a line that is not a command is never a shell', () => {
+    expect(bangPlanFor('line', '!')).toEqual({ kind: 'line' });
+    expect(bangPlanFor('line', '!ls')).toEqual({ kind: 'line' });
+    expect(bangPlanFor('interactive', 'hello')).toEqual({ kind: 'line' });
   });
 });

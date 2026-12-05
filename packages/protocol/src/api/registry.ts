@@ -19,6 +19,7 @@ import { EXECUTOR_ROUTES } from './executors.js';
 import { FILE_ROUTES } from './files.js';
 import { IDEA_ROUTES } from './ideas.js';
 import { ORDER_ROUTES } from './orders.js';
+import { PERMISSION_ROUTES } from './permissions.js';
 import { PLAY_ROUTES } from './plays.js';
 import { PLUGIN_ROUTES } from './plugins.js';
 import { PROFILE_ROUTES } from './profiles.js';
@@ -37,6 +38,7 @@ import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 import { WEB_ROUTES } from './web.js';
 import { PAIRING_ROUTES } from './pairing.js';
+import { DISCOVERY_ROUTES } from './tailnet-discovery.js';
 
 /**
  * Every route of the daemon API, keyed by `id`. A resource keeps its routes in its own file of
@@ -62,6 +64,7 @@ export const API_ROUTES = {
   ...FILE_ROUTES,
   ...IDEA_ROUTES,
   ...ORDER_ROUTES,
+  ...PERMISSION_ROUTES,
   ...PLAY_ROUTES,
   ...PLUGIN_ROUTES,
   ...PROFILE_ROUTES,
@@ -82,6 +85,7 @@ export const API_ROUTES = {
   ...HEALTH_ROUTES,
   ...WEB_ROUTES,
   ...PAIRING_ROUTES,
+  ...DISCOVERY_ROUTES,
 } as const;
 
 export type ApiRouteId = keyof typeof API_ROUTES;

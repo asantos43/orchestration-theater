@@ -17,6 +17,7 @@ import {
   type SlashCommandResult,
 } from '@otheater/protocol';
 import { FakeChatServer } from './chat/fake-socket.test-support.js';
+import type { FakeTerminalServer } from './terminal-shell/fake-terminal.test-support.js';
 import type { ConnectResult, DaemonConnector, LiveDaemon } from './daemon-connection.js';
 
 /**
@@ -73,6 +74,8 @@ export interface FakeOnlineOptions {
   readonly runCommand?: ((line: string) => Promise<SlashCommandResult>) | undefined;
   /** What `readSettings` of the fake daemon answers (the `ui` of its configuration). Default: the defaults. */
   readonly readSettings?: (() => Promise<UiSettings>) | undefined;
+  /** The terminal sockets of the `!` (P13c): `ApiClient.terminal` is replaced with `server.open`. */
+  readonly terminal?: FakeTerminalServer | undefined;
 }
 
 /** A connector that is online with stores that no network feeds: the test fills them with `setState`. */
@@ -82,8 +85,9 @@ export function fakeOnline(options: FakeOnlineOptions = {}): FakeOnline {
   const client = new ApiClient({ url: 'http://127.0.0.1:9', token: 'test' });
   // The chat of P12 opens its sockets and reads the commands through the client: both are fakes.
   const chat = new FakeChatServer();
-  const fake = client as unknown as { chat: unknown; call: unknown };
+  const fake = client as unknown as { chat: unknown; call: unknown; terminal: unknown };
   fake.chat = chat.open;
+  if (options.terminal !== undefined) fake.terminal = options.terminal.open;
   // Only `GET /v1/commands` answers. Any other read (the Usage tab of P13) never settles: the tab
   // stays in its reading state, the same in every frame, instead of a wrong shape or a failure
   // whose moment depends on the machine.

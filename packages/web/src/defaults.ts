@@ -31,6 +31,7 @@ export const TAB_IDS = [
   'direct',
   'changes',
   'files',
+  'daemons',
   'shortcuts',
   'settings',
   'plugins',

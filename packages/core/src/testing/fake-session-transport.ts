@@ -197,7 +197,7 @@ class FakeDriver implements SessionDriver {
             { optionId: 'reject', name: 'Reject', kind: 'reject_once' },
           ],
         };
-        const answer: PermissionAnswer = this.#params.onPermission(request);
+        const answer: PermissionAnswer = await this.#params.onPermission(request);
         this.#transport.permissionRequests.push(request);
         this.#transport.permissionAnswers.push(answer);
         if (answer.outcome === 'cancelled') {

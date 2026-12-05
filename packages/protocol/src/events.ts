@@ -193,6 +193,10 @@ import { UsageNoticePayloadSchema, UsageRecordedPayloadSchema } from './usage-ev
 import {
   PermissionAnsweredPayloadSchema,
   PermissionAskedPayloadSchema,
+  PermissionDeniedPayloadSchema,
+  PermissionExpiredPayloadSchema,
+  PermissionGrantedPayloadSchema,
+  PermissionRequestedPayloadSchema,
 } from './permission-events.js';
 import {
   IdeaAddedPayloadSchema,
@@ -373,6 +377,13 @@ import {
   ApiRemoteStartedPayloadSchema,
   ApiTlsGeneratedPayloadSchema,
 } from './remote-events.js';
+import {
+  DiscoveryAvailablePayloadSchema,
+  DiscoveryFoundPayloadSchema,
+  DiscoveryLostPayloadSchema,
+  DiscoveryRejectedPayloadSchema,
+  DiscoveryUnavailablePayloadSchema,
+} from './discovery-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -567,6 +578,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'permission.answered',
     schemaVersion: 1,
     payload: PermissionAnsweredPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.requested',
+    schemaVersion: 1,
+    payload: PermissionRequestedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.granted',
+    schemaVersion: 1,
+    payload: PermissionGrantedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.denied',
+    schemaVersion: 1,
+    payload: PermissionDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'permission.expired',
+    schemaVersion: 1,
+    payload: PermissionExpiredPayloadSchema,
   }),
   defineEventType({
     type: 'attempt.checkpoint',
@@ -1752,6 +1783,32 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ApiDeviceRevokedPayloadSchema,
   }),
+  // The autodiscovery of the daemons on the tailnet (plan of Phase 12, P19).
+  defineEventType({
+    type: 'discovery.found',
+    schemaVersion: 1,
+    payload: DiscoveryFoundPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.lost',
+    schemaVersion: 1,
+    payload: DiscoveryLostPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.rejected',
+    schemaVersion: 1,
+    payload: DiscoveryRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.unavailable',
+    schemaVersion: 1,
+    payload: DiscoveryUnavailablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.available',
+    schemaVersion: 1,
+    payload: DiscoveryAvailablePayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1985,6 +2042,10 @@ export type SessionTurnTimeoutPayload = DaemonEventPayloads['session.turn_timeou
 export type SessionClosedPayload = DaemonEventPayloads['session.closed'];
 export type PermissionAskedPayload = DaemonEventPayloads['permission.asked'];
 export type PermissionAnsweredPayload = DaemonEventPayloads['permission.answered'];
+export type PermissionRequestedPayload = DaemonEventPayloads['permission.requested'];
+export type PermissionGrantedPayload = DaemonEventPayloads['permission.granted'];
+export type PermissionDeniedPayload = DaemonEventPayloads['permission.denied'];
+export type PermissionExpiredPayload = DaemonEventPayloads['permission.expired'];
 export type AttemptCheckpointPayload = DaemonEventPayloads['attempt.checkpoint'];
 export type AttemptSubmittedPayload = DaemonEventPayloads['attempt.submitted'];
 export type AttemptSubmitFailedPayload = DaemonEventPayloads['attempt.submit_failed'];
@@ -2205,6 +2266,11 @@ export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
 export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
 export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
 export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
+export type DiscoveryFoundPayload = DaemonEventPayloads['discovery.found'];
+export type DiscoveryLostPayload = DaemonEventPayloads['discovery.lost'];
+export type DiscoveryRejectedPayload = DaemonEventPayloads['discovery.rejected'];
+export type DiscoveryUnavailablePayload = DaemonEventPayloads['discovery.unavailable'];
+export type DiscoveryAvailablePayload = DaemonEventPayloads['discovery.available'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

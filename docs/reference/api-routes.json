@@ -4795,6 +4795,206 @@
       }
     },
     {
+      "id": "getDiscovery",
+      "method": "GET",
+      "path": "/v1/discovery",
+      "kind": "json",
+      "summary": "The daemons the last scan found on the tailnet (discovery.mode: tailnet)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "tailnet"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "pending",
+              "ok",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_socket",
+                  "refused",
+                  "timeout",
+                  "bad_response",
+                  "not_running"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "daemons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "daemonId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "host": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "address": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "fingerprint": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "owner": {
+                  "type": "string",
+                  "enum": [
+                    "same_user",
+                    "tag",
+                    "any"
+                  ]
+                },
+                "foundAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "seenAt": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "daemonId",
+                "version",
+                "host",
+                "address",
+                "port",
+                "fingerprint",
+                "owner",
+                "foundAt",
+                "seenAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "mode",
+          "state",
+          "reason",
+          "lastScanAt",
+          "nodes",
+          "daemons"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
+      "id": "getDiscoveryBeacon",
+      "method": "GET",
+      "path": "/v1/discovery/beacon",
+      "kind": "json",
+      "summary": "The probe of the autodiscovery: daemon id, version and fingerprint (no token on the VPN)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "daemonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "daemonId",
+          "version",
+          "fingerprint"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      }
+    },
+    {
       "id": "streamEvents",
       "method": "GET",
       "path": "/v1/events",
@@ -8802,6 +9002,100 @@
         "required": [
           "code",
           "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "answerPermission",
+      "method": "POST",
+      "path": "/v1/permissions/:requestId/answer",
+      "kind": "json",
+      "summary": "The Producer answers a permission question: the session resumes with the request allowed once or refused; `not_found` when it is no longer waiting (answered, expired or ended)",
+      "pathParams": [
+        "requestId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied"
+            ]
+          },
+          "waitedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "verdict",
+          "waitedMs"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "reject"
+            ]
+          }
+        },
+        "required": [
+          "answer"
         ],
         "additionalProperties": false
       }
@@ -24302,6 +24596,170 @@
       }
     },
     {
+      "id": "listPermissions",
+      "method": "GET",
+      "path": "/v1/scenarios/:scenarioId/permissions",
+      "kind": "json",
+      "summary": "The permission questions of a scenario that wait for the Producer, oldest first",
+      "pathParams": [
+        "scenarioId"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "scenarioId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "attempt",
+                    "direct"
+                  ]
+                },
+                "sessionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "playId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "demandId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "attemptId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  }
+                },
+                "pathCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "host": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "requestedAt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "deadlineAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "scenarioId",
+                "source",
+                "sessionId",
+                "title",
+                "tool",
+                "paths",
+                "pathCount",
+                "requestedAt",
+                "deadlineAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "scenarioId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "listScenarioPlays",
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/plays",
@@ -35224,7 +35682,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -35329,7 +35790,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {
@@ -35570,7 +36034,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -35675,7 +36142,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {
@@ -35949,7 +36419,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -36054,7 +36527,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {

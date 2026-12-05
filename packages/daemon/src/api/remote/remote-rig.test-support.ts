@@ -98,6 +98,8 @@ export interface RigOptions {
   /** The `config.yaml` text (only the `api` block matters). */
   readonly yaml: string;
   readonly interfaces?: InterfaceLister;
+  /** The id of this daemon; a test with two daemons gives each its own. Default {@link DAEMON_ID}. */
+  readonly daemonId?: DaemonId;
   /** Replaces some of the data paths (to make the certificate fail to be written). */
   readonly paths?: Partial<DataPaths>;
 }
@@ -145,11 +147,12 @@ export class RemoteRig {
   async boot(options: RigOptions): Promise<Booted> {
     const config = parseConfig(options.yaml);
     const paths: DataPaths = { ...this.paths, ...options.paths };
+    const daemonId = options.daemonId ?? DAEMON_ID;
     const remote = await startRemoteGateway(
       config,
       {
         paths,
-        daemonId: DAEMON_ID,
+        daemonId,
         logger: this.logger,
         situations: this.situations,
         now: () => this.clock,
@@ -165,7 +168,7 @@ export class RemoteRig {
       tokenMode: 'persistent',
       tokenFile: join(this.dir, 'api-token'),
       discoveryFile: join(this.dir, 'api.json'),
-      daemonId: DAEMON_ID,
+      daemonId,
       maxBodyBytes: 4096,
       rejectionWindowMs: config.api.rejection_events.every,
       now: () => this.clock,

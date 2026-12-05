@@ -17,7 +17,7 @@ import type { Logger } from '../logger.js';
 import { situationSubject, type SituationSink } from '../situations.js';
 import { phaseOf, UpdateStop } from './errors.js';
 import type { UpdateInstallKind } from './install.js';
-import { assetFor, parseManifest, type UpdateManifest } from './manifest.js';
+import { assetFor, parseManifest, type UpdateAssetKind, type UpdateManifest } from './manifest.js';
 import {
   checkChannel,
   checkExpiry,
@@ -98,6 +98,11 @@ export interface UpdateCheckerOptions {
   readonly logger: Pick<Logger, 'warn' | 'error' | 'info' | 'debug'>;
   /** The step that applies a ready version (P8); without it the version only waits. */
   readonly applier?: UpdateApplyHooks | undefined;
+  /**
+   * What is downloaded (Phase 12, P23b): `exe`, the default, or `setup` for an install for all users
+   * on Windows, whose update runs the new setup.exe as the administrator (N413).
+   */
+  readonly assetKind?: UpdateAssetKind | undefined;
 }
 
 interface Context {
@@ -277,7 +282,7 @@ export class UpdateChecker {
         staged.version,
       );
     }
-    const asset = assetFor(manifest, this.#o.platform);
+    const asset = assetFor(manifest, this.#o.platform, this.#o.assetKind);
     if (asset?.sha256 !== staged.asset.sha256 || asset.size !== staged.asset.size) {
       throw new UpdateStop(
         'sha256',
@@ -386,7 +391,7 @@ export class UpdateChecker {
     this.#tell('found', manifest.version, null, mode, `found:${manifest.version}`, context.manual);
     if (mode === 'check') return 'found';
 
-    const asset = assetFor(manifest, this.#o.platform);
+    const asset = assetFor(manifest, this.#o.platform, this.#o.assetKind);
     if (asset === undefined) {
       throw new UpdateStop(
         'no_asset',

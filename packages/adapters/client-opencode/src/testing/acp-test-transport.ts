@@ -499,11 +499,11 @@ export class AcpTestTransport implements SessionTransport {
       return undefined;
     };
     const app = client({ name: options.clientName ?? 'otheater' })
-      .onRequest(methods.client.session.requestPermission, ({ params: request }) => {
+      .onRequest(methods.client.session.requestPermission, async ({ params: request }) => {
         const route = routeOf(methods.client.session.requestPermission, request.sessionId);
         if (route === undefined) return CANCELLED;
         try {
-          const answer = route.onPermission(permissionRequestOf(request));
+          const answer = await route.onPermission(permissionRequestOf(request));
           return answer.outcome === 'selected'
             ? { outcome: { outcome: 'selected' as const, optionId: answer.optionId } }
             : CANCELLED;

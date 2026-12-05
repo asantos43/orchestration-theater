@@ -444,6 +444,9 @@ describe('parseConfig', () => {
       links: 'click',
       diff: 'color',
       highlight: 'on',
+      bang: 'auto',
+      bangSession: 'close',
+      bangInput: 'auto',
     });
     const yaml =
       'ui:\n  chat:\n    queue: hold\n    suggestions: 0\n    esc: off\n    decisionClick: select\n';
@@ -465,6 +468,9 @@ describe('parseConfig', () => {
       links: 'click',
       diff: 'color',
       highlight: 'on',
+      bang: 'auto',
+      bangSession: 'close',
+      bangInput: 'auto',
     });
     expect(parseConfig('ui:\n  chat:\n    directorFooter: off\n').ui.chat.directorFooter).toBe(
       'off',
@@ -1854,6 +1860,7 @@ describe('the direct session (P19, N44, N190)', () => {
       closed_kept: 10,
       idle_timeout: 1_800_000,
       orphans: 'on_close',
+      readonly_sandbox: 'sandbox',
     });
   });
 
@@ -1872,6 +1879,12 @@ describe('the direct session (P19, N44, N190)', () => {
       max_open: 1,
       idle_timeout: null,
     });
+    for (const mode of ['sandbox', 'check_writes', 'off']) {
+      expect(
+        parseConfig(`direct_session:\n  readonly_sandbox: ${mode}\n`).direct_session
+          .readonly_sandbox,
+      ).toBe(mode);
+    }
     for (const orphans of ['on_close', 'keep', 'discard', 'off']) {
       expect(parseConfig(`direct_session:\n  orphans: ${orphans}\n`).direct_session.orphans).toBe(
         orphans,
@@ -1889,7 +1902,30 @@ describe('the direct session (P19, N44, N190)', () => {
       'direct_session:\n  closed_kept: -1\n',
       'direct_session:\n  idle_timeout: soon\n',
       'direct_session:\n  orphans: sometimes\n',
+      'direct_session:\n  readonly_sandbox: maybe\n',
       'direct_session:\n  other: 1\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('the asynchronous approval of permissions (P15, N390)', () => {
+  it('is off by default, with a deadline of 10 minutes', () => {
+    expect(parseConfig('').permissions).toEqual({ async: 'off', deadline: 600_000 });
+  });
+
+  it('takes each mode and a deadline, or none', () => {
+    expect(parseConfig('permissions:\n  async: on\n').permissions.async).toBe('on');
+    expect(parseConfig('permissions:\n  deadline: 30s\n').permissions.deadline).toBe(30_000);
+    expect(parseConfig('permissions:\n  deadline: off\n').permissions.deadline).toBeNull();
+  });
+
+  it('refuses a bad mode, deadline or key', () => {
+    for (const bad of [
+      'permissions:\n  async: maybe\n',
+      'permissions:\n  deadline: soon\n',
+      'permissions:\n  other: 1\n',
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }
@@ -2755,8 +2791,35 @@ describe('updates (Phase 10, P7) [proposta]', () => {
       backup_before_migration: true,
       manifest_expiry: 'enforce',
       health_timeout: 60_000,
+      elevation: 'prompt',
+      elevation_timeout: 120_000,
       apply: { fs_retry: 'auto', fs_retry_timeout: 15_000 },
     });
+  });
+
+  it('takes each mode of updates.elevation and a wait between 10s and 30m (P23b) [proposta]', () => {
+    for (const mode of ['auto', 'prompt', 'never']) {
+      expect(parseConfig(`updates:\n  elevation: ${mode}\n`).updates.elevation).toBe(mode);
+    }
+    for (const [text, ms] of [
+      ['10s', 10_000],
+      ['5m', 300_000],
+      ['30m', 1_800_000],
+    ] as const) {
+      expect(
+        parseConfig(`updates:\n  elevation_timeout: ${text}\n`).updates.elevation_timeout,
+      ).toBe(ms);
+    }
+    for (const bad of [
+      'updates:\n  elevation: always\n',
+      'updates:\n  elevation: true\n',
+      'updates:\n  elevation_timeout: 9s\n',
+      'updates:\n  elevation_timeout: 31m\n',
+      'updates:\n  elevation_timeout: off\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+    expect(() => parseConfig('updates:\n  elevation_timeout: 9s\n')).toThrow(/between 10s and 30m/);
   });
 
   it('takes each mode of each key', () => {
@@ -3180,6 +3243,8 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
       terminal: { input: 'line' },
       workflows: { editor: 'sync' },
+      setup: { git_init: 'ask', first_run: 'auto' },
+      side_chat: { dock: 'auto', context: 'active_tab' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
     expect(parseConfig('web:\n  terminal:\n    input: raw\n').web.terminal.input).toBe('raw');
@@ -3194,6 +3259,24 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
     expect(() => parseConfig('web:\n  workflows:\n    editor: both\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  workflows:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('web.setup.git_init and web.side_chat (P9b, [proposta]): defaults, modes and bad values', () => {
+    expect(parseConfig('').web.setup).toEqual({ git_init: 'ask', first_run: 'auto' });
+    expect(parseConfig('web:\n  setup:\n    first_run: manual\n').web.setup.first_run).toBe(
+      'manual',
+    );
+    expect(() => parseConfig('web:\n  setup:\n    first_run: later\n')).toThrow(InvalidInput);
+    expect(parseConfig('').web.side_chat).toEqual({ dock: 'auto', context: 'active_tab' });
+    for (const mode of ['ask', 'always', 'never']) {
+      expect(parseConfig(`web:\n  setup:\n    git_init: ${mode}\n`).web.setup.git_init).toBe(mode);
+    }
+    const chat = parseConfig('web:\n  side_chat:\n    dock: tab\n    context: none\n').web
+      .side_chat;
+    expect(chat).toEqual({ dock: 'tab', context: 'none' });
+    expect(() => parseConfig('web:\n  setup:\n    git_init: maybe\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  side_chat:\n    dock: float\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  side_chat:\n    context: all\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {

@@ -18,7 +18,13 @@ import {
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WEB_SETUP_FIRST_RUN_MODES,
+  WEB_SETUP_GIT_INIT_MODES,
+  WEB_SIDE_CHAT_CONTEXT_MODES,
+  WEB_SIDE_CHAT_DOCK_MODES,
   WEB_WORKFLOWS_EDITOR_MODES,
+  WebSetupConfigSchema,
+  WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
   UiSetupConfigSchema,
   UiThemeModeSchema,
@@ -311,6 +317,23 @@ describe('ui.* schemas of the terminal', () => {
     }
     expect(WebWorkflowsConfigSchema.safeParse({ editor: 'both' }).success).toBe(false);
     expect(WebWorkflowsConfigSchema.safeParse({ wrap: true }).success).toBe(false);
+  });
+
+  it('has the modes of web.setup.git_init and of web.side_chat (P9b of Phase 12, [proposta])', () => {
+    expect([...WEB_SETUP_GIT_INIT_MODES]).toEqual(['ask', 'always', 'never']);
+    expect(WebSetupConfigSchema.parse({})).toEqual({ git_init: 'ask', first_run: 'auto' });
+    expect([...WEB_SETUP_FIRST_RUN_MODES]).toEqual(['auto', 'manual']);
+    expect(WebSetupConfigSchema.safeParse({ first_run: 'later' }).success).toBe(false);
+    for (const mode of WEB_SETUP_GIT_INIT_MODES) {
+      expect(WebSetupConfigSchema.parse({ git_init: mode }).git_init).toBe(mode);
+    }
+    expect(WebSetupConfigSchema.safeParse({ git_init: 'sometimes' }).success).toBe(false);
+    expect(WebSetupConfigSchema.safeParse({ other: 1 }).success).toBe(false);
+    expect([...WEB_SIDE_CHAT_DOCK_MODES]).toEqual(['auto', 'tab', 'off']);
+    expect([...WEB_SIDE_CHAT_CONTEXT_MODES]).toEqual(['active_tab', 'none']);
+    expect(WebSideChatConfigSchema.parse({})).toEqual({ dock: 'auto', context: 'active_tab' });
+    expect(WebSideChatConfigSchema.safeParse({ dock: 'float' }).success).toBe(false);
+    expect(WebSideChatConfigSchema.safeParse({ context: 'all' }).success).toBe(false);
   });
 
   it('has the default of ui.workflowsTab and refuses an unknown mode (P11 of Phase 11b, [proposta])', () => {

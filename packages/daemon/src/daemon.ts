@@ -41,6 +41,7 @@ import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
 import { startRemoteGateway } from './api/remote/start.js';
+import { registerDiscoveryRoutes, startDiscovery } from './discovery/start.js';
 import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
@@ -166,6 +167,7 @@ import { taskBaseIdOf } from './scenarios/service.js';
 import { attachmentRootsPolicy } from './scenarios/attachment-roots.js';
 import { AttachmentService } from './scenarios/attachments.js';
 import { DirectSessionService } from './direct/service.js';
+import { AsyncPermissionService } from './permissions/service.js';
 import { ShellCommandService } from './shell/service.js';
 import { createDaemonExhaustion } from './orchestration/exhaustion-wiring.js';
 import { createLateHandoff } from './orchestration/handoff-wiring.js';
@@ -245,6 +247,9 @@ import { detectInstallKind, updatePlatform, type UpdateInstallKind } from './upd
 import { embeddedPublicKeyPem } from './updates/key.js';
 import { createUpdateSource, type FetchFunction } from './updates/source.js';
 import { UpdateStaging } from './updates/staging.js';
+import { execRunner } from './service/command-runner.js';
+import { createSetupLauncher, type SetupLauncher } from './updates/setup/launcher.js';
+import { readInstallScope, type InstallInfo } from './updates/setup/scope.js';
 import { parsePublicKey } from './updates/verify.js';
 import { packageVersion } from './version.js';
 import { ClientRedetector, type ClientRedetectTrigger } from './client-redetect.js';
@@ -363,6 +368,14 @@ export interface UpdatesOptions {
   readonly fetch?: FetchFunction | undefined;
   readonly installKind?: UpdateInstallKind | undefined;
   readonly platform?: string | undefined;
+  /**
+   * For whom the install is (Phase 12, P23b; N413). Default: read from the registry on Windows for the
+   * `own` install. `'all'` makes the update run the new setup with the UAC; a test gives it, and
+   * `undefined` in the option keeps the default. [proposta]
+   */
+  readonly installInfo?: InstallInfo | undefined;
+  /** The elevated launch of the setup; default: the real one (PowerShell, UAC). Tests give a fake. */
+  readonly setupLauncher?: SetupLauncher | undefined;
 }
 
 export type StopReason = 'signal' | 'shutdown' | 'error';
@@ -1248,6 +1261,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     }
     return { status: 'ok' as const, version, pid: process.pid };
   });
+  // Phase 12, P19 (N381): the autodiscovery on the tailnet. `discovery.mode: off` (the default) starts
+  // nothing and `GET /v1/discovery` says `off`. The first scan does not hold the start of the daemon.
+  const discoveryService = startDiscovery(config, {
+    daemonId,
+    logger,
+    situations: composition.situations,
+    now: () => clock.now(),
+  });
+  registerDiscoveryRoutes(api.handlers, { daemonId, version, service: discoveryService, remote });
   // N323: the stop through the API, for a daemon the service manager does not reach. The answer
   // goes out first; the stop starts on the next turn of the event loop. Not held by the recovery
   // gate: a daemon still reconciling must be stoppable too.
@@ -1490,6 +1512,21 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // The rules of exhaustion (P19) come from the roles and the budget, which exist later: the runner
   // holds the port from the start and the daemon binds the real one once the budget is up.
   const exhaustion = createLateExhaustion();
+  // Phase 12, P15 (D6, N390): the asynchronous approval of permissions. The sessions of the attempts
+  // and the direct sessions ask it; with `permissions.async: off` it gives them no way to ask.
+  const permissions = new AsyncPermissionService({
+    store,
+    clock,
+    logger,
+    config: {
+      get async() {
+        return config.permissions.async;
+      },
+      get deadline() {
+        return config.permissions.deadline;
+      },
+    },
+  });
   const built = buildExecution(
     options,
     config,
@@ -1502,6 +1539,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     handoff.port,
     exhaustion.port,
     telemetry,
+    permissions,
   );
   const execution = built?.execution;
   const clientRedetector = built?.redetector;
@@ -1688,6 +1726,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       worktreeRoot: paths.worktrees,
       ideas: orchestration.ideas,
       opening: orchestration.opening,
+      permissions,
     });
     // P27 (N206): the worktrees of direct sessions a dead daemon left behind, by
     // `direct_session.orphans`. It runs before any request can open a session.
@@ -2119,6 +2158,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
         }
       };
       // First: no new request reaches a service that is about to stop (and `api.json` goes away).
+      await attempt('discovery', async () => discoveryService?.stop());
       await attempt('api', () => api.stop());
       // Phase 11, P5: the check of the disk ends (and the notices on their way are written) first.
       await attempt('disk guard', () => composition.disk.stop());
@@ -2314,11 +2354,27 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     const staging = new UpdateStaging(join(paths.dataDir, 'updates', 'staging'));
     const platform = wanted?.platform ?? updatePlatform();
     const runner = execution?.runner;
+    const exe = wanted?.exe ?? process.execPath;
+    // P23b (N413): an install for all users is updated by its setup, which asks for the UAC.
+    const installInfo =
+      installKind === 'own'
+        ? (wanted?.installInfo ??
+          (await readInstallScope({ platform: process.platform, run: execRunner, exe })))
+        : undefined;
+    const setupRoute =
+      installInfo?.scope === 'all'
+        ? {
+            info: installInfo,
+            launcher: wanted?.setupLauncher ?? createSetupLauncher(),
+            autostart: config.service.autostart,
+          }
+        : undefined;
     updateApply = new ApplyCoordinator({
       settings: config.updates,
       version,
       dataDir: paths.dataDir,
-      layout: installKind === 'own' ? layoutOf(wanted?.exe ?? process.execPath) : undefined,
+      layout: installKind === 'own' ? layoutOf(exe) : undefined,
+      setup: setupRoute,
       key,
       platform,
       staging,
@@ -2361,6 +2417,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       currentVersion: version,
       platform,
       installKind,
+      assetKind: setupRoute === undefined ? 'exe' : 'setup',
       key,
       source: createUpdateSource(
         config.updates.source === 'url' && config.updates.url !== undefined
@@ -2507,6 +2564,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     scenarioTemplates: orchestration?.templates,
     slash,
     direct,
+    permissions,
     trajectory,
     atif,
     analysis: analysisService,
@@ -2593,6 +2651,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     slash,
     setup,
     direct,
+    permissions,
     plugins: pluginPanel,
     appliedChanges,
     files: input.worktreeFiles,
@@ -2691,6 +2750,7 @@ function buildExecution(
   handoff: HandoffPort,
   exhaustion: ExhaustionPort,
   telemetry: TelemetryRuntime | undefined,
+  permissions: AsyncPermissionService,
 ):
   | {
       execution: Execution;
@@ -2808,6 +2868,7 @@ function buildExecution(
     situations: composition.situations,
     handoff,
     exhaustion,
+    permissions,
     ...(telemetry === undefined ? {} : { telemetry: telemetry.clients }),
     ...(composition.waitEvents === undefined ? {} : { waits: composition.waitEvents }),
     ...(options.resolveAttempt === undefined ? {} : { resolver: options.resolveAttempt }),

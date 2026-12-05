@@ -64,3 +64,55 @@ export const PermissionAnsweredPayloadSchema = z.strictObject({
   overruledRule: id.optional(),
   ...correlation,
 });
+
+// ---- the asynchronous approval (Phase 12, P15, D6, N390) ----
+
+/**
+ * The four events of a question to the Producer: `permission.requested` when the session stops to
+ * wait, and one of `permission.granted`, `permission.denied` or `permission.expired` when it
+ * resumes. They come in addition to `permission.asked` and `permission.answered`, which still tell
+ * what went back to the client (with the reasons `producer_approved`, `producer_denied` and
+ * `producer_expired`). The title of the tool call stays out of the events (it may carry a secret
+ * the model typed); the API that lists the pending questions has it. [proposta] All the fields.
+ */
+
+/** Where the session that asked runs. */
+export const PERMISSION_SOURCES = ['attempt', 'direct'] as const;
+
+const requestId = z.string().min(1).max(256);
+
+/** `permission.requested`: the session stopped and waits for the Producer. */
+export const PermissionRequestedPayloadSchema = z.strictObject({
+  requestId,
+  source: z.enum(PERMISSION_SOURCES),
+  ...requestFields,
+  /** ISO 8601; `null` when `permissions.deadline` is `off`. */
+  deadlineAt: z.string().min(1).max(64).nullable(),
+  ...correlation,
+});
+
+/** `permission.granted`: the Producer released the request. */
+export const PermissionGrantedPayloadSchema = z.strictObject({
+  requestId,
+  sessionId: id,
+  by: z.literal('producer'),
+  waitedMs: z.int().min(0),
+  ...correlation,
+});
+
+/** `permission.denied`: the Producer refused, or the session ended before the answer. */
+export const PermissionDeniedPayloadSchema = z.strictObject({
+  requestId,
+  sessionId: id,
+  by: z.enum(['producer', 'session_ended']),
+  waitedMs: z.int().min(0),
+  ...correlation,
+});
+
+/** `permission.expired`: the deadline came and the request was refused. */
+export const PermissionExpiredPayloadSchema = z.strictObject({
+  requestId,
+  sessionId: id,
+  waitedMs: z.int().min(0),
+  ...correlation,
+});

@@ -261,6 +261,9 @@ const NEVER_STARTS_AN_ATTEMPT: ReadonlySet<string> = new Set([
   'session.update',
   'tool.finished',
   'permission.answered',
+  'permission.granted',
+  'permission.denied',
+  'permission.expired',
 ]);
 
 function startsAnAttempt(type: string): boolean {

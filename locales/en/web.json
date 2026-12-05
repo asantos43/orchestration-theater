@@ -26,7 +26,8 @@
     "orders": "Orders",
     "bundles": "Bundles",
     "direct": "Direct session",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "daemons": "Daemons"
   },
   "cards": {
     "expandAll": "Expand all",
@@ -89,7 +90,7 @@
     "railTitle": "{{name}} · {{status}}",
     "plugins": "Plugins",
     "settings": "Settings",
-    "daemonTitle": "Local daemon · {{address}}",
+    "daemonTitle": "Local daemon · {{address}} (click: daemons and pairing)",
     "daemon": "Daemon · {{address}}",
     "themeTitle": "Switch theme (now: {{mode}})",
     "theme": "Theme",
@@ -1787,7 +1788,8 @@
     "hintRun": "Enter runs",
     "hintClose": "Esc closes",
     "groupScreens": "Open",
-    "groupScenarios": "Scenarios"
+    "groupScenarios": "Scenarios",
+    "groupSetup": "Setup"
   },
   "rename": {
     "title": "Rename the scenario",
@@ -1814,5 +1816,236 @@
     "noKey": "no key",
     "or": "or",
     "saveFailed": "The keymap could not be saved to the configuration."
+  },
+  "setup": {
+    "title": "Setup assistant",
+    "saved": "steps saved in the daemon",
+    "close": "Close",
+    "loading": "Opening the assistant…",
+    "back": "Back",
+    "exit": "Leave",
+    "next": "Continue",
+    "confirm": "Confirm and start",
+    "footer": "step {{step}} of {{total}} · Esc goes back a step",
+    "created": "Project {{name}} opened.",
+    "palette": {
+      "wizard": "Setup assistant (first run)"
+    },
+    "steps": {
+      "detect": "Detect",
+      "accounts": "Accounts",
+      "project": "Project",
+      "preset": "Preset",
+      "review": "Confirm"
+    },
+    "gate": {
+      "accounts": "Log in to at least one account to continue.",
+      "project": "Choose the project folder to continue.",
+      "preset": "Choose a preset to continue."
+    },
+    "detect": {
+      "intro": "These are the official clients OTheater uses as Executors. It only checks that they are installed; nothing is read from them.",
+      "none": "The daemon reported no clients.",
+      "found": "found",
+      "missing": "not found"
+    },
+    "accounts": {
+      "intro": "Connect at least one account. The login is each client's official one: OTheater never sees your password.",
+      "none": "The daemon has no accounts yet. Add one in Settings and come back.",
+      "openSettings": "Open Settings",
+      "login": "Log in (official login)",
+      "needsKey": "The API key is not in the vault. Add it in Settings.",
+      "kind": {
+        "token_plan": "subscription",
+        "api": "API key"
+      },
+      "state": {
+        "key": "key in the vault",
+        "logged_in": "valid login",
+        "pending": "waiting for the login",
+        "unknown": "login not checked",
+        "logged_out": "no login"
+      }
+    },
+    "login": {
+      "title": "Login of {{profile}}",
+      "terminal": "Run this command in a terminal and come back:",
+      "terminalDone": "I have logged in",
+      "noUrl": "(the client gave no address)",
+      "open": "Open",
+      "typeCode": "and type the code:",
+      "waiting": "Waiting for the official page to confirm…",
+      "simulate": "Simulate: the page accepted",
+      "simulateTitle": "Example data only: with no daemon, nothing says the login ended.",
+      "step1": "1. Open the official page:",
+      "step2": "2. Sign in with your account and authorize.",
+      "step3": "3. Paste the code the page shows here.",
+      "codeLabel": "Code from the official page",
+      "codePlaceholder": "code",
+      "confirmCode": "Confirm code",
+      "codeEmpty": "Paste the code the official page showed.",
+      "failed": "The login of {{profile}} did not work ({{reason}})."
+    },
+    "project": {
+      "title": "New project",
+      "go": "Open the project",
+      "intro": "Choose the project folder: type the path, climb the path or use one of your projects' folders.",
+      "pathLabel": "Folder path",
+      "pathPlaceholder": "/path/of/the/folder",
+      "pathEmpty": "Type the path of a folder.",
+      "crumbs": "Path",
+      "noSuggestions": "No projects yet. Type the path of a folder.",
+      "newFolder": "+ New folder here",
+      "newFolderLabel": "Name of the new folder",
+      "newFolderPlaceholder": "name of the new folder",
+      "newFolderCreate": "Create",
+      "use": "Use this folder",
+      "chosen": "Chosen folder:",
+      "name": "Project name",
+      "noGit": "no git",
+      "gitSwitch": "Start a git repository in this folder",
+      "git": {
+        "ask": "Start a git repository in this folder",
+        "always": "A git repository will be started in this folder (web.setup.git_init: always)",
+        "never": "The assistant will not start git (web.setup.git_init: never)"
+      },
+      "state": {
+        "missing": "the folder will be created",
+        "empty": "empty folder",
+        "files": "folder with files",
+        "repo": "git repository",
+        "inside_repo": "inside a git repository"
+      },
+      "refused": "The daemon does not open a folder with no git (projects.init.mode or projects.init.empty_mode: refuse). Turn git on above or change the key.",
+      "asks": "The daemon asks before it opens a folder with no git. Turn git on above or change projects.init.mode.",
+      "needsInit": "The daemon wants to know what to do with this folder with no git. Go back and turn git on, or change projects.init.mode."
+    },
+    "preset": {
+      "intro": "The preset (roles.preset) picks the Executor of each role from the accounts you connected.",
+      "label": "Preset",
+      "name": {
+        "quality": "Quality",
+        "balanced": "Balanced",
+        "economical": "Economical"
+      },
+      "desc": {
+        "quality": "The most capable models in each role; spends more of the quota.",
+        "balanced": "A middle way between quality and quota.",
+        "economical": "Smaller models where possible; saves the quota."
+      },
+      "warn": "Warn when security layer 3 is missing",
+      "warnHint": "Only shown when the daemon says layer 3 is not active."
+    },
+    "review": {
+      "intro": "Review. Nothing goes to config.yaml before you confirm.",
+      "ok": "ok",
+      "clients": "{{count}} official clients detected",
+      "accountsBadge": "{{ready}} of {{total}}",
+      "accounts": "accounts ready; the others stay for later (in Settings)",
+      "projectBadge": "project",
+      "as": "as",
+      "withGit": "· with git init",
+      "presetBadge": "preset"
+    }
+  },
+  "daemons": {
+    "col": {
+      "daemon": "Daemon",
+      "origin": "Origin",
+      "fingerprint": "Fingerprint",
+      "state": "State"
+    },
+    "origin": {
+      "local": "local",
+      "tailnet": "tailnet"
+    },
+    "state": {
+      "connected": "connected",
+      "available": "available",
+      "unpaired": "not paired",
+      "reconnecting": "reconnecting",
+      "disconnected": "disconnected"
+    },
+    "fingerprintUnknown": "make a code to see it",
+    "fingerprintProxy": "the proxy certificate (not the daemon's)",
+    "fingerprintLabel": "Fingerprint",
+    "address": "Address",
+    "ago": {
+      "never": "never",
+      "now": "just now",
+      "minutes": "{{n}} min ago",
+      "hours": "{{n}} h ago",
+      "days": "{{n}} days ago"
+    },
+    "devicesTitle": "Paired devices",
+    "devicesOne": "1 device",
+    "devicesMany": "{{n}} devices",
+    "devicesEmpty": "No device paired.",
+    "lastSeen": "last access {{when}}",
+    "revoke": "Revoke",
+    "askRevoke": "Revoke {{name}}? Its access ends now and its open connections close.",
+    "revokeYes": "Yes, revoke",
+    "revoked": "{{name}} was revoked.",
+    "sample": {
+      "note": "Remote access only over a VPN:",
+      "discovery": "discovery through the tailnet:",
+      "k1": {
+        "name": "this computer"
+      },
+      "k2": {
+        "name": "studio"
+      },
+      "k3": {
+        "name": "home-server"
+      },
+      "p1": {
+        "name": "Phone · browser",
+        "last": "3 min ago"
+      },
+      "p2": {
+        "name": "Laptop · desktop app",
+        "last": "yesterday 22:10"
+      },
+      "p3": {
+        "name": "Tablet · browser",
+        "last": "12 days ago"
+      }
+    },
+    "check": {
+      "before": "Check the fingerprint of",
+      "middle": "against the one it shows:",
+      "after": "Confirm only if they match."
+    },
+    "confirmPair": "Confirm and pair",
+    "foundTitle": "Daemons found",
+    "foundCount": "{{n}} found",
+    "thisDevice": "this device",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "pair": "Pair…",
+    "pairTitle": "Pair a device",
+    "expiresIn": "expires in {{left}}",
+    "pairHelp": "On the new device, open this daemon's address and type the code.",
+    "newCode": "Make a new code",
+    "generate": "Make a code",
+    "noCode": "no code open",
+    "noCodeOpen": "No code open. A code is good for a few minutes and works once.",
+    "codeUsed": "The code was used: a device has just paired.",
+    "codeExpired": "The code expired. Make another one.",
+    "notRunning": "Remote access is not running on this daemon, so there is no code to make.",
+    "remoteOn": "Remote access on:",
+    "remoteOff": "Remote access is off; without it there is no way to pair a device.",
+    "localName": "this computer",
+    "thisTitle": "This daemon",
+    "thisAside": "the one that serves this page",
+    "tailnetTitle": "Daemons found on the tailnet",
+    "tailnetNoPair": "pair it from the TUI or ot",
+    "discoveryUnavailable": "The discovery of the tailnet is not available right now (reason: {{reason}}). Check that Tailscale is running and discovery.socket.",
+    "degraded": {
+      "no_interface": "Remote access did not come up: there is no VPN interface. The daemon goes on with the local address only.",
+      "bind_failed": "Remote access did not come up: the address or the port could not be used. The daemon goes on with the local address only.",
+      "tls_failed": "Remote access did not come up: the certificate could not be made or read. The daemon goes on with the local address only.",
+      "no_public_url": "Remote access did not come up: the proxy's public address is missing. The daemon goes on with the local address only."
+    }
   }
 }

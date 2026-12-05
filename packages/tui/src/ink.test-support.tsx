@@ -105,6 +105,8 @@ export interface RenderAppOptions {
   /** How the chat opens its sockets, and where the history of the text box lives. */
   readonly chatSocket?: ChatPanelConfig['socket'];
   readonly history?: ChatPanelConfig['history'];
+  /** The terminal the shell of `!` takes over (P13c). */
+  readonly bangTerminal?: ChatPanelConfig['bangTerminal'];
   readonly tabContent?: TabContentMap | undefined;
   /** The routes of the setup assistant (P17); default: the ones of the connected client. */
   readonly setupApi?: SetupApi | undefined;
@@ -171,6 +173,7 @@ export async function renderApp(options: RenderAppOptions): Promise<RenderedApp>
       patch={options.patch}
       chatSocket={options.chatSocket}
       history={options.history}
+      bangTerminal={options.bangTerminal}
       tabContent={options.tabContent}
       setupApi={options.setupApi}
       keyEnvironment={options.keyEnvironment ?? LINUX_KEYS}

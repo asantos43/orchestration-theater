@@ -286,7 +286,9 @@ export interface SessionOpenParams {
   readonly mcpServers: readonly McpServerRef[];
   readonly normalizer: SessionNormalizer;
   /** Layer 2 of the permissions (architecture 5.8): answers every `session/request_permission`. */
-  readonly onPermission: (request: PermissionRequest) => PermissionAnswer;
+  readonly onPermission: (
+    request: PermissionRequest,
+  ) => PermissionAnswer | Promise<PermissionAnswer>;
   /**
    * Additive: the `_otheater/*` extension methods this session answers (`extensions()` of the
    * client adapter). A request of the client for such a method carries the `sessionId` it comes

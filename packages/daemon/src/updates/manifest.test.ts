@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
-import { UpdateStop } from './errors.js';
+import { phaseOf, UpdateStop } from './errors.js';
 import { assetFor, parseManifest } from './manifest.js';
 import { buildRelease, makeKeys } from './release-fixture.js';
 
@@ -88,5 +88,38 @@ describe('the manifest', () => {
       ],
     });
     expect(assetFor(manifest, 'win32-x64')).toBeUndefined();
+  });
+
+  it('gives the setup of the platform when it is asked for (an install for all users, P23b)', () => {
+    const manifest = parse({
+      assets: [
+        {
+          platform: 'win32-x64',
+          kind: 'exe',
+          name: 'otheater-win32-x64.exe',
+          size: 7,
+          sha256: 'a'.repeat(64),
+        },
+        {
+          platform: 'win32-x64',
+          kind: 'setup',
+          name: 'ot-setup.exe',
+          size: 5,
+          sha256: 'b'.repeat(64),
+        },
+      ],
+    });
+    expect(assetFor(manifest, 'win32-x64')?.name).toBe('otheater-win32-x64.exe');
+    expect(assetFor(manifest, 'win32-x64', 'exe')?.name).toBe('otheater-win32-x64.exe');
+    expect(assetFor(manifest, 'win32-x64', 'setup')?.name).toBe('ot-setup.exe');
+    expect(assetFor(manifest, 'linux-x64', 'setup')).toBeUndefined();
+  });
+});
+
+describe('what each reason of an update ends as', () => {
+  it('the reasons of the elevation and of the setup are failures', () => {
+    for (const reason of ['elevation_denied', 'elevation_failed', 'setup_failed'] as const) {
+      expect(phaseOf(reason)).toBe('failed');
+    }
   });
 });
