@@ -4,6 +4,8 @@ Versão 1, de 2026-12-01. Este documento divide em passos a Fase 12 da [arquitet
 
 A Fase 10b fechou em 2026-12-01 (#476 a #520, N382 a N384) [V: `git log`]. A Fase 12 começa depois dela (§12, item 12).
 
+**Fase fechada no nível automático em 2026-12-05 (N441).** Os passos P1 a P21d estão na main (#540 a #615). O aceite automático (`web-e2e`, `web-fidelity` em `fail` e `linux-tests`) passou [V]. Falta o roteiro do dono, em [docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md): a extensão no Opera real e o olhar visual. O P21e (chaves do grafo) entra depois, sem mudar o aceite.
+
 Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde, por squash, sem o ok do dono em cada PR. O PR deste plano também. A exceção é o P1: a web só implementa um painel novo depois de o dono olhar o mockup estendido (D1).
 
 **Regra central da fase:** a web segue **à risca** o mockup [`mockup/app.html`](framework-ideas/mockup/app.html) (ordem do dono, 2026-12-01: "Importante seguir a risca o mockup da interface").
@@ -70,7 +72,7 @@ Lido no código em 2026-12-01 [V]:
 
 | Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|---|
-| P0 | Plano e decisões (este documento) | — | nada | nada | em curso |
+| P0 | Plano e decisões (este documento) | — | nada | nada | feito |
 | P1 | Mockup estendido (D1), com o Terminal e o Navegador, e a revisão do dono | 1 | P0 | P2 a P6 | feito (branch fase12/p1-mockup-estendido) |
 | P1b | Tela do editor de workflows em grafo no mockup (N393), e a revisão do dono | 1 | P1 | P2 a P6 | feito (branch `fase12/p1b-editor-workflows`); tela aprovada pelo dono (N399) |
 | P1c | Telas sem desenho no mockup (N395): ditado, anexos, enfileirar, bifurcar, menus de modelo e esforço, `terminal_snippet`, chat lateral e o assistente; e a revisão do dono | 1 | P1 | P2 a P6, P1b | feito (#541); telas aprovadas pelo dono em 2026-12-02 (N410) |
@@ -100,7 +102,7 @@ Lido no código em 2026-12-01 [V]:
 | P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) feito (#595) |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | feito (#600) |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
-| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (#611); e2e de aceite feito (#612); P21b (desafio da extensão e id) feito (#613); P21c (limite do pareamento, pino nos sockets, expiração por ociosidade e nome limpo) feito (#614); P21d (fidelidade web em `fail`, N440) feito (branch `fase12/p21d-fidelidade`); falta o roteiro do dono (a extensão no Opera real e o olhar visual, [docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) |
+| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (#611); e2e de aceite feito (#612); P21b (desafio da extensão e id) feito (#613); P21c (limite do pareamento, pino nos sockets, expiração por ociosidade e nome limpo) feito (#614); P21d (fidelidade web em `fail`, N440) feito (#615); P21e (chaves do grafo, N441) em curso; fase fechada no nível automático (N441, 2026-12-05); falta o roteiro do dono (a extensão no Opera real e o olhar visual, [docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | feito (#544) |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
@@ -144,6 +146,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `fail` desde o P21d (N440) | P3 | D2 (N386), N401, N415 e N440 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
+| `web.fidelity.textAntialias` | `grayscale` (padrão; o Chromium roda com `--disable-lcd-text`, igual em qualquer máquina), `system` (segue o fontconfig do sistema) | P21d | N441 |
 | `tui.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P22a | N402; os modos [proposta] |
 | `tui.fidelity.threshold` | fração de células diferentes por métrica e por tela (estrutura, paleta, fundo, cor e peso); padrão `0.03` | P22a | [proposta] |
 | `tui.fidelity.textMinimum` | fração mínima de células com o mesmo caractere por tela; padrão `0.5` | P22a | [proposta] |
@@ -176,6 +179,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.terminal.input` | `auto` (tecla a tecla com PTY; linha editada na página sem PTY), `line`, `raw` | P13b | N414 (registrada no daemon e lida de `GET /v1/config`) |
 | `app.dictation.engine` | escolhido pela medição do P14 | P14 | §5.13 |
 | `web.workflows.editor` | `sync` (o grafo e o YAML editam o mesmo workflow, nas duas vias), `graph` (só o grafo; o YAML só para ler), `yaml` (só o YAML; o grafo só para ler) | P15b | N393 (os modos foram decididos pelo dono) |
+| `web.workflows.graph_fit` | `mockup` (padrão; a caixa do grafo como no mockup), `fit` (o grafo se ajusta à área) | P21e | N441 |
+| `web.workflows.graph_max_height` | altura máxima da caixa do grafo, em px; padrão 430 | P21e | N441 |
 | `web.dictation.partial` e `web.dictation.on_stop` | `show` (mostra o texto parcial ao ditar), `hide`; e `insert` (ao parar, a transcrição entra na caixa), `send`, `discard` | P14 | [proposta] (o motor de ditado é a medição do P14) |
 | `web.queue.on_stop` | `hold` (parar a resposta deixa a fila em pausa), `flush` (a fila segue), `clear` | P7 | [proposta] |
 | `web.fork.after` | `open` (abre o cenário bifurcado), `stay` (continua neste) | P7 | [proposta] |
@@ -963,7 +968,8 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
   - **A7**, `api.remote_device_idle_expiry` (duração ou `off`; padrão `90d` [proposta]): o último uso do token já era guardado com escrita limitada; um aparelho parado além do prazo é recusado e removido, com o evento `api.device.revoked` e `reason: idle`; aparelho antigo sem data de uso começa a contar da primeira leitura. A varredura acontece nos acessos (no máximo uma por minuto), sem timer: o evento pode atrasar até o próximo acesso. [N] não vale para a lista de extensões, e um aparelho com um único stream longo e nenhuma requisição pode expirar.
   - **A9**, `cleanPairName` (`@otheater/protocol`) limpa o `name` num só lugar, usado pelo aparelho e pela extensão por `requirePairName` (a sessão web não tem nome): NFC, sem sequências de escape (CSI, OSC, C1), sem controles, bidi, largura zero e BOM, espaços dobrados, no máximo 64 unidades; um nome sem nada imprimível é 400 e não gasta o código. O corpo da requisição aceita até 256 unidades antes da limpeza.
   - testes novos: `pair-throttle.test.ts`, `pinned-websocket.test.ts`, e casos no `vpn.e2e.test.ts` (429, nome hostil e pino do socket), no `gateway.test.ts` e no `devices.test.ts`.
-- **P21d (N440)**, feito (branch `fase12/p21d-fidelidade`): a fidelidade web voltou a `fail` (`web.fidelity.mode`), com as diferenças corrigidas na web, e a comparação cobre as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o assistente; `PENDING_SCREENS` ficou vazia. Rodada local [V]: 120 capturas, 0 acima do limite de 0,2%.
+- **P21d (N440)**, feito (#615): a fidelidade web voltou a `fail` (`web.fidelity.mode`), com as diferenças corrigidas na web, e a comparação cobre as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o assistente; `PENDING_SCREENS` ficou vazia. Rodada local [V]: 120 capturas, 0 acima do limite de 0,2%. Na CI, a tela Workflows passou do limite por uma diferença de antialiasing: o runner pede antialiasing subpixel (LCD) pelo fontconfig [N, inferido], e o Chromium cai para tons de cinza em camadas diferentes no mockup e na web [V, reproduzido com o LCD forçado no local]. A chave `web.fidelity.textAntialias` (`grayscale`, padrão, roda o Chromium com `--disable-lcd-text`; `system` segue o sistema) resolveu: run 47560913079, 120 capturas, 0 acima, maior desvio 0,007% [V].
+- **P21e (N441)**, em curso (branch `fase12/p21e-grafo-chaves`): as chaves `web.workflows.graph_fit` (`mockup`, padrão, o grafo com a caixa do mockup; `fit`, ajusta à área) e `web.workflows.graph_max_height` (padrão 430 px, o teto que antes era constante no `GraphView.tsx`).
 
 ### P22a. Fidelidade da TUI ao mockup (N402)
 
