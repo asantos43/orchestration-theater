@@ -38,6 +38,7 @@
     { "path": "packages/adapters/local-ollama" },
     { "path": "packages/adapters/usage-ccusage" },
     { "path": "packages/adapters/browser-playwright" },
-    { "path": "packages/adapters/sandbox-srt" }
+    { "path": "packages/adapters/sandbox-srt" },
+    { "path": "packages/browser-extension" }
   ]
 }

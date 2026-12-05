@@ -132,6 +132,12 @@ import {
   secretPathCheck,
   type BrowserTools,
 } from './browser/index.js';
+import {
+  ExtensionHub,
+  makeExtensionBrowser,
+  makeProfileResolver,
+  startExtensionGateway,
+} from './browser/extension/index.js';
 import { nodePathHost, registerWorkTools, type ToolsDeps } from './tools/index.js';
 import { hiddenBundleDocsTools, registerBundleDocsTools } from './mcp/docs-tools.js';
 import { registerReadTools } from './mcp/read-tools.js';
@@ -557,6 +563,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
   let directives: DirectiveService | undefined;
   let quota: QuotaService | undefined;
   let browserTools: BrowserTools | undefined;
+  let extensionHub: ExtensionHub | undefined;
   let telemetry: TelemetryRuntime | undefined;
   let pluginRegistry: PluginRegistry | undefined;
   let pluginEventLimiter: PluginEventLimiter | undefined;
@@ -783,15 +790,35 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     };
     // P6 (5.19): the browser tools. A write asks the Producer through the chat prompt queue;
     // `isSecret` is the one list of `security.secret_paths` (P4), the same the Sandbox uses.
-    if (composition.browser !== undefined) {
+    // Phase 12, P17: with `browser.extension.mode: on` the tools are served even where the daemon has
+    // no browser of its own (the extension is the Producer's browser); the router sends a call to the
+    // extension or to the other adapter by the profile of the call.
+    if (composition.browser !== undefined || config.browser.extension.mode === 'on') {
+      extensionHub = new ExtensionHub({
+        settings: () => config.browser.extension,
+        situations: composition.situations,
+        logger: composition.logger,
+      });
+      const extensionBrowser = makeExtensionBrowser({
+        hub: extensionHub,
+        config: () => config.browser,
+        logger: composition.logger,
+        other: composition.browser,
+      });
       browserTools = registerBrowserTools(handlers, {
         ...workDeps,
         browser: config.browser,
-        session: composition.browser,
+        session: extensionBrowser.session,
+        profile: makeProfileResolver({
+          hub: extensionHub,
+          situations: composition.situations,
+          clock: composition.clock,
+        }),
         dataDir: paths.dataDir,
         isSecret: secretPathCheck(config, homedir(), paths.dataDir),
         askApproval: (scenarioId, input) => orchestrationHandlers.openApproval(scenarioId, input),
       });
+      extensionHub.bindControl(browserTools.control);
       browserTools.startIdleLoop();
     }
     // Phase 8, P2: the OTLP receiver is up before any client starts, so each session is given its
@@ -1011,6 +1038,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       mcp,
       telemetry,
       browserTools,
+      extensionHub,
       pluginRegistry: installedPlugins,
       pluginEventLimiter: eventLimiter,
       pluginAggregator,
@@ -1068,6 +1096,8 @@ interface RunInput {
   readonly mcp: FrameworkMcpServer;
   readonly telemetry: TelemetryRuntime | undefined;
   readonly browserTools: BrowserTools | undefined;
+  /** The link to the browser extension of the Producer (P17 of Phase 12); `undefined` with no browser tools. */
+  readonly extensionHub: ExtensionHub | undefined;
   /** The installed plugins, opened before the MCP server (its aggregator reads them). */
   readonly pluginRegistry: PluginRegistry;
   /** `plugins.event_rate`: counts what the plugins send; its drops are a metric. */
@@ -1118,6 +1148,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     mcp,
     telemetry,
     browserTools,
+    extensionHub,
     pluginRegistry: plugins,
     pluginEventLimiter,
     pluginAggregator,
@@ -1249,6 +1280,18 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     situations: composition.situations,
     now: () => clock.now(),
   });
+  // Phase 12, P17: the routes of the browser extension; `browser.extension.mode: off` leaves them out.
+  const extensionGateway =
+    extensionHub === undefined
+      ? undefined
+      : await startExtensionGateway(config, {
+          hub: extensionHub,
+          paths,
+          daemonId,
+          logger,
+          situations: composition.situations,
+          now: () => clock.now(),
+        });
   const api = await ApiServer.start({
     port: config.api.port,
     token: await loadOrCreateApiToken(paths.apiToken, config.api.token, logger),
@@ -1266,6 +1309,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     gate,
     ...(web === undefined ? {} : { web }),
     ...(remote === undefined ? {} : { remote }),
+    ...(extensionGateway === undefined ? {} : { extension: extensionGateway }),
     websocket: {
       maxPayloadBytes: config.api.chat.max_message_bytes,
       maxPendingPongs: config.api.chat.max_pending_pongs,
@@ -2199,6 +2243,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       // First: no new request reaches a service that is about to stop (and `api.json` goes away).
       await attempt('discovery', async () => discoveryService?.stop());
       await attempt('api', () => api.stop());
+      await attempt('browser extension', async () => extensionGateway?.stop());
       // Phase 11, P5: the check of the disk ends (and the notices on their way are written) first.
       await attempt('disk guard', () => composition.disk.stop());
       // The `!` commands end (their whole process tree) before the services they report to stop.

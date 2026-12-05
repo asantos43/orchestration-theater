@@ -428,6 +428,15 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
 
+  packages/browser-extension:
+    devDependencies:
+      '@otheater/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   packages/client:
     dependencies:
       '@lezer/common':

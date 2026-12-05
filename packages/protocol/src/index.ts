@@ -33,6 +33,7 @@ export * from './discovery-events.js';
 export * from './scenario-template-events.js';
 export * from './update-events.js';
 export * from './browser-events.js';
+export * from './browser-extension-events.js';
 export * from './browser-screen-events.js';
 export * from './files-events.js';
 export * from './terminal-session-events.js';

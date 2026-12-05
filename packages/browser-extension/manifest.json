@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "OTheater",
+  "description": "Lets the OTheater agent work in your own browser, in tabs you can see, and stop it at any time.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["debugger", "tabs", "tabGroups", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "OTheater",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "stop-agent": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "MacCtrl+Shift+S"
+      },
+      "description": "Stop the agent: take the browser back at once"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

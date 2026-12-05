@@ -43,6 +43,7 @@ const PARSER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   trajectory: TRAJECTORY_ACTIONS,
   api: ['rotate-token', 'fingerprint'],
   pair: ['list', 'revoke'],
+  extension: ['pair-code', 'list', 'revoke'],
 };
 
 /** The lines of a section (`Options:`), up to the blank line that closes it. */

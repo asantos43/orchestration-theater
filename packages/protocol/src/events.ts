@@ -265,6 +265,16 @@ import {
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
 import {
+  BrowserExtensionConnectedPayloadSchema,
+  BrowserExtensionDegradedPayloadSchema,
+  BrowserExtensionDisconnectedPayloadSchema,
+  BrowserExtensionFallbackPayloadSchema,
+  BrowserExtensionPairedPayloadSchema,
+  BrowserExtensionRefusedPayloadSchema,
+  BrowserExtensionStoppedPayloadSchema,
+  BrowserExtensionWaitTimeoutPayloadSchema,
+} from './browser-extension-events.js';
+import {
   BrowserAnnotationAddedPayloadSchema,
   BrowserControlChangedPayloadSchema,
   BrowserScreenDegradedPayloadSchema,
@@ -717,6 +727,46 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'browser.annotation.added',
     schemaVersion: 1,
     payload: BrowserAnnotationAddedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.paired',
+    schemaVersion: 1,
+    payload: BrowserExtensionPairedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.connected',
+    schemaVersion: 1,
+    payload: BrowserExtensionConnectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.disconnected',
+    schemaVersion: 1,
+    payload: BrowserExtensionDisconnectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.stopped',
+    schemaVersion: 1,
+    payload: BrowserExtensionStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.wait_timeout',
+    schemaVersion: 1,
+    payload: BrowserExtensionWaitTimeoutPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.fallback',
+    schemaVersion: 1,
+    payload: BrowserExtensionFallbackPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.refused',
+    schemaVersion: 1,
+    payload: BrowserExtensionRefusedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.extension.degraded',
+    schemaVersion: 1,
+    payload: BrowserExtensionDegradedPayloadSchema,
   }),
   defineEventType({
     type: 'files.opened',
@@ -2140,6 +2190,16 @@ export type BrowserScreenDegradedPayload = DaemonEventPayloads['browser.screen.d
 export type BrowserScreenSocketClosedPayload = DaemonEventPayloads['browser.screen.socket_closed'];
 export type BrowserControlChangedPayload = DaemonEventPayloads['browser.control.changed'];
 export type BrowserAnnotationAddedPayload = DaemonEventPayloads['browser.annotation.added'];
+export type BrowserExtensionPairedPayload = DaemonEventPayloads['browser.extension.paired'];
+export type BrowserExtensionConnectedPayload = DaemonEventPayloads['browser.extension.connected'];
+export type BrowserExtensionDisconnectedPayload =
+  DaemonEventPayloads['browser.extension.disconnected'];
+export type BrowserExtensionStoppedPayload = DaemonEventPayloads['browser.extension.stopped'];
+export type BrowserExtensionWaitTimeoutPayload =
+  DaemonEventPayloads['browser.extension.wait_timeout'];
+export type BrowserExtensionFallbackPayload = DaemonEventPayloads['browser.extension.fallback'];
+export type BrowserExtensionRefusedPayload = DaemonEventPayloads['browser.extension.refused'];
+export type BrowserExtensionDegradedPayload = DaemonEventPayloads['browser.extension.degraded'];
 export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
 export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
 export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];

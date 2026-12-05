@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist-test",
+    "emitDeclarationOnly": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.test.ts", "src/**/*.test-support.ts", "src/chrome.d.ts"],
+  "references": [{ "path": "tsconfig.src.json" }, { "path": "../protocol/tsconfig.src.json" }]
+}

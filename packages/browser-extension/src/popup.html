@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OTheater</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1b1b1f;
+        --muted: #5f6368;
+        --line: #d0d4da;
+        --accent: #2457d6;
+        --danger: #b3261e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1c1d21;
+          --fg: #ececf0;
+          --muted: #a3a7ae;
+          --line: #3a3d44;
+          --accent: #7ea2ff;
+          --danger: #ff8a80;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        width: 300px;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+      p {
+        margin: 6px 0;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        margin: 8px 0 2px;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        margin: 8px 6px 0 0;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button.stop {
+        border-color: var(--danger);
+        color: var(--danger);
+        font-weight: 600;
+      }
+      button.primary {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      #error {
+        color: var(--danger);
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>OTheater</h1>
+    <p id="state" class="muted" role="status"></p>
+    <p id="error" role="alert"></p>
+
+    <form id="pair" hidden>
+      <label for="address" data-t="address"></label>
+      <input id="address" value="127.0.0.1:" autocomplete="off" spellcheck="false" />
+      <label for="code" data-t="code"></label>
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="off" />
+      <p class="muted" data-t="codeHint"></p>
+      <button class="primary" type="submit" data-t="pair"></button>
+    </form>
+
+    <div id="paired" hidden>
+      <button id="stop" class="stop" type="button" data-t="stop"></button>
+      <button id="resume" type="button" data-t="resume" hidden></button>
+      <button id="share" type="button"></button>
+      <button id="unpair" type="button" data-t="unpair"></button>
+      <p class="muted" id="hint"></p>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -125,7 +125,10 @@
       "one": "give exactly one trigger: --cron, --at, --every or --after-reset"
     },
     "missingPairDevice": "\"ot pair revoke\" needs the id of a device (see \"ot pair list\").",
-    "unknownPairAction": "Unknown action \"{{action}}\" for \"ot pair\" (list or revoke)."
+    "unknownPairAction": "Unknown action \"{{action}}\" for \"ot pair\" (list or revoke).",
+    "missingExtensionAction": "\"ot extension\" needs an action: pair-code, list or revoke.",
+    "missingExtensionDevice": "\"ot extension revoke\" needs the id of an extension (see \"ot extension list\").",
+    "unknownExtensionAction": "Unknown action \"{{action}}\" for \"ot extension\" (pair-code, list or revoke)."
   },
   "daemon": {
     "running": "OTheater daemon running (pid {{pid}}), data in {{dataDir}}. Press Ctrl+C to stop.",
@@ -1779,6 +1782,22 @@
           }
         }
       },
+      "extension": {
+        "summary": "Pair the browser extension with this daemon",
+        "description": "Manage the extension that lets the agent work in your own browser (browser.profile: extension). \"pair-code\" asks the running daemon for a code of six digits (it works once and expires in a few minutes) and shows it with the address to type in the popup of the extension. \"list\" shows the paired extensions and which are connected, and \"revoke\" cuts one off. The extension talks to the daemon over the loopback only.",
+        "usage": "ot extension <pair-code | list | revoke <id>>",
+        "actions": {
+          "pair-code": {
+            "summary": "Show a code to pair an extension"
+          },
+          "list": {
+            "summary": "List the paired extensions"
+          },
+          "revoke": {
+            "summary": "Revoke the token of an extension"
+          }
+        }
+      },
       "discover": {
         "summary": "List the daemons this daemon found on the tailnet",
         "description": "Ask the running daemon which daemons it found on the tailnet (discovery.mode: tailnet) and show one per line, with the address and the fingerprint of the certificate to check when pairing. It says why when the discovery is off or unavailable.",
@@ -1858,6 +1877,24 @@
     "revoked": "Device revoked. Its token no longer works and its open streams were closed.",
     "noDevices": "No paired devices.",
     "device": "{{id}}  {{name}}  paired {{createdAt}}  last seen {{lastSeen}}",
+    "never": "never"
+  },
+  "extension": {
+    "noApi": "No daemon is running on this data directory, or its API is off or its api.json is stale. Start it with \"ot daemon\" and try again.",
+    "noToken": "The api-token file is missing or cannot be read, so the daemon cannot be asked for a code.",
+    "unreachable": "Could not reach the daemon API at {{url}}.",
+    "off": "The browser extension is off: set browser.extension.mode to on and restart the daemon.",
+    "noSuchDevice": "There is no such extension, or the browser extension is off (browser.extension.mode).",
+    "rejected": "The daemon refused the request (HTTP {{status}}). The api-token file may be old: check that it belongs to this daemon.",
+    "failed": "The daemon could not answer (HTTP {{status}}).",
+    "code": "Pairing code: {{code}}\nIt works once and expires in {{seconds}} s. Type it in the popup of the extension; it is not saved anywhere.",
+    "address": "Address for the popup: {{url}}",
+    "revoked": "Extension revoked. Its token no longer works and its socket was closed.",
+    "noDevices": "No paired extensions.",
+    "device": "{{id}}  {{name}}  {{state}}  paired {{createdAt}}  last seen {{lastSeen}}",
+    "connected": "connected",
+    "offline": "not connected",
+    "stopped": "stopped by the Producer",
     "never": "never"
   },
   "discover": {

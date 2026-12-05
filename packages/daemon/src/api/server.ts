@@ -124,6 +124,29 @@ export interface ApiServerOptions {
    * Default: none, and the API is on the loopback only, exactly as it was.
    */
   readonly remote?: RemoteGateway;
+  /**
+   * The browser extension of the Producer (Phase 12, P17): the three routes it calls (the pairing,
+   * the ticket and the socket) are let in on the loopback by `Host` and an extension `Origin`, and
+   * their handlers check the credential (the code, the device token, the ticket). Default: none.
+   */
+  readonly extension?: ExtensionHooks;
+}
+
+/**
+ * What the server asks of the extension gateway (Phase 12, P17). The server owns the checks of
+ * the guard (`Host`, channel); the gateway owns what an extension is (its paths, its origins,
+ * its events).
+ */
+export interface ExtensionHooks {
+  /** Whether `request` is for one of the routes the extension calls with no owner token. */
+  isRequest(request: Request): boolean;
+  /** Whether the `Origin` of `request` is the one of an extension. */
+  allows(request: Request): boolean;
+  /** An extension request the guard refused (an event, `browser.extension.refused`). */
+  refused(request: Request, reason: 'bad_origin'): void;
+  /** Hands the server over to the gateway, once it listens, and then lets it register its handlers. */
+  attach(api: ApiServer): void;
+  register(handlers: ApiHandlers): void;
 }
 
 /** What the server asks of the sockets of the routes that upgrade the connection (P7). */
@@ -279,6 +302,10 @@ export class ApiServer {
         options.web?.sessions.endAll('rotated');
       });
     }
+    if (options.extension !== undefined) {
+      options.extension.attach(api);
+      options.extension.register(api.handlers);
+    }
     try {
       await api.#publish();
     } catch (error) {
@@ -376,6 +403,8 @@ export class ApiServer {
    */
   guard(request: Request): Response | undefined {
     const channel = this.#channelOf(request);
+    const extension = this.#guardExtension(request, channel);
+    if (extension !== undefined) return extension.refusal;
     const web = this.#options.web;
     // The web interface (files, cookie, sign-in) is the loopback's: no remote channel serves or takes it.
     if (web !== undefined && channel === 'local') {
@@ -578,10 +607,46 @@ export class ApiServer {
    */
   #guardSocket(request: Request, route: AnyApiRoute): Response | undefined {
     const channel = this.#channelOf(request);
-    const refused = this.#checkHost(request, channel) ?? this.#checkOrigin(request, channel);
+    const extension = this.#guardExtension(request, channel);
+    const refused =
+      extension === undefined
+        ? (this.#checkHost(request, channel) ?? this.#checkOrigin(request, channel))
+        : extension.refusal;
     if (refused !== undefined) return refused;
     if (route.query?.safeParse(queryOf(request)).success === true) return undefined;
     return this.rejectTicket(request);
+  }
+
+  /**
+   * The routes of the browser extension (Phase 12, P17): `undefined` when the request is not one of
+   * them, otherwise `refusal` is the answer to send (or `undefined` when the request may go on to
+   * the handler, which checks the credential). They are the loopback's: a remote channel never
+   * reaches them, and the `Origin` must be an extension's, which a page of the web cannot forge.
+   */
+  #guardExtension(
+    request: Request,
+    channel: Channel,
+  ): { readonly refusal: Response | undefined } | undefined {
+    const hooks = this.#options.extension;
+    if (hooks?.isRequest(request) !== true) return undefined;
+    if (channel !== 'local') {
+      return {
+        refusal: this.#reject(
+          'origin',
+          403,
+          'forbidden',
+          'The extension routes are the loopback only',
+          request,
+        ),
+      };
+    }
+    const host = this.#checkHost(request, channel);
+    if (host !== undefined) return { refusal: host };
+    if (hooks.allows(request)) return { refusal: undefined };
+    hooks.refused(request, 'bad_origin');
+    return {
+      refusal: this.#reject('origin', 403, 'forbidden', 'The Origin is not allowed', request),
+    };
   }
 
   /**
@@ -760,7 +825,11 @@ export class ApiServer {
       // A preflight carries no token by design: it is answered for an allowed origin only.
       if (request.method === 'OPTIONS' && origin !== null) {
         const channel = self.#channelOf(request);
-        const refused = self.#checkHost(request, channel) ?? self.#checkOrigin(request, channel);
+        const extension = self.#guardExtension(request, channel);
+        const refused =
+          extension === undefined
+            ? (self.#checkHost(request, channel) ?? self.#checkOrigin(request, channel))
+            : extension.refusal;
         if (refused !== undefined) return refused;
         return new Response(null, {
           status: 204,

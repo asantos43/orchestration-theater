@@ -77,6 +77,7 @@ describe('dataPaths', () => {
       apiTlsKey: join(root, 'api-tls-key.pem'),
       apiTlsCert: join(root, 'api-tls-cert.pem'),
       apiDevices: join(root, 'api-devices.json'),
+      apiExtensionDevices: join(root, 'api-extension-devices.json'),
       daemonId: join(root, 'daemon-id'),
       layout: join(root, 'layout'),
     });
