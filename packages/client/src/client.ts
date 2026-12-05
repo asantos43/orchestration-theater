@@ -33,6 +33,7 @@ import {
 import { ChatSocket, type ChatSocketOptions, type WebSocketConstructor } from './chat-socket.js';
 import { EventStream, type EventStreamOptions } from './event-stream.js';
 import { networkDetail, parseJsonText, retryAfterSeconds, type FetchLike } from './http.js';
+import { BrowserSocket, type BrowserSocketOptions } from './browser-socket.js';
 import { TerminalSocket, type TerminalSocketOptions } from './terminal-socket.js';
 
 /**
@@ -763,6 +764,31 @@ export class ApiClient {
         webSocket,
         createTicket: (id, signal) =>
           this.call(API_ROUTES.createTerminalTicket, { body: { scenarioId: id }, signal }),
+      },
+      scenarioId,
+      rest,
+    );
+  }
+
+  /**
+   * The browser screen socket of a scenario of this daemon (Phase 12, P16): the frames of the page
+   * the agent works in, and the control of it. It is not started: add the listeners, then call
+   * `start()` and `send({ type: 'watch' })`. Each connection gets its ticket by
+   * `POST /v1/browser-tickets` with this client's token (or its cookie), as the chat does.
+   * `webSocket` replaces the runtime's `WebSocket` (tests, or a runtime that has none). [proposta]
+   */
+  browser(
+    scenarioId: string,
+    options: BrowserSocketOptions & { readonly webSocket?: WebSocketConstructor | undefined } = {},
+  ): BrowserSocket {
+    const { webSocket, ...rest } = options;
+    return new BrowserSocket(
+      {
+        url: this.url,
+        daemonId: this.daemonId,
+        webSocket,
+        createTicket: (id, signal) =>
+          this.call(API_ROUTES.createBrowserTicket, { body: { scenarioId: id }, signal }),
       },
       scenarioId,
       rest,
