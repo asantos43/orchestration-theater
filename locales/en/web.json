@@ -8,6 +8,7 @@
     "trajectories": "Trajectories",
     "usage": "Usage",
     "terminal": "Terminal",
+    "browser": "Browser",
     "settings": "Settings",
     "plugins": "Plugins",
     "changes": "Changes",
@@ -921,6 +922,49 @@
       "closed": "disconnected"
     },
     "empty": "No open session. Use “+ new session”."
+  },
+  "browser": {
+    "control": "control:",
+    "holder": {
+      "agent": "Agent",
+      "producer": "you"
+    },
+    "take": "Take control",
+    "release": "Give back",
+    "viewOnly": "The screen is view-only (browser.screen.mode: view).",
+    "address": "Address",
+    "addressPlaceholder": "Type an address and press Enter",
+    "viewLabel": "Page of the agent's browser",
+    "noScenario": "Open a scenario to see its browser.",
+    "off": "The browser screen is off (browser.screen.mode: off).",
+    "unavailable": "This daemon cannot show the screen",
+    "noPage": "no page open",
+    "waiting": "waiting for the picture…",
+    "youControl": "● you are in control",
+    "live": "● live · {{width}}×{{height}}",
+    "emptyNoPage": "The agent has not opened a page yet.",
+    "emptyWaiting": "Waiting for the first picture of the page…",
+    "connection": {
+      "connecting": "connecting…",
+      "open": "connected",
+      "retrying": "reconnecting…",
+      "closed": "disconnected"
+    },
+    "sample": {
+      "shop": "Shop",
+      "products": "Products",
+      "cart": "Cart",
+      "help": "Help",
+      "loginTitle": "Sign in",
+      "loginText": "Use an account to follow your orders.",
+      "email": "E-mail",
+      "password": "Password",
+      "signIn": "Sign in",
+      "signInGoogle": "Sign in with Google",
+      "doneTitle": "Account connected",
+      "doneText": "Welcome, test user. Session created by the Google provider (mock).",
+      "toShop": "Go to the shop"
+    }
   },
   "workflows": {
     "loading": "Reading the library...",

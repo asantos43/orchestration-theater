@@ -23,6 +23,7 @@ export const TAB_IDS = [
   'trajectories',
   'usage',
   'terminal',
+  'browser',
   'agenda',
   'orders',
   'workflows',
