@@ -13,6 +13,13 @@ export interface Credentials {
   readonly address: string;
   readonly deviceId: string;
   readonly token: string;
+  /**
+   * P21b (N439): the daemon's id and the key of its challenge, from the pairing. Without them (an
+   * extension paired before P21b) the link skips the challenge, and a daemon that asks for it
+   * (`browser.extension.verify_daemon: challenge`) refuses the ticket until it is paired again.
+   */
+  readonly daemonId?: string;
+  readonly key?: string;
 }
 
 export interface SavedTab {
@@ -32,7 +39,11 @@ function isCredentials(value: unknown): value is Credentials {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
-    typeof v.address === 'string' && typeof v.deviceId === 'string' && typeof v.token === 'string'
+    typeof v.address === 'string' &&
+    typeof v.deviceId === 'string' &&
+    typeof v.token === 'string' &&
+    (v.daemonId === undefined || typeof v.daemonId === 'string') &&
+    (v.key === undefined || typeof v.key === 'string')
   );
 }
 

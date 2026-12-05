@@ -179,6 +179,9 @@ export class Agent {
       address: address.http,
       deviceId: paired.deviceId,
       token: paired.token,
+      ...(paired.daemonId === undefined || paired.key === undefined
+        ? {}
+        : { daemonId: paired.daemonId, key: paired.key }),
     });
     await this.#link.ensure();
   }
@@ -333,10 +336,21 @@ export class Agent {
   }
 }
 
-function pairedOf(body: unknown): { deviceId: string; token: string } | undefined {
+function pairedOf(
+  body: unknown,
+): { deviceId: string; token: string; daemonId?: string; key?: string } | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
-  const { deviceId, token } = body as Record<string, unknown>;
+  const { deviceId, token, daemonId, key } = body as Record<string, unknown>;
   if (typeof deviceId !== 'string' || typeof token !== 'string') return undefined;
   if (deviceId === '' || token.length < 16 || token.length > 256) return undefined;
+  // P21b: the daemon's id and the key of its challenge. A daemon from before it sends neither.
+  if (
+    typeof daemonId === 'string' &&
+    daemonId !== '' &&
+    typeof key === 'string' &&
+    /^[0-9a-f]{64}$/.test(key)
+  ) {
+    return { deviceId, token, daemonId, key };
+  }
   return { deviceId, token };
 }

@@ -28,6 +28,8 @@ describe('browser.extension', () => {
       max_frame: 700_000,
       heartbeat: 15_000,
       touch_hold: 5_000,
+      verify_daemon: 'challenge',
+      allowed_ids: [],
     });
   });
 
@@ -49,6 +51,23 @@ describe('browser.extension', () => {
         parseConfig(`browser:\n  extension:\n    max_frame: ${String(value)}\n`).browser.extension
           .max_frame,
       ).toBe(value);
+    }
+  });
+
+  it('takes verify_daemon (challenge or off) and the list of allowed ids (P21b, N439)', () => {
+    expect(
+      parseConfig('browser:\n  extension:\n    verify_daemon: off\n').browser.extension
+        .verify_daemon,
+    ).toBe('off');
+    expect(
+      parseConfig(
+        'browser:\n  extension:\n    allowed_ids:\n      - abcdefghijklmnopabcdefghijklmnop\n',
+      ).browser.extension.allowed_ids,
+    ).toEqual(['abcdefghijklmnopabcdefghijklmnop']);
+    for (const bad of ['verify_daemon: maybe', 'allowed_ids: [Not-An-Id]', 'allowed_ids: abc']) {
+      expect(() => parseConfig(`browser:\n  extension:\n    ${bad}\n`), bad).toThrow(
+        /browser\.extension/,
+      );
     }
   });
 

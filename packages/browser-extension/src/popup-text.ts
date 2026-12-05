@@ -49,6 +49,7 @@ const EN: Words = {
     connected: 'Connected to the daemon',
     waiting: 'Waiting for the daemon (trying again)',
     revoked: 'The daemon revoked this extension',
+    unverified: 'Daemon not verified: the token was not sent. Pair again if the daemon changed.',
   },
 };
 
@@ -72,6 +73,7 @@ const PT: Words = {
     connected: 'Conectado ao daemon',
     waiting: 'Esperando o daemon (tentando de novo)',
     revoked: 'O daemon revogou esta extensão',
+    unverified: 'Daemon não verificado: o token não foi enviado. Pareie de novo se o daemon mudou.',
   },
 };
 

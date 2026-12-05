@@ -122,6 +122,44 @@ describe('Agent.pair', () => {
     expect(net.sockets).toHaveLength(1);
   });
 
+  it('keeps the id of the daemon and the key of its challenge, and does the challenge before the token', async () => {
+    const { chrome, net, agent } = build();
+    const key = 'ab'.repeat(32);
+    // The challenge is never answered here (500): the link must not send the token.
+    net.replies.push({
+      status: 200,
+      body: { deviceId: 'dev9', token: TOKEN, daemonId: 'dm', key },
+    });
+    await agent.pair('127.0.0.1:7777', '123456');
+
+    expect(await new Settings(chrome.api.storage.local).credentials()).toEqual({
+      address: 'http://127.0.0.1:7777',
+      deviceId: 'dev9',
+      token: TOKEN,
+      daemonId: 'dm',
+      key,
+    });
+    expect(net.fetchCalls[1]?.url).toBe('http://127.0.0.1:7777/v1/extension/challenge');
+    expect(net.fetchCalls.slice(1).some((call) => JSON.stringify(call).includes(TOKEN))).toBe(
+      false,
+    );
+    expect(net.sockets).toHaveLength(0);
+  });
+
+  it('ignores a key that is not 64 hex characters (it keeps no key, so no challenge)', async () => {
+    const { chrome, net, agent } = build();
+    net.replies.push(
+      { status: 200, body: { deviceId: 'dev9', token: TOKEN, daemonId: 'dm', key: 'short' } },
+      { status: 200, body: { ticket: TICKET } },
+    );
+    await agent.pair('127.0.0.1:7777', '123456');
+    expect(await new Settings(chrome.api.storage.local).credentials()).toEqual({
+      address: 'http://127.0.0.1:7777',
+      deviceId: 'dev9',
+      token: TOKEN,
+    });
+  });
+
   it('says what is wrong, and sends nothing, for a bad address or code', async () => {
     const { net, agent } = build();
     await expect(agent.pair('example.com:7777', '123456')).rejects.toThrow(/127\.0\.0\.1/);

@@ -13,6 +13,7 @@ import type { ApiServer, ExtensionHooks } from '../../api/server.js';
 import type { Logger } from '../../logger.js';
 import type { SituationSink } from '../../situations.js';
 import type { ExtensionHub, ExtensionSettings } from './hub.js';
+import { ChallengePasses, challengeProof } from './challenge.js';
 import { ExtensionSocket } from './socket.js';
 
 /**
@@ -28,19 +29,32 @@ import { ExtensionSocket } from './socket.js';
  *   remote device's token never opens it.
  * - The token of the extension is sent in `Authorization` to ask for a ticket, and never in a URL.
  *   The ticket (32 random bytes, 30 s, one use) is the only thing that goes in the URL of the socket.
- * - No Origin pinning: any extension of the browser can ask. The credential is what lets it in, and a
- *   page of the web cannot forge the `chrome-extension://` scheme of the `Origin`. [N] Pinning the
- *   id of the OTheater extension is not done; an unpacked extension has an id of the Producer's own.
+ * - The `Origin` (P21b, N439): a page of the web cannot forge the `chrome-extension://<id>` scheme,
+ *   and the id is checked too. `browser.extension.allowed_ids` lists the ids that may call the routes;
+ *   empty accepts any id at the pairing and pins it to the device (`originId`), whose token then works
+ *   only from that id until it is paired again. [N] The id of the published extension is not fixed:
+ *   an unpacked one has an id of the Producer's own, so there is no id to ship as the default.
+ * - The challenge (P21b, N439): the daemon proves it holds the key of the pairing before the extension
+ *   sends the token (`challengeExtension`, see `challenge.ts`); with `verify_daemon: challenge` it
+ *   refuses the ticket of an extension that skipped it.
  */
 
-const ORIGIN_PREFIX = 'chrome-extension://';
+const ORIGIN_PATTERN = /^chrome-extension:\/\/([a-z0-9]{1,64})$/;
 const PAIR_PATH = '/v1/extension/pair';
+const CHALLENGE_PATH = '/v1/extension/challenge';
 const TICKET_PATH = '/v1/extension/tickets';
 const SOCKET_PATH = '/v1/extension/socket';
 
 interface TicketEntry {
   readonly session: DeviceSession;
+  readonly originId: string | undefined;
   readonly expiresAt: number;
+}
+
+/** The id of an extension in an `Origin` (`chrome-extension://<id>`), or `undefined`. */
+export function extensionIdOf(request: Request): string | undefined {
+  const origin = request.headers.get('origin');
+  return origin === null ? undefined : ORIGIN_PATTERN.exec(origin)?.[1];
 }
 
 /**
@@ -62,7 +76,8 @@ export class ExtensionTickets {
     return this.#entries.size;
   }
 
-  issue(session: DeviceSession): { ticket: string; expiresInMs: number } {
+  /** `originId`: the extension that asked; the socket must come from the same one (P21b). */
+  issue(session: DeviceSession, originId?: string): { ticket: string; expiresInMs: number } {
     this.#purge();
     if (this.#entries.size >= this.#max) {
       throw new ApiFailure('unavailable', 'Too many extension tickets are waiting', {
@@ -73,17 +88,19 @@ export class ExtensionTickets {
     const ticket = randomBytes(32).toString('base64url');
     this.#entries.set(ticket, {
       session,
+      originId,
       expiresAt: this.#now() + EXTENSION_TICKET_TTL_MS,
     });
     return { ticket, expiresInMs: EXTENSION_TICKET_TTL_MS };
   }
 
   /** The session of a ticket that is good (once: it is gone either way), or `undefined`. */
-  take(ticket: string): DeviceSession | undefined {
+  take(ticket: string, originId?: string): DeviceSession | undefined {
     const entry = this.#entries.get(ticket);
     if (entry === undefined) return undefined;
     this.#entries.delete(ticket);
     if (this.#now() >= entry.expiresAt || entry.session.signal.aborted) return undefined;
+    if (entry.originId !== undefined && entry.originId !== originId) return undefined;
     return entry.session;
   }
 
@@ -125,11 +142,13 @@ export class ExtensionGateway implements ExtensionHooks {
   readonly devices: DeviceStore;
   readonly pairCodes: PairCodes;
   readonly tickets: ExtensionTickets;
+  readonly passes: ChallengePasses;
   readonly #options: ExtensionGatewayOptions;
   #api: ApiServer | undefined;
 
   constructor(options: ExtensionGatewayOptions) {
     this.#options = options;
+    this.passes = new ChallengePasses(options.now);
     this.hub = options.hub;
     this.devices = options.devices;
     this.pairCodes = options.pairCodes;
@@ -143,17 +162,26 @@ export class ExtensionGateway implements ExtensionHooks {
 
   isRequest(request: Request): boolean {
     const { pathname } = new URL(request.url);
-    if (pathname === PAIR_PATH || pathname === TICKET_PATH) return request.method === 'POST';
+    if (pathname === PAIR_PATH || pathname === CHALLENGE_PATH || pathname === TICKET_PATH) {
+      return request.method === 'POST';
+    }
     return pathname === SOCKET_PATH && request.method === 'GET';
   }
 
+  /** An extension `Origin`, and its id in `browser.extension.allowed_ids` when that list is not empty. */
   allows(request: Request): boolean {
-    return request.headers.get('origin')?.startsWith(ORIGIN_PREFIX) === true;
+    const id = extensionIdOf(request);
+    if (id === undefined) return false;
+    const allowed = this.#options.settings().allowed_ids;
+    return allowed.length === 0 || allowed.includes(id);
   }
 
-  refused(request: Request, reason: 'bad_origin'): void {
+  refused(request: Request): void {
     const { pathname } = new URL(request.url);
-    this.#refused(reason, pathname === PAIR_PATH ? 'pair' : 'connect');
+    const step =
+      pathname === PAIR_PATH ? 'pair' : pathname === CHALLENGE_PATH ? 'challenge' : 'connect';
+    // A scheme that is not an extension's is `bad_origin`; an extension the list leaves out, `bad_id`.
+    this.#refused(extensionIdOf(request) === undefined ? 'bad_origin' : 'bad_id', step);
   }
 
   attach(api: ApiServer): void {
@@ -162,6 +190,7 @@ export class ExtensionGateway implements ExtensionHooks {
       // A ticket is made with a device token and not the owner's, but one tied to a past token has
       // no reason to outlive a rotation (the owner rotates to lock everything).
       this.tickets.clear();
+      this.passes.clear();
     });
   }
 
@@ -169,7 +198,7 @@ export class ExtensionGateway implements ExtensionHooks {
     const { devices, pairCodes, hub, situations, logger, daemonId } = this.#options;
     handlers.register(
       'pairExtension',
-      async ({ body }) => {
+      async ({ body, request }) => {
         const maxDevices = this.#options.settings().max_devices;
         const outcome = pairCodes.redeem(body.code, () =>
           devices.size >= maxDevices ? 'devices_full' : undefined,
@@ -185,7 +214,13 @@ export class ExtensionGateway implements ExtensionHooks {
             details: { reason: outcome.reason },
           });
         }
-        const added = await devices.add(body.name);
+        // The key of the challenge (P21b): made here, shown once, kept for this device only.
+        const key = randomBytes(32).toString('hex');
+        const originId = extensionIdOf(request);
+        const added = await devices.add(body.name, {
+          key,
+          ...(originId === undefined ? {} : { originId }),
+        });
         situations.record('browser.extension.paired', {
           deviceId: added.id,
           label: body.name,
@@ -197,13 +232,35 @@ export class ExtensionGateway implements ExtensionHooks {
         );
         return new Response(
           JSON.stringify(
-            ExtensionPairedSchema.parse({ deviceId: added.id, token: added.token, daemonId }),
+            ExtensionPairedSchema.parse({
+              deviceId: added.id,
+              token: added.token,
+              daemonId,
+              key,
+            }),
           ),
           {
             status: 200,
             headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
           },
         );
+      },
+      { command: false },
+    );
+    handlers.register(
+      'challengeExtension',
+      ({ body, request }) => {
+        const extras = devices.extrasOf(body.deviceId);
+        if (extras?.key === undefined) {
+          // No such device, or one paired before the challenge existed: nothing to prove with.
+          this.#refused('bad_challenge', 'challenge');
+          throw new ApiFailure('unauthorized', 'No challenge can be answered for this device', {
+            details: { reason: 'bad_challenge' },
+          });
+        }
+        this.#checkPinnedId(extras.originId, request, 'challenge');
+        this.passes.mark(body.deviceId);
+        return { daemonId, hmac: challengeProof(extras.key, body.nonce, daemonId) };
       },
       { command: false },
     );
@@ -218,7 +275,19 @@ export class ExtensionGateway implements ExtensionHooks {
             headers: { 'www-authenticate': 'Bearer realm="otheater-extension"' },
           });
         }
-        return this.tickets.issue(session);
+        this.#checkPinnedId(devices.extrasOf(session.id)?.originId, request, 'connect');
+        // The proof comes first, then the token: a daemon that asks for it refuses an extension that
+        // skipped it (one paired before P21b, or one that never did the challenge).
+        if (
+          this.#options.settings().verify_daemon === 'challenge' &&
+          !this.passes.take(session.id)
+        ) {
+          this.#refused('no_challenge', 'connect');
+          throw new ApiFailure('forbidden', 'The extension must check this daemon first', {
+            details: { reason: 'no_challenge' },
+          });
+        }
+        return this.tickets.issue(session, extensionIdOf(request));
       },
       { command: false },
     );
@@ -232,7 +301,7 @@ export class ExtensionGateway implements ExtensionHooks {
         ) {
           throw new ApiFailure('invalid_input', 'This route opens a WebSocket');
         }
-        const session = this.tickets.take(query.ticket);
+        const session = this.tickets.take(query.ticket, extensionIdOf(request));
         if (session === undefined) {
           this.#refused('bad_token', 'connect');
           return api.rejectTicket(request);
@@ -302,12 +371,30 @@ export class ExtensionGateway implements ExtensionHooks {
   async stop(): Promise<void> {
     this.hub.closeAll();
     this.tickets.clear();
+    this.passes.clear();
     await this.devices.flush();
   }
 
   #need(): ApiServer {
     if (this.#api === undefined) throw new ApiFailure('unavailable', 'The API is not ready');
     return this.#api;
+  }
+
+  /**
+   * The id pinned at the pairing (`originId`) must be the `Origin` of this request: a token taken to
+   * another extension, or a process that forges another id, is refused (403, `bad_id`). A device
+   * paired before P21b has none pinned.
+   */
+  #checkPinnedId(
+    pinned: string | undefined,
+    request: Request,
+    step: 'challenge' | 'connect',
+  ): void {
+    if (pinned === undefined || extensionIdOf(request) === pinned) return;
+    this.#refused('bad_id', step);
+    throw new ApiFailure('forbidden', 'The Origin is not the one this extension was paired from', {
+      details: { reason: 'bad_id' },
+    });
   }
 
   #pairReason(reason: ApiPairRejectReason): BrowserExtensionRefusalReason {
@@ -321,7 +408,7 @@ export class ExtensionGateway implements ExtensionHooks {
     }
   }
 
-  #refused(reason: BrowserExtensionRefusalReason, step: 'pair' | 'connect'): void {
+  #refused(reason: BrowserExtensionRefusalReason, step: 'pair' | 'challenge' | 'connect'): void {
     this.#options.situations.record('browser.extension.refused', { reason, step });
     this.#options.logger.warn({ reason, step }, 'a browser extension request was refused');
   }

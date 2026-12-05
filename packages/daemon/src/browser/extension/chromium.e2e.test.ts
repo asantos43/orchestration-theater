@@ -155,6 +155,10 @@ interface World {
   readonly picks: { scenarioId: string; element: BrowserElementInfo }[];
   readonly gateway: ExtensionGateway;
   readonly hub: ExtensionHub;
+  /** The id of the extension loaded in the test Chromium (the host of its `chrome-extension://` origin). */
+  readonly extensionId: string;
+  /** What the extension keeps of its pairing in `chrome.storage.local` (the popup page reads it). */
+  stored: () => Promise<Json>;
   /** Runs a message of the popup (what a click on its buttons sends) and gives the answer. */
   popup: (message: Json) => Promise<Json>;
   /** The tab of the page the agent opened, by the DevTools protocol of the test. */
@@ -399,6 +403,11 @@ async function startWorld(): Promise<World> {
     picks,
     gateway,
     hub,
+    extensionId,
+    stored: async () =>
+      asJson(
+        asJson(await evaluate("chrome.storage.local.get('otheater.credentials')")).value ?? {},
+      ),
     popup,
     pageSession,
     scope: (scenarioId) => ({ scenarioId, profile: 'extension', guard: allowAll }),
@@ -461,6 +470,26 @@ describe.skipIf(!HAS_CHROMIUM && !MUST_RUN)(
         expect.objectContaining({ devices: 1 }),
       ]);
       expect(situations.of('browser.extension.refused')).toEqual([]);
+    });
+
+    it('proved the daemon with the challenge before it sent the token (P21b)', async () => {
+      const { gateway, hub, extensionId, stored } = need();
+      // The config of the test is the default: `verify_daemon: challenge`. The daemon gives a ticket
+      // only to an extension that answered a challenge a moment before, so a connected extension is
+      // one that did the challenge with the key of its pairing, in the real service worker.
+      const [device] = gateway.devices.list();
+      if (device === undefined) throw new Error('no device was paired');
+      const extras = gateway.devices.extrasOf(device.id);
+      expect(extras?.key).toMatch(/^[0-9a-f]{64}$/);
+      // The daemon pinned the id of the extension that paired (A4).
+      expect(extras?.originId).toBe(extensionId);
+      // The extension keeps the same key and the id of this daemon.
+      const credentials = asJson(asJson(await stored())['otheater.credentials'] ?? {});
+      expect(credentials.key).toBe(extras?.key);
+      expect(credentials.daemonId).toBe(DAEMON_ID);
+      expect(hub.has(device.id)).toBe(true);
+      // Nothing was left waiting on the daemon: the proof was used for the ticket.
+      expect(gateway.passes.size).toBe(0);
     });
 
     it('opens a local page, reads it, types, clicks and presses a key', async () => {
