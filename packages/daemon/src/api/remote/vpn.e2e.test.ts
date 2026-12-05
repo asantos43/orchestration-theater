@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
-import { connect } from 'node:tls';
+import { connect, createServer as createTlsServer } from 'node:tls';
 import { join } from 'node:path';
 import { DaemonDirectory, MemoryDaemonListStore } from '@otheater/client';
 import {
@@ -11,6 +11,7 @@ import {
   PinnedFetchError,
   pairDaemon,
   pinnedFetch,
+  pinnedWebSocket,
   redeemPairCode,
 } from '@otheater/client/node';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -296,6 +297,81 @@ describe('api.remote: vpn', () => {
       expect(rig.everythingSaid()).not.toContain(wrong);
     });
 
+    it('the window limit refuses with 429 and Retry-After before the code is looked at (P21c, A5)', async () => {
+      const { local, url, fingerprint, remote } = await bootVpn(
+        `${VPN_YAML}  pair:\n    throttle_max: 2\n    throttle_window: 1m\n`,
+      );
+      const { code } = await rig.issueCode(local);
+      const wrong = code === '000000' ? '000001' : '000000';
+      const attempt = (digits: string) =>
+        rawCall(`${url}/v1/pair/redeem`, {
+          method: 'POST',
+          body: { code: digits, name: 'Phone' },
+        });
+      expect((await attempt(wrong)).status).toBe(401);
+      expect((await attempt(wrong)).status).toBe(401);
+      // The window is full: even the right digits get 429, and the refusal spends no try of the code.
+      const refused = await attempt(code);
+      expect(refused.status).toBe(429);
+      expect(refused.headers['retry-after']).toBe('60');
+      expect(refused.json()).toMatchObject({
+        error: { code: 'rate_limited', details: { reason: 'throttled', retryAfterMs: 60_000 } },
+      });
+      expect(rig.situations.of('api.pair.throttled')).toEqual([
+        { surface: 'device', retryAfterMs: 60_000, suppressed: 0 },
+      ]);
+      expect(remote?.devices.size).toBe(0);
+      // A minute later the same code, with two wrong tries spent of five, still works.
+      rig.clock += 60_001;
+      const device = await redeemPairCode({ url, code, deviceName: 'Phone', fingerprint });
+      expect(device.deviceId).toBeTruthy();
+    });
+
+    it('the window limit can be turned off', async () => {
+      const { local, url } = await bootVpn(
+        `${VPN_YAML}  pair:\n    throttle: off\n    throttle_max: 1\n    max_attempts: 20\n`,
+      );
+      const { code } = await rig.issueCode(local);
+      const wrong = code === '000000' ? '000001' : '000000';
+      for (let i = 0; i < 5; i += 1) {
+        const answer = await rawCall(`${url}/v1/pair/redeem`, {
+          method: 'POST',
+          body: { code: wrong, name: 'Phone' },
+        });
+        expect(answer.status).toBe(401);
+      }
+      expect(rig.situations.of('api.pair.throttled')).toEqual([]);
+    });
+
+    it('cleans a hostile name before the list, the event and the log (P21c, A9)', async () => {
+      const { local, url, fingerprint, remote } = await bootVpn();
+      const { code } = await rig.issueCode(local);
+      const device = await redeemPairCode({
+        url,
+        code,
+        deviceName: '\u001b[31mEvil‮\u0007\u001b]0;owned\u0007 Phone\n',
+        fingerprint,
+      });
+      expect(remote?.devices.list().map((item) => item.name)).toEqual(['Evil Phone']);
+      expect(device.deviceId).toBeTruthy();
+      const said = rig.everythingSaid();
+      expect(said).not.toContain('\\u001b');
+      expect(said).not.toContain('\\u202e');
+      expect(said).not.toContain('owned');
+    });
+
+    it('a name with nothing printable left is 400 and costs no code', async () => {
+      const { local, url, fingerprint } = await bootVpn();
+      const { code } = await rig.issueCode(local);
+      const answer = await rawCall(`${url}/v1/pair/redeem`, {
+        method: 'POST',
+        body: { code, name: '\u001b[2J‮' },
+      });
+      expect(answer.status).toBe(400);
+      const device = await redeemPairCode({ url, code, deviceName: 'Phone', fingerprint });
+      expect(device.deviceId).toBeTruthy();
+    });
+
     it('refuses a pairing when the list of devices is full, and keeps the code', async () => {
       const { local, url, fingerprint } = await bootVpn(`${VPN_YAML}  pair:\n    max_devices: 1\n`);
       await pair(url, fingerprint, local, 'First');
@@ -321,6 +397,78 @@ describe('api.remote: vpn', () => {
         body: { code: 'abc', name: 'Phone' },
       });
       expect(answer.status).toBe(400);
+    });
+  });
+
+  describe('the pinned socket (P21c, A6)', () => {
+    /** A TLS server with the certificate of the daemon that counts the bytes it is sent, and answers none. */
+    async function spy(): Promise<{
+      url: string;
+      received: () => number;
+      stop: () => Promise<void>;
+    }> {
+      let received = 0;
+      const server = createTlsServer(
+        {
+          cert: await readFile(rig.paths.apiTlsCert),
+          key: await readFile(rig.paths.apiTlsKey),
+        },
+        (socket) => {
+          socket.on('data', (chunk: Buffer) => {
+            received += chunk.length;
+          });
+          socket.on('error', () => undefined);
+        },
+      );
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const port = (server.address() as { port: number }).port;
+      return {
+        url: `wss://127.0.0.1:${String(port)}/v1/chat?ticket=secret-ticket`,
+        received: () => received,
+        stop: () =>
+          new Promise<void>((resolve) =>
+            server.close(() => {
+              resolve();
+            }),
+          ),
+      };
+    }
+
+    const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('a wrong fingerprint cuts the socket before a byte, the ticket in the URL included', async () => {
+      await bootVpn();
+      const server = await spy();
+      try {
+        const Socket = pinnedWebSocket('ab'.repeat(32));
+        const socket = new Socket(server.url);
+        const error = await new Promise<unknown>((resolve) => {
+          socket.addEventListener('error', (event) => {
+            resolve((event as { error?: unknown }).error);
+          });
+        });
+        expect(error).toBeInstanceOf(PinnedFetchError);
+        expect((error as PinnedFetchError).code).toBe(FINGERPRINT_MISMATCH);
+        await sleep(100);
+        expect(server.received()).toBe(0);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('the right fingerprint lets the upgrade request go out', async () => {
+      const { fingerprint } = await bootVpn();
+      const server = await spy();
+      try {
+        const Socket = pinnedWebSocket(fingerprint);
+        const socket = new Socket(server.url);
+        socket.addEventListener('error', () => undefined);
+        for (let i = 0; i < 100 && server.received() === 0; i += 1) await sleep(20);
+        expect(server.received()).toBeGreaterThan(0);
+        socket.close();
+      } finally {
+        await server.stop();
+      }
     });
   });
 

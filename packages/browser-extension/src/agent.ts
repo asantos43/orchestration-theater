@@ -167,7 +167,9 @@ export class Agent {
       throw new Error(
         response.status === 401
           ? 'The code is wrong or expired. Ask the daemon for a new one.'
-          : `The daemon refused the pairing (${String(response.status)}).`,
+          : response.status === 429
+            ? 'Too many failed pairings. Wait a minute and try again.'
+            : `The daemon refused the pairing (${String(response.status)}).`,
       );
     }
     const body = await response.json();

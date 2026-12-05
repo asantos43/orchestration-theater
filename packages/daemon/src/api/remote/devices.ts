@@ -37,6 +37,12 @@ const StoredDeviceSchema = z.strictObject({
     .string()
     .regex(/^[a-z0-9]{1,64}$/)
     .optional(),
+  /**
+   * Where the idle time of a device that was never used starts (P21c, A7, N439): the pairing for a
+   * new device; the first read of the file for one paired before this field existed, so no device is
+   * removed for a time it was not counted. Once the device is used, `lastSeenAt` takes over.
+   */
+  idleFrom: z.int().min(0).optional(),
 });
 type StoredDevice = z.infer<typeof StoredDeviceSchema>;
 
@@ -64,9 +70,22 @@ export interface DeviceStoreOptions {
   readonly logger: Logger;
   /** How often `lastSeenAt` is written to the file, in ms. Default one minute. */
   readonly saveEveryMs?: number;
+  /**
+   * `api.remote_device_idle_expiry` (P21c, A7): a device whose token was not used for this long is
+   * refused and removed. `null` or left out: a device stays until the owner revokes it.
+   */
+  readonly idleExpiryMs?: number | null;
+  /** Called for each device removed for being idle, with how many are left; it must not throw. */
+  readonly onIdleExpired?: (expired: {
+    readonly deviceId: string;
+    readonly devices: number;
+  }) => void;
 }
 
 const DEFAULT_SAVE_EVERY_MS = 60_000;
+
+/** The sweep of idle devices runs at most this often (it is a scan of a table of a few entries). */
+const IDLE_SWEEP_EVERY_MS = 60_000;
 
 function hashOf(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -79,6 +98,7 @@ export class DeviceStore {
   readonly #byId = new Map<string, StoredDevice>();
   readonly #controllers = new Map<string, AbortController>();
   #lastSavedAt = 0;
+  #lastSweepAt = 0;
   #dirty = false;
   #saving: Promise<void> = Promise.resolve();
 
@@ -113,7 +133,61 @@ export class DeviceStore {
       }
     }
     store.#lastSavedAt = options.now();
+    store.#migrateIdle();
+    store.#sweepIdle(true);
     return store;
+  }
+
+  /**
+   * A device paired before `idleFrom` existed and never used starts counting its idle time now, at the
+   * first read (A7: no loss by migration). Saved with the next write, or at once if it is the only change.
+   */
+  #migrateIdle(): void {
+    const at = this.#options.now();
+    let changed = false;
+    for (const device of this.#byId.values()) {
+      if (device.lastSeenAt === null && device.idleFrom === undefined) {
+        device.idleFrom = at;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.#dirty = true;
+      this.#saveInBackground();
+    }
+  }
+
+  /** When a device was last in use: its last request, or where its idle time started. */
+  #lastUseOf(device: StoredDevice): number {
+    return device.lastSeenAt ?? device.idleFrom ?? device.createdAt;
+  }
+
+  #isIdle(device: StoredDevice, at: number): boolean {
+    const limit = this.#options.idleExpiryMs;
+    return limit !== undefined && limit !== null && at - this.#lastUseOf(device) >= limit;
+  }
+
+  /** Removes the device for being idle: the token dies, what it had open closes, the owner is told. */
+  #expire(device: StoredDevice): void {
+    this.#remove(device);
+    this.#saveInBackground();
+    try {
+      this.#options.onIdleExpired?.({ deviceId: device.id, devices: this.#byId.size });
+    } catch (error) {
+      this.#options.logger.warn({ err: error }, 'the idle expiry of a device could not be told');
+    }
+  }
+
+  /** Removes every idle device. Rate-limited to once a minute unless `force`. */
+  #sweepIdle(force = false): void {
+    const limit = this.#options.idleExpiryMs;
+    if (limit === undefined || limit === null) return;
+    const at = this.#options.now();
+    if (!force && at - this.#lastSweepAt < IDLE_SWEEP_EVERY_MS) return;
+    this.#lastSweepAt = at;
+    for (const device of [...this.#byId.values()]) {
+      if (this.#isIdle(device, at)) this.#expire(device);
+    }
   }
 
   #add(device: StoredDevice): void {
@@ -123,11 +197,13 @@ export class DeviceStore {
   }
 
   get size(): number {
+    this.#sweepIdle();
     return this.#byId.size;
   }
 
   /** The devices as the list route tells them: never the hash, never the token. */
   list(): Device[] {
+    this.#sweepIdle();
     return [...this.#byId.values()]
       .sort((a, b) => a.createdAt - b.createdAt)
       .map(({ id, name, createdAt, lastSeenAt }) => ({ id, name, createdAt, lastSeenAt }));
@@ -141,13 +217,16 @@ export class DeviceStore {
     name: string,
     extras: DeviceExtras = {},
   ): Promise<{ id: string; token: string; devices: number }> {
+    this.#sweepIdle();
     const token = generateApiToken();
+    const createdAt = this.#options.now();
     const device: StoredDevice = {
       id: randomUUID(),
       name,
       hash: hashOf(token),
-      createdAt: this.#options.now(),
+      createdAt,
       lastSeenAt: null,
+      idleFrom: createdAt,
       ...(extras.key === undefined ? {} : { key: extras.key }),
       ...(extras.originId === undefined ? {} : { originId: extras.originId }),
     };
@@ -178,6 +257,12 @@ export class DeviceStore {
     const controller = device === undefined ? undefined : this.#controllers.get(device.id);
     if (device === undefined || controller === undefined) return undefined;
     const at = this.#options.now();
+    // A token that sat idle past the limit is refused and the device is gone (P21c, A7).
+    if (this.#isIdle(device, at)) {
+      this.#expire(device);
+      return undefined;
+    }
+    this.#sweepIdle();
     device.lastSeenAt = at;
     this.#dirty = true;
     if (at - this.#lastSavedAt >= (this.#options.saveEveryMs ?? DEFAULT_SAVE_EVERY_MS)) {

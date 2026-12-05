@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { BrowserElementInfo, BrowserSession } from '@otheater/core';
+import { makePairThrottle, type PairThrottle } from '../../api/pair-throttle.js';
 import { DeviceStore } from '../../api/remote/devices.js';
 import { PairCodes } from '../../api/remote/pair-code.js';
 import type { DaemonConfig } from '../../config.js';
@@ -48,6 +49,8 @@ export interface StartExtensionOptions {
   readonly random?: () => number;
   /** How often the date of last use of an extension is written, in ms. */
   readonly saveEveryMs?: number;
+  /** The limit by window of the redeems shared by the three pairings (P21c, A5); else it makes its own. */
+  readonly pairThrottle?: PairThrottle;
 }
 
 /**
@@ -86,6 +89,7 @@ export async function startExtensionGateway(
     hub,
     devices,
     pairCodes,
+    pairThrottle: options.pairThrottle ?? makePairThrottle(config, { now, logger, situations }),
     daemonId,
     settings: () => config.browser.extension,
     maxQueuedMessages: config.api.chat.max_queued_messages,

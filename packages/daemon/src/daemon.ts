@@ -43,6 +43,7 @@ import { ApiFailure } from './api/handlers.js';
 import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
+import { makePairThrottle } from './api/pair-throttle.js';
 import { startRemoteGateway } from './api/remote/start.js';
 import { registerDiscoveryRoutes, startDiscovery } from './discovery/start.js';
 import { startWebGateway } from './api/web/start.js';
@@ -1294,27 +1295,43 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   await sweepDaemonFileTemporaries({ configPath: paths.config, dataDir: paths.dataDir });
   const daemonId = await loadOrCreateDaemonId(paths.daemonId, logger);
   // Phase 12, P4 (D4/N388): the web interface on the port of the API; `web.serve: off` leaves the API as it was.
-  const web = await startWebGateway(config, logger, composition.situations, () => clock.now());
-  // Phase 12, P18a: `api.remote: vpn` or `proxy`; `off` (the default) leaves the API on the loopback as it was.
-  const remote = await startRemoteGateway(config, {
-    paths,
-    daemonId,
+  // P21c (A5): one window of failed redeems for the three pairings (device, web and extension).
+  const pairThrottle = makePairThrottle(config, {
+    now: () => clock.now(),
     logger,
     situations: composition.situations,
-    now: () => clock.now(),
   });
+  const web = await startWebGateway(config, logger, composition.situations, () => clock.now(), {
+    pairThrottle,
+  });
+  // Phase 12, P18a: `api.remote: vpn` or `proxy`; `off` (the default) leaves the API on the loopback as it was.
+  const remote = await startRemoteGateway(
+    config,
+    {
+      paths,
+      daemonId,
+      logger,
+      situations: composition.situations,
+      now: () => clock.now(),
+    },
+    { pairThrottle },
+  );
   // Phase 12, P17: the routes of the browser extension; `browser.extension.mode: off` leaves them out.
   const extensionGateway =
     extensionHub === undefined
       ? undefined
-      : await startExtensionGateway(config, {
-          hub: extensionHub,
-          paths,
-          daemonId,
-          logger,
-          situations: composition.situations,
-          now: () => clock.now(),
-        });
+      : await startExtensionGateway(
+          config,
+          {
+            hub: extensionHub,
+            paths,
+            daemonId,
+            logger,
+            situations: composition.situations,
+            now: () => clock.now(),
+          },
+          { pairThrottle },
+        );
   const api = await ApiServer.start({
     port: config.api.port,
     token: await loadOrCreateApiToken(paths.apiToken, config.api.token, logger),

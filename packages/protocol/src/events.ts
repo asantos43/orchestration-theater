@@ -397,6 +397,7 @@ import {
   ApiPairCompletedPayloadSchema,
   ApiPairIssuedPayloadSchema,
   ApiPairRejectedPayloadSchema,
+  ApiPairThrottledPayloadSchema,
   ApiRemoteDegradedPayloadSchema,
   ApiRemoteStartedPayloadSchema,
   ApiTlsGeneratedPayloadSchema,
@@ -1868,6 +1869,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: ApiPairRejectedPayloadSchema,
   }),
   defineEventType({
+    type: 'api.pair.throttled',
+    schemaVersion: 1,
+    payload: ApiPairThrottledPayloadSchema,
+  }),
+  defineEventType({
     type: 'api.device.revoked',
     schemaVersion: 1,
     payload: ApiDeviceRevokedPayloadSchema,
@@ -2405,6 +2411,7 @@ export type ApiTlsGeneratedPayload = DaemonEventPayloads['api.tls.generated'];
 export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
 export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
 export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
+export type ApiPairThrottledPayload = DaemonEventPayloads['api.pair.throttled'];
 export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
 export type DiscoveryFoundPayload = DaemonEventPayloads['discovery.found'];
 export type DiscoveryLostPayload = DaemonEventPayloads['discovery.lost'];

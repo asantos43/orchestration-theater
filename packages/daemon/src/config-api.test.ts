@@ -2,6 +2,7 @@
 import { InvalidInput } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
 import {
+  API_PAIR_THROTTLE_MODES,
   API_PROXY_LISTENER_MODES,
   API_REMOTE_DEVICE_SCOPES,
   API_REMOTE_MODES,
@@ -18,9 +19,17 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       vpn_interface: 'auto',
       vpn: { port: 7443, hosts: [], cert_validity: 315_360_000_000 },
       proxy: { forwarded_proto: 'require', port: 'auto', listener: 'dedicated' },
-      pair: { ttl: 120_000, max_attempts: 5, max_devices: 16 },
+      pair: {
+        ttl: 120_000,
+        max_attempts: 5,
+        max_devices: 16,
+        throttle: 'window',
+        throttle_max: 10,
+        throttle_window: 60_000,
+      },
       remote_owner_token: 'refuse',
       remote_device_scope: 'use',
+      remote_device_idle_expiry: 7_776_000_000,
       cors: { origins: [] },
       max_body_bytes: 1_048_576,
       rejection_events: { every: 10_000 },
@@ -128,7 +137,14 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
     expect(
       parseConfig('api:\n  pair:\n    ttl: 30s\n    max_attempts: 3\n    max_devices: 2\n').api
         .pair,
-    ).toEqual({ ttl: 30_000, max_attempts: 3, max_devices: 2 });
+    ).toEqual({
+      ttl: 30_000,
+      max_attempts: 3,
+      max_devices: 2,
+      throttle: 'window',
+      throttle_max: 10,
+      throttle_window: 60_000,
+    });
     for (const bad of ['ttl: 0s', 'max_attempts: 0', 'max_attempts: 21', 'max_devices: 0']) {
       expect(() => parseConfig(`api:\n  pair:\n    ${bad}\n`)).toThrow(/pair/);
     }
@@ -136,6 +152,37 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       'accept',
     );
     expect(() => parseConfig('api:\n  remote_owner_token: maybe\n')).toThrow(/remote_owner_token/);
+  });
+
+  it('takes api.pair.throttle as window or off, with a max and a window (P21c)', () => {
+    expect(API_PAIR_THROTTLE_MODES).toEqual(['window', 'off']);
+    const pair = parseConfig(
+      'api:\n  pair:\n    throttle: off\n    throttle_max: 3\n    throttle_window: 5m\n',
+    ).api.pair;
+    expect(pair).toMatchObject({ throttle: 'off', throttle_max: 3, throttle_window: 300_000 });
+    for (const bad of [
+      'throttle: always',
+      'throttle_max: 0',
+      'throttle_max: 1001',
+      'throttle_window: 0s',
+      'throttle_window: soon',
+    ]) {
+      expect(() => parseConfig(`api:\n  pair:\n    ${bad}\n`), bad).toThrow(/pair/);
+    }
+  });
+
+  it('takes api.remote_device_idle_expiry as a duration or off (P21c)', () => {
+    expect(parseConfig('api:\n  remote_device_idle_expiry: 30d\n').api).toMatchObject({
+      remote_device_idle_expiry: 2_592_000_000,
+    });
+    expect(parseConfig('api:\n  remote_device_idle_expiry: off\n').api).toMatchObject({
+      remote_device_idle_expiry: null,
+    });
+    for (const bad of ['0', '0s', 'never', '-1d']) {
+      expect(() => parseConfig(`api:\n  remote_device_idle_expiry: ${bad}\n`), bad).toThrow(
+        /remote_device_idle_expiry/,
+      );
+    }
   });
 
   it('takes api.remote_device_scope as use, operate or full, and nothing else (P21a)', () => {

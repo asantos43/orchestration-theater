@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { validateEventPayload } from './events.js';
 import {
   API_PAIR_REJECT_REASONS,
+  API_PAIR_THROTTLE_SURFACES,
   API_REMOTE_DEGRADED_REASONS,
   API_TLS_GENERATED_REASONS,
 } from './remote-events.js';
@@ -129,8 +130,29 @@ describe('the pairing events', () => {
     ).toThrow();
   });
 
+  it('api.pair.throttled takes the surface, the wait and the count of the ones not told', () => {
+    for (const surface of API_PAIR_THROTTLE_SURFACES) {
+      const payload = { surface, retryAfterMs: 30_000, suppressed: 2 };
+      expect(validateEventPayload('api.pair.throttled', 1, payload)).toEqual(payload);
+    }
+    const ok = { surface: 'device', retryAfterMs: 1, suppressed: 0 };
+    expect(() => validateEventPayload('api.pair.throttled', 1, { ...ok, surface: 'x' })).toThrow();
+    expect(() => validateEventPayload('api.pair.throttled', 1, { ...ok, code: '1' })).toThrow();
+    expect(() =>
+      validateEventPayload('api.pair.throttled', 1, { ...ok, retryAfterMs: -1 }),
+    ).toThrow();
+  });
+
   it('api.device.revoked takes the device and how many are left', () => {
     const payload = { deviceId: 'dev-1', devices: 0 };
     expect(validateEventPayload('api.device.revoked', 1, payload)).toEqual(payload);
+  });
+
+  it('api.device.revoked says idle when the daemon removed the device, and no other reason', () => {
+    const payload = { deviceId: 'dev-1', devices: 0, reason: 'idle' };
+    expect(validateEventPayload('api.device.revoked', 1, payload)).toEqual(payload);
+    expect(() =>
+      validateEventPayload('api.device.revoked', 1, { ...payload, reason: 'other' }),
+    ).toThrow();
   });
 });

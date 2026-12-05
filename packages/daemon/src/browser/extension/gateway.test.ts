@@ -5,6 +5,7 @@ import { EXTENSION_TICKET_TTL_MS, type ExtensionServerMessage } from '@otheater/
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiHandlers } from '../../api/handlers.js';
 import { DeviceStore } from '../../api/remote/devices.js';
+import { PairThrottle } from '../../api/pair-throttle.js';
 import { PairCodes } from '../../api/remote/pair-code.js';
 import type { ApiServer } from '../../api/server.js';
 import { createSilentLogger } from '../../logger.js';
@@ -65,7 +66,7 @@ afterEach(async () => {
 
 async function harness(
   overrides: Partial<ExtensionSettings> = {},
-  pair: { maxAttempts?: number } = {},
+  pair: { maxAttempts?: number; throttleMax?: number } = {},
 ) {
   const tmp = await makeTempDataDir();
   const made = makeHub(overrides);
@@ -82,10 +83,20 @@ async function harness(
     now: () => clock.at,
     random: () => Number(CODE),
   });
+  const pairThrottle = new PairThrottle({
+    mode: pair.throttleMax === undefined ? 'off' : 'window',
+    max: pair.throttleMax ?? 10,
+    windowMs: 60_000,
+    eventWindowMs: 30_000,
+    now: () => clock.at,
+    logger,
+    situations: made.situations,
+  });
   const gateway = new ExtensionGateway({
     hub: made.hub,
     devices,
     pairCodes,
+    pairThrottle,
     daemonId: 'daemon-1',
     settings: () => made.settings,
     maxQueuedMessages: 8,
@@ -458,6 +469,53 @@ describe('ExtensionGateway: pairing', () => {
     await expect(call('pairExtension', { body: { code: CODE, name: 'x' } })).rejects.toMatchObject({
       code: 'unauthorized',
     });
+  });
+
+  it('cleans a hostile name before the list and the event (P21c, A9), and refuses one with nothing left without spending the code', async () => {
+    const { call, situations, devices } = await harness();
+    await call('createExtensionPairCode');
+    await expect(
+      call('pairExtension', { body: { code: CODE, name: '\u001b[2J\u202e\u0007' } }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    const response = (await call('pairExtension', {
+      body: { code: CODE, name: '\u001b[31mOpe\u202era\u001b]0;x\u0007\n' },
+    })) as Response;
+    expect(response.status).toBe(200);
+    expect(devices.list().map((device) => device.name)).toEqual(['Opera']);
+    expect(situations.of('browser.extension.paired')).toEqual([
+      expect.objectContaining({ label: 'Opera' }),
+    ]);
+    expect(JSON.stringify(situations.recorded)).not.toContain('\\u001b');
+  });
+
+  it('the window limit refuses with 429 before the code is looked at, and tells it once (P21c, A5)', async () => {
+    const { call, situations, devices } = await harness({}, { throttleMax: 2 });
+    await call('createExtensionPairCode');
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(
+        call('pairExtension', { body: { code: '000000', name: 'x' } }),
+      ).rejects.toMatchObject({ code: 'unauthorized' });
+    }
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(
+        call('pairExtension', { body: { code: CODE, name: 'Opera' } }),
+      ).rejects.toMatchObject({
+        code: 'rate_limited',
+        details: { reason: 'throttled', retryAfterMs: 60_000 },
+        headers: { 'retry-after': '60' },
+      });
+    }
+    expect(devices.size).toBe(0);
+    expect(situations.of('api.pair.throttled')).toEqual([
+      { surface: 'extension', retryAfterMs: 60_000, suppressed: 0 },
+    ]);
+    // The refusal spent no try of the code: after the window the right digits pair.
+    clock.at += 60_000;
+    const response = (await call('pairExtension', {
+      body: { code: CODE, name: 'Opera' },
+    })) as Response;
+    expect(response.status).toBe(200);
+    clock.at -= 60_000;
   });
 
   it('refuses a code after its time', async () => {

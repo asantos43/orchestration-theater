@@ -107,8 +107,33 @@ export const ApiPairRejectedPayloadSchema = z.strictObject({
   suppressed: z.int().min(0),
 });
 
-/** `api.device.revoked`: the token of a device stopped working, and what it had open was closed. */
+/**
+ * Which pairing was throttled (P21c, A5, N439): `device` (`POST /v1/pair/redeem`), `web` (`POST
+ * /v1/web/session`) or `extension` (`POST /v1/extension/pair`). The three share one window.
+ */
+export const API_PAIR_THROTTLE_SURFACES = ['device', 'web', 'extension'] as const;
+export const ApiPairThrottleSurfaceSchema = z.enum(API_PAIR_THROTTLE_SURFACES);
+export type ApiPairThrottleSurface = z.infer<typeof ApiPairThrottleSurfaceSchema>;
+
+/**
+ * `api.pair.throttled` (P21c, A5, N439): a try to redeem a code was refused with 429 because too
+ * many redeems failed in the last `api.pair.throttle_window`. Told at most once per window (the
+ * same rule as `api.pair.rejected`); `suppressed` is how many refusals came in between and were not
+ * told. `retryAfterMs` is the wait the answer gave in `Retry-After`. Never the code that was sent.
+ */
+export const ApiPairThrottledPayloadSchema = z.strictObject({
+  surface: ApiPairThrottleSurfaceSchema,
+  retryAfterMs: z.int().min(0),
+  suppressed: z.int().min(0),
+});
+
+/**
+ * `api.device.revoked`: the token of a device stopped working, and what it had open was closed.
+ * `reason` is left out when the owner revoked it, and is `idle` when the daemon removed a device
+ * whose token was not used for `api.remote_device_idle_expiry` (P21c, A7, N439).
+ */
 export const ApiDeviceRevokedPayloadSchema = z.strictObject({
   deviceId: z.string().min(1).max(64),
   devices: z.int().min(0),
+  reason: z.enum(['idle']).optional(),
 });

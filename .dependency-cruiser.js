@@ -110,7 +110,7 @@ export default {
     {
       name: 'client-node-folder-limits',
       comment:
-        'The Node folder of the client may import the client, @otheater/protocol, zod and Node built-ins, and nothing else (never the daemon).',
+        'The Node folder of the client may import the client, @otheater/protocol, zod, ws (the pinned WebSocket, P21c) and Node built-ins, and nothing else (never the daemon).',
       severity: 'error',
       from: { path: '^packages/client/src/node/', pathNot: '\\.test(-support)?\\.ts$' },
       to: {
@@ -121,6 +121,8 @@ export default {
           '(^|/)node_modules/@otheater/protocol/(src|dist)/',
           '(^|/)node_modules/zod/',
           '^zod(/|$)',
+          '(^|/)node_modules/ws/',
+          '^ws(/|$)',
         ],
       },
     },
