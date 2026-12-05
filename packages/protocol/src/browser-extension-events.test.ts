@@ -22,10 +22,7 @@ describe('the browser.extension.* events (P17 part a)', () => {
     const cases = [
       ['browser.extension.paired', { deviceId: 'd1', label: 'Opera extension', devices: 1 }],
       ['browser.extension.connected', { deviceId: 'd1', label: 'Opera extension', connected: 1 }],
-      [
-        'browser.extension.disconnected',
-        { deviceId: 'd1', reason: 'client_closed', connected: 0 },
-      ],
+      ['browser.extension.disconnected', { deviceId: 'd1', reason: 'client_closed', connected: 0 }],
       ['browser.extension.stopped', { deviceId: 'd1', source: 'button', aborted: 2 }],
       ['browser.extension.wait_timeout', { scenarioId: 's1', waitedMs: 60_000 }],
       [
@@ -86,7 +83,12 @@ describe('the browser.extension.* events (P17 part a)', () => {
   });
 
   it('have no place for a token, a code, a full URL or the content of a page', () => {
-    const extras = [{ token: 't' }, { code: '123456' }, { url: 'http://a.test/x?y=1' }, { html: '<b>' }];
+    const extras = [
+      { token: 't' },
+      { code: '123456' },
+      { url: 'http://a.test/x?y=1' },
+      { html: '<b>' },
+    ];
     for (const extra of extras) {
       expect(
         BrowserExtensionPairedPayloadSchema.safeParse({
