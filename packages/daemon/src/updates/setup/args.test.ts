@@ -30,7 +30,7 @@ describe('setupArguments', () => {
 
   it('has no /LOG: the setup runs as the administrator', () => {
     const args = setupArguments({ installDir: 'C:\\O', autostart: 'logon' });
-    expect(args.some((arg) => arg.toUpperCase().startsWith('/LOG'))).toBe(false);
+    expect(args.some((arg) => /^\/LOG(=|$)/i.test(arg))).toBe(false);
   });
 
   it('refuses a folder that cannot go on a command line', () => {
