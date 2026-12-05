@@ -58,8 +58,8 @@ describe.skipIf(!posix)('the autodiscovery of the daemons on the tailnet', () =>
       self: { hostName: 'node-a', addresses: ['100.64.0.1'], userId: 7 },
       peers: [
         { hostName: 'node-b', addresses: ['127.0.0.1'], userId: 7 },
-        { hostName: 'someone-elses', addresses: ['127.0.0.1'], userId: 9 },
-        { hostName: 'asleep', addresses: ['127.0.0.1'], userId: 7, online: false },
+        { hostName: 'someone-elses', addresses: ['127.0.0.3'], userId: 9 },
+        { hostName: 'asleep', addresses: ['127.0.0.4'], userId: 7, online: false },
         { hostName: 'no-daemon', addresses: ['127.0.0.2'], userId: 7 },
       ],
     });
@@ -186,7 +186,7 @@ describe.skipIf(!posix)('the autodiscovery of the daemons on the tailnet', () =>
     }
   });
 
-  it('tells lost when the daemon stops answering, and found again when it is back', async () => {
+  it('tells lost when the daemon stops answering', async () => {
     const b = await bootB();
     await bootA(portOf(b));
     await service?.scan();

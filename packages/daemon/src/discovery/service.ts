@@ -91,6 +91,8 @@ export class DiscoveryService {
   #nodes = 0;
   #timer: NodeJS.Timeout | undefined;
   #stopped = true;
+  /** Set by `stop()`: a scan that is running gives up probing. A scan with no `start()` still works. */
+  #closed = false;
   #running: Promise<void> | undefined;
 
   constructor(options: DiscoveryServiceOptions) {
@@ -113,11 +115,13 @@ export class DiscoveryService {
   start(): void {
     if (!this.#stopped) return;
     this.#stopped = false;
+    this.#closed = false;
     this.#schedule(0);
   }
 
   async stop(): Promise<void> {
     this.#stopped = true;
+    this.#closed = true;
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#timer = undefined;
     await this.#running?.catch(() => undefined);
@@ -285,7 +289,7 @@ export class DiscoveryService {
       for (;;) {
         const index = next++;
         const item = candidates[index];
-        if (item === undefined || this.#stopped) return;
+        if (item === undefined || this.#closed) return;
         const address = item.node.addresses[0];
         if (address === undefined) continue;
         let result: ProbeResult;
