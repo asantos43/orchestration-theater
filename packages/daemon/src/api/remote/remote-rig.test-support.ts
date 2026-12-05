@@ -110,6 +110,11 @@ export interface Booted {
   readonly remote: RemoteGateway | undefined;
   /** What the loopback listener answers on (`http://127.0.0.1:<port>`). */
   readonly local: string;
+  /**
+   * What the dedicated listener of the reverse proxy answers on (`http://127.0.0.1:<port>`, Phase 12,
+   * P21a); `undefined` unless `api.remote: proxy` with `api.proxy.listener: dedicated` came up.
+   */
+  readonly proxy: string | undefined;
 }
 
 export class RemoteRig {
@@ -185,7 +190,13 @@ export class RemoteRig {
           headers: { 'content-type': 'application/json' },
         }),
     );
-    return { api, remote, local: api.url };
+    const proxyPort = remote?.proxyPort;
+    return {
+      api,
+      remote,
+      local: api.url,
+      proxy: proxyPort === undefined ? undefined : `http://127.0.0.1:${String(proxyPort)}`,
+    };
   }
 
   /** Stops one server now (a restart), and does not stop it again at the end. */

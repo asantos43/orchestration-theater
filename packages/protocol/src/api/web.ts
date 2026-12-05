@@ -25,6 +25,7 @@ export type WebCode = z.infer<typeof WebCodeSchema>;
 
 export const createWebCode = defineRoute({
   id: 'createWebCode',
+  scope: 'owner',
   method: 'POST',
   path: '/v1/web/codes',
   summary: 'One-use code to open the web interface (default 60 s); the page trades it for a cookie',
@@ -51,6 +52,7 @@ export type WebSession = z.infer<typeof WebSessionSchema>;
  */
 export const createWebSession = defineRoute({
   id: 'createWebSession',
+  scope: 'owner',
   method: 'POST',
   path: '/v1/web/session',
   summary:
@@ -65,6 +67,7 @@ export type WebSessionEnded = z.infer<typeof WebSessionEndedSchema>;
 
 export const deleteWebSession = defineRoute({
   id: 'deleteWebSession',
+  scope: 'owner',
   method: 'DELETE',
   path: '/v1/web/session',
   summary: 'End the session of the cookie; the cookie is cleared',

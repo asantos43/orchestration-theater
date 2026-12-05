@@ -44,6 +44,7 @@ export type ApiAppliedChangeReceipt = z.infer<typeof ApiAppliedChangeReceiptSche
 
 export const listAppliedChanges = defineRoute({
   id: 'listAppliedChanges',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/applied-changes',
   summary:
@@ -77,6 +78,7 @@ export type ApplyChangeResult = z.infer<typeof ApplyChangeResultSchema>;
 
 export const applyChange = defineRoute({
   id: 'applyChange',
+  scope: 'operate',
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/applied-changes',
   summary:
@@ -99,6 +101,7 @@ export type UndoAppliedChangeResult = z.infer<typeof UndoAppliedChangeResultSche
 
 export const undoAppliedChange = defineRoute({
   id: 'undoAppliedChange',
+  scope: 'operate',
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/applied-changes/:receiptId/undo',
   summary:

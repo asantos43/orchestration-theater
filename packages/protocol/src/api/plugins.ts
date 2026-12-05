@@ -65,6 +65,7 @@ export const ListPluginsResultSchema = z.strictObject({ plugins: z.array(ApiPlug
 
 export const listPlugins = defineRoute({
   id: 'listPlugins',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plugins',
   summary: 'The installed plugins, with the state of each one in each project',
@@ -123,6 +124,7 @@ export type ApiPluginDetail = z.infer<typeof ApiPluginDetailSchema>;
 
 export const getPlugin = defineRoute({
   id: 'getPlugin',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plugins/:pluginId',
   summary: 'One plugin: the manifest and the text of what it asks for before it is turned on',
@@ -153,6 +155,7 @@ export const EnablePluginResultSchema = z.strictObject({
 
 export const enablePlugin = defineRoute({
   id: 'enablePlugin',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/plugins/:pluginId/enable',
   summary: 'Turns a plugin on in a project, approving the manifest that was shown',
@@ -175,6 +178,7 @@ export const DisablePluginResultSchema = z.strictObject({
 
 export const disablePlugin = defineRoute({
   id: 'disablePlugin',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/plugins/:pluginId/disable',
   summary: 'Turns a plugin off in a project',
@@ -269,6 +273,7 @@ export type ApiPluginPanel = z.infer<typeof ApiPluginPanelSchema>;
 
 export const getPluginPanel = defineRoute({
   id: 'getPluginPanel',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plugins/:pluginId/panel',
   summary: 'The panel of a plugin in a project: the blocks with their data and texts',
@@ -297,6 +302,7 @@ export type PluginActionResult = z.infer<typeof PluginActionResultSchema>;
 
 export const callPluginAction = defineRoute({
   id: 'callPluginAction',
+  scope: 'operate',
   method: 'POST',
   path: '/v1/plugins/:pluginId/actions/:tool',
   summary:

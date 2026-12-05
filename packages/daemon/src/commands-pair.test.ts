@@ -102,6 +102,17 @@ describe('ot pair and ot api fingerprint', () => {
       expect(text).toContain('reverse proxy');
       expect(text).not.toContain('fingerprint (SHA-256)');
     });
+
+    it('tells the port the reverse proxy must call, which is not the main one (P21a)', async () => {
+      const booted = await rig.boot({
+        yaml: 'api:\n  remote: proxy\n  proxy:\n    public_url: https://ot.example.com\n',
+      });
+      await writeToken();
+      expect(await runPairCommand(context, 'issue', undefined)).toBe(EXIT_OK);
+      const proxyPort = booted.remote?.proxyPort;
+      expect(proxyPort).toBeGreaterThan(0);
+      expect(out.join('\n')).toContain(`127.0.0.1:${String(proxyPort)}`);
+    });
   });
 
   describe('when it cannot ask', () => {

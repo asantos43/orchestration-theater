@@ -571,6 +571,7 @@ const AdapterParamsSchema = z.strictObject({ client: SetupAdapterClientSchema })
 
 export const getSetup = defineRoute({
   id: 'getSetup',
+  scope: 'admin', // [proposta] the setup is administration, read included
   method: 'GET',
   path: '/v1/setup',
   summary: 'The setup assistant: whether a first run is needed, and the run to resume in each flow',
@@ -579,6 +580,7 @@ export const getSetup = defineRoute({
 
 export const redetectSetupClients = defineRoute({
   id: 'redetectSetupClients',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/redetect',
   summary:
@@ -589,6 +591,7 @@ export const redetectSetupClients = defineRoute({
 
 export const installSetupAdapter = defineRoute({
   id: 'installSetupAdapter',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/adapters/:client/install',
   summary:
@@ -601,6 +604,7 @@ export const installSetupAdapter = defineRoute({
 
 export const getSetupModels = defineRoute({
   id: 'getSetupModels',
+  scope: 'admin', // [proposta] asks the client binary
   method: 'GET',
   path: '/v1/setup/models/:client/:name',
   summary:
@@ -612,6 +616,7 @@ export const getSetupModels = defineRoute({
 
 export const startSetup = defineRoute({
   id: 'startSetup',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/:flow/start',
   summary: 'Starts a run of a setup flow (a run in progress of the flow is a conflict: resume it)',
@@ -623,6 +628,7 @@ export const startSetup = defineRoute({
 
 export const submitSetupStep = defineRoute({
   id: 'submitSetupStep',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/:runId/step',
   summary: 'Answers the current step of a run; the daemon validates it and moves to the next',
@@ -635,6 +641,7 @@ export const submitSetupStep = defineRoute({
 
 export const backSetup = defineRoute({
   id: 'backSetup',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/:runId/back',
   summary: 'Goes back one step, undoing only the state of the step it leaves',
@@ -646,6 +653,7 @@ export const backSetup = defineRoute({
 
 export const confirmSetup = defineRoute({
   id: 'confirmSetup',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/:runId/confirm',
   summary: 'Confirms the review: writes the whole result to the configuration at once',
@@ -657,6 +665,7 @@ export const confirmSetup = defineRoute({
 
 export const cancelSetup = defineRoute({
   id: 'cancelSetup',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/setup/:runId/cancel',
   summary: 'Cancels a run; nothing was written to the configuration',

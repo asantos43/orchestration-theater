@@ -18,7 +18,9 @@ export const ApiRemoteEventModeSchema = z.enum(API_REMOTE_EVENT_MODES);
  * `api.remote.started`: the remote side of the API is up. `vpn`: `address` is the `host:port` the
  * daemon listens on (the address of the VPN interface), `interface` its name and `fingerprint` the
  * SHA-256 of the certificate (lower-case hex, no colons). `proxy`: `address` is the host of
- * `api.proxy.public_url`, and `interface` and `fingerprint` are `null`.
+ * `api.proxy.public_url`, and `interface` and `fingerprint` are `null`; `proxyPort` (Phase 12, P21a
+ * [proposta]) is the loopback port of the dedicated listener the proxy must call (absent with
+ * `api.proxy.listener: shared`, where the proxy calls the main port).
  */
 export const ApiRemoteStartedPayloadSchema = z.strictObject({
   mode: ApiRemoteEventModeSchema,
@@ -28,6 +30,7 @@ export const ApiRemoteStartedPayloadSchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{64}$/)
     .nullable(),
+  proxyPort: z.int().min(1).max(65535).optional(),
 });
 
 /**

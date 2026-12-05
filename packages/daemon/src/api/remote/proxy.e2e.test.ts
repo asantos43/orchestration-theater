@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   bearer,
@@ -13,11 +16,14 @@ import {
 /**
  * `api.remote: proxy` against a real server (Phase 12, P18a, N396): the daemon stays on the loopback and a
  * reverse proxy in front of it brings the traffic. The proxy is played by the test (a plain HTTP call with
- * the headers a proxy adds), and the rules of the guard are the same as on the VPN.
+ * the headers a proxy adds), and the rules of the guard are the same as on the VPN. Since P21a (N439) the
+ * proxy has a loopback port of its own (`api.proxy.listener: dedicated`, the default): the calls of the
+ * proxy go there, and the main port refuses what looks proxied. The `shared` mode keeps the old way.
  */
 
 const PUBLIC = 'https://ot.example.com';
 const PROXY_YAML = `api:\n  remote: proxy\n  proxy:\n    public_url: ${PUBLIC}\n`;
+const SHARED_YAML = `${PROXY_YAML}    listener: shared\n`;
 
 const ANY_NUMBER: unknown = expect.any(Number);
 
@@ -37,7 +43,16 @@ describe('api.remote: proxy', () => {
     ...extra,
   });
 
+  /** A call of the proxy: to its own port (`dedicated`) or, with `shared`, to the main one. */
   const callVia = (
+    booted: Booted,
+    path: string,
+    headers: Record<string, string>,
+    init: { method?: string; body?: unknown } = {},
+  ): Promise<Answer> => rawCall(`${booted.proxy ?? booted.local}${path}`, { ...init, headers });
+
+  /** A call to the main loopback port, as a local client makes it. */
+  const callLocal = (
     booted: Booted,
     path: string,
     headers: Record<string, string>,
@@ -54,13 +69,22 @@ describe('api.remote: proxy', () => {
     return answer.json() as { token: string; deviceId: string };
   }
 
-  it('comes up with no listener of its own and says so', async () => {
+  it('opens a loopback port of its own for the proxy and says so (P21a)', async () => {
     const booted = await rig.boot({ yaml: PROXY_YAML });
     expect(booted.remote?.active).toBe(true);
     expect(booted.remote?.publicUrl).toBe(PUBLIC);
+    const proxyPort = booted.remote?.proxyPort;
+    expect(proxyPort).toBeGreaterThan(0);
+    expect(proxyPort).not.toBe(booted.api.port);
+    expect(booted.proxy).toBe(`http://127.0.0.1:${String(proxyPort)}`);
     expect(rig.situations.of('api.remote.started')).toEqual([
-      expect.objectContaining({ mode: 'proxy', address: 'ot.example.com' }),
+      expect.objectContaining({ mode: 'proxy', address: 'ot.example.com', proxyPort }),
     ]);
+    // The port is in api.json too, where `ot pair` reads it.
+    const published = JSON.parse(await readFile(join(rig.dir, 'api.json'), 'utf8')) as {
+      proxyPort?: number;
+    };
+    expect(published.proxyPort).toBe(proxyPort);
     // No certificate: the proxy is the one that has it.
     expect(rig.situations.of('api.tls.generated')).toEqual([]);
   });
@@ -198,7 +222,7 @@ describe('api.remote: proxy', () => {
 
     it('a request with proxy headers and a local Host is a proxy request, not a local one', async () => {
       const booted = await rig.boot({ yaml: PROXY_YAML });
-      // The owner token is good on the loopback, and a proxy header turns the request into a remote one.
+      // The owner token is good on the loopback, and on the proxy port the request is a remote one.
       const answer = await callVia(booted, '/v1/status', {
         ...bearer(rig.token),
         'x-forwarded-for': '203.0.113.9',
@@ -208,13 +232,133 @@ describe('api.remote: proxy', () => {
 
     it('a request with no proxy header stays on the loopback and takes the owner token', async () => {
       const booted = await rig.boot({ yaml: PROXY_YAML });
-      expect((await callVia(booted, '/v1/status', bearer(rig.token))).status).toBe(200);
+      expect((await callLocal(booted, '/v1/status', bearer(rig.token))).status).toBe(200);
     });
 
     it('does not take the token of a device from the loopback', async () => {
       const booted = await rig.boot({ yaml: PROXY_YAML });
       const device = await pairVia(booted);
-      expect((await callVia(booted, '/v1/status', bearer(device.token))).status).toBe(401);
+      expect((await callLocal(booted, '/v1/status', bearer(device.token))).status).toBe(401);
+    });
+  });
+
+  describe('the dedicated listener (P21a; N396, N439)', () => {
+    it('is the proxy channel whatever the headers: a bare request on it is not a local one', async () => {
+      const booted = await rig.boot({ yaml: PROXY_YAML });
+      // No header of a proxy and the owner token: on the main port this is the local client; here it is not.
+      const answer = await callVia(booted, '/v1/status', bearer(rig.token));
+      expect(answer.status).toBe(403);
+      expect(rig.situations.of('api.client_rejected')).toContainEqual({
+        reason: 'host',
+        suppressed: 0,
+      });
+    });
+
+    it('refuses the owner token on it even with the right Host', async () => {
+      const booted = await rig.boot({ yaml: PROXY_YAML });
+      const owner = await callVia(booted, '/v1/status', proxied(bearer(rig.token)));
+      expect(owner.status).toBe(403);
+    });
+
+    it.each([
+      ['X-Forwarded-For', { 'x-forwarded-for': '203.0.113.9' }],
+      ['X-Forwarded-Proto', { 'x-forwarded-proto': 'https' }],
+      ['X-Forwarded-Host', { 'x-forwarded-host': 'ot.example.com' }],
+      ['Forwarded', { forwarded: 'for=203.0.113.9;proto=https' }],
+      ['X-Real-IP', { 'x-real-ip': '203.0.113.9' }],
+      ['the public Host', { host: 'ot.example.com' }],
+    ])(
+      'refuses on the main port a request with %s, even with the owner token: 403 and proxy_port',
+      async (_name, marks) => {
+        const booted = await rig.boot({ yaml: PROXY_YAML });
+        const answer = await callLocal(booted, '/v1/status', { ...bearer(rig.token), ...marks });
+        expect(answer.status).toBe(403);
+        expect(rig.situations.of('api.client_rejected')).toContainEqual({
+          reason: 'proxy_port',
+          suppressed: 0,
+        });
+      },
+    );
+
+    it('refuses on the main port the pairing a proxy would carry, and the preflight of a page', async () => {
+      const booted = await rig.boot({ yaml: PROXY_YAML });
+      const { code } = await rig.issueCode(booted.local);
+      const redeem = await callLocal(booted, '/v1/pair/redeem', proxied(), {
+        method: 'POST',
+        body: { code, name: 'Phone' },
+      });
+      expect(redeem.status).toBe(403);
+      const preflight = await callLocal(
+        booted,
+        '/v1/status',
+        { ...proxied(), origin: 'https://page.example', 'access-control-request-method': 'GET' },
+        { method: 'OPTIONS' },
+      );
+      expect(preflight.status).toBe(403);
+      // The code was not spent: the proxy port still redeems it.
+      const ok = await callVia(booted, '/v1/pair/redeem', proxied(), {
+        method: 'POST',
+        body: { code, name: 'Phone' },
+      });
+      expect(ok.status).toBe(200);
+    });
+
+    it('with the port taken, the proxy reaches nothing, the loopback goes on and degraded is told', async () => {
+      const taken = createServer();
+      await new Promise<void>((resolve) => taken.listen(0, '127.0.0.1', resolve));
+      const address = taken.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      try {
+        const booted = await rig.boot({
+          yaml: PROXY_YAML.replace('public_url', `port: ${String(port)}\n    public_url`),
+        });
+        expect(booted.proxy).toBeUndefined();
+        expect(booted.remote?.active).toBe(false);
+        expect(rig.situations.of('api.remote.degraded')).toEqual([
+          { mode: 'proxy', reason: 'bind_failed' },
+        ]);
+        expect(rig.situations.of('api.remote.started')).toEqual([]);
+        expect((await callLocal(booted, '/v1/status', bearer(rig.token))).status).toBe(200);
+        // Fail closed: what looks proxied is still refused on the main port.
+        const looks = await callLocal(booted, '/v1/status', proxied(bearer(rig.token)));
+        expect(looks.status).toBe(403);
+        // And no pairing code is handed out for an address nothing answers on.
+        const code = await callLocal(booted, '/v1/pair/codes', bearer(rig.token), {
+          method: 'POST',
+        });
+        expect(code.status).toBe(404);
+      } finally {
+        await new Promise<void>((resolve) => {
+          taken.close(() => {
+            resolve();
+          });
+        });
+      }
+    });
+  });
+
+  describe('api.proxy.listener: shared (the way before P21a)', () => {
+    it('opens no second port, and the proxy calls the main one', async () => {
+      const booted = await rig.boot({ yaml: SHARED_YAML });
+      expect(booted.proxy).toBeUndefined();
+      expect(booted.remote?.active).toBe(true);
+      expect(booted.remote?.proxyPort).toBeUndefined();
+      expect(rig.situations.of('api.remote.started')).toEqual([
+        { mode: 'proxy', address: 'ot.example.com', interface: null, fingerprint: null },
+      ]);
+    });
+
+    it('tells the proxy from a local client by the headers: pairs, lets the device in, refuses the owner token', async () => {
+      const booted = await rig.boot({ yaml: SHARED_YAML });
+      const device = await pairVia(booted);
+      expect((await callVia(booted, '/v1/status', proxied(bearer(device.token)))).status).toBe(200);
+      expect((await callVia(booted, '/v1/status', proxied(bearer(rig.token)))).status).toBe(403);
+      const forged = { ...bearer(rig.token), 'x-forwarded-for': '203.0.113.9' };
+      expect((await callVia(booted, '/v1/status', forged)).status).toBe(403);
+      expect((await callLocal(booted, '/v1/status', bearer(rig.token))).status).toBe(200);
+      expect(rig.situations.of('api.client_rejected')).not.toContainEqual(
+        expect.objectContaining({ reason: 'proxy_port' }),
+      );
     });
   });
 

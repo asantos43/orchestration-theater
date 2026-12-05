@@ -2,7 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { ApiErrorSchema } from './errors.js';
 import { API_ROUTE_LIST, API_ROUTES } from './registry.js';
-import { API_PREFIX, HTTP_METHODS, assertUniqueRoutes, pathParamNames } from './route.js';
+import {
+  API_PREFIX,
+  API_ROUTE_SCOPES,
+  HTTP_METHODS,
+  assertUniqueRoutes,
+  pathParamNames,
+} from './route.js';
 
 describe('API_ROUTES', () => {
   it('has the routes of P1 and the rotation of the token (P3)', () => {
@@ -102,5 +108,47 @@ describe('API_ROUTES', () => {
     expect(API_ROUTES.streamEvents.kind).toBe('sse');
     expect(API_ROUTES.openChatSocket.kind).toBe('websocket');
     expect(API_ROUTES.getStatus.kind).toBe('json');
+  });
+
+  it('gives every route one known scope (P21a; N396, N439)', () => {
+    for (const route of API_ROUTE_LIST) {
+      expect(API_ROUTE_SCOPES, route.id).toContain(route.scope);
+    }
+  });
+
+  it('keeps the routes of the owner owner-only, and only them', () => {
+    const owner = API_ROUTE_LIST.filter((route) => route.scope === 'owner')
+      .map((route) => route.id)
+      .sort();
+    expect(owner).toEqual(
+      [
+        'createExtensionPairCode',
+        'createExtensionTicket',
+        'createPairCode',
+        'createWebCode',
+        'createWebSession',
+        'deleteWebSession',
+        'getDiscovery',
+        'listDevices',
+        'listExtensionDevices',
+        'openExtensionSocket',
+        'pairExtension',
+        'revokeDevice',
+        'revokeExtensionDevice',
+        'rotateApiToken',
+      ].sort(),
+    );
+  });
+
+  it('keeps the administration and the machine out of the default scope', () => {
+    for (const id of ['putConfig', 'stopDaemon', 'applyUpdate', 'addProfile', 'enablePlugin']) {
+      expect(API_ROUTES[id as keyof typeof API_ROUTES].scope, id).toBe('admin');
+    }
+    for (const id of ['putFileContent', 'callPluginAction', 'openTerminalSocket']) {
+      expect(API_ROUTES[id as keyof typeof API_ROUTES].scope, id).toBe('operate');
+    }
+    for (const id of ['getStatus', 'streamEvents', 'openChatSocket', 'answerPermission']) {
+      expect(API_ROUTES[id as keyof typeof API_ROUTES].scope, id).toBe('use');
+    }
   });
 });

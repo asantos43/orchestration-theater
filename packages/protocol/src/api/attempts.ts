@@ -28,6 +28,7 @@ const AttemptResponseSchema = z.strictObject({ attempt: ApiAttemptSchema });
  */
 export const pauseAttempt = defineRoute({
   id: 'pauseAttempt',
+  scope: 'use',
   method: 'POST',
   path: '/v1/attempts/:attemptId/pause',
   summary: 'Pauses an Actor in flight, saving its checkpoint; idempotent by Idempotency-Key',
@@ -44,6 +45,7 @@ export const pauseAttempt = defineRoute({
  */
 export const resumeAttempt = defineRoute({
   id: 'resumeAttempt',
+  scope: 'use',
   method: 'POST',
   path: '/v1/attempts/:attemptId/resume',
   summary: 'Resumes a paused Actor by the policy of the cause; idempotent by Idempotency-Key',
@@ -59,6 +61,7 @@ export const resumeAttempt = defineRoute({
  */
 export const cancelAttempt = defineRoute({
   id: 'cancelAttempt',
+  scope: 'use',
   method: 'POST',
   path: '/v1/attempts/:attemptId/cancel',
   summary: 'Cancels an Actor in flight; the Director judges; idempotent by Idempotency-Key',
@@ -97,6 +100,7 @@ export type ListPlayAttemptsQuery = z.input<typeof ListPlayAttemptsQuerySchema>;
  */
 export const listPlayAttempts = defineRoute({
   id: 'listPlayAttempts',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/attempts',
   summary:

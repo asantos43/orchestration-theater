@@ -124,6 +124,7 @@ export const FinishDictationResponseSchema = z.strictObject({ ok: z.literal(true
 
 export const startDictation = defineRoute({
   id: 'startDictation',
+  scope: 'use', // [proposta] dictation only feeds the chat
   method: 'POST',
   path: '/v1/dictation-sessions',
   summary: 'Starts a dictation and says which engine hears it (local, browser or none)',
@@ -135,6 +136,7 @@ export const startDictation = defineRoute({
 
 export const sendDictationAudio = defineRoute({
   id: 'sendDictationAudio',
+  scope: 'use', // [proposta] like startDictation
   method: 'POST',
   path: '/v1/dictation-sessions/:id/audio',
   summary: 'Adds a chunk of PCM s16le 16 kHz mono to a local dictation (base64)',
@@ -147,6 +149,7 @@ export const sendDictationAudio = defineRoute({
 
 export const transcribeDictation = defineRoute({
   id: 'transcribeDictation',
+  scope: 'use', // [proposta] runs whisper.cpp on the machine
   method: 'POST',
   path: '/v1/dictation-sessions/:id/transcribe',
   summary: 'Runs whisper.cpp over the audio of a local dictation: a partial or the final text',
@@ -159,6 +162,7 @@ export const transcribeDictation = defineRoute({
 
 export const finishDictation = defineRoute({
   id: 'finishDictation',
+  scope: 'use', // [proposta] like startDictation
   method: 'POST',
   path: '/v1/dictation-sessions/:id/finish',
   summary: 'Closes a dictation and records how it ended (the text is never sent)',

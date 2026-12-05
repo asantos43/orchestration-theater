@@ -70,6 +70,7 @@ export type ListSlashCommandsResult = z.infer<typeof ListSlashCommandsResultSche
 
 export const listCommands = defineRoute({
   id: 'listCommands',
+  scope: 'use',
   method: 'GET',
   path: '/v1/commands',
   summary:
@@ -113,6 +114,7 @@ export type RunSlashCommandBody = z.input<typeof RunSlashCommandBodySchema>;
 
 export const runScenarioCommand = defineRoute({
   id: 'runScenarioCommand',
+  scope: 'operate', // [proposta] chat.slash_access also applies
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/commands',
   summary: 'Runs a / command on a scenario; idempotent by Idempotency-Key',

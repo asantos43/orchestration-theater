@@ -203,6 +203,7 @@ export type BrowserTicket = z.infer<typeof BrowserTicketSchema>;
 
 export const createBrowserTicket = defineRoute({
   id: 'createBrowserTicket',
+  scope: 'operate',
   method: 'POST',
   path: '/v1/browser-tickets',
   summary: 'One-use ticket to open the browser screen socket of a scenario (valid for 30 s)',
@@ -223,6 +224,7 @@ const BrowserClientMessageForRoute: z.ZodType<BrowserClientMessage> = BrowserCli
 
 export const openBrowserSocket = defineRoute({
   id: 'openBrowserSocket',
+  scope: 'operate',
   method: 'GET',
   path: '/v1/scenarios/:id/browser',
   kind: 'websocket',

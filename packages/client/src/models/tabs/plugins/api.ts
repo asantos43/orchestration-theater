@@ -52,6 +52,7 @@ function key(): { readonly 'idempotency-key': string } {
  */
 const lenientPanelRoute = defineRoute({
   id: 'getPluginPanel',
+  scope: API_ROUTES.getPluginPanel.scope,
   method: 'GET',
   path: '/v1/plugins/:pluginId/panel',
   summary: API_ROUTES.getPluginPanel.summary,

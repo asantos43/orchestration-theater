@@ -20,6 +20,7 @@ export type ListIdeasQuery = z.input<typeof ListIdeasQuerySchema>;
 
 export const listIdeas = defineRoute({
   id: 'listIdeas',
+  scope: 'use',
   method: 'GET',
   path: '/v1/ideas',
   summary: 'Ideas in the order they arrived, by cursor; filter by state, scenario, play and group',
@@ -29,6 +30,7 @@ export const listIdeas = defineRoute({
 
 export const getIdea = defineRoute({
   id: 'getIdea',
+  scope: 'use',
   method: 'GET',
   path: '/v1/ideas/:ideaId',
   summary: 'One idea',
@@ -60,6 +62,7 @@ export type AddIdeaBody = z.input<typeof AddIdeaBodySchema>;
 
 export const addIdea = defineRoute({
   id: 'addIdea',
+  scope: 'use',
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/ideas',
   summary: 'Puts an idea in the queue of a scenario; idempotent by Idempotency-Key',
@@ -79,6 +82,7 @@ export type DrainIdeasResult = z.infer<typeof DrainIdeasResultSchema>;
 
 export const drainIdeas = defineRoute({
   id: 'drainIdeas',
+  scope: 'use', // [proposta] starts the queue now, like adding an idea
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/ideas/drain',
   summary: 'Runs one pass of the idea queue of a scenario now (`/idea drain`)',
@@ -93,6 +97,7 @@ export type IdeaReasonBody = z.input<typeof IdeaReasonBodySchema>;
 
 export const discardIdea = defineRoute({
   id: 'discardIdea',
+  scope: 'use',
   method: 'POST',
   path: '/v1/ideas/:ideaId/discard',
   summary: 'Drops an idea for good, with the reason',
@@ -106,6 +111,7 @@ export const discardIdea = defineRoute({
 
 export const deferIdea = defineRoute({
   id: 'deferIdea',
+  scope: 'use',
   method: 'POST',
   path: '/v1/ideas/:ideaId/defer',
   summary: 'Sets an idea aside for later, with the reason',
@@ -119,6 +125,7 @@ export const deferIdea = defineRoute({
 
 export const requeueIdea = defineRoute({
   id: 'requeueIdea',
+  scope: 'use',
   method: 'POST',
   path: '/v1/ideas/:ideaId/requeue',
   summary: 'Puts a deferred idea back in the queue',
