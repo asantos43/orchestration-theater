@@ -93,7 +93,7 @@ Lido no código em 2026-12-01 [V]:
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito (#573); o `!` interativo da TUI é o P13c (N414) |
 | P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | feito (#596) |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | feito (branch `fase12/p14-ditado`, N434) |
-| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (#599); a parte 2 (cartões da TUI e da web) em curso (branch `fase12/p15-parte2-cartoes`) |
+| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (#599); a parte 2 (cartões da TUI e da web, N435) feita (branch `fase12/p15-parte2-cartoes`) |
 | P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | feito (#571) |
 | P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | P16 parte 1 (screencast do CDP, controle do Produtor e aba Navegador na web, N431) feito (#601); a parte 2 (modo indicar, `web_element` e aprovação de escrita pela porta do P15) em curso (branch `fase12/p16-parte2-indicar`) |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
