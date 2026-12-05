@@ -3180,6 +3180,8 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       session: { ttl: 3_600_000, code_ttl: 30_000, max: 2 },
       terminal: { input: 'line' },
       workflows: { editor: 'sync' },
+      setup: { git_init: 'ask', first_run: 'auto' },
+      side_chat: { dock: 'auto', context: 'active_tab' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
     expect(parseConfig('web:\n  terminal:\n    input: raw\n').web.terminal.input).toBe('raw');

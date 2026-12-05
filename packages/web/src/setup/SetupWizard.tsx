@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type {
   OpenScenarioResult,
+  SetupDetectedClient,
   SetupDetectedProfile,
   SetupRunView,
   StartProfileLoginResult,
@@ -29,7 +30,6 @@ import {
   accountState,
   advanceToReview,
   backToStep,
-  clientsOf,
   gateOf,
   hasSecurityStep,
   nextStep,
@@ -39,7 +39,6 @@ import {
   presetOptionsOf,
   presetStart,
   previousStep,
-  profilesOf,
   readyAccounts,
   WIZARD_STEPS,
   wizardIndex,
@@ -59,6 +58,13 @@ export interface SetupWizardProps {
   /** Opens the Settings tab (the accounts are added there). */
   readonly onOpenSettings: () => void;
 }
+
+interface Detected {
+  readonly profiles: readonly SetupDetectedProfile[];
+  readonly clients: readonly SetupDetectedClient[];
+}
+
+const NOTHING_DETECTED: Detected = { profiles: [], clients: [] };
 
 interface Pending {
   readonly info: StartProfileLoginResult;
@@ -84,6 +90,14 @@ export function SetupWizard(props: SetupWizardProps) {
   const { api, mode } = props;
   const stores = useDaemonStores();
   const [run, setRun] = useState<SetupRunView | undefined>(undefined);
+  // What the `detect` prompt said stays on the page: the run leaves that step when the accounts are answered.
+  const [detected, setDetected] = useState<Detected>(NOTHING_DETECTED);
+  const take = (view: SetupRunView) => {
+    setRun(view);
+    if (view.prompt?.step === 'detect') {
+      setDetected({ profiles: view.prompt.profiles, clients: view.prompt.clients });
+    }
+  };
   const [step, setStep] = useState<WizardStep>('detect');
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -94,14 +108,19 @@ export function SetupWizard(props: SetupWizardProps) {
   const [preset, setPreset] = useState<string | undefined>(undefined);
   const [warn, setWarn] = useState(false);
   const created = useRef<OpenScenarioResult | undefined>(undefined);
+  const opening = useRef<{ api: WizardApi; run: Promise<SetupRunView> } | undefined>(undefined);
   const creation = useCreateProject(api, mode);
 
   // The run: the one that was left half done, or a new one, at its first step.
   useEffect(() => {
     let live = true;
-    openFirstRun(api.setup).then(
+    // One opening per api: the second run of the effect (React strict mode) reuses the first answer.
+    const current = opening.current?.api === api ? opening.current : undefined;
+    const asked = current?.run ?? openFirstRun(api.setup);
+    opening.current = { api, run: asked };
+    asked.then(
       (opened) => {
-        if (live) setRun(opened);
+        if (live) take(opened);
       },
       (error: unknown) => {
         if (live) setFailure(errorText(error));
@@ -112,8 +131,7 @@ export function SetupWizard(props: SetupWizardProps) {
     };
   }, [api]);
 
-  const profiles = useMemo(() => profilesOf(run), [run]);
-  const clients = useMemo(() => clientsOf(run), [run]);
+  const { profiles, clients } = detected;
   const ready = readyAccounts(profiles, logged).length;
   const chosenPreset = preset ?? (step === 'preset' ? presetStart(run) : undefined);
   const plan = planOf(run);
@@ -158,14 +176,14 @@ export function SetupWizard(props: SetupWizardProps) {
     if (step === 'preset') {
       // The `detect` answer is taken back, so the run can answer it again with other accounts.
       work(async () => {
-        setRun(await backToStep(api.setup, run, 'detect'));
+        take(await backToStep(api.setup, run, 'detect'));
         go(before);
       });
       return;
     }
     if (step === 'review') {
       work(async () => {
-        setRun(await backToStep(api.setup, run, 'preset'));
+        take(await backToStep(api.setup, run, 'preset'));
         go(before);
       });
       return;
@@ -183,7 +201,7 @@ export function SetupWizard(props: SetupWizardProps) {
           step: 'detect',
           input: { accounts: readyAccounts(profiles, logged) },
         });
-        setRun(answered);
+        take(answered);
         setPreset((current) => current ?? presetStart(answered));
         go('preset');
       });
@@ -193,7 +211,7 @@ export function SetupWizard(props: SetupWizardProps) {
       const name = presetNameOf(chosenPreset);
       if (name === undefined) return;
       work(async () => {
-        setRun(await advanceToReview(api.setup, run, name, warn));
+        take(await advanceToReview(api.setup, run, name, warn));
         go('review');
       });
       return;
