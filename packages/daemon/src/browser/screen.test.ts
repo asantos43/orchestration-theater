@@ -948,7 +948,7 @@ describe('indicating an element (P16 part 2)', () => {
     });
     const viewer = await s.join();
     await s.service.inspect('s1', viewer, { ref: 1, x: 20, y: 20, pick: true });
-    expect(viewer.last('element')?.element).toMatchObject({ text: 'Sav', html: '<button>S' });
+    expect(viewer.last('element')?.element).toMatchObject({ text: 'Sav', html: '<button>Sa' });
     expect(s.session.inspected[0]?.options).toEqual({ maxTextChars: 3, maxHtmlChars: 10 });
   });
 

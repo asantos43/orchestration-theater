@@ -719,10 +719,10 @@ export class BrowserScreenService {
   }
 }
 
-/** The host of a page's address, or an empty string for one that has none (`file:`, `about:blank`). */
+/** The host name of a page's address (no port, like the approval domain in `handlers.ts`), or an empty string for one that has none (`file:`, `about:blank`). */
 function hostOf(url: string): string {
   try {
-    return new URL(url).host.slice(0, 512);
+    return new URL(url).hostname.slice(0, 512);
   } catch {
     return '';
   }
