@@ -430,6 +430,14 @@ class BrowserSocket implements ScreenViewer {
       case 'navigate':
         await screen.navigate(scenarioId, this, message.url);
         return;
+      case 'inspect':
+        await screen.inspect(scenarioId, this, {
+          ref: message.ref,
+          x: message.x,
+          y: message.y,
+          pick: message.pick,
+        });
+        return;
     }
   }
 

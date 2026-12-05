@@ -162,4 +162,69 @@ describe('AsyncPermissionService', () => {
     await service.flush();
     expect(written.map((event) => event.payload.sessionId)).toEqual(['before', 'after']);
   });
+
+  it('askBrowser: no question with permissions.async off', () => {
+    const { service } = setup({ async: 'off' });
+    expect(
+      service.askBrowser({
+        scenarioId: 's1',
+        tool: 'browser_click',
+        title: 'Allow the agent to click',
+        host: 'example.com',
+        callId: 'c1',
+        correlation: {},
+      }),
+    ).toBeUndefined();
+  });
+
+  it('askBrowser: the question of the browser is listed with its host and told with no title', async () => {
+    const { service, written, types } = setup();
+    const verdict = service.askBrowser({
+      scenarioId: 's1',
+      tool: 'browser_click',
+      title:
+        'Allow the agent to click ref e12 on example.com? Page: https://example.com/secret-path',
+      host: 'example.com',
+      callId: 'c1',
+      correlation: { playId: 'play-1', attemptId: 'att-1' },
+    });
+    expect(verdict).toBeDefined();
+    await service.flush();
+    expect(types()).toEqual(['permission.requested']);
+    expect(written[0]).toMatchObject({
+      scenarioId: 's1',
+      playId: 'play-1',
+      attemptId: 'att-1',
+      payload: {
+        source: 'attempt',
+        sessionId: 'browser:c1',
+        tool: 'browser_click',
+        kind: 'browser',
+        host: 'example.com',
+        pathCount: 0,
+      },
+    });
+    expect(JSON.stringify(written[0]?.payload)).not.toContain('secret-path');
+    const listed = service.list('s1').permissions;
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ tool: 'browser_click', host: 'example.com' });
+    expect(listed[0]?.title).toContain('click ref e12');
+    service.answer('q1', 'allow');
+    await expect(verdict).resolves.toBe('granted');
+  });
+
+  it('askBrowser: a call with no attempt is a direct one', async () => {
+    const { service, written } = setup();
+    void service.askBrowser({
+      scenarioId: 's1',
+      tool: 'browser_fill',
+      title: 'Allow',
+      host: '',
+      callId: 'c2',
+      correlation: {},
+    });
+    await service.flush();
+    expect(written[0]?.payload).toMatchObject({ source: 'direct', sessionId: 'browser:c2' });
+    expect(written[0]?.payload).not.toHaveProperty('host');
+  });
 });

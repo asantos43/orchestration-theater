@@ -2,6 +2,9 @@
 import { NotFound, PermissionDenied } from '../errors.js';
 import type { AdapterImplements } from '../ports/adapter.js';
 import type {
+  BrowserElementInfo,
+  BrowserInspect,
+  BrowserInspectOptions,
   BrowserScreen,
   BrowserScreencast,
   BrowserScreenFrame,
@@ -45,7 +48,7 @@ const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a,
  * guard of the scope for the URL, like a real adapter does, and a URL nobody made up opens as an
  * empty page. Every call is recorded in {@link calls}.
  */
-export class FakeBrowserSession implements BrowserSession, BrowserScreen {
+export class FakeBrowserSession implements BrowserSession, BrowserScreen, BrowserInspect {
   readonly id = 'fake';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
@@ -132,6 +135,41 @@ export class FakeBrowserSession implements BrowserSession, BrowserScreen {
     return Promise.resolve();
   }
 
+  /** The elements the made-up page holds, per scenario; `elementAt` finds the smallest box that has the point. */
+  readonly #elements = new Map<string, BrowserElementInfo[]>();
+  /** The points `elementAt` was asked about, in order, with the limits it got. */
+  readonly inspected: {
+    readonly scenarioId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly options: BrowserInspectOptions;
+  }[] = [];
+
+  /** Makes up the elements of the page of the scenario (replaces the earlier ones). */
+  setElements(scenarioId: string, elements: readonly BrowserElementInfo[]): void {
+    this.#elements.set(scenarioId, [...elements]);
+  }
+
+  elementAt(
+    scope: BrowserScreenScope,
+    point: { readonly x: number; readonly y: number },
+    options: BrowserInspectOptions,
+  ): Promise<BrowserElementInfo | undefined> {
+    if (!this.#current.has(scope.scenarioId)) {
+      return Promise.reject(new NotFound('No page is open: use open first'));
+    }
+    this.inspected.push({ scenarioId: scope.scenarioId, ...point, options });
+    let found: BrowserElementInfo | undefined;
+    for (const element of this.#elements.get(scope.scenarioId) ?? []) {
+      const { x, y, width, height } = element.box;
+      if (point.x < x || point.y < y || point.x > x + width || point.y > y + height) continue;
+      if (found === undefined || width * height < found.box.width * found.box.height) {
+        found = element;
+      }
+    }
+    return Promise.resolve(found);
+  }
+
   capabilities(): BrowserCapabilities {
     return { profiles: ['shared', 'per_scenario'], extension: false };
   }
@@ -205,6 +243,7 @@ export class FakeBrowserSession implements BrowserSession, BrowserScreen {
     this.calls.push({ method: 'closeScenario', scenarioId, args: [] });
     this.#current.delete(scenarioId);
     this.#screens.delete(scenarioId);
+    this.#elements.delete(scenarioId);
     return Promise.resolve();
   }
 

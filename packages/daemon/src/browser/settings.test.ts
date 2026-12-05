@@ -93,7 +93,62 @@ describe('effectiveProfile', () => {
     }
   });
 
-  it('import is refused in every fallback', () => {
-    expect(() => effectiveProfile({ profile: 'import', fallback: 'shared' })).toThrow(/import/);
+  it('import is refused in every fallback, with profile_unavailable, until the owner decides it', () => {
+    for (const fallback of ['shared', 'wait', 'fail'] as const) {
+      expect(() => effectiveProfile({ profile: 'import', fallback })).toThrow(/import/);
+      try {
+        effectiveProfile({ profile: 'import', fallback });
+      } catch (error) {
+        expect(error).toMatchObject({ code: 'profile_unavailable' });
+      }
+    }
+  });
+});
+
+describe('the keys of P16 part 2', () => {
+  it('approval_channel is auto by default and takes auto, permission and prompt', () => {
+    expect(base.approval_channel).toBe('auto');
+    for (const mode of ['auto', 'permission', 'prompt']) {
+      expect(parseConfig(`browser:\n  approval_channel: ${mode}\n`).browser.approval_channel).toBe(
+        mode,
+      );
+    }
+    expect(() => parseConfig('browser:\n  approval_channel: chat\n')).toThrow(/approval_channel/);
+  });
+
+  it('indicate is on by default, with limits that have a ceiling', () => {
+    expect(base.indicate).toEqual({
+      mode: 'on',
+      max_text_chars: 300,
+      max_html_chars: 1200,
+      hover_min_ms: 80,
+    });
+    expect(parseConfig('browser:\n  indicate:\n    mode: off\n').browser.indicate.mode).toBe('off');
+    expect(() => parseConfig('browser:\n  indicate:\n    mode: maybe\n')).toThrow(/indicate/);
+    expect(() => parseConfig('browser:\n  indicate:\n    max_text_chars: 2001\n')).toThrow(
+      /max_text_chars/,
+    );
+    expect(() => parseConfig('browser:\n  indicate:\n    max_html_chars: 8001\n')).toThrow(
+      /max_html_chars/,
+    );
+    expect(() => parseConfig('browser:\n  indicate:\n    hover_min_ms: -1\n')).toThrow(
+      /hover_min_ms/,
+    );
+  });
+
+  it("both are the owner's: a scenario cannot override them", () => {
+    expect(() => browserOverrideOf({ browser: { approval_channel: 'prompt' } })).toThrow(/invalid/);
+    expect(() => browserOverrideOf({ browser: { indicate: { mode: 'off' } } })).toThrow(/invalid/);
+  });
+
+  it('the global values reach the settings of a scenario', async () => {
+    const r = await rig({ browser: { write_approval: 'always' } });
+    const global = parseConfig(
+      'browser:\n  approval_channel: permission\n  indicate:\n    mode: off\n',
+    ).browser;
+    const got = await resolveBrowserSettings(global, r.store, ATTEMPT_ID, PLAY_ID);
+    expect(got.config.approval_channel).toBe('permission');
+    expect(got.config.indicate.mode).toBe('off');
+    expect(got.config.write_approval).toBe('always');
   });
 });

@@ -323,6 +323,86 @@ describeWithLauncher(
       });
     });
 
+    it('indicates an element without clicking the page, and a pick is an event with no selector', async () => {
+      const session = new FakeBrowserSession();
+      await withBrowserDaemon(session, {}, async (harness) => {
+        const scenarioId = await harness.openGenericChat('talk');
+        await openPage(session, scenarioId);
+        session.setElements(scenarioId, [
+          {
+            selector: 'role=button[name="Save"]',
+            selectorKind: 'role',
+            tag: 'button',
+            role: 'button',
+            name: 'Save',
+            text: 'Save',
+            html: '<button>Save</button>',
+            box: { x: 10, y: 10, width: 80, height: 30 },
+            sensitive: false,
+          },
+        ]);
+        const client = await ScreenClient.open(harness, scenarioId);
+        await client.next('state');
+
+        client.send({ type: 'inspect', ref: 1, x: 20, y: 20, pick: false });
+        const hover = await client.next('element', (frame) => frame.ref === 1);
+        expect(hover.pick).toBe(false);
+        expect(hover.element?.selector).toBe('role=button[name="Save"]');
+        expect(hover.page).toEqual({ url: PAGE_URL, title: 'App' });
+
+        client.send({ type: 'inspect', ref: 2, x: 20, y: 20, pick: true });
+        const pick = await client.next('element', (frame) => frame.ref === 2);
+        expect(pick.pick).toBe(true);
+        expect(session.inputs).toEqual([]);
+
+        await waitFor('the annotation event', async () =>
+          (await eventsOfType(harness, 'browser.annotation.added')).length > 0 ? true : undefined,
+        );
+        const added = await eventsOfType(harness, 'browser.annotation.added');
+        expect(added).toHaveLength(1);
+        expect(added[0]?.payload).toMatchObject({
+          scenarioId,
+          kind: 'web_element',
+          host: 'example.test',
+          selectorKind: 'role',
+          tag: 'button',
+          ref: 2,
+        });
+        expect(JSON.stringify(added[0]?.payload)).not.toContain('Save');
+
+        // a frame that is not valid is an error of the socket, not a crash
+        client.send({ type: 'inspect', ref: 3, x: -1, y: 0, pick: true });
+        expect((await client.next('error')).error.code).toBe('invalid_input');
+        await client.close();
+      });
+    });
+
+    it('refuses to indicate when browser.indicate.mode is off', async () => {
+      const session = new FakeBrowserSession();
+      await withBrowserDaemon(
+        session,
+        { extra: 'browser:\n  indicate:\n    mode: off\n' },
+        async (harness) => {
+          const scenarioId = await harness.openGenericChat('talk');
+          await openPage(session, scenarioId);
+          const client = await ScreenClient.open(harness, scenarioId);
+          await client.next('state');
+          client.send({ type: 'inspect', ref: 1, x: 1, y: 1, pick: true });
+          expect((await client.next('error')).request).toBe('inspect');
+          expect(session.inspected).toEqual([]);
+          await waitFor('the denial', async () => {
+            const denied = await eventsOfType(harness, 'browser.screen.denied');
+            return denied.some(
+              (event) => (event.payload as { reason: string }).reason === 'indicate_off',
+            )
+              ? true
+              : undefined;
+          });
+          await client.close();
+        },
+      );
+    });
+
     it('refuses the socket before the upgrade when browser.screen.mode is off', async () => {
       await withBrowserDaemon(
         new FakeBrowserSession(),

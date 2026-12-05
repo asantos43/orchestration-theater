@@ -1681,6 +1681,9 @@ export const BROWSER_WRITE_APPROVAL_MODES = ['never', 'per_domain', 'always'] as
 export const BROWSER_SCREENSHOT_MODES = ['writes', 'all', 'none'] as const;
 export const BROWSER_SCREEN_CONFIG_MODES = ['off', 'view', 'control'] as const;
 export const BROWSER_CONTROL_AGENT_MODES = ['refuse', 'wait'] as const;
+export const BROWSER_APPROVAL_CHANNEL_MODES = ['auto', 'permission', 'prompt'] as const;
+export const BROWSER_INDICATE_MODES = ['off', 'on'] as const;
+export type BrowserApprovalChannelMode = (typeof BROWSER_APPROVAL_CHANNEL_MODES)[number];
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
 
@@ -1694,7 +1697,8 @@ export const BrowserConfigSchema = z
   .strictObject({
     /**
      * N40: `extension` (default) is the Producer's own browser, an adapter of Phase 12; until then
-     * it falls to `fallback`. `import` [proposta] is Phase 12 too, and the call is refused.
+     * it falls to `fallback`. `import` [proposta] stays refused (`profile_unavailable`): reading the
+     * cookies of a real profile means the system's keyring, and the owner has not decided it (P16 part 2).
      * `shared` is one profile of OTheater for every scenario, `per_scenario` one for each.
      */
     profile: z.enum(BROWSER_PROFILE_CONFIG_MODES).default('extension'),
@@ -1710,6 +1714,15 @@ export const BrowserConfigSchema = z
     file_urls: z.enum(BROWSER_FILE_URL_MODES).default('except_secrets'),
     /** N40: `never` (default), `per_domain` or `always`; the Producer answers in the chat. */
     write_approval: z.enum(BROWSER_WRITE_APPROVAL_MODES).default('never'),
+    /**
+     * [proposta] Where the question of `write_approval` goes (Phase 12, P16 part 2). `prompt` is the
+     * chat's queue of prompts (as before); `permission` is the asynchronous permission queue of P15
+     * (`permissions.async: on`, with the `permission.*` events, the card and the notification), and
+     * without it the call is `approval_unavailable`; `auto` (default) uses the permission queue
+     * when `permissions.async` is `on` and the chat's queue otherwise. Global only: it is where the
+     * owner answers, not what the agent may do.
+     */
+    approval_channel: z.enum(BROWSER_APPROVAL_CHANNEL_MODES).default('auto'),
     /** [proposta] Which actions leave a screenshot with their `browser.action` event. */
     action_screenshots: z.enum(BROWSER_SCREENSHOT_MODES).default('writes'),
     /** [proposta] The most characters `browser_read` returns, for the text and for the tree. */
@@ -1751,6 +1764,23 @@ export const BrowserConfigSchema = z
         slow_bytes: z.int().min(1).default(4_194_304),
         /** How often the address and the title of the page are looked at while someone watches. */
         page_poll_ms: z.int().min(100).default(1000),
+      })
+      .prefault({}),
+    /**
+     * [proposta] The "Indicar" mode of the screen (Phase 12, P16 part 2). Global only: it reads the
+     * page for the Producer, it is not something the agent does. `mode`: `on` (default) lets the
+     * Producer point at an element and the daemon resolves it without clicking it; `off` refuses
+     * (`indicate_off`). The text and the HTML of the element are cut at `max_text_chars` and
+     * `max_html_chars` (at most 2000 and 8000). `hover_min_ms` is the least time between two hovers
+     * of one socket (`0` no limit); a hover that arrives while the last is still being resolved is
+     * dropped, a pick never is.
+     */
+    indicate: z
+      .strictObject({
+        mode: z.enum(BROWSER_INDICATE_MODES).default('on'),
+        max_text_chars: z.int().min(0).max(2000).default(300),
+        max_html_chars: z.int().min(0).max(8000).default(1200),
+        hover_min_ms: z.int().min(0).default(80),
       })
       .prefault({}),
     /**

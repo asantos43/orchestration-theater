@@ -961,6 +961,20 @@
     "live": "● live · {{width}}×{{height}}",
     "emptyNoPage": "The agent has not opened a page yet.",
     "emptyWaiting": "Waiting for the first picture of the page…",
+    "indicate": {
+      "off": "◎ Indicate element",
+      "on": "◎ Indicating… (click the element)"
+    },
+    "indications": {
+      "title": "Indications (web_element)",
+      "count_one": "{{count}} in the queue",
+      "count_other": "{{count}} in the queue",
+      "empty": "No indication. Turn on \"Indicate element\" and click the page.",
+      "comment": "Comment (goes with the chat message)",
+      "send": "Send to chat",
+      "sent": "Sent ✓",
+      "remove": "Remove"
+    },
     "connection": {
       "connecting": "connecting…",
       "open": "connected",

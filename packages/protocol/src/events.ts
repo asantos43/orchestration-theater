@@ -265,6 +265,7 @@ import {
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
 import {
+  BrowserAnnotationAddedPayloadSchema,
   BrowserControlChangedPayloadSchema,
   BrowserScreenDegradedPayloadSchema,
   BrowserScreenDeniedPayloadSchema,
@@ -711,6 +712,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'browser.control.changed',
     schemaVersion: 1,
     payload: BrowserControlChangedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.annotation.added',
+    schemaVersion: 1,
+    payload: BrowserAnnotationAddedPayloadSchema,
   }),
   defineEventType({
     type: 'files.opened',
@@ -2133,6 +2139,7 @@ export type BrowserScreenDeniedPayload = DaemonEventPayloads['browser.screen.den
 export type BrowserScreenDegradedPayload = DaemonEventPayloads['browser.screen.degraded'];
 export type BrowserScreenSocketClosedPayload = DaemonEventPayloads['browser.screen.socket_closed'];
 export type BrowserControlChangedPayload = DaemonEventPayloads['browser.control.changed'];
+export type BrowserAnnotationAddedPayload = DaemonEventPayloads['browser.annotation.added'];
 export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
 export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
 export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];

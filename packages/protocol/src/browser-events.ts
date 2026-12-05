@@ -79,9 +79,19 @@ export const BrowserRefusedPayloadSchema = z.strictObject({
 export const BROWSER_APPROVAL_STATES = ['requested', 'granted', 'denied'] as const;
 
 /**
+ * Where the question of the approval went (`browser.approval_channel`, Phase 12, P16 part 2):
+ * `prompt` is the chat's queue of prompts, `permission` the asynchronous permission queue of P15
+ * (the `permission.*` events carry the same decision).
+ */
+export const BROWSER_APPROVAL_CHANNELS = ['prompt', 'permission'] as const;
+export type BrowserApprovalChannel = (typeof BROWSER_APPROVAL_CHANNELS)[number];
+
+/**
  * `browser.approval`: the Producer's approval of a write action (`browser.write_approval` is
  * `per_domain` or `always`). `requested` goes out when the question reaches the chat; `granted` or
- * `denied` when it is answered. `remembered` says the answer already held for the domain.
+ * `denied` when it is answered (a question that expired or was cancelled ends as `denied`, or not
+ * at all). `remembered` says the answer already held for the domain. `channel` says where the
+ * question went; absent in the events of before P16 part 2, which were all `prompt`.
  */
 export const BrowserApprovalPayloadSchema = z.strictObject({
   state: z.enum(BROWSER_APPROVAL_STATES),
@@ -92,6 +102,7 @@ export const BrowserApprovalPayloadSchema = z.strictObject({
   url: z.string().max(4096),
   decisionId: id.optional(),
   remembered: z.boolean().optional(),
+  channel: z.enum(BROWSER_APPROVAL_CHANNELS).optional(),
   callId: id,
   ...correlation,
 });

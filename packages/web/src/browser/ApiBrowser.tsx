@@ -2,6 +2,7 @@
 import type { ApiClient, BrowserOutgoing, BrowserSocket, ConnectionState } from '@otheater/client';
 import type { BrowserServerMessage } from '@otheater/protocol';
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -12,18 +13,25 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useActiveScenarioId } from '../active-scenario.js';
+import { useIndicationRegistry } from '../components/chat/chat-context.js';
 import { Badge } from '../components/ui.js';
 import {
   addressToOpen,
   buttonName,
+  highlightBox,
   INITIAL_SCREEN,
+  INSPECT_GAP_MS,
   keyToSend,
   moveGate,
   pagePoint,
   reduceScreen,
+  shortUrl,
+  webElementContent,
+  type HighlightBox,
+  type PickedElement,
   type ScreenModel,
 } from './model.js';
-import { BrowserBar, BrowserNote } from './parts.js';
+import { BrowserBar, BrowserNote, IndicationsCard } from './parts.js';
 import { useBrowserRuntime, useBrowserScreenMode } from './runtime.js';
 
 /** The longest silence between two `mouse move` frames the page sends, in milliseconds. [proposta] */
@@ -56,6 +64,19 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
   const view = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const gate = useRef(moveGate(MOVE_GAP_MS));
+  const inspectGate = useRef(moveGate(INSPECT_GAP_MS));
+  const registry = useIndicationRegistry();
+  // The "Indicar" mode (P16 part 2): a click picks the element instead of going to the page.
+  const [indicating, setIndicating] = useState(false);
+  const [picks, setPicks] = useState<readonly PickedElement[]>([]);
+  const [highlight, setHighlight] = useState<
+    (HighlightBox & { readonly label: string }) | undefined
+  >(undefined);
+  const refs = useRef(0);
+  const pending = useRef<number | undefined>(undefined);
+  const onPick = useRef<(message: Extract<BrowserServerMessage, { type: 'element' }>) => void>(
+    () => undefined,
+  );
 
   const send = (message: BrowserOutgoing): void => {
     try {
@@ -75,6 +96,7 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
       }),
       made.onMessage((message: BrowserServerMessage) => {
         setScreen((model) => reduceScreen(model, message));
+        if (message.type === 'element' && message.pick) onPick.current(message);
       }),
     ];
     made.start();
@@ -98,6 +120,32 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
     // The options of the runtime are read when the socket is made.
   }, [props.client, props.scenarioId]);
 
+  onPick.current = (message) => {
+    if (message.ref !== pending.current) return;
+    pending.current = undefined;
+    const element = message.element;
+    // Nothing at the point: the mode stays on and the Producer tries again.
+    if (element === null) return;
+    refs.current += 1;
+    const key = refs.current;
+    setPicks((before) =>
+      before.some(
+        (pick) => pick.element.selector === element.selector && pick.page.url === message.page.url,
+      )
+        ? before
+        : [...before, { key, element, page: message.page, comment: '', sent: false }],
+    );
+    setIndicating(false);
+  };
+
+  // The daemon refused the mode (it is off, or the page went away): it does not go on.
+  useEffect(() => {
+    if (screen.inspectFailed) setIndicating(false);
+  }, [screen.inspectFailed]);
+  useEffect(() => {
+    if (screen.page === null) setIndicating(false);
+  }, [screen.page]);
+
   const mine = screen.control === 'producer';
   const canTake = screen.mode === 'control' && screen.page !== null && !mine;
   const frame = screen.frame;
@@ -108,8 +156,71 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
     return pagePoint(event, box, frame);
   };
 
+  // The box of the element under the pointer, drawn over the picture while indicating.
+  const hovered = indicating ? screen.hover?.element : undefined;
+  const frameWidth = frame?.width;
+  const frameHeight = frame?.height;
+  useEffect(() => {
+    const image = picture.current;
+    const host = view.current;
+    if (hovered === undefined || hovered === null || image === null || host === null) {
+      setHighlight(undefined);
+      return;
+    }
+    if (frameWidth === undefined || frameHeight === undefined) return;
+    const box = highlightBox(
+      hovered.box,
+      image.getBoundingClientRect(),
+      host.getBoundingClientRect(),
+      { width: frameWidth, height: frameHeight },
+    );
+    setHighlight(box === undefined ? undefined : { ...box, label: hovered.selector });
+  }, [hovered, frameWidth, frameHeight]);
+
+  const nextRef = (): number => {
+    refs.current += 1;
+    return refs.current;
+  };
+  const toggleIndicate = (): void => {
+    pending.current = undefined;
+    setIndicating((on) => !on);
+  };
+  const onIndicateMove = (event: MouseEvent): void => {
+    if (!inspectGate.current(Date.now())) return;
+    const at = pointAt(event);
+    if (at !== undefined) send({ type: 'inspect', ref: nextRef(), ...at, pick: false });
+  };
+  const onIndicatePick = (event: MouseEvent): void => {
+    const at = pointAt(event);
+    if (at === undefined) return;
+    event.preventDefault();
+    const ref = nextRef();
+    pending.current = ref;
+    send({ type: 'inspect', ref, ...at, pick: true });
+  };
+  const comment = useCallback((key: number, text: string): void => {
+    setPicks((before) =>
+      before.map((pick) => (pick.key === key ? { ...pick, comment: text } : pick)),
+    );
+  }, []);
+  const sendToChat = (key: number): void => {
+    const pick = picks.find((candidate) => candidate.key === key);
+    if (pick === undefined || pick.sent) return;
+    registry.add({
+      kind: 'web_element',
+      label: pick.element.selector,
+      detail: shortUrl(pick.page.url),
+      tab: 'browser',
+      content: webElementContent(pick),
+    });
+    setPicks((before) =>
+      before.map((candidate) => (candidate.key === key ? { ...candidate, sent: true } : candidate)),
+    );
+  };
+
   const onMouse = (action: 'down' | 'up') => (event: MouseEvent) => {
-    if (!mine) return;
+    // While indicating, a click is a pick: it never reaches the page.
+    if (!mine || indicating) return;
     const at = pointAt(event);
     if (at === undefined) return;
     event.preventDefault();
@@ -123,6 +234,10 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
     });
   };
   const onMove = (event: MouseEvent): void => {
+    if (indicating) {
+      onIndicateMove(event);
+      return;
+    }
     if (!mine || !gate.current(Date.now())) return;
     const at = pointAt(event);
     if (at !== undefined) send({ type: 'mouse', action: 'move', ...at });
@@ -179,6 +294,11 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
         onRelease={() => {
           send({ type: 'release' });
         }}
+        indicate={{
+          on: indicating,
+          disabled: !connected || screen.page === null || frame === undefined,
+          onToggle: toggleIndicate,
+        }}
       />
       <div className="br">
         <AddressBar
@@ -192,11 +312,14 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
         />
         <div
           ref={view}
-          className={mine ? 'br-view mine' : 'br-view'}
+          className={['br-view', mine ? 'mine' : '', indicating ? 'ind' : '']
+            .filter(Boolean)
+            .join(' ')}
           tabIndex={mine ? 0 : -1}
           aria-label={t('browser.viewLabel')}
           onMouseDown={onMouse('down')}
           onMouseUp={onMouse('up')}
+          onClick={indicating ? onIndicatePick : undefined}
           onMouseMove={onMove}
           onWheel={onWheel}
           onKeyDown={onKey('down')}
@@ -221,9 +344,39 @@ function LiveBrowser(props: { readonly client: ApiClient; readonly scenarioId: s
               height={frame.height}
             />
           )}
+          {highlight === undefined ? null : (
+            <div
+              className="br-hl"
+              aria-hidden="true"
+              style={{
+                left: highlight.left,
+                top: highlight.top,
+                width: highlight.width,
+                height: highlight.height,
+              }}
+            >
+              <span>{highlight.label}</span>
+            </div>
+          )}
           <span className="br-cap">{status}</span>
         </div>
       </div>
+      <IndicationsCard
+        rows={picks.map((pick) => ({
+          key: pick.key,
+          selector: pick.element.selector,
+          text: pick.element.text.replace(/\s+/g, ' ').slice(0, 80),
+          where: shortUrl(pick.page.url),
+          tag: pick.element.tag,
+          comment: pick.comment,
+          sent: pick.sent,
+        }))}
+        onComment={comment}
+        onSend={sendToChat}
+        onRemove={(key) => {
+          setPicks((before) => before.filter((pick) => pick.key !== key));
+        }}
+      />
       {(problem ?? screen.error) === undefined ? null : (
         <div className="note warn" role="alert">
           {problem ?? screen.error}

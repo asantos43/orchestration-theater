@@ -53,6 +53,16 @@ const PAGE = `<html><head><title>Test page</title></head><body>
 <img src="/pixel.png">
 </body></html>`;
 
+/** Every box is placed by hand, so the tests of the indication know where to point. */
+const INSPECT_PAGE = `<html><head><title>Inspect page</title></head><body style="margin:0">
+<input type="password" aria-label="Secret" value="hunter2-secret"
+  style="position:absolute;left:10px;top:10px;width:200px;height:30px">
+<button style="position:absolute;left:10px;top:60px;width:120px;height:40px">Save</button>
+<div data-testid="card" style="position:absolute;left:10px;top:120px;width:200px;height:40px">
+  <input aria-label="Pin" value="typed-pin-value" style="width:40px"> card text
+</div>
+</body></html>`;
+
 let server: Server;
 let origin = '';
 let work: string;
@@ -69,6 +79,10 @@ beforeAll(async () => {
       return;
     }
     res.setHeader('content-type', 'text/html');
+    if (req.url === '/inspect') {
+      res.end(INSPECT_PAGE);
+      return;
+    }
     res.end(req.url === '/two' ? '<title>Second</title><h1>two</h1>' : PAGE);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -263,6 +277,51 @@ describe.skipIf(!HAS_CHROMIUM)('a real Chromium', { timeout: 30_000 }, () => {
     const secret = refOf(/textbox "Secret" \[ref=([a-z0-9]+)\]/, read.tree);
     const scoped = await adapter.read(s, { ref: secret, maxChars: 10_000 });
     expect(scoped.tree).not.toContain('hunter2-secret');
+  });
+
+  it('says which element is at a point, with its selector and box, and never a typed value', async () => {
+    const adapter = make();
+    const s = scope('s1');
+    await adapter.open(s, `${origin}/inspect`);
+    const options = { maxTextChars: 300, maxHtmlChars: 1200 };
+
+    const button = await adapter.elementAt(s, { x: 20, y: 70 }, options);
+    expect(button).toMatchObject({
+      selector: 'role=button[name="Save"]',
+      selectorKind: 'role',
+      tag: 'button',
+      role: 'button',
+      name: 'Save',
+      text: 'Save',
+      sensitive: false,
+      box: { x: 10, y: 60, width: 120, height: 40 },
+    });
+
+    const card = await adapter.elementAt(s, { x: 190, y: 130 }, options);
+    expect(card).toMatchObject({
+      selector: '[data-testid="card"]',
+      selectorKind: 'testid',
+      sensitive: false,
+    });
+    expect(card?.text).toContain('card text');
+    expect(JSON.stringify(card)).not.toContain('typed-pin-value');
+
+    const secret = await adapter.elementAt(s, { x: 20, y: 20 }, options);
+    expect(secret).toMatchObject({ tag: 'input', sensitive: true, text: '', html: '' });
+    expect(JSON.stringify(secret)).not.toContain('hunter2-secret');
+  });
+
+  it('cuts the text and the html of the element at the limits of the options', async () => {
+    const adapter = make();
+    const s = scope('s1');
+    await adapter.open(s, `${origin}/inspect`);
+    const cut = await adapter.elementAt(
+      s,
+      { x: 190, y: 130 },
+      { maxTextChars: 4, maxHtmlChars: 30 },
+    );
+    expect(cut?.text.length).toBeLessThanOrEqual(4);
+    expect(cut?.html.length).toBeLessThanOrEqual(30);
   });
 
   it('cuts text and tree at maxChars and says so', async () => {

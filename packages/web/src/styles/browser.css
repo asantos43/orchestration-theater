@@ -126,3 +126,104 @@
   border-color: var(--accent);
   color: #fff;
 }
+
+/* P16 part 2: the "Indicar elemento" mode (the mockup's `.br-view.ind`, `.hl`, `.ind-row`, `.thumb`). */
+.br-view.ind {
+  cursor: crosshair;
+}
+.br-hl {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+.br-hl span {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  background: var(--accent);
+  color: #fff;
+  font: 11px var(--mono);
+  padding: 1px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.br-ind-card > h3 {
+  cursor: default;
+}
+.br-ind-card > h3:hover {
+  background: transparent;
+}
+.ind-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 12.5px;
+}
+.ind-row:last-child {
+  border-bottom: 0;
+}
+.ind-row .in {
+  width: 100%;
+  margin-top: 4px;
+}
+.thumb {
+  width: 56px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.thumb i {
+  display: block;
+  width: 62%;
+  height: 34%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.thumb i.l {
+  background: var(--line-2);
+  height: 20%;
+}
+@media (max-width: 760px) {
+  .ind-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .ind-row .actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The `sample` mode: the hovered element of the example page while indicating. */
+.br-view.ind [data-sel] {
+  position: relative;
+}
+.br-view.ind [data-sel].hl {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+.br-view.ind [data-sel].hl::after {
+  content: attr(data-sel);
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 3;
+  background: var(--accent);
+  color: #fff;
+  font: 11px var(--mono);
+  padding: 1px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}

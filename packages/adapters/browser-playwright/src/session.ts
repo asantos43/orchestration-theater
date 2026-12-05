@@ -13,7 +13,10 @@ import {
   Transient,
   type AdapterImplements,
   type BrowserCapabilities,
+  type BrowserElementInfo,
   type BrowserGuard,
+  type BrowserInspect,
+  type BrowserInspectOptions,
   type BrowserPageState,
   type BrowserRead,
   type BrowserReadOptions,
@@ -47,6 +50,7 @@ import {
   launchChromium,
   type RunningChromium,
 } from './chromium.js';
+import { inspectAt } from './inspect.js';
 import { redactPasswordValues } from './redact.js';
 import { dispatchScreenInput, ScreenFeed } from './screen.js';
 
@@ -142,7 +146,7 @@ interface ScenarioState {
  * - Refs: the `ref` of an element is the one `ariaSnapshot({mode: 'ai'})` printed on the last `read`.
  * - Nothing here reads a cookie or returns the value of a password field.
  */
-export class PlaywrightBrowserSession implements BrowserSession, BrowserScreen {
+export class PlaywrightBrowserSession implements BrowserSession, BrowserScreen, BrowserInspect {
   readonly id = 'playwright';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
@@ -312,6 +316,23 @@ export class PlaywrightBrowserSession implements BrowserSession, BrowserScreen {
       throw this.#failure(state, error, 'screen input');
     } finally {
       state.acting -= 1;
+    }
+  }
+
+  /**
+   * The element under a point of the screen, for the "Indicar" mode (P16 part 2). It only reads the
+   * page (it sends no input, so it is not an action in progress); the answer is untrusted data.
+   */
+  async elementAt(
+    scope: BrowserScreenScope,
+    point: { readonly x: number; readonly y: number },
+    options: BrowserInspectOptions,
+  ): Promise<BrowserElementInfo | undefined> {
+    const state = this.#screenState(scope);
+    try {
+      return await inspectAt(state.page, point, options);
+    } catch (error) {
+      throw this.#failure(state, error, 'element lookup');
     }
   }
 

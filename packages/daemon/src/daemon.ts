@@ -6,6 +6,7 @@ import {
   AdapterUnavailable,
   hasErrorCode,
   hasStoreMaintenance,
+  isBrowserInspect,
   isBrowserScreen,
   isLockableSecretVault,
   PermissionDenied,
@@ -1561,6 +1562,9 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       },
     },
   });
+  // Phase 12, P16 part 2: the write approval of the browser may go to this queue
+  // (`browser.approval_channel`); the browser tools were made before it, so they get it now.
+  input.browserTools?.bindPermission((request) => permissions.askBrowser(request));
   const built = buildExecution(
     options,
     config,
@@ -1811,6 +1815,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     browserScreen = new BrowserScreenService({
       tools: input.browserTools,
       screen: composition.browser,
+      inspect: isBrowserInspect(composition.browser) ? composition.browser : undefined,
       browser: config.browser,
       situations: composition.situations,
       clock,

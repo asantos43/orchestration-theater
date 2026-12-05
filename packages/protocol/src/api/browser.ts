@@ -4,6 +4,7 @@ import {
   BROWSER_CONTROL_HOLDERS,
   BROWSER_CONTROL_REASONS,
   BROWSER_SCREEN_MODES,
+  BROWSER_SELECTOR_KINDS,
 } from '../browser-screen-events.js';
 import { ApiErrorBodySchema } from './errors.js';
 import { CHAT_TICKET_PARAM, ChatTicketRequestSchema, ChatTicketSchema } from './chat.js';
@@ -30,6 +31,11 @@ import { defineRoute, defineRoutes } from './route.js';
  *   reads and screenshots go on while the Producer holds the page.
  * - The coordinates of `mouse` are in the CSS pixels of the page, the `width` and `height` of the
  *   last `frame`.
+ * - Indicating (P16 part 2): `inspect` asks which element is at a point WITHOUT sending a click to
+ *   the page, and `element` answers. With `pick: false` it is the hover of the "Indicar" mode (the
+ *   web draws the box); with `pick: true` the Producer chose it, and the daemon says so in a
+ *   `browser.annotation.added` event. It does not need the control of the page, only the screen
+ *   being on and the page open. The value of a password field never comes in `element`.
  */
 
 /** How long a browser ticket lives, in milliseconds (the same as the chat's). */
@@ -43,12 +49,39 @@ const Coordinate = z.number().min(0).max(100_000);
 const Delta = z.number().min(-100_000).max(100_000);
 const Key = z.string().min(1).max(32);
 
+/** The longest text and HTML of an indicated element, the ceilings of `browser.indicate.*`. [proposta] */
+export const BROWSER_ELEMENT_TEXT_MAX = 2000;
+export const BROWSER_ELEMENT_HTML_MAX = 8000;
+
 /** The page, as the Producer is shown it. `url` is the one of the page, with a `file:` URL as typed. */
 export const BrowserScreenPageSchema = z.strictObject({
   url: z.string().max(4096),
   title: z.string().max(500),
 });
 export type BrowserScreenPage = z.infer<typeof BrowserScreenPageSchema>;
+
+/**
+ * The element at a point of the page (Phase 12, P16 part 2), as the daemon cut and checked it.
+ * `selector` is the stable one (role plus accessible name, then `data-testid`, then CSS); `box` is in
+ * the CSS pixels of the frame. `sensitive` elements (a password field) have `text` and `html` empty.
+ */
+export const BrowserElementSchema = z.strictObject({
+  selector: z.string().min(1).max(1024),
+  selectorKind: z.enum(BROWSER_SELECTOR_KINDS),
+  tag: z.string().min(1).max(32),
+  role: z.string().max(64).optional(),
+  name: z.string().max(500).optional(),
+  text: z.string().max(BROWSER_ELEMENT_TEXT_MAX),
+  html: z.string().max(BROWSER_ELEMENT_HTML_MAX),
+  box: z.strictObject({
+    x: z.number().min(-100_000).max(100_000),
+    y: z.number().min(-100_000).max(100_000),
+    width: z.number().min(0).max(100_000),
+    height: z.number().min(0).max(100_000),
+  }),
+  sensitive: z.boolean(),
+});
+export type BrowserElement = z.infer<typeof BrowserElementSchema>;
 
 /** What the client sends. */
 export const BrowserClientMessageSchema = z.discriminatedUnion('type', [
@@ -78,6 +111,17 @@ export const BrowserClientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('navigate'),
     url: z.string().min(1).max(BROWSER_NAVIGATE_URL_MAX),
+  }),
+  /**
+   * Which element is at (`x`, `y`), in the CSS pixels of the last `frame`; `element` answers with the
+   * same `ref`. `pick: true` is the Producer's choice (it makes a `browser.annotation.added` event).
+   */
+  z.strictObject({
+    type: z.literal('inspect'),
+    ref: z.int().min(0).max(2_147_483_647),
+    x: Coordinate,
+    y: Coordinate,
+    pick: z.boolean(),
   }),
 ]);
 export type BrowserClientMessage = z.infer<typeof BrowserClientMessageSchema>;
@@ -122,6 +166,17 @@ export const BrowserServerMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('control'),
     holder: z.enum(BROWSER_CONTROL_HOLDERS),
     reason: z.enum(BROWSER_CONTROL_REASONS),
+  }),
+  /**
+   * The answer to `inspect`. `element` is `null` when nothing is at the point. `url` and `title`
+   * are the page's, for the indication the client makes of a `pick`.
+   */
+  z.strictObject({
+    type: z.literal('element'),
+    ref: z.int().min(0).max(2_147_483_647),
+    pick: z.boolean(),
+    element: BrowserElementSchema.nullable(),
+    page: BrowserScreenPageSchema,
   }),
   /** A frame of the client the screen refused, or a failure of the socket. */
   z.strictObject({

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { JsonObject, JsonValue } from '@otheater/core';
+import type { JsonObject, JsonValue, PermissionVerdict } from '@otheater/core';
 import { FakeBrowserSession, InMemoryStore } from '@otheater/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseConfig } from '../config.js';
@@ -23,7 +23,7 @@ import {
   type ToolsRigOptions,
 } from '../tools/tools-fixture.js';
 import { BrowserTools, type BrowserToolsDeps } from './handlers.js';
-import type { AskApproval } from './approval.js';
+import type { AskApproval, AskBrowserPermission, BrowserPermissionRequest } from './approval.js';
 
 const registries = buildDaemonRegistries();
 
@@ -344,6 +344,135 @@ describe('browser.write_approval', () => {
     await s.call('browser_open', { url: PAGE_URL });
     expect((await s.fail('browser_click', { ref: 'e1' })).code).toBe('approval_cancelled');
     expect(s.session.callCount('click')).toBe(0);
+  });
+
+  describe('on the permission queue (approval_channel, P16 part 2)', () => {
+    /** A permission queue the test answers by hand. */
+    function queue() {
+      const asked: BrowserPermissionRequest[] = [];
+      const answers: ((verdict: PermissionVerdict) => void)[] = [];
+      const ask: AskBrowserPermission = (request) => {
+        asked.push(request);
+        return new Promise<PermissionVerdict>((resolve) => answers.push(resolve));
+      };
+      return { ask, asked, answer: (index: number, v: PermissionVerdict) => answers[index]?.(v) };
+    }
+
+    it('"permission" asks the queue BEFORE the click and the chat prompt is not used', async () => {
+      const chat = channel();
+      const permissions = queue();
+      const s = await setup({
+        askApproval: chat.ask,
+        browser: '  approval_channel: permission',
+        configOverride: { browser: { write_approval: 'always' } },
+      });
+      s.tools.bindPermission(permissions.ask);
+      withPage(s);
+      await s.call('browser_open', { url: PAGE_URL });
+      const pending = s.call('browser_click', { ref: 'e1' });
+      await tick();
+      expect(chat.asked).toHaveLength(0);
+      expect(permissions.asked).toHaveLength(1);
+      expect(permissions.asked[0]).toMatchObject({
+        scenarioId: 's1',
+        tool: 'browser_click',
+        host: 'localhost',
+      });
+      expect(s.session.callCount('click')).toBe(0);
+      permissions.answer(0, 'granted');
+      await expect(pending).resolves.toMatchObject({ reused: false });
+      expect(s.session.callCount('click')).toBe(1);
+      const approvals = eventsOf(s.rig, 'browser.approval').map((e) => [
+        e.payload.state,
+        e.payload.channel,
+      ]);
+      expect(approvals).toEqual([
+        ['requested', 'permission'],
+        ['granted', 'permission'],
+      ]);
+    });
+
+    it('a denial and an expiry refuse the call without clicking', async () => {
+      const permissions = queue();
+      const s = await setup({
+        browser: '  approval_channel: permission',
+        configOverride: { browser: { write_approval: 'always' } },
+      });
+      s.tools.bindPermission(permissions.ask);
+      withPage(s);
+      await s.call('browser_open', { url: PAGE_URL });
+      for (const [index, verdict, code] of [
+        [0, 'denied', 'approval_denied'],
+        [1, 'expired', 'approval_expired'],
+      ] as const) {
+        const pending = s.fail('browser_click', { ref: 'e1' });
+        await tick();
+        permissions.answer(index, verdict);
+        const failure = await pending;
+        expect(failure).toBeInstanceOf(ToolRefusal);
+        expect(failure.code).toBe(code);
+      }
+      expect(s.session.callCount('click')).toBe(0);
+    });
+
+    it('"per_domain" asks the queue once and remembers the yes for the domain', async () => {
+      const permissions = queue();
+      const s = await setup({
+        browser: '  approval_channel: permission',
+        configOverride: { browser: { write_approval: 'per_domain' } },
+      });
+      s.tools.bindPermission(permissions.ask);
+      withPage(s);
+      await s.call('browser_open', { url: PAGE_URL });
+      const first = s.call('browser_click', { ref: 'e1' });
+      await tick();
+      permissions.answer(0, 'granted');
+      await first;
+      await s.call('browser_click', { ref: 'e1' });
+      expect(permissions.asked).toHaveLength(1);
+      expect(s.session.callCount('click')).toBe(2);
+    });
+
+    it('"auto" (the default) takes the queue when it is on and the chat prompt when it is off', async () => {
+      const chat = channel();
+      const permissions = queue();
+      const s = await setup({
+        askApproval: chat.ask,
+        configOverride: { browser: { write_approval: 'always' } },
+      });
+      s.tools.bindPermission(permissions.ask);
+      withPage(s);
+      await s.call('browser_open', { url: PAGE_URL });
+      const viaQueue = s.call('browser_click', { ref: 'e1' });
+      await tick();
+      expect(permissions.asked).toHaveLength(1);
+      expect(chat.asked).toHaveLength(0);
+      permissions.answer(0, 'granted');
+      await viaQueue;
+
+      s.tools.bindPermission(() => undefined);
+      const viaChat = s.call('browser_click', { ref: 'e1' });
+      await tick();
+      expect(chat.asked).toHaveLength(1);
+      chat.answer(0, 'Allow');
+      await viaChat;
+      expect(s.session.callCount('click')).toBe(2);
+    });
+
+    it('"permission" with the queue off is approval_unavailable and never falls to the chat', async () => {
+      const chat = channel();
+      const s = await setup({
+        askApproval: chat.ask,
+        browser: '  approval_channel: permission',
+        configOverride: { browser: { write_approval: 'always' } },
+      });
+      s.tools.bindPermission(() => undefined);
+      withPage(s);
+      await s.call('browser_open', { url: PAGE_URL });
+      expect((await s.fail('browser_click', { ref: 'e1' })).code).toBe('approval_unavailable');
+      expect(chat.asked).toHaveLength(0);
+      expect(s.session.callCount('click')).toBe(0);
+    });
   });
 });
 

@@ -115,6 +115,51 @@ export class AsyncPermissionService {
     };
   }
 
+  /**
+   * A write action of the browser asks the Producer (Phase 12, P16 part 2, `browser.write_approval`
+   * with `browser.approval_channel`): the same queue, card and events as a request of a session.
+   * `undefined` when `permissions.async` is `off`: nobody was asked. The question belongs to no
+   * session, so `sessionId` is `browser:<callId>`; a call of an attempt is an `attempt`, any other a
+   * `direct` one. The title is for the card and stays out of the events. Never rejects.
+   */
+  askBrowser(request: {
+    readonly scenarioId: string;
+    readonly tool: string;
+    readonly title: string;
+    readonly host: string;
+    readonly callId: string;
+    readonly correlation: {
+      readonly playId?: string | undefined;
+      readonly demandId?: string | undefined;
+      readonly attemptId?: string | undefined;
+    };
+    readonly signal?: AbortSignal;
+  }): Promise<PermissionVerdict> | undefined {
+    if (!this.enabled()) return undefined;
+    const correlation: PermissionCorrelation = {
+      ...(request.correlation.playId === undefined ? {} : { playId: request.correlation.playId }),
+      ...(request.correlation.demandId === undefined
+        ? {}
+        : { demandId: request.correlation.demandId }),
+      ...(request.correlation.attemptId === undefined
+        ? {}
+        : { attemptId: request.correlation.attemptId }),
+    };
+    return this.#broker.ask({
+      scenarioId: request.scenarioId,
+      source: correlation.attemptId === undefined ? 'direct' : 'attempt',
+      sessionId: `browser:${request.callId}`,
+      correlation,
+      title: request.title.slice(0, TITLE_MAX),
+      tool: request.tool,
+      kind: 'browser',
+      paths: [],
+      pathCount: 0,
+      ...(request.host === '' ? {} : { host: request.host.slice(0, 256) }),
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
+    });
+  }
+
   /** The questions of a scenario that wait, oldest first. */
   list(scenarioId: string): { enabled: boolean; permissions: ApiPendingPermission[] } {
     return {

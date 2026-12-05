@@ -91,4 +91,26 @@ describe('browser events', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('browser.approval says the channel (permission) only when the permission queue was used', () => {
+    const base = {
+      state: 'requested',
+      mode: 'per_domain',
+      action: 'click',
+      scenarioId: 's1',
+      domain: 'localhost',
+      url: 'http://localhost:4173/',
+      callId: 'c1',
+    };
+    expect(BrowserApprovalPayloadSchema.parse({ ...base, channel: 'permission' })).toEqual({
+      ...base,
+      channel: 'permission',
+    });
+    expect(BrowserApprovalPayloadSchema.parse({ ...base, channel: 'prompt' }).channel).toBe(
+      'prompt',
+    );
+    expect(BrowserApprovalPayloadSchema.safeParse({ ...base, channel: 'chat' }).success).toBe(
+      false,
+    );
+  });
 });

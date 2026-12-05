@@ -91,7 +91,7 @@ export const BrowserControlChangedPayloadSchema = z.strictObject({
  * try again; `not_in_control`: input from a Producer who does not hold the control; `too_many`:
  * the scenario has `browser.screen.max_viewers` viewers; `bad_input`: the frame did not fit the
  * contract or the browser did not know the key; `blocked`: a rule of `browser.*` refused the
- * address the Producer typed.
+ * address the Producer typed; `indicate_off`: `browser.indicate.mode` is `off`.
  */
 export const BROWSER_SCREEN_DENIAL_REASONS = [
   'screen_off',
@@ -103,6 +103,7 @@ export const BROWSER_SCREEN_DENIAL_REASONS = [
   'too_many',
   'bad_input',
   'blocked',
+  'indicate_off',
 ] as const;
 export type BrowserScreenDenialReason = (typeof BROWSER_SCREEN_DENIAL_REASONS)[number];
 
@@ -110,7 +111,7 @@ export type BrowserScreenDenialReason = (typeof BROWSER_SCREEN_DENIAL_REASONS)[n
 export const BrowserScreenDeniedPayloadSchema = z.strictObject({
   scenarioId: id,
   reason: z.enum(BROWSER_SCREEN_DENIAL_REASONS),
-  /** The message the Producer sent (`watch`, `take`, `mouse`, `key`, `text`, `navigate`). */
+  /** The message the Producer sent (`watch`, `take`, `mouse`, `key`, `text`, `navigate`, `inspect`). */
   request: z.string().min(1).max(32),
 });
 
@@ -147,4 +148,32 @@ export const BrowserScreenSocketClosedPayloadSchema = z.strictObject({
   scenarioId: id,
   reason: z.enum(BROWSER_SOCKET_CLOSE_REASONS),
   code: z.int().min(1000).max(4999).nullable(),
+});
+
+/** What the Producer indicated on the screen. Only `web_element` exists today. [proposta] */
+export const BROWSER_ANNOTATION_KINDS = ['web_element'] as const;
+
+/** How the selector of the element was made (the same words of `BrowserSelectorKind`). */
+export const BROWSER_SELECTOR_KINDS = ['role', 'testid', 'css'] as const;
+
+/**
+ * `browser.annotation.added`: the Producer picked an element on the screen of the scenario with
+ * the "Indicar" mode, and the daemon resolved it (Phase 12, P16 part 2). [proposta]
+ *
+ * It carries NO selector, name, text or HTML of the element, only the host of the page, how the
+ * selector was made, the tag, the role, how many characters of text were read and whether the
+ * element was `sensitive` (a password field: its value never leaves the browser). The element
+ * itself goes to the Producer's socket and, if the Producer sends it, to the chat as an indication.
+ * `ref` is the number the client gave the request.
+ */
+export const BrowserAnnotationAddedPayloadSchema = z.strictObject({
+  scenarioId: id,
+  kind: z.enum(BROWSER_ANNOTATION_KINDS),
+  host: z.string().max(512),
+  selectorKind: z.enum(BROWSER_SELECTOR_KINDS),
+  tag: z.string().min(1).max(32),
+  role: z.string().max(64).optional(),
+  textChars: z.int().min(0),
+  sensitive: z.boolean(),
+  ref: z.int().min(0),
 });

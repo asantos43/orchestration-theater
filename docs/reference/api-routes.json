@@ -17843,6 +17843,125 @@
             "properties": {
               "type": {
                 "type": "string",
+                "const": "element"
+              },
+              "ref": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "pick": {
+                "type": "boolean"
+              },
+              "element": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "selector": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "selectorKind": {
+                        "type": "string",
+                        "enum": [
+                          "role",
+                          "testid",
+                          "css"
+                        ]
+                      },
+                      "tag": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "role": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "html": {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      "box": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": -100000,
+                            "maximum": 100000
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": -100000,
+                            "maximum": 100000
+                          },
+                          "width": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000
+                          },
+                          "height": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "sensitive": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "selector",
+                      "selectorKind",
+                      "tag",
+                      "text",
+                      "html",
+                      "box",
+                      "sensitive"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "page": {
+                "$ref": "#/$defs/__schema0"
+              }
+            },
+            "required": [
+              "type",
+              "ref",
+              "pick",
+              "element",
+              "page"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
                 "const": "error"
               },
               "error": {
@@ -18162,6 +18281,37 @@
             "required": [
               "type",
               "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "inspect"
+              },
+              "ref": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "x": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "y": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "pick": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "ref",
+              "x",
+              "y",
+              "pick"
             ],
             "additionalProperties": false
           }
