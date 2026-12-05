@@ -6157,6 +6157,11 @@
               },
               "stopped": {
                 "type": "boolean"
+              },
+              "maxFrameChars": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 1000000
               }
             },
             "required": [
