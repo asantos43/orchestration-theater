@@ -307,7 +307,22 @@ export function Sidebar(props: SidebarProps) {
           <span className="gl">⌨</span>
           <span className="lbl">{t('sidebar.shortcuts')}</span>
         </button>
-        <div className="daemon" title={t('sidebar.daemonTitle', { address: daemonAddress })}>
+        <div
+          className="daemon"
+          data-open="daemons"
+          role="button"
+          tabIndex={0}
+          title={t('sidebar.daemonTitle', { address: daemonAddress })}
+          onClick={() => {
+            shell.openTab('daemons');
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              shell.openTab('daemons');
+            }
+          }}
+        >
           <span className={`dot ${daemonDot}`}></span>
           <span className="lbl">{t('sidebar.daemon', { address: daemonAddress })}</span>
         </div>
