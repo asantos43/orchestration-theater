@@ -85,6 +85,13 @@ describe('the frames agree with the contract of @otheater/protocol', () => {
     const ready = { type: 'ready', version: 1, daemonId: 'dm', stopped: false };
     expect(ExtensionServerMessageSchema.safeParse(ready).success).toBe(true);
     expect(parseServerFrame(JSON.stringify(ready))).toEqual({ type: 'ready', stopped: false });
+    const limited = { ...ready, maxFrameChars: 500_000 };
+    expect(ExtensionServerMessageSchema.safeParse(limited).success).toBe(true);
+    expect(parseServerFrame(JSON.stringify(limited))).toEqual({
+      type: 'ready',
+      stopped: false,
+      maxFrameChars: 500_000,
+    });
     for (const frame of Object.values(SERVER_FRAMES)) {
       expect(ExtensionServerMessageSchema.safeParse(frame).success).toBe(true);
       expect(parseServerFrame(JSON.stringify(frame))).toEqual(frame);

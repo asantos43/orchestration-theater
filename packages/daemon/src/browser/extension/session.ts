@@ -80,7 +80,10 @@ const SETTLE_MS = 150;
 const MAX_SHOT_BYTES = 12 * 1024 * 1024;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47] as const;
 const REF_PATTERN = /^[a-z0-9]+$/;
-/** The most characters of base64 a frame of the mirror may have (the extension drops a bigger one). */
+/**
+ * The hard ceiling of the characters of base64 a frame of the mirror may have, whatever
+ * `browser.extension.max_frame` says (a message of the link is cut at 1 MiB).
+ */
 const MAX_FRAME_CHARS = 1_000_000;
 /** The largest page, in CSS pixels, a frame may say it shows. */
 const MAX_PAGE_SIZE = 16_384;
@@ -657,6 +660,12 @@ export class ExtensionBrowserSession implements BrowserSession, BrowserScreen, B
         ? Promise.resolve()
         : this.#cdpQuiet(scenarioId, 'Page.screencastFrameAck', { sessionId });
     const parsed = FrameSchema.safeParse(params);
+    if (parsed.success && parsed.data.data.length > this.#options.hub.maxFrameChars) {
+      // `browser.extension.max_frame` (N438): a frame above the key is dropped, as the extension does.
+      this.#dropped(scenarioId);
+      void ack();
+      return;
+    }
     const data = parsed.success ? Buffer.from(parsed.data.data, 'base64') : undefined;
     if (
       !parsed.success ||

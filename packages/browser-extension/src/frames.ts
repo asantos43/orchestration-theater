@@ -17,7 +17,7 @@ export type TabsMode = 'group' | 'any';
 
 /** What the daemon sends. */
 export type ServerFrame =
-  | { readonly type: 'ready'; readonly stopped: boolean }
+  | { readonly type: 'ready'; readonly stopped: boolean; readonly maxFrameChars?: number }
   | {
       readonly type: 'ensure_tab';
       readonly id: number;
@@ -84,6 +84,13 @@ function isId(value: unknown): value is number {
   );
 }
 
+/** The frame limit the daemon may send in `ready`: the same bounds as `browser.extension.max_frame`. */
+function isFrameLimit(value: unknown): value is number {
+  return (
+    typeof value === 'number' && Number.isInteger(value) && value >= 1024 && value <= 1_000_000
+  );
+}
+
 function isScenario(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= 256;
 }
@@ -102,9 +109,10 @@ export function parseServerFrame(text: string): ServerFrame | undefined {
   if (!isRecord(json)) return undefined;
   switch (json.type) {
     case 'ready':
-      return typeof json.stopped === 'boolean'
-        ? { type: 'ready', stopped: json.stopped }
-        : undefined;
+      if (typeof json.stopped !== 'boolean') return undefined;
+      return isFrameLimit(json.maxFrameChars)
+        ? { type: 'ready', stopped: json.stopped, maxFrameChars: json.maxFrameChars }
+        : { type: 'ready', stopped: json.stopped };
     case 'ensure_tab': {
       const { id, scenarioId, tabs, guard } = json;
       if (!isId(id) || !isScenario(scenarioId) || typeof guard !== 'boolean') return undefined;

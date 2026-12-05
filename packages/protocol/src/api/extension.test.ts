@@ -133,6 +133,7 @@ describe('the frames of the extension link (Phase 12, P17 part a)', () => {
   it('accept the frames of the daemon', () => {
     const frames: unknown[] = [
       { type: 'ready', version: 1, daemonId: 'dm', stopped: false },
+      { type: 'ready', version: 1, daemonId: 'dm', stopped: false, maxFrameChars: 700_000 },
       { type: 'ensure_tab', id: 1, scenarioId: 's1', tabs: 'group', guard: true },
       { type: 'cdp', id: 2, scenarioId: 's1', method: 'Page.navigate', params: { url: 'x' } },
       { type: 'tab_info', id: 3, scenarioId: 's1' },
@@ -148,6 +149,9 @@ describe('the frames of the extension link (Phase 12, P17 part a)', () => {
   it('refuse a frame of the daemon that is malformed', () => {
     const frames: unknown[] = [
       { type: 'ready', version: 2, daemonId: 'dm', stopped: false },
+      { type: 'ready', version: 1, daemonId: 'dm', stopped: false, maxFrameChars: 1023 },
+      { type: 'ready', version: 1, daemonId: 'dm', stopped: false, maxFrameChars: 1_000_001 },
+      { type: 'ready', version: 1, daemonId: 'dm', stopped: false, maxFrameChars: 1.5 },
       { type: 'ensure_tab', id: 0, scenarioId: 's1', tabs: 'group', guard: true },
       { type: 'ensure_tab', id: 1, scenarioId: 's1', tabs: 'all', guard: true },
       { type: 'cdp', id: 2, scenarioId: 's1', method: 'navigate', params: {} },

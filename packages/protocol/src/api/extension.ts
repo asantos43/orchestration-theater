@@ -57,6 +57,11 @@ export const ExtensionServerMessageSchema = z.discriminatedUnion('type', [
     version: z.literal(EXTENSION_LINK_VERSION),
     daemonId: z.string().min(1).max(64),
     stopped: z.boolean(),
+    /**
+     * `browser.extension.max_frame` (N438): the most characters of base64 a mirror frame may have.
+     * Without it the extension keeps its own default (700000).
+     */
+    maxFrameChars: z.int().min(1024).max(1_000_000).optional(),
   }),
   /** Finds or makes the tab of the scenario (in its group) and attaches the debugger to it. */
   z.strictObject({

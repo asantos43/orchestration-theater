@@ -131,9 +131,10 @@ function setup(
     guard?: BrowserGuard;
     describeElement?: (...args: never[]) => unknown;
     onPick?: (scenarioId: string, element: BrowserElementInfo) => void;
+    maxFrame?: number;
   } = {},
 ) {
-  const made = makeHub();
+  const made = makeHub(options.maxFrame === undefined ? {} : { max_frame: options.maxFrame });
   const link = new ScriptedLink(made.hub);
   connect(made.hub, link);
   let tabs: 'group' | 'any' = options.tabs ?? 'group';
@@ -941,6 +942,32 @@ describe('ExtensionBrowserSession: the mirror of the tab', () => {
     // It is said once for the mirror, not once for each frame.
     expect(made.situations.of('browser.extension.degraded')).toEqual([
       expect.objectContaining({ reason: 'invalid_response', command: 'screencast' }),
+    ]);
+  });
+
+  it('refuses a frame above browser.extension.max_frame, acknowledges it and says it once (N438)', async () => {
+    const made = await opened({ maxFrame: 2000 });
+    const frames: unknown[] = [];
+    await made.session.startScreencast(made.scope(), MIRROR, (frame) => {
+      frames.push(frame);
+    });
+    // Valid base64 of a JPEG, one character above the key; then one that fits.
+    const big = Buffer.from([0xff, 0xd8, 0xff, ...new Array<number>(1500).fill(1)]).toString(
+      'base64',
+    );
+    expect(big.length).toBeGreaterThan(2000);
+    frameEvent(made, goodFrame(1, big));
+    frameEvent(made, goodFrame(2, big));
+    frameEvent(made, goodFrame(3));
+    await tick(30);
+    expect(frames).toHaveLength(1);
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toEqual([
+      { sessionId: 1 },
+      { sessionId: 2 },
+      { sessionId: 3 },
+    ]);
+    expect(made.situations.of('browser.extension.degraded')).toEqual([
+      expect.objectContaining({ reason: 'frame_too_big', command: 'screencast' }),
     ]);
   });
 

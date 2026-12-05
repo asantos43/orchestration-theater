@@ -1816,7 +1816,10 @@ export const BrowserConfigSchema = z
      * command, in ms; `max_sockets` and `max_devices`: how many extensions may be connected and
      * paired at once; `heartbeat`: the ping of the socket, in ms; `touch_hold`: how long the agent's
      * writes wait after the Producer touched the tab, in ms (`0` never holds); `max_result`: the
-     * largest answer an extension may send to one command (a screenshot, a tree), in bytes.
+     * largest answer an extension may send to one command (a screenshot, a tree), in bytes;
+     * `max_frame` (N438, [proposta], global only): the most characters of base64 a frame of the
+     * Producer's mirror may have (the daemon sends it to the extension in `ready`; a bigger frame is
+     * dropped with `frame_too_big`). The ceiling stays below the 1 MiB cut of a message of the link.
      */
     extension: z
       .strictObject({
@@ -1826,6 +1829,7 @@ export const BrowserConfigSchema = z
         max_sockets: z.int().min(1).default(2),
         max_devices: z.int().min(1).default(8),
         max_result: z.int().min(1).default(16_777_216),
+        max_frame: z.int().min(1024).max(1_000_000).default(700_000),
         heartbeat: z.int().min(1).default(15_000),
         touch_hold: z.int().min(0).default(5_000),
       })

@@ -253,6 +253,7 @@ export class ExtensionGateway implements ExtensionHooks {
             logger,
             daemonId,
             heartbeatMs: settings.heartbeat,
+            maxFrameChars: settings.max_frame,
             maxQueuedMessages: this.#options.maxQueuedMessages,
           },
           session,

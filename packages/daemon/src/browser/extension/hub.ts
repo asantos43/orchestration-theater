@@ -157,6 +157,11 @@ export class ExtensionHub {
     return this.#entries.size;
   }
 
+  /** `browser.extension.max_frame` of now: the most characters a mirror frame may have (N438). */
+  get maxFrameChars(): number {
+    return this.#options.settings().max_frame;
+  }
+
   /** How many extensions can take a command now: connected, said `hello` and not stopped. */
   get usableCount(): number {
     let count = 0;

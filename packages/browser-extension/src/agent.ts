@@ -96,8 +96,10 @@ export class Agent {
           stopped: this.#stopped,
         };
       },
-      ready: () => {
-        // The daemon is up: the tabs of an earlier link are taken again by the first command.
+      ready: (frame) => {
+        // The daemon is up: the tabs of an earlier link are taken again by the first command. It
+        // also tells the biggest mirror frame it takes (`browser.extension.max_frame`, N438).
+        this.#tabs.setMaxFrame(frame.maxFrameChars);
       },
       frame: (frame) => {
         void this.#handle(frame);

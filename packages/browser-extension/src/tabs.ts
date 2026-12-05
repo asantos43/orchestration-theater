@@ -58,8 +58,10 @@ const FORWARDED_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The most characters of base64 a mirror frame may have to be sent: a message of the link is cut at
- * 1 MiB by the daemon. [proposta] A bigger frame is dropped and acknowledged, never sent in pieces.
+ * The most characters of base64 a mirror frame may have to be sent until the daemon says otherwise
+ * (`maxFrameChars` of its `ready`, the key `browser.extension.max_frame`, N438): a message of the
+ * link is cut at 1 MiB by the daemon. [proposta] A bigger frame is dropped and acknowledged, never
+ * sent in pieces.
  */
 export const MAX_FRAME_CHARS = 700_000;
 
@@ -131,6 +133,7 @@ export class TabManager {
   readonly #emit: (frame: ClientFrame) => void;
   readonly #entries = new Map<string, Entry>();
   #restored = false;
+  #maxFrame = MAX_FRAME_CHARS;
 
   constructor(chromeApi: ChromeApi, settings: Settings, emit: (frame: ClientFrame) => void) {
     this.#chrome = chromeApi;
@@ -491,11 +494,16 @@ export class TabManager {
     this.#emit({ type: 'event', scenarioId, method, params: withoutBodies(params) });
   }
 
+  /** The frame limit the daemon told in `ready`; `undefined` (no field) goes back to the default. */
+  setMaxFrame(chars: number | undefined): void {
+    this.#maxFrame = chars ?? MAX_FRAME_CHARS;
+  }
+
   /** A frame of the mirror: the JPEG, its size and the session id, or nothing when it is too big. */
   #frame(source: ChromeDebuggee, scenarioId: string, params: Record<string, unknown>): void {
     const { data, sessionId, metadata } = params;
     if (typeof sessionId !== 'number') return;
-    if (typeof data !== 'string' || data.length > MAX_FRAME_CHARS) {
+    if (typeof data !== 'string' || data.length > this.#maxFrame) {
       // The browser waits for an ack before the next frame: the extension gives it, since the daemon
       // never sees this one.
       void this.#chrome.debugger

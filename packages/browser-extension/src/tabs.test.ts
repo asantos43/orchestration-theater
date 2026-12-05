@@ -459,6 +459,41 @@ describe('the mirror of the tab (P17b)', () => {
     expect(ack?.params).toEqual({ sessionId: 9 });
   });
 
+  it('drops a frame above the limit the daemon told, and takes the default again without it', async () => {
+    const { chrome, tabs, emitted, tabId } = await mirrored();
+    tabs.setMaxFrame(2000);
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', {
+      data: 'A'.repeat(2001),
+      sessionId: 3,
+      metadata: {},
+    });
+    await flush();
+    expect(emitted).toEqual([
+      { type: 'event', scenarioId: 's', method: 'OTheater.frameDropped', params: {} },
+    ]);
+    emitted.length = 0;
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', {
+      data: 'A'.repeat(2000),
+      sessionId: 4,
+      metadata: {},
+    });
+    await flush();
+    expect(emitted.map((frame) => ('method' in frame ? frame.method : frame.type))).toEqual([
+      'Page.screencastFrame',
+    ]);
+    tabs.setMaxFrame(undefined);
+    emitted.length = 0;
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', {
+      data: 'A'.repeat(3000),
+      sessionId: 5,
+      metadata: {},
+    });
+    await flush();
+    expect(emitted.map((frame) => ('method' in frame ? frame.method : frame.type))).toEqual([
+      'Page.screencastFrame',
+    ]);
+  });
+
   it('ignores a frame with no session id, or with data that is not a string', async () => {
     const { chrome, emitted, tabId } = await mirrored();
     chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', { data: 'AAAA' });
