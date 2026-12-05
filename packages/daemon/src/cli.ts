@@ -11,6 +11,7 @@ import { FOLDER_INIT_CHOICES, type FolderInitChoice } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { runApiRotateTokenCommand } from './commands-api.js';
 import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
+import { runDiscoverCommand } from './commands-discover.js';
 import { runApiFingerprintCommand, runPairCommand } from './commands-pair.js';
 import { runWebCommand } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
@@ -209,6 +210,7 @@ export const COMMANDS = [
   'tui',
   'web',
   'pair',
+  'discover',
   'run',
   'plugin',
   'service',
@@ -303,6 +305,7 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
     self: resolveServiceCommand(deps.otLauncher),
     confirm: deps.confirm,
     homedir: deps.homedir,
+    hasTerminal: deps.interactive === true,
     sleep: deps.serviceHost?.sleep,
     now: deps.serviceHost?.now,
     alive: deps.serviceHost?.alive,
@@ -443,6 +446,10 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
           return await runPairCommand(context, 'revoke', id, fetchImpl);
         }
         return usageError(t('usage.unknownPairAction', { action }));
+      }
+      case 'discover': {
+        if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
+        return await runDiscoverCommand(context, deps.pairFetch);
       }
       case 'directives': {
         const [action, ...args] = rest;
@@ -1140,6 +1147,8 @@ function realServiceHost(): ServiceHost {
       uid: process.getuid?.(),
       run: execRunner,
       tmpDir: tmpdir(),
+      // Phase 12, P23c: `ot-service-host.exe` sits beside `ot.exe`.
+      execPath: process.execPath,
     }),
     spawnDaemon: spawnDetachedDaemon,
   };

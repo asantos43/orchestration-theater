@@ -15,6 +15,15 @@ export {
   type BrowserSettings,
 } from './settings.js';
 export { BROWSER_TOOL_NAMES, BrowserTools, type BrowserToolsDeps } from './handlers.js';
+export { BrowserControl, type BrowserControlChange, type BrowserControlReason } from './control.js';
+export {
+  BrowserScreenService,
+  type BrowserScreenHost,
+  type BrowserScreenServiceOptions,
+  type ScreenFrameShare,
+  type ScreenViewer,
+} from './screen.js';
+export { registerBrowserScreenRoutes, type BrowserScreenRoutesOptions } from './screen-socket.js';
 
 /**
  * Registers the six browser tools on `handlers`, skipping a name that already has a handler.

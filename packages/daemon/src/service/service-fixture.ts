@@ -3,6 +3,7 @@ import type { CommandResult, CommandRunner } from './command-runner.js';
 import {
   ServiceError,
   type InstallResult,
+  type ScmSituation,
   type ServiceManager,
   type ServiceSpec,
   type ServiceStatus,
@@ -58,13 +59,25 @@ export class FakeServiceManager implements ServiceManager {
   startError: ServiceError | undefined;
   /** Makes `install` fail (a request for the administrator that was printed or refused, say). */
   installError: Error | undefined;
+  /** Phase 12, P23c: what `install` says it met (a fallback, a warning of the host). */
+  installSituations: ScmSituation[] | undefined;
+  /** Phase 12, P23c: the backend `status` says answered (Windows). */
+  backend: 'task' | 'scm' | undefined;
+  /** Phase 12, P23c: how many times `setPassword` was asked for. */
+  passwordSets = 0;
+  /** Makes `setPassword` fail. */
+  passwordError: Error | undefined;
 
   install(spec: ServiceSpec): Promise<InstallResult> {
     this.calls.push('install');
     if (this.installError !== undefined) return Promise.reject(this.installError);
     this.spec = spec;
     this.installed = true;
-    return Promise.resolve({ location: `fake:${spec.id}`, notes: [] });
+    return Promise.resolve({
+      location: `fake:${spec.id}`,
+      notes: [],
+      ...(this.installSituations === undefined ? {} : { situations: this.installSituations }),
+    });
   }
 
   uninstall(): Promise<void> {
@@ -83,6 +96,7 @@ export class FakeServiceManager implements ServiceManager {
       ...(this.installed
         ? { enabled: true, active: this.activeUnknown ? undefined : this.active }
         : {}),
+      ...(this.backend === undefined ? {} : { backend: this.backend }),
     });
   }
 
@@ -93,6 +107,13 @@ export class FakeServiceManager implements ServiceManager {
     if (this.startError !== undefined) throw this.startError;
     this.active = true;
     await this.onStart?.();
+  }
+
+  setPassword(): Promise<void> {
+    this.calls.push('set-password');
+    if (this.passwordError !== undefined) return Promise.reject(this.passwordError);
+    this.passwordSets += 1;
+    return Promise.resolve();
   }
 
   stop(): Promise<void> {

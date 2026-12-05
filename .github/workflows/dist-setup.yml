@@ -26,6 +26,7 @@ on:
       - 'installer/inno/**'
       - 'tools/release/**'
       - 'native/job-launcher/**'
+      - 'native/windows-service-host/**'
       - 'packages/daemon/src/sea/**'
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/commands/service*'
@@ -86,7 +87,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-setup\.yml|installer/inno/|tools/release/|native/job-launcher/|packages/daemon/src/(sea|service)/|packages/daemon/src/commands/(service|vault)|pnpm-lock\.yaml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-setup\.yml|installer/inno/|tools/release/|native/(job-launcher|windows-service-host)/|packages/daemon/src/(sea|service)/|packages/daemon/src/commands/(service|vault)|pnpm-lock\.yaml$)'; then
             touched=true
           else
             touched=false
@@ -128,6 +129,10 @@ jobs:
         run: node tools/release/dist/cli.js build --target win32-x64 --out dist/sea ${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}
       - name: Build the launcher
         working-directory: native/job-launcher
+        run: cargo build --release --locked
+      # The host of the real Windows service (P23c, N413); the setup registers it in all-users mode.
+      - name: Build the service host
+        working-directory: native/windows-service-host
         run: cargo build --release --locked
       # -InstallInno downloads Inno Setup ${{ env.INNO_VERSION }}, checks it and installs it for this
       # user only; ISCC.exe then compiles installer/inno/otheater.iss.

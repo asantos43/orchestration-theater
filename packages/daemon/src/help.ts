@@ -237,7 +237,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   {
     name: 'service',
     group: 'system',
-    actions: ['install', 'uninstall', 'status', 'start', 'stop'],
+    actions: ['install', 'uninstall', 'status', 'start', 'stop', 'set-password'],
     options: ['no-start', 'autostart', 'config-only', 'json'],
     notes: true,
   },
@@ -246,6 +246,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   { name: 'restore', group: 'system' },
   { name: 'api', group: 'system', actions: ['rotate-token', 'fingerprint'] },
   { name: 'pair', group: 'system', actions: ['list', 'revoke'] },
+  { name: 'discover', group: 'system' },
 ];
 
 /** The options of every command (`--data-dir`, `--help`...), in the order of the help. */

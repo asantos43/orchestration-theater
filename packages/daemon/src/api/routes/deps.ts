@@ -6,6 +6,7 @@ import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
 import type { DictationService } from '../../dictation/service.js';
 import type { DirectSessionService } from '../../direct/service.js';
+import type { AsyncPermissionService } from '../../permissions/service.js';
 import type { DirectiveService } from '../../directives/index.js';
 import type { WorktreeFiles } from '../../files/service.js';
 import type { AttemptRunner } from '../../execution/attempt-runner.js';
@@ -82,6 +83,8 @@ export interface ReadRouteDeps {
   readonly setup?: SetupService | undefined;
   /** The direct sessions with an Actor (P19 of Phase 7); absent: their routes answer 503. */
   readonly direct?: DirectSessionService | undefined;
+  /** The asynchronous approval of permissions (P15 of Phase 12); absent: its routes answer 503. */
+  readonly permissions?: AsyncPermissionService | undefined;
   /** The trajectory of a play (P14 of docs/18); absent: its routes answer 503 `unavailable`. */
   readonly trajectory?: TrajectoryService | undefined;
   /** The ATIF export of a play (P5 of Phase 8); absent: its route answers 503 `unavailable`. */
@@ -157,6 +160,8 @@ export interface CommandRouteDeps {
   readonly setup?: SetupService | undefined;
   /** The direct sessions with an Actor (P19 of Phase 7); absent: their routes answer 503. */
   readonly direct?: DirectSessionService | undefined;
+  /** The asynchronous approval of permissions (P15 of Phase 12); absent: its routes answer 503. */
+  readonly permissions?: AsyncPermissionService | undefined;
   /** The plugins (P10 of Phase 9); absent: their routes answer 503 `unavailable`. */
   readonly plugins?: PluginPanelService | undefined;
   /** The delivery through a plugin (P9 of Phase 11c); absent: its routes answer 503 `unavailable`. */

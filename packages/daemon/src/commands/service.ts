@@ -21,9 +21,11 @@ import { dataPaths, ensureDataDir, type DataPaths } from '../paths.js';
 import type { ServiceElevator } from '../service/elevator-port.js';
 import { ServiceElevationError } from '../service/elevation-error.js';
 import { ensureDaemon, type DaemonSpawn } from '../service/ensure-daemon.js';
+import { appendScmPending, type ScmPendingLine } from '../service/scm-pending.js';
 import { daemonCommandOf } from '../service/self-command.js';
 import {
   SERVICE_EXIT,
+  ScmServiceError,
   ServiceError,
   type ServiceCommand,
   type ServiceInstallContext,
@@ -33,7 +35,15 @@ import {
 } from '../service/types.js';
 import type { Env } from '../paths.js';
 
-export const SERVICE_ACTIONS = ['install', 'uninstall', 'status', 'start', 'stop'] as const;
+export const SERVICE_ACTIONS = [
+  'install',
+  'uninstall',
+  'status',
+  'start',
+  'stop',
+  // Phase 12, P23c ([proposta]): changes the password the SCM keeps for the account of the service.
+  'set-password',
+] as const;
 export type ServiceAction = (typeof SERVICE_ACTIONS)[number];
 export type ServiceAutostart = DaemonConfig['service']['autostart'];
 
@@ -90,6 +100,11 @@ export interface ServiceCommandDeps {
   readonly kill?: ((pid: number, signal: NodeJS.Signals) => void) | undefined;
   /** Phase 10b, P2c: the name of the user, for the `UserName` of a LaunchDaemon (default: the system's). */
   readonly userName?: string | undefined;
+  /**
+   * Phase 12, P23c: a person is at a terminal, so the host of the real Windows service may ask for
+   * the password of the account there (the command itself never reads it).
+   */
+  readonly hasTerminal?: boolean | undefined;
 }
 
 export interface ServiceOptions {
@@ -245,12 +260,34 @@ export async function runServiceCommand(
           logon: deps.platform === 'win32' ? config.service.windows_logon : undefined,
           console: config.service.console,
           userId: userIdOf(deps),
+          scm:
+            deps.platform === 'win32'
+              ? {
+                  mode: config.service.windows_mode,
+                  passwordEnv: config.service.windows_scm_password_env,
+                  start: config.service.windows_scm_start,
+                  stopTimeoutSeconds: Math.ceil(config.service.windows_scm_stop_timeout / 1000),
+                  hasTerminal: deps.hasTerminal === true,
+                }
+              : undefined,
           path: deps.platform === 'win32' ? undefined : deps.env.PATH,
         };
         const callContext = installContextOf(deps, config.service);
         const result = await service.install(spec, callContext);
         context.out(t('service.installed', { location: result.location }));
         for (const note of result.notes) context.out(t(`service.note_${note}`));
+        for (const situation of result.situations ?? []) {
+          // Phase 12, P23c: the daemon records the event (and the notice) at its next start.
+          await appendScmPending(context.dataDir, situation, now);
+          if (situation.kind === 'warning') {
+            context.err(
+              t('service.scmWarning', {
+                what: situation.payload.what,
+                code: situation.payload.win32 ?? 0,
+              }),
+            );
+          }
+        }
         // A LaunchDaemon (`boot`, scope `system`) is started by loading it: `RunAtLoad`. On macOS
         // `boot` with the LaunchAgent (`macos_scope: launch_agent`) is the login mode, and says so.
         const isDarwin = deps.platform === 'darwin';
@@ -277,22 +314,31 @@ export async function runServiceCommand(
             } catch (error) {
               // Installed is installed: a daemon that cannot start now is a warning, not a failure.
               context.err(t('service.startFailed', { detail: describeFailure(error) }));
+              if (error instanceof ScmServiceError)
+                await appendScmPending(context.dataDir, failedLineOf(error), now);
             }
           }
         }
         return EXIT_OK;
       }
       case 'uninstall': {
-        const before = await service.status();
+        const before = await service.status(await callContextOf(context, deps));
         // [proposta] A daemon started without the service (`ot daemon`, the one `ot tui` starts) is
         // stopped too: the program is going away. A stop that fails does not keep the definition.
         const outcome = await stopTheDaemon(tools(before.installed));
         await service.uninstall(await callContextOf(context, deps));
+        if (before.installed && before.backend === 'scm') {
+          await appendScmPending(
+            context.dataDir,
+            { kind: 'uninstalled', payload: { wasInstalled: true } },
+            now,
+          );
+        }
         context.out(t(before.installed ? 'service.uninstalled' : 'service.wasNotInstalled'));
         return report(outcome) ? EXIT_OK : EXIT_FAILED;
       }
       case 'status': {
-        const status = await service.status();
+        const status = await service.status(await callContextOf(context, deps));
         const reading = await readDiscovery(discoveryFile, deps.alive);
         // A daemon that holds the lock but has not published its API yet (it is starting, or
         // waiting for the master password) is running all the same (N323 (5)).
@@ -317,6 +363,7 @@ export async function runServiceCommand(
           context.out(t('service.statusNotInstalled', { location: status.location }));
         } else {
           context.out(t('service.statusInstalled', { location: status.location }));
+          if (status.backend === 'scm') context.out(t('service.statusBackendScm'));
           if (status.note === 'no_session') context.out(t('service.noSession'));
           else {
             context.out(t('service.statusEnabled', { value: yesNo(t, status.enabled) }));
@@ -348,6 +395,18 @@ export async function runServiceCommand(
         context.out(t('service.startedNow'));
         return EXIT_OK;
       }
+      case 'set-password': {
+        // The password is never read here: the host of the service reads it from the variable of
+        // `service.windows_scm_password_env` or asks for it on its own console (Phase 12, P23c).
+        if (service.setPassword === undefined) {
+          context.err(t('service.setPasswordUnsupported'));
+          return EXIT_FAILED;
+        }
+        await service.setPassword(await callContextOf(context, deps));
+        await appendScmPending(context.dataDir, { kind: 'password_changed', payload: {} }, now);
+        context.out(t('service.passwordChanged'));
+        return EXIT_OK;
+      }
       case 'stop': {
         const outcome = await stopTheDaemon(tools(true));
         const failure = outcome.serviceError;
@@ -361,6 +420,12 @@ export async function runServiceCommand(
     }
   } catch (error) {
     if (error instanceof ServiceElevationError) return reportElevation(context, error);
+    if (error instanceof ScmServiceError) {
+      await appendScmPending(context.dataDir, failedLineOf(error), now);
+      context.err(t('service.failed', { detail: describeFailure(error) }));
+      context.err(t(`service.scmHint_${error.reason}`));
+      return EXIT_FAILED;
+    }
     if (error instanceof ServiceError && error.code === 'not_installed') {
       context.err(t('service.notInstalled'));
     } else if (error instanceof ServiceError && error.code === 'unavailable') {
@@ -403,11 +468,27 @@ const AUTOSTART_MESSAGES = {
 
 const DEFAULT_CONFIG = (): DaemonConfig => DaemonConfigSchema.parse({});
 
+/** The line `ot service` hands the daemon when a step of the real Windows service failed. */
+function failedLineOf(error: ScmServiceError): ScmPendingLine {
+  return {
+    kind: 'failed',
+    payload: {
+      action: error.action,
+      reason: error.reason,
+      ...(error.win32 === undefined ? {} : { win32: error.win32 }),
+    },
+  };
+}
+
 function installContextOf(
   deps: ServiceCommandDeps,
   service: DaemonConfig['service'],
 ): ServiceInstallContext {
-  return { elevator: deps.elevatorFor?.(service) };
+  return {
+    elevator: deps.elevatorFor?.(service),
+    scmHostPath: service.windows_scm_host_path,
+    scmPasswordEnv: service.windows_scm_password_env,
+  };
 }
 
 /**

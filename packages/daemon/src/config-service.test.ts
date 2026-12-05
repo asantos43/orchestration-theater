@@ -8,6 +8,8 @@ import {
   SERVICE_LINUX_SCOPE_MODES,
   SERVICE_MACOS_SCOPE_MODES,
   SERVICE_RESTART_MODES,
+  SERVICE_SCM_START_MODES,
+  SERVICE_WINDOWS_MODES,
   SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES,
   SERVICE_WINDOWS_LOGON_MODES,
   TUI_START_DAEMON_MODES,
@@ -24,6 +26,10 @@ describe('config: service and tui', () => {
       elevate: 'run',
       elevate_timeout: 120_000,
       windows_logon: 's4u',
+      windows_mode: 'auto',
+      windows_scm_password_env: 'OT_SERVICE_PASSWORD',
+      windows_scm_start: 'delayed',
+      windows_scm_stop_timeout: 30_000,
       linux_scope: 'user_linger',
       macos_scope: 'launch_daemon',
       unattended_subscriptions: 'allow',
@@ -82,5 +88,38 @@ describe('config: service and tui', () => {
     expect(() => parseConfig('service:\n  unattended_subscriptions: ask\n')).toThrow();
     expect(() => parseConfig('tui:\n  start_daemon: maybe\n')).toThrow();
     expect(() => parseConfig('tui:\n  start_timeout: soon\n')).toThrow();
+  });
+
+  it('has the keys of the real Windows service (Phase 12, P23c)', () => {
+    for (const mode of SERVICE_WINDOWS_MODES) {
+      expect(parseConfig(`service:\n  windows_mode: ${mode}\n`).service.windows_mode).toBe(mode);
+    }
+    for (const mode of SERVICE_SCM_START_MODES) {
+      expect(
+        parseConfig(`service:\n  windows_scm_start: ${mode}\n`).service.windows_scm_start,
+      ).toBe(mode);
+    }
+    const set = parseConfig(
+      [
+        'service:',
+        "  windows_scm_host_path: 'C:\\Tools\\ot-service-host.exe'",
+        '  windows_scm_password_env: MY_PASSWORD_VAR',
+        '  windows_scm_stop_timeout: 1m',
+        '',
+      ].join('\n'),
+    ).service;
+    expect(set.windows_scm_host_path).toBe('C:\\Tools\\ot-service-host.exe');
+    expect(set.windows_scm_password_env).toBe('MY_PASSWORD_VAR');
+    expect(set.windows_scm_stop_timeout).toBe(60_000);
+    expect(parseConfig('').service.windows_scm_host_path).toBeUndefined();
+  });
+
+  it('rejects a wrong mode, a relative host path and a password that is not a variable name', () => {
+    expect(() => parseConfig('service:\n  windows_mode: service\n')).toThrow();
+    expect(() => parseConfig('service:\n  windows_scm_start: never\n')).toThrow();
+    expect(() => parseConfig('service:\n  windows_scm_host_path: host.exe\n')).toThrow();
+    expect(() => parseConfig('service:\n  windows_scm_stop_timeout: 0s\n')).toThrow();
+    expect(() => parseConfig('service:\n  windows_scm_stop_timeout: 6m\n')).toThrow();
+    expect(() => parseConfig('service:\n  windows_scm_password_env: "my pass=1"\n')).toThrow();
   });
 });

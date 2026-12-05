@@ -40,6 +40,8 @@ jobs:
       # `pnpm verify` reads the crates of native/ offline: the sources must be in the cache first.
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       # The typed lint (`eslint .`) passed the default ~2 GB heap of Node on a runner (PR #55), and
       # then 6 GB (PR #354, 2026-11-25: about 6.6 GB of RSS measured locally). [proposta] The repository
       # variable OT_LINT_HEAP_MB picks the heap of this step in MB: 8192 by default (the runner has 16 GB).
@@ -56,6 +58,18 @@ jobs:
         working-directory: native/job-launcher
       - run: cargo test --locked
         working-directory: native/job-launcher
+      # The host of the real Windows service (P23c, N413): the same checks, and a type check for the
+      # Windows target, since it is a Windows program that only compiles there (its tests run on
+      # Windows in the job `windows-launcher`).
+      - run: cargo fmt --check
+        working-directory: native/windows-service-host
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: native/windows-service-host
+      - run: cargo test --locked
+        working-directory: native/windows-service-host
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: cargo check --locked --all-targets --target x86_64-pc-windows-msvc
+        working-directory: native/windows-service-host
 
   # The tests on linux (all or the affected ones, OT_TEST_CI), split among the jobs of a matrix (CI
   # under 10 min, owner, 2026-11-24): the repository variable OT_TEST_SHARDS, from 1 to 10, default
@@ -100,6 +114,8 @@ jobs:
       # The tests of tools/verify read the crates of native/ offline.
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       # The tests that run dist/ need the build.
       - run: pnpm build
         env:
@@ -257,6 +273,8 @@ jobs:
       # this fetch the first docs-only PR (#245) failed with "no matching package named windows-sys".
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       - run: pnpm exec tsc -b tools/verify/tsconfig.src.json
       - run: pnpm verify:docs
 
@@ -353,6 +371,8 @@ jobs:
       # `pnpm verify` reads the crates of native/ offline: the sources must be in the cache first.
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       - run: pnpm build
       # The lint and prettier give the same result on every system, and the job `linux` already runs
       # them; on macOS the typed lint alone took 11 min of the 31 of PR #298 (owner, 2026-11-22). The
@@ -489,3 +509,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm vitest run packages/adapters/platform-windows
         working-directory: .
+      # The host of the real Windows service (P23c, N413), built and tested on Windows. The tests do not
+      # touch the real SCM: they cover the parts that do not depend on it.
+      - run: cargo fmt --check
+        working-directory: native/windows-service-host
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: native/windows-service-host
+      - run: cargo build --locked
+        working-directory: native/windows-service-host
+      - run: cargo test --locked
+        working-directory: native/windows-service-host

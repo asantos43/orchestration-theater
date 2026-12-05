@@ -27,7 +27,7 @@ export interface StartRemoteOptions {
  * nothing to look up: the list of devices and the rules for the headers.
  */
 export async function startRemoteGateway(
-  config: Pick<DaemonConfig, 'api'>,
+  config: Pick<DaemonConfig, 'api'> & Partial<Pick<DaemonConfig, 'discovery'>>,
   context: {
     readonly paths: Pick<DataPaths, 'apiTlsKey' | 'apiTlsCert' | 'apiDevices'>;
     readonly daemonId: string;
@@ -64,6 +64,10 @@ export async function startRemoteGateway(
     devices,
     pairCodes,
     maxDevices: api.pair.max_devices,
+    // Phase 12, P19: `auto` answers the probe only while this daemon looks for others itself.
+    beacon:
+      config.discovery?.beacon === 'on' ||
+      (config.discovery?.beacon !== 'off' && config.discovery?.mode === 'tailnet'),
     rejectionWindowMs: api.rejection_events.every,
     now,
     logger,

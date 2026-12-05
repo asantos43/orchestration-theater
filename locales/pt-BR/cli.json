@@ -63,8 +63,8 @@
     "analysisGroupBy": "--group-by deve ser um destes: {{values}}.",
     "analysisComparePair": "--compare-from e --compare-to vêm juntos.",
     "analysisCompareScenario": "--compare-scenario precisa de --scenario.",
-    "missingServiceAction": "Falta a ação de \"ot service\". Use install, uninstall, status, start ou stop.",
-    "unknownServiceAction": "Ação desconhecida \"{{action}}\" em \"ot service\". Use install, uninstall, status, start ou stop.",
+    "missingServiceAction": "Falta a ação de \"ot service\". Use install, uninstall, status, start, stop ou set-password.",
+    "unknownServiceAction": "Ação desconhecida \"{{action}}\" em \"ot service\". Use install, uninstall, status, start, stop ou set-password.",
     "analysisCompareOne": "Compare dois períodos (--compare-from, --compare-to) ou dois cenários (--compare-scenario), não os dois.",
     "missingPluginAction": "\"ot plugin\" precisa de uma ação: install, list, update, remove, enable, disable ou secret.",
     "unknownPluginAction": "Ação desconhecida \"{{action}}\" em \"ot plugin\".",
@@ -727,7 +727,21 @@
     "unknown": "desconhecido",
     "notInstalled": "O serviço não está instalado. Rode \"ot service install\".",
     "unavailable": "O gerenciador de serviços do sistema não está disponível: {{detail}}",
-    "failed": "O gerenciador de serviços falhou: {{detail}}"
+    "failed": "O gerenciador de serviços falhou: {{detail}}",
+    "note_scm_service": "O daemon agora é um serviço de verdade do Windows (SCM), executado como a sua conta: ele sobe no boot e o SCM o reinicia. A senha da conta fica com o Windows (LSA), nunca com o OTheater.",
+    "note_scm_fallback": "service.windows_mode: auto não pôde usar o serviço de verdade, então a tarefa de boot foi instalada no lugar (um evento do daemon diz o motivo).",
+    "note_scm_replaced_other": "O outro mecanismo da partida no boot (a tarefa ou o serviço de verdade) foi removido: só um dos dois fica.",
+    "statusBackendScm": "Mecanismo: o serviço de verdade do Windows (SCM), executado como a sua conta.",
+    "scmWarning": "Aviso do hospedeiro do serviço: {{what}} não aconteceu (erro Win32 {{code}}).",
+    "setPasswordUnsupported": "Não há serviço de verdade do Windows neste sistema, então não há senha para trocar.",
+    "passwordChanged": "A senha que o SCM guarda para a conta do serviço foi trocada. O Windows a guarda (LSA); o OTheater nunca a vê. Reinicie o serviço para valer: \"ot service stop\" e \"ot service start\".",
+    "scmHint_access_denied": "O administrador não foi concedido, ou a conta não pode fazer este passo.",
+    "scmHint_exists": "Já existe um serviço com este nome. Rode \"ot service uninstall\" antes.",
+    "scmHint_not_found": "O serviço de verdade não está instalado. Rode \"ot service install\".",
+    "scmHint_logon_failed": "O Windows recusou o logon da conta (senha errada ou vencida). Rode \"ot service set-password\" com a senha nova na variável indicada por service.windows_scm_password_env.",
+    "scmHint_password_missing": "O hospedeiro do serviço não tem a senha da conta. Ponha-a na variável indicada por service.windows_scm_password_env (padrão OT_SERVICE_PASSWORD) e rode de novo, ou rode num terminal para o hospedeiro pedi-la.",
+    "scmHint_host_missing": "O ot-service-host.exe não foi achado ao lado do ot.exe. Instale o OTheater pelo instalador, ou defina service.windows_scm_host_path.",
+    "scmHint_host_failed": "O hospedeiro do serviço falhou. Rode \"ot service status\" para ver o estado."
   },
   "tui": {
     "startFailed_no_command": "Não deu para subir o daemon: a entrada do \"ot\" é desconhecida ({{detail}}). A interface abre sem ele.",
@@ -1580,6 +1594,9 @@
           },
           "stop": {
             "summary": "Para o daemon"
+          },
+          "set-password": {
+            "summary": "Troca a senha que o SCM guarda para a conta do serviço (Windows)"
           }
         },
         "options": {
@@ -1761,6 +1778,11 @@
             "summary": "Revogar o token de um aparelho"
           }
         }
+      },
+      "discover": {
+        "summary": "Listar os daemons que o daemon achou na tailnet",
+        "description": "Pergunta ao daemon em execução quais daemons ele achou na tailnet (discovery.mode: tailnet) e mostra um por linha, com o endereço e a impressão digital do certificado para conferir ao parear. Diz o motivo quando a descoberta está desligada ou indisponível.",
+        "usage": "ot discover"
       }
     }
   },
@@ -1837,5 +1859,17 @@
     "noDevices": "Nenhum aparelho pareado.",
     "device": "{{id}}  {{name}}  pareado em {{createdAt}}  visto por último {{lastSeen}}",
     "never": "nunca"
+  },
+  "discover": {
+    "noApi": "Nenhum daemon roda nesta pasta de dados, ou a API dele está desligada ou o api.json está velho. Inicie com \"ot daemon\" e tente de novo.",
+    "noToken": "O arquivo api-token não existe ou não pôde ser lido, então não dá para perguntar ao daemon.",
+    "unreachable": "Não foi possível alcançar a API do daemon em {{url}}.",
+    "rejected": "O daemon recusou o pedido (HTTP {{status}}). O arquivo api-token pode estar velho: confira se é deste daemon.",
+    "failed": "O daemon não pôde responder (HTTP {{status}}).",
+    "off": "A descoberta está desligada. Ponha discovery.mode em tailnet e reinicie o daemon.",
+    "pending": "A primeira varredura da tailnet ainda não terminou. Tente de novo em instantes.",
+    "unavailable": "A descoberta não está disponível agora (motivo: {{reason}}). Confira se o Tailscale está rodando e se discovery.socket aponta para o socket dele.",
+    "none": "Nenhum daemon achado ({{nodes}} nós na tailnet).",
+    "daemon": "{{id}}  {{host}}  {{address}}:{{port}}  versão {{version}}\n  impressão digital (SHA-256): {{fingerprint}}"
   }
 }

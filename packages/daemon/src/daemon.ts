@@ -6,6 +6,7 @@ import {
   AdapterUnavailable,
   hasErrorCode,
   hasStoreMaintenance,
+  isBrowserScreen,
   isLockableSecretVault,
   PermissionDenied,
   assertValidPrompts,
@@ -40,6 +41,7 @@ import { registerChatRoutes } from './api/chat-socket.js';
 import { registerEventRoutes } from './api/routes/events.js';
 import { ApiServer } from './api/server.js';
 import { startRemoteGateway } from './api/remote/start.js';
+import { registerDiscoveryRoutes, startDiscovery } from './discovery/start.js';
 import { startWebGateway } from './api/web/start.js';
 import { AnalysisService } from './analysis/analysis-service.js';
 import { TelemetryRetention } from './telemetry/retention.js';
@@ -122,7 +124,13 @@ import {
 import { BudgetService, budgetSettingsOf } from './budget/index.js';
 import { UsageAudit, UsageService, usageAuditSettingsOf, usageSettingsOf } from './usage/index.js';
 import { ToolFailure, ToolHandlers } from './mcp/handlers.js';
-import { registerBrowserTools, secretPathCheck, type BrowserTools } from './browser/index.js';
+import {
+  BrowserScreenService,
+  registerBrowserScreenRoutes,
+  registerBrowserTools,
+  secretPathCheck,
+  type BrowserTools,
+} from './browser/index.js';
 import { nodePathHost, registerWorkTools, type ToolsDeps } from './tools/index.js';
 import { hiddenBundleDocsTools, registerBundleDocsTools } from './mcp/docs-tools.js';
 import { registerReadTools } from './mcp/read-tools.js';
@@ -162,6 +170,7 @@ import { taskBaseIdOf } from './scenarios/service.js';
 import { attachmentRootsPolicy } from './scenarios/attachment-roots.js';
 import { AttachmentService } from './scenarios/attachments.js';
 import { DirectSessionService } from './direct/service.js';
+import { AsyncPermissionService } from './permissions/service.js';
 import { ShellCommandService } from './shell/service.js';
 import { createDaemonExhaustion } from './orchestration/exhaustion-wiring.js';
 import { createLateHandoff } from './orchestration/handoff-wiring.js';
@@ -224,6 +233,7 @@ import { createQuotaGate } from './scheduler/quota-gate.js';
 import { SchedulerService } from './scheduler/service.js';
 import type { OtLauncher } from './profiles/shims.js';
 import { resolveServiceCommand } from './service/self-command.js';
+import { drainScmPending } from './service/scm-pending.js';
 import { noteMissingSession, type SessionProbe } from './service/session-detect.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { simulateWithFakeAgent } from './workflows/simulate-run.js';
@@ -1205,6 +1215,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // Phase 10b, P2: a daemon started with nobody logged on (at boot) says so once; the notice joins
   // the queue and is written with the others, after `daemon.started`.
   await noteMissingSession(options.sessionProbe, logger, composition.situations);
+  // Phase 12, P23c: what the real Windows service host and `ot service` noted while no daemon ran
+  // (the daemon ended on its own, the stop had to kill it, a password change) becomes events and
+  // notices now. Nothing is there outside Windows, and the call never throws.
+  await drainScmPending(paths.dataDir, logger, composition.situations);
   // P24 (N146): what compose and the vault noticed before this point is written now, after
   // `daemon.started`, and what comes later is written as it happens.
   composition.situations.open();
@@ -1281,6 +1295,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     }
     return { status: 'ok' as const, version, pid: process.pid };
   });
+  // Phase 12, P19 (N381): the autodiscovery on the tailnet. `discovery.mode: off` (the default) starts
+  // nothing and `GET /v1/discovery` says `off`. The first scan does not hold the start of the daemon.
+  const discoveryService = startDiscovery(config, {
+    daemonId,
+    logger,
+    situations: composition.situations,
+    now: () => clock.now(),
+  });
+  registerDiscoveryRoutes(api.handlers, { daemonId, version, service: discoveryService, remote });
   // N323: the stop through the API, for a daemon the service manager does not reach. The answer
   // goes out first; the stop starts on the next turn of the event loop. Not held by the recovery
   // gate: a daemon still reconciling must be stoppable too.
@@ -1523,6 +1546,21 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // The rules of exhaustion (P19) come from the roles and the budget, which exist later: the runner
   // holds the port from the start and the daemon binds the real one once the budget is up.
   const exhaustion = createLateExhaustion();
+  // Phase 12, P15 (D6, N390): the asynchronous approval of permissions. The sessions of the attempts
+  // and the direct sessions ask it; with `permissions.async: off` it gives them no way to ask.
+  const permissions = new AsyncPermissionService({
+    store,
+    clock,
+    logger,
+    config: {
+      get async() {
+        return config.permissions.async;
+      },
+      get deadline() {
+        return config.permissions.deadline;
+      },
+    },
+  });
   const built = buildExecution(
     options,
     config,
@@ -1535,6 +1573,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     handoff.port,
     exhaustion.port,
     telemetry,
+    permissions,
   );
   const execution = built?.execution;
   const clientRedetector = built?.redetector;
@@ -1721,6 +1760,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       worktreeRoot: paths.worktrees,
       ideas: orchestration.ideas,
       opening: orchestration.opening,
+      permissions,
     });
     // P27 (N206): the worktrees of direct sessions a dead daemon left behind, by
     // `direct_session.orphans`. It runs before any request can open a session.
@@ -1760,6 +1800,37 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     heartbeatMs: config.api.chat.heartbeat,
     slowClientBytes: Math.max(1024 * 1024, config.terminal.session.buffer_size * 2),
   });
+  // Phase 12, P16: the browser on the screen of the Producer. Only an adapter that has a screen
+  // (Playwright, the fake) gets the routes; without one the routes stay unregistered.
+  let browserScreen: BrowserScreenService | undefined;
+  if (
+    input.browserTools !== undefined &&
+    composition.browser !== undefined &&
+    isBrowserScreen(composition.browser)
+  ) {
+    browserScreen = new BrowserScreenService({
+      tools: input.browserTools,
+      screen: composition.browser,
+      browser: config.browser,
+      situations: composition.situations,
+      clock,
+      logger,
+    });
+    browserScreen.start();
+    registerBrowserScreenRoutes({
+      api,
+      store,
+      screen: browserScreen,
+      situations: composition.situations,
+      logger,
+      now: () => clock.now(),
+      ticketTtlMs: config.api.chat.ticket_ttl,
+      maxTickets: config.api.chat.max_tickets,
+      maxSockets: config.api.chat.max_sockets,
+      maxQueuedMessages: config.api.chat.max_queued_messages,
+      heartbeatMs: config.api.chat.heartbeat,
+    });
+  }
   // The machines of the plays come back from their snapshots; the orders were recomputed by
   // `directives.start()` above (it emits the transitions the stop made it miss).
   const diskRunner = orchestration?.runner;
@@ -2121,6 +2192,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
         }
       };
       // First: no new request reaches a service that is about to stop (and `api.json` goes away).
+      await attempt('discovery', async () => discoveryService?.stop());
       await attempt('api', () => api.stop());
       // Phase 11, P5: the check of the disk ends (and the notices on their way are written) first.
       await attempt('disk guard', () => composition.disk.stop());
@@ -2187,6 +2259,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       });
       // After the clients ended (`execution`): their last batches have arrived or never will.
       await attempt('telemetry', async () => telemetry?.stop());
+      await attempt('browser screen', async () => browserScreen?.stop());
       await attempt('browser', async () => browserTools?.close());
       // The timers of the waits that are still going on stop; they write nothing from here on.
       composition.waitEvents?.close();
@@ -2530,6 +2603,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     scenarioTemplates: orchestration?.templates,
     slash,
     direct,
+    permissions,
     trajectory,
     atif,
     analysis: analysisService,
@@ -2616,6 +2690,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     slash,
     setup,
     direct,
+    permissions,
     plugins: pluginPanel,
     appliedChanges,
     files: input.worktreeFiles,
@@ -2715,6 +2790,7 @@ function buildExecution(
   handoff: HandoffPort,
   exhaustion: ExhaustionPort,
   telemetry: TelemetryRuntime | undefined,
+  permissions: AsyncPermissionService,
 ):
   | {
       execution: Execution;
@@ -2832,6 +2908,7 @@ function buildExecution(
     situations: composition.situations,
     handoff,
     exhaustion,
+    permissions,
     ...(telemetry === undefined ? {} : { telemetry: telemetry.clients }),
     ...(composition.waitEvents === undefined ? {} : { waits: composition.waitEvents }),
     ...(options.resolveAttempt === undefined ? {} : { resolver: options.resolveAttempt }),

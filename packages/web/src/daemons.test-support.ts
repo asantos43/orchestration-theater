@@ -39,6 +39,8 @@ export class FakeDevices {
   issued = 0;
   /** The ids the tab revoked, in order. */
   readonly revoked: string[] = [];
+  /** The answer of `GET /v1/discovery` (P19); `undefined`: the route is not there (`not_found`). */
+  discovery: unknown;
 
   constructor(devices: readonly FakeDevice[] = []) {
     this.devices = [...devices];
@@ -86,6 +88,12 @@ export class FakeDevices {
         fingerprint: this.fingerprint,
         daemonId: DAEMON_ID,
       });
+    }
+    if (method === 'GET' && path === '/v1/discovery') {
+      if (this.discovery === undefined) {
+        return Response.json(apiError('not_found', 'no discovery'), { status: 404 });
+      }
+      return Response.json(this.discovery);
     }
     if (method === 'GET' && path === '/v1/devices') return Response.json({ devices: this.devices });
     const one = /^\/v1\/devices\/([^/]+)$/.exec(path);
