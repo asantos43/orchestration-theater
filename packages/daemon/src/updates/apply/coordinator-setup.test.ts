@@ -95,6 +95,8 @@ async function rig(
     url: TEST_ORIGIN,
     check_interval: 'off',
     apply_when: 'park',
+    // The default is `prompt`, which waits for the Producer; most tests are about what comes after the UAC.
+    elevation: 'auto',
     ...options.settings,
   });
   const clock = new FakeClock();
