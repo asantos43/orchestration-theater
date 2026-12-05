@@ -975,18 +975,19 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       context: 'chat',
       keys: terminalKeys(['Alt+M']),
     },
-    // Dictation (P14 of docs/32, the mockup's Ctrl+D): starts it, and stops it and inserts the text.
-    // The web and the desktop only: the terminal has no microphone. [proposta] `Alt+Shift+D` in
-    // `agents`, which keeps away from Alt+D (a browser may keep it for its menus [N]).
+    // Dictation (P14 of docs/32): starts it, and stops it and inserts the text. The web and the
+    // desktop only: the terminal has no microphone. [proposta] `Alt+Shift+D` in every preset: the
+    // mockup's Ctrl+D is a browser's bookmark key (BROWSER_RESERVED), and Alt+D may be kept for a
+    // browser's menus [N]. `ui.keymap.overrides` can bind Ctrl+D on the desktop.
     {
       id: 'chat.dictate',
       textKey: 'actions.chat.dictate',
       group: 'input',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({
-        claude: ['Ctrl+D'],
+        claude: ['Alt+Shift+D'],
         agents: ['Alt+Shift+D'],
-        classic: ['Ctrl+D'],
+        classic: ['Alt+Shift+D'],
       }),
     },
     // The Overview and Usage tabs (P13 of docs/18), each in the context of its tab. None shows in the

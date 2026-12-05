@@ -1787,6 +1787,13 @@ describe('the ! command (N43, N187)', () => {
         zoom: 'auto',
       },
       keymap: { preset: 'claude', digits: 'on', overrides: {} },
+      dictation: {
+        engine: 'auto',
+        fallback: 'warn',
+        language: 'auto',
+        max_duration: 120_000,
+        local: { threads: 4, timeout: 60_000, partial_interval: 2_000 },
+      },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },

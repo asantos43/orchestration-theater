@@ -15,7 +15,7 @@ import { createWebSpeechRecognizer } from './speech-recognizer.js';
 
 /*
  * The dictation of the composer in the page (P14 of docs/32): the controller of the client over the
- * drivers of the browser. The key `chat.dictate` (Ctrl+D) reaches it as a `DICTATE_EVENT` on the
+ * drivers of the browser. The key `chat.dictate` (Alt+Shift+D) reaches it as a `DICTATE_EVENT` on the
  * document, because the keymap lives above the chat and the controller below it.
  */
 

@@ -266,7 +266,8 @@ export function Composer(props: ComposerProps) {
   });
   const keymap = useOptionalKeymapUi();
   const dictateLabel = keymap?.labelOf('chat.dictate');
-  const dictateKey = dictateLabel === undefined || dictateLabel === '' ? 'Ctrl+D' : dictateLabel;
+  const dictateKey =
+    dictateLabel === undefined || dictateLabel === '' ? 'Alt+Shift+D' : dictateLabel;
   const dictating = dictation.view.phase === 'recording';
 
   const stopReply = (): void => {
