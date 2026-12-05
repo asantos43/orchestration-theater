@@ -23,6 +23,7 @@ export * from './files.js';
 export * from './folders.js';
 export * from './ideas.js';
 export * from './orders.js';
+export * from './permissions.js';
 export * from './plays.js';
 export * from './plugins.js';
 export * from './profiles.js';

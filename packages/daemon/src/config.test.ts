@@ -1860,6 +1860,7 @@ describe('the direct session (P19, N44, N190)', () => {
       closed_kept: 10,
       idle_timeout: 1_800_000,
       orphans: 'on_close',
+      readonly_sandbox: 'sandbox',
     });
   });
 
@@ -1878,6 +1879,12 @@ describe('the direct session (P19, N44, N190)', () => {
       max_open: 1,
       idle_timeout: null,
     });
+    for (const mode of ['sandbox', 'check_writes', 'off']) {
+      expect(
+        parseConfig(`direct_session:\n  readonly_sandbox: ${mode}\n`).direct_session
+          .readonly_sandbox,
+      ).toBe(mode);
+    }
     for (const orphans of ['on_close', 'keep', 'discard', 'off']) {
       expect(parseConfig(`direct_session:\n  orphans: ${orphans}\n`).direct_session.orphans).toBe(
         orphans,
@@ -1895,7 +1902,30 @@ describe('the direct session (P19, N44, N190)', () => {
       'direct_session:\n  closed_kept: -1\n',
       'direct_session:\n  idle_timeout: soon\n',
       'direct_session:\n  orphans: sometimes\n',
+      'direct_session:\n  readonly_sandbox: maybe\n',
       'direct_session:\n  other: 1\n',
+    ]) {
+      expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
+    }
+  });
+});
+
+describe('the asynchronous approval of permissions (P15, N390)', () => {
+  it('is off by default, with a deadline of 10 minutes', () => {
+    expect(parseConfig('').permissions).toEqual({ async: 'off', deadline: 600_000 });
+  });
+
+  it('takes each mode and a deadline, or none', () => {
+    expect(parseConfig('permissions:\n  async: on\n').permissions.async).toBe('on');
+    expect(parseConfig('permissions:\n  deadline: 30s\n').permissions.deadline).toBe(30_000);
+    expect(parseConfig('permissions:\n  deadline: off\n').permissions.deadline).toBeNull();
+  });
+
+  it('refuses a bad mode, deadline or key', () => {
+    for (const bad of [
+      'permissions:\n  async: maybe\n',
+      'permissions:\n  deadline: soon\n',
+      'permissions:\n  other: 1\n',
     ]) {
       expect(() => parseConfig(bad), bad).toThrow(InvalidInput);
     }

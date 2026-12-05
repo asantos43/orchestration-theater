@@ -64,6 +64,11 @@ export const PERMISSION_REASONS = [
   // decision about one call. [proposta]
   'plugin_tool_approved',
   'plugin_tool_refused',
+  // The Producer's answer to a request the policy would reject only because no rule releases it
+  // (Phase 12, P15, N390): the session waited for the answer or for the deadline. [proposta]
+  'producer_approved',
+  'producer_denied',
+  'producer_expired',
 ] as const;
 export type PermissionReason = (typeof PERMISSION_REASONS)[number];
 
@@ -384,6 +389,28 @@ export function decidePermission(
   }
   if (matched === undefined) return { decision: 'reject', rule: NO_RULE, reason: 'no_rule' };
   return { decision: matched.action, rule: matched.id, reason: 'rule' };
+}
+
+/**
+ * True when the Producer may be asked about a request instead of the policy rejecting it at once
+ * (Phase 12, P15, N390). Only the "ask" region qualifies: the decision is the plain rejection of a
+ * request no rule releases (`no_rule`, or `on_ask_reject`), it is not one of the N99 prohibitions
+ * ({@link forbiddenReason} is checked here, because `decidePermission` does not look at it under
+ * `onAsk: 'reject'`), it is not an MCP call (decided by the lists of the role), `onAsk` is a value
+ * this version knows, and the client offers `allow_once` (a release is never `allow_always`).
+ */
+export function canAskProducer(
+  request: PermissionRequest,
+  decision: PermissionDecision,
+  policy: PermissionPolicy,
+  context: PermissionContext,
+): boolean {
+  if (decision.decision !== 'reject') return false;
+  if (decision.reason !== 'no_rule' && decision.reason !== 'on_ask_reject') return false;
+  if (request.mcpTool !== undefined) return false;
+  if (policy.onAsk !== 'reject' && policy.onAsk !== 'rules') return false;
+  if (forbiddenReason(request, policy, context) !== undefined) return false;
+  return request.options.some((option) => option.kind === 'allow_once');
 }
 
 function optionOf(

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Adapter } from './adapter.js';
-import type { AgentSession, McpServerRef, SessionTransport } from './agent-session.js';
+import type { PermissionVerdict } from './async-permission.js';
+import type {
+  AgentSession,
+  McpServerRef,
+  PermissionRequest,
+  SessionTransport,
+} from './agent-session.js';
 import type { ConfigCategory } from '../normalized-update.js';
 import type { PermissionOutcome, PermissionRule } from '../permission-rules.js';
 import type { ClientOtel } from './client-otel.js';
@@ -275,6 +281,13 @@ export interface SessionStartOptions {
    * [proposta]
    */
   readonly permissions?: SessionPermissions;
+  /**
+   * The session may read its working directory but the OS must not let the client process write it
+   * (layer 3; Phase 12, P15, `direct_session.readonly_sandbox: sandbox`). It reaches the launch
+   * wrapper and so the sandbox; with no sandbox it changes nothing. Additive, without a new port
+   * version. [proposta]
+   */
+  readonly readOnlyWorktree?: boolean;
 }
 
 /** What the daemon gives one session for the answer of layer 2 (P2). */
@@ -290,6 +303,14 @@ export interface SessionPermissions {
    * check "inside the worktree" sees a link that points out of it.
    */
   readonly resolvePath?: (absolute: string) => string;
+  /**
+   * Asks the Producer about a request that layer 2 would reject only because no rule releases it
+   * (Phase 12, P15, N390): the session stays paused until the verdict comes. The base calls it only
+   * for that region (never for what N99 forbids, nor for an MCP call), so the answer cannot widen
+   * what is always rejected. Absent, or returning `undefined`, keeps the synchronous answer. If the
+   * promise rejects, the answer is the synchronous one too (fail closed). [proposta]
+   */
+  readonly ask?: (request: PermissionRequest) => Promise<PermissionVerdict> | undefined;
 }
 
 /**

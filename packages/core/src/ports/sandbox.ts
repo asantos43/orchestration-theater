@@ -62,6 +62,15 @@ export interface SandboxRequest {
    * sandbox unable to start, never the command more exposed.
    */
   readonly allowNestedUserNamespaces?: boolean;
+  /**
+   * [proposta, Phase 12, P15, `direct_session.readonly_sandbox: sandbox`] The command may READ the
+   * worktree but not write it: the adapter leaves the worktree out of the folders it may write and
+   * denies writes there. The profile folders, `extraWritePaths` and the temporary folder stay
+   * writable, because the client needs them to run. Optional, so the port version does not change: an
+   * adapter that ignores it leaves the worktree writable as before, never the command more exposed.
+   * Absent: the worktree is writable (the common case).
+   */
+  readonly readOnlyWorktree?: boolean;
 }
 
 /** Whether the mechanism of this machine works, found by trying it once (never by looking at the platform). */
@@ -105,6 +114,8 @@ export interface LaunchWrapInput {
   readonly via: string;
   /** The launch the adapter built, before confinement. */
   readonly spec: LaunchOptions;
+  /** The session may read the worktree but not write it (see {@link SandboxRequest.readOnlyWorktree}). */
+  readonly readOnlyWorktree?: boolean;
 }
 
 /**

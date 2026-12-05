@@ -6,7 +6,7 @@ import {
   FakeProcessLauncher,
   FakeSessionTransport,
 } from '@otheater/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TEST_POLICY, TEST_PROFILE } from '../test-helpers.js';
 import { SessionPool } from './pool.js';
 
@@ -121,6 +121,18 @@ describe('SessionPool, process per session', () => {
     expect(again.session.sessionId).toBe(id);
     expect(transport.loaded).toHaveLength(1);
     await again.release();
+  });
+
+  it('asks the adapter for a read-only worktree only when the request says so (P15)', async () => {
+    // `launchSpec` is the path of the shared process; one session per process keeps both apart.
+    const { pool, adapter, request } = setup({ shared: true, k: 1 });
+    const spy = vi.spyOn(adapter, 'launchSpec');
+    const plain = await pool.acquire(request());
+    const readOnly = await pool.acquire({ ...request(), readOnlyWorktree: true });
+    expect(spy.mock.calls[0]?.[6]).toBe(false);
+    expect(spy.mock.calls[1]?.[6]).toBe(true);
+    await plain.release();
+    await readOnly.release();
   });
 
   it('refuses a client it does not know', async () => {

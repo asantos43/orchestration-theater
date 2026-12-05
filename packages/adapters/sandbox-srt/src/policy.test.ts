@@ -70,6 +70,15 @@ describe('filesystemRules', () => {
     const rules = filesystemRules(request({ extraWritePaths: ['/work/wt', '/tmp/ot'] }), '/tmp/ot');
     expect(rules.allowWrite).toEqual(['/work/wt', '/data/profiles/claude/a', '/tmp/ot']);
   });
+
+  it('keeps the worktree readable but not writable with readOnlyWorktree (P15)', () => {
+    const rules = filesystemRules(request({ readOnlyWorktree: true }), '/tmp/ot');
+    expect(rules.allowWrite).toEqual(['/data/profiles/claude/a', '/work/cache', '/tmp/ot']);
+    expect(rules.denyWrite).toEqual(['/work/wt']);
+    // What it reads is the same as for a writable worktree.
+    expect(rules.denyRead).toEqual(filesystemRules(request(), '/tmp/ot').denyRead);
+    expect(filesystemRules(request({ readOnlyWorktree: false }), '/tmp/ot').denyWrite).toEqual([]);
+  });
 });
 
 describe('readDenies', () => {
@@ -122,6 +131,13 @@ describe('commandIdFor', () => {
     expect(commandIdFor(secret, request({ worktree: '/work/other' }), '/tmp/ot')).not.toBe(base);
     expect(commandIdFor(secret, request({ secretPaths: [] }), '/tmp/ot')).not.toBe(base);
     expect(commandIdFor(Buffer.alloc(32, 8), request(), '/tmp/ot')).not.toBe(base);
+  });
+
+  it('tells a read-only worktree from a writable one (P15)', () => {
+    const base = commandIdFor(secret, request(), '/tmp/ot');
+    const readOnly = commandIdFor(secret, request({ readOnlyWorktree: true }), '/tmp/ot');
+    expect(readOnly).not.toBe(base);
+    expect(commandIdFor(secret, request({ readOnlyWorktree: false }), '/tmp/ot')).toBe(base);
   });
 
   it('ignores the command itself: the id is per worktree and policy, not per process', () => {

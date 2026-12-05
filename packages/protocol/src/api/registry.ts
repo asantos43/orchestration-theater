@@ -19,6 +19,7 @@ import { EXECUTOR_ROUTES } from './executors.js';
 import { FILE_ROUTES } from './files.js';
 import { IDEA_ROUTES } from './ideas.js';
 import { ORDER_ROUTES } from './orders.js';
+import { PERMISSION_ROUTES } from './permissions.js';
 import { PLAY_ROUTES } from './plays.js';
 import { PLUGIN_ROUTES } from './plugins.js';
 import { PROFILE_ROUTES } from './profiles.js';
@@ -60,6 +61,7 @@ export const API_ROUTES = {
   ...FILE_ROUTES,
   ...IDEA_ROUTES,
   ...ORDER_ROUTES,
+  ...PERMISSION_ROUTES,
   ...PLAY_ROUTES,
   ...PLUGIN_ROUTES,
   ...PROFILE_ROUTES,

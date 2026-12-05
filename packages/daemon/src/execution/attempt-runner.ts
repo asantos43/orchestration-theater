@@ -21,6 +21,7 @@ import {
   type Profile,
   type RolePolicy,
   type SelectionResult,
+  type SessionPermissions,
   type StopReason,
   type Store,
   type Vcs,
@@ -40,6 +41,7 @@ import {
 import { crashPoint } from '../chaos/crash-points.js';
 import { FRAMEWORK_MCP_NAME, type McpAccess, type McpGrant } from '../mcp/access.js';
 import { executorSelectedPayload } from '../orchestration/executor-selection.js';
+import type { AsyncPermissionService } from '../permissions/service.js';
 import { withPluginTools } from '../plugins/permissions.js';
 import { TerminalRecorder, type TerminalBlock } from './terminal-recorder.js';
 import { CheckpointTracker } from './checkpoints.js';
@@ -250,6 +252,12 @@ export interface AttemptRunnerOptions {
    * Without it a `handoff` decision parks the attempt, as before.
    */
   readonly handoff?: HandoffPort;
+  /**
+   * The asynchronous approval of permissions (Phase 12, P15, D6, N390). When it is on, a request no
+   * rule releases (and that N99 does not forbid) pauses the session until the Producer answers or
+   * the deadline passes; without it, or with `permissions.async: off`, today's synchronous policy holds.
+   */
+  readonly permissions?: Pick<AsyncPermissionService, 'askerFor'>;
 }
 
 /** What one go at a session came to. */
@@ -1187,6 +1195,9 @@ export class AttemptRunner {
     // servers of a session are the ones of the call that opens it, so the old token is gone.
     const { policy, pluginTools } = await this.#withPluginTools(context);
     const grant = this.#grant(context, policy, pluginTools);
+    // A question to the Producer ends with the go: the lease, the stop, the leave or a halt close it.
+    const questions = new AbortController();
+    const ask = await this.#asker(context, questions.signal);
     let lease: SessionLease;
     try {
       lease = await pool.acquire({
@@ -1211,6 +1222,7 @@ export class AttemptRunner {
             this.#onPermission(context, outcome);
           },
           resolvePath: resolveExistingPath,
+          ...(ask === undefined ? {} : { ask }),
         },
         signal: AbortSignal.any([context.stop.signal, context.leave.signal, context.halt.signal]),
       });
@@ -1243,6 +1255,7 @@ export class AttemptRunner {
       ended = await this.#turn(context, step, lease, guard.signal);
     } finally {
       guard.abort();
+      questions.abort();
       subscription.dispose();
       if (this.#updatesDelivered(context)) this.#flushTerminals(context, lease.session.sessionId);
       this.#dropPending(context);
@@ -2860,6 +2873,29 @@ export class AttemptRunner {
       ...(executor.effort === undefined ? {} : { effort: executor.effort }),
       ...(executor.mode === undefined ? {} : { mode: executor.mode }),
     };
+  }
+
+  /** The function this go's session asks the Producer with, or nothing when the approval is off. */
+  async #asker(
+    context: AttemptContext,
+    questions: AbortSignal,
+  ): Promise<SessionPermissions['ask'] | undefined> {
+    const { permissions, store } = this.#options;
+    if (permissions === undefined) return undefined;
+    const play = await store.plays.get(context.spec.playId);
+    if (play === undefined) return undefined;
+    return permissions.askerFor({
+      scenarioId: play.scenarioId,
+      source: 'attempt',
+      sessionId: () => context.lease?.session.sessionId ?? 'unopened',
+      correlation: this.#correlation(context),
+      signal: AbortSignal.any([
+        questions,
+        context.stop.signal,
+        context.leave.signal,
+        context.halt.signal,
+      ]),
+    });
   }
 
   #correlation(context: AttemptContext): { playId: string; demandId: string; attemptId: string } {

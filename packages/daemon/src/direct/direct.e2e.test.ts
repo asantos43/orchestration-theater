@@ -45,7 +45,7 @@ const ROLES = ['director', 'consultant', 'author', 'reviewer', 'scriptwriter', '
 const entry = (profile: string): string => `fake-model@fake/${profile}`;
 
 /** The registry of the two profiles and the lists of the roles. */
-function rolesConfig(extra = ''): string {
+function rolesConfig(extra = '', actorPolicy = ''): string {
   const registry = ['one', 'two']
     .map(
       (profile) =>
@@ -53,7 +53,8 @@ function rolesConfig(extra = ''): string {
     )
     .join('');
   const roles = ROLES.map(
-    (role) => `  ${role}:\n    executors: [${entry('one')}, ${entry('two')}]\n`,
+    (role) =>
+      `  ${role}:\n    executors: [${entry('one')}, ${entry('two')}]\n${role === 'actor' ? actorPolicy : ''}`,
   ).join('');
   return `executors:\n${registry}roles:\n${roles}selection:\n  recheck_every: off\n${extra}`;
 }
@@ -95,8 +96,9 @@ async function withRig(
   body: (rig: Rig) => Promise<void>,
   kind: 'token_plan' | 'api' = 'token_plan',
   set: PlayFakes & { readonly clock: FakeClock } = fakes(),
+  actorPolicy = '',
 ): Promise<void> {
-  await withPlayDaemon(set, { extra: rolesConfig(extra) }, async (harness) => {
+  await withPlayDaemon(set, { extra: rolesConfig(extra, actorPolicy) }, async (harness) => {
     for (const name of ['one', 'two']) {
       await harness.daemon.store.profiles.create({
         client: 'fake',
@@ -848,3 +850,218 @@ describe('the trajectory of a direct session (P27, N206)', { timeout: 180_000 },
     },
   );
 });
+
+describe(
+  'the asynchronous approval of permissions and the readonly session (P15, N390)',
+  { timeout: 180_000 },
+  () => {
+    /** The Actor asks before it edits, so a write is a question for the Producer. */
+    const ASK_ACTOR = '    policy:\n      edit_in_worktree: ask\n';
+    const ASYNC_ON = 'permissions:\n  async: on\n  deadline: 30s\n';
+    const WRITE = '#script:edit-file {"path":"asked.txt","content":"yes\\n"}';
+    const failedTool = (done: any): boolean =>
+      done.items.some((item: any) => item.kind === 'tool' && item.status === 'failed');
+
+    /** The one question that waits in the scenario. */
+    async function question(call: Rig['call'], scenarioId: string): Promise<any> {
+      const found = await waitFor('a permission question', async () => {
+        const { json } = await call('GET', `/v1/scenarios/${scenarioId}/permissions`);
+        return json.permissions?.length === 1 ? json : undefined;
+      });
+      expect(found.enabled).toBe(true);
+      return found.permissions[0];
+    }
+
+    itWithLauncher(
+      'pauses the session for the Producer, who allows the write over the API',
+      async () => {
+        await withRig(
+          ASYNC_ON,
+          async ({ call, events, idle, open, scenarioId }) => {
+            const { session } = await open();
+            const id = session.id as string;
+            await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+            const asked = await question(call, scenarioId);
+            expect(asked).toMatchObject({ source: 'direct', sessionId: id });
+            expect(asked.tool).toEqual(expect.any(String));
+            expect(asked.deadlineAt).toEqual(expect.any(String));
+            const answered = await call('POST', `/v1/permissions/${asked.id as string}/answer`, {
+              answer: 'allow',
+            });
+            expect(answered).toMatchObject({ status: 200, json: { verdict: 'granted' } });
+            const done = await idle(id, 1);
+            expect(failedTool(done)).toBe(false);
+            await waitFor(
+              'permission.granted',
+              async () => (await events('permission.granted'))[0],
+            );
+            expect((await events('permission.requested'))[0].payload).toMatchObject({
+              requestId: asked.id,
+              source: 'direct',
+            });
+            expect((await events('permission.granted'))[0].payload).toMatchObject({
+              requestId: asked.id,
+              by: 'producer',
+            });
+            // The question is gone, and a second answer is a 404.
+            const again = await call('POST', `/v1/permissions/${asked.id as string}/answer`, {
+              answer: 'allow',
+            });
+            expect(again.status).toBe(404);
+            const closed = await call('POST', `/v1/direct/${id}/close`);
+            expect(closed.json.work).toBe('kept');
+          },
+          'token_plan',
+          fakes(),
+          ASK_ACTOR,
+        );
+      },
+    );
+
+    itWithLauncher('refuses the write when the Producer rejects it', async () => {
+      await withRig(
+        ASYNC_ON,
+        async ({ call, events, idle, open, scenarioId }) => {
+          const { session } = await open();
+          const id = session.id as string;
+          await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+          const asked = await question(call, scenarioId);
+          const answered = await call('POST', `/v1/permissions/${asked.id as string}/answer`, {
+            answer: 'reject',
+          });
+          expect(answered).toMatchObject({ status: 200, json: { verdict: 'denied' } });
+          const done = await idle(id, 1);
+          expect(failedTool(done)).toBe(true);
+          await waitFor('permission.denied', async () => (await events('permission.denied'))[0]);
+          expect((await events('permission.denied'))[0].payload).toMatchObject({
+            requestId: asked.id,
+            by: 'producer',
+          });
+          const closed = await call('POST', `/v1/direct/${id}/close`);
+          expect(closed.json.work).toBe('none');
+        },
+        'token_plan',
+        fakes(),
+        ASK_ACTOR,
+      );
+    });
+
+    itWithLauncher('refuses the write and goes on when the deadline passes', async () => {
+      const set = fakes();
+      await withRig(
+        ASYNC_ON,
+        async ({ call, events, idle, open, scenarioId }) => {
+          const { session } = await open();
+          const id = session.id as string;
+          await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+          const asked = await question(call, scenarioId);
+          await set.clock.advance(31_000);
+          const done = await idle(id, 1);
+          expect(failedTool(done)).toBe(true);
+          await waitFor('permission.expired', async () => (await events('permission.expired'))[0]);
+          expect((await events('permission.expired'))[0].payload).toMatchObject({
+            requestId: asked.id,
+          });
+          const gone = await call('GET', `/v1/scenarios/${scenarioId}/permissions`);
+          expect(gone.json.permissions).toEqual([]);
+        },
+        'token_plan',
+        set,
+        ASK_ACTOR,
+      );
+    });
+
+    itWithLauncher('ends a question that still waits when the session is closed', async () => {
+      await withRig(
+        ASYNC_ON,
+        async ({ call, events, open, scenarioId }) => {
+          const { session } = await open();
+          const id = session.id as string;
+          await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+          await question(call, scenarioId);
+          await call('POST', `/v1/direct/${id}/close`);
+          await waitFor('permission.denied', async () => (await events('permission.denied'))[0]);
+          expect((await events('permission.denied'))[0].payload).toMatchObject({
+            by: 'session_ended',
+          });
+          const gone = await call('GET', `/v1/scenarios/${scenarioId}/permissions`);
+          expect(gone.json.permissions).toEqual([]);
+        },
+        'token_plan',
+        fakes(),
+        ASK_ACTOR,
+      );
+    });
+
+    itWithLauncher('keeps the synchronous policy with permissions.async off', async () => {
+      await withRig(
+        '',
+        async ({ call, events, idle, open, scenarioId }) => {
+          const { session } = await open();
+          const id = session.id as string;
+          await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+          const done = await idle(id, 1);
+          expect(failedTool(done)).toBe(true);
+          const listed = await call('GET', `/v1/scenarios/${scenarioId}/permissions`);
+          expect(listed.json).toEqual({ enabled: false, permissions: [] });
+          expect(await events('permission.requested')).toEqual([]);
+          const unknown = await call('POST', '/v1/permissions/nope/answer', { answer: 'allow' });
+          expect(unknown.status).toBe(404);
+          expect((await call('GET', '/v1/scenarios/no-such/permissions')).status).toBe(404);
+        },
+        'token_plan',
+        fakes(),
+        ASK_ACTOR,
+      );
+    });
+
+    itWithLauncher('never asks the Producer in a readonly session', async () => {
+      await withRig(
+        ASYNC_ON,
+        async ({ call, events, idle, open }) => {
+          const { session } = await open({ workspace: 'readonly' });
+          const id = session.id as string;
+          await call('POST', `/v1/direct/${id}/messages`, { text: WRITE });
+          const done = await idle(id, 1);
+          expect(failedTool(done)).toBe(true);
+          expect(await events('permission.requested')).toEqual([]);
+        },
+        'token_plan',
+        fakes(),
+        ASK_ACTOR,
+      );
+    });
+
+    itWithLauncher(
+      'tells once that the folder changed in a readonly session with readonly_sandbox: check_writes',
+      async () => {
+        await withRig(
+          'direct_session:\n  readonly_sandbox: check_writes\n',
+          async ({ harness, call, events, idle, open }) => {
+            const { session } = await open({ workspace: 'readonly' });
+            const id = session.id as string;
+            await call('POST', `/v1/direct/${id}/messages`, { text: 'look' });
+            await idle(id, 1);
+            const told = async (): Promise<any[]> =>
+              (await events('scenario.notice')).filter(
+                (event) => event.payload.kind === 'direct_readonly_written',
+              );
+            expect(await told()).toEqual([]);
+            await writeFile(join(harness.rig.repo, 'sneaked.txt'), 'x\n');
+            await call('POST', `/v1/direct/${id}/messages`, { text: 'look again' });
+            await idle(id, 2);
+            await waitFor('the notice of the change', async () => {
+              const found = await told();
+              return found.length > 0 ? found : undefined;
+            });
+            expect(await told()).toHaveLength(1);
+            // The same change is not told again.
+            await call('POST', `/v1/direct/${id}/messages`, { text: 'and again' });
+            await idle(id, 3);
+            expect(await told()).toHaveLength(1);
+          },
+        );
+      },
+    );
+  },
+);

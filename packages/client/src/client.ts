@@ -829,6 +829,28 @@ export class ApiClient {
     });
   }
 
+  /** `GET /v1/scenarios/:scenarioId/permissions`: the permission questions that wait for the Producer (P15, D6). */
+  listPermissions(
+    scenarioId: string,
+    options: CallControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.listPermissions>> {
+    return this.call(API_ROUTES.listPermissions, { params: { scenarioId }, ...options });
+  }
+
+  /** `POST /v1/permissions/:requestId/answer`: the Producer allows (once) or rejects; the session resumes (P15, D6). */
+  answerPermission(
+    requestId: string,
+    answer: 'allow' | 'reject',
+    options: CommandControl = {},
+  ): Promise<RouteResponse<typeof API_ROUTES.answerPermission>> {
+    return this.call(API_ROUTES.answerPermission, {
+      params: { requestId },
+      body: { answer },
+      ...commandHeaders(options),
+      ...callControlOf(options),
+    });
+  }
+
   /** `POST /v1/direct/:sessionId/cancel`: stops the turn in flight (the session stays open). */
   cancelDirectTurn(
     sessionId: string,

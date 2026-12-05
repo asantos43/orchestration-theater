@@ -39,6 +39,7 @@ import { resolveExistingPath } from '../execution/permission-log.js';
 import type { SessionLease, SessionPool } from '../execution/pool.js';
 import type { IdeaQueueService } from '../ideas/service.js';
 import type { Logger } from '../logger.js';
+import type { AsyncPermissionService } from '../permissions/service.js';
 import { openPlayFromNeed, type PlayOpening } from '../orchestration/open-play.js';
 import { resolveRolePolicy } from '../orchestration/role-policy.js';
 import type { RoleSelection } from '../orchestration/role-selection.js';
@@ -76,6 +77,8 @@ export interface DirectSessionServiceOptions {
   readonly worktreeRoot: string;
   readonly ideas: Pick<IdeaQueueService, 'add'>;
   readonly opening: PlayOpening;
+  /** The asynchronous approval of permissions (P15, D6, N390); absent or off: a request outside the rules is rejected. */
+  readonly permissions?: Pick<AsyncPermissionService, 'askerFor'>;
 }
 
 /** One session the daemon holds, open or closed. */
@@ -110,6 +113,10 @@ interface Live {
   idleTimer: NodeJS.Timeout | undefined;
   closing: Promise<DirectCloseResult> | undefined;
   result: DirectCloseResult | undefined;
+  /** Aborts when the session closes: a question to the Producer that still waits ends as cancelled. */
+  readonly questions: AbortController;
+  /** `check_writes`: what the folder looked like at the last look; `undefined` when not watched. */
+  fingerprint: string | undefined;
 }
 
 /** The text an event carries, cut at the schema's limit. */
@@ -347,6 +354,24 @@ export class DirectSessionService {
     };
     let lease: SessionLease;
     let subscription: Disposable;
+    const questions = new AbortController();
+    // `direct_session.readonly_sandbox` (P15, N390): `sandbox` launches the client under layer 3 with
+    // the folder read-only; `check_writes` only looks at the folder after each turn.
+    const sandboxed =
+      workspace === 'readonly' && config.direct_session.readonly_sandbox === 'sandbox';
+    const watched =
+      workspace === 'readonly' && config.direct_session.readonly_sandbox === 'check_writes';
+    // A readonly session never asks the Producer: it is read-only, and a write is refused, not offered.
+    const ask =
+      workspace === 'readonly'
+        ? undefined
+        : this.#o.permissions?.askerFor({
+            scenarioId,
+            source: 'direct',
+            sessionId: () => id,
+            correlation: {},
+            signal: questions.signal,
+          });
     try {
       lease = await pool.acquire({
         client: profile.client,
@@ -354,11 +379,13 @@ export class DirectSessionService {
         policy,
         cwd: worktree ?? folder,
         telemetry: { scenarioId },
+        ...(sandboxed ? { readOnlyWorktree: true } : {}),
         permissions: {
           onDecision: (outcome) => {
             if (pending.live !== undefined) this.#decided(pending.live, outcome);
           },
           resolvePath: resolveExistingPath,
+          ...(ask === undefined ? {} : { ask }),
         },
       });
     } catch (error) {
@@ -405,6 +432,8 @@ export class DirectSessionService {
       idleTimer: undefined,
       closing: undefined,
       result: undefined,
+      questions,
+      fingerprint: watched ? await this.#fingerprint(folder) : undefined,
     };
     pending.live = live;
     for (const update of pending.early) this.#updated(live, update);
@@ -539,6 +568,7 @@ export class DirectSessionService {
         });
       }
       await this.#finishMessage(live, turn);
+      await this.#checkWrites(live);
       live.state = live.state === 'closed' ? 'closed' : 'idle';
       live.lastActivityAt = this.#o.clock.now();
       await this.#emit(live.scenarioId, 'direct.session.turn_finished', {
@@ -557,6 +587,51 @@ export class DirectSessionService {
       live.state = live.state === 'closed' ? 'closed' : 'idle';
       live.running = undefined;
     });
+  }
+
+  /** What a folder's changes look like (`git diff --numstat` against HEAD); `undefined` when it cannot be told. */
+  async #fingerprint(folder: string): Promise<string | undefined> {
+    try {
+      const stat = await this.#o.vcs.diffStat(folder, 'HEAD');
+      return JSON.stringify(stat.files.map((f) => [f.path, f.insertions, f.deletions]));
+    } catch (error) {
+      this.#o.logger.debug({ err: error, folder }, 'the folder of a readonly session was not read');
+      return undefined;
+    }
+  }
+
+  /**
+   * `direct_session.readonly_sandbox: check_writes` (P15, N390): after a turn, a change in the
+   * folder of a readonly session is told once (`scenario.notice` `direct_readonly_written`).
+   */
+  async #checkWrites(live: Live): Promise<void> {
+    if (live.fingerprint === undefined) return;
+    const now = await this.#fingerprint(live.repo);
+    if (now === undefined || now === live.fingerprint) return;
+    live.fingerprint = now;
+    this.#o.logger.warn(
+      { sessionId: live.id, scenarioId: live.scenarioId },
+      'a readonly direct session changed the folder',
+    );
+    this.#push(live, {
+      kind: 'notice',
+      turn: live.turn,
+      at: this.#o.clock.now(),
+      level: 'warning',
+      text: 'The folder changed during a readonly session',
+    });
+    await writeSituation(
+      this.#o.store.events,
+      this.#o.logger,
+      'scenario.notice',
+      {
+        scenarioId: live.scenarioId,
+        kind: 'direct_readonly_written',
+        subject: situationSubject(live.id),
+        detail: 'The folder of the scenario changed while a readonly direct session ran',
+      },
+      { scenarioId: live.scenarioId },
+    );
   }
 
   /** The message the Actor wrote in the turn is whole: it goes to the log. */
@@ -713,6 +788,7 @@ export class DirectSessionService {
   ): Promise<DirectCloseResult> {
     const { logger, clock } = this.#o;
     this.#disarm(live);
+    live.questions.abort();
     if (live.state === 'running') {
       await live.lease.session.cancel().catch(() => undefined);
       await Promise.race([
@@ -722,6 +798,7 @@ export class DirectSessionService {
     }
     live.state = 'closed';
     live.subscription.dispose();
+    await this.#checkWrites(live).catch(() => undefined);
     await live.lease.release().catch((error: unknown) => {
       logger.warn({ err: error, sessionId: live.id }, 'a direct session did not release cleanly');
     });
