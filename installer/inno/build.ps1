@@ -37,6 +37,9 @@
   It is installed as ot.exe. [proposta]
 .PARAMETER Launcher
   ot-job-launcher.exe. Default: native/job-launcher/target/release/ot-job-launcher.exe.
+.PARAMETER ServiceHost
+  ot-service-host.exe, the host of the real Windows service (P23c, N413). Default:
+  native/windows-service-host/target/release/ot-service-host.exe. [proposta]
 .PARAMETER NoticesFile
   The third-party notices of the package (installed as THIRD_PARTY_NOTICES.md). Default: the
   THIRD_PARTY_NOTICES.md of the repository; the release passes THIRD_PARTY_NOTICES-win32-x64.md.
@@ -62,6 +65,7 @@
 param(
   [string] $Exe,
   [string] $Launcher,
+  [string] $ServiceHost,
   [string] $NoticesFile,
   [string] $LauncherNoticesFile,
   [string] $LicenseFile,
@@ -95,6 +99,7 @@ if (-not $PSBoundParameters.ContainsKey('LauncherNoticesFile')) {
 }
 $Exe = Resolve-Input $Exe "dist\sea\$Target\otheater.exe"
 $Launcher = Resolve-Input $Launcher 'native\job-launcher\target\release\ot-job-launcher.exe'
+$ServiceHost = Resolve-Input $ServiceHost 'native\windows-service-host\target\release\ot-service-host.exe'
 $NoticesFile = Resolve-Input $NoticesFile 'THIRD_PARTY_NOTICES.md'
 $LicenseFile = Resolve-Input $LicenseFile 'LICENSE'
 $ConfigFile = Resolve-Input $ConfigFile 'tools\release\release.config.json'
@@ -232,7 +237,7 @@ if (-not $installed.StartsWith($InnoVersion)) {
   throw "ISCC.exe $installed was found at $isccPath, and this script is pinned to $InnoVersion (run it with -InstallInno)"
 }
 
-$required = @{ Exe = $Exe; Launcher = $Launcher; NoticesFile = $NoticesFile; LicenseFile = $LicenseFile }
+$required = @{ Exe = $Exe; Launcher = $Launcher; ServiceHost = $ServiceHost; NoticesFile = $NoticesFile; LicenseFile = $LicenseFile }
 foreach ($name in $required.Keys) {
   if (-not (Test-Path -LiteralPath $required[$name] -PathType Leaf)) {
     throw "$name not found: $($required[$name])"
@@ -257,6 +262,7 @@ $isccArgs = @(
   "/DSemVer=$SemVer",
   "/DOtExe=$(Get-FullPath $Exe)",
   "/DJobLauncher=$(Get-FullPath $Launcher)",
+  "/DServiceHost=$(Get-FullPath $ServiceHost)",
   "/DLicense=$(Get-FullPath $LicenseFile)",
   "/DNotices=$(Get-FullPath $NoticesFile)"
 )

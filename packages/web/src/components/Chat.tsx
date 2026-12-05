@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-import { useContext, useEffect, useRef } from 'react';
+import type { PermissionCardView, PermissionChoice } from '@otheater/client';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiContext } from '../api-context.js';
 import { useSelectedScenario } from '../selected-scenario.js';
 import { PaletteButton } from '../keymap/PaletteButton.js';
 import { ChatLive } from './chat/ChatLive.js';
+import { PermissionCard } from './chat/PermissionCard.js';
 import { WorkToggleIcon } from './icons.js';
 
 type SystemTone = '' | 'ok' | 'warn';
@@ -26,6 +28,45 @@ const SYSTEM_LINES: readonly SystemLine[] = [
 
 /** The branch the mockup shows in the breadcrumb (an identifier, not translated). */
 const SAMPLE_BRANCH = 'peca/14';
+
+/**
+ * The two permission cards of the example thread (`MOCK.permissoes` of the mockup): the texts are
+ * `sample.chat.permissions.<id>.*`; the paths and hosts are identifiers, not translated.
+ */
+const SAMPLE_PERMISSIONS: readonly PermissionCardView[] = [
+  {
+    id: 'pm1',
+    scenarioId: 'sample',
+    source: 'attempt',
+    kind: 'network',
+    demandId: 'D2',
+    title: '',
+    tool: 'fetch',
+    paths: [],
+    morePaths: 0,
+    host: 'accounts.google.com',
+    position: 1,
+    total: 2,
+    remainingMs: 252_000,
+    totalMs: 300_000,
+  },
+  {
+    id: 'pm2',
+    scenarioId: 'sample',
+    source: 'attempt',
+    kind: 'write',
+    demandId: 'D3',
+    title: '',
+    tool: 'write',
+    paths: ['.env.test'],
+    morePaths: 0,
+    host: undefined,
+    position: 2,
+    total: 2,
+    remainingMs: 252_000,
+    totalMs: 300_000,
+  },
+];
 
 export interface ChatProps {
   readonly workOn: boolean;
@@ -59,6 +100,9 @@ export function Chat(props: ChatProps) {
 function SampleChat(props: Pick<ChatProps, 'workOn' | 'onToggleWork'>) {
   const { t } = useTranslation();
   const messages = useRef<HTMLDivElement>(null);
+  const [chosen, setChosen] = useState<Readonly<Record<string, PermissionChoice>>>({});
+  // The decision of the example plus the permissions not answered yet (`updPend` of the mockup).
+  const pending = 1 + SAMPLE_PERMISSIONS.filter((card) => chosen[card.id] === undefined).length;
 
   useEffect(() => {
     const element = messages.current;
@@ -100,7 +144,7 @@ function SampleChat(props: Pick<ChatProps, 'workOn' | 'onToggleWork'>) {
           <span className="pill">{t('sample.chat.pills.plan')}</span>
           <span className="pill">{t('sample.chat.pills.elapsed')}</span>
           <span className="pill warn" id="pend">
-            {t('sample.chat.pills.pending')}
+            {t(pending === 1 ? 'chat.pendingOne' : 'chat.pendingMany', { n: pending })}
           </span>
         </div>
       </div>
@@ -140,6 +184,18 @@ function SampleChat(props: Pick<ChatProps, 'workOn' | 'onToggleWork'>) {
               <button className="btn">{t('sample.chat.decision.wait')}</button>
             </div>
           </div>
+          {SAMPLE_PERMISSIONS.map((card) => (
+            <PermissionCard
+              key={card.id}
+              card={{ ...card, title: t(`sample.chat.permissions.${card.id}.title`) }}
+              busy={false}
+              failed={false}
+              chosen={chosen[card.id]}
+              onAnswer={(choice) => {
+                setChosen((before) => ({ ...before, [card.id]: choice }));
+              }}
+            />
+          ))}
         </div>
       </div>
 

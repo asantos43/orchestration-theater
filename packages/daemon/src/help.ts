@@ -237,7 +237,7 @@ export const HELP_COMMANDS: readonly HelpCommand[] = [
   {
     name: 'service',
     group: 'system',
-    actions: ['install', 'uninstall', 'status', 'start', 'stop'],
+    actions: ['install', 'uninstall', 'status', 'start', 'stop', 'set-password'],
     options: ['no-start', 'autostart', 'config-only', 'json'],
     notes: true,
   },

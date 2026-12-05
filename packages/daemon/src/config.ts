@@ -49,6 +49,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebDictationConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -81,6 +82,8 @@ import {
   SHOW_FILE_MODES,
   TERMINAL_ADAPTERS,
   TERMINAL_TOOL_MODES,
+  DICTATION_ENGINE_MODES,
+  DICTATION_FALLBACK_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -270,6 +273,17 @@ export const SERVICE_AUTOSTART_MODES = ['logon', 'boot', 'manual'] as const;
 export const SERVICE_ELEVATE_MODES = ['run', 'print'] as const;
 /** `service.windows_logon` (Phase 10b, P2; N369): how the boot task of Windows logs the user on. */
 export const SERVICE_WINDOWS_LOGON_MODES = ['s4u', 'password'] as const;
+/**
+ * `service.windows_mode` (Phase 12, P23c; N413; [proposta]): what runs the daemon at boot on Windows
+ * (`service.autostart: boot`, the install "for all users"). `auto` (default) uses the real service
+ * of the SCM when `ot-service-host.exe` is there and the password of the account can be had (the
+ * variable of `service.windows_scm_password_env`, or a terminal), and the boot task of P2b when not
+ * (`service.scm_fallback`); `scm` uses the service or fails; `task` keeps the boot task of P2b.
+ * The logon task of "only for me" is not touched by it.
+ */
+export const SERVICE_WINDOWS_MODES = ['auto', 'task', 'scm'] as const;
+/** `service.windows_scm_start` (Phase 12, P23c; [proposta]): when the SCM starts the service. */
+export const SERVICE_SCM_START_MODES = ['delayed', 'immediate'] as const;
 /** `service.linux_scope` (Phase 10b, P2; N370): where the boot service lives on Linux. */
 export const SERVICE_LINUX_SCOPE_MODES = ['user_linger', 'system'] as const;
 /** `service.macos_scope` (Phase 10b, P2; N370): where the boot service lives on macOS. */
@@ -3670,6 +3684,40 @@ export const DaemonConfigSchema = z
               message: error.message,
             });
         }).prefault({}),
+        /**
+         * The dictation of the composer (architecture 5.13; plan of Phase 12, P14). The audio never
+         * goes to a daemon log, and OTheater does not ship the binary or the model.
+         * - `engine` (owner, 2026-12-04): `auto` (default) is local first: whisper.cpp when
+         *   `local.binary` and `local.model` are set and present, else the browser (Web Speech API),
+         *   with a warning that the audio leaves the machine; `local` and `browser` use only that
+         *   one; `off` has no dictation.
+         * - `fallback` [proposta]: what `auto` does with no local engine. `warn` (default) goes to
+         *   the browser; `deny` never leaves the machine (the button shows the error).
+         * - `language` [proposta]: a BCP 47 tag (`pt-BR`, `en`), or `auto` (default) for the
+         *   language of the interface.
+         * - `max_duration` [proposta: 2m]: the longest dictation; the web stops it there.
+         * - `local.binary` / `local.model`: the paths of `whisper-cli` and of the ggml model.
+         *   `local.threads` [proposta: 4], `local.timeout` [proposta: 60s] for one transcription,
+         *   `local.partial_interval` [proposta: 2s, or `off`]: how often the web asks for a partial
+         *   text while it records.
+         */
+        dictation: z
+          .strictObject({
+            engine: z.enum(DICTATION_ENGINE_MODES).default('auto'),
+            fallback: z.enum(DICTATION_FALLBACK_MODES).default('warn'),
+            language: z.string().min(1).max(32).default('auto'),
+            max_duration: DurationSchema.prefault('2m'),
+            local: z
+              .strictObject({
+                binary: z.string().min(1).max(4096).optional(),
+                model: z.string().min(1).max(4096).optional(),
+                threads: z.int().min(1).max(64).default(4),
+                timeout: DurationSchema.prefault('60s'),
+                partial_interval: OffOrDurationSchema.prefault('2s'),
+              })
+              .prefault({}),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**
@@ -4020,6 +4068,7 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         workflows: WebWorkflowsConfigSchema.prefault({}),
+        dictation: WebDictationConfigSchema.prefault({}),
         setup: WebSetupConfigSchema.prefault({}),
         side_chat: WebSideChatConfigSchema.prefault({}),
       })
@@ -4989,6 +5038,16 @@ export const DaemonConfigSchema = z
      *   person (default `2m`). Past it the request fails (`service.elevation_failed`).
      * - `windows_logon` (N369): `s4u` (default) logs the task on without a stored password;
      *   `password` asks for the Windows password once and hands it to the Task Scheduler.
+     * - The real service of Windows (Phase 12, P23c; N413; [proposta]; read by `ot service install`
+     *   with `autostart: boot`): `windows_mode` (`auto` default, `task`, `scm`: see
+     *   {@link SERVICE_WINDOWS_MODES}); `windows_scm_host_path` (the absolute path of
+     *   `ot-service-host.exe`; unset, beside `ot.exe`, then in `native/windows-service-host/target`
+     *   of the checkout; set, only this path is tried); `windows_scm_password_env` (the NAME of the
+     *   variable that holds the password of the account for an install with no terminal; default
+     *   `OT_SERVICE_PASSWORD`; the password is never a key, an argument or a line of a log);
+     *   `windows_scm_start` (`delayed` default, or `immediate`); `windows_scm_stop_timeout` (how long
+     *   the service waits for the daemon after `POST /v1/daemon/stop` before ending it, `30s`,
+     *   from `1s` to `5m`).
      * - `linux_scope` (N370): `user_linger` (default) keeps the `systemd --user` unit and turns
      *   `linger` on; `system` writes a unit in `/etc/systemd/system` with `User=`.
      * - `macos_scope` (N370): `launch_daemon` (default) writes a LaunchDaemon with `UserName`;
@@ -5008,6 +5067,21 @@ export const DaemonConfigSchema = z
         elevate: z.enum(SERVICE_ELEVATE_MODES).default('run'),
         elevate_timeout: DurationSchema.prefault('2m'),
         windows_logon: z.enum(SERVICE_WINDOWS_LOGON_MODES).default('s4u'),
+        windows_mode: z.enum(SERVICE_WINDOWS_MODES).default('auto'),
+        windows_scm_host_path: z
+          .string()
+          .min(1)
+          .refine((path) => win32Path.isAbsolute(path), 'expected an absolute Windows path')
+          .optional(),
+        windows_scm_password_env: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'expected the name of an environment variable')
+          .default('OT_SERVICE_PASSWORD'),
+        windows_scm_start: z.enum(SERVICE_SCM_START_MODES).default('delayed'),
+        windows_scm_stop_timeout: DurationSchema.refine(
+          (ms) => ms >= 1_000 && ms <= 300_000,
+          'expected a duration from 1s to 5m',
+        ).prefault('30s'),
         linux_scope: z.enum(SERVICE_LINUX_SCOPE_MODES).default('user_linger'),
         macos_scope: z.enum(SERVICE_MACOS_SCOPE_MODES).default('launch_daemon'),
         unattended_subscriptions: z.enum(SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES).default('allow'),

@@ -18,11 +18,14 @@ import {
   UiSecurityConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WEB_DICTATION_ON_STOP_MODES,
+  WEB_DICTATION_PARTIAL_MODES,
   WEB_SETUP_FIRST_RUN_MODES,
   WEB_SETUP_GIT_INIT_MODES,
   WEB_SIDE_CHAT_CONTEXT_MODES,
   WEB_SIDE_CHAT_DOCK_MODES,
   WEB_WORKFLOWS_EDITOR_MODES,
+  WebDictationConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -317,6 +320,18 @@ describe('ui.* schemas of the terminal', () => {
     }
     expect(WebWorkflowsConfigSchema.safeParse({ editor: 'both' }).success).toBe(false);
     expect(WebWorkflowsConfigSchema.safeParse({ wrap: true }).success).toBe(false);
+  });
+
+  it('has the modes of web.dictation (P14 of Phase 12, [proposta])', () => {
+    expect([...WEB_DICTATION_PARTIAL_MODES]).toEqual(['show', 'hide']);
+    expect([...WEB_DICTATION_ON_STOP_MODES]).toEqual(['insert', 'send', 'discard']);
+    expect(WebDictationConfigSchema.parse({})).toEqual({ partial: 'show', on_stop: 'insert' });
+    for (const mode of WEB_DICTATION_ON_STOP_MODES) {
+      expect(WebDictationConfigSchema.parse({ on_stop: mode }).on_stop).toBe(mode);
+    }
+    expect(WebDictationConfigSchema.safeParse({ on_stop: 'later' }).success).toBe(false);
+    expect(WebDictationConfigSchema.safeParse({ partial: 'maybe' }).success).toBe(false);
+    expect(WebDictationConfigSchema.safeParse({ other: 1 }).success).toBe(false);
   });
 
   it('has the modes of web.setup.git_init and of web.side_chat (P9b of Phase 12, [proposta])', () => {

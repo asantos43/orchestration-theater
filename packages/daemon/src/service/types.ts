@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
+import type {
+  ScmAction,
+  ScmFailureReason,
+  ServiceScmFallbackPayload,
+  ServiceScmInstalledPayload,
+  ServiceScmWarningPayload,
+} from '@otheater/protocol';
 import type { ElevatorPort } from './elevator-port.js';
 
 /**
@@ -9,7 +16,12 @@ import type { ElevatorPort } from './elevator-port.js';
  * each system brings it in its own step (P2a to P2c).
  */
 
-export const SERVICE_KINDS = ['systemd', 'launchd', 'task', 'fake'] as const;
+/**
+ * `scm` (Phase 12, P23c; N413; [proposta]) is the real Windows service (`ot-service-host.exe` under
+ * the Service Control Manager). `createServiceManager` for Windows is a composite whose own `kind`
+ * stays `task`; `scm` is what `ServiceStatus.backend` and the manager of the SCM itself say.
+ */
+export const SERVICE_KINDS = ['systemd', 'launchd', 'task', 'scm', 'fake'] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];
 
 /** A program and its arguments; `command` is an absolute path (a service has no `PATH` to search). */
@@ -40,6 +52,34 @@ export type ServiceWindowsLogon = 's4u' | 'password';
  */
 export interface ServiceInstallContext {
   readonly elevator?: ElevatorPort | undefined;
+  /**
+   * Phase 12, P23c ([proposta]): `service.windows_scm_host_path`, where the user (or the installer)
+   * says `ot-service-host.exe` is. Absent, the manager looks beside `ot.exe` and in a checkout.
+   * Only the manager of the SCM reads it; every call carries it because `status`, `start` and
+   * `stop` have no spec.
+   */
+  readonly scmHostPath?: string | undefined;
+  /** `service.windows_scm_password_env`: the variable `set-password` reads the new password from. */
+  readonly scmPasswordEnv?: string | undefined;
+}
+
+/**
+ * What only the real Windows service needs (Phase 12, P23c; N413; [proposta]). The keys are the
+ * `service.windows_*` ones of the configuration; `hasTerminal` says whether the host may ask for
+ * the password of the account on a terminal. A password itself never travels here: the host reads
+ * it from the variable `passwordEnv` names, or asks for it on its own console.
+ */
+export interface ServiceScmSpec {
+  /** `service.windows_mode`: `auto` (the SCM, or the boot task when it cannot), `task`, `scm`. */
+  readonly mode: 'auto' | 'task' | 'scm';
+  /** `service.windows_scm_password_env`: the variable the host reads the password from. */
+  readonly passwordEnv: string;
+  /** `service.windows_scm_start`. */
+  readonly start: 'delayed' | 'immediate';
+  /** `service.windows_scm_stop_timeout`, in whole seconds. */
+  readonly stopTimeoutSeconds: number;
+  /** A person is at a terminal: the host may ask for the password there. */
+  readonly hasTerminal: boolean;
 }
 
 /** What a manager writes into the definition it registers. */
@@ -80,6 +120,8 @@ export interface ServiceSpec {
    * `UserName` of a LaunchDaemon (Phase 10b, P2c); unknown on Linux.
    */
   readonly userId?: string | undefined;
+  /** Phase 12, P23c: the settings of the real Windows service; only the Windows manager reads it. */
+  readonly scm?: ServiceScmSpec | undefined;
   /**
    * The `PATH` of the shell that ran `ot service install`. A user service starts with a minimal
    * `PATH` (systemd, launchd), and the daemon finds `claude` and `codex` through it, so it is
@@ -103,13 +145,26 @@ export interface ServiceStatus {
   readonly linger?: boolean | undefined;
   /** Phase 10b, P2a (Linux, user scope): `linger` was turned on by the install (and the uninstall undoes it). */
   readonly lingerByInstall?: boolean | undefined;
+  /** Phase 12, P23c (Windows): which backend answered, the real service (`scm`) or the task (`task`). */
+  readonly backend?: 'task' | 'scm' | undefined;
 }
+
+/**
+ * A situation a manager met while it installed, for the command to hand to the daemon (the command
+ * runs with no event bus: it writes the line to `service/scm-pending.jsonl`; Phase 12, P23c).
+ */
+export type ScmSituation =
+  | { readonly kind: 'installed'; readonly payload: ServiceScmInstalledPayload }
+  | { readonly kind: 'fallback'; readonly payload: ServiceScmFallbackPayload }
+  | { readonly kind: 'warning'; readonly payload: ServiceScmWarningPayload };
 
 /** What `install` did, for the message and for the notes of the limits of the platform. */
 export interface InstallResult {
   readonly location: string;
   /** Limits of the platform that changed what the person asked for (shown after the install). */
   readonly notes: readonly ServiceInstallNote[];
+  /** Phase 12, P23c: what the manager met that becomes an event (see {@link ScmSituation}). */
+  readonly situations?: readonly ScmSituation[] | undefined;
 }
 
 export type ServiceInstallNote =
@@ -120,7 +175,13 @@ export type ServiceInstallNote =
   /** Phase 10b: the install needed the administrator and asked for it (`service.elevate`). */
   | 'needs_administrator'
   /** Phase 10b, P2a: this install turned `linger` on for the user (the uninstall turns it off). */
-  | 'linger_enabled';
+  | 'linger_enabled'
+  /** Phase 12, P23c: the daemon is now a real Windows service (SCM), run as your account. */
+  | 'scm_service'
+  /** Phase 12, P23c: `windows_mode: auto` could not use the SCM, and the boot task was installed. */
+  | 'scm_fallback'
+  /** Phase 12, P23c: the other backend (the boot task, or the SCM service) was removed. */
+  | 'scm_replaced_other';
 
 export type ServiceErrorCode = 'command_failed' | 'unavailable' | 'not_installed';
 
@@ -152,6 +213,30 @@ export const SERVICE_EXIT = {
   elevation_failed: 12,
 } as const;
 
+/**
+ * A step of the real Windows service that did not happen (Phase 12, P23c; [proposta]). `reason` and
+ * `win32` are what `service.scm_failed` carries; the message and the detail never hold a password.
+ */
+export class ScmServiceError extends ServiceError {
+  override name = 'ScmServiceError';
+  readonly action: ScmAction;
+  readonly reason: ScmFailureReason;
+  readonly win32: number | undefined;
+
+  constructor(
+    action: ScmAction,
+    reason: ScmFailureReason,
+    message: string,
+    detail = '',
+    win32?: number,
+  ) {
+    super('command_failed', message, detail);
+    this.action = action;
+    this.reason = reason;
+    this.win32 = win32;
+  }
+}
+
 /** The port. Every method is idempotent: installing twice rewrites, uninstalling twice is a no-op. */
 export interface ServiceManager {
   readonly kind: ServiceKind;
@@ -161,9 +246,14 @@ export interface ServiceManager {
   install(spec: ServiceSpec, context?: ServiceInstallContext): Promise<InstallResult>;
   /** Stops the service and removes the definition. Never touches the data of the daemon. */
   uninstall(context?: ServiceInstallContext): Promise<void>;
-  status(): Promise<ServiceStatus>;
+  status(context?: ServiceInstallContext): Promise<ServiceStatus>;
   /** Starts the daemon now through the service. Rejects with {@link ServiceError} `not_installed` if there is none. */
   start(context?: ServiceInstallContext): Promise<void>;
   /** Stops the daemon through the service (the manager sends the signal of a clean stop where it can). */
   stop(context?: ServiceInstallContext): Promise<void>;
+  /**
+   * Phase 12, P23c: changes the password the manager keeps for the account of the service (only the
+   * real Windows service has one). Absent where there is nothing to change.
+   */
+  setPassword?(context?: ServiceInstallContext): Promise<void>;
 }

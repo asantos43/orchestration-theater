@@ -132,6 +132,22 @@
     "stage": "etapa: {{state}}",
     "pendingOne": "{{n}} decisão pendente",
     "pendingMany": "{{n}} decisões pendentes",
+    "permission": {
+      "label": "Permissão pedida por um Ator",
+      "title": "⚑ Permissão · {{who}} · {{kind}}",
+      "doneTitle": "✓ Permissão respondida · {{who}} · {{kind}}",
+      "direct": "sessão direta",
+      "reading": "lendo o pedido...",
+      "more": "mais {{count}} caminhos",
+      "host": "rede:",
+      "chose": "Você escolheu:",
+      "approve": "Aprovar uma vez",
+      "deny": "Negar",
+      "deadline": "faltam {{time}}",
+      "noDeadline": "sem prazo",
+      "position": "{{n}} de {{total}}",
+      "failed": "A resposta não foi enviada. Tente de novo."
+    },
     "director": {
       "asleep": "Diretor adormecido",
       "turn": "Diretor em turno",
@@ -1202,8 +1218,15 @@
         "running": "● Execução",
         "critic": "Crítico 0/2",
         "plan": "Plano 1/2",
-        "elapsed": "38 min",
-        "pending": "1 decisão pendente"
+        "elapsed": "38 min"
+      },
+      "permissions": {
+        "pm1": {
+          "title": "O Ator da D2 quer abrir o domínio para testar o callback."
+        },
+        "pm2": {
+          "title": "O Ator da D3 quer escrever fora da worktree, na raiz do projeto."
+        }
       },
       "system": {
         "author": {
@@ -2060,6 +2083,49 @@
       "bind_failed": "O acesso remoto não subiu: o endereço ou a porta não pôde ser usado. O daemon segue só no endereço local.",
       "tls_failed": "O acesso remoto não subiu: o certificado não pôde ser criado ou lido. O daemon segue só no endereço local.",
       "no_public_url": "O acesso remoto não subiu: falta o endereço público do proxy. O daemon segue só no endereço local."
+    }
+  },
+  "dictation": {
+    "mic": "Ditar ({{key}})",
+    "micStop": "Parar o ditado ({{key}})",
+    "recording": "Gravando",
+    "listening": "ouvindo…",
+    "starting": "Iniciando…",
+    "transcribing": "Transcrevendo…",
+    "partialTitle": "Transcrição parcial (web.dictation.partial: show)",
+    "stopInsert": "Parar e inserir",
+    "stopInsertTitle": "web.dictation.on_stop: insert",
+    "stopSend": "Parar e enviar",
+    "stopSendTitle": "web.dictation.on_stop: send",
+    "stopDiscard": "Parar e descartar",
+    "stopDiscardTitle": "web.dictation.on_stop: discard",
+    "cancel": "Cancelar",
+    "unavailable": "Ditado indisponível",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "warning": {
+      "lead": "Sem motor local ({{why}}): o navegador escuta, e o seu áudio sai desta máquina para o serviço de fala do navegador.",
+      "why": {
+        "binary_not_configured": "o whisper.cpp não está configurado (app.dictation.local.binary)",
+        "binary_missing": "o binário do whisper.cpp não foi encontrado",
+        "model_not_configured": "nenhum modelo está configurado (app.dictation.local.model)",
+        "model_missing": "o arquivo do modelo não foi encontrado",
+        "failed": "o motor local falhou"
+      }
+    },
+    "fail": {
+      "off": "O ditado está desligado (app.dictation.engine: off).",
+      "no_engine": "Não há motor de ditado. Configure o whisper.cpp (app.dictation.local.binary e app.dictation.local.model) ou use um navegador com reconhecimento de fala.",
+      "local_unavailable": "O motor local (whisper.cpp) não está disponível e o recurso ao navegador está negado (app.dictation.fallback: deny).",
+      "permission_denied": "O navegador bloqueou o microfone. Libere o acesso nas permissões do site e tente de novo.",
+      "not_supported": "Este navegador não tem reconhecimento de fala nem captura de microfone.",
+      "no_microphone": "Nenhum microfone foi encontrado.",
+      "transcribe_failed": "A transcrição falhou. Tente de novo.",
+      "timeout": "A transcrição demorou demais.",
+      "bad_audio": "Não foi possível ler o áudio.",
+      "busy": "Já há outro ditado em curso.",
+      "network": "Não foi possível falar com o serviço de fala do navegador.",
+      "unknown": "O ditado falhou por um motivo desconhecido."
     }
   }
 }

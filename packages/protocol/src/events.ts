@@ -288,6 +288,12 @@ import {
   TerminalSocketClosedPayloadSchema,
   TerminalToolUsedPayloadSchema,
 } from './terminal-session-events.js';
+import {
+  DictationFailedPayloadSchema,
+  DictationFallbackPayloadSchema,
+  DictationStartedPayloadSchema,
+  DictationStoppedPayloadSchema,
+} from './dictation-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
   PluginDisabledPayloadSchema,
@@ -318,6 +324,13 @@ import {
 import {
   ServiceElevationFailedPayloadSchema,
   ServiceElevationRequestedPayloadSchema,
+  ServiceScmFailedPayloadSchema,
+  ServiceScmFallbackPayloadSchema,
+  ServiceScmHostEventPayloadSchema,
+  ServiceScmInstalledPayloadSchema,
+  ServiceScmPasswordChangedPayloadSchema,
+  ServiceScmUninstalledPayloadSchema,
+  ServiceScmWarningPayloadSchema,
 } from './service-events.js';
 import { VaultUnlockedPayloadSchema } from './vault-events.js';
 import {
@@ -754,6 +767,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'terminal.socket_closed',
     schemaVersion: 1,
     payload: TerminalSocketClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.started',
+    schemaVersion: 1,
+    payload: DictationStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.stopped',
+    schemaVersion: 1,
+    payload: DictationStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.failed',
+    schemaVersion: 1,
+    payload: DictationFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.fallback',
+    schemaVersion: 1,
+    payload: DictationFallbackPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1934,6 +1967,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ServiceElevationFailedPayloadSchema,
   }),
+  // The real Windows service in the SCM (plan of Phase 12, P23c; N413).
+  defineEventType({
+    type: 'service.scm_installed',
+    schemaVersion: 1,
+    payload: ServiceScmInstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_uninstalled',
+    schemaVersion: 1,
+    payload: ServiceScmUninstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_password_changed',
+    schemaVersion: 1,
+    payload: ServiceScmPasswordChangedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_fallback',
+    schemaVersion: 1,
+    payload: ServiceScmFallbackPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_warning',
+    schemaVersion: 1,
+    payload: ServiceScmWarningPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_failed',
+    schemaVersion: 1,
+    payload: ServiceScmFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_host_event',
+    schemaVersion: 1,
+    payload: ServiceScmHostEventPayloadSchema,
+  }),
   // The vault opened at the start of the daemon, and how (plan of Phase 10b, P3).
   defineEventType({
     type: 'vault.unlocked',
@@ -2077,6 +2146,10 @@ export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
 export type TerminalToolUsedPayload = DaemonEventPayloads['terminal.tool_used'];
 export type TerminalDegradedPayload = DaemonEventPayloads['terminal.degraded'];
 export type TerminalSocketClosedPayload = DaemonEventPayloads['terminal.socket_closed'];
+export type DictationStartedPayload = DaemonEventPayloads['dictation.started'];
+export type DictationStoppedPayload = DaemonEventPayloads['dictation.stopped'];
+export type DictationFailedPayload = DaemonEventPayloads['dictation.failed'];
+export type DictationFallbackPayload = DaemonEventPayloads['dictation.fallback'];
 export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
 export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
 export type FilesShownPayload = DaemonEventPayloads['files.shown'];

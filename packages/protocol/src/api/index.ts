@@ -19,6 +19,7 @@ export * from './attempts.js';
 export * from './blackboard.js';
 export * from './config-view.js';
 export * from './decisions.js';
+export * from './dictation.js';
 export * from './direct.js';
 export * from './executors.js';
 export * from './files.js';

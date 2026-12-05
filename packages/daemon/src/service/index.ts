@@ -4,6 +4,8 @@ import { LaunchdServiceManager } from './launchd.js';
 import { serviceIdOf } from './self-command.js';
 import { SystemdServiceManager, systemdConfigHome } from './systemd.js';
 import type { ServiceManager } from './types.js';
+import { scmServiceNameOf, WindowsScmServiceManager } from './windows-scm.js';
+import { WindowsServiceManager } from './windows-service.js';
 import { WindowsTaskServiceManager } from './windows-task.js';
 
 export * from './types.js';
@@ -34,6 +36,23 @@ export {
   type ElevationOutcome,
 } from './elevation-error.js';
 export {
+  locateScmHost,
+  parseHostOutput,
+  scmFailureOfExit,
+  scmServiceNameOf,
+  SCM_HOST_FILE,
+  WindowsScmServiceManager,
+  type LocateScmHostOptions,
+  type LocateScmHostResult,
+} from './windows-scm.js';
+export { WindowsServiceManager } from './windows-service.js';
+export {
+  appendScmPending,
+  drainScmPending,
+  scmPendingPath,
+  type ScmPendingLine,
+} from './scm-pending.js';
+export {
   encodeTaskXml,
   quoteWindowsArg,
   renderTaskXml,
@@ -50,6 +69,15 @@ export interface ServiceManagerInput {
   readonly run: CommandRunner;
   /** Where the Windows task writes its XML for `/Create`. */
   readonly tmpDir: string;
+  /**
+   * Phase 12, P23c: `ot.exe`, beside which `ot-service-host.exe` sits. Without it (the tests) there
+   * is no real service and the Windows manager is the task alone, as before.
+   */
+  readonly execPath?: string | undefined;
+  /** Phase 12, P23c: the roots of a checkout, where the host is built (`target/release`). */
+  readonly checkoutRoots?: readonly string[] | undefined;
+  /** Phase 12, P23c: replaceable by a test (default: the file system). */
+  readonly exists?: ((path: string) => boolean) | undefined;
   /** Overrides {@link serviceIdOf}: the real tests give a test id, never the product's. */
   readonly id?: string | undefined;
 }
@@ -71,8 +99,22 @@ export function createServiceManager(input: ServiceManagerInput): ServiceManager
         uid: input.uid ?? 0,
         run: input.run,
       });
-    case 'win32':
-      return new WindowsTaskServiceManager({ id, run: input.run, tmpDir: input.tmpDir });
+    case 'win32': {
+      const task = new WindowsTaskServiceManager({ id, run: input.run, tmpDir: input.tmpDir });
+      const name = scmServiceNameOf(input.env);
+      if (name === undefined || input.execPath === undefined) return task;
+      return new WindowsServiceManager({
+        task,
+        scm: new WindowsScmServiceManager({
+          name,
+          run: input.run,
+          env: input.env,
+          execPath: input.execPath,
+          checkoutRoots: input.checkoutRoots,
+          exists: input.exists,
+        }),
+      });
+    }
     default:
       return undefined;
   }

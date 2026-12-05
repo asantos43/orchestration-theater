@@ -68,8 +68,8 @@ function Check([bool] $Condition, [string] $Message) {
 
 function Write-OtProcesses {
   # The processes of OTheater (ot.exe and the launcher) with their command lines: what holds a file.
-  $found = @(Get-CimInstance Win32_Process -Filter "Name = 'ot.exe' OR Name = 'ot-job-launcher.exe'" -ErrorAction SilentlyContinue)
-  if ($found.Count -eq 0) { Write-Host 'no ot.exe or ot-job-launcher.exe is running'; return }
+  $found = @(Get-CimInstance Win32_Process -Filter "Name = 'ot.exe' OR Name = 'ot-job-launcher.exe' OR Name = 'ot-service-host.exe'" -ErrorAction SilentlyContinue)
+  if ($found.Count -eq 0) { Write-Host 'no ot.exe, ot-job-launcher.exe or ot-service-host.exe is running'; return }
   foreach ($p in $found) { Write-Host "running: pid $($p.ProcessId) parent $($p.ParentProcessId) $($p.CommandLine)" }
 }
 
@@ -178,7 +178,7 @@ try {
   Remove-Item Env:\OT_VAULT_PASSWORD -ErrorAction SilentlyContinue
 }
 Check ($code -eq 0) "setup exited with 0 (got $code)"
-foreach ($file in 'ot.exe', 'ot-job-launcher.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'unins000.exe') {
+foreach ($file in 'ot.exe', 'ot-job-launcher.exe', 'ot-service-host.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'unins000.exe') {
   Check (Test-Path (Join-Path $InstallDir $file) -PathType Leaf) "installed $file"
 }
 Check (Test-Path $UninstallKey) 'the uninstall entry of OTheater is in the registry of the user'
@@ -304,6 +304,7 @@ if (Test-Path $uninstallLog) {
 Check ($code -eq 0) "unins000.exe exited with 0 (got $code)"
 Check (-not (Test-Path $installedExe)) 'ot.exe is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'ot-job-launcher.exe'))) 'ot-job-launcher.exe is gone'
+Check (-not (Test-Path (Join-Path $InstallDir 'ot-service-host.exe'))) 'ot-service-host.exe is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'unins000.exe'))) 'the uninstaller is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'unins000.dat'))) 'the data of the uninstaller is gone'
 Check (Test-Path $stranger) 'the file that is not the OTheater''s stayed'

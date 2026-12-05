@@ -1,0 +1,29 @@
+[package]
+name = "ot-service-host"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Windows service host of the OTheater daemon: the SCM service, its install and its stop (P23c, N413)"
+license = "MPL-2.0"
+publish = false
+
+[lib]
+name = "ot_service_host"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ot-service-host"
+path = "src/main.rs"
+
+# The same crate and pin as ot-job-launcher: nothing new is downloaded (proposta, P23c).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authentication_Identity",
+  "Win32_System_Console",
+  "Win32_System_Services",
+] }
+
+[lints.rust]
+unsafe_code = "deny"

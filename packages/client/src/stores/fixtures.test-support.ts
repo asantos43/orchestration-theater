@@ -5,6 +5,7 @@ import {
   type ApiDecision,
   type ApiEventEnvelope,
   type ApiOrder,
+  type ApiPendingPermission,
   type ApiPlay,
   type ApiPlayAttempt,
   type ApiPlayDetail,
@@ -340,6 +341,9 @@ export interface FakeRequest {
   readonly path: string;
   readonly query: URLSearchParams;
   readonly lastEventId: string | undefined;
+  readonly method: string;
+  /** The body of the request as text (`''` when it has none). */
+  readonly body: string;
 }
 
 type Intercept = (request: FakeRequest) => Response | Promise<Response | undefined> | undefined;
@@ -352,6 +356,12 @@ export class FakeDaemon {
   decisions = new Map<string, ApiDecision[]>();
   profiles: ApiProfile[] = [];
   orders: ApiOrder[] = [];
+  /** The permission questions that wait, by scenario (P15, D6). */
+  permissions = new Map<string, ApiPendingPermission[]>();
+  /** `permissions.async` as `GET /v1/scenarios/:id/permissions` says it. */
+  permissionsEnabled = true;
+  /** The answers the Producer sent, in order (`POST /v1/permissions/:id/answer`). */
+  readonly permissionAnswers: { requestId: string; answer: string }[] = [];
   /** The attempts of the plays, by `attemptId` (P25). */
   attempts: ApiPlayAttempt[] = [];
   /** The newest id of the log, written as the first frame of a stream. `undefined`: no frame. */
@@ -369,6 +379,8 @@ export class FakeDaemon {
       path: parsed.pathname,
       query: parsed.searchParams,
       lastEventId: headers.get('last-event-id') ?? undefined,
+      method: init.method ?? 'GET',
+      body: typeof init.body === 'string' ? init.body : '',
     };
     this.requests.push(request);
     const taken = await this.intercept?.(request);
@@ -439,7 +451,7 @@ export class FakeDaemon {
     return Response.json(apiError('not_found', 'not found'), { status: 404 });
   }
 
-  #answer({ path, query }: FakeRequest): Response {
+  #answer({ path, query, method, body }: FakeRequest): Response {
     if (path === '/v1/scenarios') {
       const state = query.get('state');
       return this.#page(
@@ -468,6 +480,24 @@ export class FakeDaemon {
         ),
         query,
       );
+    }
+    const scenarioPermissions = /^\/v1\/scenarios\/([^/]+)\/permissions$/.exec(path);
+    if (scenarioPermissions !== null) {
+      return Response.json({
+        enabled: this.permissionsEnabled,
+        permissions: this.permissions.get(scenarioPermissions[1] ?? '') ?? [],
+      });
+    }
+    const permissionAnswer = /^\/v1\/permissions\/([^/]+)\/answer$/.exec(path);
+    if (permissionAnswer !== null && method === 'POST') {
+      const requestId = permissionAnswer[1] ?? '';
+      const known = [...this.permissions.values()].some((list) =>
+        list.some((item) => item.id === requestId),
+      );
+      if (!known) return this.#notFound();
+      const answer = (JSON.parse(body) as { answer: string }).answer;
+      this.permissionAnswers.push({ requestId, answer });
+      return Response.json({ verdict: answer === 'allow' ? 'granted' : 'denied', waitedMs: 1000 });
     }
     const scenarioOne = /^\/v1\/scenarios\/([^/]+)$/.exec(path);
     if (scenarioOne !== null) {
@@ -528,4 +558,66 @@ export function setPlay(
   if (at < 0) daemon.plays.push(record);
   else daemon.plays[at] = record;
   daemon.details.set(record.id, { play: record, stages: [], demands });
+}
+
+/** A question that waits for the Producer, as `GET /v1/scenarios/:id/permissions` lists it. */
+export function pendingPermission(
+  id: string,
+  scenarioId: string,
+  extra: Partial<ApiPendingPermission> = {},
+): ApiPendingPermission {
+  return {
+    id,
+    scenarioId,
+    source: 'attempt',
+    sessionId: 'S1',
+    demandId: 'D1',
+    title: 'Edit .env.test',
+    tool: 'edit',
+    kind: 'edit',
+    paths: ['.env.test'],
+    pathCount: 1,
+    requestedAt: new Date(T0).toISOString(),
+    deadlineAt: new Date(T0 + 600_000).toISOString(),
+    ...extra,
+  };
+}
+
+/** `permission.requested`: the event leaves the title out. */
+export function permissionRequested(id: number, record: ApiPendingPermission): ApiEventEnvelope {
+  return event(
+    id,
+    'permission.requested',
+    {
+      requestId: record.id,
+      source: record.source,
+      sessionId: record.sessionId,
+      tool: record.tool,
+      ...(record.kind === undefined ? {} : { kind: record.kind }),
+      paths: record.paths,
+      pathCount: record.pathCount,
+      ...(record.host === undefined ? {} : { host: record.host }),
+      deadlineAt: record.deadlineAt,
+      ...(record.playId === undefined ? {} : { playId: record.playId }),
+      ...(record.demandId === undefined ? {} : { demandId: record.demandId }),
+      ...(record.attemptId === undefined ? {} : { attemptId: record.attemptId }),
+    },
+    { scenarioId: record.scenarioId },
+  );
+}
+
+/** `permission.granted`, `permission.denied` or `permission.expired`. */
+export function permissionSettled(
+  id: number,
+  verdict: 'granted' | 'denied' | 'expired',
+  record: Pick<ApiPendingPermission, 'id' | 'scenarioId' | 'sessionId'>,
+): ApiEventEnvelope {
+  const base = { requestId: record.id, sessionId: record.sessionId, waitedMs: 1000 };
+  const payload =
+    verdict === 'granted'
+      ? { ...base, by: 'producer' }
+      : verdict === 'denied'
+        ? { ...base, by: 'producer' }
+        : base;
+  return event(id, `permission.${verdict}`, payload, { scenarioId: record.scenarioId });
 }

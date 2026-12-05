@@ -6,8 +6,11 @@ import {
   deadlineBar,
   formatDeadline,
   permissionLines,
+  permissionRequestLines,
+  permissionRequestOf,
   widest,
   type PermissionCard,
+  type PermissionRequestCard,
 } from './permission.js';
 import { ptSay, texts } from './variants.test-support.js';
 
@@ -101,5 +104,75 @@ describe('the deadline of the card', () => {
     expect(deadlineBar(300_000, 300_000)).toBe('████████');
     expect(deadlineBar(0, 300_000)).toBe('░░░░░░░░');
     expect(deadlineBar(10, 0)).toBe('░░░░░░░░');
+  });
+});
+
+describe('the card of a permission asked by an Actor (P15, parte 2)', () => {
+  const base: PermissionRequestCard = {
+    kind: 'edit',
+    who: 'D3 (1 de 2)',
+    title: 'Editar .env.test',
+    paths: ['.env.test', 'a.txt'],
+    morePaths: 2,
+    host: 'example.test',
+    remainingMs: 252_000,
+    totalMs: 300_000,
+  };
+
+  it('draws the frame, the title, the paths, the host, the deadline and the keys', () => {
+    const lines = permissionRequestLines(base, { width: 80, say, aside: 'Esc' });
+    const rows = texts(lines);
+    expect(rows[0]).toContain('! Permissão pedida · edit · D3 (1 de 2)');
+    expect(rows.some((row) => row.includes('Editar .env.test'))).toBe(true);
+    expect(rows.some((row) => row.includes('  .env.test'))).toBe(true);
+    expect(rows.some((row) => row.includes('mais 2 caminhos'))).toBe(true);
+    expect(rows.some((row) => row.includes('rede: example.test'))).toBe(true);
+    expect(rows.some((row) => row.includes('04:12'))).toBe(true);
+    const keys = rows.at(-2) ?? '';
+    expect(keys).toContain('Aprovar uma vez');
+    expect(keys).toContain('Negar');
+    expect(keys).toContain('Esc');
+    for (const line of lines) expect(lineWidth(line)).toBe(80);
+  });
+
+  it('says it reads the request while the title is empty, and that there is no deadline', () => {
+    const rows = texts(
+      permissionRequestLines(
+        { ...base, title: '', remainingMs: null, totalMs: null, morePaths: 0, host: undefined },
+        { width: 80, say, aside: 'Esc' },
+      ),
+    );
+    expect(rows.some((row) => row.includes('lendo o pedido'))).toBe(true);
+    expect(rows.some((row) => row.includes('sem prazo'))).toBe(true);
+  });
+
+  it('gives way on the paths first when the height is short', () => {
+    const rows = texts(permissionRequestLines(base, { width: 80, say, aside: 'Esc', height: 7 }));
+    expect(rows).toHaveLength(7);
+    expect(rows.at(-2)).toContain('Aprovar uma vez');
+    expect(rows.some((row) => row.includes('04:12'))).toBe(true);
+  });
+
+  it('names who asks: a direct session, or the demand of an Actor', () => {
+    const view = {
+      id: 'R1',
+      scenarioId: 'S1',
+      source: 'direct' as const,
+      kind: 'edit',
+      demandId: undefined,
+      title: 't',
+      tool: 'edit',
+      paths: [],
+      morePaths: 0,
+      host: undefined,
+      position: 1,
+      total: 2,
+      remainingMs: null,
+      totalMs: null,
+    };
+    expect(permissionRequestOf(view, say).who).toBe('sessão direta (1 de 2)');
+    expect(permissionRequestOf({ ...view, source: 'attempt', demandId: 'D3' }, say).who).toBe(
+      'D3 (1 de 2)',
+    );
   });
 });

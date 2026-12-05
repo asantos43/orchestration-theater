@@ -18,6 +18,7 @@ on:
       - 'tools/release/**'
       - 'tools/verify/**'
       - 'native/job-launcher/THIRD_PARTY_NOTICES.md'
+      - 'native/windows-service-host/THIRD_PARTY_NOTICES.md'
       - 'packages/daemon/src/sea/**'
       - 'packages/daemon/src/cli.ts'
       - 'packages/daemon/src/version.ts'
@@ -81,7 +82,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-sea\.yml|tools/release/|tools/verify/|native/job-launcher/THIRD_PARTY_NOTICES\.md$|packages/daemon/src/sea/|packages/daemon/src/(cli|version|i18n)\.ts$|packages/daemon/src/mcp/|packages/daemon/src/profiles/shims\.ts$|packages/tui/src/(launcher|locale|main|run-main|ink-patch)\.ts$|packages/tui/patches/|packages/client/src/node/|packages/adapters/prompts-files/src/|locales/|prompts/|pnpm-lock\.yaml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-sea\.yml|tools/release/|tools/verify/|native/job-launcher/THIRD_PARTY_NOTICES\.md$|native/windows-service-host/THIRD_PARTY_NOTICES\.md$|packages/daemon/src/sea/|packages/daemon/src/(cli|version|i18n)\.ts$|packages/daemon/src/mcp/|packages/daemon/src/profiles/shims\.ts$|packages/tui/src/(launcher|locale|main|run-main|ink-patch)\.ts$|packages/tui/patches/|packages/client/src/node/|packages/adapters/prompts-files/src/|locales/|prompts/|pnpm-lock\.yaml$)'; then
             touched=true
           else
             touched=false

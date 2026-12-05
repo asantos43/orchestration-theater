@@ -23,6 +23,7 @@ import { useApiClient, useDaemonStores, useStoreState } from '../api-context.js'
 import { errorText } from '../components/chat/texts.js';
 import { newIdempotencyKey } from '../components/chat/use-director.js';
 import { useShell } from '../context.js';
+import { DICTATE_EVENT } from '../dictation/use-dictation.js';
 import { useSidebarScenarios } from '../scenario-items.js';
 import { useSelectedScenario } from '../selected-scenario.js';
 import { useOptionalSetupUi } from '../setup/SetupProvider.js';
@@ -332,6 +333,10 @@ export function KeymapProvider(props: KeymapProviderProps) {
           );
           return;
         }
+        case 'chat.dictate':
+          // The composer owns the dictation: it listens for this event while it is on the page.
+          document.dispatchEvent(new CustomEvent(DICTATE_EVENT));
+          return;
         case 'scenarios.new':
           setup?.openProject();
           return;

@@ -18,6 +18,9 @@ import { useDensity } from '../layout/density-context.js';
 import { TOKEN } from '../layout/theme.js';
 import { Text } from '../layout/themed-text.js';
 import {
+  answerPermissionCard,
+  permissionCards,
+  selectScenarioPermissions,
   bindAttachments,
   type InputSettings,
   clip,
@@ -49,7 +52,10 @@ import {
   type BangEnd,
   type BangTerminal,
 } from '../terminal-shell/index.js';
+import { useNow } from '../tabs/use-now.js';
 import { useStoreValue } from '../use-store-value.js';
+import { StyledLines, useSay } from '../variants/lines.js';
+import { permissionRequestLines, permissionRequestOf } from '../variants/permission.js';
 import {
   buildCard,
   cardClick,
@@ -102,6 +108,8 @@ export interface ChatPanelProps {
   readonly active: boolean;
   /** [P22] What `/new project` needs from the shell: where the TUI was opened and the way to the prompt. */
   readonly newProject?: ChatNewProject | undefined;
+  /** The clock of the screen (epoch ms); the deadline of a permission asked counts on it. */
+  readonly now?: (() => number) | undefined;
 }
 
 /** A message of the text box, with its attachments. */
@@ -301,9 +309,34 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   // Auto: the card has the keyboard until set aside. Manual: it has it only after being opened.
   const toggled = useRef(new Set<string>());
   const auto = config.chat.decisionFocus === 'auto';
-  const showCard = model !== undefined && !answering;
   const isAside = (id: string): boolean =>
     auto ? toggled.current.has(id) : !toggled.current.has(id);
+
+  // ---- The permission asked by an Actor (Phase 12, P15, parte 2) ---------------------------------
+  // [proposta] It comes before the decision card: an Actor waits, with a deadline. The card has the
+  // keyboard as the decision card does (`ui.chat.decisionFocus`): `a` or `1` approves once, `r` or `2`
+  // denies, the key `decision.aside` sets it aside and `decision.open` brings it back. It goes away by
+  // itself when the deadline comes or another client answers (the events `permission.*`).
+  const say = useSay();
+  const permissionItems = useStoreValue(stores.permissions, (s) =>
+    selectScenarioPermissions(s, scenarioId),
+  );
+  useEffect(() => {
+    if (scenarioId === undefined) return;
+    stores.loadPermissions(scenarioId).catch(() => undefined);
+  }, [stores, scenarioId]);
+  const screenClock = props.now ?? Date.now;
+  const ticked = useNow(screenClock, permissionItems.length > 0);
+  const permNow = permissionItems.length > 0 ? Math.max(ticked, screenClock()) : ticked;
+  const permCards = useMemo(
+    () => permissionCards(permissionItems, permNow),
+    [permissionItems, permNow],
+  );
+  const permCard = permCards[0];
+  const permKey = permCard === undefined ? undefined : `permission:${permCard.id}`;
+  const permShown = permKey !== undefined && !isAside(permKey);
+  const permSending = useRef(new Set<string>());
+  const showCard = model !== undefined && !answering && !permShown;
   const cardFocused = showCard && props.active && !isAside(model.decisionId);
   const confirmFocused = state.confirm !== undefined && props.active;
 
@@ -736,13 +769,14 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   }
   if (replyModel === undefined) replyCard.current = undefined;
   const replyState = replyCard.current?.state;
-  const showOptions = replyModel !== undefined && !showCard;
+  const showOptions = replyModel !== undefined && !showCard && !permShown;
   const optionsFocused =
     showOptions &&
     props.active &&
     state.confirm === undefined &&
     !pickerOpen &&
     !isAside(replyModel.decisionId);
+  const permFocused = permShown && props.active && state.confirm === undefined && !pickerOpen;
 
   // ---- Keys -------------------------------------------------------------------------------------
   const failed = (error: unknown): void => {
@@ -753,6 +787,18 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   const cardKeys: CardKeymap = {
     decision: (combo) => keymap.match(combo, ['decision']),
     textBox: (combo) => keymap.match(combo, ['textBox']),
+  };
+
+  /** The answer of the Producer to the permission on the card; the card goes away when it is sent. */
+  const answerPermission = (requestId: string, choice: 'approve' | 'deny'): void => {
+    if (permSending.current.has(requestId)) return;
+    permSending.current.add(requestId);
+    void answerPermissionCard(stores, requestId, choice).then((outcome) => {
+      permSending.current.delete(requestId);
+      if (outcome.kind === 'failed') {
+        session?.local('sendFailed', { message: errorText(outcome.error) });
+      }
+    });
   };
 
   const onKey = (event: KeyEvent): boolean => {
@@ -772,6 +818,28 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         return true;
       }
       return false;
+    }
+    if (permFocused && permCard !== undefined) {
+      if (
+        event.combo !== undefined &&
+        keymap.match(event.combo, ['decision']) === 'decision.aside'
+      ) {
+        if (auto) toggled.current.add(permKey);
+        else toggled.current.delete(permKey);
+        redraw();
+        return true;
+      }
+      if (event.data === 'a' || event.data === '1') {
+        answerPermission(permCard.id, 'approve');
+        return true;
+      }
+      if (event.data === 'r' || event.data === '2') {
+        answerPermission(permCard.id, 'deny');
+        return true;
+      }
+      // A letter that is not an answer is not lost to a shortcut under the card: the card keeps it.
+      // eslint-disable-next-line no-control-regex -- what is not printable is not text
+      return event.data !== '' && !/[\x00-\x1f\x7f]/u.test(event.data);
     }
     const open = picker.current;
     if (pickerFocused && open !== undefined) {
@@ -875,6 +943,12 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         }
         return openPicker();
       case 'decision.open': {
+        if (permKey !== undefined) {
+          if (auto) toggled.current.delete(permKey);
+          else toggled.current.add(permKey);
+          redraw();
+          return true;
+        }
         const id = showCard ? model.decisionId : showOptions ? replyModel.decisionId : undefined;
         if (id === undefined) return false;
         if (auto) toggled.current.delete(id);
@@ -890,6 +964,16 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   // ---- Drawing ----------------------------------------------------------------------------------
   const maxCard = Math.max(4, Math.floor((props.height - 6) / 2));
   const openPickerNow = pickerFocused ? picker.current : undefined;
+  const asideKey = keyLabel(keymap, 'decision.aside') ?? 'Esc';
+  const permLines =
+    permFocused && permCard !== undefined && openPickerNow === undefined
+      ? permissionRequestLines(permissionRequestOf(permCard, say), {
+          width: props.width,
+          say,
+          aside: asideKey,
+          height: Math.max(maxCard, 6),
+        })
+      : [];
   const lines =
     openPickerNow !== undefined
       ? cardLines(openPickerNow.model, openPickerNow.state, props.width, maxCard, {
@@ -918,11 +1002,16 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   // to say), as in the mockup: the input does not jump when the Director appears or goes away.
   const reserveFooter = footer === undefined && config.chat.directorFooter === 'on' && spaced;
   const hint =
-    showCard && !cardFocused
-      ? clip(t('layout.chat.card.hint', { key: openKey, count: state.asks.length }), props.width)
-      : showOptions && !optionsFocused
-        ? clip(t('layout.chat.options.hint', { key: openKey }), props.width)
-        : undefined;
+    permCard !== undefined && !permFocused
+      ? clip(
+          t('layout.chat.permission.hint', { key: openKey, count: permCards.length }),
+          props.width,
+        )
+      : showCard && !cardFocused
+        ? clip(t('layout.chat.card.hint', { key: openKey, count: state.asks.length }), props.width)
+        : showOptions && !optionsFocused
+          ? clip(t('layout.chat.options.hint', { key: openKey }), props.width)
+          : undefined;
   const working =
     workingPhase === undefined
       ? undefined
@@ -945,6 +1034,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         );
   const visible =
     suggestions.length > 0 &&
+    !permFocused &&
     !cardFocused &&
     !pickerFocused &&
     !optionsFocused &&
@@ -952,6 +1042,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   const inputRows =
     (workingLine === undefined ? 0 : 1) +
     Math.max(1, boxRows) +
+    permLines.length +
     lines.length +
     (hint === undefined ? 0 : 1) +
     (confirmLine === undefined ? 0 : 1) +
@@ -970,6 +1061,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
           {workingLine}
         </Text>
       )}
+      {permLines.length > 0 && <StyledLines lines={permLines} />}
       {lines.map((line, index) => {
         const text = (
           <Text
@@ -1034,6 +1126,7 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
         complete={complete}
         isActive={
           props.active &&
+          !permFocused &&
           !cardFocused &&
           !pickerFocused &&
           !optionsFocused &&
@@ -1061,7 +1154,8 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
   return {
     messages,
     stateParts,
-    decisionFocused: cardFocused || confirmFocused || pickerFocused || optionsFocused,
+    decisionFocused:
+      permFocused || cardFocused || confirmFocused || pickerFocused || optionsFocused,
     inputRows,
     input,
     onKey,
