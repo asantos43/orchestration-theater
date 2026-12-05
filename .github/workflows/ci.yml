@@ -383,6 +383,8 @@ jobs:
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      # `pnpm build` is `tsc -b` (the daemon's dist); the files of the web the daemon serves come from Vite.
+      - run: pnpm --filter @otheater/web build
       # The Chromium revision is the one of the playwright-core pinned in packages/web; the Browser tab
       # of the daemon uses the same one (adapter-browser-playwright pins the same version).
       - run: pnpm --filter @otheater/web exec playwright-core install --with-deps chromium
