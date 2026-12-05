@@ -110,6 +110,42 @@ async function capture(
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
     await page.mouse.move(0, 0);
+    // TEMP P21d: geometry of the node palette in the CI log (reverted before the merge).
+    if (tab === 'workflows' && (width === 760 || width === 1024) && theme === 'light')
+      console.log(
+        'PROBE',
+        target,
+        width,
+        JSON.stringify(
+          await page.evaluate(() => {
+            const r = (e: Element) => {
+              const q = e.getBoundingClientRect();
+              return [+q.x.toFixed(2), +q.y.toFixed(2), +q.width.toFixed(2), +q.height.toFixed(2)];
+            };
+            const chip = document.querySelector('.wp .wp-t');
+            const cs = chip ? getComputedStyle(chip) : undefined;
+            const wpg = document.querySelector('.wpg');
+            const gs = wpg ? getComputedStyle(wpg) : undefined;
+            return {
+              wp: [...document.querySelectorAll('.wp')].map(r),
+              chipStyle: cs && [
+                cs.fontFamily,
+                cs.fontSize,
+                cs.fontWeight,
+                cs.lineHeight,
+                cs.padding,
+                cs.letterSpacing,
+                cs.borderWidth,
+              ],
+              wpgStyle: gs && [gs.fontFamily, gs.fontSize, gs.lineHeight, gs.margin],
+              items: [...document.querySelectorAll('.wp > *')].map((e) => [e.textContent, ...r(e)]),
+              prev: [...(document.querySelector('.wp')?.parentElement?.children ?? [])]
+                .slice(0, 4)
+                .map((e) => [e.className, ...r(e)]),
+            };
+          }),
+        ),
+      );
     await page.waitForTimeout(150);
     return await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
   } finally {
