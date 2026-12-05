@@ -243,7 +243,7 @@ describe('what the page shows', () => {
     });
     click(query(container, '.side [data-open="settings"]'));
     const raw =
-      /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample|shortcuts|palette|rename)\.[A-Za-z0-9-]+/;
+      /\b(?:brand|tabs|cards|theme|days|clients|efforts|roles|units|sidebar|chat|overview|trajectories|usage|settings|plugins|sample|shortcuts|palette|rename|daemons)\.[A-Za-z0-9-]+/;
     // The tab Workflows names two keys of the configuration on purpose; any other `workflows.*` is a key left raw.
     const rawWorkflows = /(?<![\w.])workflows\.(?!running_on_change\b)[A-Za-z0-9_-]+/;
     const found: string[] = [];

@@ -9,6 +9,7 @@ import {
   ApiUpdateStatusSchema,
 } from './api/updates.js';
 import { DAEMON_NOTICE_KINDS } from './notice-events.js';
+import { ELEVATION_PURPOSES } from './service-events.js';
 import { UPDATE_PHASES, UPDATE_REASONS } from './update-events.js';
 import { validateEventPayload } from './events.js';
 
@@ -174,11 +175,31 @@ describe('the notices of the application of a version', () => {
       'update_ask',
       'update_no_expiry',
       'update_untrusted_journal',
+      'update_needs_elevation',
+      'update_setup_warning',
     ]) {
       expect(DAEMON_NOTICE_KINDS).toContain(kind);
       const notice = { kind, subject: '0.6.0', detail: 'x' };
       expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
     }
+  });
+});
+
+describe('the update of an install for all users on Windows (Phase 12, P23b)', () => {
+  it('has the reasons of the UAC and of the setup', () => {
+    for (const reason of ['elevation_denied', 'elevation_failed', 'setup_failed']) {
+      expect(UPDATE_REASONS).toContain(reason);
+      const failed = { ...found, phase: 'failed', reason };
+      expect(validateEventPayload('daemon.update', 1, failed)).toEqual(failed);
+    }
+  });
+
+  it('asks for the administrator with its own purpose (update_setup)', () => {
+    expect(ELEVATION_PURPOSES).toContain('update_setup');
+    const asked = { platform: 'windows', method: 'uac', purpose: 'update_setup' };
+    expect(validateEventPayload('service.elevation_requested', 1, asked)).toEqual(asked);
+    const refused = { ...asked, reason: 'denied' };
+    expect(validateEventPayload('service.elevation_failed', 1, refused)).toEqual(refused);
   });
 });
 

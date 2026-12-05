@@ -34863,7 +34863,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -34968,7 +34971,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {
@@ -35209,7 +35215,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -35314,7 +35323,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {
@@ -35588,7 +35600,10 @@
                   "swap_failed",
                   "backup_failed",
                   "interrupted",
-                  "hash_changed"
+                  "hash_changed",
+                  "elevation_denied",
+                  "elevation_failed",
+                  "setup_failed"
                 ]
               },
               {
@@ -35693,7 +35708,10 @@
                               "swap_failed",
                               "backup_failed",
                               "interrupted",
-                              "hash_changed"
+                              "hash_changed",
+                              "elevation_denied",
+                              "elevation_failed",
+                              "setup_failed"
                             ]
                           },
                           {

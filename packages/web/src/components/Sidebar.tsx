@@ -6,6 +6,7 @@ import { useApiClient, useApiConnection } from '../api-context.js';
 import { useLayoutStore, useLayout, useShell } from '../context.js';
 import type { ThemeMode } from '../defaults.js';
 import { useOptionalKeymapUi } from '../keymap/KeymapProvider.js';
+import { useOptionalSetupUi } from '../setup/SetupProvider.js';
 import { FILTER_KIND, useSidebarScenarios } from '../scenario-items.js';
 import { SAMPLE_DAEMON_ADDRESS, SAMPLE_FILTERS, WARN_PERCENT } from '../sample.js';
 import { useSelectedScenario } from '../selected-scenario.js';
@@ -112,6 +113,7 @@ export function Sidebar(props: SidebarProps) {
   const store = useLayoutStore();
   const shell = useShell();
   const helpKey = useOptionalKeymapUi()?.labelOf('help.show') ?? '';
+  const setup = useOptionalSetupUi();
   const collapsed = layout.sidebarCollapsed;
   const [filter, setFilter] = useState<string>('all');
   const scenarios = useSidebarScenarios();
@@ -166,7 +168,15 @@ export function Sidebar(props: SidebarProps) {
           <div className="sec-h" onClick={toggleSection(SIDEBAR_SECTIONS.scenarios)}>
             <span className="chev">▾</span>
             {t('sidebar.scenarios')}
-            <button className="add" title={t('sidebar.newScenario')}>
+            <button
+              className="add"
+              title={t('sidebar.newScenario')}
+              aria-label={t('sidebar.newScenario')}
+              onClick={(event) => {
+                event.stopPropagation();
+                setup?.openProject();
+              }}
+            >
               +
             </button>
           </div>
@@ -261,7 +271,14 @@ export function Sidebar(props: SidebarProps) {
             <DotSpan kind={s.dot} />
           </div>
         ))}
-        <button className="ib" title={t('sidebar.newScenario')}>
+        <button
+          className="ib"
+          title={t('sidebar.newScenario')}
+          aria-label={t('sidebar.newScenario')}
+          onClick={() => {
+            setup?.openProject();
+          }}
+        >
           +
         </button>
         <hr />
@@ -307,7 +324,22 @@ export function Sidebar(props: SidebarProps) {
           <span className="gl">⌨</span>
           <span className="lbl">{t('sidebar.shortcuts')}</span>
         </button>
-        <div className="daemon" title={t('sidebar.daemonTitle', { address: daemonAddress })}>
+        <div
+          className="daemon"
+          data-open="daemons"
+          role="button"
+          tabIndex={0}
+          title={t('sidebar.daemonTitle', { address: daemonAddress })}
+          onClick={() => {
+            shell.openTab('daemons');
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              shell.openTab('daemons');
+            }
+          }}
+        >
           <span className={`dot ${daemonDot}`}></span>
           <span className="lbl">{t('sidebar.daemon', { address: daemonAddress })}</span>
         </div>

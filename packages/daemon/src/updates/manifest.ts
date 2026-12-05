@@ -81,7 +81,18 @@ export function parseManifest(bytes: Uint8Array): UpdateManifest {
   return parsed.data;
 }
 
-/** The executable of `platform` in the manifest (the setup.exe is for the installer, not for an update). */
-export function assetFor(manifest: UpdateManifest, platform: string): ManifestAsset | undefined {
-  return manifest.assets.find((asset) => asset.platform === platform && asset.kind === 'exe');
+/**
+ * What an update downloads (Phase 12, P23b; [proposta]): the executable that is swapped in (`exe`, the
+ * default), or the setup.exe that is run as the administrator when the install is for all users on
+ * Windows (`setup`; N413).
+ */
+export type UpdateAssetKind = Extract<(typeof UPDATE_ASSET_KINDS)[number], 'exe' | 'setup'>;
+
+/** The file of `platform` and `kind` in the manifest: by default the executable of an update. */
+export function assetFor(
+  manifest: UpdateManifest,
+  platform: string,
+  kind: UpdateAssetKind = 'exe',
+): ManifestAsset | undefined {
+  return manifest.assets.find((asset) => asset.platform === platform && asset.kind === kind);
 }

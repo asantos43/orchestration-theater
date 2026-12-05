@@ -711,8 +711,12 @@ describe('a ! command (P18)', () => {
     expect(card).not.toContain('Keep here');
   });
 
-  it('keeps the text in the box when the line is a ! command with nothing after it', async () => {
-    const { app, socket } = await open();
+  it('keeps the text in the box when the line is a ! command with nothing after it (ui.chat.bang: line)', async () => {
+    // With `auto` (the default) a bare `!` opens the shell (P13c); `line` keeps the old answer.
+    const { app, socket } = await open([], {
+      ...TEST_UI_SETTINGS,
+      chat: { ...TEST_UI_SETTINGS.chat, bang: 'line' },
+    });
     await typeText(app, '!');
     app.press(ENTER);
     const frame = await app.waitForText('the ! command is empty');
