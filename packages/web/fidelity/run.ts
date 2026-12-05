@@ -209,6 +209,7 @@ async function compareScreen(
     status: result.fraction > config.threshold ? 'over' : 'ok',
     different: result.different,
     fraction: result.fraction,
+    ...(result.where === '' ? {} : { note: result.where }),
   };
 }
 
@@ -254,7 +255,9 @@ async function main(): Promise<number> {
           rows.push(row);
           console.log(
             `${row.status.padEnd(5)} ${theme} ${String(width)} ${screen.id}: ${
-              row.fraction === undefined ? (row.note ?? '') : percent(row.fraction)
+              row.fraction === undefined
+                ? (row.note ?? '')
+                : `${percent(row.fraction)}${row.fraction > config.threshold / 4 && row.note !== undefined ? ` (${row.note})` : ''}`
             }`,
           );
         }
