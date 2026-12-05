@@ -143,7 +143,9 @@ describe('a bare ! (ui.chat.bang: auto, the default)', () => {
       () => (rig.chat().sentOf('message').length > 0 ? true : undefined),
       'the line went to the chat',
     );
-    expect(rig.chat().sentOf('message')).toEqual([{ type: 'message', text: '!ls -la' }]);
+    expect(rig.chat().sentOf('message')).toEqual([
+      { type: 'message', text: '!ls -la', clientId: expect.any(String) as string },
+    ]);
     expect(rig.terminals.sockets).toEqual([]);
     expect(rig.screen.takes).toBe(0);
   });
