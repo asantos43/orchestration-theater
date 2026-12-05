@@ -328,11 +328,18 @@ async function startWorld(): Promise<World> {
     return asJson(evaluated.result);
   };
   // Target.createTarget answers before the page commits: wait for the page that has `chrome.runtime`.
+  let probe = 'no answer yet';
   await until('the popup page', async () => {
     const result = await evaluate(
-      "typeof chrome !== 'undefined' && typeof chrome.runtime?.sendMessage === 'function'",
-    ).catch(() => undefined);
-    return result?.value === true;
+      "typeof chrome !== 'undefined' && typeof chrome.runtime?.sendMessage === 'function' ? 'ready' : `${location.href} chrome=${typeof chrome}`",
+    ).catch((error: unknown) => ({ value: `threw ${String(error)}` }));
+    probe = String(result.value);
+    return probe === 'ready';
+  }).catch(async (error: unknown) => {
+    const { targetInfos } = await cdp.send('Target.getTargets');
+    throw new Error(
+      `${String(error)}; last probe: ${probe}; targets: ${JSON.stringify(targetInfos)}`,
+    );
   });
   const popup = async (message: Json): Promise<Json> => {
     const result = await evaluate(`chrome.runtime.sendMessage(${JSON.stringify(message)})`);
