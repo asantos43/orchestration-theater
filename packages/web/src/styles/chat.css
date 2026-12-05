@@ -305,6 +305,9 @@
   bottom: 0;
   background: var(--panel);
 }
+.dlg-f .sp {
+  flex: 1;
+}
 .dopt {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -456,9 +459,6 @@
 .decision.perm .btn:disabled {
   opacity: 0.6;
   cursor: default;
-}
-.decision.perm.done {
-  opacity: 0.75;
 }
 .decision .chat-ctx {
   margin: 0 0 8px;

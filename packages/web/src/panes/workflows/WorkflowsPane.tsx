@@ -45,7 +45,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient, useDaemonStores } from '../../api-context.js';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
-import { SAMPLE_WORKFLOW_SELECTED } from '../../sample.js';
+import { SAMPLE_WORKFLOW_GROUPS, SAMPLE_WORKFLOW_SELECTED } from '../../sample.js';
 import '../../styles/workflows.css';
 import {
   createApiBackend,
@@ -201,7 +201,9 @@ export function WorkflowsPane({ stepMs = 450 }: WorkflowsPaneProps) {
   const graph = shown?.graph ?? EMPTY_GRAPH;
   const layout = useMemo(() => layoutGraph(graph), [graph]);
   const catalog = useMemo(() => stepCatalog(), []);
-  const palette = useMemo(() => paletteOf(), []);
+  // Without a daemon (`sample`), the catalog and the notes are the mockup's own (N440); with one, every type of the registry.
+  const sampleMode = backend.mode === 'sample';
+  const palette = useMemo(() => (sampleMode ? SAMPLE_WORKFLOW_GROUPS : paletteOf()), [sampleMode]);
   const check = useMemo(() => checkYaml(text, settings.validate), [text, settings.validate]);
   const editable = read.ok && read.editable && edMode !== 'yaml';
   const yamlLocked = edMode === 'graph';
@@ -715,9 +717,11 @@ export function WorkflowsPane({ stepMs = 450 }: WorkflowsPaneProps) {
           onPick={pickRunning}
         />
       </div>
-      <p className="cmp" data-testid="wf-running">
-        {t(`workflows.running.${running}`)}
-      </p>
+      {sampleMode ? null : (
+        <p className="cmp" data-testid="wf-running">
+          {t(`workflows.running.${running}`)}
+        </p>
+      )}
 
       <Card
         id="workflows.library"
@@ -830,7 +834,9 @@ export function WorkflowsPane({ stepMs = 450 }: WorkflowsPaneProps) {
         ) : read.ok && read.comments > 0 && edMode !== 'yaml' ? (
           <div className="note warn" data-testid="wf-before">
             <b>{t('workflows.loss.title')}</b>{' '}
-            {t('workflows.loss.before', { count: read.comments })}
+            {sampleMode
+              ? t('workflows.loss.beforeSample', { count: read.comments })
+              : t('workflows.loss.before', { count: read.comments })}
           </div>
         ) : null}
         {elsewhere === undefined ? null : (

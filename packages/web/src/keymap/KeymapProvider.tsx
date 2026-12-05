@@ -25,6 +25,7 @@ import { newIdempotencyKey } from '../components/chat/use-director.js';
 import { useShell } from '../context.js';
 import { DICTATE_EVENT } from '../dictation/use-dictation.js';
 import { useSidebarScenarios } from '../scenario-items.js';
+import { SAMPLE_PALETTE } from '../sample.js';
 import { useSelectedScenario } from '../selected-scenario.js';
 import { useOptionalSetupUi } from '../setup/SetupProvider.js';
 import { useTuiTranslate } from '../tui-translate.js';
@@ -91,6 +92,8 @@ type Overlay = 'palette' | 'search' | undefined;
 
 /** The palette line that opens the setup assistant (it is not an action of the registry). */
 const SETUP_WIZARD_ENTRY = 'setup:wizard';
+/** The palette line that opens the new project dialog (only in the `sample` list, where the mockup has it). */
+const SETUP_PROJECT_ENTRY = 'setup:project';
 
 interface RenameState {
   readonly id: string;
@@ -497,26 +500,49 @@ export function KeymapProvider(props: KeymapProviderProps) {
     [setup, t],
   );
 
+  // With no daemon (the `sample` data mode) the palette lists the mockup's own commands, as the
+  // shortcuts tab does (N440); with one, the registry of the client, the terminal's list (P10).
+  const sampleMode = client === undefined;
+  const sampleEntries = useMemo<PaletteEntry[]>(
+    () =>
+      SAMPLE_PALETTE.map((line) => ({
+        id: line.id,
+        section: line.section,
+        title: t(line.title),
+        right: line.keys,
+        group: t(line.group),
+      })),
+    [t],
+  );
+
   const entries = useMemo<readonly PaletteEntry[]>(
     () =>
       overlay === 'search'
         ? scenarioEntries
-        : [
-            ...commandEntries.filter((entry) => entry.section === 'screens'),
-            ...commandEntries.filter((entry) => entry.section !== 'screens'),
-            ...setupEntries,
-            ...scenarioEntries,
-          ],
-    [overlay, commandEntries, setupEntries, scenarioEntries],
+        : sampleMode
+          ? sampleEntries
+          : [
+              ...commandEntries.filter((entry) => entry.section === 'screens'),
+              ...commandEntries.filter((entry) => entry.section !== 'screens'),
+              ...setupEntries,
+              ...scenarioEntries,
+            ],
+    [overlay, sampleMode, sampleEntries, commandEntries, setupEntries, scenarioEntries],
   );
 
   const runEntry = useCallback(
     (entry: PaletteEntry) => {
+      const line = sampleMode ? SAMPLE_PALETTE.find((one) => one.id === entry.id) : undefined;
       if (entry.id.startsWith('scenario:')) select(entry.id.slice('scenario:'.length));
       else if (entry.id === SETUP_WIZARD_ENTRY) setup?.openWizard();
-      else run(entry.id);
+      else if (entry.id === SETUP_PROJECT_ENTRY) setup?.openProject();
+      else if (line !== undefined) {
+        // A line of the mockup's list: it opens its tab or runs its action; the demo-only ones only draw.
+        if (line.tab !== undefined) shell.openTab(line.tab);
+        else if (line.action !== undefined) run(line.action);
+      } else run(entry.id);
     },
-    [select, run, setup],
+    [select, run, setup, sampleMode, shell],
   );
 
   const mode: PaletteMode = overlay === 'search' ? 'scenarios' : 'commands';

@@ -145,14 +145,14 @@ textarea.in {
 .wpg:first-child {
   margin-left: 0;
 }
-.wp-t {
+.wp .wp-t {
   font-family: var(--mono);
   font-size: 11.5px;
   touch-action: none;
   cursor: grab;
   user-select: none;
 }
-.wp-t:disabled {
+.wp .wp-t:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -168,7 +168,7 @@ textarea.in {
 }
 .gbox {
   position: relative;
-  height: 340px;
+  /* The height comes from the graph (GraphView), up to the 430 px of the mockup. */
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);
@@ -259,8 +259,10 @@ textarea.in {
   cursor: pointer;
 }
 .wfg .react-flow__handle {
-  width: 11px;
-  height: 11px;
+  /* The mockup draws a circle of r 5.5 with a 2 px stroke centred on the edge: 13 px outside. */
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
   min-width: 0;
   min-height: 0;
   border-radius: 50%;
@@ -273,47 +275,49 @@ textarea.in {
 .wfg .react-flow__handle.connectingto {
   opacity: 1;
 }
+/* React Flow centres the handle on the side of the padding box (translate 50%); that side is 0.75 px
+   inside the node's box (inset -0.75 plus the 1.5 border), so -0.75 puts the centre on the edge. */
 .wfg .react-flow__handle-right {
-  right: -5.5px;
+  right: -0.75px;
 }
 .wfg .react-flow__handle-left {
-  left: -5.5px;
+  left: -0.75px;
   opacity: 0;
 }
+/* The mockup strokes a 1.5 px line centred on the rectangle, so the box grows 0.75 px on every side. */
 .wfg .wnode {
-  position: relative;
+  position: absolute;
+  inset: -0.75px;
   box-sizing: border-box;
   background: var(--panel);
   border: 1.5px solid var(--line-2);
-  border-radius: 9px;
-  padding: 6px 12px;
+  border-radius: 9.75px;
+  padding: 6.75px 11.85px;
   cursor: pointer;
   overflow: visible;
 }
-.wfg .wnode .id {
-  display: block;
-  font: 12px var(--sans);
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.wfg .wnode .wtxt {
+  /* The padding box starts 0.75 px inside the node's box (inset -0.75 plus the 1.5 border). */
+  position: absolute;
+  left: -0.75px;
+  top: -0.75px;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
 }
-.wfg .wnode .st {
-  display: block;
+.wfg .wnode .wtxt .id {
+  fill: var(--text);
+  font: 12px var(--sans);
+}
+.wfg .wnode .wtxt .st {
+  fill: var(--muted);
   font: 10.5px var(--sans);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 4px;
 }
 .wfg .wnode.n-end {
   background: var(--panel);
-  border-radius: 15px;
-  padding: 5px 12px;
-}
-.wfg .wnode.n-end .id {
-  line-height: 18px;
+  border-radius: 15.75px;
+  padding: 5.75px 11.85px;
 }
 .wfg .wnode.n-err {
   background: var(--err-soft);
@@ -346,8 +350,8 @@ textarea.in {
 }
 .wfg .wnode .bgd {
   position: absolute;
-  right: -4px;
-  top: -4px;
+  right: -4.75px;
+  top: -4.75px;
   width: 16px;
   height: 16px;
   border-radius: 50%;

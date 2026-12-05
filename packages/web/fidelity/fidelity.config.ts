@@ -14,6 +14,13 @@
 export const FIDELITY_MODES = ['fail', 'report', 'off'] as const;
 export type FidelityMode = (typeof FIDELITY_MODES)[number];
 
+/**
+ * `grayscale` launches Chromium with `--disable-lcd-text`, so both pages draw text with grayscale
+ * antialiasing whatever the machine's fontconfig says; `system` keeps what fontconfig asks for.
+ */
+export const TEXT_ANTIALIAS_MODES = ['grayscale', 'system'] as const;
+export type TextAntialias = (typeof TEXT_ANTIALIAS_MODES)[number];
+
 export const THEMES = ['light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -30,16 +37,26 @@ export interface FidelityConfig {
   readonly height: number;
   /** [proposta] `web.fidelity.outDir` (env `OT_WEB_FIDELITY_OUT`): where the captures, the diffs and the report go (the CI uploads it as an artifact). */
   readonly outDir: string;
+  /**
+   * [proposta] `web.fidelity.textAntialias` (env `OT_WEB_FIDELITY_TEXT_ANTIALIAS`). With subpixel
+   * (LCD) text, Chromium falls back to grayscale in some layers and not in others, and the mockup and
+   * the web split their layers differently: the CI runner, whose fontconfig asks for subpixel text,
+   * saw the workflows pane at 0.208% from that alone (P21d), while the same pages drawn in grayscale
+   * differ by 0.019%. The comparison is about layout and color, not about the antialiasing mode.
+   */
+  readonly textAntialias: TextAntialias;
 }
 
 export const DEFAULT_FIDELITY_CONFIG: FidelityConfig = {
-  // `report` until P7 and P9 bring the chat and the side bar; those steps set it back to `fail` (N401).
-  mode: 'report',
+  // `fail` again (N401 fulfilled by P21d, owner decision of 2026-12-05, N440): the chat, the side bar
+  // and every pane were brought to the mockup, so a capture over the limit stops the CI.
+  mode: 'fail',
   threshold: 0.002,
   widths: [1440, 1024, 760],
   pixelTolerance: 0.1,
   height: 900,
   outDir: 'fidelity-out',
+  textAntialias: 'grayscale',
 };
 
 export class FidelityConfigError extends Error {}
@@ -76,6 +93,18 @@ export function loadFidelityConfig(
     mode = found;
   }
 
+  const antialiasRaw = pick('OT_WEB_FIDELITY_TEXT_ANTIALIAS');
+  let textAntialias = defaults.textAntialias;
+  if (antialiasRaw !== undefined) {
+    const found = TEXT_ANTIALIAS_MODES.find((candidate) => candidate === antialiasRaw);
+    if (found === undefined) {
+      throw new FidelityConfigError(
+        `OT_WEB_FIDELITY_TEXT_ANTIALIAS=${antialiasRaw}: use ${TEXT_ANTIALIAS_MODES.join(', ')}`,
+      );
+    }
+    textAntialias = found;
+  }
+
   const thresholdRaw = pick('OT_WEB_FIDELITY_THRESHOLD');
   const widthsRaw = pick('OT_WEB_FIDELITY_WIDTHS');
   const toleranceRaw = pick('OT_WEB_FIDELITY_PIXEL_TOLERANCE');
@@ -102,6 +131,7 @@ export function loadFidelityConfig(
         ? defaults.height
         : Math.trunc(parseNumber('OT_WEB_FIDELITY_HEIGHT', heightRaw, 240, 4320)),
     outDir: pick('OT_WEB_FIDELITY_OUT') ?? defaults.outDir,
+    textAntialias,
   };
 }
 
@@ -113,7 +143,40 @@ export interface Screen {
   readonly id: string;
   readonly mockupTab: string | undefined;
   readonly webTab: string | undefined;
+  /** The steps that bring each page to the state of the screen (an overlay, a layout), after the tab is open. */
+  readonly prepare?: {
+    readonly mockup?: readonly PrepareStep[];
+    readonly web?: readonly PrepareStep[];
+  };
 }
+
+/**
+ * One step of a screen's preparation (P21d). `key` presses a key (Playwright's name, `Control+K`),
+ * `type` types text into the focused field, `click` clicks the first visible match of a selector,
+ * `dispatch` sends the click even to an element the page hides at that width (the mockup hides the
+ * layout button at 760 px) `wait` waits until a selector is visible and `attached` until it is in the page, shown or not.
+ */
+export type PrepareStep =
+  | { readonly key: string }
+  | { readonly type: string }
+  | { readonly click: string }
+  | { readonly dispatch: string }
+  | { readonly wait: string }
+  | { readonly attached: string };
+
+/** The palette of both pages, opened by `Ctrl+K` (`#ovl.on`, field `#pal-q`). */
+export const OPEN_PALETTE: readonly PrepareStep[] = [
+  { key: 'Control+k' },
+  { wait: '#ovl.on #pal-q' },
+];
+
+/** The setup assistant, found through the palette line of the same name in both pages. */
+export const OPEN_WIZARD: readonly PrepareStep[] = [
+  ...OPEN_PALETTE,
+  { type: 'Assistente de configuração' },
+  { key: 'Enter' },
+  { wait: '.ovl.on .dlg.wiz' },
+];
 
 /** The screens of the shell of P2 (the mockup ids on the left of the pair are `geral`, `traj`, `consumo`, `config`, `plugins`). */
 export const SCREENS: readonly Screen[] = [
@@ -132,6 +195,43 @@ export const SCREENS: readonly Screen[] = [
   { id: 'direct', mockupTab: 'direta', webTab: 'direct' },
   { id: 'daemons', mockupTab: 'daemons', webTab: 'daemons' },
   { id: 'shortcuts', mockupTab: 'atalhos', webTab: 'shortcuts' },
+  // P21d: the states that are not a tab. The preparation is the same in both pages, because the web
+  // follows the mockup's keys and DOM.
+  {
+    id: 'chat-permission-card',
+    mockupTab: undefined,
+    webTab: undefined,
+    // The first permission card of the thread, answered with its first option. `dispatch`, because
+    // at 760 px both pages hide the chat (the screen is then the same as the shell's).
+    prepare: {
+      mockup: [{ dispatch: '.decision.perm .opts .btn' }, { attached: '.decision.perm.done' }],
+      web: [{ dispatch: '.decision.perm .opts .btn' }, { attached: '.decision.perm.done' }],
+    },
+  },
+  {
+    id: 'split-screen',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: {
+      mockup: [{ dispatch: '#layout-toggle' }, { wait: '.app.split' }],
+      web: [{ dispatch: '#layout-toggle' }, { wait: '.app.split' }],
+    },
+  },
+  // P21d, second round (N440, "sample igual ao mockup"): in the `sample` mode the web draws the lists
+  // and the texts of the mockup; the `api` mode keeps the real ones.
+  { id: 'workflows', mockupTab: 'workflows', webTab: 'workflows' },
+  {
+    id: 'command-palette',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: { mockup: OPEN_PALETTE, web: OPEN_PALETTE },
+  },
+  {
+    id: 'setup-wizard',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: { mockup: OPEN_WIZARD, web: OPEN_WIZARD },
+  },
 ];
 
 /**
@@ -145,9 +245,5 @@ export interface PendingScreen {
   readonly step: string;
 }
 
-export const PENDING_SCREENS: readonly PendingScreen[] = [
-  { id: 'workflows', mockupTab: 'workflows', step: 'a definir' },
-  { id: 'chat-permission-card', mockupTab: undefined, step: 'P15' },
-  { id: 'command-palette', mockupTab: undefined, step: 'P10' },
-  { id: 'split-screen', mockupTab: undefined, step: 'P7' },
-];
+/** Empty after P21d (N440): the mockup's screens are all in `SCREENS`. A screen that cannot be compared again goes back here, with the reason. */
+export const PENDING_SCREENS: readonly PendingScreen[] = [];

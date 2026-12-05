@@ -1,10 +1,10 @@
 /* The setup assistant and the new-project dialog (P9b of docs/32): the rules of the mockup
    (docs/framework-ideas/mockup/app.html, `#demo=assistente|assistente-login|novo-projeto`). */
-.dlg.wiz {
+.ovl .dlg.wiz {
   width: min(760px, 94vw);
 }
 @media (max-width: 760px) {
-  .dlg.wiz {
+  .ovl .dlg.wiz {
     width: 96vw;
   }
 }

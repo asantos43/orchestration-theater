@@ -86,7 +86,16 @@ export function SampleOverview() {
             <div key={event.id} className="ev">
               <time>{event.time}</time>
               <div>
-                <code>{event.code}</code> {t(`sample.overview.events.${event.id}`)}
+                <code>{event.code}</code>{' '}
+                {event.id === 'e1' ? (
+                  <>
+                    {t('sample.overview.events.e1.before')}{' '}
+                    <span className="mono">{t('sample.overview.events.e1.tool')}</span>{' '}
+                    {t('sample.overview.events.e1.after')}
+                  </>
+                ) : (
+                  t(`sample.overview.events.${event.id}`)
+                )}
               </div>
             </div>
           ))}

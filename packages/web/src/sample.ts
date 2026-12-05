@@ -155,7 +155,7 @@ export const SAMPLE_ACTORS: readonly SampleActor[] = [
   { id: 'd3', progress: 35, state: 'run', worktree: 'peca/14/D3/1' },
 ];
 
-export const SAMPLE_ATTEMPTS = ['d2', 'd3', 'd1'] as const;
+export const SAMPLE_ATTEMPTS = ['d2', 'd3', 'd1', 'scripter', 'reviewer', 'author'] as const;
 
 /** The lines of the `edit` step (code, not translated). */
 export const SAMPLE_EDIT_LINES: readonly string[] = [
@@ -167,7 +167,7 @@ export const SAMPLE_EDIT_LINES: readonly string[] = [
 ];
 
 export interface SampleRoleRow {
-  readonly id: 'director' | 'author' | 'reviewer';
+  readonly id: 'director' | 'author' | 'reviewer' | 'scripter' | 'actors';
   readonly executor: string;
   readonly tokens: string;
   readonly cache: string;
@@ -196,6 +196,14 @@ export const SAMPLE_ROLE_ROWS: readonly SampleRoleRow[] = [
     cache: '55%',
     minutes: 4,
   },
+  {
+    id: 'scripter',
+    executor: 'claude-opus-high@claude-code/empresa',
+    tokens: '63k',
+    cache: '61%',
+    minutes: 4,
+  },
+  { id: 'actors', executor: 'codex / sonnet', tokens: '402k', cache: '69%', minutes: 40 },
 ];
 
 export interface SampleSignalRow {
@@ -697,6 +705,36 @@ export const SAMPLE_WORKFLOWS: readonly SampleWorkflowRow[] = [
   },
 ];
 
+/** A group of the node palette of the workflows tab: the id of its title and the step types of it. */
+export interface SampleStepGroup {
+  readonly id: 'play' | 'generic' | 'code_host' | 'agent';
+  readonly steps: readonly string[];
+}
+
+/** The catalog of nodes the mockup lists (`grupos`); the `api` mode lists every type of the registry. */
+export const SAMPLE_WORKFLOW_GROUPS: readonly SampleStepGroup[] = [
+  {
+    id: 'play',
+    steps: [
+      'plan',
+      'clarify',
+      'review',
+      'script',
+      'execute_dag',
+      'integrate',
+      'critique',
+      'decide',
+      'deliver',
+    ],
+  },
+  { id: 'generic', steps: ['call_tool', 'wait_event', 'branch', 'approval', 'notify'] },
+  {
+    id: 'code_host',
+    steps: ['fetch_issue', 'fetch_pr', 'fetch_ci_log', 'comment', 'label'],
+  },
+  { id: 'agent', steps: ['agent', 'run_play', 'push_play'] },
+];
+
 /** The workflow the editor opens on (`selecionado`). */
 export const SAMPLE_WORKFLOW_SELECTED = 'pr-review';
 
@@ -807,3 +845,165 @@ export const SAMPLE_WORKFLOW_YAMLS: Readonly<Record<string, string>> = {
 export function sampleWorkflowStub(id: string, version: string): string {
   return `id: ${id}\nversion: ${version}\nengine: '>=1 <2'\nnodes:\n  inicio: { step: fetch_issue }\nedges:\n  - inicio -> done\n`;
 }
+
+/** A line of the shortcuts tab in the mockup: the id of the text and the keys, one box for each. */
+export interface SampleShortcutRow {
+  readonly id: string;
+  readonly keys: readonly string[];
+}
+
+/** The groups of the shortcuts tab in the `sample` data mode, as the mockup draws them (`atalhos`). */
+export const SAMPLE_SHORTCUTS: readonly {
+  readonly id: string;
+  readonly rows: readonly SampleShortcutRow[];
+}[] = [
+  {
+    id: 'layout',
+    rows: [
+      { id: 'sidebar', keys: ['Ctrl', 'B'] },
+      { id: 'work', keys: ['Ctrl', '.'] },
+      { id: 'closeWork', keys: ['Ctrl', '\\'] },
+      { id: 'layout', keys: [] },
+    ],
+  },
+  {
+    id: 'navigation',
+    rows: [
+      { id: 'palette', keys: ['Ctrl', 'K'] },
+      { id: 'shortcuts', keys: ['Ctrl', '/'] },
+      { id: 'close', keys: ['Esc'] },
+    ],
+  },
+  {
+    id: 'tabs',
+    rows: [
+      { id: 'terminal', keys: [] },
+      { id: 'browser', keys: [] },
+      { id: 'changes', keys: [] },
+      { id: 'files', keys: [] },
+    ],
+  },
+  {
+    id: 'chat',
+    rows: [
+      { id: 'send', keys: ['Enter'] },
+      { id: 'queue', keys: ['Ctrl', 'Enter'] },
+      { id: 'modelMenu', keys: ['Ctrl', 'Shift', '.'] },
+      { id: 'effortMenu', keys: ['Ctrl', 'Shift', 'E'] },
+      { id: 'newline', keys: ['Shift', 'Enter'] },
+      { id: 'dictate', keys: ['Ctrl', 'D'] },
+      { id: 'attach', keys: ['Ctrl', 'U'] },
+      { id: 'director', keys: ['Alt', 'M'] },
+      { id: 'fork', keys: ['Ctrl', 'Alt', 'O'] },
+      { id: 'stop', keys: ['Esc'] },
+      { id: 'editLast', keys: ['Esc', 'Esc'] },
+    ],
+  },
+];
+
+/**
+ * A line of the command palette in the `sample` data mode, as the mockup lists it (`commands()`,
+ * 9b of app.html). `group` and `title` are catalog keys; `keys` is the label of the keys at the
+ * right (`Ctrl+B`); `tab` opens that tab of the web and `action` runs that action of the registry;
+ * a line with neither is only drawn, as the mockup's own demo-only commands. The `api` mode lists
+ * the registry of the client instead (P10).
+ */
+export interface SamplePaletteLine {
+  readonly id: string;
+  readonly section: 'screens' | 'commands';
+  readonly group: string;
+  readonly title: string;
+  readonly keys: string;
+  readonly tab?: string;
+  readonly action?: string;
+}
+
+const GROUP_OPEN = 'palette.groupScreens';
+const GROUP_LAYOUT = 'palette.sample.groups.layout';
+const GROUP_APPEARANCE = 'palette.sample.groups.appearance';
+const GROUP_CHAT = 'palette.sample.groups.chat';
+const GROUP_SETUP = 'palette.groupSetup';
+
+/** One "Abrir" line: the title is the tab's own name. */
+function openLine(id: string, tab: string, keys = ''): SamplePaletteLine {
+  return { id, section: 'screens', group: GROUP_OPEN, title: `tabs.${tab}`, keys, tab };
+}
+
+function commandLine(
+  id: string,
+  group: string,
+  title: string,
+  keys = '',
+  action?: string,
+): SamplePaletteLine {
+  return action === undefined
+    ? { id, section: 'commands', group, title, keys }
+    : { id, section: 'commands', group, title, keys, action };
+}
+
+export const SAMPLE_PALETTE: readonly SamplePaletteLine[] = [
+  openLine('tabs.open.overview', 'overview'),
+  openLine('tabs.open.trajectories', 'trajectories'),
+  openLine('tabs.open.usage', 'usage'),
+  openLine('sample.open.terminal', 'terminal'),
+  openLine('sample.open.browser', 'browser'),
+  openLine('sample.open.changes', 'changes'),
+  openLine('tabs.openFiles', 'files'),
+  {
+    id: 'sample.open.sideChat',
+    section: 'screens',
+    group: GROUP_OPEN,
+    title: 'palette.sample.sideChat',
+    keys: '',
+  },
+  openLine('tabs.open.agenda', 'agenda'),
+  openLine('tabs.openOrders', 'orders'),
+  openLine('sample.open.workflows', 'workflows'),
+  openLine('tabs.open.bundles', 'bundles'),
+  openLine('tabs.open.direct', 'direct'),
+  openLine('sample.open.daemons', 'daemons'),
+  openLine('help.show', 'shortcuts', 'Ctrl+/'),
+  openLine('tabs.open.settings', 'settings'),
+  openLine('tabs.open.plugins', 'plugins'),
+  commandLine(
+    'layout.toggleSidebar',
+    GROUP_LAYOUT,
+    'palette.sample.sidebar',
+    'Ctrl+B',
+    'layout.toggleSidebar',
+  ),
+  commandLine(
+    'layout.togglePanel',
+    GROUP_LAYOUT,
+    'palette.sample.panel',
+    'Ctrl+.',
+    'layout.togglePanel',
+  ),
+  commandLine('sample.layout.normal', GROUP_LAYOUT, 'palette.sample.layoutNormal'),
+  commandLine('sample.layout.split', GROUP_LAYOUT, 'palette.sample.layoutSplit'),
+  commandLine('sample.layout.chatRight', GROUP_LAYOUT, 'palette.sample.layoutChatRight'),
+  commandLine('sample.theme', GROUP_APPEARANCE, 'palette.sample.theme'),
+  commandLine('chat.dictate', GROUP_CHAT, 'palette.sample.dictate', 'Ctrl+D', 'chat.dictate'),
+  commandLine('sample.chat.attach', GROUP_CHAT, 'palette.sample.attach', 'Ctrl+U'),
+  commandLine('sample.chat.director', GROUP_CHAT, 'palette.sample.director', 'Alt+M'),
+  commandLine('sample.chat.fork', GROUP_CHAT, 'palette.sample.fork', 'Ctrl+Alt+O'),
+  commandLine('sample.chat.sideChat', GROUP_CHAT, 'palette.sample.sideChatOpen'),
+  commandLine('sample.chat.clearQueue', GROUP_CHAT, 'palette.sample.clearQueue'),
+  commandLine('sample.chat.clearMarks', GROUP_CHAT, 'palette.sample.clearMarks'),
+  commandLine('setup:wizard', GROUP_SETUP, 'setup.palette.wizard'),
+  commandLine('setup:project', GROUP_SETUP, 'palette.sample.newProject'),
+];
+
+/** A client the setup assistant says it found, as the mockup lists it (`AS.clientes`): the name and the version. */
+export interface SampleWizardClient {
+  readonly client: string;
+  readonly name: string;
+  readonly version: string;
+}
+
+/** The versions of the official clients in the assistant's first step (`sample` mode; the daemon says them in `api`). */
+export const SAMPLE_WIZARD_CLIENTS: readonly SampleWizardClient[] = [
+  { client: 'claude-code', name: 'Claude Code', version: '2.3.0' },
+  { client: 'codex', name: 'Codex', version: '0.9.1' },
+  { client: 'opencode', name: 'OpenCode', version: '1.4.2' },
+];

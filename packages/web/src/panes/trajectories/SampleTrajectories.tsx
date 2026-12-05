@@ -58,6 +58,14 @@ export function SampleTrajectories() {
           </summary>
           <pre>{t('sample.trajectories.steps.read.body')}</pre>
         </details>
+        <details className="step">
+          <summary>
+            <span className="k tool">{t('sample.trajectories.steps.mcp.kind')}</span>
+            <span className="mono">{t('sample.trajectories.steps.mcp.target')}</span>
+            <span className="t">09:42:44</span>
+          </summary>
+          <pre>{t('sample.trajectories.steps.mcp.body')}</pre>
+        </details>
         <details className="step" open>
           <summary>
             <span className="k edit">{t('trajectories.kinds.edit')}</span>
@@ -73,6 +81,24 @@ export function SampleTrajectories() {
               </span>
             ))}
           </pre>
+        </details>
+        <details className="step">
+          <summary>
+            <span className="k fw">{t('trajectories.kinds.tool')}</span>
+            <span className="mono">{t('sample.trajectories.steps.install.target')}</span>
+            {t('sample.trajectories.steps.install.tail')}
+            <span className="t">09:43:20</span>
+          </summary>
+          <pre>{t('sample.trajectories.steps.install.body')}</pre>
+        </details>
+        <details className="step" open>
+          <summary>
+            <span className="k fail">{t('trajectories.kinds.tool')}</span>
+            <span className="mono">{t('sample.trajectories.steps.tests.target')}</span>{' '}
+            {t('sample.trajectories.steps.tests.delta')}
+            <span className="t">09:44:10</span>
+          </summary>
+          <pre>{t('sample.trajectories.steps.tests.body')}</pre>
         </details>
       </div>
     </div>

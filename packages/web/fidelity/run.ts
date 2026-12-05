@@ -11,6 +11,7 @@ import {
   THEMES,
   loadFidelityConfig,
   type FidelityConfig,
+  type PrepareStep,
   type Screen,
   type Theme,
 } from './fidelity.config.ts';
@@ -51,11 +52,24 @@ interface Row {
 const STILL_CSS =
   '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
 
+/** Runs the steps of a screen's preparation; a step that does not find its target fails the capture. */
+async function prepare(page: Page, steps: readonly PrepareStep[]): Promise<void> {
+  for (const step of steps) {
+    if ('key' in step) await page.keyboard.press(step.key);
+    else if ('type' in step) await page.keyboard.type(step.type);
+    else if ('click' in step) await page.locator(step.click).first().click();
+    else if ('dispatch' in step) await page.locator(step.dispatch).first().dispatchEvent('click');
+    else if ('wait' in step) await page.locator(step.wait).first().waitFor({ state: 'visible' });
+    else await page.locator(step.attached).first().waitFor({ state: 'attached' });
+  }
+}
+
 async function capture(
   browser: Browser,
   url: string,
   target: Target,
   tab: string | undefined,
+  steps: readonly PrepareStep[],
   theme: Theme,
   config: FidelityConfig,
   width: number,
@@ -90,6 +104,7 @@ async function capture(
       }
       await page.waitForSelector(`.wtab.on[data-tab="${tab}"]`);
     }
+    await prepare(page, steps);
     await page.evaluate(async () => {
       await document.fonts.ready;
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -124,7 +139,9 @@ function reportMarkdown(config: FidelityConfig, rows: readonly Row[]): string {
         `| ${row.theme} | ${String(row.width)} | ${row.screen} | ${row.status} | ${row.different === undefined ? '-' : String(row.different)} | ${row.fraction === undefined ? (row.note ?? '-') : percent(row.fraction)} |`,
     ),
     '',
-    `Screens of the mockup that the web does not have yet (not compared, never fail the run): ${PENDING_SCREENS.map((screen) => `${screen.id} (${screen.step})`).join(', ')}.`,
+    PENDING_SCREENS.length === 0
+      ? 'Every screen of the mockup is compared.'
+      : `Screens of the mockup that the web does not have yet (not compared, never fail the run): ${PENDING_SCREENS.map((screen) => `${screen.id} (${screen.step})`).join(', ')}.`,
     '',
   ];
   const errors = rows.flatMap((row) =>
@@ -150,8 +167,28 @@ async function compareScreen(
   let webPng: Buffer;
   try {
     [mockupPng, webPng] = await Promise.all([
-      capture(browser, mockupUrl, 'mockup', screen.mockupTab, theme, config, width, consoleErrors),
-      capture(browser, webUrl, 'web', screen.webTab, theme, config, width, consoleErrors),
+      capture(
+        browser,
+        mockupUrl,
+        'mockup',
+        screen.mockupTab,
+        screen.prepare?.mockup ?? [],
+        theme,
+        config,
+        width,
+        consoleErrors,
+      ),
+      capture(
+        browser,
+        webUrl,
+        'web',
+        screen.webTab,
+        screen.prepare?.web ?? [],
+        theme,
+        config,
+        width,
+        consoleErrors,
+      ),
     ]);
   } catch (error) {
     return {
@@ -172,6 +209,7 @@ async function compareScreen(
     status: result.fraction > config.threshold ? 'over' : 'ok',
     different: result.different,
     fraction: result.fraction,
+    ...(result.where === '' ? {} : { note: result.where }),
   };
 }
 
@@ -199,7 +237,10 @@ async function main(): Promise<number> {
   let browser: Browser | undefined;
   const rows: Row[] = [];
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      args: resolved.textAntialias === 'grayscale' ? ['--disable-lcd-text'] : [],
+    });
     for (const theme of THEMES) {
       for (const width of resolved.widths) {
         for (const screen of SCREENS) {
@@ -217,7 +258,9 @@ async function main(): Promise<number> {
           rows.push(row);
           console.log(
             `${row.status.padEnd(5)} ${theme} ${String(width)} ${screen.id}: ${
-              row.fraction === undefined ? (row.note ?? '') : percent(row.fraction)
+              row.fraction === undefined
+                ? (row.note ?? '')
+                : `${percent(row.fraction)}${row.fraction > config.threshold / 4 && row.note !== undefined ? ` (${row.note})` : ''}`
             }`,
           );
         }

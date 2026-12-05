@@ -51,7 +51,7 @@ function palette(container: HTMLElement): HTMLElement {
 }
 
 describe('the keys in the sample data mode', () => {
-  it('opens and closes the palette with Ctrl+K and lists the screens, the commands and the scenarios', async () => {
+  it('opens and closes the palette with Ctrl+K and lists the screens and the commands of the mockup', async () => {
     app = await mountApp({ locale: 'pt-BR' });
     const { container } = app;
     expect(palette(container).classList.contains('on')).toBe(false);
@@ -62,7 +62,7 @@ describe('the keys in the sample data mode', () => {
     );
     expect(ids).toContain('tabs.open.settings');
     expect(ids).toContain('layout.toggleSidebar');
-    expect(ids).toContain('scenario:loja-api');
+    expect(ids).toContain('setup:wizard');
     // The nine "go to" lines would only repeat the scenarios.
     expect(ids.filter((id) => id.startsWith('scenarios.go'))).toEqual([]);
     press('k', 'KeyK');

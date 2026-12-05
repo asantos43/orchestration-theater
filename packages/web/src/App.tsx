@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Chat } from './components/Chat.js';
+import { Chat, type ChatLayout } from './components/Chat.js';
 import { ChatResizer } from './components/ChatResizer.js';
 import { Sidebar } from './components/Sidebar.js';
 import { Workspace } from './components/Workspace.js';
@@ -40,6 +40,8 @@ export function App() {
   const [activeId, setActiveId] = useState<string | undefined>(() => readStored(ACTIVE_TAB_KEY));
   const [settingsSub, setSettingsSub] = useState<SettingsSub>('subscriptions');
   const [preview, setPreview] = useState<number | undefined>(undefined);
+  // The arrangement of the chat (`setLayout` of the mockup): normal, split screen or chat on the right.
+  const [chatLayout, setChatLayout] = useState<ChatLayout>('normal');
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
 
   // The tabs that are drawn: open in the layout and known to the registry.
@@ -131,6 +133,7 @@ export function App() {
     'app',
     layout.sidebarCollapsed ? 'side-off' : undefined,
     workOn ? undefined : 'work-off',
+    chatLayout === 'normal' ? undefined : chatLayout,
   ]
     .filter((c) => c !== undefined)
     .join(' ');
@@ -149,7 +152,12 @@ export function App() {
                 }}
                 onToggleSide={toggleSide}
               />
-              <Chat workOn={workOn} onToggleWork={toggleWork} />
+              <Chat
+                workOn={workOn}
+                onToggleWork={toggleWork}
+                layout={chatLayout}
+                onLayout={setChatLayout}
+              />
               <ChatResizer
                 measureChat={() =>
                   appRef.current?.querySelector('.chat')?.getBoundingClientRect().width ??

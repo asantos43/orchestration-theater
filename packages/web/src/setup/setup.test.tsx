@@ -222,10 +222,11 @@ describe('the setup assistant in the sample data mode', () => {
     const wizard = query(container, '#wiz-ovl');
     expect(currentStep(container)).toBe('Detectar');
     expect([...wizard.querySelectorAll('.cli-row b')].map((node) => node.textContent)).toEqual([
-      'claude-code',
-      'codex',
-      'opencode',
+      'Claude Code',
+      'Codex',
+      'OpenCode',
     ]);
+    expect(wizard.textContent).toContain('versão 2.3.0');
 
     // Contas: shut until one account is logged in.
     next(container);

@@ -11,6 +11,9 @@ import {
   type SampleRoleOrder,
 } from '../../sample.js';
 
+/** The directory of the second Claude Code account in the mockup's example data. */
+const SAMPLE_PERSONAL_DIRECTORY = 'profiles/claude-code/pessoal';
+
 export function Row(props: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="row">
@@ -23,25 +26,59 @@ export function Row(props: { readonly label: string; readonly children: ReactNod
 export function SampleSubscriptionCards() {
   const { t } = useTranslation();
   const act = (key: string) => <button className="btn sm">{t(key)}</button>;
+  const remove = <button className="btn sm danger">{t('settings.subscriptions.remove')}</button>;
+  const plan = (id: 'claude' | 'personal') => (
+    <Card
+      id={`settings.profile.${id}`}
+      title={id === 'claude' ? 'claude-code/empresa' : 'claude-code/pessoal'}
+      aside={
+        id === 'claude' ? (
+          <Badge tone="ok">{t('settings.subscriptions.active')}</Badge>
+        ) : (
+          <Badge tone="warn">{t('sample.settings.subscriptions.personal.badge')}</Badge>
+        )
+      }
+    >
+      <Row label={t('settings.subscriptions.client')}>{t('clients.claude')}</Row>
+      <Row label={t('settings.subscriptions.kind')}>
+        {t(`sample.settings.subscriptions.${id}.kind`)}
+      </Row>
+      <Row label={t('settings.subscriptions.directory')}>
+        <span className="mono faint">
+          {id === 'claude' ? SAMPLE_DIRECTORY : SAMPLE_PERSONAL_DIRECTORY}
+        </span>
+      </Row>
+      <Row label={t('settings.subscriptions.windows')}>
+        {id === 'claude' ? '62% · 31%' : '91% · 58%'}
+      </Row>
+      <div className="act">
+        {act('settings.subscriptions.relogin')}
+        {act('settings.subscriptions.drain')}
+        {remove}
+      </div>
+    </Card>
+  );
   return (
     <div className="prof">
+      {plan('claude')}
+      {plan('personal')}
       <Card
-        id="settings.profile.claude"
-        title="claude-code/empresa"
+        id="settings.profile.codex"
+        title="codex/conta-1"
         aside={<Badge tone="ok">{t('settings.subscriptions.active')}</Badge>}
       >
-        <Row label={t('settings.subscriptions.client')}>{t('clients.claude')}</Row>
+        <Row label={t('settings.subscriptions.client')}>{t('clients.codex')}</Row>
         <Row label={t('settings.subscriptions.kind')}>
-          {t('sample.settings.subscriptions.claude.kind')}
+          {t('sample.settings.subscriptions.codex.kind')}
         </Row>
-        <Row label={t('settings.subscriptions.directory')}>
-          <span className="mono faint">{SAMPLE_DIRECTORY}</span>
+        <Row label={t('sample.settings.subscriptions.codex.credential')}>
+          <span className="mono faint">{t('sample.settings.subscriptions.codex.file')}</span>
         </Row>
-        <Row label={t('settings.subscriptions.windows')}>62% · 31%</Row>
+        <Row label={t('sample.settings.subscriptions.codex.windows')}>34% · 22%</Row>
         <div className="act">
           {act('settings.subscriptions.relogin')}
           {act('settings.subscriptions.drain')}
-          <button className="btn sm danger">{t('settings.subscriptions.remove')}</button>
+          {remove}
         </div>
       </Card>
       <Card
@@ -57,6 +94,12 @@ export function SampleSubscriptionCards() {
         <Row label={t('settings.subscriptions.ceilings')}>
           {t('sample.settings.subscriptions.minimax.ceilings')}
         </Row>
+        <Row label={t('sample.settings.subscriptions.minimax.spent')}>
+          {t('sample.settings.subscriptions.minimax.spentValue')}
+        </Row>
+        <Row label={t('sample.settings.subscriptions.minimax.notice')}>
+          {t('sample.settings.subscriptions.minimax.noticeValue')}
+        </Row>
         <Row label={t('settings.subscriptions.onExceed')}>
           <select defaultValue="next">
             <option value="next">{t('settings.subscriptions.exceed.next')}</option>
@@ -64,9 +107,34 @@ export function SampleSubscriptionCards() {
             <option value="ask">{t('settings.subscriptions.exceed.ask')}</option>
           </select>
         </Row>
+        <Row label={t('sample.settings.subscriptions.minimax.running')}>
+          <select defaultValue="handoff">
+            <option value="handoff">{t('sample.settings.subscriptions.minimax.handoff')}</option>
+            <option value="finish">{t('sample.settings.subscriptions.minimax.finish')}</option>
+            <option value="ask">{t('sample.settings.subscriptions.minimax.askStop')}</option>
+          </select>
+        </Row>
         <div className="act">
           <button className="btn sm">{t('settings.subscriptions.swapKey')}</button>
-          <button className="btn sm danger">{t('settings.subscriptions.remove')}</button>
+          {remove}
+        </div>
+      </Card>
+      <Card
+        id="settings.profile.local"
+        title="opencode/local"
+        aside={<Badge>{t('sample.settings.subscriptions.local.badge')}</Badge>}
+      >
+        <Row label={t('settings.subscriptions.client')}>{t('clients.opencode')}</Row>
+        <Row label={t('sample.settings.subscriptions.local.server')}>
+          <span className="mono faint">{t('sample.settings.subscriptions.local.serverValue')}</span>
+        </Row>
+        <Row label={t('sample.settings.subscriptions.local.model')}>
+          {t('sample.settings.subscriptions.local.modelValue')}
+        </Row>
+        <Row label={t('sample.settings.subscriptions.local.slots')}>2</Row>
+        <div className="act">
+          {act('sample.settings.subscriptions.local.test')}
+          {remove}
         </div>
       </Card>
       <button className="addcard">

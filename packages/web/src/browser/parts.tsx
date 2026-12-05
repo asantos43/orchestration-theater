@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** A line of text where the tab has nothing to show (no scenario, `browser.screen.mode: off`). */
@@ -68,6 +69,37 @@ export function BrowserBar(props: BrowserBarProps) {
   );
 }
 
+/**
+ * A card of the mockup (`.card > h3 + .cb`) that folds on a click on its title, with its own state:
+ * the tab's cards are not kept in the layout, so it needs no store.
+ */
+export function FoldCard(props: {
+  readonly title: ReactNode;
+  readonly aside?: ReactNode;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  const [closed, setClosed] = useState(false);
+  const classes = ['card', props.className, closed ? 'closed' : undefined]
+    .filter((c) => c !== undefined)
+    .join(' ');
+  return (
+    <div className={classes}>
+      <h3
+        onClick={(event) => {
+          if ((event.target as Element).closest('button,select,.switch') !== null) return;
+          setClosed((was) => !was);
+        }}
+      >
+        <span className="chev">▾</span>
+        {props.title}
+        {props.aside === undefined ? null : <span className="r">{props.aside}</span>}
+      </h3>
+      <div className="cb">{props.children}</div>
+    </div>
+  );
+}
+
 /** One element of the card "Indicações (web_element)": what the mockup's `.ind-row` shows. */
 export interface IndicationRow {
   readonly key: number;
@@ -92,12 +124,12 @@ export function IndicationsCard(props: {
 }) {
   const { t } = useTranslation();
   return (
-    <div className="card br-ind-card">
-      <h3>
-        {t('browser.indications.title')}
-        <span className="r">{t('browser.indications.count', { count: props.rows.length })}</span>
-      </h3>
-      <div className="cb">
+    <FoldCard
+      className="br-ind-card"
+      title={t('browser.indications.title')}
+      aside={t('browser.indications.count', { count: props.rows.length })}
+    >
+      <>
         {props.rows.length === 0 ? (
           <div className="faint" style={{ fontSize: '12.5px' }}>
             {t('browser.indications.empty')}
@@ -151,7 +183,7 @@ export function IndicationsCard(props: {
             </div>
           ))
         )}
-      </div>
-    </div>
+      </>
+    </FoldCard>
   );
 }

@@ -96,8 +96,23 @@ function WNode({ data }: NodeProps<WNodeType>) {
         <Handle type="source" position={Position.Right} isConnectable={data.connectable} />
       )}
       <Handle type="target" position={Position.Left} isConnectable={data.connectable} />
-      <span className="id">{data.title}</span>
-      {data.end ? null : <span className="st">{data.sub}</span>}
+      {/* SVG text at the mockup's offsets (12, 20 and 37 from the box): HTML text and SVG text land
+          on different pixels with some system fonts (the Ubuntu runner of the CI), so the node draws its
+          text the way the mockup does. */}
+      <svg
+        className="wtxt"
+        role="img"
+        aria-label={data.end ? data.title : `${data.title}, ${data.sub}`}
+      >
+        <text className="id" x={12} y={data.end ? 19 : 20}>
+          {data.title}
+        </text>
+        {data.end ? null : (
+          <text className="st" x={12} y={37}>
+            {data.sub}
+          </text>
+        )}
+      </svg>
       {data.badge === undefined ? null : (
         <span className={`bgd bg-${data.badge.tone}`} title={data.badge.title}>
           {data.badge.glyph}
@@ -145,12 +160,21 @@ function WEdge({ id, data }: EdgeProps<WEdgeType>) {
 const NODE_TYPES = { wnode: WNode };
 const EDGE_TYPES = { wedge: WEdge };
 
-/** Fits the graph into the box again whenever the layout changes. */
-function Fit({ signature }: { readonly signature: string }) {
-  const { fitView } = useReactFlow();
+/**
+ * The mockup draws the graph at its natural size (scale 1), from the top left corner of the box, and
+ * what does not fit is cut (the box scrolls there). So the view starts at zoom 1, origin 0,0, and goes
+ * back there whenever the layout changes; the person can still pan and zoom from that point.
+ */
+const HOME = { x: 0, y: 0, zoom: 1 } as const;
+
+/** The tallest the box of the graph grows, in pixels (`.gbox` of the mockup, `max-height`). */
+const BOX_MAX = 430;
+
+function Home({ signature }: { readonly signature: string }) {
+  const { setViewport } = useReactFlow();
   useEffect(() => {
-    void fitView({ padding: 0.08, maxZoom: 1, minZoom: 0.4 });
-  }, [fitView, signature]);
+    void setViewport(HOME);
+  }, [setViewport, signature]);
   return null;
 }
 
@@ -278,8 +302,7 @@ function Flow(props: GraphViewProps) {
       preventScrolling={false}
       minZoom={0.4}
       maxZoom={1.5}
-      fitView
-      fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
+      defaultViewport={HOME}
       onNodeClick={(_event, node) => {
         if (props.link !== undefined && props.link !== node.id) props.onLink(props.link, node.id);
         else props.onPickNode(node.id);
@@ -291,7 +314,7 @@ function Flow(props: GraphViewProps) {
       onPaneClick={props.onClear}
       onConnect={connect}
     >
-      <Fit signature={signature} />
+      <Home signature={signature} />
     </ReactFlow>
   );
 }
@@ -306,6 +329,8 @@ export function GraphView(props: GraphViewProps) {
       tabIndex={0}
       role="group"
       aria-label={props.label}
+      // The box is as tall as the graph (and the 2 px of its border), up to the limit of the mockup.
+      style={empty ? { height: 'auto' } : { height: Math.min(props.layout.height + 2, BOX_MAX) }}
       onKeyDown={props.onKey}
     >
       {empty ? (

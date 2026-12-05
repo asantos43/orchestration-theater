@@ -57,7 +57,8 @@
     "director": "Director",
     "author": "Author",
     "reviewer": "Reviewer",
-    "critic": "Critic"
+    "critic": "Critic",
+    "scripter": "Scripter"
   },
   "units": {
     "minutes": "{{minutes}} min"
@@ -104,7 +105,8 @@
       "idle": "idle"
     },
     "shortcuts": "Shortcuts",
-    "shortcutsTitle": "Shortcuts ({{key}})"
+    "shortcutsTitle": "Shortcuts ({{key}})",
+    "tools": "Tools"
   },
   "session": {
     "title": "This page has no session",
@@ -477,6 +479,15 @@
     "indicationNote": {
       "attached": "snippet attached",
       "captured": "capture attached"
+    },
+    "layout": {
+      "title": "Layout: {{now}} (click: {{next}})",
+      "names": {
+        "normal": "normal",
+        "split": "split screen",
+        "chatRight": "chat on the right"
+      },
+      "closeSplit": "Close the split screen"
     }
   },
   "overview": {
@@ -943,7 +954,7 @@
   "browser": {
     "control": "control:",
     "holder": {
-      "agent": "Agent",
+      "agent": "Actor",
       "producer": "you"
     },
     "take": "Take control",
@@ -994,8 +1005,28 @@
       "signInGoogle": "Sign in with Google",
       "doneTitle": "Account connected",
       "doneText": "Welcome, test user. Session created by the Google provider (mock).",
-      "toShop": "Go to the shop"
-    }
+      "toShop": "Go to the shop",
+      "signInGithub": "Sign in with GitHub",
+      "ext": {
+        "title": "Browser extension",
+        "paired": "paired",
+        "stopped": "stopped",
+        "browser": "Browser",
+        "browserValue": "Opera 117",
+        "extension": "Extension",
+        "version": "version 0.3.1",
+        "group": "Scenario's tab group",
+        "groupValue_one": "loja-api · piece 14 · {{count}} tab",
+        "groupValue_other": "loja-api · piece 14 · {{count}} tabs",
+        "stop": "■ Stop",
+        "pair": "Pair again",
+        "pairedNote": "Stopping releases the tab group and the Actor loses control of the browser.",
+        "stoppedNote": "Stopped: the Actor no longer controls the browser."
+      }
+    },
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload"
   },
   "workflows": {
     "loading": "Reading the library...",
@@ -1113,7 +1144,8 @@
         "alias": "The YAML uses anchors or aliases, which the graph does not rewrite: edit it in the YAML.",
         "shape": "The nodes or the edges of the YAML are not in a shape the graph rewrites: edit it in the YAML.",
         "edge": "An edge of the YAML is not in a shape the graph understands: edit it in the YAML."
-      }
+      },
+      "beforeSample": "There are {{count}} comment(s) inside nodes or edges. Editing the graph rewrites only the nodes and the edges you touch: the comment on the line above goes with its item, but the ones in the middle of a node and those of deleted items are lost. The ones outside nodes and edges stay. Review before saving."
     },
     "problems": {
       "read": "{{nodes}} nodes and {{edges}} edges read",
@@ -1220,14 +1252,6 @@
         "plan": "Plan 1/2",
         "elapsed": "38 min"
       },
-      "permissions": {
-        "pm1": {
-          "title": "The Actor of D2 wants to open the domain to test the callback."
-        },
-        "pm2": {
-          "title": "The Actor of D3 wants to write outside the worktree, at the root of the project."
-        }
-      },
       "system": {
         "author": {
           "tag": "author",
@@ -1255,6 +1279,160 @@
         "text": "The Actor of D2 needs Google test credentials to validate the callback. Do I use a provider mock now and leave the real test for when you configure it, or do I wait for you to configure it?",
         "mock": "Use the mock now",
         "wait": "I will configure it"
+      },
+      "placeholder": "Talk to the Orchestrator… (Enter sends, Shift+Enter breaks the line, Ctrl+V pastes an image)",
+      "messageLabel": "Message for the Orchestrator",
+      "you1": "Before that: does D1 already have the migration tests?",
+      "you2": "Review D2 and tell me whether the OAuth is ready for the PR.",
+      "fork": "Fork from here",
+      "forkTitle": "Creates a new scenario with the chat up to this message (Ctrl+Alt+O)",
+      "edit": "Correct",
+      "editTitle": "The Director already acted: the edit becomes a new message that corrects this one",
+      "turn1": {
+        "read": {
+          "x": "42 lines",
+          "verb": "Read",
+          "subject": "migrations/0007_users.sql",
+          "body": "create table users (id uuid primary key, email text unique not null, …)"
+        },
+        "ran": {
+          "x": "6 ok · 4 s",
+          "verb": "Ran",
+          "subject": "pnpm test db",
+          "body": "✓ migration 0007 goes up and down · ✓ unique email · … 4 tests"
+        },
+        "say": "Yes: D1 delivered 6 migration tests, all passing, including the one that rolls the version back.",
+        "foot": "turn of 18 s · finished 09:43 · 5.2k tokens (4.8k in · 0.4k out) · US$ 0.01"
+      },
+      "choices": {
+        "lead": "I can go on in three ways:",
+        "items": {
+          "1": {
+            "label": "Open a short demand",
+            "hint": "splits OAUTH_REDIRECT for Google and GitHub"
+          },
+          "2": {
+            "label": "Open the PR as it is",
+            "hint": "the GitHub redirect is left for later"
+          },
+          "3": {
+            "label": "Wait",
+            "hint": "I adjust the configuration myself"
+          }
+        }
+      },
+      "turn2": {
+        "think": {
+          "label": "Thought for 6 s",
+          "body": "The Producer wants to know whether D2 is done. Read oauth.ts and run the tests before answering."
+        },
+        "read": {
+          "x": "118 lines",
+          "verb": "Read",
+          "subject": "packages/api/src/auth/oauth.ts",
+          "body": "import { OAuth2Client } from \"./client\"; … opens in the viewer"
+        },
+        "consult": {
+          "x": "8 s · 3 tools",
+          "verb": "Consulted",
+          "subject": "Consultant · gpt-5-mini@codex/empresa",
+          "body": "✓ Searched \"GITHUB_REDIRECT\" · ✓ Read .env.example · ✓ Read auth/github.ts",
+          "result": "↳ The GitHub redirect is read from OAUTH_REDIRECT, which is still /cb."
+        },
+        "plan": {
+          "label": "Plan",
+          "of": "2 of 4",
+          "items": {
+            "0": "✓ Read the D2 demand and the diff",
+            "1": "✓ Run the auth tests",
+            "2": "◐ Check the GitHub redirect",
+            "3": "○ Answer the Producer"
+          }
+        },
+        "run": {
+          "x": "12 s",
+          "verb": "Running",
+          "subject": "pnpm test auth",
+          "body": "✓ 11 · running: GitHub callback › redirects to /auth/github"
+        },
+        "say": "The D2 diff covers the Google flow. The GitHub redirect still points to /cb, and the callback test does not catch that; I will check the configuration",
+        "working": {
+          "before": "⠹ Director working · 1 min 04 s · 4.1k tokens ·",
+          "stop": "interrupts ·",
+          "tools": "opens the tools"
+        }
+      },
+      "perm": {
+        "kinds": {
+          "network": "network",
+          "write": "write"
+        },
+        "always": "Always on this domain",
+        "approve": "Approve",
+        "refuse": "Refuse",
+        "sys": {
+          "tag": "permission",
+          "approved": "{{who}}: approved",
+          "refused": "{{who}}: refused",
+          "always": "{{who}}: approved and remembered for this domain"
+        },
+        "pm1": {
+          "before": "The Actor of D2 wants to open the domain",
+          "after": "to test the callback.",
+          "meta": "browser-web plugin · domains allowed now: localhost, *.test"
+        },
+        "pm2": {
+          "before": "The Actor of D3 wants to write to",
+          "after": ", at the root of the project, outside the worktree.",
+          "meta": "sandbox · writing allowed only in .worktrees/peca-14-D3"
+        }
+      },
+      "decisionDone": {
+        "title": "✓ Decision answered · D2",
+        "chose": "You chose:",
+        "mock": "Use the provider mock",
+        "wait": "Wait for credentials",
+        "sys": {
+          "tag": "decision",
+          "text": "D2 resumed with \"{{choice}}\""
+        }
+      },
+      "dictation": "Dictate (Ctrl+D)",
+      "attach": "Attach a file or image (Ctrl+U)",
+      "attachLabel": "Attach",
+      "dictLabel": "Dictation",
+      "directorTitle": "ui.chat.directorFooter: on",
+      "directorSwap": "Change the Director Executor (Alt+M · /director)",
+      "director": "Director",
+      "model": "Haiku 5.5 ▾",
+      "effort": "medium effort ▾",
+      "executor": "claude-code/empresa ▾",
+      "second": {
+        "label": "Second scenario",
+        "crumb": "Tasks / relatorio-mensal",
+        "title": "Monthly usage report",
+        "pills": {
+          "wait": "Waiting for you",
+          "piece": "Piece #3",
+          "elapsed": "12 min"
+        },
+        "whoMeta": "Haiku 5.5 · claude-code/pessoal · queue 0",
+        "you": "Put together the November usage by subscription and by role, in one table.",
+        "orq": {
+          "before": "Understood. I opened",
+          "piece": "piece #3",
+          "after": ". The Author read the usage data and built the table; you still have to choose the format of the report."
+        },
+        "author": {
+          "tag": "author",
+          "text": "Sonnet 5.5 · medium delivered the draft (4 sections)"
+        },
+        "decision": {
+          "tag": "decision",
+          "text": "The Director asks the format: PDF or a page in the app"
+        },
+        "target": "↳ relatorio-mensal",
+        "placeholder": "Talk to the Orchestrator…"
       }
     },
     "overview": {
@@ -1329,7 +1507,11 @@
         }
       },
       "events": {
-        "e1": "D2 · run_tests(auth) → 11 ok, 1 failure",
+        "e1": {
+          "before": "D2 ·",
+          "tool": "run_tests(auth)",
+          "after": "→ 11 ok, 1 failure"
+        },
         "e2": "D2 · Google test credentials",
         "e3": "D3 · codex-sol-high@codex/conta-1 skipped (pool full) → claude-sonnet-medium@claude-code/empresa",
         "e4": "D2 · codex-sol-high@codex/conta-1 (1st of the list)",
@@ -1415,6 +1597,18 @@
         "d1": {
           "title": "D1 · attempt 1",
           "sub": "codex-sol-high@codex/conta-1 · done · 33 steps"
+        },
+        "scripter": {
+          "title": "Scripter",
+          "sub": "claude-opus-high@claude-code/empresa · done"
+        },
+        "reviewer": {
+          "title": "Reviewer",
+          "sub": "codex-sol-high@codex/conta-1 · done"
+        },
+        "author": {
+          "title": "Author",
+          "sub": "claude-opus-high@claude-code/empresa · done"
         }
       },
       "summary": {
@@ -1434,6 +1628,21 @@
         "edit": {
           "target": "src/auth/oauth.ts",
           "delta": "+118 −0"
+        },
+        "mcp": {
+          "kind": "mcp",
+          "target": "ler_contrato(\"C-2\")",
+          "body": "{ \"saidas\": [\"OAuthService.authorize()\", \"OAuthService.callback()\"], \"entradas\": [\"User.findOrCreateByProvider()\"] }"
+        },
+        "install": {
+          "target": "install_deps()",
+          "tail": " · heavy queue (2nd)",
+          "body": "pnpm install --frozen-lockfile · 14 s · ok"
+        },
+        "tests": {
+          "target": "run_tests(\"auth\")",
+          "delta": "→ 11 ok, 1 failed",
+          "body": "✗ oauth.callback › google › exchanges the code for a token\n  GOOGLE_CLIENT_ID missing in the test environment\noutput truncated by the shell: 1,204 → 40 lines"
         }
       }
     },
@@ -1442,7 +1651,8 @@
         "claude": "statusline",
         "codex": "app-server",
         "minimax": "API"
-      }
+      },
+      "actors": "Actors (3)"
     },
     "settings": {
       "subscriptions": {
@@ -1450,8 +1660,35 @@
           "kind": "Token plan (Max)"
         },
         "minimax": {
-          "key": "system keyring ••••",
-          "ceilings": "US$ 20 · US$ 200"
+          "key": "Windows vault ••••",
+          "ceilings": "US$ 20 · US$ 200",
+          "spent": "Spent today · this month",
+          "spentValue": "US$ 3.20 · US$ 41.70",
+          "notice": "Warning",
+          "noticeValue": "80% of the ceiling",
+          "running": "Session in progress",
+          "handoff": "hand over the baton",
+          "finish": "finish the session",
+          "askStop": "stop and ask"
+        },
+        "personal": {
+          "kind": "Token plan (Pro)",
+          "badge": "near the limit"
+        },
+        "codex": {
+          "kind": "Token plan (ChatGPT Pro)",
+          "credential": "Credential",
+          "file": "file in the profile",
+          "windows": "Primary · weekly"
+        },
+        "local": {
+          "badge": "local",
+          "server": "Server",
+          "serverValue": "llama.cpp :8080 --jinja",
+          "model": "Model",
+          "modelValue": "Gemma 4 26B-A4B",
+          "slots": "Slots",
+          "test": "Test"
         }
       }
     },
@@ -1518,6 +1755,50 @@
       "server": "server",
       "listening": "api listening on http://localhost:3000",
       "notFound": "command not found"
+    },
+    "shortcuts": {
+      "layout": {
+        "title": "Layout",
+        "rows": {
+          "sidebar": "Show or hide the sidebar",
+          "work": "Show or hide the panel",
+          "closeWork": "Close the panel",
+          "layout": "Switch layout (normal, split, side chat)"
+        }
+      },
+      "navigation": {
+        "title": "Navigation",
+        "rows": {
+          "palette": "Command palette",
+          "shortcuts": "Shortcuts screen",
+          "close": "Close the palette or the overlay"
+        }
+      },
+      "tabs": {
+        "title": "Panel tabs",
+        "rows": {
+          "terminal": "Open the Terminal",
+          "browser": "Open the Browser",
+          "changes": "Open Changes",
+          "files": "Open Files"
+        }
+      },
+      "chat": {
+        "title": "Chat",
+        "rows": {
+          "send": "Send the message (while the Director is answering, it joins the queue)",
+          "queue": "Queue while the Director works",
+          "modelMenu": "Model menu",
+          "effortMenu": "Effort menu",
+          "newline": "Line break",
+          "dictate": "Dictate (on and off)",
+          "attach": "Attach a file or image",
+          "director": "Switch the scenario's Director",
+          "fork": "Fork from the last message",
+          "stop": "Stop the answer",
+          "editLast": "Edit the last message"
+        }
+      }
     }
   },
   "work": {
@@ -1826,7 +2107,29 @@
     "hintClose": "Esc closes",
     "groupScreens": "Open",
     "groupScenarios": "Scenarios",
-    "groupSetup": "Setup"
+    "groupSetup": "Setup",
+    "sample": {
+      "groups": {
+        "layout": "Layout",
+        "appearance": "Appearance",
+        "chat": "Chat"
+      },
+      "sideChat": "Side chat",
+      "sidebar": "Show or hide the side bar",
+      "panel": "Show or hide the panel",
+      "layoutNormal": "Normal layout",
+      "layoutSplit": "Split screen (two scenarios)",
+      "layoutChatRight": "Chat on the right",
+      "theme": "Switch between the light and the dark theme",
+      "dictate": "Dictate (on and off)",
+      "attach": "Attach a file or an image",
+      "director": "Change the scenario's Director",
+      "fork": "Fork from the last message",
+      "sideChatOpen": "Open the side chat",
+      "clearQueue": "Clear the message queue",
+      "clearMarks": "Clear the attached indications",
+      "newProject": "New project (choose the folder)"
+    }
   },
   "rename": {
     "title": "Rename the scenario",
@@ -1983,6 +2286,15 @@
       "as": "as",
       "withGit": "· with git init",
       "presetBadge": "preset"
+    },
+    "sample": {
+      "firstRun": {
+        "before": "First run: the daemon has already looked for the official clients on this computer (",
+        "between": ": ",
+        "after": ")."
+      },
+      "version": "version {{version}}",
+      "families": "With a subscription, each family runs through its official client; with an API key, any client that supports the model. Nothing is written before the confirmation in the last step."
     }
   },
   "daemons": {

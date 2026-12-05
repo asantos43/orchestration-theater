@@ -7,12 +7,13 @@ import type {
   StartProfileLoginResult,
   WebSetupGitInitMode,
 } from '@otheater/protocol';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDaemonStores } from '../api-context.js';
+import { useApiClient, useDaemonStores } from '../api-context.js';
 import { errorText } from '../components/chat/texts.js';
 import { lastEventId, type LoginEnd } from '../panes/settings/actions.js';
 import { LiveSwitch } from '../panes/shared/pane-state.js';
+import { SAMPLE_WIZARD_CLIENTS } from '../sample.js';
 import '../styles/setup.css';
 import type { WizardApi } from './api.js';
 import { LoginBox } from './LoginBox.js';
@@ -66,6 +67,10 @@ interface Detected {
 
 const NOTHING_DETECTED: Detected = { profiles: [], clients: [] };
 
+// The route and the field the first-run note names (code, not translated).
+const SETUP_ROUTE = 'GET /v1/setup';
+const FIRST_RUN_FIELD = 'firstRunNeeded';
+
 interface Pending {
   readonly info: StartProfileLoginResult;
   /** The last event of the stream when the login started. */
@@ -89,6 +94,8 @@ export function SetupWizard(props: SetupWizardProps) {
   const { t } = useTranslation();
   const { api, mode } = props;
   const stores = useDaemonStores();
+  // Without a daemon (`sample`), the first step says what the mockup says: the versions, the note and the text (N440).
+  const sampleMode = useApiClient() === undefined;
   const [run, setRun] = useState<SetupRunView | undefined>(undefined);
   // What the `detect` prompt said stays on the page: the run leaves that step when the accounts are answered.
   const [detected, setDetected] = useState<Detected>(NOTHING_DETECTED);
@@ -289,7 +296,49 @@ export function SetupWizard(props: SetupWizardProps) {
 
   // ---- the pages ---------------------------------------------------------------------------------
 
-  const detectPage = (
+  const detectSample = (
+    <div>
+      <div className="note ok">
+        <span>
+          {t('setup.sample.firstRun.before')}
+          <code>{SETUP_ROUTE}</code>
+          {t('setup.sample.firstRun.between')}
+          <code>{FIRST_RUN_FIELD}</code>
+          {t('setup.sample.firstRun.after')}
+        </span>
+      </div>
+      {clients.map((client) => {
+        const known = SAMPLE_WIZARD_CLIENTS.find((one) => one.client === client.client);
+        return (
+          <div className="cli-row" key={client.client}>
+            <div>
+              <b>{known?.name ?? client.client}</b>
+              {known === undefined ? null : (
+                <>
+                  {' '}
+                  <span className="faint">
+                    {t('setup.sample.version', { version: known.version })}
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="actions">
+              <span className={client.installed ? 'badge ok' : 'badge warn'}>
+                {client.installed ? t('setup.detect.found') : t('setup.detect.missing')}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+      <p className="cmp" style={{ marginTop: 10 }}>
+        {t('setup.sample.families')}
+      </p>
+    </div>
+  );
+
+  const detectPage = sampleMode ? (
+    detectSample
+  ) : (
     <div>
       <p className="cmp">{t('setup.detect.intro')}</p>
       {clients.length === 0 ? (
@@ -520,7 +569,6 @@ export function SetupWizard(props: SetupWizardProps) {
         <div className="dlg-h">
           <h2>{t('setup.title')}</h2>
           <span className="badge info">{t('setup.saved')}</span>
-          <span className="sp"></span>
           <button
             className="ib"
             type="button"
@@ -535,14 +583,16 @@ export function SetupWizard(props: SetupWizardProps) {
           <div className="wiz-steps">
             <div className="pipe">
               {WIZARD_STEPS.map((id, at) => (
-                <div
-                  key={id}
-                  className={at < index ? 'st done' : at === index ? 'st cur' : 'st'}
-                  aria-current={at === index ? 'step' : undefined}
-                >
-                  <div className="c">{at < index ? '✓' : String(at + 1)}</div>
-                  <span>{t(STEP_KEYS[id])}</span>
-                </div>
+                <Fragment key={id}>
+                  {at === 0 ? null : <div className={at <= index ? 'link done' : 'link'}></div>}
+                  <div
+                    className={at < index ? 'st done' : at === index ? 'st cur' : 'st'}
+                    aria-current={at === index ? 'step' : undefined}
+                  >
+                    <div className="c">{at < index ? '✓' : String(at + 1)}</div>
+                    <span>{t(STEP_KEYS[id])}</span>
+                  </div>
+                </Fragment>
               ))}
             </div>
           </div>

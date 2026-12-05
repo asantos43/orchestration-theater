@@ -13,7 +13,29 @@ import { useSelectedScenario } from '../selected-scenario.js';
 import { useSidebarPluginCount, useSidebarSubscriptions, type SubRow } from '../sidebar-subs.js';
 import { SideToggleIcon } from './icons.js';
 
-export const SIDEBAR_SECTIONS = { scenarios: 'sidebar.scenarios', subscriptions: 'sidebar.subs' };
+export const SIDEBAR_SECTIONS = {
+  scenarios: 'sidebar.scenarios',
+  subscriptions: 'sidebar.subs',
+  tools: 'sidebar.tools',
+};
+
+/**
+ * The tools of the side bar (`data-sec="fer"` of the mockup), in its order: the tab each opens and
+ * the glyph of the button. The terminal's glyph is set in the mono font, as in the mockup.
+ */
+const TOOLS = [
+  { id: 'terminal', glyph: '>_', mono: true },
+  { id: 'browser', glyph: '◎', mono: false },
+  { id: 'changes', glyph: '±', mono: false },
+  { id: 'files', glyph: '▤', mono: false },
+  { id: 'agenda', glyph: '◷', mono: false },
+  { id: 'orders', glyph: '⚑', mono: false },
+  { id: 'workflows', glyph: '⇉', mono: false },
+  { id: 'bundles', glyph: '▣', mono: false },
+  { id: 'direct', glyph: '✎', mono: false },
+] as const;
+/** The tools that also have a button on the retracted rail (the first four). */
+const RAIL_TOOLS = TOOLS.slice(0, 4);
 
 function DotSpan(props: { readonly kind: string }) {
   return <span className={props.kind === '' ? 'dot' : `dot ${props.kind}`}></span>;
@@ -37,7 +59,7 @@ function SubscriptionRow(props: { readonly sub: SubRow }) {
         <div className="row">
           <span>{sub.id}</span>
           <span>
-            {sub.five}%
+            {sub.five}%{' '}
             {sub.week === undefined ? null : (
               <span className="wv">{t('sidebar.weekValue', { week: sub.week })}</span>
             )}
@@ -147,6 +169,7 @@ export function Sidebar(props: SidebarProps) {
   };
   const scenariosClosed = layout.collapsedSections.includes(SIDEBAR_SECTIONS.scenarios);
   const subsClosed = layout.collapsedSections.includes(SIDEBAR_SECTIONS.subscriptions);
+  const toolsClosed = layout.collapsedSections.includes(SIDEBAR_SECTIONS.tools);
 
   return (
     <aside className="side">
@@ -254,6 +277,28 @@ export function Sidebar(props: SidebarProps) {
             ) : null}
           </div>
         </div>
+        <div className={toolsClosed ? 'sec closed' : 'sec'} data-sec="fer">
+          <div className="sec-h" onClick={toggleSection(SIDEBAR_SECTIONS.tools)}>
+            <span className="chev">▾</span>
+            {t('sidebar.tools')}
+          </div>
+          <div className="sec-b">
+            {TOOLS.map((tool) => (
+              <button
+                key={tool.id}
+                className="nav"
+                data-open={tool.id}
+                title={t(`tabs.${tool.id}`)}
+                onClick={() => {
+                  shell.openTab(tool.id);
+                }}
+              >
+                <span className={tool.mono ? 'gl mono' : 'gl'}>{tool.glyph}</span>
+                <span className="lbl">{t(`tabs.${tool.id}`)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="rail">
@@ -284,6 +329,26 @@ export function Sidebar(props: SidebarProps) {
         <hr />
         {subscriptions.rows.map((sub) => (
           <RailQuota key={sub.key} sub={sub} />
+        ))}
+        <hr />
+        {RAIL_TOOLS.map((tool) => (
+          <button
+            key={tool.id}
+            className="ib"
+            data-open={tool.id}
+            title={t(`tabs.${tool.id}`)}
+            onClick={() => {
+              shell.openTab(tool.id);
+            }}
+          >
+            {tool.mono ? (
+              <span className="mono" style={{ fontSize: '12px' }}>
+                {tool.glyph}
+              </span>
+            ) : (
+              tool.glyph
+            )}
+          </button>
         ))}
       </div>
 
