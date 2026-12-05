@@ -96,8 +96,23 @@ function WNode({ data }: NodeProps<WNodeType>) {
         <Handle type="source" position={Position.Right} isConnectable={data.connectable} />
       )}
       <Handle type="target" position={Position.Left} isConnectable={data.connectable} />
-      <span className="id">{data.title}</span>
-      {data.end ? null : <span className="st">{data.sub}</span>}
+      {/* SVG text at the mockup's offsets (12, 20 and 37 from the box): HTML text and SVG text land
+          on different pixels with some system fonts (the Ubuntu runner of the CI), so the node draws its
+          text the way the mockup does. */}
+      <svg
+        className="wtxt"
+        role="img"
+        aria-label={data.end ? data.title : `${data.title}, ${data.sub}`}
+      >
+        <text className="id" x={12} y={data.end ? 19 : 20}>
+          {data.title}
+        </text>
+        {data.end ? null : (
+          <text className="st" x={12} y={37}>
+            {data.sub}
+          </text>
+        )}
+      </svg>
       {data.badge === undefined ? null : (
         <span className={`bgd bg-${data.badge.tone}`} title={data.badge.title}>
           {data.badge.glyph}
