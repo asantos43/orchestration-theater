@@ -316,17 +316,30 @@ async function startWorld(): Promise<World> {
     flatten: true,
   });
   const popupSession = String(popupAttached.sessionId);
-  const popup = async (message: Json): Promise<Json> => {
+  const evaluate = async (expression: string): Promise<Json> => {
     const evaluated = await cdp.send(
       'Runtime.evaluate',
-      {
-        expression: `chrome.runtime.sendMessage(${JSON.stringify(message)})`,
-        awaitPromise: true,
-        returnByValue: true,
-      },
+      { expression, awaitPromise: true, returnByValue: true },
       popupSession,
     );
-    return asJson(asJson(evaluated.result).value);
+    if (evaluated.exceptionDetails !== undefined) {
+      throw new Error(`The popup page threw: ${JSON.stringify(evaluated.exceptionDetails)}`);
+    }
+    return asJson(evaluated.result);
+  };
+  // Target.createTarget answers before the page commits: wait for the page that has `chrome.runtime`.
+  await until('the popup page', async () => {
+    const result = await evaluate(
+      "typeof chrome !== 'undefined' && typeof chrome.runtime?.sendMessage === 'function'",
+    ).catch(() => undefined);
+    return result?.value === true;
+  });
+  const popup = async (message: Json): Promise<Json> => {
+    const result = await evaluate(`chrome.runtime.sendMessage(${JSON.stringify(message)})`);
+    if (typeof result.value !== 'object' || result.value === null) {
+      throw new Error(`The extension answered nothing to the popup: ${JSON.stringify(result)}`);
+    }
+    return asJson(result.value);
   };
 
   // Pairs the way a person does: the code of the daemon and its address, typed in the popup.
