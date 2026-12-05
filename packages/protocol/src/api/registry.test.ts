@@ -122,6 +122,7 @@ describe('API_ROUTES', () => {
       .sort();
     expect(owner).toEqual(
       [
+        'challengeExtension',
         'createExtensionPairCode',
         'createExtensionTicket',
         'createPairCode',

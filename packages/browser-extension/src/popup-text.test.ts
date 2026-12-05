@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { LinkState } from './link.js';
 import { languageOf, wordsFor } from './popup-text.js';
 
-const STATES: LinkState[] = ['unpaired', 'connecting', 'connected', 'waiting', 'revoked'];
+const STATES: LinkState[] = [
+  'unpaired',
+  'connecting',
+  'connected',
+  'waiting',
+  'revoked',
+  'unverified',
+];
 
 describe('languageOf', () => {
   it('is Brazilian Portuguese for any Portuguese and English otherwise', () => {

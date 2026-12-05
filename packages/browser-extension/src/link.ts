@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { parseDaemonAddress } from './address.js';
+import { checkProof, makeNonce } from './challenge.js';
 import { clip, parseServerFrame, type ClientFrame, type ServerFrame } from './frames.js';
 import type { Settings } from './settings.js';
 
@@ -13,11 +14,17 @@ import type { Settings } from './settings.js';
  *   shaved off at random; it goes back to 1 s once the daemon said `ready`. A browser that put the
  *   service worker to sleep loses the timers, so the alarm of the extension calls {@link Link.ensure}
  *   too.
+ * - The daemon proves itself first (P21b, N439): with the daemon's id and the key the pairing gave,
+ *   the link sends a nonce to `/v1/extension/challenge` and checks, in constant time, the HMAC the
+ *   daemon answers. Only then does the token leave the extension. A daemon that does not prove
+ *   itself (a process that took the port, or another daemon) gets no token: the state is `unverified`
+ *   and the link tries again with the backoff. An extension with no key (paired before P21b) skips it.
  * - A `401` on the ticket means the daemon revoked the device: the credentials are dropped and the
  *   link stays down until the Producer pairs again. Any other failure is retried.
  */
 
-export type LinkState = 'unpaired' | 'connecting' | 'connected' | 'waiting' | 'revoked';
+export type LinkState =
+  'unpaired' | 'connecting' | 'connected' | 'waiting' | 'revoked' | 'unverified';
 
 export interface LinkStatus {
   readonly state: LinkState;
@@ -159,6 +166,16 @@ export class Link {
         return;
       }
       this.#set('connecting');
+      if (credentials.key !== undefined && credentials.daemonId !== undefined) {
+        const proven = await this.#proveDaemon(address.http, credentials);
+        if (epoch !== this.#epoch) return;
+        if (!proven) {
+          this.#lastError =
+            'The daemon on this address did not prove it is the one that paired this extension; the token was not sent.';
+          this.#retry('unverified');
+          return;
+        }
+      }
       const response = await this.#deps.fetch(`${address.http}/v1/extension/tickets`, {
         method: 'POST',
         headers: { authorization: `Bearer ${credentials.token}` },
@@ -168,6 +185,12 @@ export class Link {
         await this.#settings.clearCredentials();
         this.#lastError = 'The daemon revoked this extension; pair it again.';
         this.#set('revoked');
+        return;
+      }
+      if (response.status === 403) {
+        // The daemon asks for the proof and this extension has no key (paired before P21b).
+        this.#lastError = 'The daemon wants to be verified first; pair this extension again.';
+        this.#retry('unverified');
         return;
       }
       if (!response.ok)
@@ -183,6 +206,30 @@ export class Link {
       this.#retry();
     } finally {
       this.#busy = false;
+    }
+  }
+
+  /**
+   * The challenge, before the token: a fresh nonce out, the daemon's id and HMAC back. A refusal,
+   * an answer that is not JSON or a wrong proof is `false`; only a network failure throws (the
+   * daemon is down: the same retry as for the ticket).
+   */
+  async #proveDaemon(
+    http: string,
+    credentials: { readonly deviceId: string; readonly daemonId?: string; readonly key?: string },
+  ): Promise<boolean> {
+    if (credentials.key === undefined || credentials.daemonId === undefined) return false;
+    const nonce = makeNonce();
+    const response = await this.#deps.fetch(`${http}/v1/extension/challenge`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ deviceId: credentials.deviceId, nonce }),
+    });
+    if (!response.ok) return false;
+    try {
+      return await checkProof(credentials.key, credentials.daemonId, nonce, await response.json());
+    } catch {
+      return false;
     }
   }
 
@@ -224,10 +271,10 @@ export class Link {
     };
   }
 
-  #retry(): void {
+  #retry(state: LinkState = 'waiting'): void {
     const delay = backoffDelay(this.#attempts, this.#deps.random);
     this.#attempts += 1;
-    this.#set('waiting');
+    this.#set(state);
     this.#timer = this.#deps.setTimeout(() => {
       this.#timer = undefined;
       void this.ensure();

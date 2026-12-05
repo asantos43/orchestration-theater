@@ -259,7 +259,9 @@ interface FetchCall {
   readonly init: { method: string; headers: Record<string, string>; body?: string };
 }
 
-type Reply = { status: number; body?: unknown } | Error;
+/** `bodyOf` makes the body from the request (the answer to a challenge depends on its nonce). */
+type Reply =
+  { status: number; body?: unknown; bodyOf?: (init: FetchCall['init']) => unknown } | Error;
 
 export class FakeClock {
   now = 0;
@@ -309,7 +311,7 @@ export class FakeNetwork {
       return Promise.resolve({
         status: reply.status,
         ok: reply.status >= 200 && reply.status < 300,
-        json: () => Promise.resolve(reply.body),
+        json: () => Promise.resolve(reply.bodyOf === undefined ? reply.body : reply.bodyOf(init)),
       });
     },
     createSocket: (url) => {

@@ -23,6 +23,20 @@ const StoredDeviceSchema = z.strictObject({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   createdAt: z.int().min(0),
   lastSeenAt: z.int().min(0).nullable(),
+  /**
+   * The browser extension's device only (P21b, N439): the key of the daemon's challenge, 32 random
+   * bytes in hex, and the id of the extension (`Origin`) that paired. The key is kept in clear: an
+   * HMAC needs the key itself, so a hash is no use. It lives only in this file (mode 0600), never in
+   * a list, an event or a log, and it goes to the extension once, in the answer of the pairing.
+   */
+  key: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+  originId: z
+    .string()
+    .regex(/^[a-z0-9]{1,64}$/)
+    .optional(),
 });
 type StoredDevice = z.infer<typeof StoredDeviceSchema>;
 
@@ -30,6 +44,12 @@ const StoredFileSchema = z.strictObject({
   version: z.literal(STORED_VERSION),
   devices: z.array(StoredDeviceSchema),
 });
+
+/** What a device keeps besides its token, for the extension's challenge and its `Origin` (P21b). */
+export interface DeviceExtras {
+  readonly key?: string;
+  readonly originId?: string;
+}
 
 /** What the guard keeps of an authenticated device: its id, and what ends when it is revoked. */
 export interface DeviceSession {
@@ -113,8 +133,14 @@ export class DeviceStore {
       .map(({ id, name, createdAt, lastSeenAt }) => ({ id, name, createdAt, lastSeenAt }));
   }
 
-  /** Pairs a new device: its token is returned here, once, and never again. */
-  async add(name: string): Promise<{ id: string; token: string; devices: number }> {
+  /**
+   * Pairs a new device: its token is returned here, once, and never again. `extras` (the extension's
+   * challenge key and its id) are kept with the device and read back with {@link extrasOf}.
+   */
+  async add(
+    name: string,
+    extras: DeviceExtras = {},
+  ): Promise<{ id: string; token: string; devices: number }> {
     const token = generateApiToken();
     const device: StoredDevice = {
       id: randomUUID(),
@@ -122,6 +148,8 @@ export class DeviceStore {
       hash: hashOf(token),
       createdAt: this.#options.now(),
       lastSeenAt: null,
+      ...(extras.key === undefined ? {} : { key: extras.key }),
+      ...(extras.originId === undefined ? {} : { originId: extras.originId }),
     };
     this.#add(device);
     try {
@@ -132,6 +160,16 @@ export class DeviceStore {
       throw error;
     }
     return { id: device.id, token, devices: this.size };
+  }
+
+  /** What a device keeps besides its token (the key and the id of an extension), or `undefined`. */
+  extrasOf(id: string): DeviceExtras | undefined {
+    const device = this.#byId.get(id);
+    if (device === undefined) return undefined;
+    return {
+      ...(device.key === undefined ? {} : { key: device.key }),
+      ...(device.originId === undefined ? {} : { originId: device.originId }),
+    };
   }
 
   /** The device a token belongs to, or `undefined`. A hit is the last time the device was seen. */

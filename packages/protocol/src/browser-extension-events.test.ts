@@ -30,6 +30,7 @@ describe('the browser.extension.* events (P17 part a)', () => {
         { scenarioId: 's1', mode: 'shared', outcome: 'shared', waitedMs: 0 },
       ],
       ['browser.extension.refused', { reason: 'bad_token', step: 'connect' }],
+      ['browser.extension.refused', { reason: 'bad_challenge', step: 'challenge' }],
       ['browser.extension.degraded', { deviceId: 'd1', reason: 'tab_lost', command: 'click' }],
     ] as const;
     for (const [type, payload] of cases) {
@@ -120,7 +121,9 @@ describe('the browser.extension.* events (P17 part a)', () => {
   it('name the reasons', () => {
     expect([...BROWSER_EXTENSION_STOP_SOURCES]).toEqual(['button', 'shortcut']);
     expect([...BROWSER_EXTENSION_CLOSE_REASONS]).toContain('revoked');
-    expect([...BROWSER_EXTENSION_REFUSAL_REASONS]).toContain('bad_origin');
+    expect([...BROWSER_EXTENSION_REFUSAL_REASONS]).toEqual(
+      expect.arrayContaining(['bad_origin', 'no_challenge', 'bad_challenge', 'bad_id']),
+    );
     expect([...BROWSER_EXTENSION_DEGRADED_REASONS]).toContain('invalid_response');
     expect([...BROWSER_EXTENSION_FALLBACK_OUTCOMES]).toEqual(['shared', 'refused', 'waited']);
   });

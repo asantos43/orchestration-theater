@@ -5,6 +5,8 @@ import {
   EXTENSION_FAILURE_CODES,
   EXTENSION_PART_MAX_CHARS,
   EXTENSION_SERVER_MESSAGE_TYPES,
+  ExtensionChallengeAnswerSchema,
+  ExtensionChallengeRequestSchema,
   ExtensionClientMessageSchema,
   ExtensionClosedTabSchema,
   ExtensionDeviceListSchema,
@@ -60,13 +62,53 @@ describe('the browser extension routes (Phase 12, P17 part a)', () => {
     ).toBe(false);
   });
 
-  it('answer the pairing with a token the extension keeps', () => {
+  it('answer the pairing with a token and a challenge key the extension keeps (P21b)', () => {
+    const key = 'ab'.repeat(32);
     expect(
-      ExtensionPairedSchema.safeParse({ deviceId: 'd1', token: 'x'.repeat(32), daemonId: 'dm' })
-        .success,
+      ExtensionPairedSchema.safeParse({
+        deviceId: 'd1',
+        token: 'x'.repeat(32),
+        daemonId: 'dm',
+        key,
+      }).success,
     ).toBe(true);
     expect(
-      ExtensionPairedSchema.safeParse({ deviceId: 'd1', token: 'short', daemonId: 'dm' }).success,
+      ExtensionPairedSchema.safeParse({ deviceId: 'd1', token: 'short', daemonId: 'dm', key })
+        .success,
+    ).toBe(false);
+    for (const bad of ['', 'ab'.repeat(31), 'AB'.repeat(32), 'zz'.repeat(32)]) {
+      expect(
+        ExtensionPairedSchema.safeParse({
+          deviceId: 'd1',
+          token: 'x'.repeat(32),
+          daemonId: 'dm',
+          key: bad,
+        }).success,
+        bad,
+      ).toBe(false);
+    }
+  });
+
+  it('ask the challenge with a device and a nonce of a fixed size, and answer with an HMAC (P21b)', () => {
+    expect(API_ROUTES.challengeExtension).toMatchObject({
+      method: 'POST',
+      path: '/v1/extension/challenge',
+    });
+    const nonce = 'A'.repeat(43);
+    expect(ExtensionChallengeRequestSchema.safeParse({ deviceId: 'd1', nonce }).success).toBe(true);
+    for (const bad of ['', 'A'.repeat(42), 'A'.repeat(44), `${'A'.repeat(42)}=`]) {
+      expect(
+        ExtensionChallengeRequestSchema.safeParse({ deviceId: 'd1', nonce: bad }).success,
+      ).toBe(false);
+    }
+    expect(
+      ExtensionChallengeRequestSchema.safeParse({ deviceId: 'd1', nonce, token: 'x' }).success,
+    ).toBe(false);
+    expect(
+      ExtensionChallengeAnswerSchema.safeParse({ daemonId: 'dm', hmac: 'cd'.repeat(32) }).success,
+    ).toBe(true);
+    expect(
+      ExtensionChallengeAnswerSchema.safeParse({ daemonId: 'dm', hmac: 'cd'.repeat(31) }).success,
     ).toBe(false);
   });
 

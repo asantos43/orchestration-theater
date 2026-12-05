@@ -5908,6 +5908,67 @@
       }
     },
     {
+      "id": "challengeExtension",
+      "method": "POST",
+      "path": "/v1/extension/challenge",
+      "kind": "json",
+      "scope": "owner",
+      "summary": "The daemon proves it holds the key of the extension (HMAC over a nonce) before the extension sends its token; takes no token",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "daemonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "hmac": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "daemonId",
+          "hmac"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "deviceId",
+          "nonce"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "listExtensionDevices",
       "method": "GET",
       "path": "/v1/extension/devices",
@@ -6076,12 +6137,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
           "deviceId",
           "token",
-          "daemonId"
+          "daemonId",
+          "key"
         ],
         "additionalProperties": false
       },
