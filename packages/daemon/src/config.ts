@@ -49,6 +49,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebDictationConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -81,6 +82,8 @@ import {
   SHOW_FILE_MODES,
   TERMINAL_ADAPTERS,
   TERMINAL_TOOL_MODES,
+  DICTATION_ENGINE_MODES,
+  DICTATION_FALLBACK_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -3558,6 +3561,40 @@ export const DaemonConfigSchema = z
               message: error.message,
             });
         }).prefault({}),
+        /**
+         * The dictation of the composer (architecture 5.13; plan of Phase 12, P14). The audio never
+         * goes to a daemon log, and OTheater does not ship the binary or the model.
+         * - `engine` (owner, 2026-12-04): `auto` (default) is local first: whisper.cpp when
+         *   `local.binary` and `local.model` are set and present, else the browser (Web Speech API),
+         *   with a warning that the audio leaves the machine; `local` and `browser` use only that
+         *   one; `off` has no dictation.
+         * - `fallback` [proposta]: what `auto` does with no local engine. `warn` (default) goes to
+         *   the browser; `deny` never leaves the machine (the button shows the error).
+         * - `language` [proposta]: a BCP 47 tag (`pt-BR`, `en`), or `auto` (default) for the
+         *   language of the interface.
+         * - `max_duration` [proposta: 2m]: the longest dictation; the web stops it there.
+         * - `local.binary` / `local.model`: the paths of `whisper-cli` and of the ggml model.
+         *   `local.threads` [proposta: 4], `local.timeout` [proposta: 60s] for one transcription,
+         *   `local.partial_interval` [proposta: 2s, or `off`]: how often the web asks for a partial
+         *   text while it records.
+         */
+        dictation: z
+          .strictObject({
+            engine: z.enum(DICTATION_ENGINE_MODES).default('auto'),
+            fallback: z.enum(DICTATION_FALLBACK_MODES).default('warn'),
+            language: z.string().min(1).max(32).default('auto'),
+            max_duration: DurationSchema.prefault('2m'),
+            local: z
+              .strictObject({
+                binary: z.string().min(1).max(4096).optional(),
+                model: z.string().min(1).max(4096).optional(),
+                threads: z.int().min(1).max(64).default(4),
+                timeout: DurationSchema.prefault('60s'),
+                partial_interval: OffOrDurationSchema.prefault('2s'),
+              })
+              .prefault({}),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**
@@ -3906,6 +3943,7 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         workflows: WebWorkflowsConfigSchema.prefault({}),
+        dictation: WebDictationConfigSchema.prefault({}),
         setup: WebSetupConfigSchema.prefault({}),
         side_chat: WebSideChatConfigSchema.prefault({}),
       })

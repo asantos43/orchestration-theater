@@ -69,7 +69,8 @@
       "suggestNext": "Próxima sugestão de comando",
       "suggestPrev": "Sugestão de comando anterior",
       "stop": "Parar a resposta do Diretor",
-      "director": "Escolher o Executor, o modelo e o esforço do Diretor"
+      "director": "Escolher o Executor, o modelo e o esforço do Diretor",
+      "dictate": "Ditar: começar, ou parar e inserir o texto"
     },
     "edge": {
       "narrow": "Estreitar o chat (borda com o foco)",

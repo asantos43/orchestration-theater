@@ -709,6 +709,30 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - A porta `Dictation`.
   - O motor é escolhido por medição: a Web Speech API do navegador ou um motor local.
   - O resultado da medição vai ao dono antes de virar padrão.
+
+**Feito no P14** (2026-12-04, branch `fase12/p14-ditado`; os testes só rodam na CI leve, não foram rodados na máquina):
+- **O que entrou [V: `tsc -b`, eslint e prettier nos arquivos tocados].**
+  - A porta `Dictation` no core (`packages/core/src/ports/dictation.ts`), com o motor falso em `core/src/testing/fake-dictation.ts`. A CI usa só o falso: nada de whisper, rede ou microfone.
+  - Dois adaptadores. `local`: o daemon roda o whisper.cpp como processo filho (`packages/daemon/src/dictation/whisper-cpp.ts`; o binário e o modelo ggml vêm das chaves, o OTheater não empacota nem baixa nenhum). `browser`: a Web Speech API, só no `packages/web` (`speech-recognizer.ts`).
+  - Quatro rotas (`startDictation`, `sendDictationAudio`, `transcribeDictation`, `finishDictation`, em `packages/protocol/src/api/dictation.ts`). O áudio vai ao daemon em blocos PCM s16 de 16 kHz mono em base64, de no máximo 256 KiB (o corpo da API tem 1 MiB). O catálogo `docs/reference/api-routes.json` foi regenerado.
+  - No cliente, o `DictationController` (`packages/client/src/dictation/`), com as visões `idle`, `starting`, `recording`, `finishing` e `failed`, e a ação `chat.dictate` do mapa de teclas (Ctrl+D no preset `claude` e no `classic`, Alt+Shift+D no `agents` **[proposta]**).
+  - Na web: a faixa "Gravando" do mockup ligada ao motor real (`DictationBar`, contador, texto parcial, aviso e estado de erro), o botão do microfone na caixa, o Ctrl+D pelo mapa de teclas existente (o `KeymapProvider` dispara o evento `otheater:dictate` e o hook do compositor responde) e o CSS do mockup.
+- **Escolha do motor (dono, 2026-12-04).** `app.dictation.engine`: `auto` (padrão), `local`, `browser`, `off`. No `auto`, o local vem primeiro: com o whisper.cpp configurado e presente, usa-se ele; senão cai-se no navegador com o aviso visível de que o áudio sai da máquina (o Chrome envia o áudio da Web Speech API a um serviço do Google [S: MDN, 2026-12-04]) e o evento `dictation.fallback`. Sem motor nenhum, o botão mostra o estado de erro do mockup. O padrão só fica definitivo depois que o dono vir a medição abaixo.
+- **Chaves novas.** `app.dictation.engine`; `app.dictation.fallback` (`warn` padrão, `deny`) **[proposta]**; `app.dictation.language` (`auto` padrão, ou uma tag BCP 47) **[proposta]**; `app.dictation.max_duration` (`2m`) **[proposta]**; `app.dictation.local.binary` e `app.dictation.local.model` (sem padrão: o dono dá os caminhos); `app.dictation.local.threads` (`4`), `app.dictation.local.timeout` (`60s`) e `app.dictation.local.partial_interval` (`2s` ou `off`) **[proposta]**. Na web: `web.dictation.partial` (`show` padrão, `hide`) e `web.dictation.on_stop` (`insert` padrão, `send`, `discard`) **[proposta]**, as do quadro de chaves deste plano. As chaves da web são lidas ao montar a caixa: uma mudança vale na próxima vez que a caixa é montada.
+- **Eventos novos (4, de 289 para 293 no registro).** `dictation.started`, `dictation.stopped`, `dictation.failed` (os três da N395) e `dictation.fallback` **[proposta]**. Nenhum carrega áudio nem texto, só contagens, o motor e a razão (12 razões de falha e 5 de indisponibilidade do motor local, todas com texto em `locales/{en,pt-BR}/web.json`). O aviso do `auto` que antes só iria ao log também gera o evento.
+- **Decisões minhas, todas [proposta].** (1) `ScriptProcessorNode` em vez de `AudioWorklet`: a CSP é `script-src 'self'` e `worker-src 'self'`, sem worklet por `blob:`; a API é antiga, mas funciona em todos os navegadores. (2) O reamostrador para 16 kHz é um filtro de caixa (média), simples e sem dependência. (3) O texto parcial do motor local vem de uma transcrição parcial pedida a cada `local.partial_interval`. (4) Um ditado por vez, com o cancelamento ao trocar de cenário ou desmontar a caixa.
+- **Medição do motor local [V, com ressalva]** (`spikes/dictation/`, README com o ambiente, os hashes e como repetir; o download foi autorizado pelo dono em 2026-12-04; só o script e o README vão ao git). whisper.cpp v1.9.5 (MIT [V]), CPU, 4 threads, 4 frases com voz sintética do `espeak-ng`:
+
+  | modelo | idioma | tempo / duração do áudio | RSS de pico | WER |
+  | --- | --- | --- | --- | --- |
+  | tiny | en | 0,08 a 0,13 | 177 MB | 0,09 a 0,17 |
+  | tiny | pt | 0,10 a 0,14 | 177 MB | 0,20 a 0,48 |
+  | base | en | 0,15 a 0,25 | 285 MB | 0 a 0,22 |
+  | base | pt | 0,22 a 0,29 | 285 MB | 0,20 a 0,38 |
+
+  A voz robótica tende a piorar o WER [N para voz humana]. Web Speech (Chrome): **[N]**, não medido; o roteiro do que o dono testa à mão (qualidade, latência, aviso, evento, permissão negada, navegadores sem a API) está no README do spike.
+- **Testado [escrito, rodado só pela CI].** Protocolo (rotas, eventos, `ui-config`, catálogo), daemon (WAV, whisper.cpp com um binário falso, serviço, rotas e a configuração) e o `DictationController`; na web, o reamostrador, o gravador de PCM e a Web Speech com navegador falso, a faixa, as chaves e o hook com a rota falsa. Nenhum teste usa microfone, rede ou whisper de verdade.
+- **Não testado [N].** O whisper.cpp pela rota do daemon de ponta a ponta; o microfone e a Web Speech num navegador real; Firefox e Safari; o `auto` em máquina sem whisper no navegador; a conferência visual do dono; o pico de memória do daemon com a transcrição em curso.
 - **P15:**
   - Uma porta assíncrona de permissão no core: a sessão pausa, o cartão aparece na web e na TUI, e a resposta (ou o prazo) a retoma. Os modos `per_domain` e `always` do `browser.write_approval` usam a mesma porta **[proposta]**.
   - A sandbox do launcher na sessão direta em `readonly`.

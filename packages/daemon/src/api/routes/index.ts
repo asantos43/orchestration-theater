@@ -14,6 +14,7 @@ import { registerDecisionCommands } from './decision-commands.js';
 import type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
 import { registerDirectCommands, registerDirectRoutes } from './direct.js';
 import { registerExecutorRoutes } from './executors.js';
+import { registerDictationCommands } from './dictation.js';
 import { registerFileCommands, registerFileRoutes } from './files.js';
 import { registerFolderRoutes } from './folders.js';
 import { registerIdeaCommands } from './idea-commands.js';
@@ -106,4 +107,5 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerBundleCommands(register, deps);
   registerScheduleCommands(register, deps);
   registerFileCommands(register, deps);
+  registerDictationCommands(register, deps);
 }

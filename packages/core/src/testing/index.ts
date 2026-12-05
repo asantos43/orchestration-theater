@@ -19,3 +19,4 @@ export * from './fake-code-host.js';
 export * from './fake-issue-tracker.js';
 export * from './fake-browser-session.js';
 export * from './in-memory-prompt-source.js';
+export * from './fake-dictation.js';

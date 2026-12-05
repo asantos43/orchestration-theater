@@ -91,6 +91,9 @@ import { LayoutPreferencesStore } from './layout/preferences.js';
 import type { Logger } from './logger.js';
 import type { McpAccess } from './mcp/access.js';
 import { DirectiveService, registerDirectiveTools } from './directives/index.js';
+import { BrowserDictation } from './dictation/browser.js';
+import { DictationService } from './dictation/service.js';
+import { WhisperCppDictation } from './dictation/whisper-cpp.js';
 import { WorktreeFiles } from './files/service.js';
 import { hiddenShowFileTools, registerShowFileTool } from './files/show-file.js';
 import { PipeTerminalSession } from './terminal/pipe-adapter.js';
@@ -642,6 +645,29 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
         hidden: config.app.files.hidden,
       }),
     });
+    // Phase 12, P14: the dictation of the composer. `app.dictation` is read at each call, so an
+    // edit of the keys (the paths of whisper.cpp and of the model too) applies without a restart.
+    const dictation = new DictationService({
+      local: new WhisperCppDictation({
+        settings: () => ({
+          binary: config.app.dictation.local.binary,
+          model: config.app.dictation.local.model,
+          threads: config.app.dictation.local.threads,
+          timeoutMs: config.app.dictation.local.timeout,
+        }),
+      }),
+      browser: new BrowserDictation(),
+      settings: () => ({
+        engine: config.app.dictation.engine,
+        fallback: config.app.dictation.fallback,
+        language: config.app.dictation.language,
+        maxDurationMs: config.app.dictation.max_duration,
+        partialIntervalMs: config.app.dictation.local.partial_interval,
+      }),
+      clock: composition.clock,
+      situations: composition.situations,
+      logger: composition.logger,
+    });
     // Phase 12, P13a: the terminals (the Producer's panel and the `terminal_*` tools of the Actors).
     // Their processes are written down like the clients' (5.21) and run in the sandbox of layer 3;
     // `app.terminal` and `terminal.session` are read at each call.
@@ -992,6 +1018,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       supervision,
       askDirector,
       worktreeFiles,
+      dictation,
       terminalService,
       taskTools,
       scheduleTools,
@@ -1056,6 +1083,8 @@ interface RunInput {
   readonly askDirector: AskDirectorService;
   /** The files of the worktree of a demand (P12b of Phase 12). */
   readonly worktreeFiles: WorktreeFiles;
+  /** The dictation of the composer (P14 of Phase 12): the engine, the audio in memory, the events. */
+  readonly dictation: DictationService;
   /** The terminal sessions (P13a of Phase 12): the socket of the panel and the `terminal_*` tools. */
   readonly terminalService: TerminalService;
   /** The handlers of `promote` and `run_task` (P8 of Phase 9b); `run` binds the service to them. */
@@ -2099,6 +2128,11 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       await attempt('shell commands', async () => shellCommands?.close());
       // The terminal sessions end (their whole process tree) with them.
       await attempt('terminals', () => input.terminalService.closeAll());
+      // The audio of a dictation that was never finished stays in memory only: it goes with them.
+      await attempt('dictations', () => {
+        input.dictation.closeAll();
+        return Promise.resolve();
+      });
       // The direct sessions end (their worktrees are taken) before the pool they lease from stops.
       await attempt('direct sessions', async () => direct?.shutdown());
       // A login left open is cancelled: its process must not outlive the daemon.
@@ -2585,6 +2619,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     plugins: pluginPanel,
     appliedChanges,
     files: input.worktreeFiles,
+    dictation: input.dictation,
     updates: updatesChecker,
     updateApply,
   });

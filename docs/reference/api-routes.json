@@ -3735,6 +3735,520 @@
       }
     },
     {
+      "id": "startDictation",
+      "method": "POST",
+      "path": "/v1/dictation-sessions",
+      "kind": "json",
+      "summary": "Starts a dictation and says which engine hears it (local, browser or none)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "local",
+              "browser",
+              "none"
+            ]
+          },
+          "requested": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local",
+              "browser",
+              "off"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "audioLeavesMachine": {
+            "type": "boolean"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "binary_not_configured",
+                      "binary_missing",
+                      "model_not_configured",
+                      "model_missing",
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "no_engine",
+                  "local_unavailable",
+                  "permission_denied",
+                  "not_supported",
+                  "no_microphone",
+                  "transcribe_failed",
+                  "timeout",
+                  "bad_audio",
+                  "busy",
+                  "network",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partialIntervalMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxDurationMs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "const": "pcm_s16le_16000_mono"
+                  },
+                  "sampleRate": {
+                    "type": "number",
+                    "const": 16000
+                  },
+                  "chunkMaxBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "format",
+                  "sampleRate",
+                  "chunkMaxBytes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "engine",
+          "requested",
+          "language",
+          "audioLeavesMachine",
+          "fallback",
+          "failure",
+          "partialIntervalMs",
+          "maxDurationMs",
+          "audio"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "recovering"
+        ]
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "scenarioId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "sendDictationAudio",
+      "method": "POST",
+      "path": "/v1/dictation-sessions/:id/audio",
+      "kind": "json",
+      "summary": "Adds a chunk of PCM s16le 16 kHz mono to a local dictation (base64)",
+      "pathParams": [
+        "id"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "audioMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "audioMs"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "413": [
+          "payload_too_large"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "pcm": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 349530
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "pcm",
+          "seq"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "finishDictation",
+      "method": "POST",
+      "path": "/v1/dictation-sessions/:id/finish",
+      "kind": "json",
+      "summary": "Closes a dictation and records how it ended (the text is never sent)",
+      "pathParams": [
+        "id"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "inserted",
+              "sent",
+              "discarded",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "chars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400000
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "off",
+              "no_engine",
+              "local_unavailable",
+              "permission_denied",
+              "not_supported",
+              "no_microphone",
+              "transcribe_failed",
+              "timeout",
+              "bad_audio",
+              "busy",
+              "network",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "transcribeDictation",
+      "method": "POST",
+      "path": "/v1/dictation-sessions/:id/transcribe",
+      "kind": "json",
+      "summary": "Runs whisper.cpp over the audio of a local dictation: a partial or the final text",
+      "pathParams": [
+        "id"
+      ],
+      "response": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "audioMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "final": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "audioMs",
+          "elapsedMs",
+          "final"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "final": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "final"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "getDirectSession",
       "method": "GET",
       "path": "/v1/direct/:sessionId",

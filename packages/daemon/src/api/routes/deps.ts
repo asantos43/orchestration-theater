@@ -4,6 +4,7 @@ import type { BudgetService } from '../../budget/index.js';
 import type { BundleInstaller } from '../../bundles/index.js';
 import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
+import type { DictationService } from '../../dictation/service.js';
 import type { DirectSessionService } from '../../direct/service.js';
 import type { DirectiveService } from '../../directives/index.js';
 import type { WorktreeFiles } from '../../files/service.js';
@@ -164,6 +165,8 @@ export interface CommandRouteDeps {
   readonly updates?: UpdateChecker | undefined;
   /** The apply of the version that is ready (P8 of Phase 10); absent: its route answers 503. */
   readonly updateApply?: ApplyCoordinator | undefined;
+  /** The dictation of the composer (P14 of Phase 12); absent: its routes answer 503. */
+  readonly dictation?: DictationService | undefined;
   /** The workflow engine (P10b of Phase 11b); absent: its routes answer 503 `unavailable`. */
   readonly workflows?: WorkflowRouteServices | undefined;
   /** The management of the schedules (P10 of Phase 9b); absent: its routes answer 503 `unavailable`. */
