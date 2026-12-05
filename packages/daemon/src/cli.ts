@@ -305,6 +305,7 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
     self: resolveServiceCommand(deps.otLauncher),
     confirm: deps.confirm,
     homedir: deps.homedir,
+    hasTerminal: deps.interactive === true,
     sleep: deps.serviceHost?.sleep,
     now: deps.serviceHost?.now,
     alive: deps.serviceHost?.alive,
@@ -1146,6 +1147,8 @@ function realServiceHost(): ServiceHost {
       uid: process.getuid?.(),
       run: execRunner,
       tmpDir: tmpdir(),
+      // Phase 12, P23c: `ot-service-host.exe` sits beside `ot.exe`.
+      execPath: process.execPath,
     }),
     spawnDaemon: spawnDetachedDaemon,
   };

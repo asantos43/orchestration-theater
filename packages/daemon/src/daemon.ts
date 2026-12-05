@@ -230,6 +230,7 @@ import { createQuotaGate } from './scheduler/quota-gate.js';
 import { SchedulerService } from './scheduler/service.js';
 import type { OtLauncher } from './profiles/shims.js';
 import { resolveServiceCommand } from './service/self-command.js';
+import { drainScmPending } from './service/scm-pending.js';
 import { noteMissingSession, type SessionProbe } from './service/session-detect.js';
 import { composeWorkflows, installBuiltinPlay } from './workflows/compose.js';
 import { simulateWithFakeAgent } from './workflows/simulate-run.js';
@@ -1185,6 +1186,10 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // Phase 10b, P2: a daemon started with nobody logged on (at boot) says so once; the notice joins
   // the queue and is written with the others, after `daemon.started`.
   await noteMissingSession(options.sessionProbe, logger, composition.situations);
+  // Phase 12, P23c: what the real Windows service host and `ot service` noted while no daemon ran
+  // (the daemon ended on its own, the stop had to kill it, a password change) becomes events and
+  // notices now. Nothing is there outside Windows, and the call never throws.
+  await drainScmPending(paths.dataDir, logger, composition.situations);
   // P24 (N146): what compose and the vault noticed before this point is written now, after
   // `daemon.started`, and what comes later is written as it happens.
   composition.situations.open();

@@ -317,6 +317,13 @@ import {
 import {
   ServiceElevationFailedPayloadSchema,
   ServiceElevationRequestedPayloadSchema,
+  ServiceScmFailedPayloadSchema,
+  ServiceScmFallbackPayloadSchema,
+  ServiceScmHostEventPayloadSchema,
+  ServiceScmInstalledPayloadSchema,
+  ServiceScmPasswordChangedPayloadSchema,
+  ServiceScmUninstalledPayloadSchema,
+  ServiceScmWarningPayloadSchema,
 } from './service-events.js';
 import { VaultUnlockedPayloadSchema } from './vault-events.js';
 import {
@@ -1927,6 +1934,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'service.elevation_failed',
     schemaVersion: 1,
     payload: ServiceElevationFailedPayloadSchema,
+  }),
+  // The real Windows service in the SCM (plan of Phase 12, P23c; N413).
+  defineEventType({
+    type: 'service.scm_installed',
+    schemaVersion: 1,
+    payload: ServiceScmInstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_uninstalled',
+    schemaVersion: 1,
+    payload: ServiceScmUninstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_password_changed',
+    schemaVersion: 1,
+    payload: ServiceScmPasswordChangedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_fallback',
+    schemaVersion: 1,
+    payload: ServiceScmFallbackPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_warning',
+    schemaVersion: 1,
+    payload: ServiceScmWarningPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_failed',
+    schemaVersion: 1,
+    payload: ServiceScmFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_host_event',
+    schemaVersion: 1,
+    payload: ServiceScmHostEventPayloadSchema,
   }),
   // The vault opened at the start of the daemon, and how (plan of Phase 10b, P3).
   defineEventType({

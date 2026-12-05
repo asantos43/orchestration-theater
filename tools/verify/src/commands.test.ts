@@ -192,6 +192,7 @@ snapshots:
         'pnpm-lock.yaml': LOCKFILE,
         'metafile.json': METAFILE,
         'native/job-launcher/THIRD_PARTY_NOTICES.md': 'launcher crates\n',
+        'native/windows-service-host/THIRD_PARTY_NOTICES.md': 'service host crates\n',
         'installer/inno/THIRD_PARTY_NOTICES.md': 'inno license\n',
       });
       const exec = pnpmOutput(

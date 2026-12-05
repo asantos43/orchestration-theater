@@ -173,6 +173,16 @@ const detail = z.string().min(1).max(512).nullable();
  *   of the built web interface was not found (`web.dist_dir` unset and no `dist` beside the binary or
  *   in the checkout, or the one named has no `index.html`), so `/` answers a plain "web not built"
  *   page (`subject`: `web.dist_dir`; `detail`: where it looked). The API and the TUI are not affected.
+ * - `scm_*` (Phase 12, P23c; N413; [proposta] the names): the real Windows service in the SCM.
+ *   `scm_password_changed` (the password the SCM keeps for the account was changed), `scm_fallback`
+ *   (`service.windows_mode: auto` used the boot task: no host, no password source, or the host failed;
+ *   `subject` is the reason), `scm_warning` (a part of the step did not happen: the right to log on as
+ *   a service, the failure actions, the delayed start; `subject` is what), `scm_failed` (a step of the
+ *   service in the SCM did not happen; `subject` is the verb), and the four of the host itself, told
+ *   at the next start of the daemon from `service/scm-pending.jsonl`: `scm_daemon_exited` (the daemon
+ *   ended on its own), `scm_stop_forced` (the stop ended it by force), `scm_stop_request_failed`
+ *   (`POST /v1/daemon/stop` failed) and `scm_spawn_failed` (the daemon could not be started). Never a
+ *   password in `detail`.
  * - `builtin_workflow_not_replaced` (owner's decision of 2026-11-28; [proposta] the name): at start-up
  *   the content of a ready workflow (`source: builtin`) differs from the one saved under the same
  *   `id@version`, and it was not replaced (`subject`: the workflow and the version; `detail`: why,
@@ -233,6 +243,14 @@ export const DAEMON_NOTICE_KINDS = [
   'vault_credential_failed',
   'os_trigger_off',
   'web_dist_missing',
+  'scm_password_changed',
+  'scm_fallback',
+  'scm_warning',
+  'scm_failed',
+  'scm_daemon_exited',
+  'scm_stop_forced',
+  'scm_stop_request_failed',
+  'scm_spawn_failed',
 ] as const;
 export type DaemonNoticeKind = (typeof DAEMON_NOTICE_KINDS)[number];
 

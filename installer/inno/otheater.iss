@@ -24,6 +24,9 @@
 #ifndef JobLauncher
   #error JobLauncher (ot-job-launcher.exe) is passed by build.ps1
 #endif
+#ifndef ServiceHost
+  #error ServiceHost (ot-service-host.exe, the host of the real Windows service; P23c) is passed by build.ps1
+#endif
 #ifndef License
   #error License is passed by build.ps1
 #endif
@@ -34,7 +37,7 @@
 #ifndef WizardSize
   #define WizardSize "120"
 #endif
-; How long (seconds) the setup and the uninstaller wait for the ot.exe and ot-job-launcher.exe of the
+; How long (seconds) the setup and the uninstaller wait for the ot.exe, ot-job-launcher.exe and ot-service-host.exe of the
 ; install folder to end after `ot service stop|uninstall`, before ending them; 0 never ends them. [accepted by the owner, N413, 2026-12-02]
 #ifndef StopWait
   #define StopWait "15"
@@ -96,6 +99,7 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [Files]
 Source: "{#OtExe}"; DestDir: "{app}"; DestName: "ot.exe"; Flags: ignoreversion
 Source: "{#JobLauncher}"; DestDir: "{app}"; DestName: "ot-job-launcher.exe"; Flags: ignoreversion
+Source: "{#ServiceHost}"; DestDir: "{app}"; DestName: "ot-service-host.exe"; Flags: ignoreversion
 Source: "{#License}"; DestDir: "{app}"; DestName: "LICENSE"; Flags: ignoreversion
 Source: "{#Notices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.md"; Flags: ignoreversion
 #ifdef LauncherNotices
@@ -658,7 +662,12 @@ begin
     else if PipePassword('seal', Password) <> 0 then
       Result := 6;
   end;
-  // The setup is already elevated (for all users only).
+  // The setup is already elevated (for all users only), so no UAC prompt shows. With
+  // service.windows_mode: auto (the default) and a service-account password in the environment of
+  // the setup (OT_SERVICE_PASSWORD, or the variable named by service.windows_scm_password_env), `ot
+  // service install` registers the real Windows service (ot-service-host.exe; P23c, N413) instead of
+  // the boot task; with no password it keeps the boot task and says so (service.scm_fallback). The
+  // setup never reads or logs that password. [proposta]
   if RunOt('service install --no-start') <> 0 then
     Result := 4;
 end;
@@ -760,7 +769,7 @@ end;
 // ---------- install and uninstall ----------
 
 // After `ot service stop|uninstall`: waits ({#StopWait} s) until no process runs the ot.exe or the
-// ot-job-launcher.exe of the install folder, then ends the ones left (by their full path, never by
+// ot-job-launcher.exe and ot-service-host.exe of the install folder, then ends the ones left (by their full path, never by
 // name). On the runner of 2026-12-02 the daemon the task started still held ot.exe after `ot service
 // stop` ended with 0, and the setup and the uninstaller could not replace or remove it [V, by the log].
 // Why it stays is not known [N]. [accepted, N413]
@@ -772,7 +781,8 @@ begin
   if {#StopWait} <= 0 then exit;
   Command := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "'
     + '$exe = @(' + PowerShellQuote(ExpandConstant('{app}\ot.exe')) + ', '
-    + PowerShellQuote(ExpandConstant('{app}\ot-job-launcher.exe')) + '); '
+    + PowerShellQuote(ExpandConstant('{app}\ot-job-launcher.exe')) + ', '
+    + PowerShellQuote(ExpandConstant('{app}\ot-service-host.exe')) + '); '
     + '$end = (Get-Date).AddSeconds({#StopWait}); '
     + 'do { $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $exe -contains $_.Path }); '
     + 'if ($left.Count -eq 0) { exit 0 }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $end); '

@@ -70,6 +70,7 @@ export function realApplyPorts(input: RealPortsInput): ApplyPorts {
       uid: process.getuid?.(),
       run: execRunner,
       tmpDir: tmpdir(),
+      execPath: process.execPath,
     });
 
   const livePid = async (): Promise<number | undefined> => {
