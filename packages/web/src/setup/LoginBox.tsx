@@ -78,12 +78,17 @@ export function LoginBox(props: LoginBoxProps) {
   };
 
   const cancelButton = (
-    <button className="btn sm" onClick={cancel}>
+    <button type="button" className="btn sm" onClick={cancel}>
       {t('work.cancel')}
     </button>
   );
   const simulate = props.simulated ? (
-    <button className="btn sm" onClick={finish} title={t('setup.login.simulateTitle')}>
+    <button
+      type="button"
+      className="btn sm"
+      onClick={finish}
+      title={t('setup.login.simulateTitle')}
+    >
       {t('setup.login.simulate')}
     </button>
   ) : null;
@@ -99,7 +104,7 @@ export function LoginBox(props: LoginBoxProps) {
         <br />
         <code>{info.command}</code>
         <div className="actions" style={{ marginTop: 8 }}>
-          <button className="btn pri sm" onClick={finish}>
+          <button type="button" className="btn pri sm" onClick={finish}>
             {t('setup.login.terminalDone')}
           </button>
           {cancelButton}
@@ -177,7 +182,7 @@ export function LoginBox(props: LoginBoxProps) {
             }
           }}
         />
-        <button className="btn pri sm" onClick={submit}>
+        <button type="button" className="btn pri sm" onClick={submit}>
           {t('setup.login.confirmCode')}
         </button>
         {cancelButton}
