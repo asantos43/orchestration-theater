@@ -97,4 +97,18 @@ describe('DeviceStore', () => {
     const second = await store.add('B');
     expect(store.list().map((device) => device.id)).toEqual([first.id, second.id]);
   });
+
+  it('keeps the extras of a device (challenge key, id of the origin) in the file, out of the list', async () => {
+    const store = await open();
+    const key = 'ab'.repeat(32);
+    const added = await store.add('Opera', { key, originId: 'abcdefgh' });
+    const plain = await store.add('Phone');
+    expect(store.extrasOf(added.id)).toEqual({ key, originId: 'abcdefgh' });
+    expect(store.extrasOf(plain.id)).toEqual({});
+    expect(store.extrasOf('nope')).toBeUndefined();
+    expect(JSON.stringify(store.list())).not.toContain(key);
+    expect(await readFile(file, 'utf8')).not.toContain(added.token);
+    // Across a restart.
+    expect((await open()).extrasOf(added.id)).toEqual({ key, originId: 'abcdefgh' });
+  });
 });

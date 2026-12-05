@@ -18,6 +18,11 @@ import { defineRoute, defineRoutes } from './route.js';
  *   owner's routes (a code, the list, the revocation) answer to the owner token, like the pairing's.
  * - Authentication is the device token of the extension (`Authorization: Bearer`) to ask for a
  *   one-use ticket, and the ticket (not the token, never in a URL) to open the socket.
+ * - P21b (N439): before the token leaves the extension, the daemon proves it is the one that paired
+ *   it. The extension sends a nonce and its device id (`challenge`, no token); the daemon answers
+ *   its id and `HMAC-SHA256(key, nonce || daemonId)`, with the key it made at the pairing; the
+ *   extension compares in constant time and only then asks for the ticket. A process that took the
+ *   port of the daemon does not know the key, so it never gets the token.
  * - The page is untrusted data, so is the extension: every frame the extension sends is checked
  *   against these schemas, and the answer to a command is checked again by the command's own schema.
  */
@@ -196,10 +201,25 @@ export const ExtensionPairRequestSchema = z.strictObject({
 });
 export type ExtensionPairRequest = z.infer<typeof ExtensionPairRequestSchema>;
 
+/**
+ * The secret key of the challenge (P21b, N439): 32 random bytes in 64 hex characters, made by the
+ * daemon at the pairing and kept (in clear, because an HMAC needs it) only for that one extension's
+ * device. It never travels again.
+ */
+export const ExtensionChallengeKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** A nonce of the challenge: 32 random bytes in 43 characters of base64url, so its size is fixed. */
+export const ExtensionChallengeNonceSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** The answer of the daemon to a challenge: HMAC-SHA256, in 64 hex characters. */
+export const ExtensionChallengeProofSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const ExtensionPairedSchema = z.strictObject({
   deviceId: z.string().min(1).max(64),
   token: z.string().min(16).max(256),
   daemonId: z.string().min(1).max(64),
+  /** P21b: the key the extension keeps to check, later, that it talks to this daemon. */
+  key: ExtensionChallengeKeySchema,
 });
 export type ExtensionPaired = z.infer<typeof ExtensionPairedSchema>;
 
@@ -212,6 +232,32 @@ export const pairExtension = defineRoute({
   body: ExtensionPairRequestSchema,
   response: ExtensionPairedSchema,
   errors: ['unauthorized', 'conflict', 'forbidden'],
+});
+
+/** The body of `POST /v1/extension/challenge`: who is asking, and a nonce the extension just made. */
+export const ExtensionChallengeRequestSchema = z.strictObject({
+  deviceId: z.string().min(1).max(64),
+  nonce: ExtensionChallengeNonceSchema,
+});
+export type ExtensionChallengeRequest = z.infer<typeof ExtensionChallengeRequestSchema>;
+
+export const ExtensionChallengeAnswerSchema = z.strictObject({
+  daemonId: z.string().min(1).max(64),
+  /** `HMAC-SHA256(key, nonce || daemonId)` in hex; the nonce has a fixed size, so the join is not ambiguous. */
+  hmac: ExtensionChallengeProofSchema,
+});
+export type ExtensionChallengeAnswer = z.infer<typeof ExtensionChallengeAnswerSchema>;
+
+export const challengeExtension = defineRoute({
+  id: 'challengeExtension',
+  scope: 'owner', // [proposta] loopback only; no device exists there
+  method: 'POST',
+  path: '/v1/extension/challenge',
+  summary:
+    'The daemon proves it holds the key of the extension (HMAC over a nonce) before the extension sends its token; takes no token',
+  body: ExtensionChallengeRequestSchema,
+  response: ExtensionChallengeAnswerSchema,
+  errors: ['unauthorized', 'forbidden'],
 });
 
 export const createExtensionTicket = defineRoute({
@@ -309,6 +355,7 @@ export const revokeExtensionDevice = defineRoute({
 
 export const EXTENSION_ROUTES = defineRoutes(
   pairExtension,
+  challengeExtension,
   createExtensionTicket,
   openExtensionSocket,
   createExtensionPairCode,

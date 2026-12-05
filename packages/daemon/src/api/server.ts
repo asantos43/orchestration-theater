@@ -131,7 +131,7 @@ export interface ApiServerOptions {
    */
   readonly remote?: RemoteGateway;
   /**
-   * The browser extension of the Producer (Phase 12, P17): the three routes it calls (the pairing,
+   * The browser extension of the Producer (Phase 12, P17): the four routes it calls (the pairing, the challenge,
    * the ticket and the socket) are let in on the loopback by `Host` and an extension `Origin`, and
    * their handlers check the credential (the code, the device token, the ticket). Default: none.
    */
@@ -146,10 +146,10 @@ export interface ApiServerOptions {
 export interface ExtensionHooks {
   /** Whether `request` is for one of the routes the extension calls with no owner token. */
   isRequest(request: Request): boolean;
-  /** Whether the `Origin` of `request` is the one of an extension. */
+  /** Whether the `Origin` of `request` is an extension's, and its id one of `browser.extension.allowed_ids` (P21b). */
   allows(request: Request): boolean;
   /** An extension request the guard refused (an event, `browser.extension.refused`). */
-  refused(request: Request, reason: 'bad_origin'): void;
+  refused(request: Request): void;
   /** Hands the server over to the gateway, once it listens, and then lets it register its handlers. */
   attach(api: ApiServer): void;
   register(handlers: ApiHandlers): void;
@@ -702,7 +702,7 @@ export class ApiServer {
     const host = this.#checkHost(request, channel);
     if (host !== undefined) return { refusal: host };
     if (hooks.allows(request)) return { refusal: undefined };
-    hooks.refused(request, 'bad_origin');
+    hooks.refused(request);
     return {
       refusal: this.#reject('origin', 403, 'forbidden', 'The Origin is not allowed', request),
     };

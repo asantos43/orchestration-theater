@@ -97,7 +97,11 @@ export const BrowserExtensionFallbackPayloadSchema = z.strictObject({
  * Why the daemon refused an extension. `bad_token`: the token is unknown or revoked;
  * `too_many`: `browser.extension.max_sockets` is reached; `bad_origin`: the connection did not
  * come from an extension; `bad_code`: the pairing code is wrong or expired; `locked`: too many
- * wrong codes, pairing is locked for a while.
+ * wrong codes, pairing is locked for a while. P21b (N439): `no_challenge`: the extension asked for
+ * a ticket without having answered the challenge (`browser.extension.verify_daemon: challenge`);
+ * `bad_challenge`: a challenge was asked for a device that is not paired or has no key; `bad_id`:
+ * the `Origin` is an extension whose id `browser.extension.allowed_ids` (or the id pinned at the
+ * pairing) does not allow.
  */
 export const BROWSER_EXTENSION_REFUSAL_REASONS = [
   'bad_token',
@@ -105,14 +109,20 @@ export const BROWSER_EXTENSION_REFUSAL_REASONS = [
   'bad_origin',
   'bad_code',
   'locked',
+  'no_challenge',
+  'bad_challenge',
+  'bad_id',
 ] as const;
 export type BrowserExtensionRefusalReason = (typeof BROWSER_EXTENSION_REFUSAL_REASONS)[number];
 
-/** `browser.extension.refused`: the daemon refused to pair or to connect an extension. */
+/**
+ * `browser.extension.refused`: the daemon refused to pair or to connect an extension. `challenge`
+ * (P21b) is the step of the proof that the daemon is the daemon, before the ticket.
+ */
 export const BrowserExtensionRefusedPayloadSchema = z.strictObject({
   reason: z.enum(BROWSER_EXTENSION_REFUSAL_REASONS),
-  /** `pair` (the code) or `connect` (the WebSocket). */
-  step: z.enum(['pair', 'connect']),
+  /** `pair` (the code), `challenge` (the proof of the daemon) or `connect` (the ticket and the WebSocket). */
+  step: z.enum(['pair', 'challenge', 'connect']),
 });
 
 /**

@@ -1706,6 +1706,13 @@ export const BROWSER_APPROVAL_CHANNEL_MODES = ['auto', 'permission', 'prompt'] a
 export const BROWSER_INDICATE_MODES = ['off', 'on'] as const;
 export const BROWSER_TAB_MODES = ['group', 'any'] as const;
 export const BROWSER_EXTENSION_MODES = ['on', 'off'] as const;
+/**
+ * `browser.extension.verify_daemon` (P21b, N439): `challenge` makes the daemon refuse an extension
+ * that did not first check, with the key of its pairing, that it talks to this daemon; `off` accepts
+ * an extension that does not do the challenge (one paired before P21b).
+ */
+export const BROWSER_EXTENSION_VERIFY_MODES = ['challenge', 'off'] as const;
+export type BrowserExtensionVerifyMode = (typeof BROWSER_EXTENSION_VERIFY_MODES)[number];
 export type BrowserApprovalChannelMode = (typeof BROWSER_APPROVAL_CHANNEL_MODES)[number];
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
@@ -1841,6 +1848,13 @@ export const BrowserConfigSchema = z
      * `max_frame` (N438, [proposta], global only): the most characters of base64 a frame of the
      * Producer's mirror may have (the daemon sends it to the extension in `ready`; a bigger frame is
      * dropped with `frame_too_big`). The ceiling stays below the 1 MiB cut of a message of the link.
+     * `verify_daemon` (P21b, N439, [proposta]): `challenge` (default) makes the extension prove, before
+     * it sends its token, that the daemon is the one that paired it (an HMAC over a nonce, with a key
+     * made at the pairing), and the daemon refuses a ticket to an extension that skipped the proof;
+     * `off` accepts the extension without the proof (paired before P21b). `allowed_ids` (P21b, N439,
+     * [proposta]): the ids (`chrome-extension://<id>`) that may call the extension routes. Empty
+     * accepts any id at the pairing and pins that id to the device: its token then works only from
+     * the `Origin` it was paired with, until it is paired again.
      */
     extension: z
       .strictObject({
@@ -1853,6 +1867,10 @@ export const BrowserConfigSchema = z
         max_frame: z.int().min(1024).max(1_000_000).default(700_000),
         heartbeat: z.int().min(1).default(15_000),
         touch_hold: z.int().min(0).default(5_000),
+        verify_daemon: z.enum(BROWSER_EXTENSION_VERIFY_MODES).default('challenge'),
+        allowed_ids: z
+          .array(z.string().regex(/^[a-z0-9]{1,64}$/, 'an extension id (lower-case letters)'))
+          .default([]),
       })
       .prefault({}),
     /**

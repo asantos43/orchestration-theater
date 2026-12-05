@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { createHmac, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { EXTENSION_TICKET_TTL_MS, type ExtensionServerMessage } from '@otheater/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import type { ApiServer } from '../../api/server.js';
 import { createSilentLogger } from '../../logger.js';
 import { makeTempDataDir } from '../../test-helpers.js';
 import { hello, makeHub } from './fakes.test-support.js';
+import { challengeProof } from './challenge.js';
 import { ExtensionGateway, ExtensionTickets } from './gateway.js';
 import type { ExtensionSettings } from './hub.js';
 
@@ -133,19 +135,62 @@ async function harness(
     });
   };
 
-  /** Pairs an extension with the owner's code; the token comes back once. */
-  const pair1 = async (name = 'Opera'): Promise<{ deviceId: string; token: string }> => {
+  interface Paired {
+    deviceId: string;
+    token: string;
+    daemonId: string;
+    key: string;
+  }
+  const keys = new Map<string, Paired>();
+
+  /** Pairs an extension with the owner's code; the token and the key of the challenge come back once. */
+  const pair1 = async (name = 'Opera', origin?: string): Promise<Paired> => {
     const issued = (await call('createExtensionPairCode')) as { code: string };
+    const request = new Request('http://127.0.0.1:4242/v1/extension/pair', {
+      method: 'POST',
+      ...(origin === undefined ? {} : { headers: { origin } }),
+    });
     const response = (await call('pairExtension', {
       body: { code: issued.code, name },
+      request,
     })) as Response;
-    return (await response.json()) as { deviceId: string; token: string };
+    const paired = (await response.json()) as Paired;
+    keys.set(paired.token, paired);
+    return paired;
   };
 
-  const ticketFor = async (token: string): Promise<string> => {
+  /** The challenge of the extension: a fresh nonce out, the answer of the daemon back. */
+  const challenge = async (
+    deviceId: string,
+    nonce = randomBytes(32).toString('base64url'),
+    origin?: string,
+  ): Promise<{ nonce: string; answer: { daemonId: string; hmac: string } }> => {
+    const request = new Request('http://127.0.0.1:4242/v1/extension/challenge', {
+      method: 'POST',
+      ...(origin === undefined ? {} : { headers: { origin } }),
+    });
+    const answer = (await call('challengeExtension', { body: { deviceId, nonce }, request })) as {
+      daemonId: string;
+      hmac: string;
+    };
+    return { nonce, answer };
+  };
+
+  /** The ticket, as the extension asks for it: the challenge first (unless `challenged` is false). */
+  const ticketFor = async (
+    token: string,
+    options: { challenged?: boolean; origin?: string } = {},
+  ): Promise<string> => {
+    const paired = keys.get(token);
+    if (options.challenged !== false && paired !== undefined) {
+      await challenge(paired.deviceId, undefined, options.origin);
+    }
     const request = new Request('http://127.0.0.1:4242/v1/extension/tickets', {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(options.origin === undefined ? {} : { origin: options.origin }),
+      },
     });
     return ((await call('createExtensionTicket', { request })) as { ticket: string }).ticket;
   };
@@ -192,6 +237,7 @@ async function harness(
     rejected,
     call,
     pair1,
+    challenge,
     ticketFor,
     openSocket,
     connected,
@@ -260,13 +306,15 @@ describe('ExtensionTickets', () => {
 });
 
 describe('ExtensionGateway: what the server asks', () => {
-  it('knows its three routes by method and path, and nothing else', async () => {
+  it('knows its four routes by method and path, and nothing else', async () => {
     const { gateway } = await harness();
     const asks = (method: string, path: string) =>
       gateway.isRequest(new Request(`http://127.0.0.1:1${path}`, { method }));
     expect(asks('POST', '/v1/extension/pair')).toBe(true);
+    expect(asks('POST', '/v1/extension/challenge')).toBe(true);
     expect(asks('POST', '/v1/extension/tickets')).toBe(true);
     expect(asks('GET', '/v1/extension/socket')).toBe(true);
+    expect(asks('GET', '/v1/extension/challenge')).toBe(false);
     expect(asks('GET', '/v1/extension/pair')).toBe(false);
     expect(asks('POST', '/v1/extension/socket')).toBe(false);
     expect(asks('GET', '/v1/extension/devices')).toBe(false);
@@ -287,16 +335,36 @@ describe('ExtensionGateway: what the server asks', () => {
     expect(gateway.allows(origin())).toBe(false);
   });
 
+  it('lets in only the ids of browser.extension.allowed_ids, when the list is not empty', async () => {
+    const { gateway } = await harness({ allowed_ids: ['aaaa', 'bbbb'] });
+    const origin = (value: string) =>
+      new Request('http://127.0.0.1:1/v1/extension/pair', {
+        method: 'POST',
+        headers: { origin: value },
+      });
+    expect(gateway.allows(origin('chrome-extension://aaaa'))).toBe(true);
+    expect(gateway.allows(origin('chrome-extension://bbbb'))).toBe(true);
+    expect(gateway.allows(origin('chrome-extension://cccc'))).toBe(false);
+    expect(gateway.allows(origin('chrome-extension://aaaa/extra'))).toBe(false);
+    expect(gateway.allows(origin('chrome-extension://AAAA'))).toBe(false);
+  });
+
   it('says why it refused an origin, by step', async () => {
     const { gateway, situations } = await harness();
-    gateway.refused(
-      new Request('http://127.0.0.1:1/v1/extension/pair', { method: 'POST' }),
-      'bad_origin',
-    );
-    gateway.refused(new Request('http://127.0.0.1:1/v1/extension/socket'), 'bad_origin');
+    const post = (path: string, origin?: string) =>
+      new Request(`http://127.0.0.1:1${path}`, {
+        method: 'POST',
+        ...(origin === undefined ? {} : { headers: { origin } }),
+      });
+    gateway.refused(post('/v1/extension/pair'));
+    gateway.refused(new Request('http://127.0.0.1:1/v1/extension/socket'));
+    gateway.refused(post('/v1/extension/challenge', 'chrome-extension://abcd'));
+    gateway.refused(post('/v1/extension/tickets', 'chrome-extension://abcd'));
     expect(situations.of('browser.extension.refused')).toEqual([
       { reason: 'bad_origin', step: 'pair' },
       { reason: 'bad_origin', step: 'connect' },
+      { reason: 'bad_id', step: 'challenge' },
+      { reason: 'bad_id', step: 'connect' },
     ]);
   });
 
@@ -328,14 +396,21 @@ describe('ExtensionGateway: pairing', () => {
     })) as Response;
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    const paired = (await response.json()) as { deviceId: string; token: string; daemonId: string };
+    const paired = (await response.json()) as {
+      deviceId: string;
+      token: string;
+      daemonId: string;
+      key: string;
+    };
     expect(paired.daemonId).toBe('daemon-1');
     expect(paired.token.length).toBeGreaterThanOrEqual(16);
+    expect(paired.key).toMatch(/^[0-9a-f]{64}$/);
     expect(devices.size).toBe(1);
     expect(situations.of('browser.extension.paired')).toEqual([
       { deviceId: paired.deviceId, label: 'Opera', devices: 1 },
     ]);
     expect(JSON.stringify(situations.recorded)).not.toContain(paired.token);
+    expect(JSON.stringify(situations.recorded)).not.toContain(paired.key);
     // The code is spent.
     await expect(
       call('pairExtension', { body: { code: CODE, name: 'Opera' } }),
@@ -410,6 +485,16 @@ describe('ExtensionGateway: pairing', () => {
     ]);
   });
 
+  it('makes a key of its own for each extension, and keeps the id of the Origin it paired from', async () => {
+    const { pair1, devices } = await harness();
+    const first = await pair1('Opera', 'chrome-extension://aaaa');
+    const second = await pair1('Edge');
+    expect(first.key).not.toBe(second.key);
+    expect(devices.extrasOf(first.deviceId)).toEqual({ key: first.key, originId: 'aaaa' });
+    expect(devices.extrasOf(second.deviceId)).toEqual({ key: second.key });
+    expect(devices.extrasOf('nope')).toBeUndefined();
+  });
+
   it('keeps the list of extensions apart from the remote devices: it is its own file', async () => {
     const { tmp, pair1 } = await harness();
     await pair1();
@@ -456,6 +541,169 @@ describe('ExtensionGateway: tickets', () => {
     expect(situations.of('browser.extension.refused')).toEqual(
       Array.from({ length: 5 }, () => ({ reason: 'bad_token', step: 'connect' })),
     );
+  });
+});
+
+describe('ExtensionGateway: the challenge', () => {
+  it('answers its id and the HMAC of the key over nonce and id, and lets the ticket through once', async () => {
+    const { pair1, challenge, ticketFor, situations } = await harness();
+    const device = await pair1();
+    const { nonce, answer } = await challenge(device.deviceId);
+    expect(answer).toEqual({
+      daemonId: 'daemon-1',
+      hmac: challengeProof(device.key, nonce, 'daemon-1'),
+    });
+    // The proof is the plain HMAC-SHA256 of the key over nonce || daemonId.
+    expect(
+      createHmac('sha256', Buffer.from(device.key, 'hex')).update(`${nonce}daemon-1`).digest('hex'),
+    ).toBe(answer.hmac);
+    // A proof made with another key is not this one.
+    expect(challengeProof('00'.repeat(32), nonce, 'daemon-1')).not.toBe(answer.hmac);
+    // The proof is for the next ticket, once.
+    await expect(ticketFor(device.token, { challenged: false })).resolves.toMatch(/^[\w-]{40,}$/);
+    await expect(ticketFor(device.token, { challenged: false })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(situations.of('browser.extension.refused')).toEqual([
+      { reason: 'no_challenge', step: 'connect' },
+    ]);
+  });
+
+  it('refuses a ticket to an extension that skipped the challenge, and tells it', async () => {
+    const { pair1, ticketFor, situations, gateway } = await harness();
+    const device = await pair1();
+    await expect(ticketFor(device.token, { challenged: false })).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'no_challenge' },
+    });
+    expect(gateway.tickets.size).toBe(0);
+    expect(situations.of('browser.extension.refused')).toEqual([
+      { reason: 'no_challenge', step: 'connect' },
+    ]);
+  });
+
+  it('a proof is good for the life of a ticket, not longer', async () => {
+    const { pair1, challenge, ticketFor } = await harness();
+    const device = await pair1();
+    await challenge(device.deviceId);
+    clock.at += EXTENSION_TICKET_TTL_MS;
+    await expect(ticketFor(device.token, { challenged: false })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    clock.at -= EXTENSION_TICKET_TTL_MS;
+  });
+
+  it('a proof of one extension does not open the ticket of another', async () => {
+    const { pair1, challenge, ticketFor } = await harness();
+    const one = await pair1('Opera');
+    const other = await pair1('Edge');
+    await challenge(one.deviceId);
+    await expect(ticketFor(other.token, { challenged: false })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+
+  it('with verify_daemon off, an extension without the challenge gets its ticket', async () => {
+    const { pair1, ticketFor, situations } = await harness({ verify_daemon: 'off' });
+    const device = await pair1();
+    await expect(ticketFor(device.token, { challenged: false })).resolves.toMatch(/^[\w-]{40,}$/);
+    expect(situations.of('browser.extension.refused')).toEqual([]);
+  });
+
+  it('with verify_daemon off, the challenge is still answered', async () => {
+    const { pair1, challenge } = await harness({ verify_daemon: 'off' });
+    const device = await pair1();
+    const { answer } = await challenge(device.deviceId);
+    expect(answer.daemonId).toBe('daemon-1');
+  });
+
+  it('does not answer for a device it does not know, and tells it', async () => {
+    const { challenge, situations } = await harness();
+    await expect(challenge('nobody')).rejects.toMatchObject({
+      code: 'unauthorized',
+      details: { reason: 'bad_challenge' },
+    });
+    expect(situations.of('browser.extension.refused')).toEqual([
+      { reason: 'bad_challenge', step: 'challenge' },
+    ]);
+  });
+
+  it('does not answer for a device revoked in the meantime', async () => {
+    const { pair1, challenge, call } = await harness();
+    const device = await pair1();
+    await call('revokeExtensionDevice', { params: { id: device.deviceId } });
+    await expect(challenge(device.deviceId)).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+
+  it('forgets the proofs when the token of the API is rotated', async () => {
+    const { pair1, challenge, gateway, rotated } = await harness();
+    const device = await pair1();
+    await challenge(device.deviceId);
+    expect(gateway.passes.size).toBe(1);
+    for (const listener of rotated) listener();
+    expect(gateway.passes.size).toBe(0);
+  });
+});
+
+describe('ExtensionGateway: the id of the extension (Origin)', () => {
+  const ID = 'abcdefghijklmnop';
+  const OTHER = 'ponmlkjihgfedcba';
+
+  it('pins the id of the pairing: another id gets 403 on the challenge, the ticket and the socket', async () => {
+    const { pair1, challenge, ticketFor, situations, call } = await harness();
+    const device = await pair1('Opera', `chrome-extension://${ID}`);
+    await expect(
+      challenge(device.deviceId, undefined, `chrome-extension://${OTHER}`),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'bad_id' } });
+    // The right id answers the challenge; another one then asks for the ticket with the token.
+    await challenge(device.deviceId, undefined, `chrome-extension://${ID}`);
+    await expect(
+      ticketFor(device.token, { challenged: false, origin: `chrome-extension://${OTHER}` }),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'bad_id' } });
+    // The right id gets the ticket (its proof was not used up by the refusal).
+    const ticket = await ticketFor(device.token, {
+      challenged: false,
+      origin: `chrome-extension://${ID}`,
+    });
+    // A ticket asked from one id is not good at the socket of another.
+    const request = new Request('http://127.0.0.1:4242/v1/extension/socket', {
+      headers: { upgrade: 'websocket', origin: `chrome-extension://${OTHER}` },
+    });
+    await expect(
+      call('openExtensionSocket', { query: { ticket }, request, upgrade: vi.fn() }),
+    ).resolves.toMatchObject({ status: 401 });
+    expect(situations.of('browser.extension.refused')).toEqual([
+      { reason: 'bad_id', step: 'challenge' },
+      { reason: 'bad_id', step: 'connect' },
+      { reason: 'bad_token', step: 'connect' },
+    ]);
+  });
+
+  it('a device paired from no id (the owner called it by hand) is not pinned', async () => {
+    const { pair1, ticketFor } = await harness();
+    const device = await pair1();
+    await expect(
+      ticketFor(device.token, { origin: `chrome-extension://${OTHER}` }),
+    ).resolves.toMatch(/^[\w-]{40,}$/);
+  });
+
+  it('the same id gets its ticket and its socket', async () => {
+    const { pair1, ticketFor, call } = await harness();
+    const device = await pair1('Opera', `chrome-extension://${ID}`);
+    const ticket = await ticketFor(device.token, { origin: `chrome-extension://${ID}` });
+    let opened = false;
+    const request = new Request('http://127.0.0.1:4242/v1/extension/socket', {
+      headers: { upgrade: 'websocket', origin: `chrome-extension://${ID}` },
+    });
+    await call('openExtensionSocket', {
+      query: { ticket },
+      request,
+      upgrade: () => {
+        opened = true;
+        return Promise.resolve(new Response(null, { status: 200 }));
+      },
+    });
+    expect(opened).toBe(true);
   });
 });
 
