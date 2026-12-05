@@ -291,21 +291,38 @@ async function startWorld(): Promise<World> {
     return Promise.resolve();
   });
 
-  // The service worker of the extension shows its id.
-  const worker = await until('the service worker of the extension', async () => {
+  // The service worker of the extension shows its id. Chromium has workers of its own, so the worker is
+  // the one that answers with the manifest of the bundle.
+  const seen = new Set<string>();
+  const extensionId = await until('the service worker of the extension', async () => {
     const { targetInfos } = await cdp.send('Target.getTargets');
-    const found = (Array.isArray(targetInfos) ? targetInfos : [])
-      .map(asJson)
-      .find(
-        (info) =>
-          info.type === 'service_worker' &&
-          typeof info.url === 'string' &&
-          info.url.startsWith('chrome-extension://') &&
-          info.url.endsWith('/background.js'),
-      );
-    return found?.url as string | undefined;
+    for (const info of (Array.isArray(targetInfos) ? targetInfos : []).map(asJson)) {
+      if (info.type !== 'service_worker' || typeof info.url !== 'string') continue;
+      if (!info.url.startsWith('chrome-extension://')) continue;
+      seen.add(info.url);
+      const attached = await cdp
+        .send('Target.attachToTarget', {
+          targetId: info.targetId,
+          flatten: true,
+        })
+        .catch(() => undefined);
+      if (attached === undefined) continue;
+      const answer = await cdp
+        .send(
+          'Runtime.evaluate',
+          { expression: 'chrome.runtime.getManifest().name', returnByValue: true },
+          String(attached.sessionId),
+        )
+        .catch(() => undefined);
+      await cdp
+        .send('Target.detachFromTarget', { sessionId: attached.sessionId })
+        .catch(() => undefined);
+      if (asJson(answer?.result ?? {}).value === 'OTheater') return new URL(info.url).host;
+    }
+    return undefined;
+  }).catch((error: unknown) => {
+    throw new Error(`${String(error)}; workers seen: ${JSON.stringify([...seen])}`);
   });
-  const extensionId = new URL(worker).host;
 
   // The popup page: the Producer's side of the extension. Its messages are what its buttons send.
   const popupTarget = await cdp.send('Target.createTarget', {
