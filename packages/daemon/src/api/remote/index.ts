@@ -96,6 +96,10 @@ const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   'deleteWebSession',
   // Phase 12, P19 [proposta]: the list of the nodes of the tailnet (names and addresses) is administration.
   'getDiscovery',
+  // Phase 12, P17 [proposta]: the extension's pairing code, its list and its revocation are the owner's.
+  'createExtensionPairCode',
+  'listExtensionDevices',
+  'revokeExtensionDevice',
 ]);
 
 const REDEEM_PATH = '/v1/pair/redeem';

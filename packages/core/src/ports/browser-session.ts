@@ -6,10 +6,12 @@ export const BROWSER_SESSION_PORT_VERSION = '0.1.0';
 
 /**
  * The profiles an adapter can run (architecture 5.19, N40): `shared` is one profile of OTheater for
- * every scenario, `per_scenario` is one isolated profile for each. `extension` and `import` are
- * profile modes of the configuration that no adapter of this phase has; they are not here.
+ * every scenario, `per_scenario` is one isolated profile for each, and `extension` (Phase 12, P17)
+ * is the Producer's own browser, driven through the browser extension: the tabs and the profile
+ * are the Producer's, and an adapter that has no extension link never runs it. `import` is a
+ * profile mode of the configuration that no adapter has; it is not here.
  */
-export const BROWSER_PROFILE_MODES = ['shared', 'per_scenario'] as const;
+export const BROWSER_PROFILE_MODES = ['shared', 'per_scenario', 'extension'] as const;
 export type BrowserProfileMode = (typeof BROWSER_PROFILE_MODES)[number];
 
 /** One request of a page, as the guard sees it before it leaves the browser. */

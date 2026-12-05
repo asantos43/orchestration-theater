@@ -86,6 +86,12 @@ export interface DataPaths {
   readonly apiTlsCert: string;
   /** The paired devices (`ot pair`): name, date and the hash of the token of each, never the token. Mode 0600. */
   readonly apiDevices: string;
+  /**
+   * The paired browser extensions (Phase 12, P17): the same file as `apiDevices`, kept apart so a
+   * token of an extension is never one of a remote device (the first lets in the loopback sockets of
+   * the extension only, the second the remote API). Mode 0600.
+   */
+  readonly apiExtensionDevices: string;
   /** The id of the daemon (N168): a UUID made on the first start. Goes into a backup and back with `ot restore`. */
   readonly daemonId: string;
   /**
@@ -133,6 +139,7 @@ export function dataPaths(
     apiTlsKey: resolve(root, 'api-tls-key.pem'),
     apiTlsCert: resolve(root, 'api-tls-cert.pem'),
     apiDevices: resolve(root, 'api-devices.json'),
+    apiExtensionDevices: resolve(root, 'api-extension-devices.json'),
     daemonId: resolve(root, DAEMON_ID_FILE),
     bin: resolve(root, 'bin'),
     adapters: resolve(root, 'adapters'),

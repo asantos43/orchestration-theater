@@ -1683,6 +1683,8 @@ export const BROWSER_SCREEN_CONFIG_MODES = ['off', 'view', 'control'] as const;
 export const BROWSER_CONTROL_AGENT_MODES = ['refuse', 'wait'] as const;
 export const BROWSER_APPROVAL_CHANNEL_MODES = ['auto', 'permission', 'prompt'] as const;
 export const BROWSER_INDICATE_MODES = ['off', 'on'] as const;
+export const BROWSER_TAB_MODES = ['group', 'any'] as const;
+export const BROWSER_EXTENSION_MODES = ['on', 'off'] as const;
 export type BrowserApprovalChannelMode = (typeof BROWSER_APPROVAL_CHANNEL_MODES)[number];
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
@@ -1796,6 +1798,36 @@ export const BrowserConfigSchema = z
         idle_release_ms: z.int().min(0).default(120_000),
         agent_while_producer: z.enum(BROWSER_CONTROL_AGENT_MODES).default('refuse'),
         wait_ms: z.int().min(0).default(30_000),
+      })
+      .prefault({}),
+    /**
+     * [proposta] Which tabs of the Producer's browser the agent may drive when `profile` is
+     * `extension` (Phase 12, P17). `group` (default): only the tab group named after the scenario,
+     * which the extension creates; `any`: also the tabs the Producer shares with the agent through
+     * the extension. Global only: `any` widens what the agent reaches, so a scenario cannot ask for it.
+     */
+    tabs: z.enum(BROWSER_TAB_MODES).default('group'),
+    /**
+     * [proposta] The browser extension of the Producer (Phase 12, P17). Global only. `mode`: `on`
+     * (default) mounts the three routes the extension calls and lets it connect; `off` mounts none
+     * (the `extension` profile then finds no extension, as with none paired). `wait_timeout`:
+     * how long a browser tool waits for an extension to connect when `fallback` is `wait`, in ms
+     * (`0` refuses at once); `command_timeout`: the longest an extension may take to answer a
+     * command, in ms; `max_sockets` and `max_devices`: how many extensions may be connected and
+     * paired at once; `heartbeat`: the ping of the socket, in ms; `touch_hold`: how long the agent's
+     * writes wait after the Producer touched the tab, in ms (`0` never holds); `max_result`: the
+     * largest answer an extension may send to one command (a screenshot, a tree), in bytes.
+     */
+    extension: z
+      .strictObject({
+        mode: z.enum(BROWSER_EXTENSION_MODES).default('on'),
+        wait_timeout: z.int().min(0).default(60_000),
+        command_timeout: z.int().min(1).default(30_000),
+        max_sockets: z.int().min(1).default(2),
+        max_devices: z.int().min(1).default(8),
+        max_result: z.int().min(1).default(16_777_216),
+        heartbeat: z.int().min(1).default(15_000),
+        touch_hold: z.int().min(0).default(5_000),
       })
       .prefault({}),
     /**

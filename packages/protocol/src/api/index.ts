@@ -13,6 +13,7 @@ export * from './browser.js';
 export * from './layout.js';
 export * from './admin.js';
 export * from './web.js';
+export * from './extension.js';
 export * from './pairing.js';
 export * from './attachments.js';
 export * from './attempts.js';

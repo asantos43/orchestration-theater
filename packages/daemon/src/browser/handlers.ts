@@ -9,6 +9,7 @@ import {
   PermissionDenied,
   Transient,
   type BrowserPageState,
+  type BrowserProfileMode,
   type BrowserScope,
   type BrowserSession,
   type JsonObject,
@@ -29,6 +30,7 @@ import { runEffect, type EffectVerdict } from '../workspace/effects.js';
 import { stepFor, stepsOf } from '../workspace/steps.js';
 import { WriteApprovals, type AskApproval, type AskBrowserPermission } from './approval.js';
 import { BrowserControl } from './control.js';
+import { ExtensionStopped } from './extension/errors.js';
 import { FileOrigin, type FileRefusal, type IsSecretPath } from './file-origin.js';
 import { makeGuard, parseOpenUrl, type GuardRefusal } from './guard.js';
 import {
@@ -57,7 +59,20 @@ export interface BrowserToolsDeps extends ToolsDeps {
    * their own, which nothing else sees (the Producer cannot take the page).
    */
   readonly control?: BrowserControl | undefined;
+  /**
+   * The profile a call runs in (Phase 12, P17): with the browser extension it may wait for the
+   * extension to connect (`browser.fallback: wait`). `undefined`: {@link effectiveProfile}, which
+   * knows no extension.
+   */
+  readonly profile?: ProfileResolver | undefined;
 }
+
+/** Says which profile a call of `scenarioId` runs in; refuses (a `ToolFailure`) when none can. */
+export type ProfileResolver = (
+  config: BrowserConfig,
+  scenarioId: string,
+  signal?: AbortSignal,
+) => Promise<BrowserProfileMode>;
 
 export const BROWSER_TOOL_NAMES = [
   'browser_open',
@@ -286,7 +301,7 @@ export class BrowserTools {
     }
     let profile: ReturnType<typeof effectiveProfile>;
     try {
-      profile = effectiveProfile(config);
+      profile = await this.#profile(config, scenarioId);
     } catch (error) {
       throw error instanceof ToolFailure ? new PermissionDenied(error.message) : error;
     }
@@ -519,9 +534,19 @@ export class BrowserTools {
     });
   }
 
+  #profile(config: BrowserConfig, scenarioId: string): Promise<BrowserProfileMode> {
+    const resolve = this.#deps.profile;
+    return resolve === undefined
+      ? Promise.resolve().then(() => effectiveProfile(config))
+      : resolve(config, scenarioId);
+  }
+
   /** What the adapter and the rules throw, as the tools' own failures (the stable codes of the agent). */
   #mapError(error: unknown, ctx: CallState): Error {
     if (error instanceof ToolFailure) return error;
+    // The Producer pressed "Parar": no rule of the scenario said no, so the reason is its own.
+    if (error instanceof ExtensionStopped)
+      return new ToolRefusal('extension_stopped', error.message);
     if (error instanceof PermissionDenied) {
       const refusal = ctx.lastRefusal;
       return new ToolRefusal(refusal?.code ?? 'blocked', refusal?.reason ?? error.message);
@@ -543,7 +568,7 @@ export class BrowserTools {
     const { call, action, scenarioId } = ctx;
     const { config, scenario } = settings;
 
-    const profile = effectiveProfile(config);
+    const profile = await this.#profile(config, scenarioId);
     const files = await this.#fileOrigin();
     const roots = [scenario.folder, call.caller.worktree].filter(
       (root): root is string => typeof root === 'string' && root !== '',
