@@ -3,6 +3,7 @@ import { WEB_SESSION_COOKIE, type WebSessionRejectReason } from '@otheater/proto
 import type { Logger } from '../../logger.js';
 import type { SituationSink } from '../../situations.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
+import type { PairThrottle } from '../pair-throttle.js';
 import { webSecurityHeaders } from './headers.js';
 import { WebSessions } from './sessions.js';
 import { serveStaticFile, webNotBuiltResponse } from './static.js';
@@ -32,6 +33,8 @@ export interface WebGatewayOptions {
   readonly now: () => number;
   readonly logger: Logger;
   readonly situations?: SituationSink;
+  /** The limit by window of the redeems, shared with the device and the extension (P21c, A5). */
+  readonly pairThrottle?: PairThrottle;
   /** The random source of the codes and cookies; a test passes a counter. */
   readonly random?: (size: number) => Buffer;
 }
@@ -155,8 +158,11 @@ export class WebGateway {
           this.recordRejected('bad_origin');
           throw new ApiFailure('forbidden', 'The Origin is not allowed');
         }
+        // The window of the failed redeems, shared with the device and the extension (P21c, A5).
+        this.#options.pairThrottle?.guard('web');
         const result = this.sessions.redeem(body.code);
         if (!result.ok) {
+          this.#options.pairThrottle?.failed();
           this.recordRejected(result.reason);
           throw new ApiFailure('unauthorized', 'The code is not valid', {
             details: { reason: result.reason },

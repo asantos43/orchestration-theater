@@ -8,6 +8,8 @@ import {
 } from '@otheater/protocol';
 import { ApiFailure, type ApiHandlers } from '../../api/handlers.js';
 import type { DeviceSession, DeviceStore } from '../../api/remote/devices.js';
+import { requirePairName } from '../../api/pair-name.js';
+import type { PairThrottle } from '../../api/pair-throttle.js';
 import type { PairCodes } from '../../api/remote/pair-code.js';
 import type { ApiServer, ExtensionHooks } from '../../api/server.js';
 import type { Logger } from '../../logger.js';
@@ -121,6 +123,8 @@ export interface ExtensionGatewayOptions {
   readonly hub: ExtensionHub;
   readonly devices: DeviceStore;
   readonly pairCodes: PairCodes;
+  /** The limit by window of the redeems, shared with the device and the web (P21c, A5). */
+  readonly pairThrottle?: PairThrottle;
   readonly daemonId: string;
   readonly settings: () => ExtensionSettings;
   /** `api.chat.max_queued_messages`. */
@@ -200,10 +204,14 @@ export class ExtensionGateway implements ExtensionHooks {
       'pairExtension',
       async ({ body, request }) => {
         const maxDevices = this.#options.settings().max_devices;
+        // Cleaned, and the window checked, before the code is spent (P21c, A5 and A9).
+        const name = requirePairName(body.name);
+        this.#options.pairThrottle?.guard('extension');
         const outcome = pairCodes.redeem(body.code, () =>
           devices.size >= maxDevices ? 'devices_full' : undefined,
         );
         if (!outcome.ok) {
+          if (outcome.reason !== 'devices_full') this.#options.pairThrottle?.failed();
           this.#refused(this.#pairReason(outcome.reason), 'pair');
           if (outcome.reason === 'devices_full') {
             throw new ApiFailure('conflict', 'The list of extensions is full', {
@@ -217,13 +225,13 @@ export class ExtensionGateway implements ExtensionHooks {
         // The key of the challenge (P21b): made here, shown once, kept for this device only.
         const key = randomBytes(32).toString('hex');
         const originId = extensionIdOf(request);
-        const added = await devices.add(body.name, {
+        const added = await devices.add(name, {
           key,
           ...(originId === undefined ? {} : { originId }),
         });
         situations.record('browser.extension.paired', {
           deviceId: added.id,
-          label: body.name,
+          label: name,
           devices: added.devices,
         });
         logger.info(

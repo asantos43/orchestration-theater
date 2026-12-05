@@ -59,6 +59,7 @@ export const createWebSession = defineRoute({
     'Trade a one-use code for the session cookie (HttpOnly, SameSite=Strict); needs no token',
   body: WebSessionRequestSchema,
   response: WebSessionSchema,
+  errors: ['rate_limited'],
 });
 
 /** What `DELETE /v1/web/session` answers. */

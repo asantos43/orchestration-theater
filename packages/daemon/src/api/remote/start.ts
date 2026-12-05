@@ -3,6 +3,7 @@ import type { DaemonConfig } from '../../config.js';
 import type { Logger } from '../../logger.js';
 import type { DataPaths } from '../../paths.js';
 import type { SituationSink } from '../../situations.js';
+import { makePairThrottle, type PairThrottle } from '../pair-throttle.js';
 import { DeviceStore } from './devices.js';
 import { RemoteGateway } from './index.js';
 import { pickVpnInterface, systemInterfaces, type InterfaceLister } from './interfaces.js';
@@ -16,6 +17,8 @@ export interface StartRemoteOptions {
   readonly random?: () => number;
   /** How often the date of last use of a device is written, in ms. */
   readonly saveEveryMs?: number;
+  /** The limit by window of the redeems shared by the three pairings (P21c, A5); else it makes its own. */
+  readonly pairThrottle?: PairThrottle;
 }
 
 /**
@@ -51,6 +54,12 @@ export async function startRemoteGateway(
     now,
     logger,
     ...(options.saveEveryMs === undefined ? {} : { saveEveryMs: options.saveEveryMs }),
+    // A7 (P21c): a device not used for `api.remote_device_idle_expiry` is refused and removed.
+    idleExpiryMs: api.remote_device_idle_expiry,
+    onIdleExpired: ({ deviceId, devices: left }) => {
+      logger.info({ deviceId, devices: left }, 'a device was removed: its token sat idle');
+      situations?.record('api.device.revoked', { deviceId, devices: left, reason: 'idle' });
+    },
   });
   const pairCodes = new PairCodes({
     ttlMs: api.pair.ttl,
@@ -64,6 +73,7 @@ export async function startRemoteGateway(
     deviceScope: api.remote_device_scope,
     devices,
     pairCodes,
+    pairThrottle: options.pairThrottle ?? makePairThrottle(config, { now, logger, situations }),
     maxDevices: api.pair.max_devices,
     // Phase 12, P19: `auto` answers the probe only while this daemon looks for others itself.
     beacon:

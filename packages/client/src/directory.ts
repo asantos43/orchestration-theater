@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { DaemonIdSchema, type ApiStatus, type DaemonId } from '@otheater/protocol';
 import { z } from 'zod';
+import type { WebSocketConstructor } from './chat-socket.js';
 import { ApiClient, type CallControl, type FetchLike } from './client.js';
 import { DaemonDirectoryError } from './errors.js';
 
@@ -103,6 +104,12 @@ export interface DaemonDirectoryOptions {
    * directory (`createNodeDaemonDirectory`) pins the entries that have a fingerprint.
    */
   readonly fetchFor?: ((entry: DaemonFetchTarget) => FetchLike | undefined) | undefined;
+  /**
+   * A socket class for one entry, or `undefined` for the runtime's `WebSocket` (Phase 12, P21c, A6): the
+   * twin of `fetchFor` for the chat, terminal and browser sockets, where the same pin plugs in.
+   */
+  readonly webSocketFor?:
+    ((entry: DaemonFetchTarget) => WebSocketConstructor | undefined) | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -174,6 +181,7 @@ export class DaemonDirectory {
   readonly #local: LocalDaemonSource | undefined;
   readonly #fetch: FetchLike | undefined;
   readonly #fetchFor: DaemonDirectoryOptions['fetchFor'];
+  readonly #webSocketFor: DaemonDirectoryOptions['webSocketFor'];
   readonly #timeoutMs: number | undefined;
   /** Writes run one after another, so two `add` at once keep both. */
   #tail: Promise<unknown> = Promise.resolve();
@@ -183,6 +191,7 @@ export class DaemonDirectory {
     this.#local = options.local;
     this.#fetch = options.fetch;
     this.#fetchFor = options.fetchFor;
+    this.#webSocketFor = options.webSocketFor;
     this.#timeoutMs = options.timeoutMs;
   }
 
@@ -297,6 +306,7 @@ export class DaemonDirectory {
       token: entry.token,
       daemonId: entry.daemonId,
       fetch: this.#fetchOf(entry),
+      webSocket: this.#webSocketFor?.(entry),
       timeoutMs: this.#timeoutMs,
     });
   }

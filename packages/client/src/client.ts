@@ -64,6 +64,12 @@ export interface ApiClientOptions {
    */
   readonly daemonId?: DaemonId | undefined;
   readonly fetch?: FetchLike | undefined;
+  /**
+   * The socket class of `chat`, `terminal` and `browser` when a call does not give its own. Default: the
+   * `WebSocket` of the runtime. Where `fetch` is pinned to a certificate (Phase 12, P18a), this is the
+   * place of the same pin for the sockets (`pinnedWebSocket`, P21c, A6; N439). [proposta]
+   */
+  readonly webSocket?: WebSocketConstructor | undefined;
   /** Deadline of one call in milliseconds; `0` means none. Default {@link DEFAULT_TIMEOUT_MS}. */
   readonly timeoutMs?: number | undefined;
 }
@@ -153,6 +159,7 @@ export class ApiClient {
   readonly auth: 'bearer' | 'cookie';
   readonly #token: string | undefined;
   readonly #fetch: FetchLike;
+  readonly #webSocket: WebSocketConstructor | undefined;
   readonly #timeoutMs: number;
 
   constructor(options: ApiClientOptions) {
@@ -161,6 +168,7 @@ export class ApiClient {
     this.auth = options.token === undefined ? 'cookie' : 'bearer';
     this.daemonId = options.daemonId;
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
+    this.#webSocket = options.webSocket;
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
@@ -737,7 +745,7 @@ export class ApiClient {
       {
         url: this.url,
         daemonId: this.daemonId,
-        webSocket,
+        webSocket: webSocket ?? this.#webSocket,
         createTicket: (id, signal) =>
           this.call(API_ROUTES.createChatTicket, { body: { scenarioId: id }, signal }),
       },
@@ -761,7 +769,7 @@ export class ApiClient {
       {
         url: this.url,
         daemonId: this.daemonId,
-        webSocket,
+        webSocket: webSocket ?? this.#webSocket,
         createTicket: (id, signal) =>
           this.call(API_ROUTES.createTerminalTicket, { body: { scenarioId: id }, signal }),
       },
@@ -786,7 +794,7 @@ export class ApiClient {
       {
         url: this.url,
         daemonId: this.daemonId,
-        webSocket,
+        webSocket: webSocket ?? this.#webSocket,
         createTicket: (id, signal) =>
           this.call(API_ROUTES.createBrowserTicket, { body: { scenarioId: id }, signal }),
       },

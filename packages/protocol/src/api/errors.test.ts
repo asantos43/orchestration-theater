@@ -55,6 +55,8 @@ describe('the code table', () => {
       not_found: 404,
       conflict: 409,
       payload_too_large: 413,
+      quota_exhausted: 429,
+      rate_limited: 429,
       unavailable: 503,
       recovering: 503,
       internal: 500,

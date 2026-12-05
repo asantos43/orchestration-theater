@@ -54,7 +54,8 @@ export function normalizePin(raw: string): string | undefined {
   return /^[0-9a-f]{64}$/.test(hex) ? hex : undefined;
 }
 
-class PinnedAgent extends Agent {
+/** The agent that checks the SHA-256 of the certificate before any byte goes out; the pinned `WebSocket` uses it too. */
+export class PinnedAgent extends Agent {
   readonly #pin: string;
 
   constructor(pin: string) {

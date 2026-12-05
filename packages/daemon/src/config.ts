@@ -903,6 +903,16 @@ export const API_REMOTE_DEVICE_SCOPES = ['use', 'operate', 'full'] as const;
 export type ApiRemoteDeviceScope = (typeof API_REMOTE_DEVICE_SCOPES)[number];
 
 /**
+ * `api.pair.throttle` (Phase 12, P21c, A5; N439) [proposta]: `window` (default) counts the failed
+ * redeems of a pairing code (of a device, of the web and of the extension, all in one count) and, past
+ * `api.pair.throttle_max` of them in the last `api.pair.throttle_window`, answers 429 `rate_limited`
+ * with `Retry-After` to every redeem until the window has room again; `off` leaves only the limit per
+ * code (`api.pair.max_attempts`).
+ */
+export const API_PAIR_THROTTLE_MODES = ['window', 'off'] as const;
+export type ApiPairThrottleMode = (typeof API_PAIR_THROTTLE_MODES)[number];
+
+/**
  * `api.proxy.listener` (Phase 12, P21a; N396, N439) [proposta]: where the reverse proxy reaches the API.
  * `dedicated` (default) opens a second loopback port only for the proxy: whatever arrives there is the
  * `proxy` channel, with no header to inspect, and a request that carries proxy headers (or the public
@@ -4287,12 +4297,30 @@ export const DaemonConfigSchema = z
             max_attempts: z.int().min(1).max(20).default(5),
             /** [proposta: 16] Devices paired at once; past it a pairing is refused until one is revoked. */
             max_devices: z.int().min(1).max(256).default(16),
+            /** [proposta] `window` (default) or `off`: see `API_PAIR_THROTTLE_MODES`. */
+            throttle: z.enum(API_PAIR_THROTTLE_MODES).default('window'),
+            /**
+             * [proposta: 10] Failed redeems, of every pairing together, the window takes before it
+             * answers 429. One code takes 5 wrong tries before it burns, so 10 leaves room for two
+             * honest mistakes of the owner and still caps a guess at 10 a minute for the whole daemon
+             * (a code lives 2 minutes, so a guess has at most ~20 tries of 10^6).
+             */
+            throttle_max: z.int().min(1).max(1000).default(10),
+            /** [proposta: 1m] The window that `throttle_max` counts in. */
+            throttle_window: DurationSchema.prefault('1m'),
           })
           .prefault({}),
         /** [proposta] `refuse` (default) or `accept`: see `API_REMOTE_OWNER_TOKEN_MODES`. */
         remote_owner_token: z.enum(API_REMOTE_OWNER_TOKEN_MODES).default('refuse'),
         /** [proposta] `use` (default), `operate` or `full`: see `API_REMOTE_DEVICE_SCOPES`. */
         remote_device_scope: z.enum(API_REMOTE_DEVICE_SCOPES).default('use'),
+        /**
+         * [proposta: 90d] A paired device whose token was not used for this long is refused and
+         * removed (event `api.device.revoked` with `reason: idle`), so a lost phone that nobody
+         * revoked stops being a key. `off` keeps a device until the owner revokes it. A device that
+         * was paired before the key counts from the first read of the list.
+         */
+        remote_device_idle_expiry: OffOrDurationSchema.prefault('90d'),
         cors: z
           .strictObject({
             /**

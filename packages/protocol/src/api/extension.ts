@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { BROWSER_EXTENSION_STOP_SOURCES } from '../browser-extension-events.js';
 import { CHAT_TICKET_PARAM, ChatTicketSchema } from './chat.js';
-import { PairCodeDigitsSchema, DeviceNameSchema } from './pairing.js';
+import { PairCodeDigitsSchema, DeviceNameSchema, RawDeviceNameSchema } from './pairing.js';
 import { defineRoute, defineRoutes } from './route.js';
 
 /**
@@ -197,7 +197,8 @@ export const ExtensionClosedTabSchema = z.strictObject({ closed: z.boolean() });
 /** The body of `POST /v1/extension/pair`: the code the person typed in the popup, and a name. */
 export const ExtensionPairRequestSchema = z.strictObject({
   code: PairCodeDigitsSchema,
-  name: DeviceNameSchema,
+  /** Cleaned by `cleanPairName` before it is used (P21c, A9). */
+  name: RawDeviceNameSchema,
 });
 export type ExtensionPairRequest = z.infer<typeof ExtensionPairRequestSchema>;
 
@@ -231,7 +232,7 @@ export const pairExtension = defineRoute({
   summary: 'Trade the code of six digits for the token of an extension; needs no token',
   body: ExtensionPairRequestSchema,
   response: ExtensionPairedSchema,
-  errors: ['unauthorized', 'conflict', 'forbidden'],
+  errors: ['unauthorized', 'conflict', 'forbidden', 'rate_limited'],
 });
 
 /** The body of `POST /v1/extension/challenge`: who is asking, and a nonce the extension just made. */
