@@ -14,6 +14,13 @@
 export const FIDELITY_MODES = ['fail', 'report', 'off'] as const;
 export type FidelityMode = (typeof FIDELITY_MODES)[number];
 
+/**
+ * `grayscale` launches Chromium with `--disable-lcd-text`, so both pages draw text with grayscale
+ * antialiasing whatever the machine's fontconfig says; `system` keeps what fontconfig asks for.
+ */
+export const TEXT_ANTIALIAS_MODES = ['grayscale', 'system'] as const;
+export type TextAntialias = (typeof TEXT_ANTIALIAS_MODES)[number];
+
 export const THEMES = ['light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -30,6 +37,14 @@ export interface FidelityConfig {
   readonly height: number;
   /** [proposta] `web.fidelity.outDir` (env `OT_WEB_FIDELITY_OUT`): where the captures, the diffs and the report go (the CI uploads it as an artifact). */
   readonly outDir: string;
+  /**
+   * [proposta] `web.fidelity.textAntialias` (env `OT_WEB_FIDELITY_TEXT_ANTIALIAS`). With subpixel
+   * (LCD) text, Chromium falls back to grayscale in some layers and not in others, and the mockup and
+   * the web split their layers differently: the CI runner, whose fontconfig asks for subpixel text,
+   * saw the workflows pane at 0.208% from that alone (P21d), while the same pages drawn in grayscale
+   * differ by 0.019%. The comparison is about layout and color, not about the antialiasing mode.
+   */
+  readonly textAntialias: TextAntialias;
 }
 
 export const DEFAULT_FIDELITY_CONFIG: FidelityConfig = {
@@ -41,6 +56,7 @@ export const DEFAULT_FIDELITY_CONFIG: FidelityConfig = {
   pixelTolerance: 0.1,
   height: 900,
   outDir: 'fidelity-out',
+  textAntialias: 'grayscale',
 };
 
 export class FidelityConfigError extends Error {}
@@ -77,6 +93,18 @@ export function loadFidelityConfig(
     mode = found;
   }
 
+  const antialiasRaw = pick('OT_WEB_FIDELITY_TEXT_ANTIALIAS');
+  let textAntialias = defaults.textAntialias;
+  if (antialiasRaw !== undefined) {
+    const found = TEXT_ANTIALIAS_MODES.find((candidate) => candidate === antialiasRaw);
+    if (found === undefined) {
+      throw new FidelityConfigError(
+        `OT_WEB_FIDELITY_TEXT_ANTIALIAS=${antialiasRaw}: use ${TEXT_ANTIALIAS_MODES.join(', ')}`,
+      );
+    }
+    textAntialias = found;
+  }
+
   const thresholdRaw = pick('OT_WEB_FIDELITY_THRESHOLD');
   const widthsRaw = pick('OT_WEB_FIDELITY_WIDTHS');
   const toleranceRaw = pick('OT_WEB_FIDELITY_PIXEL_TOLERANCE');
@@ -103,6 +131,7 @@ export function loadFidelityConfig(
         ? defaults.height
         : Math.trunc(parseNumber('OT_WEB_FIDELITY_HEIGHT', heightRaw, 240, 4320)),
     outDir: pick('OT_WEB_FIDELITY_OUT') ?? defaults.outDir,
+    textAntialias,
   };
 }
 
