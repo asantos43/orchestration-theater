@@ -65,7 +65,9 @@ async function key(keys: string): Promise<string> {
   return app.settle();
 }
 
-const reads = (): Sent[] => sent.filter((request) => request.method === 'GET');
+// The read of the permissions the chat of the scenario makes (P15, parte 2) is not the tab's.
+const reads = (): Sent[] =>
+  sent.filter((request) => request.method === 'GET' && !request.path.endsWith('/permissions'));
 const writes = (): string[] =>
   sent.filter((request) => request.method === 'POST').map((request) => request.path);
 

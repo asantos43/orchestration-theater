@@ -180,22 +180,38 @@ export function permissionRequestLines(
   ];
   const room = options.height === undefined ? detail.length : Math.max(1, options.height - 4);
   const shown = detail.slice(0, room);
-  const time: Line =
+  // The time left is what matters: in a narrow panel the explaining words give way first, so the
+  // clock is never the part that is cut.
+  const inner = Math.max(0, width - 4);
+  const timeLines: Line[] =
     card.remainingMs === null
       ? [
-          seg(say('variants.permission.paused'), undefined, { dim: true }),
-          seg(` · ${say('variants.permission.noDeadline')}`, 'warn'),
+          [
+            seg(say('variants.permission.paused'), undefined, { dim: true }),
+            seg(` · ${say('variants.permission.noDeadline')}`, 'warn'),
+          ],
+          [seg(say('variants.permission.noDeadline'), 'warn')],
         ]
       : [
-          seg(
-            say('variants.permission.paused') + ` · ${say('variants.permission.deadline')} `,
-            undefined,
-            { dim: true },
-          ),
-          seg(deadlineBar(card.remainingMs, card.totalMs ?? 0), 'warn'),
-          seg(` ${deadlineText(card.remainingMs)}`, 'warn'),
-          seg(` · ${say('variants.permission.onTimeout')}`, undefined, { dim: true }),
+          [
+            seg(
+              say('variants.permission.paused') + ` · ${say('variants.permission.deadline')} `,
+              undefined,
+              { dim: true },
+            ),
+            seg(deadlineBar(card.remainingMs, card.totalMs ?? 0), 'warn'),
+            seg(` ${deadlineText(card.remainingMs)}`, 'warn'),
+            seg(` · ${say('variants.permission.onTimeout')}`, undefined, { dim: true }),
+          ],
+          [
+            seg(`${say('variants.permission.deadline')} `, undefined, { dim: true }),
+            seg(deadlineBar(card.remainingMs, card.totalMs ?? 0), 'warn'),
+            seg(` ${deadlineText(card.remainingMs)}`, 'warn'),
+          ],
+          [seg(deadlineText(card.remainingMs), 'warn')],
         ];
+  const time: Line =
+    timeLines.find((line) => lineWidth(line) <= inner) ?? timeLines[timeLines.length - 1] ?? [];
   const keys: Line = [
     seg(' a ', 'key'),
     seg(` ${say('variants.permission.once')}   `),
