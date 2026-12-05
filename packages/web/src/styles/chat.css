@@ -460,9 +460,6 @@
   opacity: 0.6;
   cursor: default;
 }
-.decision.perm.done {
-  opacity: 0.75;
-}
 .decision .chat-ctx {
   margin: 0 0 8px;
   color: var(--text);
