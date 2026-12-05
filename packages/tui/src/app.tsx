@@ -46,6 +46,8 @@ export interface AppProps {
   readonly chatSocket?: ChatPanelConfig['socket'];
   /** Where the history of the text box lives; in memory when absent. */
   readonly history?: ChatPanelConfig['history'];
+  /** The terminal the shell of `!` takes over (P13c); the real stdin and stdout when absent. For tests. */
+  readonly bangTerminal?: ChatPanelConfig['bangTerminal'];
   /** What each tab of the panel draws; they come in empty and each step fills its own. */
   readonly tabContent?: TabContentMap | undefined;
   /** The routes of the setup assistant (P17); default: the ones of the daemon's client. For tests. */
@@ -188,6 +190,7 @@ function Screen(props: AppProps): ReactNode {
           chat: props.settings.chat,
           input: props.settings.input,
           history: props.history,
+          bangTerminal: props.bangTerminal,
         }}
         tabContent={props.tabContent}
         setupApi={props.setupApi}

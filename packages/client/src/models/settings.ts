@@ -186,6 +186,15 @@ export type ChatDiffMode = (typeof CHAT_DIFF_MODES)[number];
 /** `ui.chat.highlight` (issue #570, N424): syntax colours in code blocks and diffs. */
 export const CHAT_HIGHLIGHT_MODES = ['on', 'off'] as const;
 export type ChatHighlightMode = (typeof CHAT_HIGHLIGHT_MODES)[number];
+/** `ui.chat.bang` (P13c): what `!` does in the TUI. */
+export const CHAT_BANG_MODES = ['auto', 'interactive', 'line'] as const;
+export type ChatBangMode = (typeof CHAT_BANG_MODES)[number];
+/** `ui.chat.bangSession` (P13c): the shell of `!` ends when the Producer leaves it, or stays in the daemon. */
+export const CHAT_BANG_SESSION_MODES = ['close', 'keep'] as const;
+export type ChatBangSessionMode = (typeof CHAT_BANG_SESSION_MODES)[number];
+/** `ui.chat.bangInput` (P13c): how the keys reach the shell of `!`. */
+export const CHAT_BANG_INPUT_MODES = ['auto', 'line', 'raw'] as const;
+export type ChatBangInputMode = (typeof CHAT_BANG_INPUT_MODES)[number];
 
 /** `ui.chat` (P12): the queue while the Director is in a turn, the `/` list, decisions and Esc. */
 export interface UiChatSettings {
@@ -220,6 +229,12 @@ export interface UiChatSettings {
   readonly diff: ChatDiffMode;
   /** Syntax colours in the code blocks and the diffs (issue #570): `on` or `off`. */
   readonly highlight: ChatHighlightMode;
+  /** What `!` does (P13c): `auto` (a bare `!` opens the shell), `interactive` (every `!`) or `line` (one-line run only). */
+  readonly bang: ChatBangMode;
+  /** The shell of `!` when the Producer leaves it (P13c): `close` ends it, `keep` leaves it running. */
+  readonly bangSession: ChatBangSessionMode;
+  /** How the keys reach the shell of `!` (P13c): `auto` follows the pseudo-terminal, `line` or `raw`. */
+  readonly bangInput: ChatBangInputMode;
 }
 
 export const MOUSE_MODES = ['full', 'wheel', 'off'] as const;
@@ -511,6 +526,9 @@ export const DEFAULT_CHAT: UiChatSettings = {
   links: 'click',
   diff: 'color',
   highlight: 'on',
+  bang: 'auto',
+  bangSession: 'close',
+  bangInput: 'auto',
 };
 
 export const DEFAULT_TUI_MOUSE: UiTuiMouseSettings = {
@@ -839,6 +857,13 @@ export function parseUiSettings(ui: unknown): UiSettings {
       links: oneOf(field(chat, 'links'), CHAT_LINKS_MODES, DEFAULT_CHAT.links),
       diff: oneOf(field(chat, 'diff'), CHAT_DIFF_MODES, DEFAULT_CHAT.diff),
       highlight: oneOf(field(chat, 'highlight'), CHAT_HIGHLIGHT_MODES, DEFAULT_CHAT.highlight),
+      bang: oneOf(field(chat, 'bang'), CHAT_BANG_MODES, DEFAULT_CHAT.bang),
+      bangSession: oneOf(
+        field(chat, 'bangSession'),
+        CHAT_BANG_SESSION_MODES,
+        DEFAULT_CHAT.bangSession,
+      ),
+      bangInput: oneOf(field(chat, 'bangInput'), CHAT_BANG_INPUT_MODES, DEFAULT_CHAT.bangInput),
     },
     input: parseInputSettings(field(source, 'input')),
     overview: parseOverviewSettings(field(source, 'overview')),

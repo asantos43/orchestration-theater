@@ -54,6 +54,9 @@ describe('parseUiSettings', () => {
         links: 'click',
         diff: 'color',
         highlight: 'on',
+        bang: 'auto',
+        bangSession: 'close',
+        bangInput: 'auto',
       },
       input: DEFAULT_UI_SETTINGS.input,
       overview: { confirm: 'always', recentEvents: 8, hiddenEvents: ['session.update'] },
@@ -137,6 +140,9 @@ describe('parseUiSettings', () => {
         links: 'osc8',
         diff: 'plain',
         highlight: 'off',
+        bang: 'interactive',
+        bangSession: 'keep',
+        bangInput: 'line',
       },
       input: { maxVisibleLines: 3 },
     });
@@ -158,7 +164,13 @@ describe('parseUiSettings', () => {
       links: 'osc8',
       diff: 'plain',
       highlight: 'off',
+      bang: 'interactive',
+      bangSession: 'keep',
+      bangInput: 'line',
     });
+    expect(parseUiSettings({ chat: { bang: 'always' } }).chat.bang).toBe('auto');
+    expect(parseUiSettings({ chat: { bangSession: 'forever' } }).chat.bangSession).toBe('close');
+    expect(parseUiSettings({ chat: { bangInput: 'keys' } }).chat.bangInput).toBe('auto');
     expect(parseUiSettings({ chat: { highlight: 'rainbow' } }).chat.highlight).toBe('on');
     expect(parseUiSettings({ chat: { markdown: 'all' } }).chat.markdown).toBe('all');
     expect(parseUiSettings({ chat: { markdown: 'rich' } }).chat.markdown).toBe('director');
