@@ -131,6 +131,22 @@
     "stage": "stage: {{state}}",
     "pendingOne": "{{n}} decision pending",
     "pendingMany": "{{n}} decisions pending",
+    "permission": {
+      "label": "Permission asked by an Actor",
+      "title": "⚑ Permission · {{who}} · {{kind}}",
+      "doneTitle": "✓ Permission answered · {{who}} · {{kind}}",
+      "direct": "direct session",
+      "reading": "reading the request...",
+      "more": "{{count}} more paths",
+      "host": "network:",
+      "chose": "You chose:",
+      "approve": "Approve once",
+      "deny": "Deny",
+      "deadline": "time left {{time}}",
+      "noDeadline": "no deadline",
+      "position": "{{n}} of {{total}}",
+      "failed": "The answer was not sent. Try again."
+    },
     "director": {
       "asleep": "Director asleep",
       "turn": "Director in a turn",
@@ -1144,8 +1160,15 @@
         "running": "● Execution",
         "critic": "Critic 0/2",
         "plan": "Plan 1/2",
-        "elapsed": "38 min",
-        "pending": "1 decision pending"
+        "elapsed": "38 min"
+      },
+      "permissions": {
+        "pm1": {
+          "title": "The Actor of D2 wants to open the domain to test the callback."
+        },
+        "pm2": {
+          "title": "The Actor of D3 wants to write outside the worktree, at the root of the project."
+        }
       },
       "system": {
         "author": {

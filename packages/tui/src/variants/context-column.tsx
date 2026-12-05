@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ContextColumnMode, DaemonStores, QuotaForecastMode } from '@otheater/client';
-import { waitKey } from '@otheater/client';
+import { livePermissions, safeText, selectScenarioPermissions, waitKey } from '@otheater/client';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Frame } from '../layout/frame.js';
@@ -67,6 +67,9 @@ export function useContextData(
   const demands = useStoreValue(stores.demands, (state) => state.byPlay);
   const waiting = useStoreValue(stores.demands, (state) => state.waiting);
   const diffs = useStoreValue(stores.trajectories, (state) => state.diffs);
+  const permissions = useStoreValue(stores.permissions, (state) =>
+    selectScenarioPermissions(state, scenarioId),
+  );
   const mine = useMemo(
     () => Object.values(plays).filter((play) => play.scenarioId === scenarioId),
     [plays, scenarioId],
@@ -109,8 +112,20 @@ export function useContextData(
         });
       }
     }
+    // A permission asked (P15, parte 2) waits for the person: blocked, with the hour it ends.
+    for (const item of livePermissions(permissions, now)) {
+      const end = item.deadlineAt === null ? Number.NaN : Date.parse(item.deadlineAt);
+      items.push({
+        id: `permission:${item.id}`,
+        level: 'blocked',
+        title: say('variants.attention.permTitle', { kind: safeText(item.kind ?? item.tool) }),
+        detail: Number.isNaN(end)
+          ? say('variants.attention.permDetailNone')
+          : say('variants.attention.permDetail', { at: clock(end) }),
+      });
+    }
     return [...items, ...quotaWarnings(accounts, { now, say, clock, forecast })];
-  }, [mine, demands, waiting, accounts, now, say, clock, forecast]);
+  }, [mine, demands, waiting, permissions, accounts, now, say, clock, forecast]);
   return { files, attention };
 }
 

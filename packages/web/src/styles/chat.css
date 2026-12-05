@@ -367,6 +367,29 @@
 .m.q {
   opacity: 0.75;
 }
+/* The permission an Actor asks for (P15, parte 2): `.decision.perm` of the mockup. */
+.decision.perm .meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.decision.perm code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.decision.perm .perm-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.decision.perm .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.decision.perm.done {
+  opacity: 0.75;
+}
 .decision .chat-ctx {
   margin: 0 0 8px;
   color: var(--text);

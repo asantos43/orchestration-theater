@@ -447,6 +447,7 @@ function ShellBody(props: ShellProps): ReactNode {
       assistant === undefined &&
       newProject === undefined,
     newProject: chatNewProject,
+    now: props.now ?? Date.now,
   });
   // [P22d] "Atores do turno" above the messages, in three columns; the messages keep at least 4 rows.
   const actorsBlock = useActorsBlock(
