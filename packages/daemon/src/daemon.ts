@@ -238,6 +238,9 @@ import { detectInstallKind, updatePlatform, type UpdateInstallKind } from './upd
 import { embeddedPublicKeyPem } from './updates/key.js';
 import { createUpdateSource, type FetchFunction } from './updates/source.js';
 import { UpdateStaging } from './updates/staging.js';
+import { execRunner } from './service/command-runner.js';
+import { createSetupLauncher, type SetupLauncher } from './updates/setup/launcher.js';
+import { readInstallScope, type InstallInfo } from './updates/setup/scope.js';
 import { parsePublicKey } from './updates/verify.js';
 import { packageVersion } from './version.js';
 import { ClientRedetector, type ClientRedetectTrigger } from './client-redetect.js';
@@ -356,6 +359,14 @@ export interface UpdatesOptions {
   readonly fetch?: FetchFunction | undefined;
   readonly installKind?: UpdateInstallKind | undefined;
   readonly platform?: string | undefined;
+  /**
+   * For whom the install is (Phase 12, P23b; N413). Default: read from the registry on Windows for the
+   * `own` install. `'all'` makes the update run the new setup with the UAC; a test gives it, and
+   * `undefined` in the option keeps the default. [proposta]
+   */
+  readonly installInfo?: InstallInfo | undefined;
+  /** The elevated launch of the setup; default: the real one (PowerShell, UAC). Tests give a fake. */
+  readonly setupLauncher?: SetupLauncher | undefined;
 }
 
 export type StopReason = 'signal' | 'shutdown' | 'error';
@@ -2275,11 +2286,27 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     const staging = new UpdateStaging(join(paths.dataDir, 'updates', 'staging'));
     const platform = wanted?.platform ?? updatePlatform();
     const runner = execution?.runner;
+    const exe = wanted?.exe ?? process.execPath;
+    // P23b (N413): an install for all users is updated by its setup, which asks for the UAC.
+    const installInfo =
+      installKind === 'own'
+        ? (wanted?.installInfo ??
+          (await readInstallScope({ platform: process.platform, run: execRunner, exe })))
+        : undefined;
+    const setupRoute =
+      installInfo?.scope === 'all'
+        ? {
+            info: installInfo,
+            launcher: wanted?.setupLauncher ?? createSetupLauncher(),
+            autostart: config.service.autostart,
+          }
+        : undefined;
     updateApply = new ApplyCoordinator({
       settings: config.updates,
       version,
       dataDir: paths.dataDir,
-      layout: installKind === 'own' ? layoutOf(wanted?.exe ?? process.execPath) : undefined,
+      layout: installKind === 'own' ? layoutOf(exe) : undefined,
+      setup: setupRoute,
       key,
       platform,
       staging,
@@ -2322,6 +2349,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       currentVersion: version,
       platform,
       installKind,
+      assetKind: setupRoute === undefined ? 'exe' : 'setup',
       key,
       source: createUpdateSource(
         config.updates.source === 'url' && config.updates.url !== undefined

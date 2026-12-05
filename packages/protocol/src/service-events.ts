@@ -24,13 +24,18 @@ export type ElevationPlatform = (typeof ELEVATION_PLATFORMS)[number];
 export const ELEVATION_METHODS = ['pkexec', 'sudo', 'uac', 'osascript', 'print'] as const;
 export type ElevationMethod = (typeof ELEVATION_METHODS)[number];
 
-/** Why the request was made: the step of the service that needs the administrator. */
+/**
+ * Why the request was made: the step of the service that needs the administrator, or, for
+ * `update_setup` (Phase 12, P23b; N413; [proposta]), the update of an install for all users, which
+ * runs the new `setup.exe` as the administrator (the only purpose that is not a step of the service).
+ */
 export const ELEVATION_PURPOSES = [
   'service_install',
   'service_uninstall',
   'service_start',
   'service_stop',
   'linger',
+  'update_setup',
 ] as const;
 export type ElevationPurpose = (typeof ELEVATION_PURPOSES)[number];
 
