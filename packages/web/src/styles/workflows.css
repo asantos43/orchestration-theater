@@ -168,7 +168,7 @@ textarea.in {
 }
 .gbox {
   position: relative;
-  height: 340px;
+  /* The height comes from the graph (GraphView), up to the 430 px of the mockup. */
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);
@@ -259,8 +259,10 @@ textarea.in {
   cursor: pointer;
 }
 .wfg .react-flow__handle {
-  width: 11px;
-  height: 11px;
+  /* The mockup draws a circle of r 5.5 with a 2 px stroke centred on the edge: 13 px outside. */
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
   min-width: 0;
   min-height: 0;
   border-radius: 50%;
@@ -274,19 +276,21 @@ textarea.in {
   opacity: 1;
 }
 .wfg .react-flow__handle-right {
-  right: -5.5px;
+  right: -5.75px;
 }
 .wfg .react-flow__handle-left {
-  left: -5.5px;
+  left: -5.75px;
   opacity: 0;
 }
+/* The mockup strokes a 1.5 px line centred on the rectangle, so the box grows 0.75 px on every side. */
 .wfg .wnode {
-  position: relative;
+  position: absolute;
+  inset: -0.75px;
   box-sizing: border-box;
   background: var(--panel);
   border: 1.5px solid var(--line-2);
-  border-radius: 9px;
-  padding: 6px 12px;
+  border-radius: 9.75px;
+  padding: 6.75px 11.85px;
   cursor: pointer;
   overflow: visible;
 }
@@ -305,12 +309,12 @@ textarea.in {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 .wfg .wnode.n-end {
   background: var(--panel);
-  border-radius: 15px;
-  padding: 5px 12px;
+  border-radius: 15.75px;
+  padding: 5.75px 11.85px;
 }
 .wfg .wnode.n-end .id {
   line-height: 18px;
@@ -346,8 +350,8 @@ textarea.in {
 }
 .wfg .wnode .bgd {
   position: absolute;
-  right: -4px;
-  top: -4px;
+  right: -4.75px;
+  top: -4.75px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
