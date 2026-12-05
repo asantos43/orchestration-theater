@@ -159,6 +159,7 @@ import { taskBaseIdOf } from './scenarios/service.js';
 import { attachmentRootsPolicy } from './scenarios/attachment-roots.js';
 import { AttachmentService } from './scenarios/attachments.js';
 import { DirectSessionService } from './direct/service.js';
+import { AsyncPermissionService } from './permissions/service.js';
 import { ShellCommandService } from './shell/service.js';
 import { createDaemonExhaustion } from './orchestration/exhaustion-wiring.js';
 import { createLateHandoff } from './orchestration/handoff-wiring.js';
@@ -1483,6 +1484,21 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   // The rules of exhaustion (P19) come from the roles and the budget, which exist later: the runner
   // holds the port from the start and the daemon binds the real one once the budget is up.
   const exhaustion = createLateExhaustion();
+  // Phase 12, P15 (D6, N390): the asynchronous approval of permissions. The sessions of the attempts
+  // and the direct sessions ask it; with `permissions.async: off` it gives them no way to ask.
+  const permissions = new AsyncPermissionService({
+    store,
+    clock,
+    logger,
+    config: {
+      get async() {
+        return config.permissions.async;
+      },
+      get deadline() {
+        return config.permissions.deadline;
+      },
+    },
+  });
   const built = buildExecution(
     options,
     config,
@@ -1495,6 +1511,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     handoff.port,
     exhaustion.port,
     telemetry,
+    permissions,
   );
   const execution = built?.execution;
   const clientRedetector = built?.redetector;
@@ -1681,6 +1698,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       worktreeRoot: paths.worktrees,
       ideas: orchestration.ideas,
       opening: orchestration.opening,
+      permissions,
     });
     // P27 (N206): the worktrees of direct sessions a dead daemon left behind, by
     // `direct_session.orphans`. It runs before any request can open a session.
@@ -2468,6 +2486,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     scenarioTemplates: orchestration?.templates,
     slash,
     direct,
+    permissions,
     trajectory,
     atif,
     analysis: analysisService,
@@ -2554,6 +2573,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     slash,
     setup,
     direct,
+    permissions,
     plugins: pluginPanel,
     appliedChanges,
     files: input.worktreeFiles,
@@ -2652,6 +2672,7 @@ function buildExecution(
   handoff: HandoffPort,
   exhaustion: ExhaustionPort,
   telemetry: TelemetryRuntime | undefined,
+  permissions: AsyncPermissionService,
 ):
   | {
       execution: Execution;
@@ -2769,6 +2790,7 @@ function buildExecution(
     situations: composition.situations,
     handoff,
     exhaustion,
+    permissions,
     ...(telemetry === undefined ? {} : { telemetry: telemetry.clients }),
     ...(composition.waitEvents === undefined ? {} : { waits: composition.waitEvents }),
     ...(options.resolveAttempt === undefined ? {} : { resolver: options.resolveAttempt }),

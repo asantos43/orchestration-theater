@@ -4,6 +4,7 @@ import {
   ALWAYS_REJECTED_REASONS,
   answerOf,
   answeredAs,
+  canAskProducer,
   decidePermission,
   domainAllows,
   forbiddenReason,
@@ -507,6 +508,43 @@ describe('forbiddenReason and matchRule alone', () => {
     expect(
       matchRule(rules, request({ locations: ['/other/docs/a.md'] }), { cwd: CWD }),
     ).toBeUndefined();
+  });
+});
+
+describe('canAskProducer (Phase 12, P15, N390)', () => {
+  const rules = policy([{ id: 'no-read', action: 'reject', kind: 'read' }]);
+  const can = (req: PermissionRequest, p: PermissionPolicy = rules) =>
+    canAskProducer(req, decide(req, p), p, { cwd: CWD });
+
+  it('asks about a request no rule releases', () => {
+    expect(can(request({ toolKind: 'edit', locations: [`${CWD}/a.ts`] }))).toBe(true);
+    expect(can(request({ toolKind: 'think' }))).toBe(true);
+    const plain: PermissionPolicy = { onAsk: 'reject', network: { allow: [] } };
+    expect(can(request({ toolKind: 'read' }), plain)).toBe(true);
+  });
+
+  it('does not ask when a rule already decided, either way', () => {
+    expect(can(request({ toolKind: 'read' }))).toBe(false);
+    const allow = policy([ALLOW_EDIT]);
+    expect(can(request({ toolKind: 'edit', locations: [`${CWD}/a.ts`] }), allow)).toBe(false);
+  });
+
+  it('never asks about what N99 always rejects', () => {
+    expect(can(request({ toolKind: 'execute', command: 'ls' }))).toBe(false);
+    expect(can(request({ toolKind: 'switch_mode' }))).toBe(false);
+    expect(can(request({ toolKind: 'edit', locations: ['/etc/passwd'] }))).toBe(false);
+    expect(can(request({ toolKind: 'edit' }))).toBe(false);
+    expect(can(request({ toolKind: 'fetch', url: 'https://evil.example/x' }))).toBe(false);
+    const plain: PermissionPolicy = { onAsk: 'reject', network: { allow: [] } };
+    expect(can(request({ toolKind: 'execute', command: 'ls' }), plain)).toBe(false);
+  });
+
+  it('never asks about an MCP call, and needs allow_once to be offered', () => {
+    expect(can(request({ toolKind: 'think', mcpTool: { server: 's', tool: 't' } }))).toBe(false);
+    const noAllowOnce = [{ optionId: 'no', name: 'No', kind: 'reject_once' as const }];
+    expect(can(request({ toolKind: 'think', options: noAllowOnce }))).toBe(false);
+    const onlyAlways = [{ optionId: 'a', name: 'A', kind: 'allow_always' as const }];
+    expect(can(request({ toolKind: 'think', options: onlyAlways }))).toBe(false);
   });
 });
 

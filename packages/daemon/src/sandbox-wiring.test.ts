@@ -263,6 +263,25 @@ describe('buildSandboxWiring', () => {
     expect(sandbox.requests[0]?.loopbackPorts).toBeUndefined();
   });
 
+  it('asks for a read-only worktree only when the launch says so (P15)', async () => {
+    const sandbox = new RecordingSandbox();
+    const launch = wiring(sandbox).launchWrapper();
+    const input = {
+      profile: PROFILE,
+      policy: POLICY,
+      cwd: '/repo',
+      via: 'acp' as const,
+      spec: LAUNCH,
+    };
+    await launch({ ...input, readOnlyWorktree: true });
+    await launch(input);
+    await launch({ ...input, readOnlyWorktree: false });
+    expect(sandbox.requests[0]?.readOnlyWorktree).toBe(true);
+    expect(sandbox.requests[1]?.readOnlyWorktree).toBeUndefined();
+    expect(sandbox.requests[2]?.readOnlyWorktree).toBeUndefined();
+    expect(sandbox.requests[0]?.worktree).toBe('/repo');
+  });
+
   it('confines a command of the tools: its worktree, no role network, only the extra domains', async () => {
     const sandbox = new RecordingSandbox();
     await wiring(sandbox).confineCommand(LAUNCH, '/data/worktrees/w2');

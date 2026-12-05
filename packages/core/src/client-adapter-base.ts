@@ -8,7 +8,15 @@ import {
 } from './errors.js';
 import { CatalogProbeSession } from './catalog-probe-session.js';
 import { ModeVetoSession } from './mode-veto-session.js';
-import { answerOf, answeredAs, decidePermission } from './permission-rules.js';
+import {
+  answerOf,
+  answeredAs,
+  canAskProducer,
+  decidePermission,
+  NO_RULE,
+  type PermissionDecision,
+} from './permission-rules.js';
+import type { PermissionVerdict } from './ports/async-permission.js';
 import type { NormalizedUpdate } from './normalized-update.js';
 import type { AdapterImplements } from './ports/adapter.js';
 import type {
@@ -519,9 +527,10 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     via: TransportId = 'acp',
     purpose: SessionPurpose = 'work',
     otel?: ClientOtel,
+    readOnlyWorktree = false,
   ): Promise<LaunchOptions> {
     this.#assertGuaranteed(policy, via, purpose);
-    return this.#spec(profile, policy, cwd, via, otel);
+    return this.#spec(profile, policy, cwd, via, otel, readOnlyWorktree);
   }
 
   /**
@@ -578,23 +587,83 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     policy: RolePolicy,
     context: AnswerContext = {},
   ): PermissionAnswer {
-    const decision = decidePermission(request, policy, {
+    const decision = this.#decide(request, policy, context);
+    return this.#settle(request, policy, context, decision, undefined);
+  }
+
+  #decide(request: PermissionRequest, policy: RolePolicy, context: AnswerContext) {
+    return decidePermission(request, policy, {
       cwd: context.cwd ?? '/',
       ...(context.resolvePath === undefined ? {} : { resolvePath: context.resolvePath }),
     });
-    // A value of `onAsk` this version does not know is a bug or a newer policy: the safe answer is
-    // to cancel, without even picking the option that refuses.
+  }
+
+  /**
+   * Gives the decision its ACP answer and tells `onDecision`. An unknown `onAsk` is a bug or a
+   * newer policy: the safe answer is to cancel, without even picking the option that refuses.
+   * `verdict` is the answer of the Producer to a question (Phase 12, P15): it replaces the plain
+   * rejection and the decision is rewritten with the reason that says so.
+   */
+  #settle(
+    request: PermissionRequest,
+    policy: RolePolicy,
+    context: AnswerContext,
+    decision: PermissionDecision,
+    verdict: PermissionVerdict | undefined,
+  ): PermissionAnswer {
     const onAsk: string = policy.onAsk;
     const known = onAsk === 'reject' || onAsk === 'rules';
-    const answer: PermissionAnswer = known ? answerOf(request, decision) : { outcome: 'cancelled' };
+    let final = decision;
+    if (verdict === 'granted') {
+      final = { decision: 'allow', rule: NO_RULE, reason: 'producer_approved' };
+    } else if (verdict === 'denied') {
+      final = { ...decision, reason: 'producer_denied' };
+    } else if (verdict === 'expired') {
+      final = { ...decision, reason: 'producer_expired' };
+    }
+    const answer: PermissionAnswer =
+      !known || verdict === 'cancelled' ? { outcome: 'cancelled' } : answerOf(request, final);
     if (context.onDecision !== undefined) {
       try {
-        context.onDecision({ ...decision, request, answered: answeredAs(request, answer) });
+        context.onDecision({ ...final, request, answered: answeredAs(request, answer) });
       } catch {
         // The observer reports; it does not decide. A failure of its own changes nothing here.
       }
     }
     return answer;
+  }
+
+  /**
+   * The answer of layer 2 when the session may ask the Producer (`SessionPermissions.ask`): the
+   * request that no rule releases (and that N99 does not forbid, see `canAskProducer`) waits for the
+   * verdict, and the session stays paused meanwhile. Any other request, and any failure of the
+   * question, gets the synchronous answer. [proposta]
+   */
+  protected answerOrAskPermission(
+    request: PermissionRequest,
+    policy: RolePolicy,
+    context: AnswerContext = {},
+  ): PermissionAnswer | Promise<PermissionAnswer> {
+    const decision = this.#decide(request, policy, context);
+    const ask = context.ask;
+    const permissionContext = {
+      cwd: context.cwd ?? '/',
+      ...(context.resolvePath === undefined ? {} : { resolvePath: context.resolvePath }),
+    };
+    if (ask === undefined || !canAskProducer(request, decision, policy, permissionContext)) {
+      return this.#settle(request, policy, context, decision, undefined);
+    }
+    let waiting: Promise<PermissionVerdict> | undefined;
+    try {
+      waiting = ask(request);
+    } catch {
+      waiting = undefined;
+    }
+    if (waiting === undefined) return this.#settle(request, policy, context, decision, undefined);
+    return waiting.then(
+      (verdict) => this.#settle(request, policy, context, decision, verdict),
+      () => this.#settle(request, policy, context, decision, undefined),
+    );
   }
 
   /**
@@ -782,7 +851,14 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     const mcpServers = this.#mcpServersOf(policy, options?.mcpServers);
     // The spec is built on every open, shared process or not: the profile files and the slot the
     // descendant keeps for this policy are written per session, and the key needs the environment.
-    const spec = await this.#spec(profile, policy, cwd, via.id, options?.otel);
+    const spec = await this.#spec(
+      profile,
+      policy,
+      cwd,
+      via.id,
+      options?.otel,
+      options?.readOnlyWorktree === true,
+    );
     const sharing =
       this.processModel === 'multi-session' &&
       (options?.process ?? this.#processReuse) === 'shared';
@@ -813,6 +889,7 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     cwd: string,
     via: TransportId,
     otel: ClientOtel | undefined,
+    readOnlyWorktree: boolean,
   ): Promise<LaunchOptions> {
     await this.prepareProfile(profile, policy);
     const { cmd, args } = this.command(profile, via);
@@ -828,7 +905,14 @@ export abstract class ClientAdapter implements ClientAdapterContract {
     };
     return this.#launchWrapper === undefined
       ? spec
-      : this.#launchWrapper({ profile, policy, cwd, via, spec });
+      : this.#launchWrapper({
+          profile,
+          policy,
+          cwd,
+          via,
+          spec,
+          ...(readOnlyWorktree ? { readOnlyWorktree: true } : {}),
+        });
   }
 
   async #attach(
@@ -851,7 +935,8 @@ export abstract class ClientAdapter implements ClientAdapterContract {
       setup,
       mcpServers,
       normalizer: this.#normalizer(via.id),
-      onPermission: (request) => this.answerPermission(request, policy, { cwd, ...permissions }),
+      onPermission: (request) =>
+        this.answerOrAskPermission(request, policy, { cwd, ...permissions }),
       extensions: this.extensions(),
       onAgentInfo: (info) => {
         this.#observeAgentInfo(info);

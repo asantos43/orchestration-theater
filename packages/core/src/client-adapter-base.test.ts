@@ -13,6 +13,8 @@ import {
   QuotaExhausted,
 } from './errors.js';
 import type { PermissionRequest, SessionSetup } from './ports/agent-session.js';
+import type { PermissionOutcome } from './permission-rules.js';
+import type { PermissionVerdict } from './ports/async-permission.js';
 import type { ClientOtel } from './ports/client-otel.js';
 import type { OtelLaunch } from './client-adapter-base.js';
 import {
@@ -20,6 +22,7 @@ import {
   type ConformanceReport,
   type Enforcement,
   type RolePolicy,
+  type SessionPermissions,
 } from './ports/client-adapter.js';
 import type { Profile } from './ports/executor.js';
 import {
@@ -109,6 +112,123 @@ describe('ClientAdapter.answerPermission', () => {
     await expect(answerOf(permissionRequest('reject_once'), odd)).resolves.toEqual({
       outcome: 'cancelled',
     });
+  });
+});
+
+/** A request in the ask region: no rule releases it and N99 does not forbid it. */
+function askable(...kinds: PermissionRequest['options'][number]['kind'][]): PermissionRequest {
+  return {
+    toolCallId: 't',
+    title: 'Read a.txt',
+    toolKind: 'read',
+    options: (kinds.length === 0 ? (['allow_once', 'reject_once'] as const) : kinds).map(
+      (kind) => ({ optionId: kind, name: kind, kind }),
+    ),
+  };
+}
+
+async function answerAsking(
+  request: PermissionRequest,
+  ask: NonNullable<SessionPermissions['ask']>,
+  decisions: PermissionOutcome[] = [],
+) {
+  const { adapter } = setup();
+  const via = new FakeSessionTransport();
+  await adapter.openSession(profile, policy, '/work', via, {
+    permissions: { ask, onDecision: (outcome) => decisions.push(outcome) },
+  });
+  const opened = via.opened[0];
+  if (opened === undefined) throw new Error('not opened');
+  return opened.onPermission(request);
+}
+
+describe('ClientAdapter, the question to the Producer (Phase 12, P15, N390)', () => {
+  it('pauses the session until the verdict, then allows once', async () => {
+    let release: (verdict: PermissionVerdict) => void = () => undefined;
+    const waiting = new Promise<PermissionVerdict>((resolve) => {
+      release = resolve;
+    });
+    const decisions: PermissionOutcome[] = [];
+    const answer = answerAsking(askable(), () => waiting, decisions);
+    let settled = false;
+    void answer.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    release('granted');
+    await expect(answer).resolves.toEqual({ outcome: 'selected', optionId: 'allow_once' });
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0]).toMatchObject({ decision: 'allow', reason: 'producer_approved' });
+  });
+
+  it('rejects once when the Producer denies, and says so', async () => {
+    const decisions: PermissionOutcome[] = [];
+    await expect(
+      answerAsking(askable(), () => Promise.resolve('denied'), decisions),
+    ).resolves.toEqual({ outcome: 'selected', optionId: 'reject_once' });
+    expect(decisions[0]).toMatchObject({ decision: 'reject', reason: 'producer_denied' });
+  });
+
+  it('rejects once when the deadline passes', async () => {
+    const decisions: PermissionOutcome[] = [];
+    await expect(
+      answerAsking(askable(), () => Promise.resolve('expired'), decisions),
+    ).resolves.toEqual({ outcome: 'selected', optionId: 'reject_once' });
+    expect(decisions[0]).toMatchObject({ decision: 'reject', reason: 'producer_expired' });
+  });
+
+  it('cancels when the session ended while it waited', async () => {
+    await expect(answerAsking(askable(), () => Promise.resolve('cancelled'))).resolves.toEqual({
+      outcome: 'cancelled',
+    });
+  });
+
+  it('falls back to the plain rejection when the question fails (fail closed)', async () => {
+    const decisions: PermissionOutcome[] = [];
+    await expect(
+      answerAsking(askable(), () => Promise.reject(new Error('broker down')), decisions),
+    ).resolves.toEqual({ outcome: 'selected', optionId: 'reject_once' });
+    expect(decisions[0]).toMatchObject({ decision: 'reject', reason: 'on_ask_reject' });
+    await expect(
+      answerAsking(askable(), () => {
+        throw new Error('broker down');
+      }),
+    ).resolves.toEqual({ outcome: 'selected', optionId: 'reject_once' });
+    await expect(answerAsking(askable(), () => undefined)).resolves.toEqual({
+      outcome: 'selected',
+      optionId: 'reject_once',
+    });
+  });
+
+  it('never asks about what N99 forbids, an MCP call or a client with no allow_once', async () => {
+    let asked = 0;
+    const ask = (): Promise<PermissionVerdict> => {
+      asked += 1;
+      return Promise.resolve('granted');
+    };
+    const shell: PermissionRequest = { ...askable(), toolKind: 'execute', command: 'rm -rf /' };
+    await expect(answerAsking(shell, ask)).resolves.toEqual({
+      outcome: 'selected',
+      optionId: 'reject_once',
+    });
+    const outside: PermissionRequest = {
+      ...askable(),
+      toolKind: 'edit',
+      locations: ['/etc/passwd'],
+    };
+    await expect(answerAsking(outside, ask)).resolves.toEqual({
+      outcome: 'selected',
+      optionId: 'reject_once',
+    });
+    const mcp: PermissionRequest = { ...askable(), mcpTool: { server: 's', tool: 't' } };
+    await answerAsking(mcp, ask);
+    await expect(answerAsking(askable('allow_always', 'reject_once'), ask)).resolves.toEqual({
+      outcome: 'selected',
+      optionId: 'reject_once',
+    });
+    expect(asked).toBe(0);
   });
 });
 
@@ -299,6 +419,29 @@ describe('ClientAdapter.openSession', () => {
       { cwd: '/work', via: 'acp', cmd: 'fake-client', policy, profile },
     ]);
     await session.close();
+  });
+
+  it('tells the launchWrapper when the worktree is read-only (P15, N390)', async () => {
+    const seen: (boolean | undefined)[] = [];
+    const { adapter } = setup({
+      launchWrapper: (input) => {
+        seen.push(input.readOnlyWorktree);
+        return Promise.resolve({
+          cmd: input.spec.cmd,
+          args: input.spec.args,
+          cwd: input.spec.cwd,
+          env: input.spec.env,
+        });
+      },
+    });
+    const one = await adapter.openSession(profile, policy, '/work', new FakeSessionTransport(), {
+      readOnlyWorktree: true,
+    });
+    const two = await adapter.openSession(profile, policy, '/work', new FakeSessionTransport());
+    await adapter.launchSpec(profile, policy, '/work', 'acp', 'work', undefined, true);
+    expect(seen).toEqual([true, undefined, true]);
+    await one.close();
+    await two.close();
   });
 
   it('a launchWrapper that rejects fails the open and leaves no process', async () => {

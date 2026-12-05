@@ -122,8 +122,13 @@ import {
   DIRECT_IDLE_TIMEOUT_DEFAULT,
   DIRECT_ON_CLOSE_MODES,
   DIRECT_ORPHANS_MODES,
+  DIRECT_READONLY_SANDBOX_MODES,
   DIRECT_WORKSPACES,
 } from './direct/direct-config.js';
+import {
+  ASYNC_PERMISSION_MODES,
+  PERMISSION_DEADLINE_DEFAULT,
+} from './permissions/permissions-config.js';
 import { AnalysisConfigSchema } from './analysis/analysis-config.js';
 import { ChatUnansweredConfigSchema, UnattendedDecisionConfigSchema } from './unattended/config.js';
 import { AtifConfigSchema } from './atif/atif-config.js';
@@ -2045,6 +2050,15 @@ const DirectSessionConfigSchema = z
     closed_kept: z.int().min(0).default(10),
     idle_timeout: OffOrDurationSchema.prefault(DIRECT_IDLE_TIMEOUT_DEFAULT),
     orphans: z.enum(DIRECT_ORPHANS_MODES).default('on_close'),
+    readonly_sandbox: z.enum(DIRECT_READONLY_SANDBOX_MODES).default('sandbox'),
+  })
+  .prefault({});
+
+/** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+const PermissionsConfigSchema = z
+  .strictObject({
+    async: z.enum(ASYNC_PERMISSION_MODES).default('off'),
+    deadline: OffOrDurationSchema.prefault(PERMISSION_DEADLINE_DEFAULT),
   })
   .prefault({});
 
@@ -3560,6 +3574,8 @@ export const DaemonConfigSchema = z
     terminal: TerminalConfigSchema,
     /** [proposta] The direct session with an Actor (architecture 5.20): see `direct/direct-config.ts`. */
     direct_session: DirectSessionConfigSchema,
+    /** [proposta] The asynchronous approval of permissions (Phase 12, P15, N390): see `permissions/permissions-config.ts`. */
+    permissions: PermissionsConfigSchema,
     /** [proposta] The ATIF export of the trajectories (architecture 5.11, N219): see `atif/atif-config.ts`. */
     atif: AtifConfigSchema,
     /** [proposta] The analysis of the system (architecture 5.11, N55 and N217): see `analysis/analysis-config.ts`. */
