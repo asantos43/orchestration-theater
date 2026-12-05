@@ -100,7 +100,7 @@ Lido no código em 2026-12-01 [V]:
 | P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) feito (#595) |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | feito (#600) |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
-| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (branch `fase12/p21a-escopo-proxy`); P21b, P21c e o e2e de aceite a fazer |
+| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (#611); e2e de aceite feito (#612); P21b (desafio da extensão e id) feito (branch `fase12/p21b-extensao-daemon`); P21c e P21d (fidelidade web em `fail`, N440) a fazer |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | feito (#544) |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
@@ -946,7 +946,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
   - `/metrics` e `/v1/schedules/fire` recusam aparelho [proposta];
   - no modo `proxy`, uma porta própria de loopback (`api.proxy.port`, `api.proxy.listener: dedicated` ou `shared`; padrão `dedicated`) e, em `dedicated`, recusa com 403 (`proxy_port`) a requisição com cabeçalho de proxy na porta principal;
   - teste novo: `packages/daemon/src/api/remote/scope.e2e.test.ts`.
-- **P21b (A3 e A4)**, a fazer:
+- **P21b (A3 e A4)**, feito (branch `fase12/p21b-extensao-daemon`; detalhes na seção do P17 e na N439; as [proposta] foram confirmadas pelo dono em 2026-12-05):
   - desafio HMAC com o `daemonId` antes de a extensão mandar o token (`browser.extension.verify_daemon: challenge` ou `off`);
   - a Origin da extensão conferida contra `browser.extension.allowed_ids`.
 - **P21c (A5, A6, A7 e A9)**, a fazer:
@@ -954,6 +954,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
   - pino do certificado no `wss` do chat;
   - `api.remote_device_idle_expiry` (padrão de 90 dias [proposta]);
   - limpeza do `name` do pareamento no evento.
+- **P21d (N440)**, a fazer: a fidelidade web volta a `fail` (`web.fidelity.mode`), com a causa comum das diferenças corrigida na web, e a comparação passa a cobrir as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o wizard. Branch `fase12/p21d-fidelidade`.
 
 ### P22a. Fidelidade da TUI ao mockup (N402)
 
