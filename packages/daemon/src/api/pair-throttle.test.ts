@@ -36,12 +36,18 @@ function refusal(run: () => void): ApiFailure {
 describe('PairThrottle', () => {
   it('lets redeems through until `max` failures fall in the window', () => {
     const { throttle } = make();
-    expect(() => { throttle.guard('device'); }).not.toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).not.toThrow();
     throttle.failed();
     throttle.failed();
-    expect(() => { throttle.guard('device'); }).not.toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).not.toThrow();
     throttle.failed();
-    const failure = refusal(() => { throttle.guard('device'); });
+    const failure = refusal(() => {
+      throttle.guard('device');
+    });
     expect(failure.code).toBe('rate_limited');
     expect(failure.details).toMatchObject({ reason: 'throttled', retryAfterMs: 60_000 });
     expect(failure.headers).toEqual({ 'retry-after': '60' });
@@ -53,7 +59,11 @@ describe('PairThrottle', () => {
     throttle.failed();
     throttle.failed();
     for (const surface of ['device', 'web', 'extension'] as const) {
-      expect(refusal(() => { throttle.guard(surface); }).code).toBe('rate_limited');
+      expect(
+        refusal(() => {
+          throttle.guard(surface);
+        }).code,
+      ).toBe('rate_limited');
     }
   });
 
@@ -66,11 +76,19 @@ describe('PairThrottle', () => {
     throttle.failed();
     clock.at += 1_000;
     // The oldest failure leaves after 60 s from its own time: 39 s are left.
-    expect(refusal(() => { throttle.guard('device'); }).details).toMatchObject({ retryAfterMs: 39_000 });
+    expect(
+      refusal(() => {
+        throttle.guard('device');
+      }).details,
+    ).toMatchObject({ retryAfterMs: 39_000 });
     clock.at += 38_999;
-    expect(() => { throttle.guard('device'); }).toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).toThrow();
     clock.at += 1;
-    expect(() => { throttle.guard('device'); }).not.toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).not.toThrow();
   });
 
   it('does not count a refusal: knocking does not keep the block up', () => {
@@ -81,10 +99,14 @@ describe('PairThrottle', () => {
     for (let i = 0; i < 20; i += 1) {
       clock.at += 2_000;
       if (clock.at - 1_000_000 >= 60_000) break;
-      expect(() => { throttle.guard('device'); }).toThrow();
+      expect(() => {
+        throttle.guard('device');
+      }).toThrow();
     }
     clock.at = 1_000_000 + 60_000;
-    expect(() => { throttle.guard('device'); }).not.toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).not.toThrow();
   });
 
   it('rounds Retry-After up to whole seconds, with one second at least', () => {
@@ -93,9 +115,17 @@ describe('PairThrottle', () => {
     throttle.failed();
     throttle.failed();
     clock.at += 59_999;
-    expect(refusal(() => { throttle.guard('device'); }).headers).toEqual({ 'retry-after': '1' });
+    expect(
+      refusal(() => {
+        throttle.guard('device');
+      }).headers,
+    ).toEqual({ 'retry-after': '1' });
     clock.at -= 59_499;
-    expect(refusal(() => { throttle.guard('device'); }).headers).toEqual({ 'retry-after': '60' });
+    expect(
+      refusal(() => {
+        throttle.guard('device');
+      }).headers,
+    ).toEqual({ 'retry-after': '60' });
   });
 
   it('tells the refusal once per event window, with the count of the ones held back', () => {
@@ -103,12 +133,17 @@ describe('PairThrottle', () => {
     throttle.failed();
     throttle.failed();
     throttle.failed();
-    for (let i = 0; i < 3; i += 1) expect(() => { throttle.guard('web'); }).toThrow();
+    for (let i = 0; i < 3; i += 1)
+      expect(() => {
+        throttle.guard('web');
+      }).toThrow();
     expect(situations.of('api.pair.throttled')).toEqual([
       { surface: 'web', retryAfterMs: 60_000, suppressed: 0 },
     ]);
     clock.at += 30_000;
-    expect(() => { throttle.guard('extension'); }).toThrow();
+    expect(() => {
+      throttle.guard('extension');
+    }).toThrow();
     expect(situations.of('api.pair.throttled')).toEqual([
       { surface: 'web', retryAfterMs: 60_000, suppressed: 0 },
       { surface: 'extension', retryAfterMs: 30_000, suppressed: 2 },
@@ -118,7 +153,9 @@ describe('PairThrottle', () => {
   it('is off: nothing is counted or refused, and no event', () => {
     const { situations, throttle } = make({ mode: 'off' });
     for (let i = 0; i < 50; i += 1) throttle.failed();
-    expect(() => { throttle.guard('device'); }).not.toThrow();
+    expect(() => {
+      throttle.guard('device');
+    }).not.toThrow();
     expect(situations.recorded).toEqual([]);
   });
 
@@ -133,7 +170,11 @@ describe('PairThrottle', () => {
     });
     throttle.failed();
     throttle.failed();
-    expect(refusal(() => { throttle.guard('device'); }).details).toMatchObject({ retryAfterMs: 30_000 });
+    expect(
+      refusal(() => {
+        throttle.guard('device');
+      }).details,
+    ).toMatchObject({ retryAfterMs: 30_000 });
     expect(situations.of('api.pair.throttled')).toHaveLength(1);
   });
 });
