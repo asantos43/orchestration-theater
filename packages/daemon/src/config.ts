@@ -49,6 +49,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebDictationConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -81,6 +82,8 @@ import {
   SHOW_FILE_MODES,
   TERMINAL_ADAPTERS,
   TERMINAL_TOOL_MODES,
+  DICTATION_ENGINE_MODES,
+  DICTATION_FALLBACK_MODES,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -270,6 +273,17 @@ export const SERVICE_AUTOSTART_MODES = ['logon', 'boot', 'manual'] as const;
 export const SERVICE_ELEVATE_MODES = ['run', 'print'] as const;
 /** `service.windows_logon` (Phase 10b, P2; N369): how the boot task of Windows logs the user on. */
 export const SERVICE_WINDOWS_LOGON_MODES = ['s4u', 'password'] as const;
+/**
+ * `service.windows_mode` (Phase 12, P23c; N413; [proposta]): what runs the daemon at boot on Windows
+ * (`service.autostart: boot`, the install "for all users"). `auto` (default) uses the real service
+ * of the SCM when `ot-service-host.exe` is there and the password of the account can be had (the
+ * variable of `service.windows_scm_password_env`, or a terminal), and the boot task of P2b when not
+ * (`service.scm_fallback`); `scm` uses the service or fails; `task` keeps the boot task of P2b.
+ * The logon task of "only for me" is not touched by it.
+ */
+export const SERVICE_WINDOWS_MODES = ['auto', 'task', 'scm'] as const;
+/** `service.windows_scm_start` (Phase 12, P23c; [proposta]): when the SCM starts the service. */
+export const SERVICE_SCM_START_MODES = ['delayed', 'immediate'] as const;
 /** `service.linux_scope` (Phase 10b, P2; N370): where the boot service lives on Linux. */
 export const SERVICE_LINUX_SCOPE_MODES = ['user_linger', 'system'] as const;
 /** `service.macos_scope` (Phase 10b, P2; N370): where the boot service lives on macOS. */
@@ -876,6 +890,33 @@ export type ApiProxyForwardedProtoMode = (typeof API_PROXY_FORWARDED_PROTO_MODES
  */
 export const API_REMOTE_OWNER_TOKEN_MODES = ['refuse', 'accept'] as const;
 export type ApiRemoteOwnerTokenMode = (typeof API_REMOTE_OWNER_TOKEN_MODES)[number];
+
+/**
+ * `discovery.mode` (Phase 12, P19; N381) [proposta]: `off` (default) looks for no other daemon;
+ * `tailnet` asks the local Tailscale which nodes are on the network and probes the online ones.
+ */
+export const DISCOVERY_MODES = ['off', 'tailnet'] as const;
+export type DiscoveryMode = (typeof DISCOVERY_MODES)[number];
+
+/**
+ * `discovery.owner` [proposta]: `same_user` (default) lists only the nodes of the same Tailscale user as
+ * this one (the `UserID` of the peer equals the one of `Self`, so no `whois` call is needed); `any`
+ * lists every online node of the tailnet, shared ones included.
+ */
+export const DISCOVERY_OWNER_MODES = ['same_user', 'any'] as const;
+export type DiscoveryOwnerMode = (typeof DISCOVERY_OWNER_MODES)[number];
+
+/**
+ * `discovery.beacon` [proposta]: whether this daemon answers the probe of another one
+ * (`GET /v1/discovery/beacon`, no token, on the VPN address only). `auto` (default) answers only while
+ * `discovery.mode` is `tailnet`, so a daemon that does not look for others is not looked for either;
+ * `on` answers always; `off` never.
+ */
+export const DISCOVERY_BEACON_MODES = ['auto', 'on', 'off'] as const;
+export type DiscoveryBeaconMode = (typeof DISCOVERY_BEACON_MODES)[number];
+
+/** A Tailscale tag as the LocalAPI writes it: `tag:` and a name. */
+const TAILSCALE_TAG_PATTERN = /^tag:[A-Za-z][A-Za-z0-9-]{0,62}$/;
 
 /** A host name or an address of the VPN as a `Host` header names it (no port, no scheme, no path). */
 const VPN_HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
@@ -1638,6 +1679,8 @@ export const BROWSER_LOCAL_URL_MODES = ['allow', 'deny'] as const;
 export const BROWSER_FILE_URL_MODES = ['except_secrets', 'any', 'scenario', 'deny'] as const;
 export const BROWSER_WRITE_APPROVAL_MODES = ['never', 'per_domain', 'always'] as const;
 export const BROWSER_SCREENSHOT_MODES = ['writes', 'all', 'none'] as const;
+export const BROWSER_SCREEN_CONFIG_MODES = ['off', 'view', 'control'] as const;
+export const BROWSER_CONTROL_AGENT_MODES = ['refuse', 'wait'] as const;
 export type BrowserFileUrlMode = (typeof BROWSER_FILE_URL_MODES)[number];
 export type BrowserWriteApprovalMode = (typeof BROWSER_WRITE_APPROVAL_MODES)[number];
 
@@ -1686,6 +1729,45 @@ export const BrowserConfigSchema = z
      * the browser with it when it was the last one); `0` never closes. Global only.
      */
     idle_close_ms: z.int().min(0).default(600_000),
+    /**
+     * [proposta] The browser on the screen of the Producer (Phase 12, P16). Global only: it is the
+     * owner's machine and screen, not what the agent may do. `mode`: `off` shows nothing, `view`
+     * shows the page and the Producer cannot touch it, `control` (default) also lets the Producer
+     * take the mouse and the keyboard. The rest is the screencast (CDP `Page.startScreencast`):
+     * JPEG `quality`, one frame in `every_nth_frame`, frames no bigger than `max_width` x
+     * `max_height`; `max_viewers` sockets per scenario (`0` is no limit).
+     */
+    screen: z
+      .strictObject({
+        mode: z.enum(BROWSER_SCREEN_CONFIG_MODES).default('control'),
+        quality: z.int().min(1).max(100).default(60),
+        every_nth_frame: z.int().min(1).default(2),
+        max_width: z.int().min(1).default(1280),
+        max_height: z.int().min(1).default(720),
+        max_viewers: z.int().min(0).default(4),
+        /** A socket with this many bytes still waiting is skipped: the frame is dropped, not queued. */
+        busy_bytes: z.int().min(0).default(262_144),
+        /** A socket with this many bytes waiting is too slow and is closed. */
+        slow_bytes: z.int().min(1).default(4_194_304),
+        /** How often the address and the title of the page are looked at while someone watches. */
+        page_poll_ms: z.int().min(100).default(1000),
+      })
+      .prefault({}),
+    /**
+     * [proposta] Who holds the page when the Producer takes control (P16). `idle_release_ms`: the
+     * control goes back to the agent after this long without an input (`0` never). While the
+     * Producer holds it, the agent's writes (`open`, `click`, `fill`, `press_key`) are `refuse`d
+     * (`producer_in_control`, default) or `wait`ed for up to `wait_ms`, then refused. The agent's
+     * reads and screenshots are not held. A project or a scenario may override `agent_while_producer`
+     * and `wait_ms`; `idle_release_ms` is global only.
+     */
+    control: z
+      .strictObject({
+        idle_release_ms: z.int().min(0).default(120_000),
+        agent_while_producer: z.enum(BROWSER_CONTROL_AGENT_MODES).default('refuse'),
+        wait_ms: z.int().min(0).default(30_000),
+      })
+      .prefault({}),
     /**
      * [proposta] An alias of `security.secret_paths` (same `add`/`remove`, same list: the Sandbox and
      * `browser_open` share it, 5.19). Write it in one place: both with entries is refused. Global only.
@@ -3572,6 +3654,40 @@ export const DaemonConfigSchema = z
               message: error.message,
             });
         }).prefault({}),
+        /**
+         * The dictation of the composer (architecture 5.13; plan of Phase 12, P14). The audio never
+         * goes to a daemon log, and OTheater does not ship the binary or the model.
+         * - `engine` (owner, 2026-12-04): `auto` (default) is local first: whisper.cpp when
+         *   `local.binary` and `local.model` are set and present, else the browser (Web Speech API),
+         *   with a warning that the audio leaves the machine; `local` and `browser` use only that
+         *   one; `off` has no dictation.
+         * - `fallback` [proposta]: what `auto` does with no local engine. `warn` (default) goes to
+         *   the browser; `deny` never leaves the machine (the button shows the error).
+         * - `language` [proposta]: a BCP 47 tag (`pt-BR`, `en`), or `auto` (default) for the
+         *   language of the interface.
+         * - `max_duration` [proposta: 2m]: the longest dictation; the web stops it there.
+         * - `local.binary` / `local.model`: the paths of `whisper-cli` and of the ggml model.
+         *   `local.threads` [proposta: 4], `local.timeout` [proposta: 60s] for one transcription,
+         *   `local.partial_interval` [proposta: 2s, or `off`]: how often the web asks for a partial
+         *   text while it records.
+         */
+        dictation: z
+          .strictObject({
+            engine: z.enum(DICTATION_ENGINE_MODES).default('auto'),
+            fallback: z.enum(DICTATION_FALLBACK_MODES).default('warn'),
+            language: z.string().min(1).max(32).default('auto'),
+            max_duration: DurationSchema.prefault('2m'),
+            local: z
+              .strictObject({
+                binary: z.string().min(1).max(4096).optional(),
+                model: z.string().min(1).max(4096).optional(),
+                threads: z.int().min(1).max(64).default(4),
+                timeout: DurationSchema.prefault('60s'),
+                partial_interval: OffOrDurationSchema.prefault('2s'),
+              })
+              .prefault({}),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**
@@ -3922,6 +4038,7 @@ export const DaemonConfigSchema = z
           })
           .prefault({}),
         workflows: WebWorkflowsConfigSchema.prefault({}),
+        dictation: WebDictationConfigSchema.prefault({}),
         setup: WebSetupConfigSchema.prefault({}),
         side_chat: WebSideChatConfigSchema.prefault({}),
       })
@@ -4184,6 +4301,56 @@ export const DaemonConfigSchema = z
       .refine((api) => api.remote !== 'proxy' || api.proxy.public_url !== undefined, {
         path: ['proxy', 'public_url'],
         message: 'api.remote proxy needs api.proxy.public_url (the address the proxy answers on)',
+      })
+      .prefault({}),
+    /**
+     * Autodiscovery of the daemons on the tailnet (Phase 12, P19; N381). [proposta] The names and the
+     * defaults. Off by default: the daemon does not touch the LocalAPI of Tailscale nor probe anyone.
+     * Finding a daemon is not trusting it: a client still pairs (`ot pair`) before it keeps it.
+     */
+    discovery: z
+      .strictObject({
+        mode: z.enum(DISCOVERY_MODES).default('off'),
+        owner: z.enum(DISCOVERY_OWNER_MODES).default('same_user'),
+        /**
+         * Tailscale tags (`tag:otheater`) that limit the probe: when the list is not empty only a node
+         * that carries one of them is probed (a tagged node has no user, so `owner` does not apply to
+         * it). Empty (default): every node `owner` lets in.
+         */
+        tags: z
+          .array(
+            z.string().refine((tag) => TAILSCALE_TAG_PATTERN.test(tag), {
+              message: 'expected a Tailscale tag such as tag:otheater',
+            }),
+          )
+          .default([]),
+        /** [proposta: 60s, at least 5s] How often the nodes are listed and probed again. */
+        interval: DurationSchema.refine((ms) => ms >= 5000, {
+          message: 'discovery.interval must be at least 5s',
+        }).prefault('60s'),
+        /**
+         * `auto` (default): the socket of the LocalAPI of the system (`/var/run/tailscale/tailscaled.sock`
+         * on Linux, `/var/run/tailscaled.socket` on macOS, the named pipe on Windows); or a path.
+         */
+        socket: z
+          .string()
+          .min(1)
+          .max(512)
+          // eslint-disable-next-line no-control-regex -- the point is to refuse control characters
+          .refine((text) => !/[\u0000-\u001f\u007f]/.test(text), {
+            message: 'expected auto or the path of the socket',
+          })
+          .default('auto'),
+        /**
+         * `auto` (default): the port of this daemon's own VPN listener (`api.vpn.port`, 7443), on the
+         * idea that the daemons of one person are set up alike; or the port the other daemons listen on.
+         */
+        port: z.union([z.literal('auto'), z.int().min(1).max(65535)]).default('auto'),
+        beacon: z.enum(DISCOVERY_BEACON_MODES).default('auto'),
+        /** [proposta: 3s] How long the LocalAPI, and each probe, may take to answer. */
+        timeout: DurationSchema.prefault('3s'),
+        /** [proposta: 8] Nodes probed at the same time. */
+        concurrency: z.int().min(1).max(64).default(8),
       })
       .prefault({}),
     events: z
@@ -4841,6 +5008,16 @@ export const DaemonConfigSchema = z
      *   person (default `2m`). Past it the request fails (`service.elevation_failed`).
      * - `windows_logon` (N369): `s4u` (default) logs the task on without a stored password;
      *   `password` asks for the Windows password once and hands it to the Task Scheduler.
+     * - The real service of Windows (Phase 12, P23c; N413; [proposta]; read by `ot service install`
+     *   with `autostart: boot`): `windows_mode` (`auto` default, `task`, `scm`: see
+     *   {@link SERVICE_WINDOWS_MODES}); `windows_scm_host_path` (the absolute path of
+     *   `ot-service-host.exe`; unset, beside `ot.exe`, then in `native/windows-service-host/target`
+     *   of the checkout; set, only this path is tried); `windows_scm_password_env` (the NAME of the
+     *   variable that holds the password of the account for an install with no terminal; default
+     *   `OT_SERVICE_PASSWORD`; the password is never a key, an argument or a line of a log);
+     *   `windows_scm_start` (`delayed` default, or `immediate`); `windows_scm_stop_timeout` (how long
+     *   the service waits for the daemon after `POST /v1/daemon/stop` before ending it, `30s`,
+     *   from `1s` to `5m`).
      * - `linux_scope` (N370): `user_linger` (default) keeps the `systemd --user` unit and turns
      *   `linger` on; `system` writes a unit in `/etc/systemd/system` with `User=`.
      * - `macos_scope` (N370): `launch_daemon` (default) writes a LaunchDaemon with `UserName`;
@@ -4860,6 +5037,21 @@ export const DaemonConfigSchema = z
         elevate: z.enum(SERVICE_ELEVATE_MODES).default('run'),
         elevate_timeout: DurationSchema.prefault('2m'),
         windows_logon: z.enum(SERVICE_WINDOWS_LOGON_MODES).default('s4u'),
+        windows_mode: z.enum(SERVICE_WINDOWS_MODES).default('auto'),
+        windows_scm_host_path: z
+          .string()
+          .min(1)
+          .refine((path) => win32Path.isAbsolute(path), 'expected an absolute Windows path')
+          .optional(),
+        windows_scm_password_env: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'expected the name of an environment variable')
+          .default('OT_SERVICE_PASSWORD'),
+        windows_scm_start: z.enum(SERVICE_SCM_START_MODES).default('delayed'),
+        windows_scm_stop_timeout: DurationSchema.refine(
+          (ms) => ms >= 1_000 && ms <= 300_000,
+          'expected a duration from 1s to 5m',
+        ).prefault('30s'),
         linux_scope: z.enum(SERVICE_LINUX_SCOPE_MODES).default('user_linger'),
         macos_scope: z.enum(SERVICE_MACOS_SCOPE_MODES).default('launch_daemon'),
         unattended_subscriptions: z.enum(SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES).default('allow'),

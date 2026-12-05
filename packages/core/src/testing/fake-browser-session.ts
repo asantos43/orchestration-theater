@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import { NotFound, PermissionDenied } from '../errors.js';
 import type { AdapterImplements } from '../ports/adapter.js';
+import type {
+  BrowserScreen,
+  BrowserScreencast,
+  BrowserScreenFrame,
+  BrowserScreenInput,
+  BrowserScreenOptions,
+  BrowserScreenScope,
+} from '../ports/browser-screen.js';
 import {
   BROWSER_SESSION_PORT_VERSION,
   type BrowserCapabilities,
@@ -37,7 +45,7 @@ const PNG_SIGNATURE = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a,
  * guard of the scope for the URL, like a real adapter does, and a URL nobody made up opens as an
  * empty page. Every call is recorded in {@link calls}.
  */
-export class FakeBrowserSession implements BrowserSession {
+export class FakeBrowserSession implements BrowserSession, BrowserScreen {
   readonly id = 'fake';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
@@ -62,6 +70,66 @@ export class FakeBrowserSession implements BrowserSession {
 
   get closed(): boolean {
     return this.#closed;
+  }
+
+  /** The input the screen received, in order (the assertions of a test). */
+  readonly inputs: { readonly scenarioId: string; readonly input: BrowserScreenInput }[] = [];
+  /** The options of every screencast started, in order. */
+  readonly screencasts: { readonly scenarioId: string; readonly options: BrowserScreenOptions }[] =
+    [];
+  readonly #screens = new Map<string, Set<(frame: BrowserScreenFrame) => void | Promise<void>>>();
+
+  /** How many screencasts of the scenario run now. */
+  screenCount(scenarioId: string): number {
+    return this.#screens.get(scenarioId)?.size ?? 0;
+  }
+
+  /**
+   * Sends a frame to every screencast of the scenario, as the browser would paint one; resolves when
+   * every `onFrame` has returned. `bytes` is the size of the made-up JPEG (default 8).
+   */
+  async paint(
+    scenarioId: string,
+    frame: { readonly width?: number; readonly height?: number; readonly bytes?: number } = {},
+  ): Promise<void> {
+    const full: BrowserScreenFrame = {
+      mimeType: 'image/jpeg',
+      data: new Uint8Array(frame.bytes ?? 8).fill(0xff),
+      width: frame.width ?? 1280,
+      height: frame.height ?? 720,
+    };
+    for (const onFrame of [...(this.#screens.get(scenarioId) ?? [])]) await onFrame(full);
+  }
+
+  startScreencast(
+    scope: BrowserScreenScope,
+    options: BrowserScreenOptions,
+    onFrame: (frame: BrowserScreenFrame) => void | Promise<void>,
+  ): Promise<BrowserScreencast> {
+    if (!this.#current.has(scope.scenarioId)) {
+      return Promise.reject(new NotFound('No page is open: use open first'));
+    }
+    this.screencasts.push({ scenarioId: scope.scenarioId, options });
+    let set = this.#screens.get(scope.scenarioId);
+    if (set === undefined) {
+      set = new Set();
+      this.#screens.set(scope.scenarioId, set);
+    }
+    set.add(onFrame);
+    return Promise.resolve({
+      stop: () => {
+        this.#screens.get(scope.scenarioId)?.delete(onFrame);
+        return Promise.resolve();
+      },
+    });
+  }
+
+  dispatchInput(scope: BrowserScreenScope, input: BrowserScreenInput): Promise<void> {
+    if (!this.#current.has(scope.scenarioId)) {
+      return Promise.reject(new NotFound('No page is open: use open first'));
+    }
+    this.inputs.push({ scenarioId: scope.scenarioId, input });
+    return Promise.resolve();
   }
 
   capabilities(): BrowserCapabilities {
@@ -136,6 +204,7 @@ export class FakeBrowserSession implements BrowserSession {
   closeScenario(scenarioId: string): Promise<void> {
     this.calls.push({ method: 'closeScenario', scenarioId, args: [] });
     this.#current.delete(scenarioId);
+    this.#screens.delete(scenarioId);
     return Promise.resolve();
   }
 
@@ -143,6 +212,7 @@ export class FakeBrowserSession implements BrowserSession {
     this.calls.push({ method: 'close', scenarioId: '', args: [] });
     this.#closed = true;
     this.#current.clear();
+    this.#screens.clear();
     return Promise.resolve();
   }
 

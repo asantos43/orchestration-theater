@@ -27,6 +27,8 @@ import { useCountdown } from './use-countdown.js';
 
 /** A device paired or revoked: the list is read again. */
 const DEVICE_EVENTS = eventMatcher(['api.pair.completed', 'api.device.revoked']);
+/** The autodiscovery found or lost a daemon, or changed its state (P19): the list is read again. */
+const DISCOVERY_EVENTS = eventMatcher([], ['discovery.']);
 /** A code was traded for a device: the code on the screen is spent. */
 const PAIRED_EVENTS = eventMatcher(['api.pair.completed']);
 
@@ -124,6 +126,13 @@ export function LiveDaemons(props: { readonly client: ApiClient }) {
     () => client.call(API_ROUTES.listDevices),
     [client, deviceSignal],
   );
+  const discoverySignal = useEventSignal(DISCOVERY_EVENTS);
+  // [proposta] Not shown as an error: with the discovery off, or on a daemon that has no such route,
+  // the tab simply has no tailnet card.
+  const { state: discovered } = useLoad(
+    () => client.call(API_ROUTES.getDiscovery),
+    [client, discoverySignal],
+  );
   const issue = useCommand();
   const revoke = useCommand();
   const [code, setCode] = useState<OpenCode | undefined>(undefined);
@@ -199,6 +208,18 @@ export function LiveDaemons(props: { readonly client: ApiClient }) {
   ];
 
   const remoteKey = `api.remote: ${remote ?? ''}`;
+  const found =
+    discovered.status === 'ready' && discovered.data.mode === 'tailnet'
+      ? discovered.data
+      : undefined;
+  const foundRows: FoundRow[] = (found?.daemons ?? []).map((daemon) => ({
+    id: daemon.daemonId,
+    name: daemon.host,
+    address: `${daemon.address}:${String(daemon.port)}`,
+    origin: 'tailnet',
+    fingerprint: colonFingerprint(daemon.fingerprint),
+    state: 'available',
+  }));
 
   return (
     <>
@@ -219,6 +240,20 @@ export function LiveDaemons(props: { readonly client: ApiClient }) {
         rows={rows}
         action={() => <span className="faint">{t('daemons.thisDevice')}</span>}
       />
+      {found?.state === 'unavailable' ? (
+        <div className="note warn" role="status">
+          {t('daemons.discoveryUnavailable', { reason: found.reason ?? 'unknown' })}
+        </div>
+      ) : null}
+      {foundRows.length === 0 ? null : (
+        <FoundDaemonsCard
+          id="daemons.tailnet"
+          title={t('daemons.tailnetTitle')}
+          aside={t('daemons.foundCount', { n: foundRows.length })}
+          rows={foundRows}
+          action={() => <span className="faint">{t('daemons.tailnetNoPair')}</span>}
+        />
+      )}
       <div className="grid2">
         <Card
           id="daemons.pair"

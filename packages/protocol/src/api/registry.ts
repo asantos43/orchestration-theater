@@ -14,6 +14,7 @@ import { BLACKBOARD_ROUTES } from './blackboard.js';
 import { SLASH_COMMAND_ROUTES } from './commands.js';
 import { CONFIG_VIEW_ROUTES } from './config-view.js';
 import { DECISION_ROUTES } from './decisions.js';
+import { DICTATION_ROUTES } from './dictation.js';
 import { DIRECT_ROUTES } from './direct.js';
 import { EXECUTOR_ROUTES } from './executors.js';
 import { FILE_ROUTES } from './files.js';
@@ -29,6 +30,7 @@ import { SCHEDULE_ROUTES } from './schedules.js';
 import { SETUP_ROUTES } from './setup.js';
 import { TELEMETRY_ROUTES } from './telemetry.js';
 import { TERMINAL_ROUTES } from './terminal.js';
+import { BROWSER_ROUTES } from './browser.js';
 import { TRAJECTORY_ROUTES } from './trajectories.js';
 import { USAGE_ROUTES } from './usage.js';
 import { HEALTH_ROUTES } from './health.js';
@@ -37,6 +39,7 @@ import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 import { WEB_ROUTES } from './web.js';
 import { PAIRING_ROUTES } from './pairing.js';
+import { DISCOVERY_ROUTES } from './tailnet-discovery.js';
 
 /**
  * Every route of the daemon API, keyed by `id`. A resource keeps its routes in its own file of
@@ -49,6 +52,7 @@ export const API_ROUTES = {
   ...EVENT_ROUTES,
   ...CHAT_ROUTES,
   ...TERMINAL_ROUTES,
+  ...BROWSER_ROUTES,
   ...LAYOUT_ROUTES,
   ...ADMIN_ROUTES,
   ...ATTACHMENT_ROUTES,
@@ -56,6 +60,7 @@ export const API_ROUTES = {
   ...BLACKBOARD_ROUTES,
   ...CONFIG_VIEW_ROUTES,
   ...DECISION_ROUTES,
+  ...DICTATION_ROUTES,
   ...DIRECT_ROUTES,
   ...EXECUTOR_ROUTES,
   ...FILE_ROUTES,
@@ -82,6 +87,7 @@ export const API_ROUTES = {
   ...HEALTH_ROUTES,
   ...WEB_ROUTES,
   ...PAIRING_ROUTES,
+  ...DISCOVERY_ROUTES,
 } as const;
 
 export type ApiRouteId = keyof typeof API_ROUTES;

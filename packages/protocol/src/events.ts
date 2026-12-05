@@ -265,6 +265,14 @@ import {
   BrowserRefusedPayloadSchema,
 } from './browser-events.js';
 import {
+  BrowserControlChangedPayloadSchema,
+  BrowserScreenDegradedPayloadSchema,
+  BrowserScreenDeniedPayloadSchema,
+  BrowserScreenSocketClosedPayloadSchema,
+  BrowserScreenStartedPayloadSchema,
+  BrowserScreenStoppedPayloadSchema,
+} from './browser-screen-events.js';
+import {
   FilesEditRefusedPayloadSchema,
   FilesOpenedPayloadSchema,
   FilesSavedPayloadSchema,
@@ -279,6 +287,12 @@ import {
   TerminalSocketClosedPayloadSchema,
   TerminalToolUsedPayloadSchema,
 } from './terminal-session-events.js';
+import {
+  DictationFailedPayloadSchema,
+  DictationFallbackPayloadSchema,
+  DictationStartedPayloadSchema,
+  DictationStoppedPayloadSchema,
+} from './dictation-events.js';
 import { WaitEndedPayloadSchema, WaitStartedPayloadSchema } from './wait-events.js';
 import {
   PluginDisabledPayloadSchema,
@@ -309,6 +323,13 @@ import {
 import {
   ServiceElevationFailedPayloadSchema,
   ServiceElevationRequestedPayloadSchema,
+  ServiceScmFailedPayloadSchema,
+  ServiceScmFallbackPayloadSchema,
+  ServiceScmHostEventPayloadSchema,
+  ServiceScmInstalledPayloadSchema,
+  ServiceScmPasswordChangedPayloadSchema,
+  ServiceScmUninstalledPayloadSchema,
+  ServiceScmWarningPayloadSchema,
 } from './service-events.js';
 import { VaultUnlockedPayloadSchema } from './vault-events.js';
 import {
@@ -369,6 +390,13 @@ import {
   ApiRemoteStartedPayloadSchema,
   ApiTlsGeneratedPayloadSchema,
 } from './remote-events.js';
+import {
+  DiscoveryAvailablePayloadSchema,
+  DiscoveryFoundPayloadSchema,
+  DiscoveryLostPayloadSchema,
+  DiscoveryRejectedPayloadSchema,
+  DiscoveryUnavailablePayloadSchema,
+} from './discovery-events.js';
 import { ScenarioTemplateAppliedPayloadSchema } from './scenario-template-events.js';
 import { DaemonUpdatePayloadSchema } from './update-events.js';
 import { ToolCalledPayloadSchema, ToolFinishedPayloadSchema } from './tool-events.js';
@@ -655,6 +683,36 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: BrowserApprovalPayloadSchema,
   }),
   defineEventType({
+    type: 'browser.screen.started',
+    schemaVersion: 1,
+    payload: BrowserScreenStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.stopped',
+    schemaVersion: 1,
+    payload: BrowserScreenStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.denied',
+    schemaVersion: 1,
+    payload: BrowserScreenDeniedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.degraded',
+    schemaVersion: 1,
+    payload: BrowserScreenDegradedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.screen.socket_closed',
+    schemaVersion: 1,
+    payload: BrowserScreenSocketClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'browser.control.changed',
+    schemaVersion: 1,
+    payload: BrowserControlChangedPayloadSchema,
+  }),
+  defineEventType({
     type: 'files.opened',
     schemaVersion: 1,
     payload: FilesOpenedPayloadSchema,
@@ -703,6 +761,26 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'terminal.socket_closed',
     schemaVersion: 1,
     payload: TerminalSocketClosedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.started',
+    schemaVersion: 1,
+    payload: DictationStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.stopped',
+    schemaVersion: 1,
+    payload: DictationStoppedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.failed',
+    schemaVersion: 1,
+    payload: DictationFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'dictation.fallback',
+    schemaVersion: 1,
+    payload: DictationFallbackPayloadSchema,
   }),
   defineEventType({
     type: 'workspace.integrated',
@@ -1738,6 +1816,32 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: ApiDeviceRevokedPayloadSchema,
   }),
+  // The autodiscovery of the daemons on the tailnet (plan of Phase 12, P19).
+  defineEventType({
+    type: 'discovery.found',
+    schemaVersion: 1,
+    payload: DiscoveryFoundPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.lost',
+    schemaVersion: 1,
+    payload: DiscoveryLostPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.rejected',
+    schemaVersion: 1,
+    payload: DiscoveryRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.unavailable',
+    schemaVersion: 1,
+    payload: DiscoveryUnavailablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'discovery.available',
+    schemaVersion: 1,
+    payload: DiscoveryAvailablePayloadSchema,
+  }),
   // A scenario made from a template of a bundle (plan of Phase 11c, P8).
   defineEventType({
     type: 'scenario.template.applied',
@@ -1856,6 +1960,42 @@ export const DAEMON_EVENT_DEFINITIONS = [
     type: 'service.elevation_failed',
     schemaVersion: 1,
     payload: ServiceElevationFailedPayloadSchema,
+  }),
+  // The real Windows service in the SCM (plan of Phase 12, P23c; N413).
+  defineEventType({
+    type: 'service.scm_installed',
+    schemaVersion: 1,
+    payload: ServiceScmInstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_uninstalled',
+    schemaVersion: 1,
+    payload: ServiceScmUninstalledPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_password_changed',
+    schemaVersion: 1,
+    payload: ServiceScmPasswordChangedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_fallback',
+    schemaVersion: 1,
+    payload: ServiceScmFallbackPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_warning',
+    schemaVersion: 1,
+    payload: ServiceScmWarningPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_failed',
+    schemaVersion: 1,
+    payload: ServiceScmFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'service.scm_host_event',
+    schemaVersion: 1,
+    payload: ServiceScmHostEventPayloadSchema,
   }),
   // The vault opened at the start of the daemon, and how (plan of Phase 10b, P3).
   defineEventType({
@@ -1987,12 +2127,22 @@ export type TerminalOutputEventPayload = DaemonEventPayloads['terminal.output'];
 export type BrowserActionPayload = DaemonEventPayloads['browser.action'];
 export type BrowserRefusedPayload = DaemonEventPayloads['browser.refused'];
 export type BrowserApprovalPayload = DaemonEventPayloads['browser.approval'];
+export type BrowserScreenStartedPayload = DaemonEventPayloads['browser.screen.started'];
+export type BrowserScreenStoppedPayload = DaemonEventPayloads['browser.screen.stopped'];
+export type BrowserScreenDeniedPayload = DaemonEventPayloads['browser.screen.denied'];
+export type BrowserScreenDegradedPayload = DaemonEventPayloads['browser.screen.degraded'];
+export type BrowserScreenSocketClosedPayload = DaemonEventPayloads['browser.screen.socket_closed'];
+export type BrowserControlChangedPayload = DaemonEventPayloads['browser.control.changed'];
 export type TerminalOpenedPayload = DaemonEventPayloads['terminal.opened'];
 export type TerminalClosedPayload = DaemonEventPayloads['terminal.closed'];
 export type TerminalDeniedPayload = DaemonEventPayloads['terminal.denied'];
 export type TerminalToolUsedPayload = DaemonEventPayloads['terminal.tool_used'];
 export type TerminalDegradedPayload = DaemonEventPayloads['terminal.degraded'];
 export type TerminalSocketClosedPayload = DaemonEventPayloads['terminal.socket_closed'];
+export type DictationStartedPayload = DaemonEventPayloads['dictation.started'];
+export type DictationStoppedPayload = DaemonEventPayloads['dictation.stopped'];
+export type DictationFailedPayload = DaemonEventPayloads['dictation.failed'];
+export type DictationFallbackPayload = DaemonEventPayloads['dictation.fallback'];
 export type FilesOpenedPayload = DaemonEventPayloads['files.opened'];
 export type FilesSavedPayload = DaemonEventPayloads['files.saved'];
 export type FilesShownPayload = DaemonEventPayloads['files.shown'];
@@ -2189,6 +2339,11 @@ export type ApiPairIssuedPayload = DaemonEventPayloads['api.pair.issued'];
 export type ApiPairCompletedPayload = DaemonEventPayloads['api.pair.completed'];
 export type ApiPairRejectedPayload = DaemonEventPayloads['api.pair.rejected'];
 export type ApiDeviceRevokedPayload = DaemonEventPayloads['api.device.revoked'];
+export type DiscoveryFoundPayload = DaemonEventPayloads['discovery.found'];
+export type DiscoveryLostPayload = DaemonEventPayloads['discovery.lost'];
+export type DiscoveryRejectedPayload = DaemonEventPayloads['discovery.rejected'];
+export type DiscoveryUnavailablePayload = DaemonEventPayloads['discovery.unavailable'];
+export type DiscoveryAvailablePayload = DaemonEventPayloads['discovery.available'];
 export type PromptQueuedPayload = DaemonEventPayloads['prompt.queued'];
 export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'];
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];

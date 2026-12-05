@@ -304,6 +304,10 @@ describe('notices per platform', () => {
       platform === 'win32-x64'
         ? [
             { title: 'Windows job launcher (native/job-launcher)', text: 'crates' },
+            {
+              title: 'Windows service host (native/windows-service-host; P23c, N413)',
+              text: 'crates',
+            },
             { title: 'Inno Setup (the stub of the setup.exe; N412)', text: 'license' },
           ]
         : [];

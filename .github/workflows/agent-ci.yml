@@ -143,6 +143,8 @@ jobs:
       # `pnpm verify` reads the crates of native/ offline: the sources must be in the cache first.
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       # The same heap as the job `linux` of ci.yml (OT_LINT_HEAP_MB, 8192 by default).
       - run: pnpm build && pnpm lint && pnpm format:check
         env:
@@ -157,6 +159,20 @@ jobs:
       - run: cargo test --locked
         if: ${{ needs.gate.outputs.native == 'true' }}
         working-directory: native/job-launcher
+      - run: cargo fmt --check
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/windows-service-host
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/windows-service-host
+      - run: cargo test --locked
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/windows-service-host
+      - run: rustup target add x86_64-pc-windows-msvc
+        if: ${{ needs.gate.outputs.native == 'true' }}
+      - run: cargo check --locked --all-targets --target x86_64-pc-windows-msvc
+        if: ${{ needs.gate.outputs.native == 'true' }}
+        working-directory: native/windows-service-host
 
   # The tests, on linux only, in the shards of a matrix (OT_AGENT_CI_SHARDS, default 2). The base of
   # the affected tests is the merge-base with main (the job `gate` computes it), not HEAD^1 as in a
@@ -197,6 +213,8 @@ jobs:
       # The tests of tools/verify read the crates of native/ offline.
       - run: cargo fetch --locked
         working-directory: native/job-launcher
+      - run: cargo fetch --locked
+        working-directory: native/windows-service-host
       # The tests that run dist/ need the build.
       - run: pnpm build
         env:

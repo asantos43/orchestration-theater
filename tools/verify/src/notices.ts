@@ -284,6 +284,10 @@ export const PLATFORM_EXTRAS: Readonly<
       file: 'native/job-launcher/THIRD_PARTY_NOTICES.md',
     },
     {
+      title: 'Windows service host (native/windows-service-host; P23c, N413)',
+      file: 'native/windows-service-host/THIRD_PARTY_NOTICES.md',
+    },
+    {
       title: 'Inno Setup (the stub of the setup.exe; N412)',
       file: 'installer/inno/THIRD_PARTY_NOTICES.md',
     },

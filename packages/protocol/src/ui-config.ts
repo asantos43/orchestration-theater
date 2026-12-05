@@ -854,6 +854,30 @@ export const WebSideChatConfigSchema = z.strictObject({
 });
 export type WebSideChatConfig = z.output<typeof WebSideChatConfigSchema>;
 
+// ---- The dictation of the composer of the web (P14 of Phase 12) ---------------------------------
+
+/**
+ * `web.dictation.partial` [proposta] (P14): whether the "Gravando" bar shows what the engine heard
+ * so far (the interim text). `show` (default, the mockup's) shows it; `hide` shows only the timer.
+ */
+export const WEB_DICTATION_PARTIAL_MODES = ['show', 'hide'] as const;
+export type WebDictationPartialMode = (typeof WEB_DICTATION_PARTIAL_MODES)[number];
+
+/**
+ * `web.dictation.on_stop` [proposta] (P14): what "stop" does with the text. `insert` (default, the
+ * mockup's) puts it in the composer for the person to review; `send` puts it in and sends the
+ * message; `discard` throws it away (a stop that only closes the bar).
+ */
+export const WEB_DICTATION_ON_STOP_MODES = ['insert', 'send', 'discard'] as const;
+export type WebDictationOnStopMode = (typeof WEB_DICTATION_ON_STOP_MODES)[number];
+
+/** `web.dictation` (P14 of Phase 12). */
+export const WebDictationConfigSchema = z.strictObject({
+  partial: z.enum(WEB_DICTATION_PARTIAL_MODES).default('show'),
+  on_stop: z.enum(WEB_DICTATION_ON_STOP_MODES).default('insert'),
+});
+export type WebDictationConfig = z.output<typeof WebDictationConfigSchema>;
+
 // ---- The tab Agenda ------------------------------------------------------------------------------
 
 /**

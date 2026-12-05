@@ -14,12 +14,16 @@ import {
   type AttachmentDraft,
   type ChatSession,
   type ChatState,
+  type DictationResult,
   type Indication,
 } from '@otheater/client';
 import { API_ROUTES, type ApiSlashCommand } from '@otheater/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DictationBar } from '../../dictation/DictationBar.js';
+import { useDictation } from '../../dictation/use-dictation.js';
+import { useOptionalKeymapUi } from '../../keymap/KeymapProvider.js';
 import { useIndicationRegistry, useIndications } from './chat-context.js';
 import { DirectorBar } from './DirectorBar.js';
 import { errorText } from './texts.js';
@@ -41,6 +45,21 @@ const TRAY_CLASS: Readonly<Record<Indication['kind'], string>> = {
   code_snippet: 't-code',
   terminal_snippet: 't-term',
 };
+
+/** The microphone of the mockup (`ICON_MIC`). */
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  );
+}
+
+/** What is already in the box, then the dictated text, with one space between them when needed. */
+function withDictated(before: string, dictated: string): string {
+  return before === '' || /\s$/.test(before) ? before + dictated : `${before} ${dictated}`;
+}
 
 /** The name a draft shows on its chip: the file, or the first line of the pasted text. */
 function draftName(draft: AttachmentDraft): string {
@@ -195,22 +214,23 @@ export function Composer(props: ComposerProps) {
     [client, scenarioId, t],
   );
 
-  const send = async (): Promise<void> => {
-    if (session === undefined || sending || text.trim() === '') return;
+  // `body` is the box, unless a dictation that ends in "send" hands over the box plus what it heard.
+  const send = async (body: string = text): Promise<void> => {
+    if (session === undefined || sending || body.trim() === '') return;
     setError(undefined);
     setSending(true);
     try {
-      const used = draftsInText(text, drafts);
-      if (isShellLine(text)) {
+      const used = draftsInText(body, drafts);
+      if (isShellLine(body)) {
         // Before any upload: a `!` command takes no attachment, and a draft sent now would be orphaned.
         if (used.length > 0) throw new Error(t('chat.shellNoAttachments'));
-        session.submit(text);
+        session.submit(body);
       } else {
         // A command (`/x`) is not a message: nothing goes with it, and the tray waits for the next one.
-        const carries = !/^\/\S/.test(text);
+        const carries = !/^\/\S/.test(body);
         const tray = carries ? indications : [];
         const bound = await bindAttachments(
-          { text, attachments: [...used, ...tray.map(indicationDraft)] },
+          { text: body, attachments: [...used, ...tray.map(indicationDraft)] },
           upload,
         );
         session.submit(bound.text, bound.attachments);
@@ -225,6 +245,30 @@ export function Composer(props: ComposerProps) {
       setSending(false);
     }
   };
+
+  // ---- Dictation (P14) -------------------------------------------------------------------------
+  const onDictated = (result: DictationResult): void => {
+    if (result.mode === 'send') {
+      const next = withDictated(text, result.text);
+      setText(next);
+      void send(next);
+      return;
+    }
+    const node = area.current;
+    const start = node?.selectionStart ?? text.length;
+    insertAtCaret(withDictated(text.slice(0, start), result.text).slice(start));
+  };
+  const dictation = useDictation({
+    client,
+    scenarioId,
+    language: lang,
+    onText: onDictated,
+  });
+  const keymap = useOptionalKeymapUi();
+  const dictateLabel = keymap?.labelOf('chat.dictate');
+  const dictateKey =
+    dictateLabel === undefined || dictateLabel === '' ? 'Alt+Shift+D' : dictateLabel;
+  const dictating = dictation.view.phase === 'recording';
 
   const stopReply = (): void => {
     try {
@@ -480,6 +524,15 @@ export function Composer(props: ComposerProps) {
             </button>
           </div>
         )}
+        <DictationBar
+          view={dictation.view}
+          onStopMode={dictation.onStopMode()}
+          showPartial={dictation.showPartial()}
+          onStop={dictation.stop}
+          onCancel={dictation.cancel}
+          onRetry={dictation.toggle}
+          onClose={dictation.dismiss}
+        />
         <textarea
           ref={area}
           value={text}
@@ -502,6 +555,20 @@ export function Composer(props: ComposerProps) {
           </button>
           <span>·</span>
           <span>{t('chat.commands')}</span>
+          <button
+            type="button"
+            className={dictating ? 'ib rec' : 'ib'}
+            id="dict-btn"
+            aria-pressed={dictating}
+            title={t(dictating ? 'dictation.micStop' : 'dictation.mic', { key: dictateKey })}
+            aria-label={t(dictating ? 'dictation.micStop' : 'dictation.mic', { key: dictateKey })}
+            disabled={
+              !ready || dictation.view.phase === 'starting' || dictation.view.phase === 'finishing'
+            }
+            onClick={dictation.toggle}
+          >
+            <MicIcon />
+          </button>
           {error === undefined ? null : (
             <span className="chat-err" role="alert">
               {error}

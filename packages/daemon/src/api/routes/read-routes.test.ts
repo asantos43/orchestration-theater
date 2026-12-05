@@ -188,8 +188,15 @@ async function seedScenario(id: string): Promise<void> {
 describe('the read routes before and after the services exist', () => {
   it('answers what the registry says: every GET route that is not a stream or a socket has a handler', () => {
     const unregistered: string[] = [];
-    // `listDevices` exists only with `api.remote` on (Phase 12, P18a).
-    const skip = new Set(['streamEvents', 'openChatSocket', 'getStatus', 'listDevices']);
+    // `listDevices` exists only with `api.remote` on (Phase 12, P18a). `openBrowserSocket` exists
+    // only with a browser that has a screen (Phase 12, P16): a machine without Chromium has none.
+    const skip = new Set([
+      'streamEvents',
+      'openChatSocket',
+      'getStatus',
+      'listDevices',
+      'openBrowserSocket',
+    ]);
     for (const route of Object.values(API_ROUTES)) {
       if (route.method !== 'GET' || skip.has(route.id)) continue;
       expect(daemon.api.handlers.has(route.id), route.id).toBe(true);
