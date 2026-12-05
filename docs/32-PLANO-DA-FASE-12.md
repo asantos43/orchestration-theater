@@ -85,20 +85,20 @@ Lido no código em 2026-12-01 [V]:
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | feito (#559) |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | feito (branch `fase12/p10-mapa-de-teclas`) |
 | P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | feito (#581) |
-| P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | em curso (branch `fase12/p9b-assistente`) |
+| P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | feito (#598) |
 | P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | feito (#576) |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
 | P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | feito (#557) |
 | P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito (#573); o `!` interativo da TUI é o P13c (N414) |
-| P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | em curso (branch `fase12/p13c-bang-interativo`) |
-| P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
-| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (branch `fase12/p15-permissao-assincrona`); os cartões da TUI e da web são a parte 2 |
+| P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | feito (#596) |
+| P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | em curso (branch `fase12/p14-ditado`) |
+| P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | P15 parte 1 (porta, eventos, API, chaves e sandbox no `readonly`) feito (#599); a parte 2 (cartões da TUI e da web) em curso (branch `fase12/p15-parte2-cartoes`) |
 | P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | feito (#571) |
-| P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | a fazer |
+| P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | P16 parte 1 (screencast do CDP, controle do Produtor e aba Navegador na web, N431) feito (branch `fase12/p16-navegador-na-tela`); a parte 2 (modo indicar, `web_element` e aprovação de escrita pela porta do P15) a fazer |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
-| P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) em curso (branch `fase12/p18b-aba-daemons`) |
-| P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
+| P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) feito (#595) |
+| P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | feito (#600) |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
 | P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
@@ -107,8 +107,8 @@ Lido no código em 2026-12-01 [V]:
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
 | P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412, N413): o assistente com o escopo (só para mim ou para todos), a pasta, a licença MPL só mostrada, o cofre, o serviço, a senha mestra opcional (`ot vault init`), os adaptadores e os atalhos; os parâmetros da linha de comando (`/CURRENTUSER`, `/ALLUSERS`, `/VAULT=` e os outros, a senha por `OT_VAULT_PASSWORD`); o download fixado com SHA-256 na CI; o teste de instalação e remoção no runner; o `release.yml` e a documentação | 2 | nada | todos os outros | feito (#560) |
-| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | em curso (branch `fase12/p23b-uac-atualizador`) |
-| P23c | Serviço do Windows de verdade (SCM) com a conta do usuário (`OTheater-<usuário>`, a senha guardada no LSA; a troca de senha gera evento e aviso), com um host em Rust no `native/` (`windows-service` ou `windows-sys`); o stop do SCM chama `POST /v1/daemon/stop`. No modo para todos, o SCM substitui a tarefa de boot; no modo só para mim, fica só a tarefa de logon (N413) | 2 | P23 | todos os outros, menos o P23b | a fazer |
+| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | feito (#597) |
+| P23c | Serviço do Windows de verdade (SCM) com a conta do usuário (`OTheater-<usuário>`, a senha guardada no LSA; a troca de senha gera evento e aviso), com um host em Rust no `native/` (`windows-service` ou `windows-sys`); o stop do SCM chama `POST /v1/daemon/stop`. No modo para todos, o SCM substitui a tarefa de boot; no modo só para mim, fica só a tarefa de logon (N413) | 2 | P23 | todos os outros, menos o P23b | em curso (branch `fase12/p23c-servico-scm`) |
 
 **Ondas.**
 - **1:** P1 a P6, mais o P1b (N393), o P1c (N395), o P22a e o P22b (N402).
