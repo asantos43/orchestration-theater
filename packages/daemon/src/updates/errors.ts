@@ -10,7 +10,8 @@ import type { UpdatePhase, UpdateReason } from '@otheater/protocol';
  * - `skipped`: nothing to do and nothing wrong;
  * - `rolled_back` (P8): the version was applied and did not hold, or could not be put in place,
  *   and the previous one is back. `backup_failed` is `failed`: nothing was moved, and the version
- *   stays ready for the next try.
+ *   stays ready for the next try. The same holds for the reasons of the update of an install for all
+ *   users on Windows (P23b): `elevation_denied`, `elevation_failed` and `setup_failed` are `failed`.
  * [proposta] The split below; the architecture lists the reasons, not the phase of each.
  */
 export function phaseOf(
@@ -28,6 +29,9 @@ export function phaseOf(
     case 'bad_response':
     case 'storage':
     case 'backup_failed':
+    case 'elevation_denied':
+    case 'elevation_failed':
+    case 'setup_failed':
       return 'failed';
     case 'not_started':
     case 'health':

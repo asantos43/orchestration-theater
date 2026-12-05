@@ -99,6 +99,11 @@ import {
   KEEP_AWAKE_WAIT_MAX_MS,
 } from './keep-awake/settings.js';
 import {
+  ELEVATION_TIMEOUT_MAX_MS,
+  ELEVATION_TIMEOUT_MIN_MS,
+  UPDATE_ELEVATION_MODES,
+} from './updates/setup/settings.js';
+import {
   FS_RETRY_MODES,
   FS_RETRY_TIMEOUT_MAX_MS,
   FS_RETRY_TIMEOUT_MIN_MS,
@@ -2375,6 +2380,16 @@ export const UPDATES_MIN_CHECK_INTERVAL_MS = 5 * 60_000;
  *   is checked, so a daemon that is up to date does not complain when the latest release ages.
  * - `health_timeout` (P8; default `60s`): how long the applier waits for the new daemon to answer
  *   `GET /v1/health`; then it watches 30 s more without a drop.
+ * - `elevation` (Phase 12, P23b; N413; [proposta] default `prompt`): only for an install for all users on
+ *   Windows (`InstallScope` `all`), whose update runs the new setup.exe as the administrator (UAC).
+ *   `auto` asks for the UAC when the version is applied by itself (`updates.mode: auto`), the
+ *   dialog showing up when `apply_when` says; `prompt` asks only when the Producer asks
+ *   (`POST /v1/updates/apply`), and before that only tells (`update_needs_elevation`); `never`
+ *   never asks (the new setup is run by hand). An install only for me, and every other system,
+ *   do not read it: no UAC, the executable is swapped as before.
+ * - `elevation_timeout` (P23b; default `2m`): how long to wait for the person to answer the UAC.
+ *   [proposta] Between 10s and 30m. After it nothing is done and the version stays ready
+ *   (`daemon.update` `failed`, reason `elevation_failed`).
  * - `apply` (N305): how the applier treats a file the system refuses for a moment (Windows holds
  *   a file while the antivirus or the indexer looks at it: `EPERM`, `EBUSY`, `EACCES`). A group
  *   of its own, as the decision names the keys; the keys above are flat.
@@ -2411,6 +2426,11 @@ export const UpdatesConfigSchema = z
     health_timeout: DurationSchema.refine((value) => value >= 1000, {
       message: 'the shortest health_timeout is 1s',
     }).prefault('60s'),
+    elevation: z.enum(UPDATE_ELEVATION_MODES).default('prompt'),
+    elevation_timeout: DurationSchema.refine(
+      (value) => value >= ELEVATION_TIMEOUT_MIN_MS && value <= ELEVATION_TIMEOUT_MAX_MS,
+      { message: 'updates.elevation_timeout must be between 10s and 30m' },
+    ).prefault('2m'),
     apply: z
       .strictObject({
         fs_retry: z.enum(FS_RETRY_MODES).default('auto'),

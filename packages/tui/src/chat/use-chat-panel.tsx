@@ -28,6 +28,7 @@ import {
   replyOptionsModel,
   replyOptionsOf,
   oneLine,
+  bangPlanFor,
   SHELL_COMMAND_SHOWN,
   ChatSession,
   type ChatSocketLike,
@@ -40,7 +41,14 @@ import type { KeyEvent, TuiKeymap } from '../keys/use-keymap.js';
 import { keyLabel } from '../keys/labels.js';
 import type { ChatMessage } from '../layout/chat.js';
 import { resolveRepo } from '../layout/new-project.js';
-import { ClickTarget } from '../mouse/index.js';
+import { ClickTarget, useSuspendTerminal } from '../mouse/index.js';
+import {
+  BangShell,
+  bangTexts,
+  createBangTerminal,
+  type BangEnd,
+  type BangTerminal,
+} from '../terminal-shell/index.js';
 import { useStoreValue } from '../use-store-value.js';
 import {
   buildCard,
@@ -77,6 +85,8 @@ export interface ChatPanelConfig {
   readonly input: InputSettings;
   /** Where the history of messages lives; in memory when absent. */
   readonly history?: HistoryStore | undefined;
+  /** The terminal the shell of `!` takes over (the real one is `process.stdin` and `process.stdout`; tests give a fake). */
+  readonly bangTerminal?: BangTerminal | undefined;
 }
 
 export interface ChatPanelProps {
@@ -138,6 +148,27 @@ const NO_COMMANDS: readonly ApiSlashCommand[] = [];
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** What the chat says once the shell of `!` is over (the screen was already given back to the TUI). */
+function bangEnded(to: ChatSession, end: BangEnd): void {
+  switch (end.kind) {
+    case 'exited':
+      if (end.signal !== null) to.local('bangSignal', { signal: end.signal });
+      else to.local('bangExited', { code: end.exitCode ?? '?' });
+      return;
+    case 'left':
+      if (end.closed) to.local('bangLeft');
+      else if (end.detached) to.local('bangKept');
+      else to.local('bangNotClosed');
+      return;
+    case 'error':
+      to.local('bangError', { message: end.message });
+      return;
+    case 'lost':
+      to.local('bangLost', { message: end.message });
+      return;
+  }
 }
 
 export function useChatPanel(props: ChatPanelProps): ChatPanel {
@@ -331,6 +362,71 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
             }),
     [client, scenarioId],
   );
+  // ---- `!` in an interactive shell (P13c) --------------------------------------------------------
+  const suspend = useSuspendTerminal();
+  const bangActive = useRef<BangShell | undefined>(undefined);
+  const bangTerminal = config.bangTerminal;
+  const bangSession = config.chat.bangSession;
+  const bangInput = config.chat.bangInput;
+  const socketForBang = config.socket;
+  const runBang = useCallback(
+    async (to: ChatSession, first: string | undefined): Promise<void> => {
+      if (client === undefined || scenarioId === undefined) return;
+      if (bangActive.current !== undefined) {
+        to.local('bangBusy');
+        return;
+      }
+      const term = bangTerminal ?? createBangTerminal(process.stdin, process.stdout);
+      const shell = new BangShell({
+        socket: client.terminal(scenarioId, {
+          webSocket: socketForBang?.webSocket,
+          initialDelayMs: socketForBang?.initialDelayMs,
+          maxDelayMs: socketForBang?.maxDelayMs,
+          factor: socketForBang?.factor,
+          jitter: socketForBang?.jitter,
+          maxRetries: socketForBang?.maxRetries,
+          clock: socketForBang?.clock,
+          random: socketForBang?.random,
+        }),
+        session: bangSession,
+        input: bangInput,
+        cols: term.columns,
+        rows: term.rows,
+        clientId: randomUUID(),
+        first,
+      });
+      bangActive.current = shell;
+      try {
+        const opened = await shell.open();
+        if (opened.kind === 'refused') {
+          to.local('bangRefused', { message: opened.message });
+          return;
+        }
+        if (opened.kind === 'failed') {
+          to.local('bangFailed', { message: opened.message });
+          return;
+        }
+        let end: BangEnd = { kind: 'lost', message: 'the shell did not run' };
+        await suspend(async () => {
+          end = await shell.attach(term, bangTexts(t));
+        });
+        bangEnded(to, end);
+      } catch (error) {
+        shell.abort();
+        to.local('bangFailed', { message: errorText(error) });
+      } finally {
+        bangActive.current = undefined;
+      }
+    },
+    [client, scenarioId, bangTerminal, bangSession, bangInput, socketForBang, suspend, t],
+  );
+  useEffect(
+    () => () => {
+      // The panel goes away (another daemon, the TUI quits): the shell stays with the daemon.
+      bangActive.current?.abort();
+    },
+    [],
+  );
   const deliver = useCallback(
     async (
       to: ChatSession,
@@ -340,13 +436,19 @@ export function useChatPanel(props: ChatPanelProps): ChatPanel {
       if (isShellLine(message.text)) {
         // Before the upload: a `!` command takes no attachment, and a draft sent then would be orphaned.
         if (message.attachments.length > 0) throw new Error(t('layout.chat.shellNoAttachments'));
+        const plan = bangPlanFor(config.chat.bang, message.text);
+        if (plan.kind === 'shell') {
+          // P13c: the Producer's shell, in the terminal of the TUI (the one-line path stays below).
+          void runBang(to, plan.first);
+          return;
+        }
         to.submit(message.text);
         return;
       }
       const bound = await bindAttachments(message, send);
       to.submit(bound.text, bound.attachments);
     },
-    [t],
+    [t, config.chat.bang, runBang],
   );
   // A message sent with no scenario (N329, `ui.chat.noScenario: open`): kept until the scenario the
   // prompt opens is on screen and its socket is open, then sent to its Director.

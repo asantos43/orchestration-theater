@@ -25,7 +25,8 @@
     "orders": "Orders",
     "bundles": "Bundles",
     "direct": "Direct session",
-    "shortcuts": "Shortcuts"
+    "shortcuts": "Shortcuts",
+    "daemons": "Daemons"
   },
   "cards": {
     "expandAll": "Expand all",
@@ -88,7 +89,7 @@
     "railTitle": "{{name}} · {{status}}",
     "plugins": "Plugins",
     "settings": "Settings",
-    "daemonTitle": "Local daemon · {{address}}",
+    "daemonTitle": "Local daemon · {{address}} (click: daemons and pairing)",
     "daemon": "Daemon · {{address}}",
     "themeTitle": "Switch theme (now: {{mode}})",
     "theme": "Theme",
@@ -1901,6 +1902,103 @@
       "as": "as",
       "withGit": "· with git init",
       "presetBadge": "preset"
+    }
+  },
+  "daemons": {
+    "col": {
+      "daemon": "Daemon",
+      "origin": "Origin",
+      "fingerprint": "Fingerprint",
+      "state": "State"
+    },
+    "origin": {
+      "local": "local",
+      "tailnet": "tailnet"
+    },
+    "state": {
+      "connected": "connected",
+      "available": "available",
+      "unpaired": "not paired",
+      "reconnecting": "reconnecting",
+      "disconnected": "disconnected"
+    },
+    "fingerprintUnknown": "make a code to see it",
+    "fingerprintProxy": "the proxy certificate (not the daemon's)",
+    "fingerprintLabel": "Fingerprint",
+    "address": "Address",
+    "ago": {
+      "never": "never",
+      "now": "just now",
+      "minutes": "{{n}} min ago",
+      "hours": "{{n}} h ago",
+      "days": "{{n}} days ago"
+    },
+    "devicesTitle": "Paired devices",
+    "devicesOne": "1 device",
+    "devicesMany": "{{n}} devices",
+    "devicesEmpty": "No device paired.",
+    "lastSeen": "last access {{when}}",
+    "revoke": "Revoke",
+    "askRevoke": "Revoke {{name}}? Its access ends now and its open connections close.",
+    "revokeYes": "Yes, revoke",
+    "revoked": "{{name}} was revoked.",
+    "sample": {
+      "note": "Remote access only over a VPN:",
+      "discovery": "discovery through the tailnet:",
+      "k1": {
+        "name": "this computer"
+      },
+      "k2": {
+        "name": "studio"
+      },
+      "k3": {
+        "name": "home-server"
+      },
+      "p1": {
+        "name": "Phone · browser",
+        "last": "3 min ago"
+      },
+      "p2": {
+        "name": "Laptop · desktop app",
+        "last": "yesterday 22:10"
+      },
+      "p3": {
+        "name": "Tablet · browser",
+        "last": "12 days ago"
+      }
+    },
+    "check": {
+      "before": "Check the fingerprint of",
+      "middle": "against the one it shows:",
+      "after": "Confirm only if they match."
+    },
+    "confirmPair": "Confirm and pair",
+    "foundTitle": "Daemons found",
+    "foundCount": "{{n}} found",
+    "thisDevice": "this device",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "pair": "Pair…",
+    "pairTitle": "Pair a device",
+    "expiresIn": "expires in {{left}}",
+    "pairHelp": "On the new device, open this daemon's address and type the code.",
+    "newCode": "Make a new code",
+    "generate": "Make a code",
+    "noCode": "no code open",
+    "noCodeOpen": "No code open. A code is good for a few minutes and works once.",
+    "codeUsed": "The code was used: a device has just paired.",
+    "codeExpired": "The code expired. Make another one.",
+    "notRunning": "Remote access is not running on this daemon, so there is no code to make.",
+    "remoteOn": "Remote access on:",
+    "remoteOff": "Remote access is off; without it there is no way to pair a device.",
+    "localName": "this computer",
+    "thisTitle": "This daemon",
+    "thisAside": "the one that serves this page",
+    "degraded": {
+      "no_interface": "Remote access did not come up: there is no VPN interface. The daemon goes on with the local address only.",
+      "bind_failed": "Remote access did not come up: the address or the port could not be used. The daemon goes on with the local address only.",
+      "tls_failed": "Remote access did not come up: the certificate could not be made or read. The daemon goes on with the local address only.",
+      "no_public_url": "Remote access did not come up: the proxy's public address is missing. The daemon goes on with the local address only."
     }
   }
 }

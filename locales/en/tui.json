@@ -528,6 +528,25 @@
       "shellNoAttachments": "A ! command takes no attachments.",
       "shellRunning_one": "running: ! {{command}}",
       "shellRunning_other": "{{count}} commands running",
+      "bang": {
+        "header": "── ot ! · shell {{place}} · {{scenario}} · {{input}} · ^] leaves ──",
+        "place": {
+          "sandbox": "under the sandbox",
+          "host": "on the host"
+        },
+        "input": {
+          "line": "line editing here (the shell has no terminal)",
+          "raw": "keys go straight to the shell"
+        },
+        "resumed": "(shell kept from before; the screen starts where the daemon's buffer does)",
+        "reconnecting": "(lost the connection to the daemon; trying again)",
+        "reconnected": "(back; nothing typed during the drop was sent)",
+        "notSent": "(not sent: the connection is down)",
+        "exited": "shell ended (exit {{code}}) · back to the TUI",
+        "signaled": "shell ended (signal {{signal}}) · back to the TUI",
+        "leftClosed": "shell closed · back to the TUI",
+        "leftKept": "shell kept running in the daemon · back to the TUI"
+      },
       "stage": "stage: {{state}}",
       "pending_one": "{{count}} decision pending",
       "pending_other": "{{count}} decisions pending",
@@ -725,7 +744,17 @@
         "local": {
           "reconnected": "Reconnected to the daemon.",
           "connectionLost": "Lost the connection to the daemon; trying again.",
-          "sendFailed": "Could not send: {{message}}"
+          "sendFailed": "Could not send: {{message}}",
+          "bangExited": "! shell ended (exit {{code}}).",
+          "bangSignal": "! shell ended (signal {{signal}}).",
+          "bangLeft": "! shell closed.",
+          "bangKept": "! shell left running in the daemon (ui.chat.bangSession: keep).",
+          "bangNotClosed": "! left the shell, but the connection was down: it may still be running in the daemon.",
+          "bangRefused": "The ! shell was refused: {{message}}",
+          "bangFailed": "The ! shell could not start: {{message}}",
+          "bangError": "The ! shell failed: {{message}}",
+          "bangLost": "Lost the connection to the ! shell: {{message}}",
+          "bangBusy": "A ! shell is already open."
         },
         "queued": "(queued)",
         "turn": {
