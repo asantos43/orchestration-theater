@@ -57,7 +57,8 @@
     "director": "Diretor",
     "author": "Autor",
     "reviewer": "Revisor",
-    "critic": "Crítico"
+    "critic": "Crítico",
+    "scripter": "Roteirista"
   },
   "units": {
     "minutes": "{{minutes}} min"
@@ -104,7 +105,8 @@
       "idle": "parado"
     },
     "shortcuts": "Atalhos",
-    "shortcutsTitle": "Atalhos ({{key}})"
+    "shortcutsTitle": "Atalhos ({{key}})",
+    "tools": "Ferramentas"
   },
   "session": {
     "title": "Esta página não tem sessão",
@@ -477,6 +479,15 @@
     "indicationNote": {
       "attached": "trecho anexado",
       "captured": "captura anexada"
+    },
+    "layout": {
+      "title": "Layout: {{now}} (clique: {{next}})",
+      "names": {
+        "normal": "normal",
+        "split": "tela dividida",
+        "chatRight": "chat à direita"
+      },
+      "closeSplit": "Fechar a tela dividida"
     }
   },
   "overview": {
@@ -943,7 +954,7 @@
   "browser": {
     "control": "controle:",
     "holder": {
-      "agent": "Agente",
+      "agent": "Ator",
       "producer": "você"
     },
     "take": "Assumir o controle",
@@ -994,8 +1005,28 @@
       "signInGoogle": "Entrar com Google",
       "doneTitle": "Conta conectada",
       "doneText": "Bem-vindo, usuário de teste. Sessão criada pelo provedor Google (mock).",
-      "toShop": "Ir para a loja"
-    }
+      "toShop": "Ir para a loja",
+      "signInGithub": "Entrar com GitHub",
+      "ext": {
+        "title": "Extensão do navegador",
+        "paired": "pareada",
+        "stopped": "parada",
+        "browser": "Navegador",
+        "browserValue": "Opera 117",
+        "extension": "Extensão",
+        "version": "versão 0.3.1",
+        "group": "Grupo de abas do cenário",
+        "groupValue_one": "loja-api · peça 14 · {{count}} aba",
+        "groupValue_other": "loja-api · peça 14 · {{count}} abas",
+        "stop": "■ Parar",
+        "pair": "Parear de novo",
+        "pairedNote": "Parar solta o grupo de abas e o Ator perde o controle do navegador.",
+        "stoppedNote": "Parada: o Ator não controla mais o navegador."
+      }
+    },
+    "back": "Voltar",
+    "forward": "Avançar",
+    "reload": "Recarregar"
   },
   "workflows": {
     "loading": "Lendo a biblioteca...",
@@ -1220,14 +1251,6 @@
         "plan": "Plano 1/2",
         "elapsed": "38 min"
       },
-      "permissions": {
-        "pm1": {
-          "title": "O Ator da D2 quer abrir o domínio para testar o callback."
-        },
-        "pm2": {
-          "title": "O Ator da D3 quer escrever fora da worktree, na raiz do projeto."
-        }
-      },
       "system": {
         "author": {
           "tag": "autor",
@@ -1255,6 +1278,160 @@
         "text": "O Ator da D2 precisa de credenciais de teste do Google para validar o callback. Uso um mock do provedor agora e deixo o teste real para quando você configurar, ou espero você configurar?",
         "mock": "Usar mock agora",
         "wait": "Vou configurar"
+      },
+      "placeholder": "Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)",
+      "messageLabel": "Mensagem para o Orquestrador",
+      "you1": "Antes disso: a D1 já tem os testes da migração?",
+      "you2": "Revise a D2 e me diga se o OAuth está pronto para o PR.",
+      "fork": "Bifurcar daqui",
+      "forkTitle": "Cria um cenário novo com o chat até esta mensagem (Ctrl+Alt+O)",
+      "edit": "Corrigir",
+      "editTitle": "O Diretor já agiu: a edição vira uma mensagem nova que corrige esta",
+      "turn1": {
+        "read": {
+          "x": "42 linhas",
+          "verb": "Leu",
+          "subject": "migrations/0007_users.sql",
+          "body": "create table users (id uuid primary key, email text unique not null, …)"
+        },
+        "ran": {
+          "x": "6 ok · 4 s",
+          "verb": "Rodou",
+          "subject": "pnpm test db",
+          "body": "✓ migração 0007 sobe e desce · ✓ email único · … 4 testes"
+        },
+        "say": "Sim: a D1 entregou 6 testes da migração, todos passando, inclusive o de descer a versão.",
+        "foot": "turno de 18 s · terminou 09:43 · 5,2 mil tokens (4,8 mil entrada · 0,4 mil saída) · US$ 0,01"
+      },
+      "choices": {
+        "lead": "Posso seguir de três jeitos:",
+        "items": {
+          "1": {
+            "label": "Abrir uma demanda curta",
+            "hint": "separa OAUTH_REDIRECT do Google e do GitHub"
+          },
+          "2": {
+            "label": "Abrir o PR assim",
+            "hint": "o redirect do GitHub fica para depois"
+          },
+          "3": {
+            "label": "Esperar",
+            "hint": "eu mesmo ajusto a configuração"
+          }
+        }
+      },
+      "turn2": {
+        "think": {
+          "label": "Pensou por 6 s",
+          "body": "O Produtor quer saber se a D2 fecha. Ler o oauth.ts e rodar os testes antes de responder."
+        },
+        "read": {
+          "x": "118 linhas",
+          "verb": "Leu",
+          "subject": "packages/api/src/auth/oauth.ts",
+          "body": "import { OAuth2Client } from \"./client\"; … abre no visualizador"
+        },
+        "consult": {
+          "x": "8 s · 3 ferramentas",
+          "verb": "Consultou",
+          "subject": "Consultor · gpt-5-mini@codex/empresa",
+          "body": "✓ Buscou \"GITHUB_REDIRECT\" · ✓ Leu .env.example · ✓ Leu auth/github.ts",
+          "result": "↳ O redirect do GitHub é lido de OAUTH_REDIRECT, que ainda vale /cb."
+        },
+        "plan": {
+          "label": "Plano",
+          "of": "2 de 4",
+          "items": {
+            "0": "✓ Ler a demanda D2 e o diff",
+            "1": "✓ Rodar os testes de auth",
+            "2": "◐ Conferir o redirect do GitHub",
+            "3": "○ Responder ao Produtor"
+          }
+        },
+        "run": {
+          "x": "12 s",
+          "verb": "Rodando",
+          "subject": "pnpm test auth",
+          "body": "✓ 11 · rodando: callback do GitHub › redireciona para /auth/github"
+        },
+        "say": "O diff da D2 cobre o fluxo do Google. O redirect do GitHub ainda aponta para /cb, e o teste de callback não pega isso; vou conferir a configuração",
+        "working": {
+          "before": "⠹ Diretor trabalhando · 1 min 04 s · 4,1 mil tokens ·",
+          "stop": "interrompe ·",
+          "tools": "abre as ferramentas"
+        }
+      },
+      "perm": {
+        "kinds": {
+          "network": "rede",
+          "write": "escrita"
+        },
+        "always": "Sempre neste domínio",
+        "approve": "Aprovar",
+        "refuse": "Recusar",
+        "sys": {
+          "tag": "permissão",
+          "approved": "{{who}}: aprovada",
+          "refused": "{{who}}: recusada",
+          "always": "{{who}}: aprovada e lembrada para este domínio"
+        },
+        "pm1": {
+          "before": "O Ator da D2 quer abrir o domínio",
+          "after": "para testar o callback.",
+          "meta": "plugin navegador-web · domínios permitidos agora: localhost, *.test"
+        },
+        "pm2": {
+          "before": "O Ator da D3 quer escrever em",
+          "after": ", na raiz do projeto, fora da worktree.",
+          "meta": "sandbox · escrita permitida só em .worktrees/peca-14-D3"
+        }
+      },
+      "decisionDone": {
+        "title": "✓ Decisão respondida · D2",
+        "chose": "Você escolheu:",
+        "mock": "Usar mock do provedor",
+        "wait": "Esperar credenciais",
+        "sys": {
+          "tag": "decisão",
+          "text": "D2 retomada com \"{{choice}}\""
+        }
+      },
+      "dictation": "Ditar (Ctrl+D)",
+      "attach": "Anexar arquivo ou imagem (Ctrl+U)",
+      "attachLabel": "Anexar",
+      "dictLabel": "Ditado",
+      "directorTitle": "ui.chat.directorFooter: on",
+      "directorSwap": "Trocar o Executor do Diretor (Alt+M · /director)",
+      "director": "Diretor",
+      "model": "Haiku 5.5 ▾",
+      "effort": "esforço médio ▾",
+      "executor": "claude-code/empresa ▾",
+      "second": {
+        "label": "Segundo cenário",
+        "crumb": "Tarefas / relatorio-mensal",
+        "title": "Relatório mensal de consumo",
+        "pills": {
+          "wait": "Aguardando você",
+          "piece": "Peça #3",
+          "elapsed": "12 min"
+        },
+        "whoMeta": "Haiku 5.5 · claude-code/pessoal · fila 0",
+        "you": "Junte o consumo de novembro por assinatura e por papel, em uma tabela.",
+        "orq": {
+          "before": "Entendido. Abri a",
+          "piece": "peça #3",
+          "after": ". O Autor leu os dados de consumo e montou a tabela; falta você escolher o formato do relatório."
+        },
+        "author": {
+          "tag": "autor",
+          "text": "Sonnet 5.5 · médio entregou o rascunho (4 seções)"
+        },
+        "decision": {
+          "tag": "decisão",
+          "text": "O Diretor pergunta o formato: PDF ou página no app"
+        },
+        "target": "↳ relatorio-mensal",
+        "placeholder": "Fale com o Orquestrador…"
       }
     },
     "overview": {
@@ -1329,7 +1506,11 @@
         }
       },
       "events": {
-        "e1": "D2 · run_tests(auth) → 11 ok, 1 falha",
+        "e1": {
+          "before": "D2 ·",
+          "tool": "run_tests(auth)",
+          "after": "→ 11 ok, 1 falha"
+        },
         "e2": "D2 · credenciais de teste do Google",
         "e3": "D3 · codex-sol-high@codex/conta-1 pulado (pool cheio) → claude-sonnet-medium@claude-code/empresa",
         "e4": "D2 · codex-sol-high@codex/conta-1 (1º da lista)",
@@ -1415,6 +1596,18 @@
         "d1": {
           "title": "D1 · tentativa 1",
           "sub": "codex-sol-high@codex/conta-1 · concluída · 33 passos"
+        },
+        "scripter": {
+          "title": "Roteirista",
+          "sub": "claude-opus-high@claude-code/empresa · concluída"
+        },
+        "reviewer": {
+          "title": "Revisor",
+          "sub": "codex-sol-high@codex/conta-1 · concluída"
+        },
+        "author": {
+          "title": "Autor",
+          "sub": "claude-opus-high@claude-code/empresa · concluída"
         }
       },
       "summary": {
@@ -1434,6 +1627,21 @@
         "edit": {
           "target": "src/auth/oauth.ts",
           "delta": "+118 −0"
+        },
+        "mcp": {
+          "kind": "mcp",
+          "target": "ler_contrato(\"C-2\")",
+          "body": "{ \"saidas\": [\"OAuthService.authorize()\", \"OAuthService.callback()\"], \"entradas\": [\"User.findOrCreateByProvider()\"] }"
+        },
+        "install": {
+          "target": "install_deps()",
+          "tail": " · fila de pesados (2º)",
+          "body": "pnpm install --frozen-lockfile · 14 s · ok"
+        },
+        "tests": {
+          "target": "run_tests(\"auth\")",
+          "delta": "→ 11 ok, 1 falha",
+          "body": "✗ oauth.callback › google › troca código por token\n  GOOGLE_CLIENT_ID ausente no ambiente de teste\nsaída truncada pela casca: 1.204 → 40 linhas"
         }
       }
     },
@@ -1442,7 +1650,8 @@
         "claude": "statusline",
         "codex": "app-server",
         "minimax": "API"
-      }
+      },
+      "actors": "Atores (3)"
     },
     "settings": {
       "subscriptions": {
@@ -1450,8 +1659,35 @@
           "kind": "Token plan (Max)"
         },
         "minimax": {
-          "key": "cofre do sistema ••••",
-          "ceilings": "US$ 20 · US$ 200"
+          "key": "cofre do Windows ••••",
+          "ceilings": "US$ 20 · US$ 200",
+          "spent": "Gasto hoje · no mês",
+          "spentValue": "US$ 3,20 · US$ 41,70",
+          "notice": "Aviso",
+          "noticeValue": "80% do teto",
+          "running": "Sessão em curso",
+          "handoff": "passar o bastão",
+          "finish": "terminar a sessão",
+          "askStop": "parar e perguntar"
+        },
+        "personal": {
+          "kind": "Token plan (Pro)",
+          "badge": "perto do limite"
+        },
+        "codex": {
+          "kind": "Token plan (ChatGPT Pro)",
+          "credential": "Credencial",
+          "file": "arquivo no perfil",
+          "windows": "Primária · semanal"
+        },
+        "local": {
+          "badge": "local",
+          "server": "Servidor",
+          "serverValue": "llama.cpp :8080 --jinja",
+          "model": "Modelo",
+          "modelValue": "Gemma 4 26B-A4B",
+          "slots": "Slots",
+          "test": "Testar"
         }
       }
     },
@@ -1518,6 +1754,50 @@
       "server": "servidor",
       "listening": "api ouvindo em http://localhost:3000",
       "notFound": "comando não encontrado"
+    },
+    "shortcuts": {
+      "layout": {
+        "title": "Layout",
+        "rows": {
+          "sidebar": "Mostrar ou ocultar a barra lateral",
+          "work": "Mostrar ou ocultar o painel",
+          "closeWork": "Fechar o painel",
+          "layout": "Alternar layout (normal, dividida, chat lateral)"
+        }
+      },
+      "navigation": {
+        "title": "Navegação",
+        "rows": {
+          "palette": "Paleta de comandos",
+          "shortcuts": "Tela de atalhos",
+          "close": "Fechar a paleta ou a sobreposição"
+        }
+      },
+      "tabs": {
+        "title": "Abas do painel",
+        "rows": {
+          "terminal": "Abrir o Terminal",
+          "browser": "Abrir o Navegador",
+          "changes": "Abrir Mudanças",
+          "files": "Abrir Arquivos"
+        }
+      },
+      "chat": {
+        "title": "Chat",
+        "rows": {
+          "send": "Enviar a mensagem (com o Diretor respondendo, ela entra na fila)",
+          "queue": "Enfileirar enquanto o Diretor trabalha",
+          "modelMenu": "Menu de modelo",
+          "effortMenu": "Menu de esforço",
+          "newline": "Quebrar a linha",
+          "dictate": "Ditar (liga e desliga)",
+          "attach": "Anexar arquivo ou imagem",
+          "director": "Trocar o Diretor do cenário",
+          "fork": "Bifurcar a partir da última mensagem",
+          "stop": "Parar a resposta",
+          "editLast": "Editar a última mensagem"
+        }
+      }
     }
   },
   "work": {

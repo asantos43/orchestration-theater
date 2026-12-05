@@ -33,8 +33,9 @@ export interface FidelityConfig {
 }
 
 export const DEFAULT_FIDELITY_CONFIG: FidelityConfig = {
-  // `report` until P7 and P9 bring the chat and the side bar; those steps set it back to `fail` (N401).
-  mode: 'report',
+  // `fail` again (N401 fulfilled by P21d, owner decision of 2026-12-05, N440): the chat, the side bar
+  // and every pane were brought to the mockup, so a capture over the limit stops the CI.
+  mode: 'fail',
   threshold: 0.002,
   widths: [1440, 1024, 760],
   pixelTolerance: 0.1,
@@ -113,7 +114,40 @@ export interface Screen {
   readonly id: string;
   readonly mockupTab: string | undefined;
   readonly webTab: string | undefined;
+  /** The steps that bring each page to the state of the screen (an overlay, a layout), after the tab is open. */
+  readonly prepare?: {
+    readonly mockup?: readonly PrepareStep[];
+    readonly web?: readonly PrepareStep[];
+  };
 }
+
+/**
+ * One step of a screen's preparation (P21d). `key` presses a key (Playwright's name, `Control+K`),
+ * `type` types text into the focused field, `click` clicks the first visible match of a selector,
+ * `dispatch` sends the click even to an element the page hides at that width (the mockup hides the
+ * layout button at 760 px) `wait` waits until a selector is visible and `attached` until it is in the page, shown or not.
+ */
+export type PrepareStep =
+  | { readonly key: string }
+  | { readonly type: string }
+  | { readonly click: string }
+  | { readonly dispatch: string }
+  | { readonly wait: string }
+  | { readonly attached: string };
+
+/** The palette of both pages, opened by `Ctrl+K` (`#ovl.on`, field `#pal-q`). */
+export const OPEN_PALETTE: readonly PrepareStep[] = [
+  { key: 'Control+k' },
+  { wait: '#ovl.on #pal-q' },
+];
+
+/** The setup assistant, found through the palette line of the same name in both pages. */
+export const OPEN_WIZARD: readonly PrepareStep[] = [
+  ...OPEN_PALETTE,
+  { type: 'Assistente de configuração' },
+  { key: 'Enter' },
+  { wait: '.ovl.on .dlg.wiz' },
+];
 
 /** The screens of the shell of P2 (the mockup ids on the left of the pair are `geral`, `traj`, `consumo`, `config`, `plugins`). */
 export const SCREENS: readonly Screen[] = [
@@ -132,6 +166,28 @@ export const SCREENS: readonly Screen[] = [
   { id: 'direct', mockupTab: 'direta', webTab: 'direct' },
   { id: 'daemons', mockupTab: 'daemons', webTab: 'daemons' },
   { id: 'shortcuts', mockupTab: 'atalhos', webTab: 'shortcuts' },
+  // P21d: the states that are not a tab. The preparation is the same in both pages, because the web
+  // follows the mockup's keys and DOM.
+  {
+    id: 'chat-permission-card',
+    mockupTab: undefined,
+    webTab: undefined,
+    // The first permission card of the thread, answered with its first option. `dispatch`, because
+    // at 760 px both pages hide the chat (the screen is then the same as the shell's).
+    prepare: {
+      mockup: [{ dispatch: '.decision.perm .opts .btn' }, { attached: '.decision.perm.done' }],
+      web: [{ dispatch: '.decision.perm .opts .btn' }, { attached: '.decision.perm.done' }],
+    },
+  },
+  {
+    id: 'split-screen',
+    mockupTab: undefined,
+    webTab: undefined,
+    prepare: {
+      mockup: [{ dispatch: '#layout-toggle' }, { wait: '.app.split' }],
+      web: [{ dispatch: '#layout-toggle' }, { wait: '.app.split' }],
+    },
+  },
 ];
 
 /**
@@ -145,9 +201,25 @@ export interface PendingScreen {
   readonly step: string;
 }
 
+/**
+ * Pending after P21d (N440): the three screens below were tried and stay out, each for a reason that
+ * is a difference of content, not of style. [proposta] `OPEN_PALETTE` and `OPEN_WIZARD` above are
+ * ready: the step that settles the reason moves the line to `SCREENS` with them.
+ */
 export const PENDING_SCREENS: readonly PendingScreen[] = [
-  { id: 'workflows', mockupTab: 'workflows', step: 'a definir' },
-  { id: 'chat-permission-card', mockupTab: undefined, step: 'P15' },
-  { id: 'command-palette', mockupTab: undefined, step: 'P10' },
-  { id: 'split-screen', mockupTab: undefined, step: 'P7' },
+  {
+    id: 'workflows',
+    mockupTab: 'workflows',
+    step: 'P21d: 1,7 a 6,2% [V]; a paleta de nós do web lista o catálogo real de tipos (mais grupos e tipos que o mockup) e o web tem um parágrafo a mais sobre as execuções em andamento [N: decidir se o mockup ganha o catálogo real]',
+  },
+  {
+    id: 'command-palette',
+    mockupTab: undefined,
+    step: 'P21d: 0,32 a 0,62% [V]; a paleta do web lista o registro de comandos do cliente, o mesmo da TUI (P10), e a do mockup tem uma lista simplificada [N: atualizar a lista do mockup]',
+  },
+  {
+    id: 'setup-wizard',
+    mockupTab: undefined,
+    step: 'P21d: 1,3 a 9,4% [V]; o assistente do web mostra só o que o daemon informa (nome e se está instalado) e o do mockup traz versão dos clientes, nota de primeira execução e texto explicativo [N: o contrato do daemon pode ganhar a versão]',
+  },
 ];

@@ -3,10 +3,12 @@ import { DEFAULT_UI_REGISTRY, deriveHelp, translateUiText } from '@otheater/clie
 import { APP_KEYMAP_PRESETS, type AppKeymapPreset } from '@otheater/protocol';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useApiClient } from '../api-context.js';
 import { Card } from '../components/Card.js';
 import { HANDLED_ACTIONS } from '../keymap/handled-actions.js';
 import { keyParts } from '../keymap/key-parts.js';
 import { useKeymapUi } from '../keymap/KeymapProvider.js';
+import { SAMPLE_SHORTCUTS } from '../sample.js';
 import { useTuiTranslate } from '../tui-translate.js';
 import '../styles/work.css';
 
@@ -24,6 +26,9 @@ export function ShortcutsPane() {
   const { t } = useTranslation();
   const tui = useTuiTranslate();
   const ui = useKeymapUi();
+  // With no daemon (the `sample` data mode) the tab draws the mockup's example list; with one, the
+  // keymap in force.
+  const sample = useApiClient() === undefined;
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const { keymap, errors, warnings } = ui.webKeymap;
 
@@ -94,37 +99,73 @@ export function ShortcutsPane() {
           {t('shortcuts.cmpBecomes')} <span className="kbd">{KEY_CMD}</span>
           {t('shortcuts.cmpAfter')}
         </p>
-        {groups.map((group) => (
-          <Card key={group.id} id={`shortcuts.${group.id}`} title={tui(group.textKey)}>
-            <table>
-              <tbody>
-                {group.rows.map((row) => (
-                  <tr key={row.id} data-action={row.id}>
-                    <td>{translateUiText(tui, row.text)}</td>
-                    <td className="right">
-                      {row.labels.length === 0 ? (
-                        <span className="faint">{t('shortcuts.noKey')}</span>
-                      ) : (
-                        row.labels.map((label, at) => (
-                          <Fragment key={label}>
-                            {at === 0 ? null : <span className="faint"> {t('shortcuts.or')} </span>}
+        {sample
+          ? SAMPLE_SHORTCUTS.map((group) => (
+              <Card
+                key={group.id}
+                id={`shortcuts.${group.id}`}
+                title={t(`sample.shortcuts.${group.id}.title`)}
+              >
+                <table>
+                  <tbody>
+                    {group.rows.map((row) => (
+                      <tr key={row.id} data-action={`sample.${group.id}.${row.id}`}>
+                        <td>{t(`sample.shortcuts.${group.id}.rows.${row.id}`)}</td>
+                        <td className="right">
+                          {row.keys.length === 0 ? (
+                            <span className="faint">{t('shortcuts.noKey')}</span>
+                          ) : (
                             <span className="keys">
-                              {keyParts(label).map((part, index) => (
+                              {row.keys.map((key, index) => (
                                 <span key={index} className="kbd">
-                                  {part}
+                                  {key}
                                 </span>
                               ))}
                             </span>
-                          </Fragment>
-                        ))
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        ))}
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            ))
+          : null}
+        {sample
+          ? null
+          : groups.map((group) => (
+              <Card key={group.id} id={`shortcuts.${group.id}`} title={tui(group.textKey)}>
+                <table>
+                  <tbody>
+                    {group.rows.map((row) => (
+                      <tr key={row.id} data-action={row.id}>
+                        <td>{translateUiText(tui, row.text)}</td>
+                        <td className="right">
+                          {row.labels.length === 0 ? (
+                            <span className="faint">{t('shortcuts.noKey')}</span>
+                          ) : (
+                            row.labels.map((label, at) => (
+                              <Fragment key={label}>
+                                {at === 0 ? null : (
+                                  <span className="faint"> {t('shortcuts.or')} </span>
+                                )}
+                                <span className="keys">
+                                  {keyParts(label).map((part, index) => (
+                                    <span key={index} className="kbd">
+                                      {part}
+                                    </span>
+                                  ))}
+                                </span>
+                              </Fragment>
+                            ))
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            ))}
       </div>
     </>
   );

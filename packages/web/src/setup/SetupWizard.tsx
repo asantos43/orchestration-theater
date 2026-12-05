@@ -7,7 +7,7 @@ import type {
   StartProfileLoginResult,
   WebSetupGitInitMode,
 } from '@otheater/protocol';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDaemonStores } from '../api-context.js';
 import { errorText } from '../components/chat/texts.js';
@@ -535,14 +535,16 @@ export function SetupWizard(props: SetupWizardProps) {
           <div className="wiz-steps">
             <div className="pipe">
               {WIZARD_STEPS.map((id, at) => (
-                <div
-                  key={id}
-                  className={at < index ? 'st done' : at === index ? 'st cur' : 'st'}
-                  aria-current={at === index ? 'step' : undefined}
-                >
-                  <div className="c">{at < index ? '✓' : String(at + 1)}</div>
-                  <span>{t(STEP_KEYS[id])}</span>
-                </div>
+                <Fragment key={id}>
+                  {at === 0 ? null : <div className={at <= index ? 'link done' : 'link'}></div>}
+                  <div
+                    className={at < index ? 'st done' : at === index ? 'st cur' : 'st'}
+                    aria-current={at === index ? 'step' : undefined}
+                  >
+                    <div className="c">{at < index ? '✓' : String(at + 1)}</div>
+                    <span>{t(STEP_KEYS[id])}</span>
+                  </div>
+                </Fragment>
               ))}
             </div>
           </div>

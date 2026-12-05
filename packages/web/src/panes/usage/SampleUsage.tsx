@@ -23,7 +23,7 @@ export function SampleUsage() {
           <tbody>
             {SAMPLE_ROLE_ROWS.map((row) => (
               <tr key={row.id}>
-                <td>{t(`roles.${row.id}`)}</td>
+                <td>{row.id === 'actors' ? t('sample.usage.actors') : t(`roles.${row.id}`)}</td>
                 <td>{row.executor}</td>
                 <td>{row.tokens}</td>
                 <td>{row.cache}</td>

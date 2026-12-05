@@ -312,17 +312,17 @@ describe('the permission cards in the example chat (sample mode)', () => {
     expect(cardIds(app.container)).toEqual(['pm1', 'pm2']);
     const first = query(app.container, '#decision ~ .decision.perm');
     expect(first.textContent).toContain('accounts.google.com');
-    expect(query(app.container, '#pend').textContent).toBe('3 decisions pending');
+    expect(query(app.container, '#pend').textContent).toBe('4 decisions pending');
   });
 
   it('marks a card as answered and lowers the count', async () => {
     const app = await mountSample();
-    click(button(app.container, 'pm1', 'Approve once'));
+    click(button(app.container, 'pm1', 'Approve'));
     const card = query(app.container, '[data-permission="pm1"]');
     expect(card.classList.contains('done')).toBe(true);
     expect(card.textContent).toContain('You chose:');
+    expect(query(app.container, '#pend').textContent).toBe('3 decisions pending');
+    click(button(app.container, 'pm2', 'Refuse'));
     expect(query(app.container, '#pend').textContent).toBe('2 decisions pending');
-    click(button(app.container, 'pm2', 'Deny'));
-    expect(query(app.container, '#pend').textContent).toBe('1 decision pending');
   });
 });

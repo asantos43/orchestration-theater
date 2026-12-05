@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../components/ui.js';
 import { useIndicationRegistry } from '../components/chat/chat-context.js';
-import { BrowserBar, IndicationsCard, type IndicationRow } from './parts.js';
+import { BrowserBar, FoldCard, IndicationsCard, type IndicationRow } from './parts.js';
 
 interface SamplePage {
   readonly url: string;
@@ -37,6 +37,11 @@ const SAMPLE_PAGES: readonly SamplePage[] = [
         key: 'browser.sample.signInGoogle',
         selector: 'button[data-provider="google"]',
       },
+      {
+        kind: 'button',
+        key: 'browser.sample.signInGithub',
+        selector: 'button[data-provider="github"]',
+      },
     ],
   },
   {
@@ -49,6 +54,69 @@ const SAMPLE_PAGES: readonly SamplePage[] = [
   },
 ];
 
+/** The element the mockup has already indicated, and the one its "indicate" mode lights first. */
+const GOOGLE_SELECTOR = 'button[data-provider="google"]';
+
+/** The sample's extension: paired, with two tabs of the scenario's group (the mockup's `MOCK`). */
+const SAMPLE_EXTENSION_TABS = 2;
+
+/** The card "Extensao do navegador" of the mockup: pair state, browser, version and the group. */
+function SampleExtensionCard() {
+  const { t } = useTranslation();
+  const [paired, setPaired] = useState(true);
+  return (
+    <FoldCard
+      title={t('browser.sample.ext.title')}
+      aside={
+        <Badge tone={paired ? 'ok' : 'warn'}>
+          {paired ? t('browser.sample.ext.paired') : t('browser.sample.ext.stopped')}
+        </Badge>
+      }
+    >
+      <div className="kv">
+        <span className="muted">{t('browser.sample.ext.browser')}</span>
+        <span>{t('browser.sample.ext.browserValue')}</span>
+      </div>
+      <div className="kv">
+        <span className="muted">{t('browser.sample.ext.extension')}</span>
+        <span>{t('browser.sample.ext.version')}</span>
+      </div>
+      <div className="kv">
+        <span className="muted">{t('browser.sample.ext.group')}</span>
+        <span>
+          {t('browser.sample.ext.groupValue', { count: paired ? SAMPLE_EXTENSION_TABS : 0 })}
+        </span>
+      </div>
+      <div className="actions" style={{ marginTop: '12px' }}>
+        {paired ? (
+          <button
+            className="btn danger sm"
+            data-act="ext-stop"
+            onClick={() => {
+              setPaired(false);
+            }}
+          >
+            {t('browser.sample.ext.stop')}
+          </button>
+        ) : (
+          <button
+            className="btn sm"
+            data-act="ext-pair"
+            onClick={() => {
+              setPaired(true);
+            }}
+          >
+            {t('browser.sample.ext.pair')}
+          </button>
+        )}
+      </div>
+      <p className="cmp" style={{ margin: '10px 0 0' }}>
+        {paired ? t('browser.sample.ext.pairedNote') : t('browser.sample.ext.stoppedNote')}
+      </p>
+    </FoldCard>
+  );
+}
+
 /**
  * The "Browser" tab in the `sample` data mode: the "2. Navegador" screen of the mockup, with its
  * example shop. The control switches in place; as in the mockup, a click on "sign in with Google"
@@ -57,12 +125,26 @@ const SAMPLE_PAGES: readonly SamplePage[] = [
 export function SampleBrowser() {
   const { t } = useTranslation();
   const [holder, setHolder] = useState<'agent' | 'producer'>('agent');
+  // The pages visited (indexes of `SAMPLE_PAGES`) and where the person is among them.
+  const [history, setHistory] = useState<readonly number[]>([0]);
   const [at, setAt] = useState(0);
+  const shown = history[at] ?? 0;
   const registry = useIndicationRegistry();
   const [indicating, setIndicating] = useState(false);
   const [hover, setHover] = useState<string | undefined>(undefined);
-  const [rows, setRows] = useState<readonly IndicationRow[]>([]);
-  const page = SAMPLE_PAGES[at] ?? SAMPLE_PAGES[0];
+  // As in the mockup, one element is already in the queue when the screen opens.
+  const [rows, setRows] = useState<readonly IndicationRow[]>(() => [
+    {
+      key: 1,
+      selector: GOOGLE_SELECTOR,
+      text: t('browser.sample.signInGoogle'),
+      where: 'localhost:3000/login',
+      tag: 'button',
+      comment: '',
+      sent: false,
+    },
+  ]);
+  const page = SAMPLE_PAGES[shown] ?? SAMPLE_PAGES[0];
   if (page === undefined) return null;
   return (
     <>
@@ -88,6 +170,38 @@ export function SampleBrowser() {
       />
       <div className="br">
         <div className="br-bar">
+          <button
+            className="ib"
+            data-act="br-back"
+            title={t('browser.back')}
+            disabled={at === 0}
+            onClick={() => {
+              setAt((now) => Math.max(0, now - 1));
+            }}
+          >
+            {'\u2190'}
+          </button>
+          <button
+            className="ib"
+            data-act="br-fwd"
+            title={t('browser.forward')}
+            disabled={at >= history.length - 1}
+            onClick={() => {
+              setAt((now) => Math.min(history.length - 1, now + 1));
+            }}
+          >
+            {'\u2192'}
+          </button>
+          <button
+            className="ib"
+            data-act="br-reload"
+            title={t('browser.reload')}
+            onClick={() => {
+              setHover(undefined);
+            }}
+          >
+            {'\u27f3'}
+          </button>
           <input
             className="in br-url"
             readOnly
@@ -110,7 +224,8 @@ export function SampleBrowser() {
                   const text = t(block.key);
                   if (block.kind === 'p') return <p key={block.key}>{text}</p>;
                   const selector = block.selector ?? block.key;
-                  const hl = indicating && hover === selector ? ' hl' : '';
+                  const lit = hover ?? (shown === 0 ? GOOGLE_SELECTOR : undefined);
+                  const hl = indicating && lit === selector ? ' hl' : '';
                   const pick = (): void => {
                     setRows((before) =>
                       before.some((row) => row.selector === selector)
@@ -118,7 +233,7 @@ export function SampleBrowser() {
                         : [
                             ...before,
                             {
-                              key: before.length + 1,
+                              key: Math.max(0, ...before.map((row) => row.key)) + 1,
                               selector,
                               text,
                               where: page.url.replace(/^https?:\/\//, '').split('?')[0] ?? '',
@@ -157,7 +272,15 @@ export function SampleBrowser() {
                       {...common}
                       onClick={() => {
                         if (indicating) pick();
-                        else if (google && holder === 'producer' && at === 0) setAt(1);
+                        else if (
+                          google &&
+                          holder === 'producer' &&
+                          shown === 0 &&
+                          at === history.length - 1
+                        ) {
+                          setHistory((before) => [...before.slice(0, at + 1), 1]);
+                          setAt(at + 1);
+                        }
                       }}
                     >
                       {text}
@@ -203,6 +326,7 @@ export function SampleBrowser() {
           setRows((before) => before.filter((row) => row.key !== key));
         }}
       />
+      <SampleExtensionCard />
     </>
   );
 }

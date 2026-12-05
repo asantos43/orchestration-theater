@@ -155,7 +155,7 @@ export const SAMPLE_ACTORS: readonly SampleActor[] = [
   { id: 'd3', progress: 35, state: 'run', worktree: 'peca/14/D3/1' },
 ];
 
-export const SAMPLE_ATTEMPTS = ['d2', 'd3', 'd1'] as const;
+export const SAMPLE_ATTEMPTS = ['d2', 'd3', 'd1', 'scripter', 'reviewer', 'author'] as const;
 
 /** The lines of the `edit` step (code, not translated). */
 export const SAMPLE_EDIT_LINES: readonly string[] = [
@@ -167,7 +167,7 @@ export const SAMPLE_EDIT_LINES: readonly string[] = [
 ];
 
 export interface SampleRoleRow {
-  readonly id: 'director' | 'author' | 'reviewer';
+  readonly id: 'director' | 'author' | 'reviewer' | 'scripter' | 'actors';
   readonly executor: string;
   readonly tokens: string;
   readonly cache: string;
@@ -196,6 +196,14 @@ export const SAMPLE_ROLE_ROWS: readonly SampleRoleRow[] = [
     cache: '55%',
     minutes: 4,
   },
+  {
+    id: 'scripter',
+    executor: 'claude-opus-high@claude-code/empresa',
+    tokens: '63k',
+    cache: '61%',
+    minutes: 4,
+  },
+  { id: 'actors', executor: 'codex / sonnet', tokens: '402k', cache: '69%', minutes: 40 },
 ];
 
 export interface SampleSignalRow {
@@ -807,3 +815,58 @@ export const SAMPLE_WORKFLOW_YAMLS: Readonly<Record<string, string>> = {
 export function sampleWorkflowStub(id: string, version: string): string {
   return `id: ${id}\nversion: ${version}\nengine: '>=1 <2'\nnodes:\n  inicio: { step: fetch_issue }\nedges:\n  - inicio -> done\n`;
 }
+
+/** A line of the shortcuts tab in the mockup: the id of the text and the keys, one box for each. */
+export interface SampleShortcutRow {
+  readonly id: string;
+  readonly keys: readonly string[];
+}
+
+/** The groups of the shortcuts tab in the `sample` data mode, as the mockup draws them (`atalhos`). */
+export const SAMPLE_SHORTCUTS: readonly {
+  readonly id: string;
+  readonly rows: readonly SampleShortcutRow[];
+}[] = [
+  {
+    id: 'layout',
+    rows: [
+      { id: 'sidebar', keys: ['Ctrl', 'B'] },
+      { id: 'work', keys: ['Ctrl', '.'] },
+      { id: 'closeWork', keys: ['Ctrl', '\\'] },
+      { id: 'layout', keys: [] },
+    ],
+  },
+  {
+    id: 'navigation',
+    rows: [
+      { id: 'palette', keys: ['Ctrl', 'K'] },
+      { id: 'shortcuts', keys: ['Ctrl', '/'] },
+      { id: 'close', keys: ['Esc'] },
+    ],
+  },
+  {
+    id: 'tabs',
+    rows: [
+      { id: 'terminal', keys: [] },
+      { id: 'browser', keys: [] },
+      { id: 'changes', keys: [] },
+      { id: 'files', keys: [] },
+    ],
+  },
+  {
+    id: 'chat',
+    rows: [
+      { id: 'send', keys: ['Enter'] },
+      { id: 'queue', keys: ['Ctrl', 'Enter'] },
+      { id: 'modelMenu', keys: ['Ctrl', 'Shift', '.'] },
+      { id: 'effortMenu', keys: ['Ctrl', 'Shift', 'E'] },
+      { id: 'newline', keys: ['Shift', 'Enter'] },
+      { id: 'dictate', keys: ['Ctrl', 'D'] },
+      { id: 'attach', keys: ['Ctrl', 'U'] },
+      { id: 'director', keys: ['Alt', 'M'] },
+      { id: 'fork', keys: ['Ctrl', 'Alt', 'O'] },
+      { id: 'stop', keys: ['Esc'] },
+      { id: 'editLast', keys: ['Esc', 'Esc'] },
+    ],
+  },
+];

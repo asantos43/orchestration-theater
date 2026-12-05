@@ -1487,6 +1487,8 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     });
     document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===active||(p.dataset.pane==='lateral'&&scDocked())));
     document.querySelector('.work').classList.toggle('sc',scDocked());
+    /* A tela do terminal é desenhada com a aba oculta (scrollTop não vale em display:none): ao mostrar a aba, desce ao fim, como o terminal faz ao receber saída (P21d). */
+    if(active==='terminal'){const ts=document.getElementById('term-screen');if(ts)ts.scrollTop=ts.scrollHeight;}
     const closed=Object.keys(TABS).filter(t=>!open.includes(t));
     document.getElementById('empty').classList.toggle('on',open.length===0);
     document.getElementById('empty-opts').innerHTML=Object.keys(TABS).map(t=>'<button class="btn sm" data-open="'+t+'">'+TABS[t]+'</button>').join('');
