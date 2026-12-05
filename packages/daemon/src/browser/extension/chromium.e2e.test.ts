@@ -577,6 +577,10 @@ describe.skipIf(!HAS_CHROMIUM && !MUST_RUN)(
       const { router, scope, popup, situations, pageUrl } = need();
       const s = scope('chromium-1');
       await router.open(s, pageUrl);
+      // A reference the page really has: the refusal must come from the stop, not from a missing ref.
+      const read = await router.read(s, { maxChars: 4000 });
+      const button = /button "Go" \[ref=(e\d+)\]/.exec(read.tree)?.[1];
+      if (button === undefined) throw new Error(`no button in ${read.tree}`);
       const stopped = await popup({ type: 'stop' });
       expect(asJson(stopped.status).stopped).toBe(true);
       await until(
@@ -586,7 +590,7 @@ describe.skipIf(!HAS_CHROMIUM && !MUST_RUN)(
       expect(situations.of('browser.extension.stopped')).toEqual([
         expect.objectContaining({ source: 'button' }),
       ]);
-      await expect(router.click(s, 'e1')).rejects.toBeInstanceOf(ExtensionStopped);
+      await expect(router.click(s, button)).rejects.toBeInstanceOf(ExtensionStopped);
     });
   },
 );
