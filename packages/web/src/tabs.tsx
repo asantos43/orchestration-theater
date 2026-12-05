@@ -2,6 +2,7 @@
 import { AgendaPane } from './panes/AgendaPane.js';
 import { BundlesPane } from './panes/BundlesPane.js';
 import { ChangesPane } from './panes/ChangesPane.js';
+import { DaemonsPane } from './panes/DaemonsPane.js';
 import { DirectPane } from './panes/DirectPane.js';
 import { OrdersPane } from './panes/OrdersPane.js';
 import { FilesPane } from './panes/FilesPane.js';
@@ -32,6 +33,7 @@ export function createDefaultTabRegistry(): TabRegistry {
     { id: 'direct', labelKey: 'tabs.direct', Pane: DirectPane },
     { id: 'changes', labelKey: 'tabs.changes', Pane: ChangesPane },
     { id: 'files', labelKey: 'tabs.files', Pane: FilesPane },
+    { id: 'daemons', labelKey: 'tabs.daemons', Pane: DaemonsPane },
     { id: 'shortcuts', labelKey: 'tabs.shortcuts', Pane: ShortcutsPane },
     { id: 'settings', labelKey: 'tabs.settings', Pane: SettingsPane },
     { id: 'plugins', labelKey: 'tabs.plugins', Pane: PluginsPane },

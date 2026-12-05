@@ -25,7 +25,8 @@
     "orders": "Ordens",
     "bundles": "Bundles",
     "direct": "Sessão direta",
-    "shortcuts": "Atalhos"
+    "shortcuts": "Atalhos",
+    "daemons": "Daemons"
   },
   "cards": {
     "expandAll": "Expandir tudo",
@@ -88,7 +89,7 @@
     "railTitle": "{{name}} · {{status}}",
     "plugins": "Plugins",
     "settings": "Configurações",
-    "daemonTitle": "Daemon local · {{address}}",
+    "daemonTitle": "Daemon local · {{address}} (clique: daemons e pareamento)",
     "daemon": "Daemon · {{address}}",
     "themeTitle": "Alternar tema (agora: {{mode}})",
     "theme": "Tema",
@@ -1770,5 +1771,102 @@
     "noKey": "sem tecla",
     "or": "ou",
     "saveFailed": "Não foi possível salvar o mapa na configuração."
+  },
+  "daemons": {
+    "col": {
+      "daemon": "Daemon",
+      "origin": "Origem",
+      "fingerprint": "Impressão digital",
+      "state": "Estado"
+    },
+    "origin": {
+      "local": "local",
+      "tailnet": "tailnet"
+    },
+    "state": {
+      "connected": "conectado",
+      "available": "disponível",
+      "unpaired": "não pareado",
+      "reconnecting": "reconectando",
+      "disconnected": "desconectado"
+    },
+    "fingerprintUnknown": "gere um código para ver",
+    "fingerprintProxy": "certificado do proxy (não é do daemon)",
+    "fingerprintLabel": "Impressão digital",
+    "address": "Endereço",
+    "ago": {
+      "never": "nunca",
+      "now": "agora",
+      "minutes": "há {{n}} min",
+      "hours": "há {{n}} h",
+      "days": "há {{n}} dias"
+    },
+    "devicesTitle": "Aparelhos pareados",
+    "devicesOne": "1 aparelho",
+    "devicesMany": "{{n}} aparelhos",
+    "devicesEmpty": "Nenhum aparelho pareado.",
+    "lastSeen": "último acesso {{when}}",
+    "revoke": "Revogar",
+    "askRevoke": "Revogar {{name}}? O acesso dele acaba agora e as conexões abertas se fecham.",
+    "revokeYes": "Sim, revogar",
+    "revoked": "{{name}} foi revogado.",
+    "sample": {
+      "note": "Acesso remoto só por VPN:",
+      "discovery": "descoberta pela tailnet:",
+      "k1": {
+        "name": "este computador"
+      },
+      "k2": {
+        "name": "estudio"
+      },
+      "k3": {
+        "name": "servidor-casa"
+      },
+      "p1": {
+        "name": "Celular · navegador",
+        "last": "há 3 min"
+      },
+      "p2": {
+        "name": "Notebook · app desktop",
+        "last": "ontem 22:10"
+      },
+      "p3": {
+        "name": "Tablet · navegador",
+        "last": "há 12 dias"
+      }
+    },
+    "check": {
+      "before": "Confira a impressão digital de",
+      "middle": "com a mostrada nele:",
+      "after": "Só confirme se forem iguais."
+    },
+    "confirmPair": "Confirmar e parear",
+    "foundTitle": "Daemons encontrados",
+    "foundCount": "{{n}} achados",
+    "thisDevice": "este aparelho",
+    "connect": "Conectar",
+    "disconnect": "Desconectar",
+    "pair": "Parear…",
+    "pairTitle": "Parear um aparelho",
+    "expiresIn": "expira em {{left}}",
+    "pairHelp": "No aparelho novo, abra o endereço deste daemon e digite o código.",
+    "newCode": "Gerar novo código",
+    "generate": "Gerar código",
+    "noCode": "sem código aberto",
+    "noCodeOpen": "Nenhum código aberto. O código vale por poucos minutos e só serve uma vez.",
+    "codeUsed": "O código foi usado: um aparelho acabou de parear.",
+    "codeExpired": "O código expirou. Gere outro.",
+    "notRunning": "O acesso remoto não está em execução neste daemon, então não há código a gerar.",
+    "remoteOn": "Acesso remoto ligado:",
+    "remoteOff": "O acesso remoto está desligado; sem ele não há como parear um aparelho.",
+    "localName": "este computador",
+    "thisTitle": "Este daemon",
+    "thisAside": "o que serve esta página",
+    "degraded": {
+      "no_interface": "O acesso remoto não subiu: não há interface de VPN. O daemon segue só no endereço local.",
+      "bind_failed": "O acesso remoto não subiu: o endereço ou a porta não pôde ser usado. O daemon segue só no endereço local.",
+      "tls_failed": "O acesso remoto não subiu: o certificado não pôde ser criado ou lido. O daemon segue só no endereço local.",
+      "no_public_url": "O acesso remoto não subiu: falta o endereço público do proxy. O daemon segue só no endereço local."
+    }
   }
 }

@@ -79,25 +79,25 @@ Lido no código em 2026-12-01 [V]:
 | P4 | O daemon serve a web e autentica com código único (D4) | 1 | P0 | P1, P2, P5, P6 | feito (branch `fase12/p4-servir-autenticar`) |
 | P5 | A lógica pura da TUI movida para o `packages/client` | 1 | P0 | P1, P2, P4, P6 | feito (branch `fase12/p5-modelos-no-client`) |
 | P6 | Medição do Tailscale (LocalAPI e `whois`), em `spikes/` | 1 | P0 | P1 a P5 | feito (branch `fase12/p6-tailscale-spike`) |
-| P2b | Ligação da web ao daemon: `ApiClient` no modo cookie, troca do código do `ot web`, `useApiClient` e a lateral com os cenários reais (N410) | 2 | P2, P4 | P13a, P18a | feito (branch `fase12/p2b-web-api`) |
-| P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | a fazer |
-| P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | a fazer |
+| P2b | Ligação da web ao daemon: `ApiClient` no modo cookie, troca do código do `ot web`, `useApiClient` e a lateral com os cenários reais (N410) | 2 | P2, P4 | P13a, P18a | feito (#552) |
+| P7 | Chat, com a tela dividida e o chat lateral, bifurcar, voltar ou editar a última mensagem, o `!` e os avisos (N395) | 2 | P1c, P2, P3, P5 | P8, P9 | feito (#555) |
+| P8 | Visão geral (pipeline, DAG, eventos, atores, cota), Trajetórias e Consumo | 2 | P2, P3, P5 | P7, P9 | feito (#558) |
 | P9 | Lateral, Configurações, Plugins (painéis declarativos), Agenda, Ordens, Bundles e Sessão direta (N394) | 2 | P1, P2, P3, P5 | P7, P8 | feito (#559) |
 | P10 | Mapa de teclas da web: o preset `claude`, a paleta, a ajuda e a tela de atalhos | 2 | P7 | P8, P9 | feito (branch `fase12/p10-mapa-de-teclas`) |
-| P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | feito |
-| P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | a fazer |
-| P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | feito na branch `fase12/p11-mudancas` (PR a abrir; testes só rodam na CI) |
+| P10b | Teclas das ações novas da web (paleta, renomear, arquivar, reabrir, link) nos presets `agents` e `classic`, sem colisão, com a tabela levada ao dono (N416) | 3 | P10 | P11, P13c | feito (#581) |
+| P9b | Assistente de configuração, novo projeto com seletor de pasta e login oficial na web (N395) | 2 | P1c, P2, P3, P5 | P7 a P10 | em curso (branch `fase12/p9b-assistente`) |
+| P11 | Painel Mudanças (diff com navegação e comentários que viram `code_snippet`) | 3 | P1, P7 | P12a, P13, P14, P15 | feito (#576) |
 | P12a | `packages/file-viewers` (D5) | 3 | P1 | P11, P12b, P13 a P15 | feito (#539) |
 | P12b | Rotas dos arquivos do worktree, `app.files.edit` e a ferramenta `show_file` | 3 | P0 | P11, P12a, P13 a P15 | feito (#530) |
-| P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | a fazer |
-| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito; o `!` interativo da TUI é o P13c (N414) |
-| P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | a fazer |
+| P12c | Painel Arquivos | 3 | P12a, P12b | P13 a P15 | feito (#557) |
+| P13 | Painel Terminal: porta `TerminalSession`, WebSocket e xterm.js | 3 | P1, P2 | P11, P12a a P12c, P14, P15 | P13a (daemon, adaptador `pipe`, N411) feito (#553); P13b (painel web com xterm.js) feito (#573); o `!` interativo da TUI é o P13c (N414) |
+| P13c | O `!` interativo da TUI sobre a porta `TerminalSession` (N414) | 3 | P13b | P11, P14, P15 | em curso (branch `fase12/p13c-bang-interativo`) |
 | P14 | Ditado: porta `Dictation`, com medição do motor | 3 | P1c, P7 | P11 a P13, P15 | a fazer |
 | P15 | Aprovação assíncrona de permissão e sandbox no `readonly` (D6) | 3 | P1, P7 | P11 a P14 | a fazer |
-| P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | feito (branch `fase12/p15b-workflows-grafo`; a main de 2026-12-02 foi trazida, CI leve a rodar de novo) |
+| P15b | Aba Workflows inteira (lista, YAML, ativar) com o editor em grafo, sincronizado com o YAML (N393 e N398) | 3 | P1b, P2, P3, P5 | P11 a P15 | feito (#571) |
 | P16 | Navegador na tela: screencast do CDP, controle, modo indicar, `web_element` | 4 | P1, P7 | P17 | a fazer |
 | P17 | Extensão Manifest V3 (o Opera primeiro) | 4 | P16 | nada | a fazer |
-| P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (branch `fase12/p18a-remoto`); P18b (aba Daemons) a fazer |
+| P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) em curso (branch `fase12/p18b-aba-daemons`) |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | a fazer |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
 | P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
@@ -106,8 +106,8 @@ Lido no código em 2026-12-01 [V]:
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
 | P22d | Variantes N403 na TUI: três colunas, Atores do turno, fila de atenção, cartão de permissão, diff e tabela de cotas (N403, N408) | 1 | P22b | P22c, P22e | feito (#548) |
 | P22e | Paleta com seções, tema ao vivo com borda do foco e rótulos de teclas do mockup (N403, N35) | 1 | P22b | P22c, P22d | feito (branch `fase12/p22e-paleta-tema-teclas`) |
-| P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412, N413): o assistente com o escopo (só para mim ou para todos), a pasta, a licença MPL só mostrada, o cofre, o serviço, a senha mestra opcional (`ot vault init`), os adaptadores e os atalhos; os parâmetros da linha de comando (`/CURRENTUSER`, `/ALLUSERS`, `/VAULT=` e os outros, a senha por `OT_VAULT_PASSWORD`); o download fixado com SHA-256 na CI; o teste de instalação e remoção no runner; o `release.yml` e a documentação | 2 | nada | todos os outros | a fazer |
-| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | a fazer |
+| P23 | Instalador do Windows com o Inno Setup 7.x no lugar do `.msi` (N412, N413): o assistente com o escopo (só para mim ou para todos), a pasta, a licença MPL só mostrada, o cofre, o serviço, a senha mestra opcional (`ot vault init`), os adaptadores e os atalhos; os parâmetros da linha de comando (`/CURRENTUSER`, `/ALLUSERS`, `/VAULT=` e os outros, a senha por `OT_VAULT_PASSWORD`); o download fixado com SHA-256 na CI; o teste de instalação e remoção no runner; o `release.yml` e a documentação | 2 | nada | todos os outros | feito (#560) |
+| P23b | O atualizador pede o UAC quando o OTheater está instalado para todos os usuários (N413) | 2 | P23 | todos os outros, menos o P23c | em curso (branch `fase12/p23b-uac-atualizador`) |
 | P23c | Serviço do Windows de verdade (SCM) com a conta do usuário (`OTheater-<usuário>`, a senha guardada no LSA; a troca de senha gera evento e aviso), com um host em Rust no `native/` (`windows-service` ou `windows-sys`); o stop do SCM chama `POST /v1/daemon/stop`. No modo para todos, o SCM substitui a tarefa de boot; no modo só para mim, fica só a tarefa de logon (N413) | 2 | P23 | todos os outros, menos o P23b | a fazer |
 
 **Ondas.**
@@ -770,6 +770,15 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
     - Eventos: `api.remote.started`, `api.remote.degraded`, `api.tls.generated`, `api.pair.issued`, `api.pair.completed`, `api.pair.rejected` (limitado pela janela de `api.rejection_events.every`) e `api.device.revoked`; as recusas do guard usam `api.client_rejected` (motivos `token`, `host`, `origin` e `transport`). Sem interface, porta ocupada ou falha no certificado, o daemon cai para o loopback e diz por quê.
     - Aceito pelo dono em 2026-12-02 (N411), como estava proposto: o token do dono é recusado nos canais remotos (`api.remote_owner_token: refuse`, padrão; `accept` libera); o token de aparelho só vale nos canais remotos e fica fora das rotas do dono (pareamento, aparelhos, `rotateApiToken` e as da web); um `api.vpn_interface: auto` ambíguo (duas VPNs) não adivinha: degrada com `no_interface`; porta fixa 7443 por padrão; validade do certificado 3650d; um atacante que chega ao endereço pode queimar um código aberto (5 erros); girar o token do dono não revoga os aparelhos; um aparelho ainda alcança `/metrics` e `/v1/schedules/fire`; o cookie da web e os arquivos estáticos ficam desligados nos canais remotos; um arquivo de aparelhos inválido vira lista vazia (ninguém entra por ele).
     - Não testado [N]: VPN real (Tailscale ou WireGuard), proxy real, e Windows e macOS (o TLS e as permissões 0600 só rodam no Linux da CI leve).
+  - **Feito no P18b** (2026-12-04, branch `fase12/p18b-aba-daemons`; a aba Daemons na web, nos modos `sample` e `api`):
+    - Aba `daemons` (`packages/web/src/panes/daemons/`), registrada antes de `shortcuts`, como no menu do mockup ("Sistema"). O modo `sample` repete a tela do mockup (três daemons que conectam, desconectam e pareiam depois de conferir a impressão digital; o código `482 913` com o tempo; três aparelhos) e `daemons` saiu de `PENDING_SCREENS` para `SCREENS` em `fidelity.config.ts`, para entrar na comparação visual [V: código escrito; build, `pnpm deps`, eslint e prettier passam; a comparação visual e os testes rodam na CI].
+    - Modo `api`: a lista dos aparelhos (`GET /v1/devices`, com "último acesso" em palavras), a revogação com confirmação na própria linha (`DELETE /v1/devices/:id`), o código de 6 dígitos (`POST /v1/pair/codes`) com a contagem regressiva, o endereço e a impressão digital (em pares com dois pontos, como no mockup) abaixo dele. A lista relê em `api.pair.completed` e `api.device.revoked`.
+    - O código fica só na memória da página: não vai a `localStorage`, ao layout, a log nem a evento. Ele sai da tela quando expira ou quando chega um `api.pair.completed` depois dele (e a página diz qual dos dois). A linha do daemon na barra lateral abre a aba.
+    - Sem backend novo: o `api.remote` vem de `GET /v1/config`; um `not_found` do código vira "o acesso remoto não está em execução"; `api.remote: off` desliga o botão; o último `api.remote.degraded` do fluxo vira um aviso com o motivo.
+    - [proposta] Sem **troca de daemon no navegador**: a sessão da web é um cookie da origem do próprio daemon, o daemon recusa outra origem e os canais remotos não servem a página (N411), então trocar exigiria o token do outro daemon dentro do navegador. A aba mostra só o daemon que serve a página. A lista dos outros vem da descoberta (P19) e a troca fica com os clientes que guardam token (TUI e `ot`). No modo `sample` os botões do mockup (conectar, desconectar, parear) ficam, mas só mexem na tela de exemplo.
+    - [proposta] A impressão digital do daemon só aparece depois de gerar um código: nenhuma rota a devolve fora dessa resposta, e o P18b não cria rota nova. Antes disso a tabela diz "gere um código para ver". No modo `proxy` ela diz que o certificado é o do proxy.
+    - [proposta] A contagem regressiva usa o relógio do navegador, iniciado quando a resposta chegou, porque o daemon manda a duração (`expiresInMs`) e não uma data.
+    - Não testado [N]: nenhum daemon real (só o daemon falso dos testes), nenhum navegador real nem a comparação visual com o mockup fora da CI; a atualização da lista quando outro aparelho pareia só foi vista pelo evento falso.
 - **P19:**
   - `GET /v1/discovery` e o adaptador da LocalAPI do Tailscale, com o resultado do P6.
   - Por padrão mostra só os daemons do mesmo usuário (`whois`, `discovery.owner: same_user`), com `discovery.tags` e `discovery.interval`.
