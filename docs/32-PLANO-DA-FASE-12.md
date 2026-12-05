@@ -141,7 +141,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `web.open` | `auto` (abre o navegador), `print` (só imprime o endereço com o código) | P4 | [proposta] |
 | `web.session.ttl` | duração do cookie de sessão; padrão `12h` | P4 | [proposta] |
 | `web.session.code_ttl` | validade do código de uso único; padrão `60s` | P4 | [proposta] |
-| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `report` até o merge do P15b, depois `fail` | P3 | D2 (N386), N401 e N415 |
+| `web.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off`; `fail` desde o P21d (N440) | P3 | D2 (N386), N401, N415 e N440 |
 | `web.fidelity.threshold` | fração de pixels diferentes por captura; padrão `0.002` | P3 | [proposta] |
 | `web.fidelity.widths` | `[1440, 1024, 760]` | P3 | D2 com as larguras [proposta] |
 | `tui.fidelity.mode` | `fail` (reprova o PR), `report` (só o artefato), `off` | P22a | N402; os modos [proposta] |
@@ -378,7 +378,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 - [V] O job `web-fidelity` do `ci.yml` roda só em PR que mexe em `packages/web/`, `locales/` ou no `app.html` (saída `web` do job `changes`) e no `workflow_dispatch`, só em Linux, com `playwright-core install --with-deps chromium` só nele e o diretório de saída como artefato (`web-fidelity`), também quando a comparação reprova. Os outros jobs não mudaram.
 - [V] Telas comparadas: o shell inicial, Trajetórias, Consumo, Configurações e Plugins (a Visão geral é o próprio shell). As 14 que a web ainda não tem estão em `PENDING_SCREENS` (Terminal, Navegador, Mudanças, Arquivos, Agenda, Ordens, Workflows, Bundles, Sessão direta, Daemons, Atalhos, o cartão de permissão, a paleta e a tela dividida), cada uma com o passo que a liga, e não reprovam.
 - **Medido [V], 30 capturas (limite 0,2%):** só 4 passam (a 760 px: shell 0,145% e 0,126% e Plugins 0,052% e 0,031%, claro e escuro). A 1440 px a diferença vai de 2,69% a 4,35% e a 1024 px de 3,37% a 4,72%; a 760 px, nas outras telas, de 1,37% a 2,99%. A imagem da diferença mostra a causa [V, olhada em duas capturas]: o chat e a lateral do mockup (P1) trazem o que o P2 não tem (cartões de permissão e de decisão, linhas de eventos, botões do cabeçalho, a seção "Ferramentas" e "Atalhos") e os dados de exemplo do painel de Consumo e de Trajetórias do P2 diferem dos do `MOCK`. O limite não foi afrouxado.
-- **Decidido pelo dono (N401, 2026-12-01):** (1) as chaves `web.fidelity.*` (`mode`, `threshold`, `widths`, `pixelTolerance` 0,1, `height` 900 e `outDir`) ficam em `fidelity.config.ts`, com as variáveis `OT_WEB_FIDELITY_*` só para uso local, sem variável do repositório no GitHub; (2) o modo é `report` até o P7 e o P9 trazerem o chat e a lateral, e um desses passos volta o padrão para `fail` num commit; (3) a comparação é do viewport (altura de 900 px), não da página inteira.
+- **Decidido pelo dono (N401, 2026-12-01):** (1) as chaves `web.fidelity.*` (`mode`, `threshold`, `widths`, `pixelTolerance` 0,1, `height` 900 e `outDir`) ficam em `fidelity.config.ts`, com as variáveis `OT_WEB_FIDELITY_*` só para uso local, sem variável do repositório no GitHub; (2) o modo é `report` até o P7 e o P9 trazerem o chat e a lateral, e um desses passos volta o padrão para `fail` num commit; (3) a comparação é do viewport (altura de 900 px), não da página inteira. O `fail` veio no P21d (N440, 2026-12-05), com todas as telas comparadas.
 - [proposta] Ainda do P3: `locales/` também dispara o job, porque o catálogo da web mora lá.
 - [N] O fixture: a web do P2 ainda não lê dados de um cliente (os exemplos vêm do catálogo `sample.*`), e o `MOCK` está dentro de uma função do `app.html`, que não foi mexido; por isso as duas páginas ainda não recebem os mesmos dados por um cliente falso. O P7 e o P8 ligam isso quando as telas passarem a ler o cliente. Também [N]: o job `web-fidelity` na CI de verdade (só rodou localmente), e a estabilidade das capturas entre máquinas (fontes do runner podem diferir das locais).
 
@@ -511,7 +511,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
   - executores só de leitura em modo `api`, com os nomes brutos das chaves de limite como rótulo;
   - sem botão de instalar plugin em modo `api` (a instalação é por Bundles);
   - os controles de teto, "ao exceder" e troca de chave não aparecem em modo `api` (sem rota), e a lista de modelos depois do login (N324 B2) não foi portada;
-  - o `web.fidelity.mode` continua `report` e volta para `fail` no merge do P15b (N415, dono, 2026-12-02), e o `+` de cenário da lateral continua inerte (é do P7).
+  - o `web.fidelity.mode` continuava `report` (N415, dono, 2026-12-02) e voltou para `fail` no P21d (N440, 2026-12-05), e o `+` de cenário da lateral continua inerte (é do P7).
 
 - **P9b:** o assistente de configuração, o novo projeto com o seletor de pasta e o login oficial pela web, sobre as rotas que já existem (`/v1/setup/*` e `/v1/profiles/:c/:n/login*`), no desenho do P1c.
 
@@ -954,7 +954,7 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
   - pino do certificado no `wss` do chat;
   - `api.remote_device_idle_expiry` (padrão de 90 dias [proposta]);
   - limpeza do `name` do pareamento no evento.
-- **P21d (N440)**, a fazer: a fidelidade web volta a `fail` (`web.fidelity.mode`), com a causa comum das diferenças corrigida na web, e a comparação passa a cobrir as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o wizard. Branch `fase12/p21d-fidelidade`.
+- **P21d (N440)**, feito (branch `fase12/p21d-fidelidade`): a fidelidade web voltou a `fail` (`web.fidelity.mode`), com as diferenças corrigidas na web, e a comparação cobre as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o assistente; `PENDING_SCREENS` ficou vazia. Rodada local [V]: 120 capturas, 0 acima do limite de 0,2%.
 
 ### P22a. Fidelidade da TUI ao mockup (N402)
 
