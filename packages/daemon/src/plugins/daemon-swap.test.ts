@@ -176,9 +176,13 @@ describe('a running daemon and `ot plugin` (N235 (a))', () => {
         expect(await names('author')).not.toContain('echoer__echo');
 
         expect(await ot('plugin', 'enable', 'echoer', '--project', 'sc1', '--yes')).toBe(0);
-        await vi.waitFor(async () => {
-          expect(await names('author')).toContain('echoer__echo');
-        });
+        // The plugin's process starts after the enable: slower on a busy macOS runner than the 1 s default.
+        await vi.waitFor(
+          async () => {
+            expect(await names('author')).toContain('echoer__echo');
+          },
+          { timeout: 20_000, interval: 100 },
+        );
         // The right roles see it; the others do not.
         expect(await names('reviewer')).toContain('echoer__echo');
         expect(await names('critic')).not.toContain('echoer__echo');
