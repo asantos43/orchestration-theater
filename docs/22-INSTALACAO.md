@@ -88,7 +88,7 @@ Por padrão o daemon sobe quando **você** entra (o serviço de logon, por usuá
 
 **macOS e Linux.** `sh install.sh --service boot --vault encrypted-file` (ou `OT_INSTALL_SERVICE=boot`). A ordem é: grava `service.autostart: boot` (`ot service install --autostart boot --config-only`, sem elevar), sela a senha (o daemon ainda não está de pé, e no Linux a unidade só leva a credencial se ela já existir) e só então registra o serviço (`ot service install`, que pede o administrador) **[proposta: a ordem do briefing era configurar, instalar, selar]**. Sem a senha, o instalador **avisa e segue** (código de saída 0, com a linha "falta" no fim): o serviço sobe no boot, mas o cofre fica trancado até você rodar `ot vault seal` **[proposta]**. Se o serviço não foi registrado, a saída é 4, como no modo de logon.
 
-**Windows.** O modo sem login só existe na instalação **para todos os usuários** (o setup já roda com o administrador; N413). Na página do serviço, *no boot* grava `service.autostart: boot`, sela a senha mestra e registra a tarefa de boot **[V: `installer/inno/otheater.iss`; N: a tela e a elevação num Windows real]**. A tarefa de boot é provisória: o P23c troca-a por um serviço do Windows de verdade (SCM), que roda com a conta do usuário **[proposta, N413]**. Sem tela:
+**Windows.** O modo sem login só existe na instalação **para todos os usuários** (o setup já roda com o administrador; N413). Na página do serviço, *no boot* grava `service.autostart: boot`, sela a senha mestra e registra a tarefa de boot **[V: `installer/inno/otheater.iss`; N: a tela e a elevação num Windows real]**. A tarefa de boot é o plano B: com a senha da conta em `OT_SERVICE_PASSWORD`, o `ot service install` registra no lugar dela um serviço do Windows de verdade (SCM), `OTheater-<usuário>`, que roda com a conta do usuário (P23c; ver o fim desta seção) **[proposta, N413; V: código e testes escritos; N: a execução real no Windows]**. Sem tela:
 
 ```powershell
 $env:OT_VAULT_PASSWORD = '<a senha>'   # só neste processo; nunca na linha de comando
@@ -96,6 +96,15 @@ $env:OT_VAULT_PASSWORD = '<a senha>'   # só neste processo; nunca na linha de c
 ```
 
 A senha vai ao `ot vault init` e ao `ot vault seal --password-stdin` pela entrada padrão, nunca por argumento, e o teste do runner confere que ela não aparece no log do setup **[V: `installer/inno/test-install.ps1`; N: rodado só na CI]**. `/CURRENTUSER /SERVICE_MODE=boot` é recusado com o código 1. Sem a senha, o setup instala e registra o serviço, avisa no log e termina com `20 + o código do boot` (por exemplo, 25: sem senha), um sinal que o script de implantação possa ver; o programa fica instalado **[proposta]**.
+
+**O serviço do Windows de verdade** (N413; P23c) **[V: código e testes escritos; N: a execução real no Windows]**: no modo para todos com `service.autostart: boot`, o `ot service install` registra o serviço `OTheater-<usuário>` pelo `ot-service-host.exe` (instalado ao lado do `ot.exe`), com a conta do usuário e início atrasado, no lugar da tarefa de boot. A senha da conta é guardada pelo SCM, como segredo do LSA **[S: documentação do Windows]**; o OTheater não a guarda nem a escreve em log, evento ou argumento: ela chega ao host pela variável de ambiente que `service.windows_scm_password_env` nomeia (`OT_SERVICE_PASSWORD`), ou o host a pede no próprio console, sem eco. Num setup silencioso, ponha a variável no ambiente do setup, como a do cofre:
+
+```powershell
+$env:OT_SERVICE_PASSWORD = '<a senha da conta>'   # só neste processo; nunca na linha de comando
+.\OTheater-<versão>-win32-x64-setup.exe /VERYSILENT /ALLUSERS /SERVICE_MODE=boot
+```
+
+`service.windows_mode` escolhe: `auto` (padrão: o serviço, e a tarefa de boot quando não dá, com o evento `service.scm_fallback` e o aviso `scm_fallback`), `task` (só a tarefa, como antes) ou `scm` (só o serviço; sem senha ou sem host é erro). Quando você troca a senha do Windows, rode `ot service set-password` (pede o UAC) e o serviço passa a usar a nova; a troca gera `service.scm_password_changed` e o aviso `scm_password_changed`. Uma falha de logon ao iniciar (erro 1069) ou outra falha do serviço gera `service.scm_failed` e o aviso `scm_failed`. As outras chaves são `windows_scm_host_path`, `windows_scm_start` (`delayed` ou `immediate`) e `windows_scm_stop_timeout` (`30s`). Os detalhes e o que não foi testado estão na seção do P23c do `docs/32`.
 
 **Os limites.**
 - Quem lê o arquivo da credencial selada como administrador (`root`) lê a senha. O selo protege contra outros usuários e contra o disco desligado, não contra o dono da máquina **[N: modelo de ameaça ainda por revisar; docs/31, R6]**.

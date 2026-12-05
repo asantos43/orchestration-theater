@@ -63,8 +63,8 @@
     "analysisGroupBy": "--group-by must be one of: {{values}}.",
     "analysisComparePair": "--compare-from and --compare-to come together.",
     "analysisCompareScenario": "--compare-scenario needs --scenario.",
-    "missingServiceAction": "Missing action for \"ot service\". Use install, uninstall, status, start or stop.",
-    "unknownServiceAction": "Unknown action \"{{action}}\" for \"ot service\". Use install, uninstall, status, start or stop.",
+    "missingServiceAction": "Missing action for \"ot service\". Use install, uninstall, status, start, stop or set-password.",
+    "unknownServiceAction": "Unknown action \"{{action}}\" for \"ot service\". Use install, uninstall, status, start, stop or set-password.",
     "analysisCompareOne": "Compare two periods (--compare-from, --compare-to) or two scenarios (--compare-scenario), not both.",
     "missingPluginAction": "\"ot plugin\" needs an action: install, list, update, remove, enable, disable or secret.",
     "unknownPluginAction": "Unknown action \"{{action}}\" for \"ot plugin\".",
@@ -727,7 +727,21 @@
     "unknown": "unknown",
     "notInstalled": "The service is not installed. Run \"ot service install\".",
     "unavailable": "The service manager of the system is not available: {{detail}}",
-    "failed": "The service manager failed: {{detail}}"
+    "failed": "The service manager failed: {{detail}}",
+    "note_scm_service": "The daemon is now a real Windows service (SCM), run as your account: it starts at boot and the SCM restarts it. The password of the account is kept by Windows (LSA), never by OTheater.",
+    "note_scm_fallback": "service.windows_mode: auto could not use the real service, so the boot task was installed instead (a daemon event tells why).",
+    "note_scm_replaced_other": "The other backend of the boot start (the task, or the real service) was removed: only one of them stays.",
+    "statusBackendScm": "Backend: the real Windows service (SCM), run as your account.",
+    "scmWarning": "Warning from the host of the service: {{what}} did not happen (Win32 error {{code}}).",
+    "setPasswordUnsupported": "There is no real Windows service on this system, so there is no password to change.",
+    "passwordChanged": "The password the SCM keeps for the account of the service was changed. Windows keeps it (LSA); OTheater never sees it. Restart the service for it to take effect: \"ot service stop\" and \"ot service start\".",
+    "scmHint_access_denied": "The administrator was not granted, or the account cannot do this step.",
+    "scmHint_exists": "A service with this name already exists. Run \"ot service uninstall\" first.",
+    "scmHint_not_found": "The real service is not installed. Run \"ot service install\".",
+    "scmHint_logon_failed": "Windows refused the logon of the account (wrong or expired password). Run \"ot service set-password\" with the new password in the variable named by service.windows_scm_password_env.",
+    "scmHint_password_missing": "The host of the service has no password for the account. Put it in the variable named by service.windows_scm_password_env (default OT_SERVICE_PASSWORD) and run again, or run in a terminal so the host asks for it.",
+    "scmHint_host_missing": "ot-service-host.exe was not found beside ot.exe. Install OTheater with the installer, or set service.windows_scm_host_path.",
+    "scmHint_host_failed": "The host of the service failed. Run \"ot service status\" to see the state."
   },
   "tui": {
     "startFailed_no_command": "Could not start the daemon: the entry of \"ot\" is unknown ({{detail}}). The interface opens without it.",
@@ -1580,6 +1594,9 @@
           },
           "stop": {
             "summary": "Stop the daemon"
+          },
+          "set-password": {
+            "summary": "Change the password the SCM keeps for the account of the service (Windows)"
           }
         },
         "options": {

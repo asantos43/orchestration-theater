@@ -16,7 +16,8 @@ import type { DaemonSpawn } from '../service/ensure-daemon.js';
 import { ServiceElevationError } from '../service/elevation-error.js';
 import type { ElevationResult, ServiceElevator } from '../service/elevate.js';
 import { FakeCommandRunner, FakeServiceManager } from '../service/service-fixture.js';
-import { SERVICE_EXIT, ServiceError } from '../service/types.js';
+import { SERVICE_EXIT, ScmServiceError, ServiceError } from '../service/types.js';
+import { scmPendingPath } from '../service/scm-pending.js';
 import { WindowsTaskServiceManager } from '../service/windows-task.js';
 import { NO_CLIENTS } from '../test-helpers.js';
 import { purgeRefusalOf, type ServiceHost } from './service.js';
@@ -1016,5 +1017,154 @@ describe('ot service stop stops the daemon for real (N323)', () => {
     expect(manager.installed).toBe(false);
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toMatch(/still running/);
+  });
+  describe('the real Windows service (Phase 12, P23c)', () => {
+    const WIN_ENV = { PATH: 'C:\\Windows', USERDOMAIN: 'PC', USERNAME: 'tester' } as const;
+    const pending = async (): Promise<{ kind: string; payload?: unknown }[]> => {
+      const text = await readFile(scmPendingPath(data), 'utf8').catch(() => '');
+      return text
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as { kind: string; payload?: unknown });
+    };
+
+    it('install on Windows gives the spec the settings of the keys (mode, password variable, start, stop timeout)', async () => {
+      const manager = new FakeServiceManager();
+      await writeFile(
+        join(data, 'config.yaml'),
+        [
+          'service:',
+          '  autostart: boot',
+          '  windows_mode: scm',
+          '  windows_scm_password_env: MY_PASSWORD_VAR',
+          '  windows_scm_start: immediate',
+          '  windows_scm_stop_timeout: 45s',
+          '',
+        ].join('\n'),
+      );
+      const result = await ot(['service', 'install', '--no-start'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(result.code).toBe(0);
+      expect(manager.spec?.scm).toEqual({
+        mode: 'scm',
+        passwordEnv: 'MY_PASSWORD_VAR',
+        start: 'immediate',
+        stopTimeoutSeconds: 45,
+        hasTerminal: false,
+      });
+      // The other systems carry no settings of the real service.
+      const linux = new FakeServiceManager();
+      await ot(['service', 'install', '--no-start'], linux);
+      expect(linux.spec?.scm).toBeUndefined();
+    });
+
+    it('the situations of the install go to scm-pending.jsonl for the daemon to record', async () => {
+      const manager = new FakeServiceManager();
+      manager.installSituations = [
+        { kind: 'installed', payload: { restart: 'on_failure', start: 'delayed' } },
+        { kind: 'fallback', payload: { reason: 'no_host', to: 'task' } },
+        { kind: 'warning', payload: { what: 'logon_right', win32: 5 } },
+      ];
+      const result = await ot(['service', 'install', '--no-start'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(result.code).toBe(0);
+      expect((await pending()).map((line) => line.kind)).toEqual([
+        'installed',
+        'fallback',
+        'warning',
+      ]);
+      expect(result.err.join('\n')).toMatch(/logon_right[\s\S]*5/);
+    });
+
+    it('a failure of the real service is a failure with a hint, and is handed to the daemon', async () => {
+      const manager = new FakeServiceManager();
+      manager.installError = new ScmServiceError(
+        'install',
+        'password_missing',
+        'no password for the account',
+      );
+      const result = await ot(['service', 'install', '--no-start'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toMatch(/windows_scm_password_env/);
+      expect(await pending()).toEqual([
+        expect.objectContaining({
+          kind: 'failed',
+          payload: { action: 'install', reason: 'password_missing' },
+        }),
+      ]);
+    });
+
+    it('set-password asks the manager, never reads a password, and hands the change to the daemon', async () => {
+      const manager = new FakeServiceManager();
+      manager.installed = true;
+      const result = await ot(['service', 'set-password'], manager, {
+        platform: 'win32',
+        env: { ...WIN_ENV, OT_SERVICE_PASSWORD: 'never-printed' },
+      });
+      expect(result.code).toBe(0);
+      expect(manager.passwordSets).toBe(1);
+      expect(result.out.concat(result.err).join('\n')).not.toContain('never-printed');
+      expect((await pending()).map((line) => line.kind)).toEqual(['password_changed']);
+      expect(JSON.stringify(await pending())).not.toContain('never-printed');
+    });
+
+    it('set-password without a real service says so and fails', async () => {
+      const manager = new FakeServiceManager();
+      (manager as { setPassword?: unknown }).setPassword = undefined;
+      const result = await ot(['service', 'set-password'], manager);
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toMatch(/no real Windows service/);
+      expect(await pending()).toEqual([]);
+    });
+
+    it('a logon failure at set-password hints at the password variable and is recorded', async () => {
+      const manager = new FakeServiceManager();
+      manager.installed = true;
+      manager.passwordError = new ScmServiceError(
+        'set_password',
+        'logon_failed',
+        'refused',
+        '',
+        1069,
+      );
+      const result = await ot(['service', 'set-password'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toMatch(/set-password/);
+      expect(await pending()).toEqual([
+        expect.objectContaining({
+          kind: 'failed',
+          payload: { action: 'set_password', reason: 'logon_failed', win32: 1069 },
+        }),
+      ]);
+    });
+
+    it('uninstall of the real service and the backend in status', async () => {
+      const manager = new FakeServiceManager();
+      manager.installed = true;
+      manager.backend = 'scm';
+      const status = await ot(['service', 'status'], manager, { platform: 'win32', env: WIN_ENV });
+      expect(status.out.join('\n')).toMatch(/real Windows service/);
+      const json = await ot(['service', 'status', '--json'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(JSON.parse(json.out.join('\n'))).toMatchObject({ service: { backend: 'scm' } });
+      const result = await ot(['service', 'uninstall'], manager, {
+        platform: 'win32',
+        env: WIN_ENV,
+      });
+      expect(result.code).toBe(0);
+      expect((await pending()).map((line) => line.kind)).toEqual(['uninstalled']);
+    });
   });
 });

@@ -50,7 +50,7 @@ describe('the sources of the setup.exe', () => {
     const required = [...script.matchAll(/^#ifndef (\w+)\s*\n\s*#error/gm)].map((m) => m[1]);
     const passed = [...buildScript.matchAll(/"\/D(\w+)=\$/g)].map((m) => m[1]);
     expect([...required].sort()).toEqual(
-      ['JobLauncher', 'License', 'Notices', 'OtExe', 'SemVer', 'Version'].sort(),
+      ['JobLauncher', 'License', 'Notices', 'OtExe', 'SemVer', 'ServiceHost', 'Version'].sort(),
     );
     expect([...passed].sort()).toEqual([...required, 'LauncherNotices'].sort());
     expect(buildScript).toMatch(

@@ -263,6 +263,17 @@ export const SERVICE_AUTOSTART_MODES = ['logon', 'boot', 'manual'] as const;
 export const SERVICE_ELEVATE_MODES = ['run', 'print'] as const;
 /** `service.windows_logon` (Phase 10b, P2; N369): how the boot task of Windows logs the user on. */
 export const SERVICE_WINDOWS_LOGON_MODES = ['s4u', 'password'] as const;
+/**
+ * `service.windows_mode` (Phase 12, P23c; N413; [proposta]): what runs the daemon at boot on Windows
+ * (`service.autostart: boot`, the install "for all users"). `auto` (default) uses the real service
+ * of the SCM when `ot-service-host.exe` is there and the password of the account can be had (the
+ * variable of `service.windows_scm_password_env`, or a terminal), and the boot task of P2b when not
+ * (`service.scm_fallback`); `scm` uses the service or fails; `task` keeps the boot task of P2b.
+ * The logon task of "only for me" is not touched by it.
+ */
+export const SERVICE_WINDOWS_MODES = ['auto', 'task', 'scm'] as const;
+/** `service.windows_scm_start` (Phase 12, P23c; [proposta]): when the SCM starts the service. */
+export const SERVICE_SCM_START_MODES = ['delayed', 'immediate'] as const;
 /** `service.linux_scope` (Phase 10b, P2; N370): where the boot service lives on Linux. */
 export const SERVICE_LINUX_SCOPE_MODES = ['user_linger', 'system'] as const;
 /** `service.macos_scope` (Phase 10b, P2; N370): where the boot service lives on macOS. */
@@ -4817,6 +4828,16 @@ export const DaemonConfigSchema = z
      *   person (default `2m`). Past it the request fails (`service.elevation_failed`).
      * - `windows_logon` (N369): `s4u` (default) logs the task on without a stored password;
      *   `password` asks for the Windows password once and hands it to the Task Scheduler.
+     * - The real service of Windows (Phase 12, P23c; N413; [proposta]; read by `ot service install`
+     *   with `autostart: boot`): `windows_mode` (`auto` default, `task`, `scm`: see
+     *   {@link SERVICE_WINDOWS_MODES}); `windows_scm_host_path` (the absolute path of
+     *   `ot-service-host.exe`; unset, beside `ot.exe`, then in `native/windows-service-host/target`
+     *   of the checkout; set, only this path is tried); `windows_scm_password_env` (the NAME of the
+     *   variable that holds the password of the account for an install with no terminal; default
+     *   `OT_SERVICE_PASSWORD`; the password is never a key, an argument or a line of a log);
+     *   `windows_scm_start` (`delayed` default, or `immediate`); `windows_scm_stop_timeout` (how long
+     *   the service waits for the daemon after `POST /v1/daemon/stop` before ending it, `30s`,
+     *   from `1s` to `5m`).
      * - `linux_scope` (N370): `user_linger` (default) keeps the `systemd --user` unit and turns
      *   `linger` on; `system` writes a unit in `/etc/systemd/system` with `User=`.
      * - `macos_scope` (N370): `launch_daemon` (default) writes a LaunchDaemon with `UserName`;
@@ -4836,6 +4857,21 @@ export const DaemonConfigSchema = z
         elevate: z.enum(SERVICE_ELEVATE_MODES).default('run'),
         elevate_timeout: DurationSchema.prefault('2m'),
         windows_logon: z.enum(SERVICE_WINDOWS_LOGON_MODES).default('s4u'),
+        windows_mode: z.enum(SERVICE_WINDOWS_MODES).default('auto'),
+        windows_scm_host_path: z
+          .string()
+          .min(1)
+          .refine((path) => win32Path.isAbsolute(path), 'expected an absolute Windows path')
+          .optional(),
+        windows_scm_password_env: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'expected the name of an environment variable')
+          .default('OT_SERVICE_PASSWORD'),
+        windows_scm_start: z.enum(SERVICE_SCM_START_MODES).default('delayed'),
+        windows_scm_stop_timeout: DurationSchema.refine(
+          (ms) => ms >= 1_000 && ms <= 300_000,
+          'expected a duration from 1s to 5m',
+        ).prefault('30s'),
         linux_scope: z.enum(SERVICE_LINUX_SCOPE_MODES).default('user_linger'),
         macos_scope: z.enum(SERVICE_MACOS_SCOPE_MODES).default('launch_daemon'),
         unattended_subscriptions: z.enum(SERVICE_UNATTENDED_SUBSCRIPTIONS_MODES).default('allow'),
