@@ -90,6 +90,7 @@ export type ValidateWorkflowResult = z.infer<typeof ValidateWorkflowResultSchema
 
 export const validateWorkflow = defineRoute({
   id: 'validateWorkflow',
+  scope: 'use',
   method: 'POST',
   path: '/v1/workflows/validate',
   summary:
@@ -232,6 +233,7 @@ export type SimulateWorkflowResult = z.infer<typeof SimulateWorkflowResultSchema
 
 export const simulateWorkflow = defineRoute({
   id: 'simulateWorkflow',
+  scope: 'use',
   method: 'POST',
   path: '/v1/workflows/simulate',
   summary:
@@ -256,6 +258,7 @@ export type SaveWorkflowBody = z.infer<typeof SaveWorkflowBodySchema>;
 
 export const saveWorkflow = defineRoute({
   id: 'saveWorkflow',
+  scope: 'admin', // [proposta] a workflow definition can run commands once bound
   method: 'POST',
   path: '/v1/workflows',
   summary:
@@ -275,6 +278,7 @@ export type ListWorkflowsQuery = z.input<typeof ListWorkflowsQuerySchema>;
 
 export const listWorkflows = defineRoute({
   id: 'listWorkflows',
+  scope: 'use',
   method: 'GET',
   path: '/v1/workflows',
   summary:
@@ -285,6 +289,7 @@ export const listWorkflows = defineRoute({
 
 export const getWorkflowVersion = defineRoute({
   id: 'getWorkflowVersion',
+  scope: 'use',
   method: 'GET',
   path: '/v1/workflows/:workflowId/versions/:version',
   summary: 'One saved version with its document',
@@ -303,6 +308,7 @@ export type ActivateWorkflowResult = z.infer<typeof ActivateWorkflowResultSchema
 
 export const activateWorkflow = defineRoute({
   id: 'activateWorkflow',
+  scope: 'admin', // [proposta] like saveWorkflow
   method: 'POST',
   path: '/v1/workflows/:workflowId/versions/:version/activate',
   summary:
@@ -315,6 +321,7 @@ export const activateWorkflow = defineRoute({
 
 export const deactivateWorkflow = defineRoute({
   id: 'deactivateWorkflow',
+  scope: 'admin', // [proposta] like saveWorkflow
   method: 'POST',
   path: '/v1/workflows/:workflowId/versions/:version/deactivate',
   summary:
@@ -351,6 +358,7 @@ export type WorkflowDiffResult = z.infer<typeof WorkflowDiffResultSchema>;
 
 export const diffWorkflow = defineRoute({
   id: 'diffWorkflow',
+  scope: 'use',
   method: 'GET',
   path: '/v1/workflows/:workflowId/diff',
   summary:
@@ -378,6 +386,7 @@ export type ListWorkflowBindingsQuery = z.input<typeof ListWorkflowBindingsQuery
 
 export const listWorkflowBindings = defineRoute({
   id: 'listWorkflowBindings',
+  scope: 'use',
   method: 'GET',
   path: '/v1/workflow-bindings',
   summary:
@@ -407,6 +416,7 @@ export type BindWorkflowBody = z.infer<typeof BindWorkflowBodySchema>;
 
 export const bindWorkflow = defineRoute({
   id: 'bindWorkflow',
+  scope: 'operate', // [proposta] starts automation with a saved workflow
   method: 'POST',
   path: '/v1/workflow-bindings',
   summary:
@@ -419,6 +429,7 @@ export const bindWorkflow = defineRoute({
 
 export const pauseWorkflowBinding = defineRoute({
   id: 'pauseWorkflowBinding',
+  scope: 'use', // [proposta] stops activity: allowed to a device
   method: 'POST',
   path: '/v1/workflow-bindings/:bindingId/pause',
   summary: 'Pauses a binding: its triggers stop firing until it is resumed',
@@ -430,6 +441,7 @@ export const pauseWorkflowBinding = defineRoute({
 
 export const resumeWorkflowBinding = defineRoute({
   id: 'resumeWorkflowBinding',
+  scope: 'operate', // [proposta] like bindWorkflow
   method: 'POST',
   path: '/v1/workflow-bindings/:bindingId/resume',
   summary: 'Resumes a paused binding; 409 `conflict` past its deadline or with no budget left',
@@ -441,6 +453,7 @@ export const resumeWorkflowBinding = defineRoute({
 
 export const stopWorkflowBinding = defineRoute({
   id: 'stopWorkflowBinding',
+  scope: 'use', // [proposta] stops activity: allowed to a device
   method: 'POST',
   path: '/v1/workflow-bindings/:bindingId/stop',
   summary: 'Ends a binding for good; the runs it started go on',
@@ -490,6 +503,7 @@ export type ListWorkflowRunsQuery = z.input<typeof ListWorkflowRunsQuerySchema>;
 
 export const listWorkflowRuns = defineRoute({
   id: 'listWorkflowRuns',
+  scope: 'use',
   method: 'GET',
   path: '/v1/workflow-runs',
   summary:

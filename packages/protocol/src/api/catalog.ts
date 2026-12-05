@@ -21,6 +21,8 @@ export interface ApiCatalogRoute {
   method: string;
   path: string;
   kind: string;
+  /** Who may call it: `use`, `operate`, `admin` or `owner` (see `ApiRouteScope`). */
+  scope: string;
   summary: string;
   pathParams: string[];
   /** JSON Schemas of what the client sends (`io: 'input'`): absent when the route has none. */
@@ -62,6 +64,7 @@ function entryOf(route: AnyApiRoute): ApiCatalogRoute {
     method: route.method,
     path: route.path,
     kind: route.kind,
+    scope: route.scope,
     summary: route.summary,
     pathParams: pathParamNames(route.path),
     response: jsonSchemaOf(route.response, 'output'),

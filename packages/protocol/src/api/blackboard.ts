@@ -18,6 +18,7 @@ const KeySchema = z.string().min(1).max(256);
 
 export const listBlackboard = defineRoute({
   id: 'listBlackboard',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/blackboard',
   summary: 'The latest version of each key of the blackboard of a play, by key, by cursor',
@@ -29,6 +30,7 @@ export const listBlackboard = defineRoute({
 
 export const getBlackboardEntry = defineRoute({
   id: 'getBlackboardEntry',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/blackboard/entry',
   summary: 'One key of the blackboard of a play: the latest version, or the one asked for',
@@ -40,6 +42,7 @@ export const getBlackboardEntry = defineRoute({
 
 export const listBlackboardHistory = defineRoute({
   id: 'listBlackboardHistory',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/blackboard/history',
   summary: 'The versions of one key of the blackboard of a play, oldest first, by cursor',

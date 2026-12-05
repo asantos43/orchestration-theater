@@ -205,6 +205,7 @@ export type ExtensionPaired = z.infer<typeof ExtensionPairedSchema>;
 
 export const pairExtension = defineRoute({
   id: 'pairExtension',
+  scope: 'owner', // [proposta] loopback only; no device exists there
   method: 'POST',
   path: '/v1/extension/pair',
   summary: 'Trade the code of six digits for the token of an extension; needs no token',
@@ -215,6 +216,7 @@ export const pairExtension = defineRoute({
 
 export const createExtensionTicket = defineRoute({
   id: 'createExtensionTicket',
+  scope: 'owner', // [proposta] loopback only; no device exists there
   method: 'POST',
   path: '/v1/extension/tickets',
   summary:
@@ -234,6 +236,7 @@ const ExtensionClientMessageForRoute: z.ZodType<ExtensionClientMessage> =
 
 export const openExtensionSocket = defineRoute({
   id: 'openExtensionSocket',
+  scope: 'owner', // [proposta] loopback only; no device exists there
   method: 'GET',
   path: '/v1/extension/socket',
   kind: 'websocket',
@@ -256,6 +259,7 @@ export type ExtensionPairCode = z.infer<typeof ExtensionPairCodeSchema>;
 
 export const createExtensionPairCode = defineRoute({
   id: 'createExtensionPairCode',
+  scope: 'owner',
   method: 'POST',
   path: '/v1/extension/pair-codes',
   summary: 'Code of six digits to pair the browser extension (owner token only)',
@@ -284,6 +288,7 @@ export type ExtensionDeviceList = z.infer<typeof ExtensionDeviceListSchema>;
 
 export const listExtensionDevices = defineRoute({
   id: 'listExtensionDevices',
+  scope: 'owner',
   method: 'GET',
   path: '/v1/extension/devices',
   summary: 'The paired browser extensions and which are connected (owner token only)',
@@ -293,6 +298,7 @@ export const listExtensionDevices = defineRoute({
 
 export const revokeExtensionDevice = defineRoute({
   id: 'revokeExtensionDevice',
+  scope: 'owner',
   method: 'DELETE',
   path: '/v1/extension/devices/:id',
   summary: 'Revoke an extension: its token stops working and its socket closes',

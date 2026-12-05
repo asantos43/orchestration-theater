@@ -58,6 +58,7 @@ export type ListProfilesQuery = z.input<typeof ListProfilesQuerySchema>;
 
 export const listProfiles = defineRoute({
   id: 'listProfiles',
+  scope: 'use',
   method: 'GET',
   path: '/v1/profiles',
   summary: 'Accounts with the state of the quota of each, in the order they were made, by cursor',
@@ -67,6 +68,7 @@ export const listProfiles = defineRoute({
 
 export const getProfile = defineRoute({
   id: 'getProfile',
+  scope: 'use',
   method: 'GET',
   path: '/v1/profiles/:client/:name',
   summary: 'One account with its quota state',
@@ -131,6 +133,7 @@ export type AddProfileResult = z.infer<typeof AddProfileResultSchema>;
 
 export const addProfile = defineRoute({
   id: 'addProfile',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/profiles',
   summary: 'Registers an account (a subscription profile or an API key profile); idempotent',
@@ -153,6 +156,7 @@ export type DrainProfileResult = z.infer<typeof DrainProfileResultSchema>;
 
 export const drainProfile = defineRoute({
   id: 'drainProfile',
+  scope: 'admin', // [proposta] accounts are administration
   method: 'POST',
   path: '/v1/profiles/:client/:name/drain',
   summary: 'Stops giving new sessions to an account and waits for the running ones',
@@ -176,6 +180,7 @@ export type RemoveProfileResult = z.infer<typeof RemoveProfileResultSchema>;
 
 export const removeProfile = defineRoute({
   id: 'removeProfile',
+  scope: 'admin',
   method: 'DELETE',
   path: '/v1/profiles/:client/:name',
   summary: 'Drains and removes an account: its directory, its secret and its Executors',
@@ -222,6 +227,7 @@ export type StartProfileLoginResult = z.infer<typeof StartProfileLoginResultSche
 
 export const startProfileLogin = defineRoute({
   id: 'startProfileLogin',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/profiles/:client/:name/login',
   summary: 'Opens the official login of a subscription account and answers its mode, URL and code',
@@ -246,6 +252,7 @@ export type SubmitProfileLoginCodeResult = z.infer<typeof SubmitProfileLoginCode
 
 export const submitProfileLoginCode = defineRoute({
   id: 'submitProfileLoginCode',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/profiles/:client/:name/login/code',
   summary: 'Hands the open login of an account the code the browser shows',
@@ -265,6 +272,7 @@ export type CancelProfileLoginResult = z.infer<typeof CancelProfileLoginResultSc
 
 export const cancelProfileLogin = defineRoute({
   id: 'cancelProfileLogin',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/profiles/:client/:name/login/cancel',
   summary: 'Cancels the open login of an account and ends the process of the login',

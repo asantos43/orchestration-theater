@@ -61,6 +61,7 @@ export async function startRemoteGateway(
   const common = {
     daemonId,
     ownerToken: api.remote_owner_token,
+    deviceScope: api.remote_device_scope,
     devices,
     pairCodes,
     maxDevices: api.pair.max_devices,
@@ -82,7 +83,12 @@ export async function startRemoteGateway(
     return new RemoteGateway({
       ...common,
       mode: 'proxy',
-      proxy: { publicUrl: api.proxy.public_url, forwardedProto: api.proxy.forwarded_proto },
+      proxy: {
+        publicUrl: api.proxy.public_url,
+        forwardedProto: api.proxy.forwarded_proto,
+        listener: api.proxy.listener,
+        port: api.proxy.port,
+      },
     });
   }
 

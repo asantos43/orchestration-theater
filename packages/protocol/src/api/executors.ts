@@ -43,6 +43,7 @@ export type ListExecutorsQuery = z.input<typeof ListExecutorsQuerySchema>;
 
 export const listExecutors = defineRoute({
   id: 'listExecutors',
+  scope: 'use',
   method: 'GET',
   path: '/v1/executors',
   summary: 'Executors of the configuration and of the table, by id, by cursor',
@@ -108,6 +109,7 @@ export type ApiRoles = z.infer<typeof ApiRolesSchema>;
 
 export const listRoles = defineRoute({
   id: 'listRoles',
+  scope: 'use',
   method: 'GET',
   path: '/v1/roles',
   summary: 'The ordered Executor list of each role, with the next Executor and the exhaustion rule',

@@ -1874,6 +1874,7 @@
     "address": "Address: {{url}}",
     "fingerprint": "Certificate fingerprint (SHA-256), to check on the device:\n{{fingerprint}}",
     "proxyCertificate": "The certificate is the one of the reverse proxy; there is no fingerprint to check.",
+    "proxyPort": "The reverse proxy must call 127.0.0.1:{{port}} (api.proxy.port), not the main port of the API.",
     "revoked": "Device revoked. Its token no longer works and its open streams were closed.",
     "noDevices": "No paired devices.",
     "device": "{{id}}  {{name}}  paired {{createdAt}}  last seen {{lastSeen}}",

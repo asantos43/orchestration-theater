@@ -73,6 +73,7 @@ export type DiscoveryState = z.infer<typeof DiscoveryStateSchema>;
 
 export const getDiscovery = defineRoute({
   id: 'getDiscovery',
+  scope: 'owner',
   method: 'GET',
   path: '/v1/discovery',
   summary: 'The daemons the last scan found on the tailnet (discovery.mode: tailnet)',
@@ -88,6 +89,7 @@ export const getDiscovery = defineRoute({
  */
 export const getDiscoveryBeacon = defineRoute({
   id: 'getDiscoveryBeacon',
+  scope: 'use', // [proposta] needs no token, so no device is ever checked on it
   method: 'GET',
   path: '/v1/discovery/beacon',
   summary:

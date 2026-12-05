@@ -54,6 +54,7 @@ export const ApiScenarioPageSchema = pageOf(ApiScenarioSchema);
 
 export const listScenarios = defineRoute({
   id: 'listScenarios',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios',
   summary: 'Scenarios (projects, tasks, chats), oldest first, by cursor; filter by kind and state',
@@ -63,6 +64,7 @@ export const listScenarios = defineRoute({
 
 export const getScenario = defineRoute({
   id: 'getScenario',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId',
   summary: 'One scenario with its repositories, overrides and counts of open plays and decisions',
@@ -126,6 +128,7 @@ export type OpenScenarioResult = z.infer<typeof OpenScenarioResultSchema>;
 
 export const openScenario = defineRoute({
   id: 'openScenario',
+  scope: 'operate', // [proposta] a project opens a path of the machine
   method: 'POST',
   path: '/v1/scenarios',
   summary: 'Opens a scenario (a project or a chat) and its Director; idempotent by Idempotency-Key',
@@ -156,6 +159,7 @@ export const UpdateScenarioResultSchema = z.strictObject({ scenario: ApiScenario
 
 export const updateScenario = defineRoute({
   id: 'updateScenario',
+  scope: 'use', // [proposta] rename, archive and reopen only
   method: 'PATCH',
   path: '/v1/scenarios/:scenarioId',
   summary: 'Renames a scenario, archives it or reopens it; idempotent by Idempotency-Key',
@@ -184,6 +188,7 @@ export const ApiScenarioTypeListSchema = z.strictObject({
 
 export const listScenarioTypes = defineRoute({
   id: 'listScenarioTypes',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenario-types',
   summary:
@@ -228,6 +233,7 @@ export type ApiScenarioTemplateList = z.infer<typeof ApiScenarioTemplateListSche
 
 export const listScenarioTemplates = defineRoute({
   id: 'listScenarioTemplates',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenario-templates',
   summary:

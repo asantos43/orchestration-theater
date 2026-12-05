@@ -100,7 +100,7 @@ Lido no código em 2026-12-01 [V]:
 | P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) feito (#595) |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | feito (#600) |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
-| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | a fazer |
+| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (branch `fase12/p21a-escopo-proxy`); P21b, P21c e o e2e de aceite a fazer |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | feito (#544) |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
@@ -937,6 +937,22 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - **Roteiro manual mínimo (dono):** a extensão no Opera real com uma página logada dele e o olhar visual final. O roteiro diz o que o automático já cobriu.
 - A tabela critério × teste × run, como a da 10b.
 - Uma revisão de segurança da API remota (N396): autenticação, TLS, tokens por aparelho e o que fica exposto em cada modo (`vpn` e `proxy`), com o resultado ao dono.
+
+**Revisão de segurança (feita, 2026-12-05; N439).** A base está boa [V] (loopback por padrão, guardas Host → Origin → credencial, tokens de 256 bits, os de aparelho só como hash, comparação em tempo constante, TLS ≥ 1.2). Os nove achados viraram três subpassos, em série porque mexem no `config.ts`, no registro de eventos e nos docs gerados:
+- **P21a (A1, A2 e A8)**, feito (branch `fase12/p21a-escopo-proxy`):
+  - cada rota declara um escopo obrigatório (`use`, `operate`, `admin` ou `owner`);
+  - `api.remote_device_scope` (`use`, `operate` ou `full`; padrão `use`) diz o que o token de aparelho alcança, e `owner` nunca abre para aparelho;
+  - `/metrics` e `/v1/schedules/fire` recusam aparelho [proposta];
+  - no modo `proxy`, uma porta própria de loopback (`api.proxy.port`, `api.proxy.listener: dedicated` ou `shared`; padrão `dedicated`) e, em `dedicated`, recusa com 403 (`proxy_port`) a requisição com cabeçalho de proxy na porta principal;
+  - teste novo: `packages/daemon/src/api/remote/scope.e2e.test.ts`.
+- **P21b (A3 e A4)**, a fazer:
+  - desafio HMAC com o `daemonId` antes de a extensão mandar o token (`browser.extension.verify_daemon: challenge` ou `off`);
+  - a Origin da extensão conferida contra `browser.extension.allowed_ids`.
+- **P21c (A5, A6, A7 e A9)**, a fazer:
+  - limite por janela no resgate do código, com o evento `api.pair.throttled`;
+  - pino do certificado no `wss` do chat;
+  - `api.remote_device_idle_expiry` (padrão de 90 dias [proposta]);
+  - limpeza do `name` do pareamento no evento.
 
 ### P22a. Fidelidade da TUI ao mockup (N402)
 

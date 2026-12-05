@@ -23,6 +23,7 @@ export type ApiTokenRotated = z.infer<typeof ApiTokenRotatedSchema>;
  */
 export const rotateApiToken = defineRoute({
   id: 'rotateApiToken',
+  scope: 'owner',
   method: 'POST',
   path: '/v1/api-token/rotate',
   summary: 'Swap the API token: the old one stops working at once; the new one is in api-token',
@@ -41,6 +42,7 @@ export type DaemonStopping = z.infer<typeof DaemonStoppingSchema>;
  */
 export const stopDaemon = defineRoute({
   id: 'stopDaemon',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/daemon/stop',
   summary: 'Stop the daemon: it answers first, then shuts down as on a signal',

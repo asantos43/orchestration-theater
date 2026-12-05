@@ -55,6 +55,12 @@ export const API_HOST = '127.0.0.1';
 /** The requests the TLS listener of the VPN received (the loopback listener tags nothing). */
 const VPN_REQUESTS = new WeakSet<Request>();
 
+/**
+ * The requests the dedicated loopback listener of the reverse proxy received (Phase 12, P21a). The mark
+ * is the whole of what makes a request `proxy` there: no header is read to decide it.
+ */
+const PROXY_REQUESTS = new WeakSet<Request>();
+
 /** The path `ot run` calls (`RUN_FIRE_ROUTE` of `commands/run.ts`). */
 const SCHEDULE_FIRE_PATH = '/v1/schedules/fire';
 
@@ -215,6 +221,8 @@ export class ApiServer {
   readonly #channels = new WeakMap<Request, Channel>();
   /** The TLS listener of the VPN, when `api.remote: vpn` came up. */
   #vpn: HttpServer | undefined;
+  /** The dedicated loopback listener of the reverse proxy, when `api.proxy.listener: dedicated` came up (P21a). */
+  #proxy: HttpServer | undefined;
   #rotating: Promise<void> = Promise.resolve();
   #metrics: (() => Promise<string>) | undefined;
   #scheduleFire: ScheduleFireHandler | undefined;
@@ -279,6 +287,9 @@ export class ApiServer {
       options.remote.register(api.handlers);
       if (options.remote.vpn !== undefined) {
         await api.#listenVpn(options.remote, options.remote.vpn, app, sockets);
+      }
+      if (options.remote.proxy?.listener === 'dedicated') {
+        await api.#listenProxy(options.remote, options.remote.proxy, app, sockets);
       }
     }
     // [proposta] The rotation is a route of the contract (`POST /v1/api-token/rotate`), always there.
@@ -359,6 +370,48 @@ export class ApiServer {
     }
   }
 
+  /**
+   * The dedicated listener of the reverse proxy (`api.proxy.listener: dedicated`, P21a; N396, N439): a
+   * second port on `127.0.0.1`, plain HTTP like the main one (the proxy ends the TLS). Whatever arrives
+   * here is the `proxy` channel, tagged by the listener and not by a header. [proposta] A port that
+   * cannot be taken does not stop the daemon: `api.remote.degraded` says so, the proxy reaches nothing
+   * and the API stays on the main loopback port.
+   */
+  async #listenProxy(
+    remote: RemoteGateway,
+    proxy: NonNullable<RemoteGateway['proxy']>,
+    app: Hono,
+    sockets: WebSocketServer,
+  ): Promise<void> {
+    try {
+      const server = await new Promise<HttpServer>((resolve, reject) => {
+        const listening = serve(
+          {
+            fetch: (request: Request, env: HttpBindings | Http2Bindings) => {
+              PROXY_REQUESTS.add(request);
+              return app.fetch(request, env);
+            },
+            hostname: API_HOST,
+            port: proxy.port === 'auto' ? 0 : proxy.port,
+            websocket: { server: sockets },
+          },
+          () => {
+            listening.off('error', onError);
+            resolve(listening as unknown as HttpServer);
+          },
+        );
+        const onError = (error: Error): void => {
+          reject(error);
+        };
+        listening.once('error', onError);
+      });
+      this.#proxy = server;
+      remote.attachProxy((server.address() as AddressInfo).port);
+    } catch (error) {
+      remote.proxyFailed(error);
+    }
+  }
+
   /** The base URL, with no token and no trailing slash. */
   get url(): string {
     return `http://${API_HOST}:${String(this.port)}`;
@@ -431,7 +484,10 @@ export class ApiServer {
     if (remote === undefined) return 'local';
     let channel = this.#channels.get(request);
     if (channel === undefined) {
-      channel = remote.channelOf(request, VPN_REQUESTS.has(request) ? 'vpn' : undefined);
+      channel = remote.channelOf(
+        request,
+        VPN_REQUESTS.has(request) ? 'vpn' : PROXY_REQUESTS.has(request) ? 'proxy' : undefined,
+      );
       this.#channels.set(request, channel);
     }
     return channel;
@@ -522,7 +578,7 @@ export class ApiServer {
       this.#stopController.abort();
       await this.#closeSockets();
       await Promise.all(
-        [this.#http, this.#vpn].map(
+        [this.#http, this.#vpn, this.#proxy].map(
           (server) =>
             new Promise<void>((resolve) => {
               if (server === undefined) {
@@ -587,6 +643,9 @@ export class ApiServer {
       daemonId,
       pid: process.pid,
       apiVersion: API_VERSION,
+      ...(this.#options.remote?.proxyPort === undefined
+        ? {}
+        : { proxyPort: this.#options.remote.proxyPort }),
     };
     await publishDiscovery(discoveryFile, info);
     logger.info({ url: this.url }, 'API listening');
@@ -667,6 +726,16 @@ export class ApiServer {
         );
       }
       return this.#reject('host', 403, 'forbidden', 'The Host header is not allowed', request);
+    }
+    // Phase 12, P21a: with a port of its own for the proxy, what looks proxied on the main port is not served.
+    if (this.#options.remote?.proxyMisrouted(request) === true) {
+      return this.#reject(
+        'proxy_port',
+        403,
+        'forbidden',
+        'A request that carries the headers of a reverse proxy must come in on the proxy port',
+        request,
+      );
     }
     const host = request.headers.get('host')?.toLowerCase();
     const port = String(this.port);
@@ -869,8 +938,11 @@ export class ApiServer {
     for (const route of API_ROUTE_LIST) {
       app.on(route.method, route.path, (c) => server().#dispatch(c, route.id));
     }
-    app.get('/metrics', async () => {
-      const render = server().#metrics;
+    app.get('/metrics', async (c) => {
+      const self = server();
+      const refused = self.#refuseDevice(c.req.raw);
+      if (refused !== undefined) return refused;
+      const render = self.#metrics;
       if (render === undefined) return failure(new ApiFailure('not_found', 'No such route'));
       return new Response(await render(), {
         headers: { 'content-type': PROMETHEUS_CONTENT_TYPE, 'cache-control': 'no-store' },
@@ -878,6 +950,8 @@ export class ApiServer {
     });
     app.post(SCHEDULE_FIRE_PATH, async (c) => {
       const self = server();
+      const refused = self.#refuseDevice(c.req.raw);
+      if (refused !== undefined) return refused;
       const handler = self.#scheduleFire;
       if (handler === undefined) return failure(new ApiFailure('not_found', 'No such route'));
       const body = await readJson(c.req.raw, options.maxBodyBytes, self.maxJsonDepth);
@@ -896,16 +970,37 @@ export class ApiServer {
     });
   }
 
+  /**
+   * `/metrics` and `POST /v1/schedules/fire` are outside the contract, so they have no scope: [proposta]
+   * they are the owner's, and a paired device is refused on both (P21a). `ot run` and a scrape run on
+   * the loopback with the owner token, which this does not touch.
+   */
+  #refuseDevice(request: Request): Response | undefined {
+    if (!this.#requestDevices.has(request)) return undefined;
+    this.#record('scope', request.method);
+    return failure(new ApiFailure('forbidden', 'This route is for the owner token'));
+  }
+
   async #dispatch(c: Context, id: string): Promise<Response> {
     const entry = this.handlers.get(id);
     // [proposta] A route with no handler is not mounted: the same 404 as a path that does not exist.
     if (entry === undefined) return failure(new ApiFailure('not_found', 'No such route'));
     const { route } = entry;
     const request = c.req.raw;
-    // [proposta] A paired device is for using the daemon, not for running it (see `OWNER_ONLY_ROUTES`).
-    if (this.#requestDevices.has(request) && this.#options.remote?.isOwnerOnly(id) === true) {
-      this.#record('token', request.method);
-      throw new ApiFailure('forbidden', 'This route is for the owner token');
+    // Phase 12, P21a [proposta]: a paired device reaches the scopes `api.remote_device_scope` gives it
+    // (`use` by default); the routes of scope `owner` are never its own.
+    if (
+      this.#requestDevices.has(request) &&
+      this.#options.remote?.allowsDevice(route.scope) !== true
+    ) {
+      this.#record('scope', request.method);
+      throw new ApiFailure(
+        'forbidden',
+        route.scope === 'owner'
+          ? 'This route is for the owner token'
+          : 'The token of this device does not reach this route',
+        { details: { scope: route.scope } },
+      );
     }
     const params = parsePart(route.params, c.req.param(), 'path');
     const query = parsePart(route.query, queryOf(request), 'query');

@@ -141,6 +141,7 @@ export const BundleParamsSchema = z.strictObject({ bundleId: z.string().min(1).m
 
 export const installBundle = defineRoute({
   id: 'installBundle',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/bundles/install',
   summary:
@@ -201,6 +202,7 @@ export type ValidateBundleResult = z.infer<typeof ValidateBundleResultSchema>;
 
 export const validateBundle = defineRoute({
   id: 'validateBundle',
+  scope: 'admin', // [proposta] reads a bundle folder by path
   method: 'POST',
   path: '/v1/bundles/validate',
   summary:
@@ -230,6 +232,7 @@ export type ApiInstalledBundle = z.infer<typeof ApiInstalledBundleSchema>;
 
 export const listBundles = defineRoute({
   id: 'listBundles',
+  scope: 'use',
   method: 'GET',
   path: '/v1/bundles',
   summary: 'The installed bundles, by id',
@@ -239,6 +242,7 @@ export const listBundles = defineRoute({
 
 export const getBundle = defineRoute({
   id: 'getBundle',
+  scope: 'use',
   method: 'GET',
   path: '/v1/bundles/:bundleId',
   summary:
@@ -250,6 +254,7 @@ export const getBundle = defineRoute({
 
 export const removeBundle = defineRoute({
   id: 'removeBundle',
+  scope: 'admin',
   method: 'DELETE',
   path: '/v1/bundles/:bundleId',
   summary:
@@ -262,6 +267,7 @@ export const removeBundle = defineRoute({
 
 export const enableBundle = defineRoute({
   id: 'enableBundle',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/bundles/:bundleId/enable',
   summary:
@@ -274,6 +280,7 @@ export const enableBundle = defineRoute({
 
 export const disableBundle = defineRoute({
   id: 'disableBundle',
+  scope: 'admin',
   method: 'POST',
   path: '/v1/bundles/:bundleId/disable',
   summary:

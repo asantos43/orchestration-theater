@@ -18,6 +18,7 @@ export type ApiHealth = z.infer<typeof ApiHealthSchema>;
 
 export const getHealth = defineRoute({
   id: 'getHealth',
+  scope: 'use',
   method: 'GET',
   path: '/v1/health',
   summary:

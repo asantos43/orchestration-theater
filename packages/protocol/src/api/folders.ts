@@ -105,6 +105,7 @@ export type InspectFolderResult = z.infer<typeof InspectFolderResultSchema>;
 
 export const inspectFolder = defineRoute({
   id: 'inspectFolder',
+  scope: 'operate', // [proposta] reveals what any folder of the machine holds
   method: 'POST',
   path: '/v1/folders/inspect',
   summary:

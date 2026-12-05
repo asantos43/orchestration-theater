@@ -87,6 +87,7 @@
       "method": "GET",
       "path": "/v1/analysis",
       "kind": "json",
+      "scope": "use",
       "summary": "The analysis of the system over the daily aggregates: times, waits, cost, coverage, bottlenecks, and a comparison between two periods or two scenarios",
       "pathParams": [],
       "response": {
@@ -647,6 +648,7 @@
       "method": "POST",
       "path": "/v1/api-token/rotate",
       "kind": "json",
+      "scope": "owner",
       "summary": "Swap the API token: the old one stops working at once; the new one is in api-token",
       "pathParams": [],
       "response": {
@@ -679,6 +681,7 @@
       "method": "POST",
       "path": "/v1/attempts/:attemptId/cancel",
       "kind": "json",
+      "scope": "use",
       "summary": "Cancels an Actor in flight; the Director judges; idempotent by Idempotency-Key",
       "pathParams": [
         "attemptId"
@@ -891,6 +894,7 @@
       "method": "POST",
       "path": "/v1/attempts/:attemptId/pause",
       "kind": "json",
+      "scope": "use",
       "summary": "Pauses an Actor in flight, saving its checkpoint; idempotent by Idempotency-Key",
       "pathParams": [
         "attemptId"
@@ -1103,6 +1107,7 @@
       "method": "POST",
       "path": "/v1/attempts/:attemptId/resume",
       "kind": "json",
+      "scope": "use",
       "summary": "Resumes a paused Actor by the policy of the cause; idempotent by Idempotency-Key",
       "pathParams": [
         "attemptId"
@@ -1315,6 +1320,7 @@
       "method": "POST",
       "path": "/v1/browser-tickets",
       "kind": "json",
+      "scope": "operate",
       "summary": "One-use ticket to open the browser screen socket of a scenario (valid for 30 s)",
       "pathParams": [],
       "response": {
@@ -1377,6 +1383,7 @@
       "method": "GET",
       "path": "/v1/budget",
       "kind": "json",
+      "scope": "use",
       "summary": "The spending caps (per profile and per Executor) with what each has spent",
       "pathParams": [],
       "response": {
@@ -1522,6 +1529,7 @@
       "method": "GET",
       "path": "/v1/bundles",
       "kind": "json",
+      "scope": "use",
       "summary": "The installed bundles, by id",
       "pathParams": [],
       "response": {
@@ -1686,6 +1694,7 @@
       "method": "DELETE",
       "path": "/v1/bundles/:bundleId",
       "kind": "json",
+      "scope": "admin",
       "summary": "Removes a bundle and everything its sections saved; 409 `conflict` while something of it is in use (disable it first) or a live run is in it",
       "pathParams": [
         "bundleId"
@@ -1757,6 +1766,7 @@
       "method": "GET",
       "path": "/v1/bundles/:bundleId",
       "kind": "json",
+      "scope": "use",
       "summary": "One installed bundle: its origin, hash, signature, permissions and what each section saved",
       "pathParams": [
         "bundleId"
@@ -1940,6 +1950,7 @@
       "method": "POST",
       "path": "/v1/bundles/:bundleId/disable",
       "kind": "json",
+      "scope": "admin",
       "summary": "Turns a bundle off: what it brought leaves use (for workflows, its active versions are deactivated; the open runs keep their version) and stays installed",
       "pathParams": [
         "bundleId"
@@ -2135,6 +2146,7 @@
       "method": "POST",
       "path": "/v1/bundles/:bundleId/enable",
       "kind": "json",
+      "scope": "admin",
       "summary": "Turns a bundle on: what it brought is put in use (for workflows, the newest version of each is made the active one); nothing is installed again",
       "pathParams": [
         "bundleId"
@@ -2333,6 +2345,7 @@
       "method": "POST",
       "path": "/v1/bundles/install",
       "kind": "json",
+      "scope": "admin",
       "summary": "Reads and checks a bundle (a folder with bundle.yaml, or git:<url>#<ref>) and answers its preview; with `approvedHash` equal to the preview it installs it, all or nothing. The permissions of every section are always in the preview; a section this daemon does not know refuses the bundle with the path of the error",
       "pathParams": [],
       "response": {
@@ -2718,6 +2731,7 @@
       "method": "POST",
       "path": "/v1/bundles/validate",
       "kind": "json",
+      "scope": "admin",
       "summary": "Runs the checks of the installer on a bundle folder and answers what it would bring and which permissions it would ask for, or why it is not valid; installs, signs and records nothing",
       "pathParams": [],
       "response": {
@@ -2957,6 +2971,7 @@
       "method": "POST",
       "path": "/v1/chat-tickets",
       "kind": "json",
+      "scope": "use",
       "summary": "One-use ticket to open the chat socket of a scenario (valid for 30 s)",
       "pathParams": [],
       "response": {
@@ -3019,6 +3034,7 @@
       "method": "GET",
       "path": "/v1/commands",
       "kind": "json",
+      "scope": "use",
       "summary": "The / commands valid for a scenario now, by its type and state, the commands of the client of the Director included",
       "pathParams": [],
       "response": {
@@ -3132,6 +3148,7 @@
       "method": "GET",
       "path": "/v1/config",
       "kind": "json",
+      "scope": "use",
       "summary": "The effective configuration, with every value that could be a secret held back",
       "pathParams": [],
       "response": {
@@ -3209,6 +3226,7 @@
       "method": "PUT",
       "path": "/v1/config",
       "kind": "json",
+      "scope": "admin",
       "summary": "Edits keys of the configuration file with the validation of a start; ui, chat, limits and roles apply at once, the rest on restart",
       "pathParams": [],
       "response": {
@@ -3379,6 +3397,7 @@
       "method": "POST",
       "path": "/v1/daemon/stop",
       "kind": "json",
+      "scope": "admin",
       "summary": "Stop the daemon: it answers first, then shuts down as on a signal",
       "pathParams": [],
       "response": {
@@ -3411,6 +3430,7 @@
       "method": "POST",
       "path": "/v1/decisions/:decisionId/answer",
       "kind": "json",
+      "scope": "use",
       "summary": "Answers a pending decision of the Producer; idempotent by Idempotency-Key",
       "pathParams": [
         "decisionId"
@@ -3673,6 +3693,7 @@
       "method": "GET",
       "path": "/v1/devices",
       "kind": "json",
+      "scope": "owner",
       "summary": "The paired devices (owner token only)",
       "pathParams": [],
       "response": {
@@ -3747,6 +3768,7 @@
       "method": "DELETE",
       "path": "/v1/devices/:id",
       "kind": "json",
+      "scope": "owner",
       "summary": "Revoke a device: its token stops working and its streams and sockets close",
       "pathParams": [
         "id"
@@ -3801,6 +3823,7 @@
       "method": "POST",
       "path": "/v1/dictation-sessions",
       "kind": "json",
+      "scope": "use",
       "summary": "Starts a dictation and says which engine hears it (local, browser or none)",
       "pathParams": [],
       "response": {
@@ -4010,6 +4033,7 @@
       "method": "POST",
       "path": "/v1/dictation-sessions/:id/audio",
       "kind": "json",
+      "scope": "use",
       "summary": "Adds a chunk of PCM s16le 16 kHz mono to a local dictation (base64)",
       "pathParams": [
         "id"
@@ -4103,6 +4127,7 @@
       "method": "POST",
       "path": "/v1/dictation-sessions/:id/finish",
       "kind": "json",
+      "scope": "use",
       "summary": "Closes a dictation and records how it ended (the text is never sent)",
       "pathParams": [
         "id"
@@ -4215,6 +4240,7 @@
       "method": "POST",
       "path": "/v1/dictation-sessions/:id/transcribe",
       "kind": "json",
+      "scope": "use",
       "summary": "Runs whisper.cpp over the audio of a local dictation: a partial or the final text",
       "pathParams": [
         "id"
@@ -4315,6 +4341,7 @@
       "method": "GET",
       "path": "/v1/direct/:sessionId",
       "kind": "json",
+      "scope": "use",
       "summary": "One direct session with its conversation",
       "pathParams": [
         "sessionId"
@@ -4703,6 +4730,7 @@
       "method": "POST",
       "path": "/v1/direct/:sessionId/cancel",
       "kind": "json",
+      "scope": "use",
       "summary": "Stops the turn that runs in a direct session; `cancelled: false` when none runs",
       "pathParams": [
         "sessionId"
@@ -4774,6 +4802,7 @@
       "method": "POST",
       "path": "/v1/direct/:sessionId/close",
       "kind": "json",
+      "scope": "use",
       "summary": "Closes a direct session: the client ends, the worktree is committed and removed and the branch stays or goes by `direct_session.on_close`",
       "pathParams": [
         "sessionId"
@@ -4863,6 +4892,7 @@
       "method": "POST",
       "path": "/v1/direct/:sessionId/commands",
       "kind": "json",
+      "scope": "use",
       "summary": "Runs a command of the client in a direct session (`chat.client_commands` and `chat.slash_access` apply); 403 when not allowed; idempotent by Idempotency-Key",
       "pathParams": [
         "sessionId"
@@ -4950,6 +4980,7 @@
       "method": "POST",
       "path": "/v1/direct/:sessionId/messages",
       "kind": "json",
+      "scope": "use",
       "summary": "Writes to the Actor of a direct session and starts a turn; 409 while a turn runs; idempotent by Idempotency-Key",
       "pathParams": [
         "sessionId"
@@ -5037,6 +5068,7 @@
       "method": "POST",
       "path": "/v1/direct/:sessionId/promote",
       "kind": "json",
+      "scope": "use",
       "summary": "Sends the result of a direct session to a demand (an idea of the queue) or a piece (a play); idempotent by Idempotency-Key",
       "pathParams": [
         "sessionId"
@@ -5138,6 +5170,7 @@
       "method": "GET",
       "path": "/v1/direct/:sessionId/trajectory",
       "kind": "json",
+      "scope": "use",
       "summary": "The events a direct session trajectory is built from (messages, tools, permissions, closing), oldest first, by cursor",
       "pathParams": [
         "sessionId"
@@ -5313,6 +5346,7 @@
       "method": "GET",
       "path": "/v1/discovery",
       "kind": "json",
+      "scope": "owner",
       "summary": "The daemons the last scan found on the tailnet (discovery.mode: tailnet)",
       "pathParams": [],
       "response": {
@@ -5466,6 +5500,7 @@
       "method": "GET",
       "path": "/v1/discovery/beacon",
       "kind": "json",
+      "scope": "use",
       "summary": "The probe of the autodiscovery: daemon id, version and fingerprint (no token on the VPN)",
       "pathParams": [],
       "response": {
@@ -5513,6 +5548,7 @@
       "method": "GET",
       "path": "/v1/events",
       "kind": "sse",
+      "scope": "use",
       "summary": "Event stream with resume by Last-Event-ID: history after the cursor, then live",
       "pathParams": [],
       "response": {
@@ -5722,6 +5758,7 @@
       "method": "GET",
       "path": "/v1/executors",
       "kind": "json",
+      "scope": "use",
       "summary": "Executors of the configuration and of the table, by id, by cursor",
       "pathParams": [],
       "response": {
@@ -5875,6 +5912,7 @@
       "method": "GET",
       "path": "/v1/extension/devices",
       "kind": "json",
+      "scope": "owner",
       "summary": "The paired browser extensions and which are connected (owner token only)",
       "pathParams": [],
       "response": {
@@ -5963,6 +6001,7 @@
       "method": "DELETE",
       "path": "/v1/extension/devices/:id",
       "kind": "json",
+      "scope": "owner",
       "summary": "Revoke an extension: its token stops working and its socket closes",
       "pathParams": [
         "id"
@@ -6017,6 +6056,7 @@
       "method": "POST",
       "path": "/v1/extension/pair",
       "kind": "json",
+      "scope": "owner",
       "summary": "Trade the code of six digits for the token of an extension; needs no token",
       "pathParams": [],
       "response": {
@@ -6088,6 +6128,7 @@
       "method": "POST",
       "path": "/v1/extension/pair-codes",
       "kind": "json",
+      "scope": "owner",
       "summary": "Code of six digits to pair the browser extension (owner token only)",
       "pathParams": [],
       "response": {
@@ -6135,6 +6176,7 @@
       "method": "GET",
       "path": "/v1/extension/socket",
       "kind": "websocket",
+      "scope": "owner",
       "summary": "WebSocket of the browser extension (commands and answers); authenticated by a ticket",
       "pathParams": [],
       "response": {
@@ -6587,6 +6629,7 @@
       "method": "POST",
       "path": "/v1/extension/tickets",
       "kind": "json",
+      "scope": "owner",
       "summary": "One-use ticket to open the extension socket (valid for 30 s); takes the token of the extension",
       "pathParams": [],
       "response": {
@@ -6629,6 +6672,7 @@
       "method": "POST",
       "path": "/v1/folders/inspect",
       "kind": "json",
+      "scope": "operate",
       "summary": "Tells what a folder is (missing, empty, files, repo, inside_repo) before a project is opened on it; changes nothing",
       "pathParams": [],
       "response": {
@@ -6745,6 +6789,7 @@
       "method": "GET",
       "path": "/v1/health",
       "kind": "json",
+      "scope": "use",
       "summary": "Health of the daemon: 200 once the reconciliation of the start-up ended without error; 503 before that or while stopping",
       "pathParams": [],
       "response": {
@@ -6793,6 +6838,7 @@
       "method": "GET",
       "path": "/v1/ideas",
       "kind": "json",
+      "scope": "use",
       "summary": "Ideas in the order they arrived, by cursor; filter by state, scenario, play and group",
       "pathParams": [],
       "response": {
@@ -7047,6 +7093,7 @@
       "method": "GET",
       "path": "/v1/ideas/:ideaId",
       "kind": "json",
+      "scope": "use",
       "summary": "One idea",
       "pathParams": [
         "ideaId"
@@ -7253,6 +7300,7 @@
       "method": "POST",
       "path": "/v1/ideas/:ideaId/defer",
       "kind": "json",
+      "scope": "use",
       "summary": "Sets an idea aside for later, with the reason",
       "pathParams": [
         "ideaId"
@@ -7511,6 +7559,7 @@
       "method": "POST",
       "path": "/v1/ideas/:ideaId/discard",
       "kind": "json",
+      "scope": "use",
       "summary": "Drops an idea for good, with the reason",
       "pathParams": [
         "ideaId"
@@ -7769,6 +7818,7 @@
       "method": "POST",
       "path": "/v1/ideas/:ideaId/requeue",
       "kind": "json",
+      "scope": "use",
       "summary": "Puts a deferred idea back in the queue",
       "pathParams": [
         "ideaId"
@@ -8013,6 +8063,7 @@
       "method": "GET",
       "path": "/v1/layout/:interface",
       "kind": "json",
+      "scope": "use",
       "summary": "Layout preferences of an interface (the default when none was saved)",
       "pathParams": [
         "interface"
@@ -8109,6 +8160,7 @@
       "method": "PUT",
       "path": "/v1/layout/:interface",
       "kind": "json",
+      "scope": "use",
       "summary": "Replaces the layout preferences of an interface",
       "pathParams": [
         "interface"
@@ -8273,6 +8325,7 @@
       "method": "GET",
       "path": "/v1/orders",
       "kind": "json",
+      "scope": "use",
       "summary": "Orders (in force, scheduled, ended) in the order they were given, by cursor",
       "pathParams": [],
       "response": {
@@ -8577,6 +8630,7 @@
       "method": "POST",
       "path": "/v1/orders",
       "kind": "json",
+      "scope": "use",
       "summary": "Gives an order (an instruction, a rule or a suspension); idempotent by Idempotency-Key",
       "pathParams": [],
       "response": {
@@ -8964,6 +9018,7 @@
       "method": "GET",
       "path": "/v1/orders/:orderId",
       "kind": "json",
+      "scope": "use",
       "summary": "One order",
       "pathParams": [
         "orderId"
@@ -9215,6 +9270,7 @@
       "method": "POST",
       "path": "/v1/orders/:orderId/extend",
       "kind": "json",
+      "scope": "use",
       "summary": "Changes the validity of an order (`for` counts from the current end)",
       "pathParams": [
         "orderId"
@@ -9524,6 +9580,7 @@
       "method": "POST",
       "path": "/v1/orders/:orderId/revoke",
       "kind": "json",
+      "scope": "use",
       "summary": "Revokes an order, with the reason",
       "pathParams": [
         "orderId"
@@ -9813,6 +9870,7 @@
       "method": "POST",
       "path": "/v1/orders/:orderId/suspend",
       "kind": "json",
+      "scope": "use",
       "summary": "Suspends a global order in one scenario by giving a local suspension order",
       "pathParams": [
         "orderId"
@@ -10132,6 +10190,7 @@
       "method": "POST",
       "path": "/v1/pair/codes",
       "kind": "json",
+      "scope": "owner",
       "summary": "Code of six digits to pair a device (owner token only; a new one replaces the last)",
       "pathParams": [],
       "response": {
@@ -10205,6 +10264,7 @@
       "method": "POST",
       "path": "/v1/pair/redeem",
       "kind": "json",
+      "scope": "use",
       "summary": "Trade the code of six digits for the token of a device; needs no token",
       "pathParams": [],
       "response": {
@@ -10279,6 +10339,7 @@
       "method": "POST",
       "path": "/v1/permissions/:requestId/answer",
       "kind": "json",
+      "scope": "use",
       "summary": "The Producer answers a permission question: the session resumes with the request allowed once or refused; `not_found` when it is no longer waiting (answered, expired or ended)",
       "pathParams": [
         "requestId"
@@ -10373,6 +10434,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId",
       "kind": "json",
+      "scope": "use",
       "summary": "One play with its stages and demands",
       "pathParams": [
         "playId"
@@ -10784,6 +10846,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/atif",
       "kind": "json",
+      "scope": "use",
       "summary": "The play as an ATIF v1.8 trajectory (the Director as the root, each attempt embedded); with attemptId, that attempt alone",
       "pathParams": [
         "playId"
@@ -12181,6 +12244,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/attempts",
       "kind": "json",
+      "scope": "use",
       "summary": "Attempts of a play, oldest first, by cursor, with Actor, state and pause; filter by open",
       "pathParams": [
         "playId"
@@ -12442,6 +12506,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/blackboard",
       "kind": "json",
+      "scope": "use",
       "summary": "The latest version of each key of the blackboard of a play, by key, by cursor",
       "pathParams": [
         "playId"
@@ -12606,6 +12671,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/blackboard/entry",
       "kind": "json",
+      "scope": "use",
       "summary": "One key of the blackboard of a play: the latest version, or the one asked for",
       "pathParams": [
         "playId"
@@ -12747,6 +12813,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/blackboard/history",
       "kind": "json",
+      "scope": "use",
       "summary": "The versions of one key of the blackboard of a play, oldest first, by cursor",
       "pathParams": [
         "playId"
@@ -12919,6 +12986,7 @@
       "method": "POST",
       "path": "/v1/plays/:playId/cancel",
       "kind": "json",
+      "scope": "use",
       "summary": "Cancels a play that is not finished; idempotent by Idempotency-Key",
       "pathParams": [
         "playId"
@@ -13094,6 +13162,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/demands/:demandId/diff",
       "kind": "json",
+      "scope": "use",
       "summary": "The diff of the latest attempt of a demand against the branch of its play",
       "pathParams": [
         "playId",
@@ -13203,6 +13272,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/integration/diff",
       "kind": "json",
+      "scope": "use",
       "summary": "The diff of the integration branch of a play against the branch of the play",
       "pathParams": [
         "playId"
@@ -13288,6 +13358,7 @@
       "method": "POST",
       "path": "/v1/plays/:playId/pause",
       "kind": "json",
+      "scope": "use",
       "summary": "Pauses a play: nothing new opens until it resumes; idempotent by Idempotency-Key",
       "pathParams": [
         "playId"
@@ -13470,6 +13541,7 @@
       "method": "POST",
       "path": "/v1/plays/:playId/resume",
       "kind": "json",
+      "scope": "use",
       "summary": "Resumes a paused play; idempotent by Idempotency-Key",
       "pathParams": [
         "playId"
@@ -13645,6 +13717,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/spans",
       "kind": "json",
+      "scope": "use",
       "summary": "The spans the daemon made for a play (stages, attempts, sessions, tool calls, waits) as a tree with the durations",
       "pathParams": [
         "playId"
@@ -13801,6 +13874,7 @@
       "method": "GET",
       "path": "/v1/plays/:playId/trajectory",
       "kind": "json",
+      "scope": "use",
       "summary": "The events a play trajectory is built from (sessions, turns, tools, permissions, attempts), oldest first, by cursor",
       "pathParams": [
         "playId"
@@ -13976,6 +14050,7 @@
       "method": "GET",
       "path": "/v1/plugins",
       "kind": "json",
+      "scope": "use",
       "summary": "The installed plugins, with the state of each one in each project",
       "pathParams": [],
       "response": {
@@ -14089,6 +14164,7 @@
       "method": "GET",
       "path": "/v1/plugins/:pluginId",
       "kind": "json",
+      "scope": "use",
       "summary": "One plugin: the manifest and the text of what it asks for before it is turned on",
       "pathParams": [
         "pluginId"
@@ -14851,6 +14927,7 @@
       "method": "POST",
       "path": "/v1/plugins/:pluginId/actions/:tool",
       "kind": "json",
+      "scope": "operate",
       "summary": "Runs an action of the panel for the Producer; it asks the Producer first when the tool needs it",
       "pathParams": [
         "pluginId",
@@ -15076,6 +15153,7 @@
       "method": "POST",
       "path": "/v1/plugins/:pluginId/disable",
       "kind": "json",
+      "scope": "admin",
       "summary": "Turns a plugin off in a project",
       "pathParams": [
         "pluginId"
@@ -15165,6 +15243,7 @@
       "method": "POST",
       "path": "/v1/plugins/:pluginId/enable",
       "kind": "json",
+      "scope": "admin",
       "summary": "Turns a plugin on in a project, approving the manifest that was shown",
       "pathParams": [
         "pluginId"
@@ -15266,6 +15345,7 @@
       "method": "GET",
       "path": "/v1/plugins/:pluginId/panel",
       "kind": "json",
+      "scope": "use",
       "summary": "The panel of a plugin in a project: the blocks with their data and texts",
       "pathParams": [
         "pluginId"
@@ -15707,6 +15787,7 @@
       "method": "GET",
       "path": "/v1/profiles",
       "kind": "json",
+      "scope": "use",
       "summary": "Accounts with the state of the quota of each, in the order they were made, by cursor",
       "pathParams": [],
       "response": {
@@ -16070,6 +16151,7 @@
       "method": "POST",
       "path": "/v1/profiles",
       "kind": "json",
+      "scope": "admin",
       "summary": "Registers an account (a subscription profile or an API key profile); idempotent",
       "pathParams": [],
       "response": {
@@ -16367,6 +16449,7 @@
       "method": "DELETE",
       "path": "/v1/profiles/:client/:name",
       "kind": "json",
+      "scope": "admin",
       "summary": "Drains and removes an account: its directory, its secret and its Executors",
       "pathParams": [
         "client",
@@ -16614,6 +16697,7 @@
       "method": "GET",
       "path": "/v1/profiles/:client/:name",
       "kind": "json",
+      "scope": "use",
       "summary": "One account with its quota state",
       "pathParams": [
         "client",
@@ -16941,6 +17025,7 @@
       "method": "POST",
       "path": "/v1/profiles/:client/:name/drain",
       "kind": "json",
+      "scope": "admin",
       "summary": "Stops giving new sessions to an account and waits for the running ones",
       "pathParams": [
         "client",
@@ -17141,6 +17226,7 @@
       "method": "POST",
       "path": "/v1/profiles/:client/:name/login",
       "kind": "json",
+      "scope": "admin",
       "summary": "Opens the official login of a subscription account and answers its mode, URL and code",
       "pathParams": [
         "client",
@@ -17293,6 +17379,7 @@
       "method": "POST",
       "path": "/v1/profiles/:client/:name/login/cancel",
       "kind": "json",
+      "scope": "admin",
       "summary": "Cancels the open login of an account and ends the process of the login",
       "pathParams": [
         "client",
@@ -17370,6 +17457,7 @@
       "method": "POST",
       "path": "/v1/profiles/:client/:name/login/code",
       "kind": "json",
+      "scope": "admin",
       "summary": "Hands the open login of an account the code the browser shows",
       "pathParams": [
         "client",
@@ -17468,6 +17556,7 @@
       "method": "GET",
       "path": "/v1/roles",
       "kind": "json",
+      "scope": "use",
       "summary": "The ordered Executor list of each role, with the next Executor and the exhaustion rule",
       "pathParams": [],
       "response": {
@@ -17743,6 +17832,7 @@
       "method": "GET",
       "path": "/v1/scenario-templates",
       "kind": "json",
+      "scope": "use",
       "summary": "The scenario templates the installed and enabled bundles brought, with the fields each asks for",
       "pathParams": [],
       "response": {
@@ -17920,6 +18010,7 @@
       "method": "GET",
       "path": "/v1/scenario-types",
       "kind": "json",
+      "scope": "use",
       "summary": "The scenario types (project, task, chat) and whether a new one of each can be opened yet",
       "pathParams": [],
       "response": {
@@ -17969,6 +18060,7 @@
       "method": "GET",
       "path": "/v1/scenarios",
       "kind": "json",
+      "scope": "use",
       "summary": "Scenarios (projects, tasks, chats), oldest first, by cursor; filter by kind and state",
       "pathParams": [],
       "response": {
@@ -18154,6 +18246,7 @@
       "method": "POST",
       "path": "/v1/scenarios",
       "kind": "json",
+      "scope": "operate",
       "summary": "Opens a scenario (a project or a chat) and its Director; idempotent by Idempotency-Key",
       "pathParams": [],
       "response": {
@@ -18382,6 +18475,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:id/browser",
       "kind": "websocket",
+      "scope": "operate",
       "summary": "WebSocket of the browser screen of a scenario (frames and control); authenticated by a ticket",
       "pathParams": [
         "id"
@@ -19089,6 +19183,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:id/chat",
       "kind": "websocket",
+      "scope": "use",
       "summary": "WebSocket of the chat with the Director; authenticated by a ticket, not by the token",
       "pathParams": [
         "id"
@@ -21569,6 +21664,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:id/terminal",
       "kind": "websocket",
+      "scope": "operate",
       "summary": "WebSocket of the interactive terminal of a scenario; authenticated by a ticket",
       "pathParams": [
         "id"
@@ -22141,6 +22237,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId",
       "kind": "json",
+      "scope": "use",
       "summary": "One scenario with its repositories, overrides and counts of open plays and decisions",
       "pathParams": [
         "scenarioId"
@@ -22418,6 +22515,7 @@
       "method": "PATCH",
       "path": "/v1/scenarios/:scenarioId",
       "kind": "json",
+      "scope": "use",
       "summary": "Renames a scenario, archives it or reopens it; idempotent by Idempotency-Key",
       "pathParams": [
         "scenarioId"
@@ -22612,6 +22710,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/applied-changes",
       "kind": "json",
+      "scope": "use",
       "summary": "The receipts of the changes delivered through a plugin, inside delivery.applied_change.receipt_retention, newest first",
       "pathParams": [
         "scenarioId"
@@ -22831,6 +22930,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/applied-changes",
       "kind": "json",
+      "scope": "operate",
       "summary": "Delivers a change through a tool of a plugin (delivery mode applied_change): it asks the Producer, calls the tool and keeps a receipt",
       "pathParams": [
         "scenarioId"
@@ -23174,6 +23274,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/applied-changes/:receiptId/undo",
       "kind": "json",
+      "scope": "operate",
       "summary": "Takes a delivered change back with the undo tool of the plugin; it asks the Producer first",
       "pathParams": [
         "scenarioId",
@@ -23457,6 +23558,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/attachments",
       "kind": "json",
+      "scope": "use",
       "summary": "Attachments of a scenario (metadata only), in the order they came, by cursor",
       "pathParams": [
         "scenarioId"
@@ -23621,6 +23723,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/attachments",
       "kind": "json",
+      "scope": "operate",
       "summary": "Attaches a file of the daemon machine or a pasted text to a scenario; idempotent",
       "pathParams": [
         "scenarioId"
@@ -23804,6 +23907,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/attachments/:attachmentId",
       "kind": "json",
+      "scope": "use",
       "summary": "Metadata of one attachment",
       "pathParams": [
         "scenarioId",
@@ -23933,6 +24037,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/attachments/:attachmentId/content",
       "kind": "json",
+      "scope": "use",
       "summary": "The content of one attachment: text, or base64 for an image or a binary file",
       "pathParams": [
         "scenarioId",
@@ -24038,6 +24143,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/commands",
       "kind": "json",
+      "scope": "operate",
       "summary": "Runs a / command on a scenario; idempotent by Idempotency-Key",
       "pathParams": [
         "scenarioId"
@@ -24176,6 +24282,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/decisions",
       "kind": "json",
+      "scope": "use",
       "summary": "Judgment points of a scenario, oldest first, by cursor; filter by state, play and kind",
       "pathParams": [
         "scenarioId"
@@ -24420,6 +24527,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/direct",
       "kind": "json",
+      "scope": "use",
       "summary": "The direct sessions of a scenario (open ones, then the last closed), newest first",
       "pathParams": [
         "scenarioId"
@@ -24612,6 +24720,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/direct",
       "kind": "json",
+      "scope": "use",
       "summary": "Opens a direct session with an Actor of the scenario; 429 when the profile has no quota or money, 409 at the limit of open sessions; idempotent by Idempotency-Key",
       "pathParams": [
         "scenarioId"
@@ -25065,6 +25174,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/files",
       "kind": "json",
+      "scope": "use",
       "summary": "The entries of one folder of the worktree of a demand, folders first, by cursor",
       "pathParams": [
         "scenarioId"
@@ -25283,6 +25393,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/files/content",
       "kind": "json",
+      "scope": "use",
       "summary": "The content of one file of the worktree: text, or base64 for an image or a binary file",
       "pathParams": [
         "scenarioId"
@@ -25499,6 +25610,7 @@
       "method": "PUT",
       "path": "/v1/scenarios/:scenarioId/files/content",
       "kind": "json",
+      "scope": "operate",
       "summary": "Saves the text of one file of the worktree, when app.files.edit allows it (idle_only: no Actor on the demand)",
       "pathParams": [
         "scenarioId"
@@ -25686,6 +25798,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/ideas",
       "kind": "json",
+      "scope": "use",
       "summary": "Puts an idea in the queue of a scenario; idempotent by Idempotency-Key",
       "pathParams": [
         "scenarioId"
@@ -25938,6 +26051,7 @@
       "method": "POST",
       "path": "/v1/scenarios/:scenarioId/ideas/drain",
       "kind": "json",
+      "scope": "use",
       "summary": "Runs one pass of the idea queue of a scenario now (`/idea drain`)",
       "pathParams": [
         "scenarioId"
@@ -26018,6 +26132,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/permissions",
       "kind": "json",
+      "scope": "use",
       "summary": "The permission questions of a scenario that wait for the Producer, oldest first",
       "pathParams": [
         "scenarioId"
@@ -26182,6 +26297,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/plays",
       "kind": "json",
+      "scope": "use",
       "summary": "Plays of a scenario, oldest first, by cursor; filter by open and state",
       "pathParams": [
         "scenarioId"
@@ -26373,6 +26489,7 @@
       "method": "GET",
       "path": "/v1/scenarios/:scenarioId/trajectory",
       "kind": "json",
+      "scope": "use",
       "summary": "The events the trajectory of the chat of a scenario is built from (Director turns, tools, the roles it called), oldest first, by cursor",
       "pathParams": [
         "scenarioId"
@@ -26548,6 +26665,7 @@
       "method": "GET",
       "path": "/v1/schedules",
       "kind": "json",
+      "scope": "use",
       "summary": "The schedules, the oldest first, optionally by state and by target",
       "pathParams": [],
       "response": {
@@ -26818,6 +26936,7 @@
       "method": "POST",
       "path": "/v1/schedules",
       "kind": "json",
+      "scope": "operate",
       "summary": "Creates a schedule. Without `confirm: true` it answers the draft (with the next moment) and writes nothing; with it, the schedule is saved",
       "pathParams": [],
       "response": {
@@ -27271,6 +27390,7 @@
       "method": "DELETE",
       "path": "/v1/schedules/:scheduleId",
       "kind": "json",
+      "scope": "operate",
       "summary": "Removes a schedule and the history of its moments",
       "pathParams": [
         "scheduleId"
@@ -27338,6 +27458,7 @@
       "method": "GET",
       "path": "/v1/schedules/:scheduleId",
       "kind": "json",
+      "scope": "use",
       "summary": "One schedule",
       "pathParams": [
         "scheduleId"
@@ -27580,6 +27701,7 @@
       "method": "PATCH",
       "path": "/v1/schedules/:scheduleId",
       "kind": "json",
+      "scope": "operate",
       "summary": "Changes the trigger, the time zone or the rules of a schedule; the next moment is calculated again. 409 `conflict` for a completed schedule",
       "pathParams": [
         "scheduleId"
@@ -27990,6 +28112,7 @@
       "method": "POST",
       "path": "/v1/schedules/:scheduleId/pause",
       "kind": "json",
+      "scope": "use",
       "summary": "Stops a schedule from firing, keeping it; pausing a paused schedule changes nothing",
       "pathParams": [
         "scheduleId"
@@ -28247,6 +28370,7 @@
       "method": "POST",
       "path": "/v1/schedules/:scheduleId/resume",
       "kind": "json",
+      "scope": "use",
       "summary": "Makes a paused schedule fire again; the next moment is calculated from now",
       "pathParams": [
         "scheduleId"
@@ -28504,6 +28628,7 @@
       "method": "POST",
       "path": "/v1/schedules/:scheduleId/run",
       "kind": "json",
+      "scope": "operate",
       "summary": "Fires a schedule now, whatever its next moment (a paused one only records the skip); its own next moment is kept",
       "pathParams": [
         "scheduleId"
@@ -28578,6 +28703,7 @@
       "method": "GET",
       "path": "/v1/schedules/:scheduleId/runs",
       "kind": "json",
+      "scope": "use",
       "summary": "The history of the moments of a schedule (what each one came of), the newest moment first, optionally by state",
       "pathParams": [
         "scheduleId"
@@ -28751,6 +28877,7 @@
       "method": "GET",
       "path": "/v1/setup",
       "kind": "json",
+      "scope": "admin",
       "summary": "The setup assistant: whether a first run is needed, and the run to resume in each flow",
       "pathParams": [],
       "response": {
@@ -29953,6 +30080,7 @@
       "method": "POST",
       "path": "/v1/setup/:flow/start",
       "kind": "json",
+      "scope": "admin",
       "summary": "Starts a run of a setup flow (a run in progress of the flow is a conflict: resume it)",
       "pathParams": [
         "flow"
@@ -31112,6 +31240,7 @@
       "method": "POST",
       "path": "/v1/setup/:runId/back",
       "kind": "json",
+      "scope": "admin",
       "summary": "Goes back one step, undoing only the state of the step it leaves",
       "pathParams": [
         "runId"
@@ -32270,6 +32399,7 @@
       "method": "POST",
       "path": "/v1/setup/:runId/cancel",
       "kind": "json",
+      "scope": "admin",
       "summary": "Cancels a run; nothing was written to the configuration",
       "pathParams": [
         "runId"
@@ -33428,6 +33558,7 @@
       "method": "POST",
       "path": "/v1/setup/:runId/confirm",
       "kind": "json",
+      "scope": "admin",
       "summary": "Confirms the review: writes the whole result to the configuration at once",
       "pathParams": [
         "runId"
@@ -34586,6 +34717,7 @@
       "method": "POST",
       "path": "/v1/setup/:runId/step",
       "kind": "json",
+      "scope": "admin",
       "summary": "Answers the current step of a run; the daemon validates it and moves to the next",
       "pathParams": [
         "runId"
@@ -36049,6 +36181,7 @@
       "method": "POST",
       "path": "/v1/setup/adapters/:client/install",
       "kind": "json",
+      "scope": "admin",
       "summary": "Installs the ACP adapter of a client (the pinned version, from the npm registry) and looks for the clients again; a failed download is said in the answer",
       "pathParams": [
         "client"
@@ -36189,6 +36322,7 @@
       "method": "GET",
       "path": "/v1/setup/models/:client/:name",
       "kind": "json",
+      "scope": "admin",
       "summary": "Whether an account is logged in (asked to the client) and the models its catalog lists, marked with the Executors of the preset each fills",
       "pathParams": [
         "client",
@@ -36484,6 +36618,7 @@
       "method": "POST",
       "path": "/v1/setup/redetect",
       "kind": "json",
+      "scope": "admin",
       "summary": "Looks for the clients again without a restart (on Windows also in the Path of the registry); a client found enters the pool",
       "pathParams": [],
       "response": {
@@ -36569,6 +36704,7 @@
       "method": "GET",
       "path": "/v1/status",
       "kind": "json",
+      "scope": "use",
       "summary": "State of the daemon: pid, version, data folder, state, daemon id, API version, and layer 3 and security.unenforced",
       "pathParams": [],
       "response": {
@@ -36661,6 +36797,7 @@
       "method": "GET",
       "path": "/v1/telemetry",
       "kind": "json",
+      "scope": "use",
       "summary": "The state of the telemetry: the OTLP receiver and its refused batches, the base, and the export with its drops",
       "pathParams": [],
       "response": {
@@ -36887,6 +37024,7 @@
       "method": "POST",
       "path": "/v1/terminal-tickets",
       "kind": "json",
+      "scope": "operate",
       "summary": "One-use ticket to open the terminal socket of a scenario (valid for 30 s)",
       "pathParams": [],
       "response": {
@@ -36949,6 +37087,7 @@
       "method": "GET",
       "path": "/v1/updates",
       "kind": "json",
+      "scope": "use",
       "summary": "What the daemon knows about new versions: the mode, the version found and whether it is ready",
       "pathParams": [],
       "response": {
@@ -37301,6 +37440,7 @@
       "method": "POST",
       "path": "/v1/updates/apply",
       "kind": "json",
+      "scope": "admin",
       "summary": "Applies the version that is ready, at the moment `updates.apply_when` says (or `park` or `wait` as the answer to the question of the max_wait); 409 `conflict` when there is none, the mode is `off` or `check`, or this is not the own executable",
       "pathParams": [],
       "response": {
@@ -37686,6 +37826,7 @@
       "method": "POST",
       "path": "/v1/updates/check",
       "kind": "json",
+      "scope": "admin",
       "summary": "Searches for a new version now (the mode `off` answers 409 `conflict`); returns the status after the search",
       "pathParams": [],
       "response": {
@@ -38056,6 +38197,7 @@
       "method": "GET",
       "path": "/v1/usage",
       "kind": "json",
+      "scope": "use",
       "summary": "Consumption totals, optionally split by session, play, profile or Executor",
       "pathParams": [],
       "response": {
@@ -38239,6 +38381,7 @@
       "method": "POST",
       "path": "/v1/web/codes",
       "kind": "json",
+      "scope": "owner",
       "summary": "One-use code to open the web interface (default 60 s); the page trades it for a cookie",
       "pathParams": [],
       "response": {
@@ -38278,6 +38421,7 @@
       "method": "DELETE",
       "path": "/v1/web/session",
       "kind": "json",
+      "scope": "owner",
       "summary": "End the session of the cookie; the cookie is cleared",
       "pathParams": [],
       "response": {
@@ -38310,6 +38454,7 @@
       "method": "POST",
       "path": "/v1/web/session",
       "kind": "json",
+      "scope": "owner",
       "summary": "Trade a one-use code for the session cookie (HttpOnly, SameSite=Strict); needs no token",
       "pathParams": [],
       "response": {
@@ -38365,6 +38510,7 @@
       "method": "GET",
       "path": "/v1/workflow-bindings",
       "kind": "json",
+      "scope": "use",
       "summary": "The bindings of scenarios to workflows, oldest first; filter by scenario, workflow and state",
       "pathParams": [],
       "response": {
@@ -38634,6 +38780,7 @@
       "method": "POST",
       "path": "/v1/workflow-bindings",
       "kind": "json",
+      "scope": "operate",
       "summary": "Binds a scenario to a workflow (`workflows.allowed` applies); without `triggers` it takes those of the definition; what is left out takes the value of `workflows.binding` and `workflows.budget`",
       "pathParams": [],
       "response": {
@@ -38989,6 +39136,7 @@
       "method": "POST",
       "path": "/v1/workflow-bindings/:bindingId/pause",
       "kind": "json",
+      "scope": "use",
       "summary": "Pauses a binding: its triggers stop firing until it is resumed",
       "pathParams": [
         "bindingId"
@@ -39234,6 +39382,7 @@
       "method": "POST",
       "path": "/v1/workflow-bindings/:bindingId/resume",
       "kind": "json",
+      "scope": "operate",
       "summary": "Resumes a paused binding; 409 `conflict` past its deadline or with no budget left",
       "pathParams": [
         "bindingId"
@@ -39479,6 +39628,7 @@
       "method": "POST",
       "path": "/v1/workflow-bindings/:bindingId/stop",
       "kind": "json",
+      "scope": "use",
       "summary": "Ends a binding for good; the runs it started go on",
       "pathParams": [
         "bindingId"
@@ -39724,6 +39874,7 @@
       "method": "GET",
       "path": "/v1/workflow-runs",
       "kind": "json",
+      "scope": "use",
       "summary": "The runs of the workflow engine (not the plays of the play machine), oldest first; filter by scenario, workflow and open or finished",
       "pathParams": [],
       "response": {
@@ -39900,6 +40051,7 @@
       "method": "GET",
       "path": "/v1/workflows",
       "kind": "json",
+      "scope": "use",
       "summary": "The saved versions of the library, by workflow and then by order of saving, without their documents; filter by workflow, state and source",
       "pathParams": [],
       "response": {
@@ -40067,6 +40219,7 @@
       "method": "POST",
       "path": "/v1/workflows",
       "kind": "json",
+      "scope": "admin",
       "summary": "Validates and saves a version in the library, as `user`; the same version with the same content is a no-op and with other content is 409 `conflict`; `invalid_input` lists the issues in `details.issues`",
       "pathParams": [],
       "response": {
@@ -40272,6 +40425,7 @@
       "method": "GET",
       "path": "/v1/workflows/:workflowId/diff",
       "kind": "json",
+      "scope": "use",
       "summary": "What changed between two saved versions, part by part (inputs, limits, nodes, edges, triggers...), not line by line",
       "pathParams": [
         "workflowId"
@@ -40504,6 +40658,7 @@
       "method": "GET",
       "path": "/v1/workflows/:workflowId/versions/:version",
       "kind": "json",
+      "scope": "use",
       "summary": "One saved version with its document",
       "pathParams": [
         "workflowId",
@@ -40684,6 +40839,7 @@
       "method": "POST",
       "path": "/v1/workflows/:workflowId/versions/:version/activate",
       "kind": "json",
+      "scope": "admin",
       "summary": "Makes a saved version the one new runs are born in, without restarting the daemon; the open runs follow `workflows.running_on_change`",
       "pathParams": [
         "workflowId",
@@ -40843,6 +40999,7 @@
       "method": "POST",
       "path": "/v1/workflows/:workflowId/versions/:version/deactivate",
       "kind": "json",
+      "scope": "admin",
       "summary": "Turns the active version off, so the workflow has none and a package that brought it can leave; the open runs keep their version, and activating it again is the way back",
       "pathParams": [
         "workflowId",
@@ -40994,6 +41151,7 @@
       "method": "POST",
       "path": "/v1/workflows/simulate",
       "kind": "json",
+      "scope": "use",
       "summary": "Walks a definition (a document, or a saved version) from its start to an end, stopping at `workflows.simulate.max_steps`. Mode `dry` (default) runs no step; mode `fake_agent` runs it through the engine in a throwaway environment, with a fake agent and a code host that only records what it would do. Neither opens a session, spends anything or touches the real store",
       "pathParams": [],
       "response": {
@@ -41624,6 +41782,7 @@
       "method": "POST",
       "path": "/v1/workflows/validate",
       "kind": "json",
+      "scope": "use",
       "summary": "Checks a definition (YAML text or document) against the validator of the library, saving nothing; the answer is 200 with `ok: false` and the issues, with the line of each when it came as YAML",
       "pathParams": [],
       "response": {

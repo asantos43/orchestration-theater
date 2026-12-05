@@ -168,6 +168,7 @@ export type GetAnalysisQuery = z.input<typeof GetAnalysisQuerySchema>;
 
 export const getAnalysis = defineRoute({
   id: 'getAnalysis',
+  scope: 'use',
   method: 'GET',
   path: '/v1/analysis',
   summary:

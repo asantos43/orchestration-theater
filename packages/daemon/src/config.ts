@@ -892,6 +892,27 @@ export const API_REMOTE_OWNER_TOKEN_MODES = ['refuse', 'accept'] as const;
 export type ApiRemoteOwnerTokenMode = (typeof API_REMOTE_OWNER_TOKEN_MODES)[number];
 
 /**
+ * `api.remote_device_scope` (Phase 12, P21a; N396, N439) [proposta]: how far the token of a paired device
+ * reaches, by the scope each route declares (`ApiRouteScope`). `use` (default) lets it use the daemon
+ * (read state, chat, demands, answers to permission questions); `operate` adds what acts on the machine
+ * (terminal, `/` commands, writing a file, actions of plugins, the browser screen); `full` adds the
+ * administration (configuration, stopping and updating the daemon, setup, plugins, accounts). The
+ * routes of the owner (pairing, devices, token, web session) answer to no device in any mode.
+ */
+export const API_REMOTE_DEVICE_SCOPES = ['use', 'operate', 'full'] as const;
+export type ApiRemoteDeviceScope = (typeof API_REMOTE_DEVICE_SCOPES)[number];
+
+/**
+ * `api.proxy.listener` (Phase 12, P21a; N396, N439) [proposta]: where the reverse proxy reaches the API.
+ * `dedicated` (default) opens a second loopback port only for the proxy: whatever arrives there is the
+ * `proxy` channel, with no header to inspect, and a request that carries proxy headers (or the public
+ * `Host`) on the main port is refused, so a local process cannot pass for a device by forging them.
+ * `shared` keeps the proxy on the main port, told apart by the `X-Forwarded-*` headers.
+ */
+export const API_PROXY_LISTENER_MODES = ['dedicated', 'shared'] as const;
+export type ApiProxyListenerMode = (typeof API_PROXY_LISTENER_MODES)[number];
+
+/**
  * `discovery.mode` (Phase 12, P19; N381) [proposta]: `off` (default) looks for no other daemon;
  * `tailnet` asks the local Tailscale which nodes are on the network and probes the online ones.
  */
@@ -4228,6 +4249,13 @@ export const DaemonConfigSchema = z
               .optional(),
             /** [proposta] `require` (default) or `ignore`: see `API_PROXY_FORWARDED_PROTO_MODES`. */
             forwarded_proto: z.enum(API_PROXY_FORWARDED_PROTO_MODES).default('require'),
+            /**
+             * [proposta: auto] The loopback port the proxy calls with `listener: dedicated`; `auto` lets
+             * the system pick (announced like `api.port`); or a fixed port the proxy is set to.
+             */
+            port: z.union([z.literal('auto'), z.int().min(1024).max(65535)]).default('auto'),
+            /** [proposta] `dedicated` (default) or `shared`: see `API_PROXY_LISTENER_MODES`. */
+            listener: z.enum(API_PROXY_LISTENER_MODES).default('dedicated'),
           })
           .prefault({}),
         pair: z
@@ -4245,6 +4273,8 @@ export const DaemonConfigSchema = z
           .prefault({}),
         /** [proposta] `refuse` (default) or `accept`: see `API_REMOTE_OWNER_TOKEN_MODES`. */
         remote_owner_token: z.enum(API_REMOTE_OWNER_TOKEN_MODES).default('refuse'),
+        /** [proposta] `use` (default), `operate` or `full`: see `API_REMOTE_DEVICE_SCOPES`. */
+        remote_device_scope: z.enum(API_REMOTE_DEVICE_SCOPES).default('use'),
         cors: z
           .strictObject({
             /**

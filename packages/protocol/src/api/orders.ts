@@ -30,6 +30,7 @@ export type ListOrdersQuery = z.input<typeof ListOrdersQuerySchema>;
 
 export const listOrders = defineRoute({
   id: 'listOrders',
+  scope: 'use',
   method: 'GET',
   path: '/v1/orders',
   summary: 'Orders (in force, scheduled, ended) in the order they were given, by cursor',
@@ -39,6 +40,7 @@ export const listOrders = defineRoute({
 
 export const getOrder = defineRoute({
   id: 'getOrder',
+  scope: 'use',
   method: 'GET',
   path: '/v1/orders/:orderId',
   summary: 'One order',
@@ -81,6 +83,7 @@ export type CreateOrderBody = z.input<typeof CreateOrderBodySchema>;
 
 export const createOrder = defineRoute({
   id: 'createOrder',
+  scope: 'use', // [proposta] an order is an instruction to the Director, like a chat message
   method: 'POST',
   path: '/v1/orders',
   summary: 'Gives an order (an instruction, a rule or a suspension); idempotent by Idempotency-Key',
@@ -95,6 +98,7 @@ export type ExtendOrderBody = z.input<typeof ExtendOrderBodySchema>;
 
 export const extendOrder = defineRoute({
   id: 'extendOrder',
+  scope: 'use', // [proposta] like createOrder
   method: 'POST',
   path: '/v1/orders/:orderId/extend',
   summary: 'Changes the validity of an order (`for` counts from the current end)',
@@ -118,6 +122,7 @@ export type SuspendOrderBody = z.input<typeof SuspendOrderBodySchema>;
 
 export const suspendOrder = defineRoute({
   id: 'suspendOrder',
+  scope: 'use', // [proposta] like createOrder
   method: 'POST',
   path: '/v1/orders/:orderId/suspend',
   summary: 'Suspends a global order in one scenario by giving a local suspension order',
@@ -133,6 +138,7 @@ export type RevokeOrderBody = z.input<typeof RevokeOrderBodySchema>;
 
 export const revokeOrder = defineRoute({
   id: 'revokeOrder',
+  scope: 'use', // [proposta] like createOrder
   method: 'POST',
   path: '/v1/orders/:orderId/revoke',
   summary: 'Revokes an order, with the reason',

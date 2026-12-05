@@ -3,8 +3,14 @@ import {
   PairRedeemedSchema,
   type ApiPairRejectReason,
   type ApiRemoteDegradedReason,
+  type ApiRouteScope,
 } from '@otheater/protocol';
-import type { ApiProxyForwardedProtoMode, ApiRemoteOwnerTokenMode } from '../../config.js';
+import type {
+  ApiProxyForwardedProtoMode,
+  ApiProxyListenerMode,
+  ApiRemoteDeviceScope,
+  ApiRemoteOwnerTokenMode,
+} from '../../config.js';
 import type { Logger } from '../../logger.js';
 import type { SituationSink } from '../../situations.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
@@ -24,7 +30,7 @@ export { makeSelfSigned, normalizeFingerprint, readCertificate } from './x509.js
  * The remote side of the API (Phase 12, P18a; docs/32, N168, N396, N398). `ApiServer` asks it four
  * things: how did this request come in (`channelOf`), is the `Host` (and, behind a proxy, the
  * protocol) right for that way (`refusalOf`), whose token is this (`authenticate`) and may a device
- * call this route (`isOwnerOnly`). Everything stays as it was for a request that comes in on the loopback
+ * call this route (`allowsDevice`). Everything stays as it was for a request that comes in on the loopback
  * with no sign of a proxy: the `local` channel.
  *
  * The three channels:
@@ -33,12 +39,17 @@ export { makeSelfSigned, normalizeFingerprint, readCertificate } from './x509.js
  * - `vpn`: the TLS listener on the address of the VPN interface. `Host` is that address (or one of
  *   `api.vpn.hosts`) with the port. The token of a device or, with `api.remote_owner_token: accept`,
  *   the owner token. No web files and no cookie.
- * - `proxy`: the loopback listener when a request carries what a reverse proxy adds (`X-Forwarded-*`,
- *   `Forwarded`) or the public `Host`. [proposta] The host the proxy says (`X-Forwarded-Host`, else
- *   `Host`) must be the one of `api.proxy.public_url`, `X-Forwarded-Proto` must be `https` (unless
- *   `api.proxy.forwarded_proto: ignore`), and `X-Forwarded-For` is never trusted for anything. The same
- *   credentials as `vpn`. Limit: a proxy that rewrites `Host` to the loopback and adds no `X-Forwarded-*`
- *   header looks like a local client; the documentation tells the person to keep one of them.
+ * - `proxy`: with `api.proxy.listener: dedicated` (default, Phase 12, P21a), everything that comes in on
+ *   the second loopback port, opened only for the reverse proxy: no header decides it, so a local process
+ *   cannot pass for a device, nor a proxy for a local client. A request on the main port that carries
+ *   what a reverse proxy adds (`X-Forwarded-*`, `Forwarded`) or the public `Host` is refused (403,
+ *   `proxy_port`): the proxy is set to the wrong port, or something local forges the headers. With
+ *   `shared`, the main port is the proxy's too and a request is `proxy` when it carries those headers or
+ *   the public `Host`. [proposta] The host the proxy says (`X-Forwarded-Host`, else `Host`) must be the
+ *   one of `api.proxy.public_url`, `X-Forwarded-Proto` must be `https` (unless `api.proxy.forwarded_proto:
+ *   ignore`), and `X-Forwarded-For` is never trusted for anything. The same credentials as `vpn`. Limit
+ *   of `shared`: a proxy that rewrites `Host` to the loopback and adds no `X-Forwarded-*` header looks like
+ *   a local client, which is what `dedicated` fixes.
  */
 
 export type Channel = 'local' | 'vpn' | 'proxy';
@@ -58,6 +69,10 @@ export interface ProxySettings {
   /** `api.proxy.public_url`: the https origin the devices call. */
   readonly publicUrl: string;
   readonly forwardedProto: ApiProxyForwardedProtoMode;
+  /** `api.proxy.listener`: a port of its own for the proxy (`dedicated`) or the main port (`shared`). */
+  readonly listener: ApiProxyListenerMode;
+  /** `api.proxy.port`: the loopback port of the dedicated listener, or `auto`. */
+  readonly port: number | 'auto';
 }
 
 export interface RemoteGatewayOptions {
@@ -66,6 +81,8 @@ export interface RemoteGatewayOptions {
   readonly vpn?: VpnSettings;
   readonly proxy?: ProxySettings;
   readonly ownerToken: ApiRemoteOwnerTokenMode;
+  /** `api.remote_device_scope` (P21a): how far a device token reaches. Default `use`. */
+  readonly deviceScope?: ApiRemoteDeviceScope;
   readonly devices: DeviceStore;
   readonly pairCodes: PairCodes;
   readonly maxDevices: number;
@@ -82,25 +99,16 @@ export interface RemoteGatewayOptions {
 }
 
 /**
- * The routes a device token never opens. [proposta] A device is for using the daemon, not for
- * administering it: it cannot make a code, list or revoke devices (a lost phone must not enroll
- * another one, or revoke the owner's), rotate the owner token or open a web session.
+ * The scopes of the routes (`ApiRouteScope`) each `api.remote_device_scope` lets a device token reach
+ * (Phase 12, P21a; N396, N439). `owner` is in none: pairing, devices, the rotation of the token, the web
+ * session, the discovery of the tailnet and the pairing of the extension are never a device's, so a
+ * device that is lost cannot enroll another one or revoke the owner's.
  */
-const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
-  'createPairCode',
-  'listDevices',
-  'revokeDevice',
-  'rotateApiToken',
-  'createWebCode',
-  'createWebSession',
-  'deleteWebSession',
-  // Phase 12, P19 [proposta]: the list of the nodes of the tailnet (names and addresses) is administration.
-  'getDiscovery',
-  // Phase 12, P17 [proposta]: the extension's pairing code, its list and its revocation are the owner's.
-  'createExtensionPairCode',
-  'listExtensionDevices',
-  'revokeExtensionDevice',
-]);
+const DEVICE_SCOPES: Readonly<Record<ApiRemoteDeviceScope, ReadonlySet<ApiRouteScope>>> = {
+  use: new Set<ApiRouteScope>(['use']),
+  operate: new Set<ApiRouteScope>(['use', 'operate']),
+  full: new Set<ApiRouteScope>(['use', 'operate', 'admin']),
+};
 
 const REDEEM_PATH = '/v1/pair/redeem';
 const BEACON_PATH = '/v1/discovery/beacon';
@@ -124,6 +132,8 @@ export class RemoteGateway {
   #vpnPort = 0;
   #vpnHosts: ReadonlySet<string> = new Set();
   #vpnUp = false;
+  #proxyPort = 0;
+  #proxyUp = false;
 
   constructor(options: RemoteGatewayOptions) {
     this.#options = options;
@@ -144,13 +154,25 @@ export class RemoteGateway {
     return this.#options.vpn?.tls;
   }
 
+  /** The loopback port the reverse proxy calls, once its dedicated listener is up (P21a). */
+  get proxyPort(): number | undefined {
+    return this.#proxyUp ? this.#proxyPort : undefined;
+  }
+
+  /** The settings of the proxy, or `undefined` when the mode is not `proxy`. */
+  get proxy(): ProxySettings | undefined {
+    return this.#options.proxy;
+  }
+
   get ownerTokenAllowed(): boolean {
     return this.#options.ownerToken === 'accept';
   }
 
   /** Whether something is reachable from outside the loopback now. */
   get active(): boolean {
-    return this.mode === 'vpn' ? this.#vpnUp : this.#options.proxy !== undefined;
+    if (this.mode === 'vpn') return this.#vpnUp;
+    const { proxy } = this.#options;
+    return proxy !== undefined && (proxy.listener === 'shared' || this.#proxyUp);
   }
 
   /** What a device calls: `https://<address>:<port>` of the VPN, or the public URL of the proxy. */
@@ -171,6 +193,19 @@ export class RemoteGateway {
     this.#vpnHosts = new Set(
       [vpn.address, ...vpn.hosts].map((host) => hostWithPort(host, port).toLowerCase()),
     );
+  }
+
+  /** The dedicated listener of the proxy is up on `port` (P21a). */
+  attachProxy(port: number): void {
+    this.#proxyPort = port;
+    this.#proxyUp = true;
+  }
+
+  /** The dedicated listener of the proxy could not come up (the port is taken): the proxy reaches nothing. */
+  proxyFailed(error: unknown): void {
+    this.#proxyUp = false;
+    this.#options.logger.warn({ err: error }, 'the proxy listener could not start');
+    this.degraded('bind_failed');
   }
 
   /** The VPN listener could not come up (the port is taken): the API stays on the loopback. */
@@ -199,27 +234,52 @@ export class RemoteGateway {
         fingerprint: vpn.tls.fingerprint,
       });
     } else if (this.mode === 'proxy' && proxy !== undefined && this.#publicHost !== undefined) {
-      logger.info({ host: this.#publicHost }, 'the API accepts requests through a reverse proxy');
+      if (!this.active) return;
+      const port = this.proxyPort;
+      logger.info(
+        { host: this.#publicHost, ...(port === undefined ? {} : { proxyPort: port }) },
+        'the API accepts requests through a reverse proxy',
+      );
       situations?.record('api.remote.started', {
         mode: 'proxy',
         address: this.#publicHost,
         interface: null,
         fingerprint: null,
+        ...(port === undefined ? {} : { proxyPort: port }),
       });
     }
   }
 
   /**
-   * How a request came in. `listener` is `vpn` for a request the TLS listener received. A request on
-   * the loopback is `proxy` only in proxy mode, when it carries a header of a reverse proxy or the
-   * public `Host`; else `local`.
+   * How a request came in. `listener` says which listener received it: `vpn` (the TLS one), `proxy` (the
+   * dedicated loopback port of the reverse proxy: the channel is that, whatever the headers say) or
+   * `undefined` (the main loopback port). On the main port a request is `proxy` only in proxy mode with
+   * `api.proxy.listener: shared`, when it carries a header of a reverse proxy or the public `Host`; else
+   * `local` (with `dedicated`, a request that looks proxied is refused by `proxyMisrouted` instead).
    */
-  channelOf(request: Request, listener: 'vpn' | undefined): Channel {
+  channelOf(request: Request, listener: 'vpn' | 'proxy' | undefined): Channel {
     if (listener === 'vpn') return 'vpn';
+    if (listener === 'proxy') return 'proxy';
     if (this.mode !== 'proxy' || this.#publicHost === undefined) return 'local';
+    if (this.#options.proxy?.listener !== 'shared') return 'local';
+    return this.looksProxied(request) ? 'proxy' : 'local';
+  }
+
+  /** Whether a request carries what a reverse proxy adds or the public `Host`. */
+  looksProxied(request: Request): boolean {
+    if (this.mode !== 'proxy' || this.#publicHost === undefined) return false;
     const { headers } = request;
-    if (PROXY_HEADERS.some((name) => headers.has(name))) return 'proxy';
-    return headers.get('host')?.toLowerCase() === this.#publicHost ? 'proxy' : 'local';
+    if (PROXY_HEADERS.some((name) => headers.has(name))) return true;
+    return headers.get('host')?.toLowerCase() === this.#publicHost;
+  }
+
+  /**
+   * A request on the main port that looks proxied while the proxy has a port of its own (P21a; N396,
+   * N439): fail closed. The proxy was set to the wrong port, or a local process forges the headers to
+   * pass for a remote one; either way it is not served.
+   */
+  proxyMisrouted(request: Request): boolean {
+    return this.#options.proxy?.listener === 'dedicated' && this.looksProxied(request);
   }
 
   /**
@@ -248,9 +308,12 @@ export class RemoteGateway {
     return this.devices.authenticate(token);
   }
 
-  /** Whether a device token is turned away from this route. */
-  isOwnerOnly(routeId: string): boolean {
-    return OWNER_ONLY_ROUTES.has(routeId);
+  /**
+   * Whether the token of a device may call a route of this `scope` (P21a): `use` by default; `operate` and
+   * `full` (`api.remote_device_scope`) reach more; `owner` is never a device's.
+   */
+  allowsDevice(scope: ApiRouteScope): boolean {
+    return DEVICE_SCOPES[this.#options.deviceScope ?? 'use'].has(scope);
   }
 
   /** `POST /v1/pair/redeem`: the one route a remote channel lets in with no token (the code is the credential). */

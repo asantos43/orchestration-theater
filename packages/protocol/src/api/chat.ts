@@ -300,6 +300,7 @@ export type ChatTicket = z.infer<typeof ChatTicketSchema>;
 
 export const createChatTicket = defineRoute({
   id: 'createChatTicket',
+  scope: 'use',
   method: 'POST',
   path: '/v1/chat-tickets',
   summary: 'One-use ticket to open the chat socket of a scenario (valid for 30 s)',
@@ -310,6 +311,7 @@ export const createChatTicket = defineRoute({
 
 export const openChatSocket = defineRoute({
   id: 'openChatSocket',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:id/chat',
   kind: 'websocket',

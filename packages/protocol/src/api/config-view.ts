@@ -26,6 +26,7 @@ export type ApiConfig = z.infer<typeof ApiConfigSchema>;
 
 export const getConfig = defineRoute({
   id: 'getConfig',
+  scope: 'use', // [proposta] a read of the effective configuration (secrets hidden) shows how the machine is set up
   method: 'GET',
   path: '/v1/config',
   summary: 'The effective configuration, with every value that could be a secret held back',
@@ -78,6 +79,7 @@ export type ConfigEditResult = z.infer<typeof ConfigEditResultSchema>;
 
 export const putConfig = defineRoute({
   id: 'putConfig',
+  scope: 'admin',
   method: 'PUT',
   path: '/v1/config',
   summary:

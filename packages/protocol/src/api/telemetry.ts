@@ -70,6 +70,7 @@ export type GetPlaySpansQuery = z.input<typeof GetPlaySpansQuerySchema>;
 
 export const getPlaySpans = defineRoute({
   id: 'getPlaySpans',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId/spans',
   summary:
@@ -140,6 +141,7 @@ export type TelemetryStatus = z.infer<typeof TelemetryStatusSchema>;
 
 export const getTelemetryStatus = defineRoute({
   id: 'getTelemetryStatus',
+  scope: 'use',
   method: 'GET',
   path: '/v1/telemetry',
   summary:

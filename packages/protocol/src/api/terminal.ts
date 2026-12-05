@@ -171,6 +171,7 @@ export type TerminalTicket = z.infer<typeof TerminalTicketSchema>;
 
 export const createTerminalTicket = defineRoute({
   id: 'createTerminalTicket',
+  scope: 'operate',
   method: 'POST',
   path: '/v1/terminal-tickets',
   summary: 'One-use ticket to open the terminal socket of a scenario (valid for 30 s)',
@@ -181,6 +182,7 @@ export const createTerminalTicket = defineRoute({
 
 export const openTerminalSocket = defineRoute({
   id: 'openTerminalSocket',
+  scope: 'operate',
   method: 'GET',
   path: '/v1/scenarios/:id/terminal',
   kind: 'websocket',

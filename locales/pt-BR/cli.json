@@ -1874,6 +1874,7 @@
     "address": "Endereço: {{url}}",
     "fingerprint": "Impressão digital do certificado (SHA-256), para conferir no aparelho:\n{{fingerprint}}",
     "proxyCertificate": "O certificado é o do proxy reverso; não há impressão digital para conferir.",
+    "proxyPort": "O proxy reverso deve chamar 127.0.0.1:{{port}} (api.proxy.port), e não a porta principal da API.",
     "revoked": "Aparelho revogado. O token dele não vale mais e os fluxos abertos foram fechados.",
     "noDevices": "Nenhum aparelho pareado.",
     "device": "{{id}}  {{name}}  pareado em {{createdAt}}  visto por último {{lastSeen}}",

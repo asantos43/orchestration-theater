@@ -33,6 +33,7 @@ export type ApiStatus = z.infer<typeof ApiStatusSchema>;
 
 export const getStatus = defineRoute({
   id: 'getStatus',
+  scope: 'use',
   method: 'GET',
   path: '/v1/status',
   summary:

@@ -26,6 +26,23 @@ export type HttpMethod = (typeof HTTP_METHODS)[number];
 export const ROUTE_KINDS = ['json', 'sse', 'websocket'] as const;
 export type RouteKind = (typeof ROUTE_KINDS)[number];
 
+/**
+ * Who may call a route (Phase 12, P21a; N396, N439). [proposta] A route declares one scope and the
+ * type refuses a route without it, so a new route is never open by default. The token of the owner
+ * (and the web session) reaches every scope; the token of a paired device reaches the ones
+ * `api.remote_device_scope` lets through:
+ * - `use`: use the daemon (read state, chat, demands, answers to permission questions, events, tickets of
+ *   the chat). The only scope a device has by default.
+ * - `operate`: act on the machine of a scenario (terminal, a `/` command, writing a file, an action of a
+ *   plugin, the browser screen, what reads a path of the machine).
+ * - `admin`: administer the daemon (the configuration, stopping and updating it, the setup, plugins,
+ *   bundles, accounts and their login, the library of workflows).
+ * - `owner`: never a device, in no mode (pairing, devices, rotation of the token, web session,
+ *   discovery of the tailnet, the pairing of the browser extension).
+ */
+export const API_ROUTE_SCOPES = ['use', 'operate', 'admin', 'owner'] as const;
+export type ApiRouteScope = (typeof API_ROUTE_SCOPES)[number];
+
 type ObjectSchema = z.ZodObject;
 
 /** What the author of a route writes. */
@@ -45,6 +62,8 @@ export interface RouteSpec<
   /** `/v1/...` with `:name` for each path parameter (`/v1/layout/:interface`). */
   readonly path: `${typeof API_PREFIX}/${string}`;
   readonly kind?: RouteKind;
+  /** Who may call the route: required, so a route is never open by omission ({@link ApiRouteScope}). */
+  readonly scope: ApiRouteScope;
   /** One line for the catalog. */
   readonly summary: string;
   readonly params?: Params;
@@ -79,6 +98,7 @@ export interface ApiRoute<
   readonly method: Method;
   readonly path: `${typeof API_PREFIX}/${string}`;
   readonly kind: RouteKind;
+  readonly scope: ApiRouteScope;
   readonly summary: string;
   readonly params: Params;
   readonly query: Query;
@@ -142,6 +162,9 @@ export function defineRoute<
       `Route ${spec.id}: params [${declared.join(', ')}] do not match the path parameters [${names.join(', ')}]`,
     );
   }
+  if (!API_ROUTE_SCOPES.includes(spec.scope)) {
+    throw new Error(`Route ${spec.id}: unknown scope ${spec.scope}`);
+  }
   const kind = spec.kind ?? 'json';
   if ((kind === 'websocket') !== (spec.clientMessage !== undefined)) {
     throw new Error(`Route ${spec.id}: only a websocket route has (and needs) a clientMessage`);
@@ -172,6 +195,7 @@ export function defineRoute<
     method: spec.method,
     path: spec.path,
     kind,
+    scope: spec.scope,
     summary: spec.summary,
     params: spec.params as Params,
     query: spec.query as Query,

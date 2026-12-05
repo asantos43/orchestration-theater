@@ -19,6 +19,7 @@ export type ListDecisionsQuery = z.input<typeof ListDecisionsQuerySchema>;
 
 export const listScenarioDecisions = defineRoute({
   id: 'listScenarioDecisions',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/decisions',
   summary: 'Judgment points of a scenario, oldest first, by cursor; filter by state, play and kind',
@@ -46,6 +47,7 @@ export type AnswerDecisionResult = z.infer<typeof AnswerDecisionResultSchema>;
 
 export const answerDecision = defineRoute({
   id: 'answerDecision',
+  scope: 'use',
   method: 'POST',
   path: '/v1/decisions/:decisionId/answer',
   summary: 'Answers a pending decision of the Producer; idempotent by Idempotency-Key',

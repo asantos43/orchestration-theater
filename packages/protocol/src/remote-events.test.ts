@@ -30,6 +30,20 @@ describe('api.remote.started', () => {
     expect(validateEventPayload('api.remote.started', 1, payload)).toEqual(payload);
   });
 
+  it('may carry the loopback port of the dedicated listener of the proxy (P21a)', () => {
+    const payload = {
+      mode: 'proxy',
+      address: 'ot.example.com',
+      interface: null,
+      fingerprint: null,
+      proxyPort: 7444,
+    };
+    expect(validateEventPayload('api.remote.started', 1, payload)).toEqual(payload);
+    expect(() =>
+      validateEventPayload('api.remote.started', 1, { ...payload, proxyPort: 0 }),
+    ).toThrow();
+  });
+
   it('refuses a mode that opens nothing, a fingerprint that is not hex and extra fields', () => {
     const base = { mode: 'vpn', address: 'a:1', interface: null, fingerprint: null };
     expect(() => validateEventPayload('api.remote.started', 1, { ...base, mode: 'off' })).toThrow();

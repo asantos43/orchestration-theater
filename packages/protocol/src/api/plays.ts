@@ -42,6 +42,7 @@ export type ListPlaysQuery = z.input<typeof ListPlaysQuerySchema>;
 
 export const listScenarioPlays = defineRoute({
   id: 'listScenarioPlays',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/plays',
   summary: 'Plays of a scenario, oldest first, by cursor; filter by open and state',
@@ -53,6 +54,7 @@ export const listScenarioPlays = defineRoute({
 
 export const getPlay = defineRoute({
   id: 'getPlay',
+  scope: 'use',
   method: 'GET',
   path: '/v1/plays/:playId',
   summary: 'One play with its stages and demands',
@@ -73,6 +75,7 @@ export type CancelPlayBody = z.input<typeof CancelPlayBodySchema>;
 
 export const cancelPlay = defineRoute({
   id: 'cancelPlay',
+  scope: 'use',
   method: 'POST',
   path: '/v1/plays/:playId/cancel',
   summary: 'Cancels a play that is not finished; idempotent by Idempotency-Key',
@@ -98,6 +101,7 @@ export type PausePlayBody = z.input<typeof PausePlayBodySchema>;
 
 export const pausePlay = defineRoute({
   id: 'pausePlay',
+  scope: 'use',
   method: 'POST',
   path: '/v1/plays/:playId/pause',
   summary: 'Pauses a play: nothing new opens until it resumes; idempotent by Idempotency-Key',
@@ -116,6 +120,7 @@ export type ResumePlayBody = z.input<typeof ResumePlayBodySchema>;
 
 export const resumePlay = defineRoute({
   id: 'resumePlay',
+  scope: 'use',
   method: 'POST',
   path: '/v1/plays/:playId/resume',
   summary: 'Resumes a paused play; idempotent by Idempotency-Key',

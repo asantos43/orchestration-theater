@@ -138,6 +138,7 @@ export type OpenDirectResult = z.infer<typeof OpenDirectResultSchema>;
 
 export const openDirectSession = defineRoute({
   id: 'openDirectSession',
+  scope: 'use',
   method: 'POST',
   path: '/v1/scenarios/:scenarioId/direct',
   summary:
@@ -156,6 +157,7 @@ export type ListDirectResult = z.infer<typeof ListDirectResultSchema>;
 
 export const listDirectSessions = defineRoute({
   id: 'listDirectSessions',
+  scope: 'use',
   method: 'GET',
   path: '/v1/scenarios/:scenarioId/direct',
   summary: 'The direct sessions of a scenario (open ones, then the last closed), newest first',
@@ -166,6 +168,7 @@ export const listDirectSessions = defineRoute({
 
 export const getDirectSession = defineRoute({
   id: 'getDirectSession',
+  scope: 'use',
   method: 'GET',
   path: '/v1/direct/:sessionId',
   summary: 'One direct session with its conversation',
@@ -185,6 +188,7 @@ export type DirectTurnResult = z.infer<typeof DirectTurnResultSchema>;
 
 export const sendDirectMessage = defineRoute({
   id: 'sendDirectMessage',
+  scope: 'use',
   method: 'POST',
   path: '/v1/direct/:sessionId/messages',
   summary:
@@ -204,6 +208,7 @@ export type DirectCommandBody = z.input<typeof DirectCommandBodySchema>;
 
 export const runDirectCommand = defineRoute({
   id: 'runDirectCommand',
+  scope: 'use', // [proposta] a client command, bounded by chat.slash_access
   method: 'POST',
   path: '/v1/direct/:sessionId/commands',
   summary:
@@ -220,6 +225,7 @@ export type DirectCancelResult = z.infer<typeof DirectCancelResultSchema>;
 
 export const cancelDirectTurn = defineRoute({
   id: 'cancelDirectTurn',
+  scope: 'use',
   method: 'POST',
   path: '/v1/direct/:sessionId/cancel',
   summary: 'Stops the turn that runs in a direct session; `cancelled: false` when none runs',
@@ -237,6 +243,7 @@ export type DirectCloseResult = z.infer<typeof DirectCloseResultSchema>;
 
 export const closeDirectSession = defineRoute({
   id: 'closeDirectSession',
+  scope: 'use',
   method: 'POST',
   path: '/v1/direct/:sessionId/close',
   summary:
@@ -267,6 +274,7 @@ export type DirectPromoteResult = z.infer<typeof DirectPromoteResultSchema>;
 
 export const promoteDirectSession = defineRoute({
   id: 'promoteDirectSession',
+  scope: 'use',
   method: 'POST',
   path: '/v1/direct/:sessionId/promote',
   summary:
