@@ -167,6 +167,7 @@ jobs:
       atif: ${{ steps.decide.outputs.atif }}
       tui_fidelity: ${{ steps.decide.outputs.tui_fidelity }}
       web: ${{ steps.decide.outputs.web }}
+      web_e2e: ${{ steps.decide.outputs.web_e2e }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -238,6 +239,13 @@ jobs:
           else
             web=false
           fi
+          # The acceptance of Phase 12 through the web (P21): the app on the real daemon, so any package
+          # it runs on, the locales or this workflow.
+          if printf '%s\n' "$changed" | grep -qE '^(packages/|locales/|\.github/workflows/ci\.yml$)'; then
+            web_e2e=true
+          else
+            web_e2e=false
+          fi
           # The comparison of the TUI with the mockup (P22a, N402): only when the TUI, the client it
           # draws from, the mockup, the comparison itself or the locales of the TUI change.
           if printf '%s\n' "$changed" | grep -qE '^(packages/tui/|packages/client/|docs/framework-ideas/mockup/tui\.html$|vitest\.tui-fidelity\.config\.ts$|locales/[^/]+/tui\.json$)'; then
@@ -245,11 +253,12 @@ jobs:
           else
             tui_fidelity=false
           fi
-          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif web=$web tui_fidelity=$tui_fidelity"
+          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif web=$web web_e2e=$web_e2e tui_fidelity=$tui_fidelity"
           echo "cross=$cross" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "atif=$atif" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "web_e2e=$web_e2e" >> "$GITHUB_OUTPUT"
           echo "tui_fidelity=$tui_fidelity" >> "$GITHUB_OUTPUT"
 
   # The light path of a docs-only PR (OT_DOCS_CI=light): the checks of `pnpm verify` that read the
@@ -343,6 +352,48 @@ jobs:
         with:
           name: web-fidelity
           path: packages/web/fidelity-out/
+          if-no-files-found: ignore
+
+  # The acceptance of Phase 12 through the web (P21, docs/reference/phase12-acceptance.md): Playwright
+  # on the real daemon in the process of the test, with the fake agent, serving the build of the web
+  # and signing in with the one-use code of `ot web`. Nothing real runs: no client, no login, no
+  # network beyond 127.0.0.1. Linux only. It runs on a pull request that touches packages/, locales/
+  # or this file, on a push to main and on a dispatch. It FAILS, never skips: a Chromium that does not
+  # load (the install or the launch) is a failure. The screenshots of a failed section go up as an
+  # artifact.
+  web-e2e:
+    needs: [changes]
+    # `!cancelled()`: on a dispatch the job `changes` is skipped, and a skipped need would skip this one.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.web_e2e == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # The Terminal of the Producer runs under the sandbox (app.terminal: sandbox), so bubblewrap and
+      # the same two steps of the job `linux` (only on the disposable runner).
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat ripgrep tmux
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict || true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # `pnpm build` is `tsc -b` (the daemon's dist); the files of the web the daemon serves come from Vite.
+      - run: pnpm --filter @otheater/web build
+      # The Chromium revision is the one of the playwright-core pinned in packages/web; the Browser tab
+      # of the daemon uses the same one (adapter-browser-playwright pins the same version).
+      - run: pnpm --filter @otheater/web exec playwright-core install --with-deps chromium
+      - run: pnpm --filter @otheater/web e2e:accept
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e
+          path: packages/web/e2e-out/
           if-no-files-found: ignore
 
   cross:

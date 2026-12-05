@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "fidelity": "node fidelity/run.ts",
-    "e2e": "node e2e/shortcuts.ts"
+    "e2e": "node e2e/shortcuts.ts",
+    "e2e:accept": "node e2e/acceptance.ts"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",

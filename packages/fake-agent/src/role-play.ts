@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { consultAnswer } from './consult-scripts.js';
 
@@ -278,6 +278,14 @@ async function submit(
  * - `#actor-answer:<id>=<text>[@<attempt>]` (P15): the Actor waits for a question the Director
  *   relayed to it (the reply of a tool carries the notice) and answers it with `submit` (state
  *   `answer`, which does not end its work), then goes on. `-` is read as a space.
+ * - `#actor-browse:<id>=<url>[@<attempt>]` (P21 of Phase 12): before it writes its file the Actor opens
+ *   the page `<url>` with `browser_open` (the Browser panel of the web then has a page to show).
+ * - `#actor-show:<id>=<path>[:<line>][@<attempt>]` (P21): before it writes its file the Actor offers
+ *   the file `<path>` of its worktree to the Producer's interface with `show_file`.
+ * - `#actor-fix:<id>=<file>:<id1>,<id2>[@<attempt>]` (P21): after it writes its file the Actor edits
+ *   `<file>` of its worktree: in each tag whose `id` is one of those listed, `data-bug="1"` becomes
+ *   `data-fixed="1"`. The other tags stay as they are. It is what the Director's `#ot-fix-indicated`
+ *   asks for after it read the indications of the Producer.
  * What a token does once is counted in the state directory, so the next session of the attempt (a
  * baton pass or a native resume) goes on with the work.
  */
@@ -355,6 +363,7 @@ async function playActor(host: RolePlayHost, demandId: string): Promise<void> {
       return;
     }
   }
+  await playBrowse(host, demandId, attempt);
   const asking = await playAsk(host, demandId, attempt);
   if (asking.ended) return;
   const notes =
@@ -371,6 +380,7 @@ async function playActor(host: RolePlayHost, demandId: string): Promise<void> {
     join(host.cwd, `${demandId}.txt`),
     `${demandId}: written by the fake Actor\n${carried}${notes}`,
   );
+  await playFix(host, demandId, attempt);
   if (actorToken(host.text, 'effects', demandId) !== undefined) {
     const commit = await host.call('git_commit', { message: `${demandId}: write ${demandId}.txt` });
     await host.say(`git_commit: ${commit.isError ? 'refused' : 'done'} ${commit.text}`);
@@ -384,6 +394,62 @@ async function playActor(host: RolePlayHost, demandId: string): Promise<void> {
     }
   }
   await submit(host, 'submit', { result: { file: `${demandId}.txt` } });
+}
+
+/**
+ * The tokens `#actor-browse` and `#actor-show` (P21 of Phase 12): the Actor opens a page in the
+ * browser of the scenario, and offers a file of its worktree to the interface of the Producer. A
+ * refusal (the browser tools are not listed for the role) is said and does not stop the Actor.
+ */
+async function playBrowse(host: RolePlayHost, demandId: string, attempt: number): Promise<void> {
+  const call = async (tool: string, args: Record<string, unknown>): Promise<void> => {
+    let reply: { isError: boolean; text: string };
+    try {
+      reply = await host.call(tool, args);
+    } catch (error) {
+      reply = { isError: true, text: String(error) };
+    }
+    await host.say(`${tool}: ${reply.isError ? 'refused' : 'done'} ${reply.text.slice(0, 200)}`);
+  };
+  const browse = actorToken(host.text, 'browse', demandId);
+  if (browse?.value !== undefined && (browse.attempt ?? attempt) === attempt) {
+    await call('browser_open', { url: browse.value });
+  }
+  const show = actorToken(host.text, 'show', demandId);
+  if (show?.value !== undefined && (show.attempt ?? attempt) === attempt) {
+    const [path = '', line] = show.value.split(':');
+    const wanted = Number(line);
+    await call('show_file', {
+      path,
+      ...(Number.isInteger(wanted) && wanted >= 1 ? { line: wanted } : {}),
+    });
+  }
+}
+
+/** Turns `data-bug="1"` into `data-fixed="1"` in the opening tags of `html` whose `id` is in `ids`. */
+export function fixIndicated(html: string, ids: readonly string[]): string {
+  return html.replaceAll(/<[a-zA-Z][^<>]*>/g, (tag) => {
+    const id = /\sid="([^"]*)"/.exec(tag)?.[1];
+    return id !== undefined && ids.includes(id)
+      ? tag.replace('data-bug="1"', 'data-fixed="1"')
+      : tag;
+  });
+}
+
+/** The token `#actor-fix` (P21): corrects the elements the Producer indicated, in a file of the worktree. */
+async function playFix(host: RolePlayHost, demandId: string, attempt: number): Promise<void> {
+  const fix = actorToken(host.text, 'fix', demandId);
+  if (fix?.value === undefined || (fix.attempt ?? attempt) !== attempt) return;
+  const [file = '', list = ''] = fix.value.split(':');
+  const path = resolve(host.cwd, file);
+  if (file === '' || isAbsolute(file) || file.split(/[\\/]/).includes('..')) {
+    await host.say(`fix: ${file} is not a file of the worktree`);
+    return;
+  }
+  const ids = list.split(',').filter((id) => id !== '');
+  const before = await readFile(path, 'utf8');
+  await writeFile(path, fixIndicated(before, ids));
+  await host.say(`fix: ${file} corrected for ${ids.join(', ')}`);
 }
 
 /**
@@ -865,9 +931,44 @@ function directivesOf(text: string): string[] {
 }
 
 /**
+ * `#ot-fix-indicated <file>` (P21 of Phase 12): the Producer indicated elements of a page in the
+ * Browser panel and sent them to the chat, where each one is an attachment `I<n>-web_element.txt`
+ * (the message lists them as `- A<n>: I<n>-web_element.txt (...)`). The Director reads each one,
+ * takes the `id` of the element from its HTML (or from the selector of the header) and opens a play
+ * whose first demand corrects exactly those elements in `<file>` (the token `#actor-fix`).
+ */
+async function playFixIndicated(host: RolePlayHost, file: string): Promise<void> {
+  const attachments = [...host.text.matchAll(/^- (A\d+): I\d+-web_element\.txt\b/gm)].map(
+    (match) => match[1] ?? '',
+  );
+  const ids: string[] = [];
+  for (const attachment of attachments) {
+    const reply = await host.call('read_attachment', { id: attachment });
+    const structured = reply.structured;
+    const body =
+      isRecord(structured) && typeof structured.content === 'string'
+        ? structured.content
+        : reply.text;
+    // The header is `I1 [web_element] #titulo (page)`, then the HTML of the element.
+    const found =
+      /\sid=\\?"([^"\\]+)\\?"/.exec(body)?.[1] ?? /\[web_element\] #([\w-]+)/.exec(body)?.[1];
+    await host.say(`read ${attachment}: ${found === undefined ? 'no id' : `element ${found}`}`);
+    if (found !== undefined && !ids.includes(found)) ids.push(found);
+  }
+  if (ids.length === 0) {
+    await host.say('fake agent: no indicated element to correct');
+    return;
+  }
+  const need = `Correct the indicated elements of ${file} #actor-fix:alpha=${file}:${ids.join(',')} #outcome:approved`;
+  const reply = await host.call('open_play', { need });
+  await host.say(`opened: ${reply.text}`);
+}
+
+/**
  * A turn of the Director of a generic chat: `#ot-chat <text>` is a simple question it answers
  * itself; `#ot-consult <question>` (with `#ot-attach A1 A2`) is a hard one it hands to the
- * Consultant with `consult`; `#ot-read A1 A2` reads attachments itself. A prompt that carries the
+ * Consultant with `consult`; `#ot-read A1 A2` reads attachments itself; `#ot-fix-indicated <file>`
+ * opens a play that corrects the web elements the Producer indicated. A prompt that carries the
  * state summary (a Director that woke up) says so.
  */
 async function playChat(host: RolePlayHost): Promise<boolean> {
@@ -887,6 +988,11 @@ async function playChat(host: RolePlayHost): Promise<boolean> {
     });
     for (const line of wake) await host.say(line);
     await host.say(`${reply.isError ? 'consult refused' : 'consulted'}: ${reply.text}`);
+    return true;
+  }
+  const fixFile = markerOf(text, '#ot-fix-indicated(?![-\\w])');
+  if (fixFile !== undefined && fixFile !== '') {
+    await playFixIndicated(host, fixFile);
     return true;
   }
   const read = markerOf(text, '#ot-read(?![-\\w])');
