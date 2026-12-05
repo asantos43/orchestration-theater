@@ -75,11 +75,12 @@ export async function startTuiTestDaemon(
       connector: directoryConnector(createNodeDaemonDirectory({ dataDir })),
       dispose: async () => {
         await daemon.stop();
-        await rm(dataDir, { recursive: true, force: true });
+        // Windows: a write of the layout can still be closing when the daemon stops (ENOTEMPTY).
+        await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       },
     };
   } catch (error) {
-    await rm(dataDir, { recursive: true, force: true });
+    await rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     throw error;
   }
 }
