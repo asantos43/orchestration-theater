@@ -298,6 +298,7 @@ describe('daemon event registry', () => {
       'api.pair.issued',
       'api.pair.completed',
       'api.pair.rejected',
+      'api.pair.throttled',
       'api.device.revoked',
       'discovery.found',
       'discovery.lost',

@@ -111,4 +111,108 @@ describe('DeviceStore', () => {
     // Across a restart.
     expect((await open()).extrasOf(added.id)).toEqual({ key, originId: 'abcdefgh' });
   });
+
+  describe('idle expiry (P21c, A7)', () => {
+    const DAY = 86_400_000;
+    const expired: { deviceId: string; devices: number }[] = [];
+    const openWith = (idleExpiryMs: number | null | undefined) =>
+      DeviceStore.open({
+        file,
+        now: () => clock.at,
+        logger: createSilentLogger(),
+        saveEveryMs: 1,
+        ...(idleExpiryMs === undefined ? {} : { idleExpiryMs }),
+        onIdleExpired: (event) => expired.push(event),
+      });
+
+    beforeEach(() => {
+      expired.length = 0;
+      clock.at = 1_000;
+    });
+
+    it('refuses a token idle past the limit, removes the device and tells it once', async () => {
+      const store = await openWith(90 * DAY);
+      const added = await store.add('Phone');
+      const session = store.authenticate(added.token);
+      clock.at = 1_000 + 90 * DAY - 1;
+      expect(store.authenticate(added.token)?.id).toBe(added.id);
+      // Used just now: the idle time starts over from the last use.
+      clock.at += 90 * DAY - 1;
+      expect(store.authenticate(added.token)?.id).toBe(added.id);
+      expect(expired).toEqual([]);
+      clock.at += 90 * DAY;
+      expect(store.authenticate(added.token)).toBeUndefined();
+      expect(expired).toEqual([{ deviceId: added.id, devices: 0 }]);
+      expect(session?.signal.aborted).toBe(true);
+      expect(store.authenticate(added.token)).toBeUndefined();
+      expect(expired).toHaveLength(1);
+      await store.flush();
+      expect((await openWith(90 * DAY)).size).toBe(0);
+    });
+
+    it('counts a device that was never used from its pairing', async () => {
+      const store = await openWith(10 * DAY);
+      const added = await store.add('Phone');
+      clock.at = 1_000 + 10 * DAY;
+      expect(store.authenticate(added.token)).toBeUndefined();
+      expect(expired).toEqual([{ deviceId: added.id, devices: 0 }]);
+    });
+
+    it('sweeps the idle ones on list, size and add, once a minute, and keeps the used ones', async () => {
+      const store = await openWith(10 * DAY);
+      const idle = await store.add('Idle');
+      const busy = await store.add('Busy');
+      clock.at += 9 * DAY;
+      expect(store.authenticate(busy.token)?.id).toBe(busy.id);
+      clock.at += 2 * DAY;
+      expect(store.list().map((device) => device.id)).toEqual([busy.id]);
+      expect(expired).toEqual([{ deviceId: idle.id, devices: 1 }]);
+      expect(store.size).toBe(1);
+      clock.at += 10 * DAY;
+      const fresh = await store.add('Fresh');
+      expect(fresh.devices).toBe(1);
+      expect(expired.map((event) => event.deviceId)).toEqual([idle.id, busy.id]);
+    });
+
+    it('has no limit when the key is off, or left out', async () => {
+      for (const limit of [null, undefined]) {
+        const store = await openWith(limit);
+        const added = await store.add('Phone');
+        clock.at += 3650 * DAY;
+        expect(store.authenticate(added.token)?.id).toBe(added.id);
+        expect(expired).toEqual([]);
+        await store.revoke(added.id);
+      }
+    });
+
+    it('starts a device paired before the field existed counting from the first read', async () => {
+      const hash = 'ab'.repeat(32);
+      const legacy = { id: 'old', name: 'Old', hash, createdAt: 1, lastSeenAt: null };
+      await writeFile(file, JSON.stringify({ version: 1, devices: [legacy] }));
+      clock.at = 400 * DAY;
+      const store = await openWith(90 * DAY);
+      // Paired 400 days ago and never used, yet it is still there: it counts from now.
+      expect(store.size).toBe(1);
+      expect(expired).toEqual([]);
+      await store.flush();
+      const saved = JSON.parse(await readFile(file, 'utf8')) as {
+        devices: { idleFrom?: number }[];
+      };
+      expect(saved.devices[0]?.idleFrom).toBe(400 * DAY);
+      clock.at += 91 * DAY;
+      expect(store.size).toBe(0);
+      expect(expired).toEqual([{ deviceId: 'old', devices: 0 }]);
+    });
+
+    it('removes at open a device whose last use is past the limit', async () => {
+      const store = await openWith(undefined);
+      const added = await store.add('Phone');
+      clock.at += 1;
+      store.authenticate(added.token);
+      await store.flush();
+      clock.at += 100 * DAY;
+      expect((await openWith(90 * DAY)).size).toBe(0);
+      expect(expired).toEqual([{ deviceId: added.id, devices: 0 }]);
+    });
+  });
 });

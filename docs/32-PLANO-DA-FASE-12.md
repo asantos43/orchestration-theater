@@ -100,7 +100,7 @@ Lido no código em 2026-12-01 [V]:
 | P18 | `api.remote: vpn` e `proxy` (N396), TLS com impressão digital fixada, pareamento por código de 6 dígitos, tokens por aparelho e a aba Daemons | 5 | P4 | P19, P20 | P18a (daemon, client e CLI; escolhas de segurança aceitas na N411) feito (#554); P18b (aba Daemons) feito (#595) |
 | P19 | Autodescoberta na tailnet (`discovery.mode: tailnet`, N381) | 5 | P6, P18 | P20 | feito (#600) |
 | P20 | A peça no `WorkflowRuntime` (N338) | 6 | P0 | as ondas 2 a 5 | feito (#542) |
-| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (#611); e2e de aceite feito (#612); P21b (desafio da extensão e id) feito (branch `fase12/p21b-extensao-daemon`); P21c e P21d (fidelidade web em `fail`, N440) a fazer |
+| P21 | Aceite da fase, com a revisão de segurança da API remota (N396) | 6 | P1 a P20, com o P1b, o P1c, o P9b e o P15b | nada | revisão de segurança feita (N439); P21a (escopo por rota e porta própria do proxy) feito (#611); e2e de aceite feito (#612); P21b (desafio da extensão e id) feito (#613); P21c (limite do pareamento, pino nos sockets, expiração por ociosidade e nome limpo) feito (#614); P21d (fidelidade web em `fail`, N440) feito (branch `fase12/p21d-fidelidade`); falta o roteiro do dono (a extensão no Opera real e o olhar visual, [docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) |
 | P22a | Fidelidade da TUI ao mockup (N402): comparação célula a célula, o job `tui-fidelity` e as correções das diferenças | 1 | P5 | P1 a P4, P6 | feito (branch `fase12/p22a-fidelidade-tui`) |
 | P22b | Telas novas da Fase 12 no `tui.html`, com a revisão do dono (N402, N403 e N404) | 1 | P1 | P2 a P6, P22a | feito (#544) |
 | P22c | Janela "Sobre", splash e chaves `ui.about.*` na TUI (N404) | 1 | P22b | P22d, P22e | feito (branch `fase12/p22c-sobre-teclas`) |
@@ -949,11 +949,20 @@ Registra a ponte `PlayStageHost` no `compose.ts` com o host real. A `play` passa
 - **P21b (A3 e A4)**, feito (branch `fase12/p21b-extensao-daemon`; detalhes na seção do P17 e na N439; as [proposta] foram confirmadas pelo dono em 2026-12-05):
   - desafio HMAC com o `daemonId` antes de a extensão mandar o token (`browser.extension.verify_daemon: challenge` ou `off`);
   - a Origin da extensão conferida contra `browser.extension.allowed_ids`.
-- **P21c (A5, A6, A7 e A9)**, a fazer:
-  - limite por janela no resgate do código, com o evento `api.pair.throttled`;
-  - pino do certificado no `wss` do chat;
-  - `api.remote_device_idle_expiry` (padrão de 90 dias [proposta]);
-  - limpeza do `name` do pareamento no evento.
+- **P21c (A5, A6, A7 e A9)**, feito (branch `fase12/p21c-pareamento`; [proposta] os nomes, os padrões e o código `rate_limited`):
+  - **A5**, limite por janela no resgate do código, comum ao aparelho, à web e à extensão (`POST /v1/pair/redeem`, `POST /v1/web/session` e `POST /v1/extension/pair`):
+    - chaves `api.pair.throttle` (`window` ou `off`; padrão `window`), `api.pair.throttle_max` (padrão 10 falhas) e `api.pair.throttle_window` (padrão `1m`);
+    - com a janela cheia, a recusa é 429 com o código novo `rate_limited` (`details.reason: throttled`, `retryAfterMs` e `Retry-After`), antes de olhar o código, então não gasta tentativa dele; a recusa não conta como falha, e o bloqueio acaba uma janela depois da última falha de verdade; `devices_full` não é falha;
+    - evento `api.pair.throttled` (`surface`, `retryAfterMs`, `suppressed`), no máximo um por `api.rejection_events.every`;
+    - custo [proposta]: quem alcança o endereço pode segurar o pareamento falhando de propósito; o dono espera a janela ou põe a chave em `off`.
+  - **A6**, pino do certificado nos sockets em Node:
+    - `pinnedWebSocket(fingerprint)` em `@otheater/client/node` usa o mesmo agente do `pinnedFetch` (o SHA-256 é conferido no handshake, antes do pedido de upgrade, que leva o ticket na URL); o `ApiClient` ganhou a opção `webSocket` e o `DaemonDirectory` a `webSocketFor`, e o `createNodeDaemonDirectory` fixa os sockets de chat, terminal e navegador de uma entrada com impressão digital;
+    - [proposta] `ws` 8.23.0 (já autorizado na N164) entra como dependência do `@otheater/client`, só no subcaminho `node`;
+    - [N] no navegador não há como fixar: o `WebSocket` dele não tem gancho no certificado, e a web não mudou;
+    - [N] uma impressão digital que não confere volta como evento `error` do socket, e o socket do chat pode tentar de novo pelo recuo comum, em vez de parar de vez.
+  - **A7**, `api.remote_device_idle_expiry` (duração ou `off`; padrão `90d` [proposta]): o último uso do token já era guardado com escrita limitada; um aparelho parado além do prazo é recusado e removido, com o evento `api.device.revoked` e `reason: idle`; aparelho antigo sem data de uso começa a contar da primeira leitura. A varredura acontece nos acessos (no máximo uma por minuto), sem timer: o evento pode atrasar até o próximo acesso. [N] não vale para a lista de extensões, e um aparelho com um único stream longo e nenhuma requisição pode expirar.
+  - **A9**, `cleanPairName` (`@otheater/protocol`) limpa o `name` num só lugar, usado pelo aparelho e pela extensão por `requirePairName` (a sessão web não tem nome): NFC, sem sequências de escape (CSI, OSC, C1), sem controles, bidi, largura zero e BOM, espaços dobrados, no máximo 64 unidades; um nome sem nada imprimível é 400 e não gasta o código. O corpo da requisição aceita até 256 unidades antes da limpeza.
+  - testes novos: `pair-throttle.test.ts`, `pinned-websocket.test.ts`, e casos no `vpn.e2e.test.ts` (429, nome hostil e pino do socket), no `gateway.test.ts` e no `devices.test.ts`.
 - **P21d (N440)**, feito (branch `fase12/p21d-fidelidade`): a fidelidade web voltou a `fail` (`web.fidelity.mode`), com as diferenças corrigidas na web, e a comparação cobre as quatro telas pendentes (workflows, cartão de permissão, paleta e tela dividida) e o assistente; `PENDING_SCREENS` ficou vazia. Rodada local [V]: 120 capturas, 0 acima do limite de 0,2%.
 
 ### P22a. Fidelidade da TUI ao mockup (N402)

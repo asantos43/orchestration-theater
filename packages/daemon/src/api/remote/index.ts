@@ -14,6 +14,8 @@ import type {
 import type { Logger } from '../../logger.js';
 import type { SituationSink } from '../../situations.js';
 import { ApiFailure, type ApiHandlers } from '../handlers.js';
+import { requirePairName } from '../pair-name.js';
+import type { PairThrottle } from '../pair-throttle.js';
 import type { DeviceSession, DeviceStore } from './devices.js';
 import { hostWithPort } from './interfaces.js';
 import type { PairCodes } from './pair-code.js';
@@ -85,6 +87,11 @@ export interface RemoteGatewayOptions {
   readonly deviceScope?: ApiRemoteDeviceScope;
   readonly devices: DeviceStore;
   readonly pairCodes: PairCodes;
+  /**
+   * The limit by window of the redeems (P21c, A5), shared with the web and the extension. Left out: no
+   * limit by window, only the one per code.
+   */
+  readonly pairThrottle?: PairThrottle;
   readonly maxDevices: number;
   /**
    * Whether `GET /v1/discovery/beacon` is answered with no token on the VPN channel (Phase 12, P19;
@@ -379,10 +386,16 @@ export class RemoteGateway {
     handlers.register(
       'redeemPairCode',
       async ({ body }) => {
+        // The name is cleaned before the code is spent (P21c, A9): nothing of it is left to clean
+        // when it reaches the list, the event or the log, and a name with nothing left costs no code.
+        const name = requirePairName(body.name);
+        this.#options.pairThrottle?.guard('device');
         const outcome = this.pairCodes.redeem(body.code, () =>
           this.devices.size >= maxDevices ? 'devices_full' : undefined,
         );
         if (!outcome.ok) {
+          // A full list is not a failure: the code was right (P21c).
+          if (outcome.reason !== 'devices_full') this.#options.pairThrottle?.failed();
           this.#recordRejected(outcome.reason);
           if (outcome.reason === 'devices_full') {
             throw new ApiFailure('conflict', 'The list of devices is full', {
@@ -393,7 +406,7 @@ export class RemoteGateway {
             details: { reason: outcome.reason },
           });
         }
-        const added = await this.devices.add(body.name);
+        const added = await this.devices.add(name);
         situations?.record('api.pair.completed', { deviceId: added.id, devices: added.devices });
         logger.info({ deviceId: added.id, devices: added.devices }, 'a device was paired');
         return new Response(

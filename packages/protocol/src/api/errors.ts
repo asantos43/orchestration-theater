@@ -25,6 +25,11 @@ export const API_ERROR_STATUS = {
   payload_too_large: 413,
   /** [proposta] The profile or the spending cap has no room left (`QuotaExhausted` of the core). */
   quota_exhausted: 429,
+  /**
+   * [proposta] Too many failed attempts to redeem a pairing code in a window of time (P21c, A5,
+   * N439): `details.reason` is `throttled` and `Retry-After` says when to try again.
+   */
+  rate_limited: 429,
   /** The secret vault is locked and only the user can unlock it. */
   vault_locked: 503,
   /** An adapter or a limit of the daemon (open streams) cannot serve now; retrying later may work. */

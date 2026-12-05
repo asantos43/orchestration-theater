@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import type { DaemonConfig } from '../../config.js';
 import type { Logger } from '../../logger.js';
 import type { SituationSink } from '../../situations.js';
+import type { PairThrottle } from '../pair-throttle.js';
+import { makePairThrottle } from '../pair-throttle.js';
 import { resolveWebDist } from './dist.js';
 import { WebGateway } from './index.js';
 
@@ -11,6 +13,11 @@ export interface StartWebOptions {
   readonly execPath?: string;
   readonly moduleUrl?: string;
   readonly random?: (size: number) => Buffer;
+  /**
+   * The limit by window of the redeems (P21c, A5), the one the three pairings share. Left out, the
+   * gateway makes its own from `api.pair.throttle*` (a test of the web alone).
+   */
+  readonly pairThrottle?: PairThrottle;
 }
 
 /**
@@ -54,6 +61,7 @@ export async function startWebGateway(
     rejectionWindowMs: config.api.rejection_events.every,
     now,
     logger,
+    pairThrottle: options.pairThrottle ?? makePairThrottle(config, { now, logger, situations }),
     ...(situations === undefined ? {} : { situations }),
     ...(options.random === undefined ? {} : { random: options.random }),
   });

@@ -45,7 +45,7 @@ describe('the browser extension routes (Phase 12, P17 part a)', () => {
     });
   });
 
-  it('take a code of six digits and a name with no control characters to pair', () => {
+  it('take a code of six digits and a name to clean (P21c) to pair', () => {
     expect(ExtensionPairRequestSchema.safeParse({ code: '012345', name: 'Opera' }).success).toBe(
       true,
     );
@@ -54,9 +54,14 @@ describe('the browser extension routes (Phase 12, P17 part a)', () => {
         false,
       );
     }
+    // The name is cleaned by `cleanPairName`, not refused by the body (P21c, A9).
     expect(ExtensionPairRequestSchema.safeParse({ code: '123456', name: 'a\nb' }).success).toBe(
-      false,
+      true,
     );
+    expect(ExtensionPairRequestSchema.safeParse({ code: '123456', name: '' }).success).toBe(false);
+    expect(
+      ExtensionPairRequestSchema.safeParse({ code: '123456', name: 'x'.repeat(257) }).success,
+    ).toBe(false);
     expect(
       ExtensionPairRequestSchema.safeParse({ code: '123456', name: 'Opera', extra: 1 }).success,
     ).toBe(false);

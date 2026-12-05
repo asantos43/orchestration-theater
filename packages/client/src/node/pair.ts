@@ -35,7 +35,10 @@ export interface RedeemPairCodeOptions {
 /** Why a pairing did not go through: what the daemon said (`status`, `reason`), or that it was not reached. */
 export class PairingError extends Error {
   readonly status: number | undefined;
-  /** `wrong_code`, `expired`, `used`, `too_many_attempts` or `devices_full` when the daemon said it. */
+  /**
+   * `wrong_code`, `expired`, `used`, `too_many_attempts` or `devices_full` when the daemon said it; with
+   * status 429 it is `throttled` (too many failed pairings in the window, P21c, A5): try again later.
+   */
   readonly reason: string | undefined;
 
   constructor(

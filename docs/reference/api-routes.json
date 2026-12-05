@@ -17,6 +17,7 @@
               "conflict",
               "payload_too_large",
               "quota_exhausted",
+              "rate_limited",
               "vault_locked",
               "unavailable",
               "recovering",
@@ -6164,6 +6165,9 @@
         "409": [
           "conflict"
         ],
+        "429": [
+          "rate_limited"
+        ],
         "500": [
           "internal"
         ]
@@ -6178,8 +6182,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            "maxLength": 256
           }
         },
         "required": [
@@ -10375,6 +10378,9 @@
         "409": [
           "conflict"
         ],
+        "429": [
+          "rate_limited"
+        ],
         "500": [
           "internal"
         ]
@@ -10389,8 +10395,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            "maxLength": 256
           }
         },
         "required": [
@@ -18891,6 +18896,7 @@
                       "conflict",
                       "payload_too_large",
                       "quota_exhausted",
+                      "rate_limited",
                       "vault_locked",
                       "unavailable",
                       "recovering",
@@ -21038,6 +21044,7 @@
                       "conflict",
                       "payload_too_large",
                       "quota_exhausted",
+                      "rate_limited",
                       "vault_locked",
                       "unavailable",
                       "recovering",
@@ -21919,6 +21926,7 @@
                       "conflict",
                       "payload_too_large",
                       "quota_exhausted",
+                      "rate_limited",
                       "vault_locked",
                       "unavailable",
                       "recovering",
@@ -38551,6 +38559,9 @@
         ],
         "403": [
           "forbidden"
+        ],
+        "429": [
+          "rate_limited"
         ],
         "500": [
           "internal"
