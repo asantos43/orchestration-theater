@@ -781,6 +781,54 @@ export const WebWorkflowsConfigSchema = z.strictObject({
 });
 export type WebWorkflowsConfig = z.output<typeof WebWorkflowsConfigSchema>;
 
+// ---- The setup assistant, the new project and the side chat of the web (P9b of Phase 12) --------
+
+/**
+ * `web.setup.git_init` [proposta] (P9b): what the new-project dialog does when the chosen folder has
+ * no git. `ask` (default) shows the "start a git repository" switch, on; `always` starts the
+ * repository without asking; `never` does not start it (the daemon then answers `needs_init` if it
+ * needs one, and the dialog says so).
+ */
+export const WEB_SETUP_GIT_INIT_MODES = ['ask', 'always', 'never'] as const;
+export type WebSetupGitInitMode = (typeof WEB_SETUP_GIT_INIT_MODES)[number];
+
+/**
+ * `web.setup.first_run` [proposta] (P9b): what the web does when the daemon says a first run is
+ * needed (`GET /v1/setup`, `firstRunNeeded`). `auto` (default) opens the setup assistant by itself;
+ * `manual` leaves it to the palette entry ("Setup assistant").
+ */
+export const WEB_SETUP_FIRST_RUN_MODES = ['auto', 'manual'] as const;
+export type WebSetupFirstRunMode = (typeof WEB_SETUP_FIRST_RUN_MODES)[number];
+
+/** `web.setup` (P9b of Phase 12). */
+export const WebSetupConfigSchema = z.strictObject({
+  git_init: z.enum(WEB_SETUP_GIT_INIT_MODES).default('ask'),
+  first_run: z.enum(WEB_SETUP_FIRST_RUN_MODES).default('auto'),
+});
+export type WebSetupConfig = z.output<typeof WebSetupConfigSchema>;
+
+/**
+ * `web.side_chat.dock` [proposta] (P9b): where the side chat (the conversation that runs beside the
+ * main one, with no effect on it) opens. `auto` (default) docks it beside the work panel when the
+ * width allows and opens it as a tab when not; `tab` always as a tab; `off` has no side chat.
+ */
+export const WEB_SIDE_CHAT_DOCK_MODES = ['auto', 'tab', 'off'] as const;
+export type WebSideChatDockMode = (typeof WEB_SIDE_CHAT_DOCK_MODES)[number];
+
+/**
+ * `web.side_chat.context` [proposta] (P9b): what the side chat carries. `active_tab` (default) the
+ * context of the tab that is active; `none` only what the person types.
+ */
+export const WEB_SIDE_CHAT_CONTEXT_MODES = ['active_tab', 'none'] as const;
+export type WebSideChatContextMode = (typeof WEB_SIDE_CHAT_CONTEXT_MODES)[number];
+
+/** `web.side_chat` (P9b of Phase 12). */
+export const WebSideChatConfigSchema = z.strictObject({
+  dock: z.enum(WEB_SIDE_CHAT_DOCK_MODES).default('auto'),
+  context: z.enum(WEB_SIDE_CHAT_CONTEXT_MODES).default('active_tab'),
+});
+export type WebSideChatConfig = z.output<typeof WebSideChatConfigSchema>;
+
 // ---- The tab Agenda ------------------------------------------------------------------------------
 
 /**

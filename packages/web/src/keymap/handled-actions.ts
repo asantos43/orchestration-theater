@@ -5,8 +5,7 @@
  * the help and the shortcuts tab list only these: an action with no handler on the page would be a
  * key that does nothing. What is not here is left out on purpose and listed in the report of P10:
  * `tabs.open.directives` (the web has the Orders tab, `tabs.openOrders`), `tabs.open.workflows` (no
- * tab until P15b), `scenarios.new` (waits for P9b) and the actions of the chat, which belong to the
- * chat's own keys.
+ * tab until P15b) and the actions of the chat, which belong to the chat's own keys.
  */
 
 /** The tab each "go to the tab" action opens (the ids of the registry of tabs of the web). */
@@ -45,6 +44,7 @@ export const HANDLED_ACTIONS: ReadonlySet<string> = new Set([
   'scenarios.go7',
   'scenarios.go8',
   'scenarios.go9',
+  'scenarios.new',
   'scenarios.reopen',
   'scenarios.rename',
   'scenarios.archive',

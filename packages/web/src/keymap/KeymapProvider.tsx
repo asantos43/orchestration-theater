@@ -25,6 +25,7 @@ import { newIdempotencyKey } from '../components/chat/use-director.js';
 import { useShell } from '../context.js';
 import { useSidebarScenarios } from '../scenario-items.js';
 import { useSelectedScenario } from '../selected-scenario.js';
+import { useOptionalSetupUi } from '../setup/SetupProvider.js';
 import { useTuiTranslate } from '../tui-translate.js';
 import { HANDLED_ACTIONS, SKIPPED_IN_TEXT, TAB_OF_ACTION } from './handled-actions.js';
 import {
@@ -87,6 +88,9 @@ export function useKeymapUi(): KeymapUi {
 
 type Overlay = 'palette' | 'search' | undefined;
 
+/** The palette line that opens the setup assistant (it is not an action of the registry). */
+const SETUP_WIZARD_ENTRY = 'setup:wizard';
+
 interface RenameState {
   readonly id: string;
   readonly name: string;
@@ -138,6 +142,7 @@ export function KeymapProvider(props: KeymapProviderProps) {
   const sidebar = useSidebarScenarios();
   const { selected, select } = useSelectedScenario();
   const shell = useShell();
+  const setup = useOptionalSetupUi();
 
   const environment = useMemo(() => detectWebEnvironment(navigator.userAgent), []);
   const webKeymap = useMemo(() => resolveWebKeymap(settings, environment), [settings, environment]);
@@ -327,6 +332,9 @@ export function KeymapProvider(props: KeymapProviderProps) {
           );
           return;
         }
+        case 'scenarios.new':
+          setup?.openProject();
+          return;
         case 'scenarios.rename': {
           if (selected === undefined) return;
           const name = sidebar.items.find((item) => item.id === selected)?.name ?? selected;
@@ -377,6 +385,7 @@ export function KeymapProvider(props: KeymapProviderProps) {
       scenarios,
       update,
       showNotice,
+      setup,
       t,
     ],
   );
@@ -404,8 +413,9 @@ export function KeymapProvider(props: KeymapProviderProps) {
 
   // ---- the keys ------------------------------------------------------------------------------
 
-  const latest = useRef({ run, overlay: overlay !== undefined || rename !== undefined });
-  latest.current = { run, overlay: overlay !== undefined || rename !== undefined };
+  const dialogOpen = overlay !== undefined || rename !== undefined || setup?.open === true;
+  const latest = useRef({ run, overlay: dialogOpen });
+  latest.current = { run, overlay: dialogOpen };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -465,6 +475,23 @@ export function KeymapProvider(props: KeymapProviderProps) {
     });
   }, [rows, tuiT, t]);
 
+  // The assistant has no key of its own: it is a line of the palette (mockup: "Configuração"). [proposta]
+  const setupEntries = useMemo<PaletteEntry[]>(
+    () =>
+      setup === undefined
+        ? []
+        : [
+            {
+              id: SETUP_WIZARD_ENTRY,
+              section: 'commands',
+              title: t('setup.palette.wizard'),
+              right: '',
+              group: t('palette.groupSetup'),
+            },
+          ],
+    [setup, t],
+  );
+
   const entries = useMemo<readonly PaletteEntry[]>(
     () =>
       overlay === 'search'
@@ -472,17 +499,19 @@ export function KeymapProvider(props: KeymapProviderProps) {
         : [
             ...commandEntries.filter((entry) => entry.section === 'screens'),
             ...commandEntries.filter((entry) => entry.section !== 'screens'),
+            ...setupEntries,
             ...scenarioEntries,
           ],
-    [overlay, commandEntries, scenarioEntries],
+    [overlay, commandEntries, setupEntries, scenarioEntries],
   );
 
   const runEntry = useCallback(
     (entry: PaletteEntry) => {
       if (entry.id.startsWith('scenario:')) select(entry.id.slice('scenario:'.length));
+      else if (entry.id === SETUP_WIZARD_ENTRY) setup?.openWizard();
       else run(entry.id);
     },
-    [select, run],
+    [select, run, setup],
   );
 
   const mode: PaletteMode = overlay === 'search' ? 'scenarios' : 'commands';
