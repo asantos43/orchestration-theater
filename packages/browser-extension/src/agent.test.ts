@@ -395,6 +395,33 @@ describe('the popup', () => {
     expect(shared).toMatchObject({ ok: true, status: { activeShared: true } });
   });
 
+  it('turns indicate mode on and off for the active tab of the agent, by the button', async () => {
+    const env = await connected();
+    await ensureTab(env, 1);
+    env.chrome.activeTabId = [...env.chrome.tabs.keys()][0];
+    expect(await ask(env, { type: 'status' })).toMatchObject({
+      ok: true,
+      status: { indicating: false },
+    });
+    expect(await ask(env, { type: 'indicate' })).toMatchObject({
+      ok: true,
+      status: { indicating: true },
+    });
+    expect(env.chrome.methods()).toContain('Overlay.setInspectMode');
+    expect(await ask(env, { type: 'indicate' })).toMatchObject({
+      ok: true,
+      status: { indicating: false },
+    });
+  });
+
+  it('has no indicate state for a tab the agent does not hold', async () => {
+    const env = await connected();
+    env.chrome.activeTabId = env.chrome.addTab();
+    const reply = await ask(env, { type: 'indicate' });
+    expect(reply).toMatchObject({ ok: true });
+    expect(reply.ok && reply.status.indicating).toBeUndefined();
+  });
+
   it('stops and resumes by the buttons', async () => {
     const env = await connected();
     expect(await ask(env, { type: 'stop' })).toMatchObject({ ok: true, status: { stopped: true } });

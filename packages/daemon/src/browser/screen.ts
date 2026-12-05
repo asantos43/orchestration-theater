@@ -448,6 +448,46 @@ export class BrowserScreenService {
     }
   }
 
+  /**
+   * The Producer picked an element in the browser itself (the extension's indicate mode, P17b): the same
+   * `browser.annotation.added` event as a pick on the screen. The page is not trusted: the element is
+   * cut and checked like any other (`checkedElement`). With `browser.indicate.mode: off` nothing is
+   * recorded and the refusal is an event (`browser.screen.denied`, `indicate_off`). Never throws.
+   */
+  async picked(scenarioId: string, found: BrowserElementInfo): Promise<void> {
+    try {
+      const settings = await this.#o.tools.screenSettings(scenarioId);
+      if (settings.indicate.mode === 'off') {
+        this.#o.situations.record(
+          'browser.screen.denied',
+          { scenarioId, reason: 'indicate_off', request: 'inspect' },
+          { scenarioId },
+        );
+        return;
+      }
+      const element = checkedElement(found, settings.indicate);
+      if (element === null) return;
+      const page = await this.#o.tools.screenPage(scenarioId);
+      this.#o.situations.record(
+        'browser.annotation.added',
+        {
+          scenarioId,
+          kind: 'web_element',
+          host: hostOf(page?.url ?? ''),
+          selectorKind: element.selectorKind,
+          tag: element.tag,
+          ...(element.role === undefined ? {} : { role: element.role }),
+          textChars: element.text.length,
+          sensitive: element.sensitive,
+          ref: 0,
+        },
+        { scenarioId },
+      );
+    } catch (error) {
+      this.#o.logger.warn({ err: error, scenarioId }, 'a pick in the browser was not recorded');
+    }
+  }
+
   // ---- inside ----
 
   #freshStats(): CastStats {
@@ -567,6 +607,11 @@ export class BrowserScreenService {
       }
       feed.cast = cast;
       feed.stats = this.#freshStats();
+      // An adapter whose screencast can end on its own (the extension: its tab was closed, the Producer
+      // pressed "Parar") says so; the next tick starts another one when there is a page again.
+      void cast.ended?.then(() => {
+        if (feed.cast === cast) void this.#stopCast(feed, 'failed');
+      });
       this.#o.situations.record(
         'browser.screen.started',
         {
@@ -625,7 +670,7 @@ export class BrowserScreenService {
 
   async #stopCast(
     feed: Feed,
-    reason: 'viewers_left' | 'scenario_ended' | 'no_page' | 'daemon_stop',
+    reason: 'viewers_left' | 'scenario_ended' | 'no_page' | 'daemon_stop' | 'failed',
   ): Promise<void> {
     const cast = feed.cast;
     if (cast === undefined) return;

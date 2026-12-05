@@ -977,3 +977,105 @@ describe('indicating an element (P16 part 2)', () => {
     expect(odd?.box).toEqual({ x: -100_000, y: 100_000, width: 0, height: 0 });
   });
 });
+
+describe('the mirror that ends on its own, and the pick made in the browser (P17b)', () => {
+  const BUTTON: BrowserElementInfo = {
+    selector: 'role=button[name="Save"]',
+    selectorKind: 'role',
+    tag: 'button',
+    role: 'button',
+    name: 'Save',
+    text: 'Save',
+    html: '<button>Save</button>',
+    box: { x: 10, y: 10, width: 80, height: 30 },
+    sensitive: false,
+  };
+
+  it('a screencast that ends by itself is said as stopped (failed) and started again on the next tick', async () => {
+    const s = await setup();
+    await s.openPage();
+    const viewer = await s.join();
+    const original = s.session.startScreencast.bind(s.session);
+    const endings: (() => void)[] = [];
+    s.session.startScreencast = async (scope, options, onFrame) => {
+      const cast = await original(scope, options, onFrame);
+      const ended = new Promise<void>((resolve) => endings.push(resolve));
+      return { ...cast, ended };
+    };
+    await s.service.watch('s1', viewer);
+    expect(viewer.last('started')).toBeDefined();
+    endings[0]?.();
+    await until('the stop', () => viewer.last('stopped') !== undefined);
+    expect(viewer.last('stopped')).toEqual({ type: 'stopped', reason: 'failed' });
+    expect(s.situations.of('browser.screen.stopped')).toEqual([
+      expect.objectContaining({ scenarioId: 's1', reason: 'failed' }),
+    ]);
+    await until('the new screencast', () => s.session.screencasts.length === 2);
+  });
+
+  it('a screencast with no way to end by itself works as before', async () => {
+    const s = await setup();
+    await s.openPage();
+    const viewer = await s.join();
+    await s.service.watch('s1', viewer);
+    await tick(60);
+    expect(viewer.last('stopped')).toBeUndefined();
+    expect(s.session.screenCount('s1')).toBe(1);
+  });
+
+  it('a pick made in the browser is the same event as a pick on the screen, with no reference', async () => {
+    const s = await setup();
+    await s.openPage();
+    await s.service.picked('s1', BUTTON);
+    expect(s.situations.of('browser.annotation.added')).toEqual([
+      {
+        scenarioId: 's1',
+        kind: 'web_element',
+        host: 'localhost',
+        selectorKind: 'role',
+        tag: 'button',
+        role: 'button',
+        textChars: 4,
+        sensitive: false,
+        ref: 0,
+      },
+    ]);
+    const text = JSON.stringify(s.situations.of('browser.annotation.added'));
+    expect(text).not.toContain('Save');
+    expect(text).not.toContain('/app');
+  });
+
+  it('the page is not trusted for a pick either: a secret in the HTML makes it sensitive and empty', async () => {
+    const s = await setup();
+    await s.openPage();
+    await s.service.picked('s1', {
+      ...BUTTON,
+      tag: 'input',
+      text: 'hunter2-secret',
+      html: '<input type="password" value="hunter2-secret">',
+    });
+    expect(s.situations.of('browser.annotation.added')[0]).toMatchObject({
+      sensitive: true,
+      textChars: 0,
+    });
+    expect(JSON.stringify(s.situations.recorded)).not.toContain('hunter2-secret');
+  });
+
+  it('browser.indicate.mode off refuses a pick made in the browser as an event', async () => {
+    const s = await setup({ browser: { indicate: { mode: 'off' } } });
+    await s.openPage();
+    await s.service.picked('s1', BUTTON);
+    expect(s.situations.of('browser.annotation.added')).toEqual([]);
+    expect(s.situations.of('browser.screen.denied')).toEqual([
+      { scenarioId: 's1', reason: 'indicate_off', request: 'inspect' },
+    ]);
+  });
+
+  it('an element that does not hold together is not an indication, and a scenario that is gone never throws', async () => {
+    const s = await setup();
+    await s.openPage();
+    await s.service.picked('s1', { ...BUTTON, selector: '' });
+    await expect(s.service.picked('nope', BUTTON)).resolves.toBeUndefined();
+    expect(s.situations.of('browser.annotation.added')).toEqual([]);
+  });
+});

@@ -2,15 +2,19 @@
 import {
   AdapterUnavailable,
   BROWSER_SESSION_PORT_VERSION,
+  NotFound,
   type BrowserPageState,
   type BrowserProfileMode,
   type BrowserScope,
+  type BrowserScreenInput,
+  type BrowserScreenScope,
   type BrowserSession,
 } from '@otheater/core';
 import { describe, expect, it } from 'vitest';
 import { ProfileRouter } from './router.js';
 
 const PAGE: BrowserPageState = { url: 'https://example.test/', title: 'Example' };
+const LIMITS = { maxTextChars: 300, maxHtmlChars: 1200 };
 
 /** A browser that records what it was asked and answers with its own name in the title. */
 class RecordingSession implements BrowserSession {
@@ -189,5 +193,82 @@ describe('ProfileRouter', () => {
     await expect(router.closeScenario('s1')).resolves.toBeUndefined();
     await expect(router.close()).resolves.toBeUndefined();
     expect(other.calls).toEqual(['closeScenario s1', 'close']);
+  });
+});
+
+/** A side that has the mirror and the indicate mode, and says which scenarios it holds. */
+class ScreenSession extends RecordingSession {
+  held = new Set<string>();
+
+  holds(scenarioId: string): boolean {
+    return this.held.has(scenarioId);
+  }
+
+  startScreencast(scope: BrowserScreenScope) {
+    this.calls.push(`startScreencast ${scope.scenarioId}`);
+    return Promise.resolve({ stop: () => Promise.resolve() });
+  }
+
+  dispatchInput(scope: BrowserScreenScope, input: BrowserScreenInput) {
+    this.calls.push(`dispatchInput ${scope.scenarioId} ${input.kind}`);
+    return Promise.resolve();
+  }
+
+  elementAt(scope: BrowserScreenScope) {
+    this.calls.push(`elementAt ${scope.scenarioId}`);
+    return Promise.resolve(undefined);
+  }
+}
+
+const MIRROR_OPTIONS = { quality: 60, everyNthFrame: 2, maxWidth: 1280, maxHeight: 800 };
+
+describe('ProfileRouter: the mirror and the indicate mode', () => {
+  function screens(withOther = true) {
+    const extension = new ScreenSession('extension', ['extension'], true);
+    const other = new ScreenSession('other', ['shared', 'per_scenario']);
+    const router = new ProfileRouter(extension, withOther ? other : undefined);
+    return { extension, other, router };
+  }
+
+  it('sends the mirror, the input and the indication to the extension when it holds the scenario', async () => {
+    const { router, extension, other } = screens();
+    extension.held.add('s1');
+    await router.startScreencast({ scenarioId: 's1' }, MIRROR_OPTIONS, () => undefined);
+    await router.dispatchInput({ scenarioId: 's1' }, { kind: 'text', text: 'x' });
+    await router.elementAt({ scenarioId: 's1' }, { x: 1, y: 1 }, LIMITS);
+    expect(extension.calls).toEqual([
+      'startScreencast s1',
+      'dispatchInput s1 text',
+      'elementAt s1',
+    ]);
+    expect(other.calls).toEqual([]);
+  });
+
+  it('sends them to the other browser when the extension does not hold the scenario', async () => {
+    const { router, extension, other } = screens();
+    await router.startScreencast({ scenarioId: 's2' }, MIRROR_OPTIONS, () => undefined);
+    await router.dispatchInput({ scenarioId: 's2' }, { kind: 'text', text: 'x' });
+    await router.elementAt({ scenarioId: 's2' }, { x: 1, y: 1 }, LIMITS);
+    expect(other.calls).toEqual(['startScreencast s2', 'dispatchInput s2 text', 'elementAt s2']);
+    expect(extension.calls).toEqual([]);
+  });
+
+  it('is NotFound when neither side can do it: no other browser, or one with no screen', () => {
+    const { router } = screens(false);
+    expect(() =>
+      router.startScreencast({ scenarioId: 's2' }, MIRROR_OPTIONS, () => undefined),
+    ).toThrow(NotFound);
+    expect(() => router.dispatchInput({ scenarioId: 's2' }, { kind: 'text', text: 'x' })).toThrow(
+      NotFound,
+    );
+    expect(() => router.elementAt({ scenarioId: 's2' }, { x: 1, y: 1 }, LIMITS)).toThrow(NotFound);
+    const bare = new ProfileRouter(
+      new RecordingSession('extension', ['extension'], true),
+      new RecordingSession('other', ['shared']),
+    );
+    expect(() =>
+      bare.startScreencast({ scenarioId: 's1' }, MIRROR_OPTIONS, () => undefined),
+    ).toThrow(NotFound);
+    expect(() => bare.elementAt({ scenarioId: 's1' }, { x: 1, y: 1 }, LIMITS)).toThrow(NotFound);
   });
 });

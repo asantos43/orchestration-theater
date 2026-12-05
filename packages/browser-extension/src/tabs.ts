@@ -13,15 +13,27 @@ import type { SavedTab, Settings } from './settings.js';
  * - Fail closed: only the methods of {@link ALLOWED_METHODS} go through, `Page.navigate` takes only
  *   `http` and `https`, and what the extension forwards of the page (the paused requests) carries no
  *   body. What a page's browser says is cut to what the contract takes.
- * - Extension point for P17b: the indicate-mode overlay and the screencast of the tab hook in
- *   `#onEvent` (CDP events) and `cdp` (more allowed methods).
+ * - The mirror of the tab (P17b): `Page.startScreencast`, `Page.stopScreencast` and the acks of the
+ *   daemon are allowed methods, and `Page.screencastFrame` is forwarded with only what the daemon
+ *   reads (the JPEG, its size and the session id). A frame bigger than {@link MAX_FRAME_CHARS} would
+ *   not fit a message of the link: the extension acknowledges it itself (so the browser keeps
+ *   sending) and says `OTheater.frameDropped`.
+ * - Indicate mode (P17b), asked from the popup: the extension itself turns the browser's inspect
+ *   overlay on in the tab (`Overlay.setInspectMode`, which highlights what is under the mouse and
+ *   swallows the click, so the page never gets it). The Producer's click comes back as the CDP
+ *   event `Overlay.inspectNodeRequested`; the extension forwards only its node id as the event
+ *   `OTheater.picked`, and the daemon describes the node (it never trusts the page). The overlay is
+ *   one pick: it turns itself off after the click. No new permission: it is the `debugger` one.
  */
 
 /** The CDP methods the daemon may call; anything else is refused with `denied`. */
 export const ALLOWED_METHODS: ReadonlySet<string> = new Set([
   'Accessibility.enable',
   'Accessibility.getFullAXTree',
+  'DOM.describeNode',
+  'DOM.enable',
   'DOM.getBoxModel',
+  'DOM.getNodeForLocation',
   'DOM.resolveNode',
   'DOM.scrollIntoViewIfNeeded',
   'Fetch.continueRequest',
@@ -31,13 +43,34 @@ export const ALLOWED_METHODS: ReadonlySet<string> = new Set([
   'Input.insertText',
   'Page.captureScreenshot',
   'Page.navigate',
+  'Page.screencastFrameAck',
+  'Page.startScreencast',
+  'Page.stopScreencast',
   'Runtime.callFunctionOn',
   'Runtime.evaluate',
   'Runtime.releaseObjectGroup',
 ]);
 
-/** The CDP events that go to the daemon (the guard's), and nothing else of the page. */
-const FORWARDED_EVENTS: ReadonlySet<string> = new Set(['Fetch.requestPaused']);
+/** The CDP events that go to the daemon (the guard's and the mirror's), and nothing else of the page. */
+const FORWARDED_EVENTS: ReadonlySet<string> = new Set([
+  'Fetch.requestPaused',
+  'Page.screencastFrame',
+]);
+
+/**
+ * The most characters of base64 a mirror frame may have to be sent: a message of the link is cut at
+ * 1 MiB by the daemon. [proposta] A bigger frame is dropped and acknowledged, never sent in pieces.
+ */
+export const MAX_FRAME_CHARS = 700_000;
+
+/** The highlight of the inspect overlay: the colours the DevTools use, so the Producer knows them. */
+const HIGHLIGHT = {
+  showInfo: true,
+  contentColor: { r: 111, g: 168, b: 220, a: 0.66 },
+  paddingColor: { r: 147, g: 196, b: 125, a: 0.55 },
+  borderColor: { r: 255, g: 229, b: 153, a: 0.66 },
+  marginColor: { r: 246, g: 178, b: 107, a: 0.66 },
+};
 
 /** What a command fails with: the `code` is the frame's. */
 export class CommandFailure extends Error {
@@ -59,6 +92,8 @@ interface Entry {
   readonly owned: boolean;
   guard: boolean;
   attached: boolean;
+  /** The inspect overlay is on in this tab (indicate mode). */
+  indicating: boolean;
 }
 
 const DEBUGGER_VERSION = '1.3';
@@ -137,6 +172,7 @@ export class TabManager {
         owned: tab.owned,
         guard: tab.guard,
         attached: false,
+        indicating: false,
       });
     }
     await this.#save();
@@ -241,6 +277,35 @@ export class TabManager {
     return !active.shared;
   }
 
+  // ---- indicate mode (the Producer asks, from the popup) ----
+
+  /** The scenario of the active tab of the Producer's window, if the agent holds it, and its overlay. */
+  async activeScenario(): Promise<{ scenarioId: string; indicating: boolean } | undefined> {
+    const [tab] = await this.#chrome.tabs.query({ active: true, currentWindow: true });
+    const found = this.#scenarioOf(tab?.id);
+    return found === undefined
+      ? undefined
+      : { scenarioId: found[0], indicating: found[1].indicating };
+  }
+
+  /**
+   * Turns the inspect overlay on or off in the tab of a scenario (the active tab's when none is
+   * named). Returns the state now; `undefined` when there is no tab of the agent to do it in.
+   */
+  async toggleIndicate(scenarioId?: string): Promise<boolean | undefined> {
+    const name = scenarioId ?? (await this.activeScenario())?.scenarioId;
+    const entry = name === undefined ? undefined : this.#entries.get(name);
+    if (entry === undefined) return undefined;
+    if (entry.indicating) {
+      await this.#indicate(entry, false);
+      return false;
+    }
+    if (!(await this.#exists(entry.tabId))) return undefined;
+    await this.#attach(entry);
+    await this.#indicate(entry, true);
+    return entry.indicating;
+  }
+
   // ---- inside ----
 
   async #open(scenarioId: string, mode: TabsMode, guard: boolean): Promise<Entry> {
@@ -248,7 +313,7 @@ export class TabManager {
       const taken = new Set([...this.#entries.values()].map((entry) => entry.tabId));
       for (const tabId of await this.#settings.shared()) {
         if (taken.has(tabId) || !(await this.#exists(tabId))) continue;
-        return { tabId, owned: false, guard, attached: false };
+        return { tabId, owned: false, guard, attached: false, indicating: false };
       }
     }
     let tab: ChromeTab;
@@ -259,7 +324,7 @@ export class TabManager {
     }
     if (tab.id === undefined) throw new CommandFailure('no_tab', 'The browser made no tab');
     await this.#group(tab.id, scenarioId);
-    return { tabId: tab.id, owned: true, guard, attached: false };
+    return { tabId: tab.id, owned: true, guard, attached: false, indicating: false };
   }
 
   /** Puts the tab in a group named after the scenario. Best effort: not every Chromium has groups. */
@@ -272,6 +337,28 @@ export class TabManager {
       });
     } catch {
       // No groups here: the tab is still the scenario's.
+    }
+  }
+
+  /** The inspect overlay of a tab on or off. It fails with the browser's own message when it cannot. */
+  async #indicate(entry: Entry, on: boolean): Promise<void> {
+    if (on) {
+      await this.#send(entry, 'DOM.enable', {});
+      await this.#send(entry, 'Overlay.enable', {});
+      await this.#send(entry, 'Overlay.setInspectMode', {
+        mode: 'searchForNode',
+        highlightConfig: HIGHLIGHT,
+      });
+      entry.indicating = true;
+      return;
+    }
+    entry.indicating = false;
+    if (!entry.attached) return;
+    try {
+      await this.#send(entry, 'Overlay.setInspectMode', { mode: 'none', highlightConfig: {} });
+      await this.#send(entry, 'Overlay.disable', {});
+    } catch {
+      // The tab is gone or the debugger left: the overlay went with it.
     }
   }
 
@@ -324,6 +411,7 @@ export class TabManager {
   async #detach(entry: Entry): Promise<void> {
     if (!entry.attached) return;
     entry.attached = false;
+    entry.indicating = false;
     try {
       await this.#chrome.debugger.detach({ tabId: entry.tabId });
     } catch {
@@ -336,7 +424,10 @@ export class TabManager {
       return await this.#chrome.debugger.sendCommand({ tabId: entry.tabId }, method, params);
     } catch (error) {
       const failure = failureOf(error);
-      if (failure.code === 'detached' || failure.code === 'tab_lost') entry.attached = false;
+      if (failure.code === 'detached' || failure.code === 'tab_lost') {
+        entry.attached = false;
+        entry.indicating = false;
+      }
       throw failure;
     }
   }
@@ -376,14 +467,56 @@ export class TabManager {
     method: string,
     params: Record<string, unknown> | undefined,
   ): void {
-    if (!FORWARDED_EVENTS.has(method)) return;
     const found = this.#scenarioOf(source.tabId);
-    if (found === undefined || params === undefined) return;
+    if (found === undefined) return;
+    const [scenarioId, entry] = found;
+    if (method === 'Overlay.inspectNodeRequested') {
+      // The Producer clicked in indicate mode: one pick, and the overlay goes away.
+      const backendNodeId = params?.backendNodeId;
+      if (!entry.indicating || typeof backendNodeId !== 'number') return;
+      void this.#indicate(entry, false);
+      this.#emit({
+        type: 'event',
+        scenarioId,
+        method: 'OTheater.picked',
+        params: { backendNodeId },
+      });
+      return;
+    }
+    if (!FORWARDED_EVENTS.has(method) || params === undefined) return;
+    if (method === 'Page.screencastFrame') {
+      this.#frame(source, scenarioId, params);
+      return;
+    }
+    this.#emit({ type: 'event', scenarioId, method, params: withoutBodies(params) });
+  }
+
+  /** A frame of the mirror: the JPEG, its size and the session id, or nothing when it is too big. */
+  #frame(source: ChromeDebuggee, scenarioId: string, params: Record<string, unknown>): void {
+    const { data, sessionId, metadata } = params;
+    if (typeof sessionId !== 'number') return;
+    if (typeof data !== 'string' || data.length > MAX_FRAME_CHARS) {
+      // The browser waits for an ack before the next frame: the extension gives it, since the daemon
+      // never sees this one.
+      void this.#chrome.debugger
+        .sendCommand(source, 'Page.screencastFrameAck', { sessionId })
+        .catch(() => undefined);
+      this.#emit({ type: 'event', scenarioId, method: 'OTheater.frameDropped', params: {} });
+      return;
+    }
+    const size = (typeof metadata === 'object' && metadata !== null ? metadata : {}) as Record<
+      string,
+      unknown
+    >;
     this.#emit({
       type: 'event',
-      scenarioId: found[0],
-      method,
-      params: withoutBodies(params),
+      scenarioId,
+      method: 'Page.screencastFrame',
+      params: {
+        data,
+        sessionId,
+        metadata: { deviceWidth: size.deviceWidth, deviceHeight: size.deviceHeight },
+      },
     });
   }
 
@@ -392,6 +525,7 @@ export class TabManager {
     // Our own `detach` cleared `attached` first: only a detach the browser or the Producer did is told.
     if (found?.[1].attached !== true) return;
     found[1].attached = false;
+    found[1].indicating = false;
     this.#emit({ type: 'detached', scenarioId: found[0], reason: clip(reason, 64) });
   }
 

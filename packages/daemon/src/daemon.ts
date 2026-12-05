@@ -13,6 +13,8 @@ import {
   assertValidPrompts,
   DEFAULT_ROLE_PLUGIN_CEILING_MODE,
   type ClientAdapter,
+  type BrowserElementInfo,
+  type BrowserSession,
   type Clock,
   type LockableSecretVault,
   type OsTrigger,
@@ -73,6 +75,7 @@ import {
   compose,
   composeCredentialSource,
   composeOwnSchemas,
+  describeElementInPage,
   productionClients,
   recordProtectionReduced,
   simulationEnvironment,
@@ -564,6 +567,13 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
   let quota: QuotaService | undefined;
   let browserTools: BrowserTools | undefined;
   let extensionHub: ExtensionHub | undefined;
+  // The browser the mirror and the indicate mode use: the router of the extension (which has the
+  // daemon's own browser behind it), or that browser alone. The pick of an element inside the
+  // Producer's browser reaches the screen service through `picks`, which is bound when it is made.
+  let screenBrowser: BrowserSession | undefined;
+  const picks: {
+    sink: ((scenarioId: string, element: BrowserElementInfo) => void) | undefined;
+  } = { sink: undefined };
   let telemetry: TelemetryRuntime | undefined;
   let pluginRegistry: PluginRegistry | undefined;
   let pluginEventLimiter: PluginEventLimiter | undefined;
@@ -793,6 +803,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
     // Phase 12, P17: with `browser.extension.mode: on` the tools are served even where the daemon has
     // no browser of its own (the extension is the Producer's browser); the router sends a call to the
     // extension or to the other adapter by the profile of the call.
+    screenBrowser = composition.browser;
     if (composition.browser !== undefined || config.browser.extension.mode === 'on') {
       extensionHub = new ExtensionHub({
         settings: () => config.browser.extension,
@@ -804,7 +815,10 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
         config: () => config.browser,
         logger: composition.logger,
         other: composition.browser,
+        describeElement: describeElementInPage,
+        onPick: (scenarioId, element) => picks.sink?.(scenarioId, element),
       });
+      screenBrowser = extensionBrowser.session;
       browserTools = registerBrowserTools(handlers, {
         ...workDeps,
         browser: config.browser,
@@ -1039,6 +1053,8 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
       telemetry,
       browserTools,
       extensionHub,
+      screenBrowser,
+      picks,
       pluginRegistry: installedPlugins,
       pluginEventLimiter: eventLimiter,
       pluginAggregator,
@@ -1098,6 +1114,12 @@ interface RunInput {
   readonly browserTools: BrowserTools | undefined;
   /** The link to the browser extension of the Producer (P17 of Phase 12); `undefined` with no browser tools. */
   readonly extensionHub: ExtensionHub | undefined;
+  /** The browser of the mirror and of the indicate mode (P16, P17b): the router, or the daemon's own. */
+  readonly screenBrowser: BrowserSession | undefined;
+  /** Where the elements the Producer picks inside the browser go (bound with the screen service). */
+  readonly picks: {
+    sink: ((scenarioId: string, element: BrowserElementInfo) => void) | undefined;
+  };
   /** The installed plugins, opened before the MCP server (its aggregator reads them). */
   readonly pluginRegistry: PluginRegistry;
   /** `plugins.event_rate`: counts what the plugins send; its drops are a metric. */
@@ -1149,6 +1171,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     telemetry,
     browserTools,
     extensionHub,
+    screenBrowser,
     pluginRegistry: plugins,
     pluginEventLimiter,
     pluginAggregator,
@@ -1853,19 +1876,23 @@ async function run(input: RunInput): Promise<DaemonHandle> {
   let browserScreen: BrowserScreenService | undefined;
   if (
     input.browserTools !== undefined &&
-    composition.browser !== undefined &&
-    isBrowserScreen(composition.browser)
+    screenBrowser !== undefined &&
+    isBrowserScreen(screenBrowser)
   ) {
-    browserScreen = new BrowserScreenService({
+    const screenService = new BrowserScreenService({
       tools: input.browserTools,
-      screen: composition.browser,
-      inspect: isBrowserInspect(composition.browser) ? composition.browser : undefined,
+      screen: screenBrowser,
+      inspect: isBrowserInspect(screenBrowser) ? screenBrowser : undefined,
       browser: config.browser,
       situations: composition.situations,
       clock,
       logger,
     });
-    browserScreen.start();
+    browserScreen = screenService;
+    input.picks.sink = (scenarioId, element) => {
+      void screenService.picked(scenarioId, element);
+    };
+    screenService.start();
     registerBrowserScreenRoutes({
       api,
       store,

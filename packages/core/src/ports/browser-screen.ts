@@ -41,9 +41,16 @@ export type BrowserScreenInput =
   | { readonly kind: 'key'; readonly action: 'down' | 'up'; readonly key: string }
   | { readonly kind: 'text'; readonly text: string };
 
-/** A running screencast: `stop` ends it (idempotent, never rejects). */
+/**
+ * A running screencast: `stop` ends it (idempotent, never rejects). `ended` is optional: it resolves
+ * when the adapter lost the screencast on its own (the extension's tab was closed, the Producer pressed
+ * "Parar"), so the owner can start another one; an adapter whose screencast cannot end alone (the
+ * Playwright one, which follows the page) leaves it out. It never rejects, and it does not resolve for
+ * a `stop`. (Phase 12, P17 part b) [proposta]
+ */
 export interface BrowserScreencast {
   stop(): Promise<void>;
+  readonly ended?: Promise<void>;
 }
 
 /** The scenario whose page the screen shows. The rule of the page is the one the last call set. */

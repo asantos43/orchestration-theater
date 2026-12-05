@@ -15,6 +15,15 @@ import {
   type BrowserScope,
   type BrowserSession,
   type BrowserShot,
+  type BrowserElementInfo,
+  type BrowserInspect,
+  type BrowserInspectOptions,
+  type BrowserScreen,
+  type BrowserScreenFrame,
+  type BrowserScreenInput,
+  type BrowserScreenOptions,
+  type BrowserScreenScope,
+  type BrowserScreencast,
 } from '@otheater/core';
 import {
   ExtensionClosedTabSchema,
@@ -26,6 +35,9 @@ import type { BrowserConfig } from '../../config.js';
 import type { Logger } from '../../logger.js';
 import { ExtensionCommandError, cleanText } from './errors.js';
 import type { ExtensionHub } from './hub.js';
+import { parseKey } from './keys.js';
+
+export { parseKey } from './keys.js';
 
 /**
  * The `BrowserSession` over the browser extension of the Producer (architecture 5.19; plan of Phase
@@ -42,8 +54,20 @@ import type { ExtensionHub } from './hub.js';
  * - A `ref` is the number of an element of the accessibility tree of the last `read` (the
  *   `backendNodeId` of the DOM node), valid until the next `read`; the extension never sees it.
  * - Nothing here reads a cookie, and the value of a field is never in the tree.
- * - [N] Not here (P17b): the indicate mode on the page, the mirror of the tab (`BrowserScreen`), and
- *   the pages a click opens in another tab (the tab of the scenario stays the one it was).
+ * - The mirror of the tab (`BrowserScreen`, P17b): `Page.startScreencast` on the tab, a frame at a
+ *   time (the browser sends the next one when it gets the ack, which goes after `onFrame` returned,
+ *   like the Playwright adapter). A frame is checked (size, a JPEG, a plausible page size) before it
+ *   is handed on. A mirror ends on its own (`ended`) when the tab is lost or the Producer presses
+ *   "Parar". The Producer's input is CDP input events on the tab; the modifiers held between two
+ *   keys are kept.
+ * - Indicating an element (`BrowserInspect`, P17b), by a point of the mirror or by a pick the Producer
+ *   made inside the browser (the extension's overlay, which sends the node id): in both cases the
+ *   browser, not the page, says which node it is, and the page only describes it (`describeElement`,
+ *   which runs on the node). That answer is untrusted: it is checked against a schema and cut, and the
+ *   daemon asks the browser itself (`DOM.describeNode`) whether the node is a password, one-time
+ *   code or card field, so a page that lies about it still never gives the value of one (a field
+ *   that cannot be checked is taken as secret).
+ * - [N] Not here: the pages a click opens in another tab (the tab of the scenario stays the one it was).
  */
 
 const MAX_NODES = 5000;
@@ -56,6 +80,15 @@ const SETTLE_MS = 150;
 const MAX_SHOT_BYTES = 12 * 1024 * 1024;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47] as const;
 const REF_PATTERN = /^[a-z0-9]+$/;
+/** The most characters of base64 a frame of the mirror may have (the extension drops a bigger one). */
+const MAX_FRAME_CHARS = 1_000_000;
+/** The largest page, in CSS pixels, a frame may say it shows. */
+const MAX_PAGE_SIZE = 16_384;
+const JPEG_MAGIC = [0xff, 0xd8, 0xff] as const;
+/** The object group of the objects of an indicated element (the agent's calls use `otheater`). */
+const PICK_GROUP = 'otheater-pick';
+const MOUSE_BUTTONS = { left: 1, right: 2, middle: 4 } as const;
+const MODIFIER_NAMES = ['Alt', 'Control', 'Meta', 'Shift'] as const;
 
 const Loose = z.looseObject({});
 
@@ -71,6 +104,40 @@ const BoxSchema = z.looseObject({
 const ResolvedSchema = z.looseObject({
   object: z.looseObject({ objectId: z.string().min(1).max(256).optional() }),
 });
+const LocationSchema = z.looseObject({ backendNodeId: z.int().min(0) });
+const DescribedNodeSchema = z.looseObject({
+  node: z.looseObject({
+    nodeName: z.string().max(64),
+    attributes: z.array(z.string().max(2048)).max(1024).optional(),
+  }),
+});
+/** What the page says about an element: checked field by field, because the page wrote it. */
+const ElementAnswerSchema = z.looseObject({
+  selector: z.string().min(1).max(4096),
+  selectorKind: z.string().max(16),
+  tag: z.string().min(1).max(64),
+  role: z.string().max(256).optional(),
+  name: z.string().max(4096).optional(),
+  text: z.string(),
+  html: z.string(),
+  box: z.looseObject({
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+  }),
+  sensitive: z.boolean(),
+});
+/** One frame of the mirror, as the extension forwards it. */
+const FrameSchema = z.looseObject({
+  data: z.string().min(1).max(MAX_FRAME_CHARS),
+  sessionId: z.int().min(0),
+  metadata: z.looseObject({
+    deviceWidth: z.number().positive().max(MAX_PAGE_SIZE),
+    deviceHeight: z.number().positive().max(MAX_PAGE_SIZE),
+  }),
+});
+const PickedSchema = z.looseObject({ backendNodeId: z.int().min(0) });
 const AxValue = z.looseObject({ value: z.unknown().optional() });
 const AxNodeSchema = z.looseObject({
   nodeId: z.string().max(64),
@@ -142,18 +209,40 @@ interface ScenarioState {
   /** Why the guard refused the last navigation, for the error of the call that was refused. */
   lastRefusal: string | undefined;
   chain: Promise<unknown>;
+  /** The modifier keys the Producer holds down on the mirror, by name. */
+  held: Set<string>;
+}
+
+/** The mirror of one tab: where its frames go and how it ends. */
+interface Cast {
+  readonly onFrame: (frame: BrowserScreenFrame) => void | Promise<void>;
+  live: boolean;
+  /** Frames are handed on one after the other, in the order they came. */
+  chain: Promise<void>;
+  readonly end: () => void;
+  readonly ended: Promise<void>;
+  /** A bad frame or a dropped one was said (once for each mirror). */
+  readonly said: { invalid: boolean; dropped: boolean };
 }
 
 export interface ExtensionBrowserSessionOptions {
   readonly hub: ExtensionHub;
   /** The configuration of now: `browser.tabs` is read at each `ensure_tab`. */
-  readonly browser: () => Pick<BrowserConfig, 'tabs'>;
+  readonly browser: () => Pick<BrowserConfig, 'tabs' | 'indicate'>;
   readonly logger: Logger;
+  /**
+   * The function the page runs on an element to describe it (`describeElementInPage` of the Playwright
+   * adapter, handed in by `compose.ts`: this module does not import adapters). It must be
+   * self-contained: it is sent as source. Without it the adapter cannot indicate an element.
+   */
+  readonly describeElement?: ((...args: never[]) => unknown) | undefined;
+  /** Called with the element the Producer picked in the browser (indicate mode of the extension). */
+  readonly onPick?: ((scenarioId: string, element: BrowserElementInfo) => void) | undefined;
 }
 
 type FailureKind = 'element' | 'navigation' | 'other';
 
-export class ExtensionBrowserSession implements BrowserSession {
+export class ExtensionBrowserSession implements BrowserSession, BrowserScreen, BrowserInspect {
   readonly id = 'extension';
   readonly implements: AdapterImplements = {
     port: 'BrowserSession',
@@ -162,17 +251,36 @@ export class ExtensionBrowserSession implements BrowserSession {
 
   readonly #options: ExtensionBrowserSessionOptions;
   readonly #states = new Map<string, ScenarioState>();
+  readonly #casts = new Map<string, Cast>();
 
   constructor(options: ExtensionBrowserSessionOptions) {
     this.#options = options;
     options.hub.onEvent((scenarioId, method, params) => {
-      if (method === 'Fetch.requestPaused') void this.#judge(scenarioId, params);
+      switch (method) {
+        case 'Fetch.requestPaused':
+          void this.#judge(scenarioId, params);
+          return;
+        case 'Page.screencastFrame':
+          this.#frame(scenarioId, params);
+          return;
+        case 'OTheater.frameDropped':
+          this.#dropped(scenarioId);
+          return;
+        case 'OTheater.picked':
+          void this.#picked(scenarioId, params);
+          return;
+      }
     });
     options.hub.onTabLost((scenarioId) => {
       const state = this.#states.get(scenarioId);
+      this.#endCast(scenarioId);
       if (state === undefined) return;
       state.ensured = false;
       state.refs = new Map();
+      state.held.clear();
+    });
+    options.hub.onStop((scenarioIds) => {
+      for (const scenarioId of scenarioIds) this.#endCast(scenarioId);
     });
   }
 
@@ -355,6 +463,7 @@ export class ExtensionBrowserSession implements BrowserSession {
   async closeScenario(scenarioId: string): Promise<void> {
     const state = this.#states.get(scenarioId);
     this.#states.delete(scenarioId);
+    this.#endCast(scenarioId);
     if (state?.ensured === true && this.#options.hub.usableCount > 0) {
       try {
         await this.#options.hub.request(
@@ -377,6 +486,369 @@ export class ExtensionBrowserSession implements BrowserSession {
     for (const scenarioId of [...this.#states.keys()]) {
       await this.closeScenario(scenarioId).catch(() => undefined);
     }
+  }
+
+  /** The tab of the scenario exists on the extension's side (the router sends the mirror here). */
+  holds(scenarioId: string): boolean {
+    return this.#states.get(scenarioId)?.ensured === true;
+  }
+
+  // ---- the mirror of the tab (BrowserScreen) ----
+
+  async startScreencast(
+    scope: BrowserScreenScope,
+    options: BrowserScreenOptions,
+    onFrame: (frame: BrowserScreenFrame) => void | Promise<void>,
+  ): Promise<BrowserScreencast> {
+    const id = scope.scenarioId;
+    this.#tabOf(id);
+    this.#endCast(id);
+    let end = (): void => undefined;
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const cast: Cast = {
+      onFrame,
+      live: true,
+      chain: Promise.resolve(),
+      end,
+      ended,
+      said: { invalid: false, dropped: false },
+    };
+    this.#casts.set(id, cast);
+    try {
+      await this.#cdp(
+        id,
+        'Page.startScreencast',
+        {
+          format: 'jpeg',
+          quality: options.quality,
+          maxWidth: options.maxWidth,
+          maxHeight: options.maxHeight,
+          everyNthFrame: options.everyNthFrame,
+        },
+        Loose,
+        'other',
+      );
+    } catch (error) {
+      if (this.#casts.get(id) === cast) this.#casts.delete(id);
+      cast.live = false;
+      throw error;
+    }
+    return {
+      ended,
+      stop: async () => {
+        if (!cast.live) return;
+        cast.live = false;
+        if (this.#casts.get(id) === cast) this.#casts.delete(id);
+        await this.#cdpQuiet(id, 'Page.stopScreencast', {});
+      },
+    };
+  }
+
+  async dispatchInput(scope: BrowserScreenScope, input: BrowserScreenInput): Promise<void> {
+    const id = scope.scenarioId;
+    const state = this.#tabOf(id);
+    switch (input.kind) {
+      case 'mouse': {
+        const x = finite(input.x);
+        const y = finite(input.y);
+        const button = input.button ?? 'left';
+        const modifiers = heldModifiers(state);
+        const mouse = async (params: Record<string, unknown>): Promise<void> => {
+          await this.#cdp(
+            id,
+            'Input.dispatchMouseEvent',
+            { x, y, modifiers, ...params },
+            Loose,
+            'other',
+          );
+        };
+        switch (input.action) {
+          case 'move':
+            await mouse({ type: 'mouseMoved' });
+            return;
+          case 'down':
+            await mouse({ type: 'mouseMoved' });
+            await mouse({
+              type: 'mousePressed',
+              button,
+              buttons: MOUSE_BUTTONS[button],
+              clickCount: input.clickCount ?? 1,
+            });
+            return;
+          case 'up':
+            await mouse({ type: 'mouseMoved' });
+            await mouse({
+              type: 'mouseReleased',
+              button,
+              buttons: 0,
+              clickCount: input.clickCount ?? 1,
+            });
+            return;
+          case 'wheel':
+            await mouse({
+              type: 'mouseWheel',
+              deltaX: finite(input.deltaX ?? 0),
+              deltaY: finite(input.deltaY ?? 0),
+            });
+            return;
+        }
+        return;
+      }
+      case 'key': {
+        const modifier = MODIFIER_NAMES.find((name) => name === input.key);
+        const held = MODIFIER_NAMES.filter((name) => state.held.has(name));
+        const stroke = parseKey(
+          modifier === undefined && held.length > 0 ? `${held.join('+')}+${input.key}` : input.key,
+        );
+        const base = {
+          key: stroke.key,
+          code: stroke.code,
+          windowsVirtualKeyCode: stroke.keyCode,
+          nativeVirtualKeyCode: stroke.keyCode,
+          modifiers: stroke.modifiers,
+        };
+        if (input.action === 'down') {
+          if (modifier !== undefined) state.held.add(modifier);
+          await this.#cdp(
+            id,
+            'Input.dispatchKeyEvent',
+            {
+              type: stroke.text === undefined ? 'rawKeyDown' : 'keyDown',
+              ...base,
+              ...(stroke.text === undefined ? {} : { text: stroke.text }),
+            },
+            Loose,
+            'other',
+          );
+        } else {
+          if (modifier !== undefined) state.held.delete(modifier);
+          await this.#cdp(id, 'Input.dispatchKeyEvent', { type: 'keyUp', ...base }, Loose, 'other');
+        }
+        return;
+      }
+      case 'text':
+        await this.#cdp(id, 'Input.insertText', { text: input.text }, Loose, 'other');
+        return;
+    }
+  }
+
+  /** The mirror of a scenario ends because the browser lost it (not because the owner stopped it). */
+  #endCast(scenarioId: string): void {
+    const cast = this.#casts.get(scenarioId);
+    if (cast === undefined) return;
+    this.#casts.delete(scenarioId);
+    cast.live = false;
+    cast.end();
+  }
+
+  /** One frame of the tab. It is checked, handed on, and only then acknowledged (the backpressure). */
+  #frame(scenarioId: string, params: Record<string, unknown>): void {
+    const cast = this.#casts.get(scenarioId);
+    if (cast?.live !== true) {
+      // A frame nobody asked for (a mirror that was stopped): the browser is told to stop sending.
+      void this.#cdpQuiet(scenarioId, 'Page.stopScreencast', {});
+      return;
+    }
+    const sessionId = typeof params.sessionId === 'number' ? params.sessionId : undefined;
+    const ack = (): Promise<void> =>
+      sessionId === undefined
+        ? Promise.resolve()
+        : this.#cdpQuiet(scenarioId, 'Page.screencastFrameAck', { sessionId });
+    const parsed = FrameSchema.safeParse(params);
+    const data = parsed.success ? Buffer.from(parsed.data.data, 'base64') : undefined;
+    if (
+      !parsed.success ||
+      data === undefined ||
+      data.length === 0 ||
+      !JPEG_MAGIC.every((byte, index) => data[index] === byte)
+    ) {
+      if (!cast.said.invalid) {
+        cast.said.invalid = true;
+        this.#options.hub.reportDegraded(scenarioId, 'invalid_response', 'screencast');
+      }
+      void ack();
+      return;
+    }
+    const { deviceWidth, deviceHeight } = parsed.data.metadata;
+    const frame: BrowserScreenFrame = {
+      mimeType: 'image/jpeg',
+      data: new Uint8Array(data),
+      width: Math.max(1, Math.round(deviceWidth)),
+      height: Math.max(1, Math.round(deviceHeight)),
+    };
+    cast.chain = cast.chain.then(async () => {
+      if (!cast.live) return;
+      try {
+        await cast.onFrame(frame);
+      } catch {
+        // A consumer that fails loses the frame; the mirror goes on.
+      } finally {
+        await ack();
+      }
+    });
+  }
+
+  /** The extension dropped a frame that did not fit a message of the link (and acknowledged it). */
+  #dropped(scenarioId: string): void {
+    const cast = this.#casts.get(scenarioId);
+    if (cast === undefined || cast.said.dropped) return;
+    cast.said.dropped = true;
+    this.#options.hub.reportDegraded(scenarioId, 'frame_too_big', 'screencast');
+  }
+
+  // ---- indicating an element (BrowserInspect) ----
+
+  async elementAt(
+    scope: BrowserScreenScope,
+    point: { readonly x: number; readonly y: number },
+    options: BrowserInspectOptions,
+  ): Promise<BrowserElementInfo | undefined> {
+    const id = scope.scenarioId;
+    this.#tabOf(id);
+    await this.#cdp(id, 'DOM.enable', {}, Loose, 'other');
+    let hit: z.infer<typeof LocationSchema>;
+    try {
+      hit = await this.#options.hub.request(
+        id,
+        'DOM.getNodeForLocation',
+        (requestId) => ({
+          type: 'cdp',
+          id: requestId,
+          scenarioId: id,
+          method: 'DOM.getNodeForLocation',
+          params: {
+            x: Math.round(finite(point.x)),
+            y: Math.round(finite(point.y)),
+            includeUserAgentShadowDOM: false,
+          },
+        }),
+        LocationSchema,
+      );
+    } catch (error) {
+      // "No node found at the location": a point outside the page is no element, not a failure.
+      if (error instanceof ExtensionCommandError) return undefined;
+      throw error;
+    }
+    return this.#describe(id, hit.backendNodeId, {
+      maxText: options.maxTextChars,
+      maxHtml: options.maxHtmlChars,
+    });
+  }
+
+  /** The Producer clicked an element in the tab in indicate mode: the browser said which node. */
+  async #picked(scenarioId: string, params: Record<string, unknown>): Promise<void> {
+    const onPick = this.#options.onPick;
+    const parsed = PickedSchema.safeParse(params);
+    if (onPick === undefined || !parsed.success || this.#states.get(scenarioId)?.ensured !== true) {
+      return;
+    }
+    try {
+      const { indicate } = this.#options.browser();
+      const element = await this.#describe(scenarioId, parsed.data.backendNodeId, {
+        maxText: indicate.max_text_chars,
+        maxHtml: indicate.max_html_chars,
+      });
+      if (element !== undefined) onPick(scenarioId, element);
+    } catch (error) {
+      this.#options.logger.warn(
+        { err: error, scenarioId },
+        'a pick in the browser was not handled',
+      );
+    }
+  }
+
+  /**
+   * What the page says about a node the browser named. The page's answer is checked against a schema
+   * and cut at the limits; whether the node is a field of a secret is asked of the browser, not the page.
+   */
+  async #describe(
+    scenarioId: string,
+    backendNodeId: number,
+    limits: { readonly maxText: number; readonly maxHtml: number },
+  ): Promise<BrowserElementInfo | undefined> {
+    const describe = this.#options.describeElement;
+    if (describe === undefined) {
+      throw new AdapterUnavailable(
+        'The browser extension adapter has no way to describe an element.',
+      );
+    }
+    const functionDeclaration = `function(limits) { const describe = ${describe.toString()}; return describe({ element: this, limits }); }`;
+    const secret = this.#secretField(scenarioId, backendNodeId);
+    const answer = await this.#onNode(
+      scenarioId,
+      backendNodeId,
+      (objectId) =>
+        this.#cdp(
+          scenarioId,
+          'Runtime.callFunctionOn',
+          {
+            objectId,
+            functionDeclaration,
+            arguments: [{ value: limits }],
+            returnByValue: true,
+            silent: true,
+          },
+          EvaluateSchema,
+          'element',
+        ),
+      PICK_GROUP,
+    );
+    const isSecret = await secret;
+    if (answer.exceptionDetails !== undefined || answer.result.value === null) return undefined;
+    const parsed = ElementAnswerSchema.safeParse(answer.result.value);
+    if (!parsed.success) {
+      this.#options.logger.warn(
+        { scenarioId },
+        'the page answered an element lookup with nonsense',
+      );
+      return undefined;
+    }
+    const found = parsed.data;
+    const sensitive = found.sensitive || isSecret;
+    return {
+      selector: found.selector,
+      selectorKind:
+        found.selectorKind === 'role' || found.selectorKind === 'testid'
+          ? found.selectorKind
+          : 'css',
+      tag: found.tag,
+      ...(found.role === undefined ? {} : { role: found.role }),
+      ...(found.name === undefined ? {} : { name: found.name }),
+      text: sensitive ? '' : found.text.slice(0, limits.maxText),
+      html: sensitive ? '' : found.html.slice(0, limits.maxHtml),
+      box: found.box,
+      sensitive,
+    };
+  }
+
+  /**
+   * Whether the browser itself says the node is a field of a secret (a password, a one-time code or
+   * a card). A node the browser cannot describe is taken as one.
+   */
+  async #secretField(scenarioId: string, backendNodeId: number): Promise<boolean> {
+    try {
+      const described = await this.#cdp(
+        scenarioId,
+        'DOM.describeNode',
+        { backendNodeId },
+        DescribedNodeSchema,
+        'element',
+      );
+      return isSecretField(described.node.nodeName, described.node.attributes ?? []);
+    } catch {
+      return true;
+    }
+  }
+
+  /** The state of a scenario whose tab exists, or `NotFound` (a mirror of a page that is not there). */
+  #tabOf(scenarioId: string): ScenarioState {
+    const state = this.#states.get(scenarioId);
+    if (state?.ensured !== true) {
+      throw new NotFound('No page is open for this scenario: call browser_open first.');
+    }
+    return state;
   }
 
   // ---- the guard ----
@@ -439,6 +911,7 @@ export class ExtensionBrowserSession implements BrowserSession {
         ensured: false,
         lastRefusal: undefined,
         chain: Promise.resolve(),
+        held: new Set(),
       };
       this.#states.set(scope.scenarioId, state);
     }
@@ -493,6 +966,24 @@ export class ExtensionBrowserSession implements BrowserSession {
     } catch (error) {
       if (error instanceof ExtensionCommandError) throw failureOf(kind, method, error);
       throw error;
+    }
+  }
+
+  /** A command whose failure does not matter (an ack, a stop): it never rejects. */
+  async #cdpQuiet(
+    scenarioId: string,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      await this.#options.hub.request(
+        scenarioId,
+        method,
+        (id) => ({ type: 'cdp', id, scenarioId, method, params }),
+        Loose,
+      );
+    } catch {
+      // The tab or the link is gone: there is nothing left to acknowledge.
     }
   }
 
@@ -571,11 +1062,12 @@ export class ExtensionBrowserSession implements BrowserSession {
     scenarioId: string,
     backendNodeId: number,
     use: (objectId: string) => Promise<T>,
+    group = 'otheater',
   ): Promise<T> {
     const resolved = await this.#cdp(
       scenarioId,
       'DOM.resolveNode',
-      { backendNodeId, objectGroup: 'otheater' },
+      { backendNodeId, objectGroup: group },
       ResolvedSchema,
       'element',
     );
@@ -589,7 +1081,7 @@ export class ExtensionBrowserSession implements BrowserSession {
       await this.#cdp(
         scenarioId,
         'Runtime.releaseObjectGroup',
-        { objectGroup: 'otheater' },
+        { objectGroup: group },
         Loose,
         'other',
       ).catch(() => undefined);
@@ -663,108 +1155,6 @@ export class ExtensionBrowserSession implements BrowserSession {
   }
 }
 
-// ---- keys ----
-
-interface Stroke {
-  readonly key: string;
-  readonly code: string;
-  readonly keyCode: number;
-  readonly modifiers: number;
-  readonly text?: string;
-}
-
-const SHIFT = 8;
-const MODIFIER_BITS: Readonly<Record<string, number>> = {
-  Alt: 1,
-  Control: 2,
-  Meta: 4,
-  Shift: SHIFT,
-};
-const MODIFIER_CODES: Readonly<Record<string, number>> = {
-  Alt: 18,
-  Control: 17,
-  Meta: 91,
-  Shift: 16,
-};
-const NAMED_KEYS: Readonly<Record<string, { code: string; keyCode: number; text?: string }>> = {
-  Enter: { code: 'Enter', keyCode: 13, text: '\r' },
-  Tab: { code: 'Tab', keyCode: 9 },
-  Escape: { code: 'Escape', keyCode: 27 },
-  Backspace: { code: 'Backspace', keyCode: 8 },
-  Delete: { code: 'Delete', keyCode: 46 },
-  Insert: { code: 'Insert', keyCode: 45 },
-  ArrowUp: { code: 'ArrowUp', keyCode: 38 },
-  ArrowDown: { code: 'ArrowDown', keyCode: 40 },
-  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
-  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
-  Home: { code: 'Home', keyCode: 36 },
-  End: { code: 'End', keyCode: 35 },
-  PageUp: { code: 'PageUp', keyCode: 33 },
-  PageDown: { code: 'PageDown', keyCode: 34 },
-  Space: { code: 'Space', keyCode: 32, text: ' ' },
-  ...Object.fromEntries(
-    Array.from({ length: 12 }, (_, index) => [
-      `F${String(index + 1)}`,
-      { code: `F${String(index + 1)}`, keyCode: 112 + index },
-    ]),
-  ),
-};
-
-/** `Control+Shift+a`, `Enter`, `a`: the modifiers, then one key. Unknown names are `InvalidInput`. */
-export function parseKey(spec: string): Stroke {
-  const parts = spec.split('+');
-  const last = parts.pop();
-  if (last === undefined || last === '') {
-    // `+` alone is the key "+".
-    if (spec === '+') return characterStroke('+', 0);
-    throw new InvalidInput(`"${spec}" is not a key name the browser knows.`);
-  }
-  let modifiers = 0;
-  for (const part of parts) {
-    const bit = MODIFIER_BITS[part];
-    if (bit === undefined) throw new InvalidInput(`"${spec}" is not a key name the browser knows.`);
-    modifiers |= bit;
-  }
-  const modifier = MODIFIER_BITS[last];
-  if (modifier !== undefined) {
-    return {
-      key: last,
-      code: `${last}Left`,
-      keyCode: MODIFIER_CODES[last] ?? 0,
-      modifiers: modifiers | modifier,
-    };
-  }
-  const named = NAMED_KEYS[last];
-  if (named !== undefined) {
-    const typed = (modifiers & ~SHIFT) === 0;
-    return {
-      key: last === 'Space' ? ' ' : last,
-      code: named.code,
-      keyCode: named.keyCode,
-      modifiers,
-      ...(named.text !== undefined && typed ? { text: named.text } : {}),
-    };
-  }
-  if (Array.from(last).length === 1) return characterStroke(last, modifiers);
-  throw new InvalidInput(`"${spec}" is not a key name the browser knows.`);
-}
-
-function characterStroke(character: string, modifiers: number): Stroke {
-  const shift = (modifiers & SHIFT) !== 0;
-  const typed = (modifiers & (1 | 2 | 4)) === 0;
-  const key = shift ? character.toUpperCase() : character;
-  const upper = character.toUpperCase();
-  let code = '';
-  let keyCode = key.charCodeAt(0);
-  if (/^[a-z]$/i.test(character)) {
-    code = `Key${upper}`;
-    keyCode = upper.charCodeAt(0);
-  } else if (/^[0-9]$/.test(character)) {
-    code = `Digit${character}`;
-  }
-  return { key, code, keyCode, modifiers, ...(typed ? { text: key } : {}) };
-}
-
 // ---- helpers ----
 
 /** Only `http` and `https` are opened by `open`; `file:` is the daemon's to serve (never here). */
@@ -784,6 +1174,37 @@ function parseNavigable(url: string): string {
     throw new PermissionDenied(`Only http and https pages are opened (got "${parsed.protocol}").`);
   }
   return parsed.href;
+}
+
+/** A finite number for the browser: `0` for anything else (a NaN would be refused by the protocol). */
+function finite(value: number): number {
+  return Number.isFinite(value) ? value : 0;
+}
+
+/** The modifier bits of the keys the Producer holds on the mirror. */
+function heldModifiers(state: ScenarioState): number {
+  const bits: Readonly<Record<string, number>> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+  let modifiers = 0;
+  for (const name of state.held) modifiers |= bits[name] ?? 0;
+  return modifiers;
+}
+
+/** Whether a field is one whose value never leaves the browser: password, one-time code, card. */
+export function isSecretField(nodeName: string, attributes: readonly string[]): boolean {
+  const tag = nodeName.toLowerCase();
+  if (tag !== 'input' && tag !== 'textarea') return false;
+  const named = new Map<string, string>();
+  for (let index = 0; index + 1 < attributes.length; index += 2) {
+    named.set((attributes[index] ?? '').toLowerCase(), attributes[index + 1] ?? '');
+  }
+  const type = (named.get('type') ?? '').toLowerCase();
+  const autocomplete = (named.get('autocomplete') ?? '').toLowerCase();
+  return (
+    type === 'password' ||
+    autocomplete.includes('password') ||
+    autocomplete.includes('one-time-code') ||
+    autocomplete.startsWith('cc-')
+  );
 }
 
 function stringOf(answer: z.infer<typeof EvaluateSchema>): string {

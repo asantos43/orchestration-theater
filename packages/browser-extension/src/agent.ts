@@ -46,6 +46,8 @@ export interface AgentStatus {
   readonly lastError: string | undefined;
   /** The active tab of the Producer: whether it is shared with the agent (`browser.tabs: any`). */
   readonly activeShared: boolean | undefined;
+  /** The indicate overlay is on in the active tab; `undefined` when the agent has no such tab. */
+  readonly indicating: boolean | undefined;
 }
 
 export type PopupRequest =
@@ -54,7 +56,8 @@ export type PopupRequest =
   | { readonly type: 'unpair' }
   | { readonly type: 'stop' }
   | { readonly type: 'resume' }
-  | { readonly type: 'share' };
+  | { readonly type: 'share' }
+  | { readonly type: 'indicate' };
 
 export type PopupReply =
   | { readonly ok: true; readonly status: AgentStatus }
@@ -133,6 +136,7 @@ export class Agent {
     const credentials = await this.#settings.credentials();
     const link = this.#link.status;
     const active = await this.#tabs.activeShare().catch(() => undefined);
+    const mirrored = await this.#tabs.activeScenario().catch(() => undefined);
     return {
       paired: credentials !== undefined,
       address: credentials?.address,
@@ -141,6 +145,7 @@ export class Agent {
       tabs: this.#tabs.count,
       lastError: link.lastError,
       activeShared: active?.shared,
+      indicating: mirrored?.indicating,
     };
   }
 
@@ -243,6 +248,10 @@ export class Agent {
           break;
         case 'share':
           await this.#tabs.toggleShare();
+          break;
+        case 'indicate':
+          // Indicate mode: the Producer clicks what the agent should look at, in this very tab.
+          await this.#tabs.toggleIndicate();
           break;
         case 'status':
           break;

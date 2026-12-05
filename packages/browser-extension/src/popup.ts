@@ -35,6 +35,7 @@ const pairedBox = element('paired');
 const stopButton = element('stop', HTMLButtonElement);
 const resumeButton = element('resume', HTMLButtonElement);
 const shareButton = element('share', HTMLButtonElement);
+const indicateButton = element('indicate', HTMLButtonElement);
 const hint = element('hint');
 
 async function ask(request: PopupRequest): Promise<void> {
@@ -56,6 +57,8 @@ async function ask(request: PopupRequest): Promise<void> {
   resumeButton.hidden = !status.stopped;
   shareButton.hidden = status.activeShared === undefined;
   shareButton.textContent = status.activeShared === true ? words.unshare : words.share;
+  indicateButton.hidden = status.indicating === undefined || status.stopped;
+  indicateButton.textContent = status.indicating === true ? words.indicateOff : words.indicate;
   hint.textContent = status.stopped ? words.stoppedHint : words.runningHint;
 }
 
@@ -70,6 +73,7 @@ pairForm.addEventListener('submit', (event) => {
 stopButton.addEventListener('click', () => void ask({ type: 'stop' }));
 resumeButton.addEventListener('click', () => void ask({ type: 'resume' }));
 shareButton.addEventListener('click', () => void ask({ type: 'share' }));
+indicateButton.addEventListener('click', () => void ask({ type: 'indicate' }));
 element('unpair').addEventListener('click', () => void ask({ type: 'unpair' }));
 
 void ask({ type: 'status' });

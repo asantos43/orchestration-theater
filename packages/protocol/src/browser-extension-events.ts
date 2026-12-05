@@ -120,13 +120,16 @@ export const BrowserExtensionRefusedPayloadSchema = z.strictObject({
  * did not fit the contract (the page is untrusted, so is the answer); `command_timeout`: a
  * command had no answer in `browser.extension.command_timeout`; `debugger_detached`: the tab was
  * taken from the debugger (the Producer closed the infobar or opened DevTools); `tab_lost`: the
- * tab went away under a command.
+ * tab went away under a command; `frame_too_big` (P17b): a frame of the mirror of the tab was bigger
+ * than the extension sends in one message, so the extension dropped it (and acknowledged it, so the
+ * browser kept sending).
  */
 export const BROWSER_EXTENSION_DEGRADED_REASONS = [
   'invalid_response',
   'command_timeout',
   'debugger_detached',
   'tab_lost',
+  'frame_too_big',
 ] as const;
 export type BrowserExtensionDegradedReason = (typeof BROWSER_EXTENSION_DEGRADED_REASONS)[number];
 

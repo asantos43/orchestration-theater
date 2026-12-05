@@ -10,6 +10,7 @@ export {
   type ChromiumLaunchOptions,
   type RunningChromium,
 } from './chromium.js';
+export { describeElementInPage, type PageElement } from './inspect.js';
 export { MAX_FIELD_CHECKS, REDACTED, redactPasswordValues } from './redact.js';
 export {
   DEFAULT_LAUNCH_TIMEOUT_MS,

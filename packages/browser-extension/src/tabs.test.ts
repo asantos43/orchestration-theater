@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeChrome, flush } from './fakes.test-support.js';
 import type { ClientFrame } from './frames.js';
 import { Settings } from './settings.js';
-import { ALLOWED_METHODS, CommandFailure, TabManager, failureOf } from './tabs.js';
+import { ALLOWED_METHODS, CommandFailure, MAX_FRAME_CHARS, TabManager, failureOf } from './tabs.js';
 
 function setup() {
   const chrome = new FakeChrome();
@@ -155,11 +155,14 @@ describe('TabManager.cdp', () => {
     expect(chrome.calls).toHaveLength(before);
   });
 
-  it('lists only the methods the six commands need', () => {
+  it('lists only the methods the six commands, the mirror and the overlay need', () => {
     expect([...ALLOWED_METHODS].sort()).toEqual([
       'Accessibility.enable',
       'Accessibility.getFullAXTree',
+      'DOM.describeNode',
+      'DOM.enable',
       'DOM.getBoxModel',
+      'DOM.getNodeForLocation',
       'DOM.resolveNode',
       'DOM.scrollIntoViewIfNeeded',
       'Fetch.continueRequest',
@@ -169,6 +172,9 @@ describe('TabManager.cdp', () => {
       'Input.insertText',
       'Page.captureScreenshot',
       'Page.navigate',
+      'Page.screencastFrameAck',
+      'Page.startScreencast',
+      'Page.stopScreencast',
       'Runtime.callFunctionOn',
       'Runtime.evaluate',
       'Runtime.releaseObjectGroup',
@@ -393,6 +399,144 @@ describe('what the page and the Producer do', () => {
     chrome.onTabActivated.fire({ tabId: tabId });
     chrome.onTabActivated.fire({ tabId: 12345 });
     expect(emitted).toEqual([{ type: 'touch', scenarioId: 's' }]);
+  });
+});
+
+describe('the mirror of the tab (P17b)', () => {
+  async function mirrored() {
+    const base = setup();
+    await base.tabs.ensure('s', 'group', false);
+    const tabId = [...base.chrome.tabs.keys()][0] ?? -1;
+    return { ...base, tabId };
+  }
+
+  it('lets the daemon start, acknowledge and stop the screencast', async () => {
+    const { chrome, tabs, tabId } = await mirrored();
+    await tabs.cdp('s', 'Page.startScreencast', { format: 'jpeg', quality: 60 });
+    await tabs.cdp('s', 'Page.screencastFrameAck', { sessionId: 1 });
+    await tabs.cdp('s', 'Page.stopScreencast', {});
+    expect(chrome.methods(tabId)).toEqual(
+      expect.arrayContaining([
+        'Page.startScreencast',
+        'Page.screencastFrameAck',
+        'Page.stopScreencast',
+      ]),
+    );
+  });
+
+  it('forwards a frame with only the picture, its size and the session id', async () => {
+    const { chrome, tabs, emitted, tabId } = await mirrored();
+    expect(tabs.count).toBe(1);
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', {
+      data: 'AAAA',
+      sessionId: 7,
+      metadata: { deviceWidth: 800, deviceHeight: 600, offsetTop: 5, pageScaleFactor: 1 },
+      other: 'secret',
+    });
+    expect(emitted).toEqual([
+      {
+        type: 'event',
+        scenarioId: 's',
+        method: 'Page.screencastFrame',
+        params: { data: 'AAAA', sessionId: 7, metadata: { deviceWidth: 800, deviceHeight: 600 } },
+      },
+    ]);
+  });
+
+  it('acknowledges by itself a frame that does not fit a message, and tells the daemon it dropped it', async () => {
+    const { chrome, tabs, emitted, tabId } = await mirrored();
+    expect(tabs.count).toBe(1);
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', {
+      data: 'A'.repeat(MAX_FRAME_CHARS + 1),
+      sessionId: 9,
+      metadata: {},
+    });
+    await flush();
+    expect(emitted).toEqual([
+      { type: 'event', scenarioId: 's', method: 'OTheater.frameDropped', params: {} },
+    ]);
+    const ack = chrome.calls.find((call) => call.method === 'Page.screencastFrameAck');
+    expect(ack?.params).toEqual({ sessionId: 9 });
+  });
+
+  it('ignores a frame with no session id, or with data that is not a string', async () => {
+    const { chrome, emitted, tabId } = await mirrored();
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', { data: 'AAAA' });
+    chrome.onDebuggerEvent.fire({ tabId }, 'Page.screencastFrame', { data: 4, sessionId: 1 });
+    await flush();
+    expect(emitted.map((frame) => ('method' in frame ? frame.method : frame.type))).toEqual([
+      'OTheater.frameDropped',
+    ]);
+  });
+});
+
+describe('indicate mode (P17b)', () => {
+  async function ready() {
+    const base = setup();
+    await base.tabs.ensure('s', 'group', false);
+    const tabId = [...base.chrome.tabs.keys()][0] ?? -1;
+    base.chrome.activeTabId = tabId;
+    return { ...base, tabId };
+  }
+
+  it('turns the inspect overlay on in the tab of the scenario, with no new permission', async () => {
+    const { chrome, tabs, tabId } = await ready();
+    expect(await tabs.activeScenario()).toEqual({ scenarioId: 's', indicating: false });
+    expect(await tabs.toggleIndicate()).toBe(true);
+    expect(chrome.methods(tabId)).toEqual(
+      expect.arrayContaining(['DOM.enable', 'Overlay.enable', 'Overlay.setInspectMode']),
+    );
+    const call = chrome.calls.find((item) => item.method === 'Overlay.setInspectMode');
+    expect((call?.params as { mode: string }).mode).toBe('searchForNode');
+    expect(await tabs.activeScenario()).toEqual({ scenarioId: 's', indicating: true });
+  });
+
+  it('turns it off with a second toggle', async () => {
+    const { chrome, tabs } = await ready();
+    await tabs.toggleIndicate('s');
+    expect(await tabs.toggleIndicate('s')).toBe(false);
+    const modes = chrome.calls
+      .filter((item) => item.method === 'Overlay.setInspectMode')
+      .map((item) => (item.params as { mode: string }).mode);
+    expect(modes).toEqual(['searchForNode', 'none']);
+    expect(chrome.methods()).toContain('Overlay.disable');
+  });
+
+  it('says the node the Producer clicked, once, and turns the overlay off', async () => {
+    const { chrome, tabs, emitted, tabId } = await ready();
+    await tabs.toggleIndicate('s');
+    chrome.onDebuggerEvent.fire({ tabId }, 'Overlay.inspectNodeRequested', { backendNodeId: 42 });
+    chrome.onDebuggerEvent.fire({ tabId }, 'Overlay.inspectNodeRequested', { backendNodeId: 43 });
+    await flush();
+    expect(emitted).toEqual([
+      { type: 'event', scenarioId: 's', method: 'OTheater.picked', params: { backendNodeId: 42 } },
+    ]);
+    expect((await tabs.activeScenario())?.indicating).toBe(false);
+    expect(chrome.methods()).toContain('Overlay.disable');
+  });
+
+  it('ignores a click event that arrives when indicate mode is off, or that has no node id', async () => {
+    const { chrome, tabs, emitted, tabId } = await ready();
+    chrome.onDebuggerEvent.fire({ tabId }, 'Overlay.inspectNodeRequested', { backendNodeId: 1 });
+    await tabs.toggleIndicate('s');
+    chrome.onDebuggerEvent.fire({ tabId }, 'Overlay.inspectNodeRequested', { backendNodeId: 'x' });
+    chrome.onDebuggerEvent.fire({ tabId }, 'Overlay.inspectNodeRequested');
+    expect(emitted).toEqual([]);
+  });
+
+  it('forgets the overlay when the debugger leaves the tab', async () => {
+    const { chrome, tabs, tabId } = await ready();
+    await tabs.toggleIndicate('s');
+    chrome.detachFromOutside(tabId);
+    expect((await tabs.activeScenario())?.indicating).toBe(false);
+  });
+
+  it("has nothing to indicate in a tab that is not the agent's", async () => {
+    const { chrome, tabs } = setup();
+    chrome.activeTabId = chrome.addTab();
+    expect(await tabs.activeScenario()).toBeUndefined();
+    expect(await tabs.toggleIndicate()).toBeUndefined();
+    expect(await tabs.toggleIndicate('nope')).toBeUndefined();
   });
 });
 

@@ -93,6 +93,7 @@ export class ExtensionHub {
   readonly #owner = new Map<string, string>();
   readonly #waiters = new Set<() => void>();
   readonly #tabLost = new Set<(scenarioId: string) => void>();
+  readonly #stopListeners = new Set<(scenarioIds: readonly string[]) => void>();
   /** The scenarios whose page the Producer holds because of a touch, with the timer that gives it back. */
   readonly #holds = new Map<string, NodeJS.Timeout>();
   /** What a device said about itself at the last `hello`, kept across its reconnections. */
@@ -121,6 +122,32 @@ export class ExtensionHub {
     return () => {
       this.#tabLost.delete(listener);
     };
+  }
+
+  /**
+   * Hears that the Producer stopped an extension ("Parar"), with the scenarios it held: the mirror of
+   * their tabs ends at once instead of waiting for the next look at the page (P17b).
+   */
+  onStop(listener: (scenarioIds: readonly string[]) => void): () => void {
+    this.#stopListeners.add(listener);
+    return () => {
+      this.#stopListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Says that the link of the extension that holds a scenario lost something (`browser.extension.
+   * degraded`): the session reports what only it can see, such as a mirror frame the extension had to
+   * drop. Nothing is said for a scenario no extension holds.
+   */
+  reportDegraded(
+    scenarioId: string,
+    reason: BrowserExtensionDegradedReason,
+    command?: string,
+  ): void {
+    const ownerId = this.#owner.get(scenarioId);
+    const entry = ownerId === undefined ? undefined : this.#entries.get(ownerId);
+    if (entry !== undefined) this.#degraded(entry, reason, scenarioId, command);
   }
 
   // ---- what the daemon asks ----
@@ -490,6 +517,16 @@ export class ExtensionHub {
     entry.stopped = true;
     this.#stoppedDevices.add(entry.link.deviceId);
     const aborted = this.#abortPending(entry, () => new ExtensionStopped());
+    const held = [...this.#owner]
+      .filter(([, deviceId]) => deviceId === entry.link.deviceId)
+      .map(([scenarioId]) => scenarioId);
+    for (const listener of [...this.#stopListeners]) {
+      try {
+        listener(held);
+      } catch (error) {
+        this.#options.logger.warn({ err: error }, 'a stop listener failed');
+      }
+    }
     this.#options.situations.record('browser.extension.stopped', {
       deviceId: entry.link.deviceId,
       source,

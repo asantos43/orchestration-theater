@@ -5,6 +5,7 @@ import {
   NotFound,
   PermissionDenied,
   Transient,
+  type BrowserElementInfo,
   type BrowserGuard,
   type BrowserScope,
 } from '@otheater/core';
@@ -13,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { ExtensionStopped } from './errors.js';
 import { FakeLink, connect, hasControl, makeHub } from './fakes.test-support.js';
 import type { ExtensionHub } from './hub.js';
-import { ExtensionBrowserSession, parseKey, renderTree } from './session.js';
+import { ExtensionBrowserSession, isSecretField, parseKey, renderTree } from './session.js';
 
 type Answer =
   | { readonly result: unknown }
@@ -117,7 +118,21 @@ const AX_NODES = [
 
 const allowAll: BrowserGuard = () => ({ allow: true });
 
-function setup(options: { tabs?: 'group' | 'any'; guard?: BrowserGuard } = {}) {
+const INDICATE = {
+  mode: 'on',
+  max_text_chars: 300,
+  max_html_chars: 1200,
+  hover_min_ms: 80,
+} as const;
+
+function setup(
+  options: {
+    tabs?: 'group' | 'any';
+    guard?: BrowserGuard;
+    describeElement?: (...args: never[]) => unknown;
+    onPick?: (scenarioId: string, element: BrowserElementInfo) => void;
+  } = {},
+) {
   const made = makeHub();
   const link = new ScriptedLink(made.hub);
   connect(made.hub, link);
@@ -125,7 +140,9 @@ function setup(options: { tabs?: 'group' | 'any'; guard?: BrowserGuard } = {}) {
   const warnings: unknown[] = [];
   const session = new ExtensionBrowserSession({
     hub: made.hub,
-    browser: () => ({ tabs }),
+    browser: () => ({ tabs, indicate: INDICATE }),
+    describeElement: options.describeElement,
+    onPick: options.onPick,
     logger: {
       warn: (...args: unknown[]) => warnings.push(args),
       info: () => undefined,
@@ -796,5 +813,547 @@ describe('parseKey', () => {
     for (const spec of ['', 'Ctrl+a', 'Nope', 'Control+', 'Enter+Enter', 'ab']) {
       expect(() => parseKey(spec), spec).toThrow(InvalidInput);
     }
+  });
+});
+
+/** A small JPEG-looking payload: the magic bytes are what the adapter checks. */
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+const MIRROR = { quality: 60, everyNthFrame: 2, maxWidth: 1280, maxHeight: 800 };
+
+function frameEvent(
+  made: ReturnType<typeof setup>,
+  params: Record<string, unknown>,
+  scenarioId = 's1',
+): void {
+  made.hub.receive(made.link, {
+    type: 'event',
+    scenarioId,
+    method: 'Page.screencastFrame',
+    params,
+  });
+}
+
+const goodFrame = (sessionId: number, data = JPEG) => ({
+  data,
+  sessionId,
+  metadata: { deviceWidth: 800.4, deviceHeight: 600.6 },
+});
+
+describe('ExtensionBrowserSession: the mirror of the tab', () => {
+  async function opened(options: Parameters<typeof setup>[0] = {}) {
+    const made = setup(options);
+    await made.session.open(made.scope(), 'https://example.test/');
+    made.link.sent.length = 0;
+    return made;
+  }
+
+  it('starts the screencast with the options of the mirror and hands the frames on in order', async () => {
+    const made = await opened();
+    const frames: { width: number; height: number; bytes: number }[] = [];
+    const cast = await made.session.startScreencast(made.scope(), MIRROR, (frame) => {
+      frames.push({ width: frame.width, height: frame.height, bytes: frame.data.length });
+    });
+    expect(made.link.paramsOf('Page.startScreencast')).toEqual([
+      { format: 'jpeg', quality: 60, maxWidth: 1280, maxHeight: 800, everyNthFrame: 2 },
+    ]);
+    frameEvent(made, goodFrame(1));
+    frameEvent(made, goodFrame(2));
+    await tick(30);
+    expect(frames).toEqual([
+      { width: 800, height: 601, bytes: 8 },
+      { width: 800, height: 601, bytes: 8 },
+    ]);
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toEqual([
+      { sessionId: 1 },
+      { sessionId: 2 },
+    ]);
+    await cast.stop();
+  });
+
+  it('acknowledges a frame only after onFrame returned (the backpressure)', async () => {
+    const made = await opened();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await made.session.startScreencast(made.scope(), MIRROR, () => gate);
+    frameEvent(made, goodFrame(7));
+    await tick(30);
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toEqual([]);
+    release();
+    await tick(30);
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toEqual([{ sessionId: 7 }]);
+  });
+
+  it('a consumer that throws loses the frame but the mirror goes on and the frame is acknowledged', async () => {
+    const made = await opened();
+    let calls = 0;
+    await made.session.startScreencast(made.scope(), MIRROR, () => {
+      calls += 1;
+      if (calls === 1) throw new Error('consumer failed');
+    });
+    frameEvent(made, goodFrame(1));
+    frameEvent(made, goodFrame(2));
+    await tick(30);
+    expect(calls).toBe(2);
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toHaveLength(2);
+  });
+
+  it('stop sends Page.stopScreencast once and no frame is handed on after it', async () => {
+    const made = await opened();
+    const frames: unknown[] = [];
+    const cast = await made.session.startScreencast(made.scope(), MIRROR, (frame) => {
+      frames.push(frame);
+    });
+    await cast.stop();
+    await cast.stop();
+    expect(made.link.paramsOf('Page.stopScreencast')).toHaveLength(1);
+    made.link.sent.length = 0;
+    frameEvent(made, goodFrame(3));
+    await tick(30);
+    expect(frames).toEqual([]);
+    // The browser kept sending: it is told to stop again, and nothing is handed on.
+    expect(made.link.paramsOf('Page.stopScreencast')).toHaveLength(1);
+  });
+
+  it('refuses what is not a frame: not a JPEG, a nonsense size, a missing session id', async () => {
+    const made = await opened();
+    const frames: unknown[] = [];
+    await made.session.startScreencast(made.scope(), MIRROR, (frame) => {
+      frames.push(frame);
+    });
+    frameEvent(made, goodFrame(1, PNG));
+    frameEvent(made, {
+      data: JPEG,
+      sessionId: 2,
+      metadata: { deviceWidth: 1e9, deviceHeight: 600 },
+    });
+    frameEvent(made, { data: JPEG, metadata: { deviceWidth: 10, deviceHeight: 10 } });
+    frameEvent(made, { data: 5, sessionId: 4 });
+    await tick(30);
+    expect(frames).toEqual([]);
+    // The ones that have a session id are acknowledged, so the browser does not wait for them.
+    expect(made.link.paramsOf('Page.screencastFrameAck')).toEqual([
+      { sessionId: 1 },
+      { sessionId: 2 },
+      { sessionId: 4 },
+    ]);
+    // It is said once for the mirror, not once for each frame.
+    expect(made.situations.of('browser.extension.degraded')).toEqual([
+      expect.objectContaining({ reason: 'invalid_response', command: 'screencast' }),
+    ]);
+  });
+
+  it('says once that the extension dropped a frame that was too big', async () => {
+    const made = await opened();
+    await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    for (let index = 0; index < 3; index += 1) {
+      made.hub.receive(made.link, {
+        type: 'event',
+        scenarioId: 's1',
+        method: 'OTheater.frameDropped',
+        params: {},
+      });
+    }
+    expect(made.situations.of('browser.extension.degraded')).toEqual([
+      expect.objectContaining({ reason: 'frame_too_big', command: 'screencast' }),
+    ]);
+  });
+
+  it('is NotFound with no page, and a new mirror replaces the old one', async () => {
+    const fresh = setup();
+    await expect(
+      fresh.session.startScreencast(fresh.scope(), MIRROR, () => undefined),
+    ).rejects.toBeInstanceOf(NotFound);
+    const made = await opened();
+    const first = await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    await expect(first.ended).resolves.toBeUndefined();
+  });
+
+  it('a failure of the browser to start leaves no mirror behind', async () => {
+    const made = await opened();
+    made.link.handlers.set('Page.startScreencast', () => failed('cdp_error', 'no screencast'));
+    await expect(
+      made.session.startScreencast(made.scope(), MIRROR, () => undefined),
+    ).rejects.toBeInstanceOf(AdapterUnavailable);
+    made.link.sent.length = 0;
+    frameEvent(made, goodFrame(1));
+    await tick(20);
+    expect(made.link.names()).toEqual(['Page.stopScreencast']);
+  });
+
+  it('ends on its own when the tab is lost, but not when the owner stops it', async () => {
+    const made = await opened();
+    const first = await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    let firstEnded = false;
+    void first.ended?.then(() => {
+      firstEnded = true;
+    });
+    await first.stop();
+    await tick(10);
+    expect(firstEnded).toBe(false);
+    const second = await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    made.hub.receive(made.link, { type: 'tab_closed', scenarioId: 's1' });
+    await expect(second.ended).resolves.toBeUndefined();
+  });
+
+  it('ends when the Producer presses Parar', async () => {
+    const made = await opened();
+    const cast = await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    made.hub.receive(made.link, { type: 'stop', source: 'button' });
+    await expect(cast.ended).resolves.toBeUndefined();
+  });
+
+  it('ends when the scenario is closed', async () => {
+    const made = await opened();
+    const cast = await made.session.startScreencast(made.scope(), MIRROR, () => undefined);
+    await made.session.closeScenario('s1');
+    await expect(cast.ended).resolves.toBeUndefined();
+  });
+
+  it('holds the scenario only while its tab exists', async () => {
+    const made = setup();
+    expect(made.session.holds('s1')).toBe(false);
+    await made.session.open(made.scope(), 'https://example.test/');
+    expect(made.session.holds('s1')).toBe(true);
+    made.hub.receive(made.link, { type: 'tab_closed', scenarioId: 's1' });
+    expect(made.session.holds('s1')).toBe(false);
+  });
+});
+
+describe('ExtensionBrowserSession: the Producer input on the mirror', () => {
+  async function opened() {
+    const made = setup();
+    await made.session.open(made.scope(), 'https://example.test/');
+    made.link.sent.length = 0;
+    return made;
+  }
+
+  it('maps a click to a move, a press and a release with the click count', async () => {
+    const made = await opened();
+    const at = { kind: 'mouse' as const, x: 12.5, y: 30, button: 'left' as const };
+    await made.session.dispatchInput(made.scope(), { ...at, action: 'down', clickCount: 2 });
+    await made.session.dispatchInput(made.scope(), { ...at, action: 'up', clickCount: 2 });
+    const events = made.link.paramsOf('Input.dispatchMouseEvent');
+    expect(events.map((event) => event.type)).toEqual([
+      'mouseMoved',
+      'mousePressed',
+      'mouseMoved',
+      'mouseReleased',
+    ]);
+    expect(events[1]).toMatchObject({ x: 12.5, y: 30, button: 'left', buttons: 1, clickCount: 2 });
+    expect(events[3]).toMatchObject({ button: 'left', buttons: 0, clickCount: 2 });
+  });
+
+  it('maps a move and a wheel, and turns a NaN into 0', async () => {
+    const made = await opened();
+    await made.session.dispatchInput(made.scope(), {
+      kind: 'mouse',
+      action: 'move',
+      x: Number.NaN,
+      y: 4,
+    });
+    await made.session.dispatchInput(made.scope(), {
+      kind: 'mouse',
+      action: 'wheel',
+      x: 1,
+      y: 2,
+      deltaX: 0,
+      deltaY: 120,
+    });
+    const events = made.link.paramsOf('Input.dispatchMouseEvent');
+    expect(events[0]).toMatchObject({ type: 'mouseMoved', x: 0, y: 4 });
+    expect(events[1]).toMatchObject({ type: 'mouseWheel', deltaX: 0, deltaY: 120 });
+  });
+
+  it('keeps the modifiers held between two keys and drops them when they are released', async () => {
+    const made = await opened();
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'down', key: 'Control' });
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'down', key: 'a' });
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'up', key: 'a' });
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'up', key: 'Control' });
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'down', key: 'a' });
+    const keys = made.link.paramsOf('Input.dispatchKeyEvent');
+    expect(keys[1]).toMatchObject({ type: 'rawKeyDown', key: 'a', modifiers: 2 });
+    expect(keys[1]).not.toHaveProperty('text');
+    expect(keys[4]).toMatchObject({ type: 'keyDown', key: 'a', text: 'a', modifiers: 0 });
+    // A mouse event carries the modifiers held at that moment.
+    await made.session.dispatchInput(made.scope(), { kind: 'key', action: 'down', key: 'Shift' });
+    await made.session.dispatchInput(made.scope(), { kind: 'mouse', action: 'move', x: 1, y: 1 });
+    expect(made.link.paramsOf('Input.dispatchMouseEvent').at(-1)).toMatchObject({ modifiers: 8 });
+  });
+
+  it('inserts text, and is NotFound or InvalidInput where it must', async () => {
+    const made = await opened();
+    await made.session.dispatchInput(made.scope(), { kind: 'text', text: 'olá' });
+    expect(made.link.paramsOf('Input.insertText')).toEqual([{ text: 'olá' }]);
+    await expect(
+      made.session.dispatchInput(made.scope(), { kind: 'key', action: 'down', key: 'NoSuchKey' }),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    const fresh = setup();
+    await expect(
+      fresh.session.dispatchInput(fresh.scope(), { kind: 'text', text: 'x' }),
+    ).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+const NODE_REPLY = {
+  selector: 'role=button[name="Go"]',
+  selectorKind: 'role',
+  tag: 'button',
+  role: 'button',
+  name: 'Go',
+  text: 'Go on',
+  html: '<button>Go on</button>',
+  box: { x: 1, y: 2, width: 30, height: 10 },
+  sensitive: false,
+};
+
+function describeScript(
+  made: ReturnType<typeof setup>,
+  options: {
+    reply?: unknown;
+    node?: { nodeName: string; attributes?: string[] };
+    describeFails?: boolean;
+  } = {},
+): void {
+  made.link.handlers.set('DOM.getNodeForLocation', () => ok({ backendNodeId: 12 }));
+  made.link.handlers.set('DOM.resolveNode', () => ok({ object: { objectId: 'obj-1' } }));
+  made.link.handlers.set('DOM.describeNode', () =>
+    options.describeFails === true
+      ? failed('cdp_error', 'no such node')
+      : ok({ node: options.node ?? { nodeName: 'BUTTON', attributes: ['id', 'go'] } }),
+  );
+  made.link.handlers.set('Runtime.callFunctionOn', () =>
+    ok({ result: { type: 'object', value: 'reply' in options ? options.reply : NODE_REPLY } }),
+  );
+}
+
+// A named function: the daemon sends its source to the page.
+function marker(): null {
+  return null;
+}
+const LIMITS = { maxTextChars: 300, maxHtmlChars: 1200 };
+
+describe('ExtensionBrowserSession: indicating an element', () => {
+  async function opened(options: Parameters<typeof setup>[0] = {}) {
+    const made = setup({ describeElement: marker, ...options });
+    await made.session.open(made.scope(), 'https://example.test/');
+    made.link.sent.length = 0;
+    return made;
+  }
+
+  it('asks the browser which node is at the point, then has the page describe that node', async () => {
+    const made = await opened();
+    describeScript(made);
+    const found = await made.session.elementAt(made.scope(), { x: 10.4, y: 20.6 }, LIMITS);
+    expect(found).toEqual(NODE_REPLY);
+    expect(made.link.paramsOf('DOM.getNodeForLocation')).toEqual([
+      { x: 10, y: 21, includeUserAgentShadowDOM: false },
+    ]);
+    expect(made.link.paramsOf('DOM.describeNode')).toEqual([{ backendNodeId: 12 }]);
+    expect(made.link.paramsOf('DOM.resolveNode')).toEqual([
+      { backendNodeId: 12, objectGroup: 'otheater-pick' },
+    ]);
+    const call = made.link.paramsOf('Runtime.callFunctionOn')[0] ?? {};
+    expect(call).toMatchObject({
+      objectId: 'obj-1',
+      arguments: [{ value: { maxText: 300, maxHtml: 1200 } }],
+      returnByValue: true,
+    });
+    expect(String(call.functionDeclaration)).toContain('function marker()');
+    expect(made.link.paramsOf('Runtime.releaseObjectGroup')).toEqual([
+      { objectGroup: 'otheater-pick' },
+    ]);
+  });
+
+  it('cuts a hostile, oversized answer at the limits of the daemon', async () => {
+    const made = await opened();
+    describeScript(made, {
+      reply: { ...NODE_REPLY, text: 'x'.repeat(100_000), html: '<b>'.repeat(100_000) },
+    });
+    const found = await made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS);
+    expect(found?.text).toHaveLength(300);
+    expect(found?.html).toHaveLength(1200);
+  });
+
+  it('drops an answer that does not fit the schema, with a warning, instead of passing it on', async () => {
+    const made = await opened();
+    for (const reply of [
+      'a string',
+      { ...NODE_REPLY, selector: '' },
+      { ...NODE_REPLY, selector: 's'.repeat(5000) },
+      { ...NODE_REPLY, box: { x: 'left', y: 0, width: 1, height: 1 } },
+      { ...NODE_REPLY, sensitive: 'no' },
+      { tag: 'div' },
+    ]) {
+      describeScript(made, { reply });
+      await expect(
+        made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS),
+      ).resolves.toBeUndefined();
+    }
+    expect(made.warnings.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('an unknown selector kind becomes css, and a reply of null is no element', async () => {
+    const made = await opened();
+    describeScript(made, { reply: { ...NODE_REPLY, selectorKind: 'xpath' } });
+    expect((await made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS))?.selectorKind).toBe(
+      'css',
+    );
+    describeScript(made, { reply: null });
+    await expect(
+      made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a point with no node is no element, not an error', async () => {
+    const made = await opened();
+    describeScript(made);
+    made.link.handlers.set('DOM.getNodeForLocation', () =>
+      failed('cdp_error', 'No node found at given location'),
+    );
+    await expect(
+      made.session.elementAt(made.scope(), { x: -5, y: 9e9 }, LIMITS),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a field the BROWSER says is a password never gives its text or HTML, whatever the page says', async () => {
+    const made = await opened();
+    for (const attributes of [
+      ['type', 'password'],
+      ['type', 'text', 'autocomplete', 'one-time-code'],
+      ['type', 'text', 'autocomplete', 'cc-number'],
+      ['TYPE', 'PASSWORD'],
+    ]) {
+      describeScript(made, {
+        node: { nodeName: 'INPUT', attributes },
+        reply: {
+          ...NODE_REPLY,
+          tag: 'input',
+          text: 'hunter2',
+          html: '<input value="hunter2">',
+          sensitive: false,
+        },
+      });
+      const found = await made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS);
+      expect(found).toMatchObject({ sensitive: true, text: '', html: '' });
+    }
+  });
+
+  it('a field the PAGE says is sensitive stays sensitive, and a node the browser cannot describe is taken as secret', async () => {
+    const made = await opened();
+    describeScript(made, { reply: { ...NODE_REPLY, sensitive: true } });
+    expect(await made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS)).toMatchObject({
+      sensitive: true,
+      text: '',
+      html: '',
+    });
+    describeScript(made, { describeFails: true });
+    expect(await made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS)).toMatchObject({
+      sensitive: true,
+      text: '',
+      html: '',
+    });
+  });
+
+  it('is NotFound with no page and AdapterUnavailable with no way to describe', async () => {
+    const fresh = setup({ describeElement: marker });
+    await expect(
+      fresh.session.elementAt(fresh.scope(), { x: 1, y: 1 }, LIMITS),
+    ).rejects.toBeInstanceOf(NotFound);
+    const made = setup();
+    await made.session.open(made.scope(), 'https://example.test/');
+    describeScript(made);
+    await expect(
+      made.session.elementAt(made.scope(), { x: 1, y: 1 }, LIMITS),
+    ).rejects.toBeInstanceOf(AdapterUnavailable);
+  });
+
+  it('hands a pick made in the browser to onPick, described the same way', async () => {
+    const picks: { scenarioId: string; element: BrowserElementInfo }[] = [];
+    const made = await opened({
+      onPick: (scenarioId, element) => picks.push({ scenarioId, element }),
+    });
+    describeScript(made, {
+      node: { nodeName: 'INPUT', attributes: ['type', 'password'] },
+      reply: { ...NODE_REPLY, tag: 'input', text: 'secret', html: '<input>' },
+    });
+    made.hub.receive(made.link, {
+      type: 'event',
+      scenarioId: 's1',
+      method: 'OTheater.picked',
+      params: { backendNodeId: 33 },
+    });
+    await tick(40);
+    expect(made.link.paramsOf('DOM.describeNode')).toEqual([{ backendNodeId: 33 }]);
+    expect(picks).toHaveLength(1);
+    expect(picks[0]).toMatchObject({
+      scenarioId: 's1',
+      element: { tag: 'input', sensitive: true, text: '', html: '' },
+    });
+  });
+
+  it('ignores a pick that is not a node id, for a scenario with no page, or with no onPick', async () => {
+    const picks: unknown[] = [];
+    const made = await opened({ onPick: (_id, element) => picks.push(element) });
+    describeScript(made);
+    for (const params of [{}, { backendNodeId: 'x' }, { backendNodeId: -1 }]) {
+      made.hub.receive(made.link, {
+        type: 'event',
+        scenarioId: 's1',
+        method: 'OTheater.picked',
+        params,
+      });
+    }
+    made.hub.receive(made.link, {
+      type: 'event',
+      scenarioId: 'other',
+      method: 'OTheater.picked',
+      params: { backendNodeId: 1 },
+    });
+    await tick(30);
+    expect(picks).toEqual([]);
+    const quiet = await opened();
+    describeScript(quiet);
+    quiet.hub.receive(quiet.link, {
+      type: 'event',
+      scenarioId: 's1',
+      method: 'OTheater.picked',
+      params: { backendNodeId: 1 },
+    });
+    await tick(30);
+    expect(quiet.link.paramsOf('DOM.describeNode')).toEqual([]);
+  });
+
+  it('a pick whose description fails is logged, not thrown', async () => {
+    const picks: unknown[] = [];
+    const made = await opened({ onPick: (_id, element) => picks.push(element) });
+    describeScript(made);
+    made.link.handlers.set('DOM.resolveNode', () => failed('cdp_error', 'gone'));
+    made.hub.receive(made.link, {
+      type: 'event',
+      scenarioId: 's1',
+      method: 'OTheater.picked',
+      params: { backendNodeId: 5 },
+    });
+    await tick(40);
+    expect(picks).toEqual([]);
+    expect(made.warnings).toHaveLength(1);
+  });
+});
+
+describe('isSecretField', () => {
+  it('says which fields never give their value', () => {
+    expect(isSecretField('INPUT', ['type', 'password'])).toBe(true);
+    expect(isSecretField('input', ['autocomplete', 'new-password'])).toBe(true);
+    expect(isSecretField('input', ['autocomplete', 'one-time-code'])).toBe(true);
+    expect(isSecretField('input', ['autocomplete', 'cc-csc'])).toBe(true);
+    expect(isSecretField('textarea', ['autocomplete', 'cc-number'])).toBe(true);
+    expect(isSecretField('input', ['type', 'text'])).toBe(false);
+    expect(isSecretField('div', ['type', 'password'])).toBe(false);
+    expect(isSecretField('input', [])).toBe(false);
+    expect(isSecretField('input', ['type'])).toBe(false);
   });
 });

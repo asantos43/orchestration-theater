@@ -125,7 +125,11 @@ export const ExtensionClientMessageSchema = z.discriminatedUnion('type', [
     code: z.enum(EXTENSION_FAILURE_CODES),
     message: Text(500),
   }),
-  /** A CDP event the daemon asked for (today only `Fetch.requestPaused`, for the guard). */
+  /**
+   * A CDP event the daemon asked for: `Fetch.requestPaused` (the guard) and, since P17b,
+   * `Page.screencastFrame` (the mirror of the tab) and the extension's own `OTheater.picked` (the
+   * Producer clicked an element in the tab in indicate mode) and `OTheater.frameDropped`.
+   */
   z.strictObject({
     type: z.literal('event'),
     scenarioId: ScenarioKey,

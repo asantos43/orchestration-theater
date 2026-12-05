@@ -37,7 +37,16 @@ describe('wordsFor', () => {
   it('keeps the two languages apart (nothing is left untranslated)', () => {
     const en = wordsFor('en');
     const pt = wordsFor('pt-BR');
-    for (const key of ['address', 'code', 'pair', 'stop', 'resume', 'unpair', 'share'] as const) {
+    for (const key of [
+      'address',
+      'code',
+      'pair',
+      'stop',
+      'resume',
+      'unpair',
+      'share',
+      'indicate',
+    ] as const) {
       expect(pt[key], key).not.toBe(en[key]);
     }
   });

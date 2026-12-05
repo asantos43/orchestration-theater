@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { BrowserSession } from '@otheater/core';
+import type { BrowserElementInfo, BrowserSession } from '@otheater/core';
 import { DeviceStore } from '../../api/remote/devices.js';
 import { PairCodes } from '../../api/remote/pair-code.js';
 import type { DaemonConfig } from '../../config.js';
@@ -15,7 +15,7 @@ export { ExtensionCommandError, ExtensionStopped, STOPPED_MESSAGE } from './erro
 export { ExtensionGateway, ExtensionTickets } from './gateway.js';
 export { ExtensionHub, type ExtensionLink, type ExtensionSettings } from './hub.js';
 export { makeProfileResolver, type ProfileResolverOptions } from './profile.js';
-export { ProfileRouter } from './router.js';
+export { ProfileRouter, type ExtensionSide } from './router.js';
 export { ExtensionBrowserSession, parseKey, renderTree } from './session.js';
 export { ExtensionSocket } from './socket.js';
 
@@ -28,11 +28,17 @@ export function makeExtensionBrowser(options: {
   readonly config: () => DaemonConfig['browser'];
   readonly logger: Logger;
   readonly other: BrowserSession | undefined;
-}): { readonly session: BrowserSession; readonly extension: ExtensionBrowserSession } {
+  /** What an element is described with in the page (`describeElementInPage`, handed in by `compose.ts`). */
+  readonly describeElement?: ((...args: never[]) => unknown) | undefined;
+  /** The Producer picked an element inside the browser (indicate mode of the extension). */
+  readonly onPick?: ((scenarioId: string, element: BrowserElementInfo) => void) | undefined;
+}): { readonly session: ProfileRouter; readonly extension: ExtensionBrowserSession } {
   const extension = new ExtensionBrowserSession({
     hub: options.hub,
     browser: options.config,
     logger: options.logger,
+    describeElement: options.describeElement,
+    onPick: options.onPick,
   });
   return { session: new ProfileRouter(extension, options.other), extension };
 }
