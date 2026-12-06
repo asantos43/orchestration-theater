@@ -5,6 +5,7 @@ import {
   parseUiSettings,
   type QuotaShowMode,
   type SettingsTabModelsAfterLoginMode,
+  type SetupEffortStartMode,
   type SetupModelPickMode,
 } from '../../settings.js';
 import {
@@ -30,6 +31,11 @@ export function modelsAfterLoginOf(config: unknown): SettingsTabModelsAfterLogin
 /** `ui.setup.modelPick` of the effective configuration: which models start checked, `preset` by default. */
 export function modelPickModeOf(config: unknown): SetupModelPickMode {
   return parseUiSettings(uiOf(config)).setup.modelPick;
+}
+
+/** `ui.setup.effortStart` of the effective configuration (N449): the effort a checked model starts with, `preset` by default. */
+export function effortStartModeOf(config: unknown): SetupEffortStartMode {
+  return parseUiSettings(uiOf(config)).setup.effortStart;
 }
 
 /**
@@ -91,9 +97,13 @@ export type ModelListRead =
   | { readonly kind: 'pick'; readonly pick: ModelPick };
 
 /** What the daemon said, as the result of a read: the order of the cases is the one of the TUI. */
-export function modelsReadOf(found: SetupModels, mode: SetupModelPickMode): ModelListRead {
+export function modelsReadOf(
+  found: SetupModels,
+  mode: SetupModelPickMode,
+  effortStart: SetupEffortStartMode = 'preset',
+): ModelListRead {
   if (found.login === 'logged_out') return { kind: 'logged_out' };
-  const pick = modelPickStart(found, mode);
+  const pick = modelPickStart(found, mode, effortStart);
   if (pick !== undefined) return { kind: 'pick', pick };
   if (found.catalog === 'unavailable') return { kind: 'unavailable', reason: found.reason ?? '' };
   return { kind: found.catalog === 'none' ? 'noCatalog' : 'allRegistered' };
@@ -104,6 +114,7 @@ export async function readModels(
   setup: Pick<SettingsSetup, 'models'>,
   profileId: string,
   mode: SetupModelPickMode,
+  effortStart: SetupEffortStartMode = 'preset',
 ): Promise<ModelListRead> {
   let found: SetupModels;
   try {
@@ -111,7 +122,7 @@ export async function readModels(
   } catch (error) {
     return { kind: 'failed', error };
   }
-  return modelsReadOf(found, mode);
+  return modelsReadOf(found, mode, effortStart);
 }
 
 /** Checks or unchecks one model of the list; a model that already is an Executor does not take part. */

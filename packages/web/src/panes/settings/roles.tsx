@@ -126,6 +126,7 @@ function RoleCard(props: {
         accounts={editor?.accounts ?? []}
         models={modelsOf(editor)}
         addAt={editor?.config.addAt ?? 'end'}
+        effortStart={editor?.config.effortStart ?? 'preset'}
         disabled={editor?.tools.busy ?? false}
         onItems={change}
         status={(item) => {

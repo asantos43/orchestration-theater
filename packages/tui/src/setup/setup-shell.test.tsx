@@ -28,6 +28,7 @@ function settingsWith(open: 'auto' | 'never', readTimeoutMs = 5000): UiSettings 
       readTimeoutMs,
       reviewNotes: 'grouped',
       modelPick: 'preset',
+      effortStart: 'preset',
       executorsInput: 'list',
       executorsLayout: 'table',
     },

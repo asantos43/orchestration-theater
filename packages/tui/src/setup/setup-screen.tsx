@@ -9,6 +9,7 @@ import {
   fieldStep,
   type SetupExecutorsInputMode,
   type SetupExecutorsLayoutMode,
+  type SetupEffortStartMode,
   type SetupModelPickMode,
   type SetupReviewNotesMode,
   type SetupApi,
@@ -128,6 +129,8 @@ export interface SetupScreenProps {
   readonly reviewNotes?: SetupReviewNotesMode | undefined;
   /** `ui.setup.modelPick` (N324): which models the list after a login starts checked; `preset`. */
   readonly modelPick?: SetupModelPickMode | undefined;
+  /** `ui.setup.effortStart` (N449) [proposta]: the effort a model starts with when checked; `preset`. */
+  readonly effortStart?: SetupEffortStartMode | undefined;
   /**
    * `ui.setup.executorsInput` (N333) [proposta]: `list` shows, per account, the models the client
    * catalog lists, to check; `prompt` keeps the typed line `<account> <model> [effort]` only.
@@ -423,7 +426,11 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
     // The person went elsewhere meanwhile: the read belongs to a step that is not on screen.
     if (now.run === undefined || draftKey(now.run) !== draftKey(run)) return;
     if (now.draft.kind !== 'executors') return;
-    const { rows, groups } = listOf(reads, discoveredOfRun(run.done));
+    const { rows, groups } = listOf(
+      reads,
+      discoveredOfRun(run.done),
+      props.effortStart ?? 'preset',
+    );
     const seeded = seededRows(rows, now.draft.executors, now.draft.exclude ?? []);
     update({
       draft: withList(now.draft, {
@@ -849,7 +856,7 @@ export function SetupScreen(props: SetupScreenProps): ReactNode {
       });
       return;
     }
-    const pick = modelPickStart(found, props.modelPick ?? 'preset');
+    const pick = modelPickStart(found, props.modelPick ?? 'preset', props.effortStart ?? 'preset');
     if (pick === undefined) {
       await refresh(
         found.catalog === 'unavailable'

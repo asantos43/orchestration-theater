@@ -279,6 +279,8 @@ export const SETUP_REVIEW_NOTES_MODES = ['grouped', 'all'] as const;
 export type SetupReviewNotesMode = (typeof SETUP_REVIEW_NOTES_MODES)[number];
 export const SETUP_MODEL_PICK_MODES = ['preset', 'all', 'none'] as const;
 export type SetupModelPickMode = (typeof SETUP_MODEL_PICK_MODES)[number];
+export const SETUP_EFFORT_START_MODES = ['preset', 'medium', 'high'] as const;
+export type SetupEffortStartMode = (typeof SETUP_EFFORT_START_MODES)[number];
 export const SETUP_EXECUTORS_INPUT_MODES = ['list', 'prompt'] as const;
 export type SetupExecutorsInputMode = (typeof SETUP_EXECUTORS_INPUT_MODES)[number];
 export const SETUP_EXECUTORS_LAYOUT_MODES = ['table', 'list'] as const;
@@ -292,6 +294,8 @@ export interface UiSetupSettings {
   readonly reviewNotes: SetupReviewNotesMode;
   /** Which models of the list after a login start checked (N324): the preset's, all or none. */
   readonly modelPick: SetupModelPickMode;
+  /** The effort a model starts with when checked in that list (N449): the preset's order, `medium` or `high`. */
+  readonly effortStart: SetupEffortStartMode;
   /** How the step of the Executors takes them (N333): a list of models to check, or a typed line. */
   readonly executorsInput: SetupExecutorsInputMode;
   /** How the models of that step are drawn (N335): a table edited cell by cell, or the list as before. */
@@ -541,6 +545,7 @@ export const DEFAULT_SETUP: UiSetupSettings = {
   readTimeoutMs: 5000,
   reviewNotes: 'grouped',
   modelPick: 'preset',
+  effortStart: 'preset',
   executorsInput: 'list',
   executorsLayout: 'table',
 };
@@ -913,6 +918,11 @@ export function parseUiSettings(ui: unknown): UiSettings {
         DEFAULT_SETUP.reviewNotes,
       ),
       modelPick: oneOf(field(setup, 'modelPick'), SETUP_MODEL_PICK_MODES, DEFAULT_SETUP.modelPick),
+      effortStart: oneOf(
+        field(setup, 'effortStart'),
+        SETUP_EFFORT_START_MODES,
+        DEFAULT_SETUP.effortStart,
+      ),
       executorsInput: oneOf(
         field(setup, 'executorsInput'),
         SETUP_EXECUTORS_INPUT_MODES,

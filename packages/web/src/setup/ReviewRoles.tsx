@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { SetupEffortStartMode } from '@otheater/client';
 import type { SetupPlan } from '@otheater/protocol';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,8 @@ export interface ReviewEditor {
   readonly accounts: readonly EditorAccount[];
   readonly models: ModelsReader | undefined;
   readonly addAt: 'end' | 'start';
+  /** `ui.setup.effortStart` (N449): the effort a model starts with when added. */
+  readonly effortStart?: SetupEffortStartMode;
   readonly disabled: boolean;
 }
 
@@ -134,6 +137,7 @@ export function ReviewRoles(props: { readonly plan: SetupPlan; readonly editor?:
                         accounts={editor.accounts}
                         models={editor.models}
                         addAt={editor.addAt}
+                        effortStart={editor.effortStart ?? 'preset'}
                         disabled={editor.disabled}
                         onItems={(items) => {
                           editor.onEdits(withRoleEdit(plan, edits, role.role, items));

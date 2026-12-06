@@ -16,6 +16,7 @@ import type {
 import type {
   SetupExecutorsInputMode,
   SetupExecutorsLayoutMode,
+  SetupEffortStartMode,
   SetupModelPickMode,
   SetupFlow,
 } from '@otheater/client';
@@ -94,6 +95,7 @@ function mount(
   executorsInput?: SetupExecutorsInputMode,
   // N335: the tests of the list of N333 stay on the list; the ones of the table say `table`.
   executorsLayout: SetupExecutorsLayoutMode = 'list',
+  effortStart?: SetupEffortStartMode,
 ): Mounted {
   const outcomes: SetupOutcome[] = [];
   const view = render(
@@ -103,6 +105,7 @@ function mount(
         api={api}
         keymap={keymap}
         modelPick={modelPick}
+        effortStart={effortStart}
         executorsInput={executorsInput}
         executorsLayout={executorsLayout}
         onClose={(o) => outcomes.push(o)}
@@ -1091,8 +1094,12 @@ describe('the setup screen: the list of models after a login (N324, item 2)', ()
     return { api, accounts };
   }
 
-  async function addWork(api: FakeSetupApi, modelPick?: SetupModelPickMode): Promise<Mounted> {
-    const screen = mount('first_run', api, modelPick);
+  async function addWork(
+    api: FakeSetupApi,
+    modelPick?: SetupModelPickMode,
+    effortStart?: SetupEffortStartMode,
+  ): Promise<Mounted> {
+    const screen = mount('first_run', api, modelPick, undefined, 'list', effortStart);
     await screen.seen('Add an account of a client');
     await screen.press('a');
     await screen.type('work');
@@ -1142,6 +1149,53 @@ describe('the setup screen: the list of models after a login (N324, item 2)', ()
         executors: [{ profileId: WORK, model: 'claude-haiku-4-5', effort: 'medium' }],
         budgets: [],
         exclude: [OPUS],
+      },
+    });
+  });
+
+  /** The list of the account, with Haiku (not in the preset) taking three efforts. */
+  function withEfforts(): SetupModels {
+    const base = listed();
+    return {
+      ...base,
+      models: base.models.map((item) =>
+        item.id === 'claude-haiku-4-5' ? { ...item, efforts: ['low', 'medium', 'high'] } : item,
+      ),
+    };
+  }
+
+  it('starts a checked model the preset does not name on medium without ui.setup.effortStart (N449)', async () => {
+    const { api } = withModels(withEfforts);
+    const screen = await addWork(api);
+    await screen.seen('Models of claude-code/work');
+    await screen.press(DOWN);
+    await screen.press(DOWN);
+    expect(await screen.press(' ')).toContain('[x] claude-haiku-4-5  effort: medium');
+  });
+
+  it('starts it on high under ui.setup.effortStart high, and the step of the Executors asks for that effort (N449)', async () => {
+    const { api } = withModels(withEfforts);
+    const screen = await addWork(api, undefined, 'high');
+    await screen.seen('Models of claude-code/work');
+    await screen.press(DOWN);
+    await screen.press(DOWN);
+    expect(await screen.press(' ')).toContain('[x] claude-haiku-4-5  effort: high');
+    await screen.press(ENTER);
+    await screen.seen('claude-code/work: 3 models checked');
+    await screen.press(ENTER);
+    await screen.seen('Pick the accounts that take part');
+    await screen.press(ENTER);
+    await screen.seen('Pick the preset of the roles.');
+    await screen.press(ENTER);
+    await screen.seen('Check the models that become Executors');
+    await screen.press(ENTER);
+    await screen.seen('This is what will be written.');
+    expect(api.submissions.at(-1)).toEqual({
+      step: 'executors',
+      input: {
+        executors: [{ profileId: WORK, model: 'claude-haiku-4-5', effort: 'high' }],
+        budgets: [],
+        exclude: [],
       },
     });
   });

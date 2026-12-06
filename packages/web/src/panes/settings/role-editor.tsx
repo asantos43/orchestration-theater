@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-import { DEFAULT_EFFORTS, dropped, effortOptionsOf, effortsStartOf } from '@otheater/client';
+import {
+  DEFAULT_EFFORTS,
+  dropped,
+  effortOptionsOf,
+  effortsStartOf,
+  type SetupEffortStartMode,
+} from '@otheater/client';
 import type { ApiExecutor, SetupModels } from '@otheater/protocol';
 import {
   useCallback,
@@ -88,6 +94,7 @@ function EffortChips(props: {
 function AddPanel(props: {
   readonly accounts: readonly EditorAccount[];
   readonly catalogs: ReadonlyMap<string, Catalog>;
+  readonly effortStart: SetupEffortStartMode;
   readonly onNeed: (profileId: string) => void;
   readonly onAdd: (profileId: string, model: string, efforts: readonly string[]) => void;
   readonly onCancel: () => void;
@@ -113,7 +120,7 @@ function AddPanel(props: {
       setEfforts([]);
       return;
     }
-    const start = effortsStartOf(picked);
+    const start = effortsStartOf(picked, props.effortStart);
     const all = effortOptionsOf(picked);
     const fallback = all.includes('medium') ? 'medium' : all[0];
     setEfforts(start.length > 0 ? start : fallback === undefined ? [] : [fallback]);
@@ -223,6 +230,8 @@ export function RoleEditor(props: {
   readonly accounts: readonly EditorAccount[];
   readonly models: ModelsReader | undefined;
   readonly addAt: 'end' | 'start';
+  /** `ui.setup.effortStart` (N449): the effort a model starts with in the panel; `preset` by default. */
+  readonly effortStart?: SetupEffortStartMode;
   readonly disabled?: boolean;
   readonly onItems: (items: readonly EditorItem[]) => void;
   /** What a card shows beside an item (the Roles tab: whether the Executor can take a demand now). */
@@ -407,6 +416,7 @@ export function RoleEditor(props: {
         <AddPanel
           accounts={props.accounts}
           catalogs={catalogs}
+          effortStart={props.effortStart ?? 'preset'}
           onNeed={need}
           onCancel={() => {
             setAdding(false);

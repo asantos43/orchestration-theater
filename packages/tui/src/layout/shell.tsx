@@ -960,6 +960,7 @@ function ShellBody(props: ShellProps): ReactNode {
         keymap={tuiKeymap}
         reviewNotes={settings.setup.reviewNotes}
         modelPick={settings.setup.modelPick}
+        effortStart={settings.setup.effortStart}
         executorsInput={settings.setup.executorsInput}
         executorsLayout={settings.setup.executorsLayout}
         onClose={() => {

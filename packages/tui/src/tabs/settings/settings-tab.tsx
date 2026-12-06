@@ -321,6 +321,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
   // The logins given up with Esc: when one ends later anyway, no list of models comes after it.
   const declinedLogins = useRef(new Set<string>());
   const modelPick = settings.setup.modelPick;
+  const effortStart = settings.setup.effortStart;
   const loadedRef = useRef<Loaded | undefined>(undefined);
   loadedRef.current = loaded;
   const quotas = useStoreValue(stores.quotas, (state) => state.byProfile);
@@ -679,7 +680,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
   const afterLogin = async (profileId: string, asked = false): Promise<void> => {
     const setup = api.setup;
     if (setup === undefined) return;
-    const read = await readModels(setup, profileId, modelPick);
+    const read = await readModels(setup, profileId, modelPick, effortStart);
     if (!mounted.current) return;
     if (read.kind === 'failed') {
       say(

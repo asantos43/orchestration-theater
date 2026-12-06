@@ -168,7 +168,14 @@ describe('the keys of the editor', () => {
       rolesConfigOf({
         web: { roles: { add_at: 'start', add_accounts: 'all', new_executor: 'presets' } },
       }),
-    ).toEqual({ addAt: 'start', addAccounts: 'all', newExecutor: 'presets' });
+    ).toEqual({
+      addAt: 'start',
+      addAccounts: 'all',
+      newExecutor: 'presets',
+      effortStart: 'preset',
+    });
+    expect(rolesConfigOf({ ui: { setup: { effortStart: 'high' } } }).effortStart).toBe('high');
+    expect(rolesConfigOf({ ui: { setup: { effortStart: 'low' } } }).effortStart).toBe('preset');
     expect(rolesConfigOf({ web: { roles: { add_at: 'middle' } } }).addAt).toBe('end');
   });
 

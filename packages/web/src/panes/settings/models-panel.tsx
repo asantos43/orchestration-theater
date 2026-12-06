@@ -3,6 +3,7 @@ import {
   choiceOf,
   effortOptionsOf,
   modelEffortToggled,
+  effortStartModeOf,
   modelPickModeOf,
   readModels,
   registerModels,
@@ -58,12 +59,13 @@ export function useModelsFlow(tools: PageTools, data: Pick<SettingsData, 'config
   const setup = tools.api.setup;
   const [pick, setPick] = useState<ModelPick | undefined>(undefined);
   const mode = modelPickModeOf(data.config.config);
+  const effortStart = effortStartModeOf(data.config.config);
   const assistant = t('settings.models.assistant');
 
   const open: ModelsFlow['open'] = async (profileId, options = {}) => {
     if (setup === undefined) return;
     await tools.act(async () => {
-      const read = await readModels(setup, profileId, mode);
+      const read = await readModels(setup, profileId, mode, effortStart);
       switch (read.kind) {
         case 'failed':
           tools.say(

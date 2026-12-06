@@ -270,6 +270,7 @@ describe('ui.* schemas of the terminal', () => {
       readTimeoutMs: 5000,
       reviewNotes: 'grouped',
       modelPick: 'preset',
+      effortStart: 'preset',
       executorsInput: 'list',
       executorsLayout: 'table',
     });
@@ -281,6 +282,9 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiSetupConfigSchema.parse({ modelPick: 'all' }).modelPick).toBe('all');
     expect(UiSetupConfigSchema.parse({ modelPick: 'none' }).modelPick).toBe('none');
     expect(UiSetupConfigSchema.safeParse({ modelPick: 'some' }).success).toBe(false);
+    expect(UiSetupConfigSchema.parse({ effortStart: 'medium' }).effortStart).toBe('medium');
+    expect(UiSetupConfigSchema.parse({ effortStart: 'high' }).effortStart).toBe('high');
+    expect(UiSetupConfigSchema.safeParse({ effortStart: 'low' }).success).toBe(false);
     expect(UiSetupConfigSchema.safeParse({ reviewNotes: 'some' }).success).toBe(false);
     expect(UiSetupConfigSchema.parse({ open: 'never' }).open).toBe('never');
     expect(UiSetupConfigSchema.safeParse({ open: 'always' }).success).toBe(false);
