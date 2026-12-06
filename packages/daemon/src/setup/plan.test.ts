@@ -77,6 +77,16 @@ describe('the plan of the assistant', () => {
     expect(plan.notes).toContainEqual(
       expect.objectContaining({ code: 'no_account', role: 'author', head: 'codex-sol-high' }),
     );
+    // N447: the preset and the reason are data too, so the screens word the note themselves.
+    expect(plan.notes).toContainEqual(
+      expect.objectContaining({
+        code: 'no_account',
+        role: 'author',
+        head: 'codex-sol-high',
+        preset: 'quality',
+        reason: 'no_account',
+      }),
+    );
     expect(
       plan.notes.filter((note) => note.code !== 'no_account').every((n) => !('head' in n)),
     ).toBe(true);

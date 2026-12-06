@@ -2300,7 +2300,21 @@
       "noProject": "Nenhum projeto agora; abra um quando quiser.",
       "as": "como",
       "withGit": "· com git init",
-      "presetBadge": "preset"
+      "presetBadge": "preset",
+      "col": {
+        "role": "Papel",
+        "executor": "Executor",
+        "model": "Modelo",
+        "effort": "Esforço",
+        "account": "Conta"
+      },
+      "roleEmpty": "Nenhum Executor para este papel.",
+      "outOfReach": {
+        "title": "Fora do alcance ({{count}})",
+        "hint": "Modelos do preset que nenhuma conta alcança. Para usá-los, basta cadastrar uma conta do provedor.",
+        "hintExpandOff": "Os marcados já têm conta, mas ela está com preset_expand: false; ligue a expansão na conta.",
+        "expandOff": "expansão desligada"
+      }
     },
     "sample": {
       "firstRun": {

@@ -2,6 +2,7 @@
 import {
   CAPABILITY_CHECK_MODES,
   NOTE_CODES,
+  PRESET_OMISSION_REASONS,
   roleIdSchema,
   ROLE_ORIGINS,
   ROLE_PRESET_NAMES,
@@ -101,6 +102,9 @@ export const ApiRolesSchema = z.strictObject({
       executorId: z.string().nullable(),
       /** The `<model>-<effort>` of the preset a `no_account` note is about (N324). */
       head: z.string().optional(),
+      /** N447: the preset and why a `no_account` note leaves the head out. */
+      preset: z.enum(ROLE_PRESET_NAMES).optional(),
+      reason: z.enum(PRESET_OMISSION_REASONS).optional(),
       message: z.string(),
     }),
   ),

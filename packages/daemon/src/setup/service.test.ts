@@ -174,7 +174,18 @@ describe('the first run, from the start to the confirmation', () => {
       'setup.step',
       'setup.step',
       'setup.confirmed',
+      'setup.preset_models_unavailable',
     ]);
+    // N447: the same data the review has, as an event for hooks and plugins.
+    const events: readonly EventEnvelope[] = await rig.store.events.readFrom(0, 1000);
+    const unavailable = events.find((event) => event.type === 'setup.preset_models_unavailable');
+    expect(unavailable?.payload).toMatchObject({ preset: 'quality', flow: 'first_run' });
+    const models = (unavailable?.payload as { models: { role: string; head: string }[] }).models;
+    expect(models.length).toBeGreaterThan(0);
+    const fromReview = plan.notes
+      .filter((note) => note.code === 'no_account')
+      .map((note) => ({ role: note.role, head: note.head, reason: note.reason }));
+    expect(models).toEqual(fromReview);
     expect((await service.overview()).firstRunNeeded).toBe(false);
   });
 
