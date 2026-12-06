@@ -579,7 +579,7 @@ describe('the efforts of the models of the list (N446)', () => {
     expect(chipsOf('gpt-b')).toEqual([]);
   });
 
-  it('starts every model on `high` when ui.setup.effortStart says so (N449)', async () => {
+  it('starts a model the preset does not name on `high` when ui.setup.effortStart says so (N449)', async () => {
     const daemon = await mountHarness({ config: { ui: { setup: { effortStart: 'high' } } } });
     await loginEnds(daemon, 'profile.login.completed');
     await settle(() => textOf().includes('Models of codex/main'), 'the list');
@@ -589,11 +589,13 @@ describe('the efforts of the models of the list (N446)', () => {
     expect(chipsOf('gpt-b')).toEqual(['high']);
   });
 
-  it('starts the model of the preset on `medium` when ui.setup.effortStart says so (N449)', async () => {
+  it('keeps the effort of the preset for the model it names, whatever ui.setup.effortStart says (N449)', async () => {
     const daemon = await mountHarness({ config: { ui: { setup: { effortStart: 'medium' } } } });
     await loginEnds(daemon, 'profile.login.completed');
     await settle(() => textOf().includes('Models of codex/main'), 'the list');
-    expect(chipsOf('gpt-a')).toEqual(['medium']);
+    expect(chipsOf('gpt-a')).toEqual(['high']);
+    click(boxOf('gpt-b'));
+    expect(chipsOf('gpt-b')).toEqual(['medium']);
   });
 
   it('writes one Executor per effort checked, and takes the preset one out when it is not kept', async () => {

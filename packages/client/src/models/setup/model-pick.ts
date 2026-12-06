@@ -65,19 +65,21 @@ export function effortOptionsOf(model: SetupModel): readonly string[] {
  * (the daemon decides, as before N446). [proposta]
  *
  * N449 (`ui.setup.effortStart`, the owner on 2026-12-06): `start` is the mode. `preset` (default) is
- * the order above; `medium` and `high` start the model at that effort when it takes it, and a model
- * that does not take it follows the order of `preset`. [proposta]
+ * the order above; `medium` and `high` come right after the effort of the preset (a model the preset
+ * names keeps what the preset gives it) and before the catalog's suggestion: a model the preset does
+ * not name starts at that effort when it takes it, and one that does not take it follows the order
+ * of `preset`. [proposta]
  */
 export function effortsStartOf(
   model: SetupModel,
   start: SetupEffortStartMode = 'preset',
 ): readonly string[] {
   const options = effortOptionsOf(model);
-  if (start !== 'preset' && options.includes(start)) return [start];
   if (model.preset.length > 0) {
     const given = model.preset.flatMap((entry) => (entry.effort === null ? [] : [entry.effort]));
     return options.filter((effort) => given.includes(effort));
   }
+  if (start !== 'preset' && options.includes(start)) return [start];
   const suggested = model.defaultEffort;
   if (suggested !== undefined && suggested !== null && options.includes(suggested)) {
     return [suggested];

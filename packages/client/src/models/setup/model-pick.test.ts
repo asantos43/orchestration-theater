@@ -246,12 +246,13 @@ describe('the efforts of each model (N446)', () => {
     expect(must(modelPickStart(list, 'all', 'preset')).efforts).toEqual(
       must(modelPickStart(list, 'all')).efforts,
     );
-    // `medium`: the preset's and the catalog's efforts yield to it; `mini` and `plain` follow the order of `preset`.
+    // `medium`: it comes before the catalog's suggestion (gpt) and the first effort (plain);
+    // opus, which the preset names at high, keeps the effort of the preset.
     expect(must(modelPickStart(list, 'all', 'medium')).efforts).toEqual({
       gpt: ['medium'],
       mini: ['medium'],
       plain: ['medium'],
-      opus: ['medium'],
+      opus: ['high'],
     });
     // `high`: `mini` does not take it and falls back to the order of `preset` (medium).
     expect(must(modelPickStart(list, 'all', 'high')).efforts).toEqual({
@@ -262,19 +263,23 @@ describe('the efforts of each model (N446)', () => {
     });
     // A model whose catalog lists no effort takes the three the client assumes.
     expect(effortsStartOf(model('x'), 'high')).toEqual(['high']);
-    // A model that does not take the effort of the mode: the order of `preset` (preset, then catalog).
+    // A model that does not take the effort of the mode: the order of `preset` (the catalog's suggestion).
     expect(effortsStartOf(model('x', { efforts: ['low'], defaultEffort: 'low' }), 'high')).toEqual([
       'low',
     ]);
+    // The mode never overrides what the preset gives a model, even when the model takes the mode's effort.
     expect(
       effortsStartOf(
         model('y', {
-          efforts: ['low', 'high'],
+          efforts: ['low', 'medium', 'high'],
           preset: [{ id: `y-low@${ACCOUNT}`, effort: 'low' }],
         }),
-        'medium',
+        'high',
       ),
     ).toEqual(['low']);
+    expect(
+      effortsStartOf(model('n', { preset: [{ id: `n@${ACCOUNT}`, effort: null }] }), 'high'),
+    ).toEqual([]);
     expect(effortsStartOf(model('z', { efforts: ['xhigh', 'max'] }), 'high')).toEqual(['xhigh']);
   });
 
