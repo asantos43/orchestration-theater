@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import '../../styles/work.css';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
-import { useTuiTranslate } from '../../tui-translate.js';
+import { useShell } from '../../context.js';
 
 /**
  * The Executors page over the daemon: the table of the mockup with what the daemon holds. [proposta]
@@ -13,7 +13,7 @@ import { useTuiTranslate } from '../../tui-translate.js';
  */
 export function LiveExecutors(props: { readonly executors: readonly ApiExecutor[] }) {
   const { t } = useTranslation();
-  const tui = useTuiTranslate();
+  const shell = useShell();
   return (
     <Card
       id="settings.executors"
@@ -22,7 +22,17 @@ export function LiveExecutors(props: { readonly executors: readonly ApiExecutor[
       bodyClassName="tw"
     >
       {props.executors.length === 0 ? (
-        <p className="pane-state">{tui('settings.empty.executors')}</p>
+        <div className="pane-state">
+          <p>{t('settings.executors.empty')}</p>
+          <button
+            className="btn sm"
+            onClick={() => {
+              shell.setSettingsSub('subscriptions');
+            }}
+          >
+            {t('settings.executors.emptyGo')}
+          </button>
+        </div>
       ) : (
         <table>
           <thead>

@@ -17,8 +17,9 @@ import {
   choiceOf,
   modelPickKey,
   modelPickLines,
-  modelPickStart,
-  seedOfChoices,
+  opensModelsAfterLogin,
+  readModels,
+  registerModels as writeModels,
   type ModelChoice,
   type ModelPick,
   settingsApiOf as apiOf,
@@ -634,15 +635,15 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
   const loginEnded = async (profileId: string, worked: boolean): Promise<void> => {
     const added = pickAfterLogin.current.delete(profileId);
     if (declinedLogins.current.delete(profileId)) return;
-    if (!added && !(worked && wantsModelsAfter(profileId))) return;
-    await afterLogin(profileId);
-  };
-
-  const wantsModelsAfter = (profileId: string): boolean => {
-    if (modelsAfterLogin === 'always') return true;
-    if (modelsAfterLogin === 'added') return false;
-    // Not loaded yet: no list, as before.
-    return loadedRef.current?.executors.every((item) => item.profileId !== profileId) ?? false;
+    const opens = opensModelsAfterLogin({
+      mode: modelsAfterLogin,
+      profileId,
+      added,
+      worked,
+      // Not loaded yet: no list, as before.
+      executors: loadedRef.current?.executors,
+    });
+    if (opens) await afterLogin(profileId);
   };
 
   /**
@@ -653,44 +654,30 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
   const afterLogin = async (profileId: string, asked = false): Promise<void> => {
     const setup = api.setup;
     if (setup === undefined) return;
-    let found;
-    try {
-      found = await setup.models(profileId);
-    } catch (error) {
-      say(t('settings.models.failed', { profile: profileId, message: errorText(error) }), 'warn');
-      return;
-    }
+    const read = await readModels(setup, profileId, modelPick);
     if (!mounted.current) return;
-    if (found.login === 'logged_out') {
+    if (read.kind === 'failed') {
+      say(
+        t('settings.models.failed', { profile: profileId, message: errorText(read.error) }),
+        'warn',
+      );
+    } else if (read.kind === 'logged_out') {
       setMode({ kind: 'loginCheck', profileId });
       say(t('setup.models.loggedOut', { profile: profileId }), 'warn');
-      return;
+    } else if (read.kind === 'pick') {
+      setMode({ kind: 'models', pick: read.pick });
+    } else if (read.kind === 'unavailable') {
+      say(t('settings.models.unavailable', { profile: profileId, reason: read.reason }), 'warn');
+    } else if (asked) {
+      // The key M (N330) says why no list opened; after a login the silence stays.
+      say(
+        t(
+          read.kind === 'noCatalog' ? 'settings.models.noCatalog' : 'settings.models.allRegistered',
+          { profile: profileId, assistant: keyLabel(keymap, 'settings.assistantAccount') ?? '' },
+        ),
+        'warn',
+      );
     }
-    const pick = modelPickStart(found, modelPick);
-    if (pick === undefined) {
-      if (found.catalog === 'unavailable') {
-        say(
-          t('settings.models.unavailable', { profile: profileId, reason: found.reason ?? '' }),
-          'warn',
-        );
-      } else if (asked) {
-        // The key M (N330) says why no list opened; after a login the silence stays.
-        say(
-          t(
-            found.catalog === 'none'
-              ? 'settings.models.noCatalog'
-              : 'settings.models.allRegistered',
-            {
-              profile: profileId,
-              assistant: keyLabel(keymap, 'settings.assistantAccount') ?? '',
-            },
-          ),
-          'warn',
-        );
-      }
-      return;
-    }
-    setMode({ kind: 'models', pick });
   };
 
   /**
@@ -704,16 +691,14 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
     const setup = api.setup;
     const profileId = choice.profileId;
     if (setup === undefined) return;
-    if (choice.checked.length === 0) {
-      say(t('settings.models.none', { profile: profileId }), 'warn');
-      return;
-    }
-    say(t('settings.models.saving', { profile: profileId }), 'ok');
-    let runId: string | undefined;
-    try {
-      runId = (await setup.start('add_account')).id;
-    } catch (error) {
-      if (error instanceof ApiRequestError && error.code === 'conflict') {
+    const result = await writeModels(setup, choice, () => {
+      say(t('settings.models.saving', { profile: profileId }), 'ok');
+    });
+    switch (result.kind) {
+      case 'none':
+        say(t('settings.models.none', { profile: profileId }), 'warn');
+        return;
+      case 'busy':
         say(
           t('settings.models.busy', {
             profile: profileId,
@@ -721,47 +706,26 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
           }),
           'warn',
         );
-      } else {
+        return;
+      case 'failed':
         say(
-          t('settings.models.writeFailed', { profile: profileId, message: errorText(error) }),
+          t('settings.models.writeFailed', {
+            profile: profileId,
+            message: errorText(result.error),
+          }),
           'error',
         );
-      }
-      return;
-    }
-    try {
-      const atAccount = await setup.submit(runId, {
-        step: 'account',
-        input: { profileId },
-      });
-      const seed = seedOfChoices(atAccount, { [profileId]: choice });
-      const atReview = await setup.submit(runId, {
-        step: 'executors',
-        input: { executors: [...seed.executors], exclude: [...seed.exclude], budgets: [] },
-      });
-      const plan = atReview.prompt?.step === 'review' ? atReview.prompt.plan : undefined;
-      if (plan?.executors.length === 0) {
-        await setup.cancel(runId);
-        say(t('settings.models.none', { profile: profileId }), 'warn');
         return;
-      }
-      const done = await setup.confirm(runId);
-      const ids = done.result?.executors ?? [];
-      say(
-        t('settings.models.registered', {
-          profile: profileId,
-          count: ids.length,
-          ids: ids.join(', '),
-        }),
-        'ok',
-      );
-      await reload();
-    } catch (error) {
-      void setup.cancel(runId).catch(() => undefined);
-      say(
-        t('settings.models.writeFailed', { profile: profileId, message: errorText(error) }),
-        'error',
-      );
+      case 'registered':
+        say(
+          t('settings.models.registered', {
+            profile: profileId,
+            count: result.ids.length,
+            ids: result.ids.join(', '),
+          }),
+          'ok',
+        );
+        await reload();
     }
   };
 
