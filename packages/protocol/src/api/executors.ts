@@ -161,4 +161,47 @@ export const changeExecutorEffort = defineRoute({
   errors: ['not_found', 'conflict', 'unavailable'],
 });
 
-export const EXECUTOR_ROUTES = defineRoutes(listExecutors, listRoles, changeExecutorEffort);
+/**
+ * Registers an Executor without placing it in any role list (N448; the owner on 2026-12-06).
+ * [proposta] The role editor of the Roles tab creates the Executors its list names that do not exist
+ * yet (a model and an effort of an account) and then writes the list through the configuration route;
+ * this route only creates the Executor (`executors.<id>`) and announces it (`executor.changed`).
+ * `presetExpand: false` keeps it out of the roles that have no list of their own. Errors:
+ * `invalid_input` (the cadastro refused: unknown account or model, an effort the client does not
+ * accept), `conflict` (the Executor already exists), `unavailable`.
+ */
+export const AddExecutorBodySchema = z.strictObject({
+  profileId: z.string().min(1).max(256),
+  /** The model id as the catalog of the account lists it. */
+  model: z.string().min(1).max(256),
+  effort: z.string().min(1).max(64).optional(),
+  presetExpand: z.boolean().optional(),
+});
+export type AddExecutorBody = z.input<typeof AddExecutorBodySchema>;
+
+export const AddExecutorResultSchema = z.strictObject({
+  /** The id of the Executor registered (`<alias>-<effort>@<client>/<profile>`). */
+  id: z.string().min(1),
+  /** What the cadastro said that is not an error (a model below the minimum of a role, and so on). */
+  warnings: z.array(z.string()),
+});
+export type AddExecutorResult = z.infer<typeof AddExecutorResultSchema>;
+
+export const addExecutor = defineRoute({
+  id: 'addExecutor',
+  scope: 'admin',
+  method: 'POST',
+  path: '/v1/executors',
+  summary: 'Registers an Executor (model, effort and account) without placing it in a role list',
+  headers: IdempotencyHeadersSchema,
+  body: AddExecutorBodySchema,
+  response: AddExecutorResultSchema,
+  errors: ['invalid_input', 'conflict', 'unavailable'],
+});
+
+export const EXECUTOR_ROUTES = defineRoutes(
+  listExecutors,
+  listRoles,
+  changeExecutorEffort,
+  addExecutor,
+);

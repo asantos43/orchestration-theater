@@ -50,6 +50,7 @@ import {
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
   WebDictationConfigSchema,
+  WebRolesConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -4160,6 +4161,7 @@ export const DaemonConfigSchema = z
         workflows: WebWorkflowsConfigSchema.prefault({}),
         dictation: WebDictationConfigSchema.prefault({}),
         setup: WebSetupConfigSchema.prefault({}),
+        roles: WebRolesConfigSchema.prefault({}),
         side_chat: WebSideChatConfigSchema.prefault({}),
       })
       .prefault({}),

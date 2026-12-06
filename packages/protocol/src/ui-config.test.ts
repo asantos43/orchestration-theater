@@ -20,6 +20,9 @@ import {
   UiWorkflowsTabConfigSchema,
   WEB_DICTATION_ON_STOP_MODES,
   WEB_DICTATION_PARTIAL_MODES,
+  WEB_ROLES_ADD_ACCOUNTS_MODES,
+  WEB_ROLES_ADD_AT_MODES,
+  WEB_ROLES_NEW_EXECUTOR_MODES,
   WEB_SETUP_FIRST_RUN_MODES,
   WEB_SETUP_GIT_INIT_MODES,
   WEB_SETUP_PROJECT_MODES,
@@ -29,6 +32,7 @@ import {
   WEB_WORKFLOWS_GRAPH_FIT_MODES,
   WEB_WORKFLOWS_GRAPH_MAX_HEIGHT,
   WebDictationConfigSchema,
+  WebRolesConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
   WebWorkflowsConfigSchema,
@@ -356,6 +360,21 @@ describe('ui.* schemas of the terminal', () => {
     expect(WebDictationConfigSchema.safeParse({ on_stop: 'later' }).success).toBe(false);
     expect(WebDictationConfigSchema.safeParse({ partial: 'maybe' }).success).toBe(false);
     expect(WebDictationConfigSchema.safeParse({ other: 1 }).success).toBe(false);
+  });
+
+  it('has the keys of web.roles (N448 of Phase 12, [proposta])', () => {
+    expect([...WEB_ROLES_ADD_AT_MODES]).toEqual(['end', 'start']);
+    expect([...WEB_ROLES_ADD_ACCOUNTS_MODES]).toEqual(['signed_in', 'all']);
+    expect([...WEB_ROLES_NEW_EXECUTOR_MODES]).toEqual(['only_here', 'presets']);
+    expect(WebRolesConfigSchema.parse({})).toEqual({
+      add_at: 'end',
+      add_accounts: 'signed_in',
+      new_executor: 'only_here',
+    });
+    expect(WebRolesConfigSchema.parse({ add_at: 'start' }).add_at).toBe('start');
+    expect(WebRolesConfigSchema.safeParse({ add_at: 'middle' }).success).toBe(false);
+    expect(WebRolesConfigSchema.safeParse({ add_accounts: 'none' }).success).toBe(false);
+    expect(WebRolesConfigSchema.safeParse({ other: 1 }).success).toBe(false);
   });
 
   it('has the modes of web.setup.git_init and of web.side_chat (P9b of Phase 12, [proposta])', () => {

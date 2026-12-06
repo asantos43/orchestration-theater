@@ -2,6 +2,7 @@
 import type { ApiClient } from '../../../client.js';
 import {
   API_ROUTES,
+  type AddExecutorResult,
   type AddProfileBody,
   type AddProfileResult,
   type ApiConfig,
@@ -69,6 +70,20 @@ export interface SettingsApi {
    */
   readonly changeExecutorEffort?:
     ((executorId: string, effort: string) => Promise<ChangeExecutorEffortResult>) | undefined;
+  /**
+   * N448: registers an Executor (an account, a model of its catalog and an effort) without placing it
+   * in a role list (`POST /v1/executors`); the role editor writes the list afterwards. `presetExpand:
+   * false` keeps it out of the roles that have no list of their own. Without it a screen cannot
+   * create the Executors a list names.
+   */
+  readonly addExecutor?:
+    | ((input: {
+        profileId: string;
+        model: string;
+        effort?: string | undefined;
+        presetExpand?: boolean | undefined;
+      }) => Promise<AddExecutorResult>)
+    | undefined;
 }
 
 /** `claude-code/main` to the two parts the routes take. */
@@ -126,6 +141,16 @@ export function settingsApiOf(client: ApiClient): SettingsApi {
         headers: key(),
       }),
     putConfig: (edit) => client.call(API_ROUTES.putConfig, { body: edit, headers: key() }),
+    addExecutor: (input) =>
+      client.call(API_ROUTES.addExecutor, {
+        body: {
+          profileId: input.profileId,
+          model: input.model,
+          ...(input.effort === undefined ? {} : { effort: input.effort }),
+          ...(input.presetExpand === undefined ? {} : { presetExpand: input.presetExpand }),
+        },
+        headers: key(),
+      }),
     changeExecutorEffort: (executorId, effort) =>
       client.call(API_ROUTES.changeExecutorEffort, {
         body: { executorId, effort },

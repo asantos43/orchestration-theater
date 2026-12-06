@@ -824,7 +824,33 @@
       "next": "Next",
       "wait": "Wait",
       "waitHint": "Wait: waits for the quota to reset without downgrading the model.",
-      "dragHint": "Drag to reorder (or Alt+Up and Alt+Down)"
+      "dragHint": "Drag to reorder (or Alt+Up and Alt+Down)",
+      "edit": {
+        "empty": "No Executor in this role.",
+        "addTitle": "Add Executor",
+        "account": "Account",
+        "model": "Model",
+        "pickModel": "Pick a model",
+        "efforts": "Efforts",
+        "effortsOf": "Efforts of {{model}}",
+        "effortOf": "Effort of {{id}}",
+        "loadingModels": "Reading the models of the account...",
+        "modelsFailed": "Could not read the models of the account: {{message}}",
+        "noModels": "This account lists no models.",
+        "new": "new",
+        "up": "Move {{id}} up",
+        "down": "Move {{id}} down",
+        "remove": "Remove {{id}} from the role",
+        "add": "Add",
+        "addButton": "+ Add",
+        "cancel": "Cancel",
+        "noAccounts": "No account is ready to add Executors.",
+        "noCreate": "Cannot create the new Executor: this screen has no registration route.",
+        "saved": "{{role}}: list saved with {{count}} Executor(s); {{created}} created.",
+        "pending": "Changes not saved yet.",
+        "discard": "Discard",
+        "save": "Save"
+      }
     },
     "limits": {
       "title": "Pipeline and resource limits",
@@ -2318,6 +2344,9 @@
         "account": "Account"
       },
       "roleEmpty": "No Executor for this role.",
+      "edit": "Edit",
+      "editDone": "Close",
+      "edited": "edited",
       "outOfReach": {
         "title": "Out of reach ({{count}})",
         "hint": "Models of the preset that no account reaches. To use them, just register an account of the provider.",

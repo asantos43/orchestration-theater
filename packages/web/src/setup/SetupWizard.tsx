@@ -13,6 +13,8 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient, useDaemonStores } from '../api-context.js';
 import { errorText } from '../components/chat/texts.js';
 import { lastEventId, type LoginEnd } from '../panes/settings/actions.js';
+import type { ModelsReader } from '../panes/settings/role-editor.js';
+import { accountsOfDetected, useRolesConfig } from '../panes/settings/roles-config.js';
 import { LiveSwitch } from '../panes/shared/pane-state.js';
 import { SAMPLE_WIZARD_CLIENTS } from '../sample.js';
 import '../styles/setup.css';
@@ -27,9 +29,11 @@ import {
 } from './project.js';
 import { ProjectStep } from './ProjectStep.js';
 import { ReviewRoles } from './ReviewRoles.js';
+import type { ReviewEdits } from './review.js';
 import { useCreateProject } from './use-create-project.js';
 import {
   advanceToReview,
+  applyReviewEdits,
   backToStep,
   gateOf,
   hasSecurityStep,
@@ -66,6 +70,15 @@ export interface SetupWizardProps {
 interface Detected {
   readonly profiles: readonly SetupDetectedProfile[];
   readonly clients: readonly SetupDetectedClient[];
+}
+
+/** The reader of the models of an account for the editor of the page Confirmar (none in the example data). */
+function modelsOf(api: WizardApi): ModelsReader | undefined {
+  if (api.models === undefined) return undefined;
+  return (profileId) => {
+    if (api.models === undefined) return Promise.reject(new Error(profileId));
+    return api.models(profileId);
+  };
 }
 
 const NOTHING_DETECTED: Detected = { profiles: [], clients: [] };
@@ -117,6 +130,9 @@ export function SetupWizard(props: SetupWizardProps) {
   const [draft, setDraft] = useState<ProjectDraft>(EMPTY_PROJECT_DRAFT);
   const [preset, setPreset] = useState<string | undefined>(undefined);
   const [warn, setWarn] = useState(false);
+  // The lists edited on the page Confirmar (N448): they go to the daemon only when the person confirms.
+  const [edits, setEdits] = useState<ReviewEdits>({});
+  const rolesConfig = useRolesConfig(useApiClient());
   const created = useRef<OpenScenarioResult | undefined>(undefined);
   const opening = useRef<{ api: WizardApi; run: Promise<SetupRunView> } | undefined>(undefined);
   const creation = useCreateProject(api, mode);
@@ -194,6 +210,7 @@ export function SetupWizard(props: SetupWizardProps) {
     if (step === 'review') {
       work(async () => {
         take(await backToStep(api.setup, run, 'preset'));
+        setEdits({});
         go(before);
       });
       return;
@@ -235,6 +252,7 @@ export function SetupWizard(props: SetupWizardProps) {
       if (name === undefined) return;
       work(async () => {
         take(await advanceToReview(api.setup, run, name, warn));
+        setEdits({});
         go('review');
       });
       return;
@@ -254,8 +272,17 @@ export function SetupWizard(props: SetupWizardProps) {
     if (run === undefined || busy) return;
     setBusy(true);
     setFailure(undefined);
+    // The edited lists are answered (to `executors`, back from `review`) right before the confirmation.
+    const confirmRun = async () => {
+      const applied = await applyReviewEdits(api.setup, run, edits, rolesConfig.newExecutor);
+      if (applied !== run) {
+        take(applied);
+        setEdits({});
+      }
+      await api.setup.confirm(applied.id);
+    };
     if (draft.inspected === undefined && created.current === undefined) {
-      api.setup.confirm(run.id).then(
+      confirmRun().then(
         () => {
           setBusy(false);
           props.onDone(undefined);
@@ -275,7 +302,7 @@ export function SetupWizard(props: SetupWizardProps) {
       .then(async (result) => {
         if (result === undefined) return undefined;
         created.current = result;
-        await api.setup.confirm(run.id);
+        await confirmRun();
         return result;
       })
       .then(
@@ -496,7 +523,19 @@ export function SetupWizard(props: SetupWizardProps) {
           </span>
         </li>
       </ul>
-      {plan === undefined ? null : <ReviewRoles plan={plan} />}
+      {plan === undefined ? null : (
+        <ReviewRoles
+          plan={plan}
+          editor={{
+            edits,
+            onEdits: setEdits,
+            accounts: accountsOfDetected(profiles, rolesConfig.addAccounts),
+            models: modelsOf(api),
+            addAt: rolesConfig.addAt,
+            disabled: busy,
+          }}
+        />
+      )}
     </div>
   );
 

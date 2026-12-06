@@ -112,6 +112,12 @@ export interface AddExecutorInput {
    * effort uses it, because it places the new Executor itself, where the old one was.
    */
   readonly skipPlacement?: boolean | undefined;
+  /**
+   * N448 [proposta]: whether presets may put the new Executor in the roles that have no list of
+   * their own (`preset_expand`); absent: `executors.on_register` decides (`none` keeps it out). The
+   * role editor registers an Executor for one list and passes `false`, so the other roles stay.
+   */
+  readonly presetExpand?: boolean | undefined;
   /** Overrides `executors.test_session` for this cadastro. */
   readonly testSession?: 'run' | 'off' | undefined;
   /** Compute and report everything, write nothing. */
@@ -466,6 +472,7 @@ export class ExecutorService {
     }
 
     // 6. The roles: what `on_register` plans plus what the Producer named.
+    const presetExpand = input.presetExpand ?? config.executors.on_register !== 'none';
     const facts = await this.#facts();
     const entry: ExecutorEntry = {
       id,
@@ -474,7 +481,7 @@ export class ExecutorService {
       model: info.id,
       effort,
       provider: fixed ?? provider,
-      ...(config.executors.on_register === 'none' ? { presetExpand: false } : {}),
+      ...(presetExpand ? {} : { presetExpand: false }),
     };
     const before = this.#resolveLists(config, facts, [...Object.values(config.executors.entries)]);
     const explicitLists: Partial<Record<RoleId, string[]>> = {};
@@ -570,7 +577,7 @@ export class ExecutorService {
       provider,
       // N136: `on_register: none` also keeps the Executor out of the expansion of presets; it
       // enters only the roles that name it.
-      presetExpand: config.executors.on_register !== 'none',
+      presetExpand,
     });
     const base = {
       draft: draftView,

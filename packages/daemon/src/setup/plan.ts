@@ -56,6 +56,13 @@ export interface PlanInput {
    * roles named (leaves the other lists, enters the named ones at the end). Default none.
    */
   readonly placements?: readonly ResolvedPlacement[] | undefined;
+  /**
+   * N448 [proposta]: the whole lists the person edited at the review, with each Executor named by
+   * id. Applied after the placements: the list of the role becomes exactly this one (a list equal to
+   * the one the plan already shows changes nothing; an empty one empties the role).
+   */
+  readonly roleLists?:
+    readonly { readonly role: RoleId; readonly executors: readonly string[] }[] | undefined;
   /** What the notes of the earlier steps said (discovery, checks of the cadastro). */
   readonly carriedNotes: readonly SetupNote[];
   /**
@@ -288,6 +295,18 @@ export function buildPlan(input: PlanInput): PlanResult {
     for (const role of roleIds.filter((id) => placement.roles.includes(id))) {
       addTo(role, placement.executorId);
     }
+  }
+  // N448: the lists edited at the review replace what the preset and the placements gave.
+  for (const edit of input.roleLists ?? []) {
+    if (!roleIds.includes(edit.role)) continue;
+    const wanted = [...new Set(edit.executors.filter((id) => known.has(id)))];
+    const current = lists.get(edit.role) ?? [];
+    if (current.join('\n') === wanted.join('\n')) continue;
+    lists.set(edit.role, wanted);
+    if (wanted.length === 0) exactEmptied.add(edit.role);
+    if (rewriteLists) continue;
+    writtenWhole.add(edit.role);
+    explicit[edit.role] = [...wanted];
   }
   if (writtenWhole.size > 0) {
     insertions.splice(
