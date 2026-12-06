@@ -55,10 +55,12 @@
   },
   "roles": {
     "director": "Diretor",
+    "consultant": "Consultor",
     "author": "Autor",
     "reviewer": "Revisor",
-    "critic": "Crítico",
-    "scripter": "Roteirista"
+    "scriptwriter": "Roteirista",
+    "actor": "Ator",
+    "critic": "Crítico"
   },
   "units": {
     "minutes": "{{minutes}} min"
@@ -123,7 +125,7 @@
     "cancel": "Cancelar a peça",
     "workToggle": "Mostrar/ocultar painel (Ctrl+.)",
     "connected": "conectado",
-    "placeholder": "Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha)",
+    "placeholder": "Fale com o Diretor… (Enter envia, Shift+Enter quebra linha)",
     "target": "↳ peça #{{piece}}",
     "file": "@ arquivo",
     "commands": "/ comandos",
@@ -394,7 +396,7 @@
       "apply": "aplicar"
     },
     "avatar": "D",
-    "who": "Orquestrador (Diretor)",
+    "who": "Diretor",
     "whoNone": "Diretor ainda não escolhido",
     "resume": "Retomar a peça",
     "cancelAsk": "Clique de novo para cancelar a peça",
@@ -420,7 +422,7 @@
       "pending": "troca na fila"
     },
     "enqueue": "Enfileirar",
-    "messageLabel": "Mensagem ao Orquestrador",
+    "messageLabel": "Mensagem ao Diretor",
     "noScenario": "Nenhum cenário aberto. Escolha um na barra lateral.",
     "noScenarioPlaceholder": "Escolha um cenário para conversar",
     "noScenarioTarget": "sem cenário",
@@ -812,10 +814,6 @@
       "emptyGo": "Ir para Assinaturas"
     },
     "roles": {
-      "names": {
-        "director": "Diretor (Orquestrador)",
-        "critic": "Crítico"
-      },
       "ok": "ok",
       "next": "Próximo",
       "wait": "Esperar",
@@ -1250,7 +1248,7 @@
       "crumbSuffix": "← main",
       "title": "Peça #14 · Login OAuth (Google e GitHub) na API",
       "avatar": "D",
-      "who": "Orquestrador (Diretor)",
+      "who": "Diretor",
       "whoMeta": "Haiku 5.5 · claude-code/empresa · fila 0",
       "you": "Quero login OAuth com Google e GitHub na API, com testes de ponta a ponta. Pode abrir PR no final.",
       "orq1": {
@@ -1293,8 +1291,8 @@
         "mock": "Usar mock agora",
         "wait": "Vou configurar"
       },
-      "placeholder": "Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)",
-      "messageLabel": "Mensagem para o Orquestrador",
+      "placeholder": "Fale com o Diretor… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)",
+      "messageLabel": "Mensagem para o Diretor",
       "you1": "Antes disso: a D1 já tem os testes da migração?",
       "you2": "Revise a D2 e me diga se o OAuth está pronto para o PR.",
       "fork": "Bifurcar daqui",
@@ -1445,7 +1443,7 @@
           "text": "O Diretor pergunta o formato: PDF ou página no app"
         },
         "target": "↳ relatorio-mensal",
-        "placeholder": "Fale com o Orquestrador…"
+        "placeholder": "Fale com o Diretor…"
       }
     },
     "overview": {

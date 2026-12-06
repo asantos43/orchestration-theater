@@ -595,10 +595,10 @@ describe('the tab Settings', () => {
     expect(frame).not.toMatch(/│ resets in 2h +│/);
     // The Executors and their roles in two columns.
     expect(frame).toMatch(/Executor +roles/);
-    expect(frame).toMatch(/opus-high@claude-code\/main +author/);
+    expect(frame).toMatch(/opus-high@claude-code\/main +Author/);
     // One line per role, and the list of the role under the cursor open below it.
     expect(frame).toMatch(/role +Executors +when exhausted/);
-    expect(frame).toMatch(/author +opus-high@claude-co… +→ go to the next/);
+    expect(frame).toMatch(/Author +opus-high@claude-co… +→ go to the next/);
     expect(frame).toContain(`     1. ${A.id}`);
     // Limits keeps its header only until Enter opens it.
     expect(frame).toContain('▸ Limits');
@@ -627,7 +627,7 @@ describe('the tab Settings', () => {
     const frame = await app.settle();
     expect(frame).toContain('▾ Limits');
     expect(frame).toMatch(/attempts_per_demand +=\s3/);
-    expect(frame).toContain('author  when exhausted: go to the next');
+    expect(frame).toContain('Author  when exhausted: go to the next');
     expect(frame).not.toMatch(/role +Executors +when exhausted/);
   });
 
@@ -935,7 +935,7 @@ describe('the tab Settings', () => {
     let frame = await key(app, DOWN);
     // author is open (the first role); reviewer keeps its line only.
     expect(frame).toContain(`     2. ${B.id}`);
-    expect(frame).toMatch(/reviewer +gpt-high@code… +→ wait for the reset/);
+    expect(frame).toMatch(/Reviewer +gpt-high@code… +→ wait for the reset/);
     // author, A, B, C, then reviewer: its list opens and the one of author closes.
     for (let index = 0; index < 4; index += 1) frame = await key(app, 'j');
     expect(frame).not.toContain(`2. ${B.id}`);
@@ -957,7 +957,7 @@ describe('the tab Settings', () => {
     const { app } = await open(api);
     const frame = await key(app, DOWN);
     expect(frame).toMatch(/acme\/legal \[bundle\]/);
-    expect(frame).not.toMatch(/author \[/);
+    expect(frame).not.toMatch(/Author \[/);
   });
 
   it('flips the rule next/wait of a role', async () => {

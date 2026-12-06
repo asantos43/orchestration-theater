@@ -167,7 +167,7 @@ export const SAMPLE_EDIT_LINES: readonly string[] = [
 ];
 
 export interface SampleRoleRow {
-  readonly id: 'director' | 'author' | 'reviewer' | 'scripter' | 'actors';
+  readonly id: 'director' | 'author' | 'reviewer' | 'scriptwriter' | 'actors';
   readonly executor: string;
   readonly tokens: string;
   readonly cache: string;
@@ -197,7 +197,7 @@ export const SAMPLE_ROLE_ROWS: readonly SampleRoleRow[] = [
     minutes: 4,
   },
   {
-    id: 'scripter',
+    id: 'scriptwriter',
     executor: 'claude-opus-high@claude-code/empresa',
     tokens: '63k',
     cache: '61%',
