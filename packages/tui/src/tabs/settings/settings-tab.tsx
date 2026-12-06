@@ -91,6 +91,7 @@ import {
   type OpenOutcome,
   type OpenPorts,
 } from '../../open-url.js';
+import { roleName } from '../../role-name.js';
 import { useStoreValue } from '../../use-store-value.js';
 
 /**
@@ -1202,7 +1203,9 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
         [t('settings.table.executor'), t('settings.table.roles')],
         ...loaded.executors.map((executor) => [
           executor.id,
-          executor.roles.length === 0 ? t('settings.executor.noRoles') : executor.roles.join(', '),
+          executor.roles.length === 0
+            ? t('settings.executor.noRoles')
+            : executor.roles.map((role) => roleName(t, role)).join(', '),
           executor.validity === 'invalid'
             ? t('settings.executor.invalid', { reason: executor.invalidReason ?? '' })
             : '',
@@ -1251,8 +1254,8 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
       // A role the registry has from a bundle, the user or a package shows where it comes from.
       const nameOf = (role: ApiRoles['roles'][number]): string =>
         role.origin === 'builtin'
-          ? role.role
-          : `${role.role} [${t(`settings.role.origin.${role.origin}`)}]`;
+          ? roleName(t, role.role)
+          : `${roleName(t, role.role)} [${t(`settings.role.origin.${role.origin}`)}]`;
       const head = [
         t('settings.table.role'),
         t('settings.table.executors'),
@@ -1308,7 +1311,7 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
           section: 'settings.roles',
           text:
             roleLine.get(item.role) ??
-            `${item.role}${role.origin === 'builtin' ? '' : ` [${t(`settings.role.origin.${role.origin}`)}]`}  ${t('settings.role.rule', { rule: t(`settings.role.${role.whenExhausted}`) })}`,
+            `${roleName(t, item.role)}${role.origin === 'builtin' ? '' : ` [${t(`settings.role.origin.${role.origin}`)}]`}  ${t('settings.role.rule', { rule: t(`settings.role.${role.whenExhausted}`) })}`,
           color: view !== undefined && blocked ? TOKEN.warn : undefined,
           selected,
         });

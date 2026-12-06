@@ -790,6 +790,16 @@ function unique(items: readonly (string | null | undefined)[]): string[] {
 }
 
 /**
+ * The code a note is worded by: a `no_account` note whose reason is `expand_off` (N447: every account
+ * that has the model is `preset_expand: false`) has its own words, not "no account".
+ */
+function wordingCodeOf(note: SetupNote): string {
+  return note.code === 'no_account' && note.reason === 'expand_off'
+    ? 'no_account_expand_off'
+    : note.code;
+}
+
+/**
  * The words of the notes of one cause (2026-11-26): `setup.review.note.<code>_<severity>` or
  * `setup.review.note.<code>`, given what they are about; `null` when the locale has neither (a code
  * the TUI does not know yet), and then the daemon's own messages show.
@@ -810,7 +820,7 @@ function noteText(group: NoteGroup, t: TFunction, name: (id: string) => string):
         notes.map((note) => (note.head === undefined ? undefined : familyOf(note.head))),
       ).join(', '),
       count:
-        group.code === 'noAccountFamily'
+        group.code === 'noAccountFamily' || group.code === 'noAccountExpandOffFamily'
           ? unique(notes.map((note) => note.head)).length
           : notes.length,
     },
@@ -843,7 +853,11 @@ function notesLines(
   if (view?.all === true) {
     notes.forEach((note, index) => {
       const key = `n.${String(index)}`;
-      const text = noteText({ severity: note.severity, code: note.code, notes: [note] }, t, name);
+      const text = noteText(
+        { severity: note.severity, code: wordingCodeOf(note), notes: [note] },
+        t,
+        name,
+      );
       lines.push(markLine(note.severity, key, text ?? note.message));
       if (text !== null) lines.push({ key: `${key}.m`, indent: 2, text: note.message, dim: true });
     });
@@ -861,9 +875,13 @@ function notesLines(
     // The models of the preset with no account fold by family; the other notes by their cause.
     const id =
       note.code === 'no_account' && note.head !== undefined
-        ? `${note.severity}:${note.code}:${familyOf(note.head)}`
+        ? `${note.severity}:${wordingCodeOf(note)}:${familyOf(note.head)}`
         : `${note.severity}:${note.code}`;
-    const group = groups.get(id) ?? { severity: note.severity, code: note.code, notes: [] };
+    const group = groups.get(id) ?? {
+      severity: note.severity,
+      code: wordingCodeOf(note),
+      notes: [],
+    };
     group.notes.push(note);
     groups.set(id, group);
   }
@@ -871,7 +889,9 @@ function notesLines(
     const text = noteText(
       group.code === 'no_account'
         ? { ...group, code: 'noAccountFamily', notes: group.notes }
-        : group,
+        : group.code === 'no_account_expand_off'
+          ? { ...group, code: 'noAccountExpandOffFamily', notes: group.notes }
+          : group,
       t,
       name,
     );

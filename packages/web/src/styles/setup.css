@@ -117,3 +117,42 @@
   min-width: 64px;
   justify-content: center;
 }
+
+/* The review page (N447): the Executors of each role in one table (a tbody per role), the models of
+   the preset out of reach folded. */
+.rev-roles tbody + tbody td {
+  border-top: 1px solid var(--line);
+}
+.rev-roles tbody tr:last-child td {
+  border-bottom: 0;
+}
+.rev-roles .rev-role {
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rev-notes {
+  margin: 0;
+  padding-left: 18px;
+}
+.rev-out {
+  margin: 10px 0;
+  font-size: 12.5px;
+}
+.rev-out summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.rev-hint {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.rev-out-role {
+  margin: 6px 0;
+}
+.rev-out-role ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+.rev-out-role .badge {
+  margin-left: 6px;
+}

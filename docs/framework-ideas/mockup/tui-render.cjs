@@ -108,7 +108,7 @@ const MSGS = [
   ['orq', 'diretor', '09:42', 'D1 pronta. D2 (fluxo OAuth) e D3 (middleware de sessão) estão rodando em worktrees separadas. D4 (testes e2e) começa quando as duas terminarem.'],
 ];
 function chat(x, w, perm) {
-  box(x, 1, w, 40, 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', true);
+  box(x, 1, w, 40, 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', true);
   const ix = x + 2, iw = w - 4;
   put(ix, 2, pad('Peça #14 · Login OAuth (Google e GitHub) na API', iw), 'bold');
   const pend = perm ? '! 2 permissões' : '! 1 decisão';
@@ -149,7 +149,7 @@ function chat(x, w, perm) {
 
   // entrada
   put(x + 1, 37, '─'.repeat(w - 2), 'b');
-  seg(ix, 38, [['› ', 'acc'], [' ', 'cur'], [pad(' Fale com o Orquestrador…', iw - 3), 'dim']]);
+  seg(ix, 38, [['› ', 'acc'], [' ', 'cur'], [pad(' Fale com o Diretor…', iw - 3), 'dim']]);
   seg(ix, 39, [['enter', 'key'], [' envia  ', 'hint'], ['/', 'key'], [' comandos  ', 'hint'], ['@', 'key'], [' arquivo', 'hint']]);
   // alça de largura
   for (let j = 18; j <= 23; j++) put(x + w - 1, j, '┃', 'acc');
@@ -251,7 +251,7 @@ function tabConfig(x, y, w) {
   if (X + 16 <= x + w) put(x + w - 14, y, 'escopo: global', 'dim');
   y += 2;
   const R = [
-    ['Diretor (Orquestrador)', [['claude-haiku-low@claude-code/empresa', 'ok'], ['codex-luna-low@codex/conta-1', 'ok'], ['gemma4-low@opencode/local', 'ok']], 'próximo'],
+    ['Diretor', [['claude-haiku-low@claude-code/empresa', 'ok'], ['codex-luna-low@codex/conta-1', 'ok'], ['gemma4-low@opencode/local', 'ok']], 'próximo'],
     ['Autor', [['claude-opus-high@claude-code/empresa', 'ok'], ['codex-sol-high@codex/conta-1', 'ok']], 'próximo'],
     ['Revisor', [['codex-sol-high@codex/conta-1', 'ok'], ['claude-opus-high@claude-code/empresa', 'ok']], 'próximo'],
     ['Roteirista', [['claude-opus-high@claude-code/empresa', 'ok'], ['codex-sol-high@codex/conta-1', 'ok']], 'próximo', true],
@@ -615,7 +615,7 @@ function chatV(x, w, o) {
   o.body(ix, top, iw);
   put(x + 1, 36, '─'.repeat(w - 2), 'b');
   if (o.directing) seg(ix, 37, [['↳ ', 'warn'], ['Diretor · turno em curso ', 'warn'], ['› ', 'acc'], [' ', 'cur'], [pad(' o que mudar de rumo?', iw - 29), 'dim']]);
-  else seg(ix, 37, [['› ', 'acc'], [' ', 'cur'], [pad(' Fale com o Orquestrador…', iw - 3), 'dim']]);
+  else seg(ix, 37, [['› ', 'acc'], [' ', 'cur'], [pad(' Fale com o Diretor…', iw - 3), 'dim']]);
   composer(ix, 38, iw);
   seg(ix, 39, o.hint || [['enter', 'key'], [' envia  ', 'hint'], ['/', 'key'], [' comandos  ', 'hint'], ['@', 'key'], [' arquivo', 'hint']]);
 }
@@ -681,7 +681,7 @@ function stateRow(x, y, w, [g, gk, name, st, stk, dur]) {
   seg(x, y, [[g + ' ', gk], [pad(name, 26), g === '○' ? 'dim' : ''], [pad(st, 16), stk], [rpad(dur, w - 44), 'dim']]);
 }
 const ROWS_COMPACT = [
-  ['⠹', 'acc', 'D3 Middleware', 'trabalhando', 'acc', '7m 40s'], ['⠹', 'acc', 'D5 Documentação', 'trabalhando', 'acc', '2m 18s'], ['⠹', 'acc', 'Orquestrador', 'pensando', 'acc', '42 s'],
+  ['⠹', 'acc', 'D3 Middleware', 'trabalhando', 'acc', '7m 40s'], ['⠹', 'acc', 'D5 Documentação', 'trabalhando', 'acc', '2m 18s'], ['⠹', 'acc', 'Diretor', 'pensando', 'acc', '42 s'],
   ['!', 'warn', 'D2 Fluxo OAuth', 'esperando você', 'warn', '2m 05s'], ['✓', 'ok', 'D1 Usuário e migração', 'concluída', 'ok', '9m 31s'],
 ];
 function bodyTres(ix, y, iw) {
@@ -780,7 +780,7 @@ function drawTema() {
 const ROWS_DET = [
   ['⠹', 'acc', 'D3 Middleware', 'trabalhando', 'acc', '7m 40s', 'sonnet-medium@cc/empresa', 'Read×4 Grep×3 Edit×2'],
   ['⠹', 'acc', 'D5 Documentação', 'trabalhando', 'acc', '2m 18s', 'sonnet-medium@cc/empresa', 'Read×2 Edit×1'],
-  ['⠹', 'acc', 'Orquestrador', 'pensando', 'acc', '42 s', 'haiku-low@cc/empresa', 'sem ferramentas'],
+  ['⠹', 'acc', 'Diretor', 'pensando', 'acc', '42 s', 'haiku-low@cc/empresa', 'sem ferramentas'],
   ['!', 'warn', 'D2 Fluxo OAuth', 'esperando você', 'warn', '2m 05s', 'sol-high@cx/conta-1', 'Read×6 Edit×3 Bash×2 + pedido de rede'],
   ['✓', 'ok', 'D1 Usuário e migração', 'concluída', 'ok', '9m 31s', 'sol-high@cx/conta-1', 'Read×5 Edit×4 Bash×3'],
 ];
@@ -791,7 +791,7 @@ function bodyFila(ix, y, iw) {
     put(ix + 5, y++, pad(r[6] + ' · ' + r[7], iw - 5), 'dim');
   });
   y++;
-  seg(ix, y++, [['⠹ ', 'acc'], ['Orquestrador', 'acc'], [' · 09:50', 'dim']]);
+  seg(ix, y++, [['⠹ ', 'acc'], ['Diretor', 'acc'], [' · 09:50', 'dim']]);
   wrap('Revendo a ordem das demandas: D2 está parada na permissão e D4 espera D2 e D3.', iw).forEach(l => put(ix, y++, l, ''));
 }
 function colFila() {
@@ -890,7 +890,7 @@ function bodyLiveOpen(ix, y, iw) {
 function drawLive(open) {
   reset(); header('');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: open ? bodyLiveOpen : bodyLive, directing: !open,
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: open ? bodyLiveOpen : bodyLive, directing: !open,
     hint: open ? [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['^T', 'key'], [' recolhe tudo  ', 'hint'], ['/', 'key'], [' comandos', 'hint']]
       : [['enter', 'key'], [' envia sem parar o turno  ', 'hint'], ['esc', 'key'], [' interrompe  ', 'hint'], ['^T', 'key'], [' abre as ferramentas', 'hint']] });
   footV(open ? [['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']] : [['esc', 'interrompe'], ['^T', 'abre tudo'], ['^P', 'paleta']]);
@@ -936,7 +936,7 @@ function bodyOptions(mode) {
 function drawOptions(mode) {
   reset(); header('');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyOptions(mode),
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: bodyOptions(mode),
     hint: mode === 'hint' ? [['enter', 'key'], [' envia  ', 'hint'], ['^O', 'key'], [' abre as opções  ', 'hint'], ['/', 'key'], [' comandos', 'hint']]
       : [['1-3', 'key'], [' escolhe  ', 'hint'], ['esc', 'key'], [' fecha e volta à caixa', 'hint']] });
   footV(mode === 'hint' ? [['^O', 'opções'], ['^P', 'paleta']] : [['1-3', 'escolhe'], ['esc', 'fecha'], ['^P', 'paleta']]);
@@ -972,7 +972,7 @@ function bodyColors(mono) {
 function drawColors(mono) {
   reset(); header('');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyColors(mono),
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: bodyColors(mono),
     hint: [['clique', 'key'], [' no link abre o navegador  ', 'hint'], ['enter', 'key'], [' envia  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
   // A linha do Diretor e do modo, numa cor própria (info); em mono, esmaecida.
   recolor(7, 38, 131, mono ? 'dim' : 'info');
@@ -1015,7 +1015,7 @@ function bodyDiff(mode) {
 function drawDiff(mode) {
   reset(); header('');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyDiff(mode),
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: bodyDiff(mode),
     hint: [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['^T', 'key'], [' recolhe tudo  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
   footV([['↑↓', 'linha'], ['enter', 'expande'], ['^T', 'recolhe tudo'], ['^P', 'paleta']]);
 }
@@ -1050,7 +1050,7 @@ function bodyRealce(on) {
 function drawRealce(on) {
   reset(); header('');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyRealce(on),
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: bodyRealce(on),
     hint: [['↑↓', 'key'], [' escolhe a linha  ', 'hint'], ['enter', 'key'], [' expande ou recolhe  ', 'hint'], ['/', 'key'], [' comandos', 'hint']] });
   footV([['↑↓', 'linha'], ['enter', 'expande'], ['^P', 'paleta']]);
 }
@@ -1106,7 +1106,7 @@ function bodyPerm(sbs) {
 function drawPerm(sbs) {
   reset(); header('│ ! 2 aguardando ');
   sideRail();
-  chatV(5, 135, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: bodyPerm(sbs), hint: [['enter', 'key'], [' expande ou recolhe a edição  ', 'hint'], ['a', 'key'], [' uma vez  ', 'hint'], ['A', 'key'], [' sessão  ', 'hint'], ['r', 'key'], [' nega  ', 'hint'], ['v', 'key'], [' diff', 'hint']] });
+  chatV(5, 135, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: bodyPerm(sbs), hint: [['enter', 'key'], [' expande ou recolhe a edição  ', 'hint'], ['a', 'key'], [' uma vez  ', 'hint'], ['A', 'key'], [' sessão  ', 'hint'], ['r', 'key'], [' nega  ', 'hint'], ['v', 'key'], [' diff', 'hint']] });
   footV([['a/A/r', 'responde'], ['v', 'diff'], ['enter', 'expande'], ['^P', 'paleta'], ['^O', 'fila de atenção']]);
 }
 
@@ -1146,7 +1146,7 @@ function tabCotas(x, y, w) {
 }
 function drawCotas() {
   reset(); header('│ ! 2 aguardando '); sideRail();
-  chatV(5, 50, { title: 'Chat · Orquestrador (claude-haiku-low@claude-code/empresa)', body: (ix, y, iw) => { bodyTres(ix, y, iw); } });
+  chatV(5, 50, { title: 'Chat · Diretor (claude-haiku-low@claude-code/empresa)', body: (ix, y, iw) => { bodyTres(ix, y, iw); } });
   panel(55, 85, ['geral', 'traj', 'consumo'], 'consumo', tabCotas, [['j/k', 'key'], [' conta  ', 'hint'], ['enter', 'key'], [' por que  ', 'hint'], ['r', 'key'], [' recarrega', 'hint']]);
   footV([['enter', 'envia'], ['^J', 'painel'], ['^P', 'paleta'], ['^O', 'fila de atenção']]);
 }

@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
+import { roleName } from '../../role-name.js';
 import { SAMPLE_ROLE_ROWS, SAMPLE_SIGNAL_ROWS, SAMPLE_SUBSCRIPTIONS } from '../../sample.js';
 
 /** The "Usage" tab in the `sample` data mode: the mockup's example tables. */
@@ -23,7 +24,7 @@ export function SampleUsage() {
           <tbody>
             {SAMPLE_ROLE_ROWS.map((row) => (
               <tr key={row.id}>
-                <td>{row.id === 'actors' ? t('sample.usage.actors') : t(`roles.${row.id}`)}</td>
+                <td>{row.id === 'actors' ? t('sample.usage.actors') : roleName(t, row.id)}</td>
                 <td>{row.executor}</td>
                 <td>{row.tokens}</td>
                 <td>{row.cache}</td>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { ChatWait } from '@otheater/protocol';
 import type { ChatMessage } from '../layout/chat.js';
+import { roleName } from '../role-name.js';
 import {
   clockOf,
   entryTextOf,
@@ -48,7 +49,7 @@ export function messageOf(
   entry: ChatEntry,
   options: EntryTextOptions = {},
 ): ChatMessage {
-  return entryTextOf(scoped(t), entry, options);
+  return entryTextOf(scoped(t), entry, { roleName: (id) => roleName(t, id), ...options });
 }
 
 /**

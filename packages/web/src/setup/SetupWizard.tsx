@@ -26,6 +26,7 @@ import {
   type ProjectDraft,
 } from './project.js';
 import { ProjectStep } from './ProjectStep.js';
+import { ReviewRoles } from './ReviewRoles.js';
 import { useCreateProject } from './use-create-project.js';
 import {
   accountReady,
@@ -544,24 +545,7 @@ export function SetupWizard(props: SetupWizardProps) {
           </span>
         </li>
       </ul>
-      {plan === undefined
-        ? null
-        : plan.roles.map((role) => (
-            <div className="kv" key={role.role}>
-              <span className="muted">{role.role}</span>
-              <span className="mono" style={{ fontSize: 12 }}>
-                {role.executors.join(', ')}
-              </span>
-            </div>
-          ))}
-      {plan?.notes.map((note, at) => (
-        <div
-          className={note.severity === 'warning' ? 'note warn' : 'note'}
-          key={`${note.code}-${String(at)}`}
-        >
-          <span>{note.message}</span>
-        </div>
-      ))}
+      {plan === undefined ? null : <ReviewRoles plan={plan} />}
     </div>
   );
 

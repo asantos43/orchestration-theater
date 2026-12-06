@@ -71,7 +71,11 @@ function directorAdmissionText(
 }
 
 /** The words of a notice of the system (`handoff`, `director_failover`, `director_switch`...). */
-export function noticeText(t: EntryTranslate, notice: ScenarioSystemMessagePayload): string {
+export function noticeText(
+  t: EntryTranslate,
+  notice: ScenarioSystemMessagePayload,
+  roleName: (id: string) => string = (id) => id,
+): string {
   switch (notice.kind) {
     case 'handoff':
       return t('handoff', {
@@ -82,7 +86,7 @@ export function noticeText(t: EntryTranslate, notice: ScenarioSystemMessagePaylo
       });
     case 'selection_wait':
       return t('selectionWait', {
-        role: notice.role,
+        role: roleName(notice.role),
         on: notice.on.map((item) => `${item.profile} (${item.reason})`).join(', '),
         until: whenOf(t, notice.until),
       });
@@ -497,7 +501,11 @@ function terminalText(block: ShellBlock): string {
 }
 
 /** The words of the body of one entry. */
-export function bodyText(t: EntryTranslate, body: EntryBody): string {
+export function bodyText(
+  t: EntryTranslate,
+  body: EntryBody,
+  roleName?: (id: string) => string,
+): string {
   switch (body.kind) {
     case 'text':
       return body.text;
@@ -514,7 +522,7 @@ export function bodyText(t: EntryTranslate, body: EntryBody): string {
       });
     }
     case 'system':
-      return noticeText(t, body.notice);
+      return noticeText(t, body.notice, roleName);
     case 'held':
       return t('held', {
         what: t(`heldWhat.${body.held.cause}`, {
@@ -577,6 +585,8 @@ export interface EntryTextOptions {
   /** Syntax colours in the diffs (N424); on unless `false`. */
   readonly highlight?: boolean | undefined;
   readonly turnFooter?: ChatTurnFooterMode | undefined;
+  /** The name of a role on the screen (`Diretor`); with none, a notice shows the id of the role. */
+  readonly roleName?: ((id: string) => string) | undefined;
 }
 
 export function entryTextOf(
@@ -591,11 +601,11 @@ export function entryTextOf(
       id: entry.id,
       who: entry.who,
       at: clockOf(entry.at),
-      text: bodyText(t, body),
+      text: bodyText(t, body, options.roleName),
       turn: rows,
     };
   }
-  let text = bodyText(t, body);
+  let text = bodyText(t, body, options.roleName);
   if (entry.queued === true) text = `${text} ${t('queued')}`;
   if (entry.partial === true) text = `${text} …`;
   const footer =

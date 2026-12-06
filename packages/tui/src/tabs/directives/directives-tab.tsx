@@ -40,6 +40,7 @@ import { useTabHost } from '../../layout/tab-host.js';
 import type { TabContentProps } from '../../layout/tab-types.js';
 import { TOKEN, paint } from '../../layout/theme.js';
 import { useRenderControl } from '../../render-control.js';
+import { roleName } from '../../role-name.js';
 import { useStoreValue } from '../../use-store-value.js';
 
 /**
@@ -346,7 +347,9 @@ export function DirectivesTab(props: TabContentProps): ReactNode {
     lines.push(
       t('directives.tab.detail.roles', {
         roles:
-          order.roles.length === 0 ? t('directives.tab.detail.allRoles') : order.roles.join(', '),
+          order.roles.length === 0
+            ? t('directives.tab.detail.allRoles')
+            : order.roles.map((role) => roleName(t, role)).join(', '),
       }),
     );
     if (order.revokeReason !== null) {

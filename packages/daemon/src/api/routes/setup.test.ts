@@ -133,6 +133,8 @@ describe('the setup routes', () => {
       'setup.back',
       'setup.step',
       'setup.confirmed',
+      // N447: no account here has any model of the preset, and that is also an event.
+      'setup.preset_models_unavailable',
     ]);
   });
 

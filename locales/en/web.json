@@ -55,10 +55,12 @@
   },
   "roles": {
     "director": "Director",
+    "consultant": "Consultant",
     "author": "Author",
     "reviewer": "Reviewer",
-    "critic": "Critic",
-    "scripter": "Scripter"
+    "scriptwriter": "Scriptwriter",
+    "actor": "Actor",
+    "critic": "Critic"
   },
   "units": {
     "minutes": "{{minutes}} min"
@@ -123,7 +125,7 @@
     "cancel": "Cancel the piece",
     "workToggle": "Show/hide the panel (Ctrl+.)",
     "connected": "connected",
-    "placeholder": "Talk to the Orchestrator… (Enter sends, Shift+Enter breaks the line)",
+    "placeholder": "Talk to the Director… (Enter sends, Shift+Enter breaks the line)",
     "target": "↳ piece #{{piece}}",
     "file": "@ file",
     "commands": "/ commands",
@@ -394,7 +396,7 @@
       "apply": "apply"
     },
     "avatar": "D",
-    "who": "Orchestrator (Director)",
+    "who": "Director",
     "whoNone": "no Director chosen yet",
     "resume": "Resume the piece",
     "cancelAsk": "Click again to cancel the piece",
@@ -420,7 +422,7 @@
       "pending": "switch queued"
     },
     "enqueue": "Queue",
-    "messageLabel": "Message to the Orchestrator",
+    "messageLabel": "Message to the Director",
     "noScenario": "No scenario open. Pick one in the side bar.",
     "noScenarioPlaceholder": "Pick a scenario to talk",
     "noScenarioTarget": "no scenario",
@@ -818,10 +820,6 @@
       "effortFailed": "Could not change the effort of {{id}}: {{message}}"
     },
     "roles": {
-      "names": {
-        "director": "Director (Orchestrator)",
-        "critic": "Critic"
-      },
       "ok": "ok",
       "next": "Next",
       "wait": "Wait",
@@ -1256,7 +1254,7 @@
       "crumbSuffix": "← main",
       "title": "Piece #14 · OAuth login (Google and GitHub) in the API",
       "avatar": "D",
-      "who": "Orchestrator (Director)",
+      "who": "Director",
       "whoMeta": "Haiku 5.5 · claude-code/empresa · queue 0",
       "you": "I want OAuth login with Google and GitHub in the API, with end-to-end tests. You can open a PR at the end.",
       "orq1": {
@@ -1299,8 +1297,8 @@
         "mock": "Use the mock now",
         "wait": "I will configure it"
       },
-      "placeholder": "Talk to the Orchestrator… (Enter sends, Shift+Enter breaks the line, Ctrl+V pastes an image)",
-      "messageLabel": "Message for the Orchestrator",
+      "placeholder": "Talk to the Director… (Enter sends, Shift+Enter breaks the line, Ctrl+V pastes an image)",
+      "messageLabel": "Message for the Director",
       "you1": "Before that: does D1 already have the migration tests?",
       "you2": "Review D2 and tell me whether the OAuth is ready for the PR.",
       "fork": "Fork from here",
@@ -1451,7 +1449,7 @@
           "text": "The Director asks the format: PDF or a page in the app"
         },
         "target": "↳ relatorio-mensal",
-        "placeholder": "Talk to the Orchestrator…"
+        "placeholder": "Talk to the Director…"
       }
     },
     "overview": {
@@ -2308,7 +2306,21 @@
       "noProject": "No project for now; open one whenever you like.",
       "as": "as",
       "withGit": "· with git init",
-      "presetBadge": "preset"
+      "presetBadge": "preset",
+      "col": {
+        "role": "Role",
+        "executor": "Executor",
+        "model": "Model",
+        "effort": "Effort",
+        "account": "Account"
+      },
+      "roleEmpty": "No Executor for this role.",
+      "outOfReach": {
+        "title": "Out of reach ({{count}})",
+        "hint": "Models of the preset that no account reaches. To use them, just register an account of the provider.",
+        "hintExpandOff": "The ones marked already have an account, but it has preset_expand: false; turn the expansion on in the account.",
+        "expandOff": "expansion off"
+      }
     },
     "sample": {
       "firstRun": {

@@ -211,6 +211,7 @@ describe('daemon event registry', () => {
       'setup.back',
       'setup.confirmed',
       'setup.cancelled',
+      'setup.preset_models_unavailable',
       'decision.created',
       'decision.answered',
       'scenario.archived',

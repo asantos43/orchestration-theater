@@ -76,7 +76,7 @@ describe('the rows of state of the Actors of the turn (drawFila of the mockup, N
     );
     expect(lines).toEqual([
       '▾ Atores do turno                                           3 atores',
-      '  ⠹ Orquestrador            pensando                            42 s',
+      '  ⠹ Diretor                 pensando                            42 s',
       '     haiku-low@cc/empresa',
       '  ! D3 Middleware           esperando você                    7m 40s',
       '     sonnet-medium@cc/empresa',
@@ -92,9 +92,9 @@ describe('the rows of state of the Actors of the turn (drawFila of the mockup, N
     ]);
   });
 
-  it('puts the Orchestrator first, then the demands by name, and marks who waits for the person', () => {
+  it('puts the Director first, then the demands by name, and marks who waits for the person', () => {
     expect(rows().map((row) => [row.state, row.name])).toEqual([
-      ['thinking', 'Orquestrador'],
+      ['thinking', 'Diretor'],
       ['waiting', 'D3 Middleware'],
       ['paused', 'D5 Documentação'],
     ]);

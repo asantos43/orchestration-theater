@@ -155,6 +155,10 @@ describe('the quality preset over the example machine (5.7)', () => {
     expect(
       result.notes.find((note) => note.code === 'no_account' && note.role === 'author')?.head,
     ).toBe('codex-sol-high');
+    // N447: the preset and the reason come as data, with the English message kept for the log.
+    const note = result.notes.find((each) => each.code === 'no_account' && each.role === 'author');
+    expect(note).toMatchObject({ preset: 'quality', reason: 'no_account' });
+    expect(note?.message).toContain('no account of this machine has it');
   });
 
   it('leaves out an Executor whose profile is removed or missing', () => {
@@ -250,6 +254,7 @@ describe('executors.<id>.preset_expand (N136)', () => {
     const left = result.notes.filter((note) => note.code === 'no_account');
     expect(left.length).toBeGreaterThan(0);
     for (const note of left) expect(note.message).toContain('preset_expand: false');
+    for (const note of left) expect(note.reason).toBe('expand_off');
   });
 
   it('true is the same as absent', () => {
@@ -271,6 +276,7 @@ describe('executors.<id>.preset_expand (N136)', () => {
       (each) => each.role === 'director' && each.code === 'no_account',
     );
     expect(note?.message).toContain('preset_expand: false');
+    expect(note).toMatchObject({ head: 'codex-luna-low', reason: 'expand_off' });
   });
 
   it('does not stop a role that names it', () => {

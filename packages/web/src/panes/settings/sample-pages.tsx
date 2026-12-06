@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
+import { roleName } from '../../role-name.js';
 import {
   SAMPLE_DIRECTORY,
   SAMPLE_EXECUTORS,
@@ -214,10 +215,7 @@ function SampleRoleCard(props: { readonly order: SampleRoleOrder }) {
   const { t } = useTranslation();
   const [onLimit, setOnLimit] = useState(props.order.onLimit);
   return (
-    <Card
-      id={`settings.role.${props.order.role}`}
-      title={t(`settings.roles.names.${props.order.role}`)}
-    >
+    <Card id={`settings.role.${props.order.role}`} title={roleName(t, props.order.role)}>
       <ul className="ord">
         {props.order.executors.map((executor, index) => (
           <li key={executor.id}>

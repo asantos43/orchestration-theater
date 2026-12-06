@@ -199,6 +199,8 @@ export function buildPlan(input: PlanInput): PlanResult {
       code: note.code,
       role: note.role,
       ...(note.head === undefined ? {} : { head: note.head }),
+      ...(note.preset === undefined ? {} : { preset: note.preset }),
+      ...(note.reason === undefined ? {} : { reason: note.reason }),
       ...(note.executorId === null ? {} : { executorId: note.executorId }),
       ...profileOfExecutor(note.executorId),
       message: note.message,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { ROLE_PRESET_NAMES } from '@otheater/core';
+import { PRESET_OMISSION_REASONS, roleIdSchema, ROLE_PRESET_NAMES } from '@otheater/core';
 import { z } from 'zod';
 import { SetupFlowSchema, SetupRunIdSchema, SetupStepIdSchema } from './api/setup.js';
 
@@ -49,4 +49,25 @@ export const SetupCancelledPayloadSchema = z.strictObject({
   flow: SetupFlowSchema,
   /** The step it was at. */
   step: SetupStepIdSchema,
+});
+
+/**
+ * N447 [proposta]: the review was confirmed with models the preset names left out of some roles
+ * (no account has them, or every account that has them is `preset_expand: false`). One event per
+ * confirmation, with the same data the review shows: the role, the `<model>-<effort>` head and the
+ * reason. The log line (the English text of the note) stays.
+ */
+export const SetupPresetModelsUnavailablePayloadSchema = z.strictObject({
+  runId: SetupRunIdSchema,
+  flow: SetupFlowSchema,
+  preset: z.enum(ROLE_PRESET_NAMES),
+  models: z
+    .array(
+      z.strictObject({
+        role: roleIdSchema(),
+        head: z.string().min(1),
+        reason: z.enum(PRESET_OMISSION_REASONS),
+      }),
+    )
+    .min(1),
 });
