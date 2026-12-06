@@ -43,6 +43,47 @@ O roteiro mínimo do dono. O que o e2e não prova, e por quê **[N]**:
 
 O que o automático já cobriu, e que o dono **não** precisa repetir: o assistente da primeira vez, a conta, a regra de papel, a necessidade no chat e o cartão da entrega até o PR (seção a); a indicação de dois elementos e a correção deles pelo Ator (seção b); o comentário em Mudanças e o comando no Terminal sob a sandbox só com o teclado (seção c); os três tipos de arquivo, a edição, a recusa com Ator ativo e o `show_file` (seção d); o editor de workflows em grafo, do nó ao YAML e à ativação (seção e); o protocolo da extensão com um Chromium de verdade (P17b).
 
+### Passo a passo do roteiro
+
+Escrito em 2026-12-06, depois das correções dos issues #619, #620 e #622, para começar de uma pasta de dados vazia. Os nomes dos botões vêm dos textos em pt-BR da web (`locales/pt-BR/web.json`) **[V]**; a rodada em si é do dono **[N]**. Cada bug achado vira um issue com o rótulo `bug`.
+
+**1. Preparar** (primeiro terminal, na raiz do repositório):
+
+```bash
+git pull --ff-only && pnpm install --offline --frozen-lockfile && pnpm build && pnpm --filter @otheater/web build && pnpm --filter @otheater/browser-extension bundle
+alias ot="node $PWD/packages/daemon/dist/cli.js" && export OT_DATA_DIR=~/ot-roteiro-f12 && mkdir -p "$OT_DATA_DIR"
+printf 'roles:\n  actor:\n    policy:\n      browser: full\n' > "$OT_DATA_DIR/config.yaml"
+ot daemon
+```
+
+**2. Abrir a web** (segundo terminal, com o mesmo `alias` e o mesmo `OT_DATA_DIR`): `ot web`. O código de entrada vale uma vez e expira em 60 s.
+
+**3. O que testar:**
+
+- **A. O assistente da primeira vez, com o projeto opcional (#620, N442).**
+  1. Passar por Detectar e Contas.
+  2. No passo Projeto, com o campo vazio, o Continuar fica ligado, o rodapé diz que o projeto é opcional e aparece o botão **Pular**.
+  3. Um caminho inválido trava o Continuar.
+  4. Apagar o caminho e clicar em **Pular**: em Confirmar, o resumo diz "sem projeto".
+  5. Confirmar: o assistente fecha com "Configuração concluída. Abra um projeto quando quiser."
+- **B. A conta e os modelos depois do login (#619).**
+  1. Antes de qualquer conta, Configurações → Executores diz "Nenhum Executor. Em Assinaturas, use Modelos numa conta para escolher os modelos.", com o botão **Ir para Assinaturas**.
+  2. Em Assinaturas, cadastrar a conta `claude-code/main` e fazer o login. Ao terminar, a lista de modelos abre na própria aba.
+  3. Marcar os modelos e clicar em **Gravar como Executores**: eles aparecem em Executores.
+  4. O botão **Modelos** da conta avisa que todos já estão registrados ou mostra os que faltam.
+- **C. A cota (#622, N443).**
+  1. Usar a conta uma vez (`ot profile exec claude-code/main`, uma mensagem curta) para haver leitura.
+  2. A linha `5 h · 7 d` das Assinaturas traz o rótulo "restante".
+  3. O número é o mesmo nas Assinaturas, na barra lateral (a dica diz "restante") e na Visão geral.
+  4. Opcional: com `ui.quota.show: used` no `config.yaml` e o daemon reiniciado, as três telas dizem "usado".
+- **D. Abrir o projeto depois.** O botão **Novo cenário** (+) da barra lateral escolhe a pasta, e o projeto abre normalmente.
+- **E. A extensão no Opera real** (os quatro passos da lista acima):
+  1. Em `opera://extensions`, ligar o modo de desenvolvedor e carregar sem compactação a pasta `packages/browser-extension/dist/extension`.
+  2. Parear pelo código da aba Navegador.
+  3. Pedir ao Ator que abra uma página logada e preencha um formulário de teste. Ele o faz sem aprovação, pelo `browser: full` do `config.yaml`.
+  4. Apertar **Parar** na extensão: o Ator para na hora.
+- **F. O olhar visual.** Temas claro e escuro, janela larga e estreita.
+
 ## Escolhas deste passo
 
 Todas [proposta]:
