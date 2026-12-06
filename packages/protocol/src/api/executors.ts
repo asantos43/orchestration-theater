@@ -9,7 +9,7 @@ import {
   WHEN_EXHAUSTED_MODES,
 } from '@otheater/core';
 import { z } from 'zod';
-import { PageQuerySchema, pageOf } from './page.js';
+import { IdempotencyHeadersSchema, PageQuerySchema, pageOf } from './page.js';
 import { defineRoute, defineRoutes } from './route.js';
 
 /**
@@ -120,4 +120,45 @@ export const listRoles = defineRoute({
   response: ApiRolesSchema,
 });
 
-export const EXECUTOR_ROUTES = defineRoutes(listExecutors, listRoles);
+/**
+ * Changes the effort of an Executor (N446; the owner on 2026-12-06). [proposta] The id of an
+ * Executor carries its effort (`<alias>-<effort>@<client>/<profile>`), so the change registers the
+ * Executor with the new effort, puts it in the place of the old one in each role list (the same
+ * position) and takes the old one out. When the new Executor already exists, only the lists are
+ * swapped and the old one leaves. The id goes in the body, not in the path, because it holds `/` and
+ * `@`. Errors: `not_found` (no such Executor), `invalid_input` (an effort the client does not
+ * accept), `conflict` (a scenario is running, as for the removal of an account).
+ */
+export const ChangeExecutorEffortBodySchema = z.strictObject({
+  executorId: z.string().min(1).max(256),
+  effort: z.string().min(1).max(64),
+});
+export type ChangeExecutorEffortBody = z.input<typeof ChangeExecutorEffortBodySchema>;
+
+export const ChangeExecutorEffortResultSchema = z.strictObject({
+  /** The id that left. */
+  from: z.string().min(1),
+  /** The id that took its place. */
+  to: z.string().min(1),
+  effort: z.string().min(1),
+  /** The roles whose list now holds `to` where `from` was. */
+  roles: z.array(roleIdSchema()),
+  /** True when `to` already existed: only the lists were swapped. */
+  merged: z.boolean(),
+});
+export type ChangeExecutorEffortResult = z.infer<typeof ChangeExecutorEffortResultSchema>;
+
+export const changeExecutorEffort = defineRoute({
+  id: 'changeExecutorEffort',
+  scope: 'admin',
+  method: 'POST',
+  path: '/v1/executors/effort',
+  summary:
+    'Changes the effort of an Executor: the new one takes the old one place in each role list and the old one leaves',
+  headers: IdempotencyHeadersSchema,
+  body: ChangeExecutorEffortBodySchema,
+  response: ChangeExecutorEffortResultSchema,
+  errors: ['not_found', 'conflict', 'unavailable'],
+});
+
+export const EXECUTOR_ROUTES = defineRoutes(listExecutors, listRoles, changeExecutorEffort);

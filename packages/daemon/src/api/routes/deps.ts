@@ -6,6 +6,7 @@ import type { DaemonConfig, PauseMode } from '../../config.js';
 import type { ConfigReloader } from '../../config-reload.js';
 import type { DictationService } from '../../dictation/service.js';
 import type { DirectSessionService } from '../../direct/service.js';
+import type { ExecutorService } from '../../executors/service.js';
 import type { AsyncPermissionService } from '../../permissions/service.js';
 import type { DirectiveService } from '../../directives/index.js';
 import type { WorktreeFiles } from '../../files/service.js';
@@ -158,6 +159,8 @@ export interface CommandRouteDeps {
   readonly slash?: SlashCommandService | undefined;
   /** The setup assistant (P4 of docs/18); absent: its routes answer 503 `unavailable`. */
   readonly setup?: SetupService | undefined;
+  /** The cadastro of the Executors (N446: the change of effort); absent: its route answers 503. */
+  readonly executors?: ExecutorService | undefined;
   /** The direct sessions with an Actor (P19 of Phase 7); absent: their routes answer 503. */
   readonly direct?: DirectSessionService | undefined;
   /** The asynchronous approval of permissions (P15 of Phase 12); absent: its routes answer 503. */

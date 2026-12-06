@@ -5909,6 +5909,105 @@
       }
     },
     {
+      "id": "changeExecutorEffort",
+      "method": "POST",
+      "path": "/v1/executors/effort",
+      "kind": "json",
+      "scope": "admin",
+      "summary": "Changes the effort of an Executor: the new one takes the old one place in each role list and the old one leaves",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+            }
+          },
+          "merged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "effort",
+          "roles",
+          "merged"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "404": [
+          "not_found"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "executorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "executorId",
+          "effort"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "challengeExtension",
       "method": "POST",
       "path": "/v1/extension/challenge",
@@ -36664,6 +36763,17 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "defaultEffort": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [

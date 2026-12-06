@@ -13,6 +13,7 @@ import type {
   ApiExecutor,
   ApiProfile,
   ApiRoles,
+  ChangeExecutorEffortResult,
   ConfigEditBody,
   ConfigEditResult,
   RemoveProfileResult,
@@ -248,6 +249,18 @@ class FakeSettingsApi implements SettingsApi {
           }
         : null,
     } as unknown as AddProfileResult);
+  }
+  /** N446: what the tab asked of the route of the effort, and what it answers. */
+  readonly efforts: [string, string][] = [];
+  changeExecutorEffort(executorId: string, effort: string): Promise<ChangeExecutorEffortResult> {
+    this.efforts.push([executorId, effort]);
+    return Promise.resolve({
+      from: executorId,
+      to: executorId.replace(/-[a-z]+@/, `-${effort}@`),
+      effort,
+      roles: ['author'],
+      merged: false,
+    });
   }
   removeProfile(profileId: string): Promise<RemoveProfileResult> {
     this.removed.push(profileId);
@@ -960,6 +973,24 @@ describe('the tab Settings', () => {
     expect(frame).not.toMatch(/Author \[/);
   });
 
+  it('changes the effort of the Executor under the cursor with E, after the confirmation (N446)', async () => {
+    const api = new FakeSettingsApi();
+    const { app } = await open(api, { columns: 260 });
+    // The first item of the Executors section is A, which has the effort high.
+    await key(app, DOWN);
+    const asked = flat(await key(app, 'e'));
+    expect(asked).toContain(`Switch ${A.id} to the effort low?`);
+    expect(api.efforts).toEqual([]);
+    await key(app, 'y');
+    await waitUntil(() => api.efforts.length === 1);
+    expect(api.efforts).toEqual([[A.id, 'low']]);
+    await app.waitForText('is now opus-low@claude-code/main');
+    // Any other key cancels, and nothing is asked of the daemon.
+    await key(app, 'e');
+    await key(app, 'n');
+    expect(api.efforts).toHaveLength(1);
+  }, 20_000);
+
   it('flips the rule next/wait of a role', async () => {
     const api = new FakeSettingsApi();
     const { app } = await open(api);
@@ -1297,7 +1328,7 @@ describe('the list of models after the login of A (N324, part B2)', () => {
     expect(setup.sent[1]).toEqual({
       step: 'executors',
       input: {
-        executors: [{ profileId: 'codex/alt', model: 'gpt-5-mini' }],
+        executors: [{ profileId: 'codex/alt', model: 'gpt-5-mini', effort: 'high' }],
         exclude: [],
         budgets: [],
       },
@@ -1305,6 +1336,32 @@ describe('the list of models after the login of A (N324, part B2)', () => {
     expect(flat(app.frame())).toContain(
       `codex/alt: 2 Executors written (${PRESET_ID}, gpt-5-mini@codex/alt).`,
     );
+  });
+
+  it('E and the arrows change the effort of the model on the row, + adds another one, and each effort is one Executor (N446)', async () => {
+    const { app, online, setup } = await openWithSetup();
+    setup.listed = [{ ...model('gpt-5', [PRESET_ID]), efforts: ['low', 'medium', 'high'] }];
+    await addAndLogIn(app, online);
+    // It starts on the effort of the preset.
+    expect(flat(app.frame())).toContain('[x] gpt-5  in the preset, effort: high');
+    await key(app, 'e');
+    expect(flat(app.frame())).toContain('effort: low');
+    await key(app, '+');
+    expect(flat(app.frame())).toContain('effort: low, medium');
+    await key(app, '\r');
+    await app.waitForText('Executors written');
+    // The preset one (high) is not kept; low and medium are written, with the alias of the model.
+    expect(setup.sent[1]).toEqual({
+      step: 'executors',
+      input: {
+        executors: [
+          { profileId: 'codex/alt', model: 'gpt-5', effort: 'low', alias: 'gpt-5' },
+          { profileId: 'codex/alt', model: 'gpt-5', effort: 'medium', alias: 'gpt-5' },
+        ],
+        exclude: [PRESET_ID],
+        budgets: [],
+      },
+    });
   });
 
   it('opens no list when the login never opened, even when its event comes before the answer (#543)', async () => {
@@ -1341,7 +1398,7 @@ describe('the list of models after the login of A (N324, part B2)', () => {
     expect(setup.sent[1]).toEqual({
       step: 'executors',
       input: {
-        executors: [{ profileId: 'codex/alt', model: 'gpt-5-mini' }],
+        executors: [{ profileId: 'codex/alt', model: 'gpt-5-mini', effort: 'high' }],
         exclude: [PRESET_ID],
         budgets: [],
       },

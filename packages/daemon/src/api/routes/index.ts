@@ -13,6 +13,7 @@ import { registerConfigCommands } from './config-commands.js';
 import { registerDecisionCommands } from './decision-commands.js';
 import type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
 import { registerDirectCommands, registerDirectRoutes } from './direct.js';
+import { registerExecutorCommands } from './executor-commands.js';
 import { registerExecutorRoutes } from './executors.js';
 import { registerDictationCommands } from './dictation.js';
 import { registerFileCommands, registerFileRoutes } from './files.js';
@@ -98,6 +99,7 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerIdeaCommands(register, deps);
   registerProfileCommands(register, deps);
   registerConfigCommands(register, deps);
+  registerExecutorCommands(register, deps);
   registerLayoutCommands(register, deps);
   registerSlashCommands(register, deps);
   registerSetupCommands(register, deps);

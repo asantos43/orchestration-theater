@@ -450,6 +450,7 @@ export function LiveSubscriptions(props: {
           pick={models.pick}
           busy={tools.busy}
           onToggle={models.toggle}
+          onEffort={models.toggleEffort}
           onSave={models.save}
           onSkip={models.skip}
         />

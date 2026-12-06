@@ -91,9 +91,11 @@ run_files() {
   # process, but 8191 characters through cmd.exe, which the `.cmd` shim of `pnpm exec` goes through.
   # So the files go to the entry point of vitest with `node` (no shim), and past this many files or
   # characters the run is close to the whole suite anyway. With OT_CROSS_TESTS=os the list is already
-  # a part of the suite, so only the characters count.
+  # a part of the suite, so only the characters count. [proposta] The limit was 24000 and the list of
+  # OT_CROSS_TESTS=os (495 files) sat at 23965, so one new test file tipped the test of this script
+  # (#629); 28000 still keeps the list under the 32 KiB of a process.
   length=$(printf '%s' "$files" | wc -c | tr -d ' ')
-  if [ "$length" -gt 24000 ] || { [ "$cross" != os ] && [ "$count" -gt 250 ]; }; then
+  if [ "$length" -gt 28000 ] || { [ "$cross" != os ] && [ "$count" -gt 250 ]; }; then
     echo "test-affected: full suite ($count test files, $length characters)"
     if [ "${OT_TEST_DRY:-}" = 1 ]; then exit 0; fi
     exec pnpm exec vitest run ${shard_args[@]+"${shard_args[@]}"}

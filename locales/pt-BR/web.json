@@ -795,7 +795,8 @@
       "save": "Gravar como Executores",
       "skip": "Agora não",
       "floating": "flutuante",
-      "assistant": "Ctrl+K › Assistente de configuração"
+      "assistant": "Ctrl+K › Assistente de configuração",
+      "effortLabel": "Esforço de {{model}}"
     },
     "executors": {
       "title": "Executores",
@@ -811,7 +812,12 @@
       "invalid": "inválido",
       "add": "+ Novo executor",
       "empty": "Nenhum Executor. Em Assinaturas, use Modelos numa conta para escolher os modelos.",
-      "emptyGo": "Ir para Assinaturas"
+      "emptyGo": "Ir para Assinaturas",
+      "effortOf": "Esforço de {{id}}",
+      "confirmEffort": "Trocar {{id}} para {{effort}}? O Executor muda de id nos papéis.",
+      "effortChanged": "{{from}} agora é {{to}} (esforço {{effort}}), no mesmo lugar nos papéis.",
+      "effortMerged": "{{to}} já existia: os papéis passam a usá-lo, e {{from}} foi removido.",
+      "effortFailed": "Não consegui trocar o esforço de {{id}}: {{message}}"
     },
     "roles": {
       "ok": "ok",

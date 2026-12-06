@@ -1156,6 +1156,7 @@
     "prompt": {
       "limit": "Novo valor de {{key}} ({{hint}})",
       "confirmRemove": "Remover {{profile}}? As sessões esvaziam, depois somem o diretório e a chave. s/n",
+      "confirmEffort": "Trocar {{id}} para o esforço {{effort}}? O Executor muda de id nos papéis. s/n",
       "confirmNotice": "{{provider}} já tem {{existing}}.{{terms}} Adicionar outra? s/n",
       "hintEnter": "Enter confirma, Esc cancela",
       "hintConfirm": "s confirma, qualquer outra tecla cancela",
@@ -1208,6 +1209,9 @@
     "result": {
       "added": "Conta adicionada: {{profile}}.",
       "removed": "Conta removida: {{profile}}.",
+      "effortChanged": "{{from}} agora é {{to}} (esforço {{effort}}), no mesmo lugar nos papéis.",
+      "effortMerged": "{{to}} já existia: os papéis passam a usá-lo, e {{from}} foi removido.",
+      "effortNone": "{{id}} não tem esforço para trocar.",
       "hot": "Vale agora: {{keys}}.",
       "restart": "Vale no reinício: {{keys}}.",
       "invalid": "Configuração inválida, nada foi gravado: {{message}}",
@@ -1222,7 +1226,7 @@
       "noClient": "Nenhum cliente está pronto nesta máquina, então ainda não há conta para adicionar. {{assistant}} abre o assistente, que diz o que falta."
     },
     "models": {
-      "keys": "↑/↓ andam, Espaço marca, Enter grava os marcados como Executores, Esc não grava nada",
+      "keys": "↑/↓ andam, Espaço marca, E ou ←/→ troca o esforço, +/- põe ou tira outro esforço, Enter grava os marcados como Executores, Esc não grava nada",
       "saving": "Gravando os Executores de {{profile}}…",
       "registered_one": "{{profile}}: {{count}} Executor gravado ({{ids}}).",
       "registered_other": "{{profile}}: {{count}} Executores gravados ({{ids}}).",
@@ -1819,7 +1823,8 @@
         "family": "apelido: o mais novo da família"
       },
       "registered": "já é Executor",
-      "keys": "↑/↓ andam, Espaço marca, Enter fica com a lista, Esc mantém o preset",
+      "effort": "esforço: {{efforts}}",
+      "keys": "↑/↓ andam, Espaço marca, E ou ←/→ troca o esforço, +/- põe ou tira outro esforço, Enter fica com a lista, Esc mantém o preset",
       "loggedOut": "{{profile}} ainda não está logada, então o cliente dela não lista os modelos.",
       "loginCheckKeys": "L faz o login de novo · S segue sem o login",
       "noLogin": "{{profile}} segue sem o login; faça depois com L em Configurações › Assinaturas.",

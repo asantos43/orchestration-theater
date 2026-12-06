@@ -107,6 +107,11 @@ export interface AddExecutorInput {
   readonly localServer?: LocalConfig['server'] | undefined;
   /** Explicit placements in the lists of the roles, whatever `executors.on_register` says. */
   readonly roles?: readonly RolePlacementInput[] | undefined;
+  /**
+   * N446: do not apply the placement of `executors.on_register`; only `roles` count. The change of
+   * effort uses it, because it places the new Executor itself, where the old one was.
+   */
+  readonly skipPlacement?: boolean | undefined;
   /** Overrides `executors.test_session` for this cadastro. */
   readonly testSession?: 'run' | 'off' | undefined;
   /** Compute and report everything, write nothing. */
@@ -209,6 +214,18 @@ export interface RemoveExecutorResult {
   /** The roles whose list became empty and was taken out (they fall back to the preset). */
   readonly rolesEmptied: readonly RoleId[];
   readonly inConfig: boolean;
+}
+
+export interface ChangeEffortResult {
+  /** The Executor that left. */
+  readonly from: string;
+  /** The Executor that took its place. */
+  readonly to: string;
+  readonly effort: string;
+  /** The roles whose list held `from` and now holds `to`. */
+  readonly roles: readonly RoleId[];
+  /** `to` already existed: only the lists were swapped. */
+  readonly merged: boolean;
 }
 
 /** The reason of an `invalid` row for each code the catalog answers with. */
@@ -475,8 +492,10 @@ export class ExecutorService {
     });
     const capabilityCheck = config.roles.capability_check ?? 'warn';
     const wanted = new Map<RoleId, { position: number; explicit: boolean }>();
-    for (const placement of plan.apply)
-      wanted.set(placement.role, { position: placement.position, explicit: false });
+    if (input.skipPlacement !== true) {
+      for (const placement of plan.apply)
+        wanted.set(placement.role, { position: placement.position, explicit: false });
+    }
     for (const own of input.roles ?? []) {
       const length = (explicitLists[own.role] ?? before.get(own.role) ?? []).length;
       wanted.set(own.role, { position: Math.min(own.position ?? length, length), explicit: true });
@@ -861,6 +880,116 @@ export class ExecutorService {
       roles: rolesChanged,
     });
     return { id, rolesChanged, rolesEmptied, inConfig };
+  }
+
+  /**
+   * N446 (the owner, 2026-12-06): changes the effort of an Executor. The id carries the effort, so
+   * the new Executor (`<alias>-<effort>@<profile>`) is registered (unless it exists), takes the
+   * place of the old one in each role list, in the same position, and the old one is removed (the
+   * row stays `invalid`/`removed`, as in {@link remove}). A role that follows the preset and would
+   * not hold the new one by itself gets the list written, with the new one where the old one was.
+   * Running attempts keep the row of the old Executor to point at, as with {@link remove}.
+   */
+  async changeEffort(id: string, effort: string): Promise<ChangeEffortResult> {
+    const config = await loadConfig(this.#o.configPath);
+    const old = config.executors.entries[id];
+    const row = await this.#o.store.executors.get(id);
+    if (old === undefined || row?.invalidReason === REMOVED_REASON) {
+      throw new NotFound(`Executor ${id} is not registered in the configuration`);
+    }
+    if (!(EFFORT_LEVELS as readonly string[]).includes(effort)) {
+      throw new InvalidInput(
+        `effort: use ${EFFORT_LEVELS.join(', ')} (got ${JSON.stringify(effort)})`,
+      );
+    }
+    if (old.effort === effort) {
+      throw new InvalidInput(`Executor ${id} already has the effort ${effort}`);
+    }
+    const parsed = tryParseExecutorId(id);
+    if (typeof parsed === 'string') throw new InvalidInput(`Executor ${id}: ${parsed}`);
+    const profileId = `${old.client}/${old.profile}`;
+    const newId = formatExecutorId({ model: parsed.model, effort, profileId });
+    const merged = config.executors.entries[newId] !== undefined;
+
+    const facts = await this.#facts();
+    const entries = Object.values(config.executors.entries);
+    const before = this.#resolveLists(config, facts, entries);
+    const rolesOfOld = rolesHolding(before, id);
+
+    if (!merged) {
+      const added = await this.add({
+        profileId,
+        model: old.model,
+        effort,
+        alias: parsed.model,
+        family: old.provider,
+        roles: [],
+        skipPlacement: true,
+        testSession: 'off',
+      });
+      if (added.status !== 'registered') {
+        const why = added.issues
+          .filter((issue) => issue.severity === 'error')
+          .map((issue) => issue.message);
+        throw new InvalidInput(
+          `Cannot register ${newId}: ${why.length > 0 ? why.join('; ') : added.status}`,
+        );
+      }
+    }
+
+    const next = await loadConfig(this.#o.configPath);
+    // What the preset alone would give the roles once the old one is gone and the new one is in.
+    const after = this.#resolveLists(
+      next,
+      facts,
+      Object.values(next.executors.entries).filter((entry) => entry.id !== id),
+    );
+    const changes: { role: RoleId; kind: 'insert' | 'set'; at: number; list: string[] }[] = [];
+    for (const role of rolesOfOld) {
+      const own = roleLayerOf(config, role)?.executors;
+      if (own !== undefined) {
+        if (own.includes(newId)) continue;
+        changes.push({ role, kind: 'insert', at: own.indexOf(id), list: [] });
+      } else if (!(after.get(role) ?? []).includes(newId)) {
+        const list = (before.get(role) ?? []).map((item) => (item === id ? newId : item));
+        changes.push({ role, kind: 'set', at: 0, list });
+      }
+    }
+    // The old one was kept out of the expansion of the presets: the new one follows it.
+    const keepOut =
+      !merged &&
+      old.presetExpand === false &&
+      next.executors.entries[newId]?.presetExpand !== false;
+    if (changes.length > 0 || keepOut) {
+      const written = await editConfigFile(this.#o.configPath, (editor) => {
+        if (keepOut) editor.set(['executors', newId, 'preset_expand'], false);
+        for (const change of changes) {
+          const path = ['roles', change.role, 'executors'];
+          if (change.kind === 'insert') editor.insert(path, change.at, newId);
+          else editor.set(path, change.list);
+        }
+      });
+      await this.#o.reload?.({
+        next: written,
+        paths: [
+          ...(keepOut ? [`executors.${newId}`] : []),
+          ...changes.map((change) => `roles.${change.role}.executors`),
+        ],
+      });
+    }
+    await this.remove(id);
+    this.#o.logger.info(
+      { from: id, to: newId, roles: rolesOfOld, merged },
+      'executor effort changed',
+    );
+    await writeSituation(this.#o.store.events, this.#o.logger, 'executor.effort_changed', {
+      from: id,
+      to: newId,
+      effort,
+      roles: rolesOfOld,
+      merged,
+    });
+    return { from: id, to: newId, effort, roles: rolesOfOld, merged };
   }
 
   // ---- internals ----------------------------------------------------------------------------

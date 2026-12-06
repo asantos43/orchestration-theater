@@ -218,7 +218,7 @@ export function LiveSettings(props: { readonly client: ApiClient }) {
                   <LiveSubscriptions data={data} tools={tools} />
                 ) : null}
                 {shell.settingsSub === 'executors' ? (
-                  <LiveExecutors executors={data.executors} />
+                  <LiveExecutors executors={data.executors} tools={tools} />
                 ) : null}
                 {shell.settingsSub === 'roles' ? (
                   <LiveRoles roles={data.roles} draft={rolesDraft} onDraft={setRolesDraft} />

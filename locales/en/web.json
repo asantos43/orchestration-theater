@@ -795,7 +795,8 @@
       "save": "Save as Executors",
       "skip": "Not now",
       "floating": "floating",
-      "assistant": "Ctrl+K › Setup assistant"
+      "assistant": "Ctrl+K › Setup assistant",
+      "effortLabel": "Effort of {{model}}"
     },
     "executors": {
       "title": "Executors",
@@ -811,7 +812,12 @@
       "invalid": "invalid",
       "add": "+ New executor",
       "empty": "No Executor. In Subscriptions, use Models on an account to choose the models.",
-      "emptyGo": "Go to Subscriptions"
+      "emptyGo": "Go to Subscriptions",
+      "effortOf": "Effort of {{id}}",
+      "confirmEffort": "Switch {{id}} to {{effort}}? The Executor changes its id in the roles.",
+      "effortChanged": "{{from}} is now {{to}} (effort {{effort}}), in the same place in the roles.",
+      "effortMerged": "{{to}} already existed: the roles now use it, and {{from}} was removed.",
+      "effortFailed": "Could not change the effort of {{id}}: {{message}}"
     },
     "roles": {
       "ok": "ok",

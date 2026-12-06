@@ -97,6 +97,23 @@ describe('the notice events of P24', () => {
     expect(() => validateEventPayload('executor.changed', 1, { ...changed, extra: 1 })).toThrow();
   });
 
+  it('executor.effort_changed: the old and the new Executor, the roles and the merge (N446)', () => {
+    const changed = {
+      from: 'claude-opus-medium@claude-code/work',
+      to: 'claude-opus-high@claude-code/work',
+      effort: 'high',
+      roles: ['implementer'],
+      merged: false,
+    };
+    expect(validateEventPayload('executor.effort_changed', 1, changed)).toEqual(changed);
+    expect(() =>
+      validateEventPayload('executor.effort_changed', 1, { ...changed, merged: 'no' }),
+    ).toThrow();
+    expect(() =>
+      validateEventPayload('executor.effort_changed', 1, { ...changed, extra: 1 }),
+    ).toThrow();
+  });
+
   it('daemon.notice: protection_reduced is a kind (N334, [proposta])', () => {
     expect(DAEMON_NOTICE_KINDS).toContain('protection_reduced');
     const notice = { kind: 'protection_reduced', subject: 'warn', detail: 'no layer 3' };
