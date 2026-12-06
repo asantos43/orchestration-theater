@@ -52,7 +52,7 @@ export interface ModelsFlow {
 }
 
 /** The state and the commands of the list of models of the Subscriptions page. */
-export function useModelsFlow(tools: PageTools, data: SettingsData): ModelsFlow {
+export function useModelsFlow(tools: PageTools, data: Pick<SettingsData, 'config'>): ModelsFlow {
   const { t } = useTranslation();
   const tui = useTuiTranslate();
   const setup = tools.api.setup;

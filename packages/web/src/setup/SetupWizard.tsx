@@ -8,7 +8,7 @@ import type {
   WebSetupGitInitMode,
   WebSetupProjectMode,
 } from '@otheater/protocol';
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useDaemonStores } from '../api-context.js';
 import { errorText } from '../components/chat/texts.js';
@@ -16,8 +16,8 @@ import { lastEventId, type LoginEnd } from '../panes/settings/actions.js';
 import { LiveSwitch } from '../panes/shared/pane-state.js';
 import { SAMPLE_WIZARD_CLIENTS } from '../sample.js';
 import '../styles/setup.css';
+import { AccountsStep } from './AccountsStep.js';
 import type { WizardApi } from './api.js';
-import { LoginBox } from './LoginBox.js';
 import {
   EMPTY_PROJECT_DRAFT,
   hasGit,
@@ -29,8 +29,6 @@ import { ProjectStep } from './ProjectStep.js';
 import { ReviewRoles } from './ReviewRoles.js';
 import { useCreateProject } from './use-create-project.js';
 import {
-  accountReady,
-  accountState,
   advanceToReview,
   backToStep,
   gateOf,
@@ -43,6 +41,7 @@ import {
   presetStart,
   previousStep,
   readyAccounts,
+  rereadDetect,
   WIZARD_STEPS,
   wizardIndex,
   type WizardStep,
@@ -293,12 +292,12 @@ export function SetupWizard(props: SetupWizardProps) {
 
   // ---- the accounts ------------------------------------------------------------------------------
 
-  const startLogin = (profile: SetupDetectedProfile) => {
+  const startLogin = (profileId: string) => {
     setLoginNote(undefined);
     const since = lastEventId(stores);
-    api.login.startLogin(profile.profileId).then(
+    api.login.startLogin(profileId).then(
       (info) => {
-        setPending((current) => new Map(current).set(profile.profileId, { info, since }));
+        setPending((current) => new Map(current).set(profileId, { info, since }));
       },
       (error: unknown) => {
         setLoginNote(errorText(error));
@@ -318,7 +317,19 @@ export function SetupWizard(props: SetupWizardProps) {
       setLoginNote(t('setup.login.failed', { profile: profileId, reason: end.reason }));
     }
   };
-  const noPending = useMemo(() => new Set<string>(pending.keys()), [pending]);
+  const cancelLogin = (profileId: string) => {
+    setPending((current) => {
+      const rest = new Map(current);
+      rest.delete(profileId);
+      return rest;
+    });
+  };
+  /** The accounts as the daemon has them now (N444): the Accounts step added or logged in one. */
+  const reread = async () => {
+    if (run === undefined) return;
+    const view = await rereadDetect(api.setup, run.id);
+    if (view !== undefined) take(view);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
@@ -392,82 +403,22 @@ export function SetupWizard(props: SetupWizardProps) {
   );
 
   const accountsPage = (
-    <div>
-      <p className="cmp">{t('setup.accounts.intro')}</p>
-      {profiles.length === 0 ? (
-        <div className="note warn" role="status">
-          <span>{t('setup.accounts.none')}</span>
-          <span className="sp"></span>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => {
-              props.onOpenSettings();
-              props.onClose();
-            }}
-          >
-            {t('setup.accounts.openSettings')}
-          </button>
-        </div>
-      ) : (
-        profiles.map((profile) => {
-          const state = accountState(profile, logged, noPending);
-          const login = pending.get(profile.profileId);
-          const shown = login === undefined ? state : 'pending';
-          const tone = accountReady(shown) ? 'ok' : shown === 'pending' ? 'run' : 'warn';
-          return (
-            <div className="cli-row" key={profile.profileId}>
-              <span>
-                <b>{profile.profileId}</b>{' '}
-                <span className="faint">{t(`setup.accounts.kind.${profile.kind}`)}</span>
-              </span>
-              <span className="actions">
-                <span className={`badge ${tone}`}>{t(`setup.accounts.state.${shown}`)}</span>
-                {profile.kind === 'api' || accountReady(shown) || login !== undefined ? null : (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => {
-                      startLogin(profile);
-                    }}
-                  >
-                    {t('setup.accounts.login')}
-                  </button>
-                )}
-              </span>
-              {profile.kind === 'api' && shown === 'logged_out' ? (
-                <span className="d">{t('setup.accounts.needsKey')}</span>
-              ) : null}
-              {login === undefined ? null : (
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <LoginBox
-                    info={login.info}
-                    api={api.login}
-                    since={login.since}
-                    simulated={stores === undefined}
-                    onEnd={(end) => {
-                      endLogin(profile.profileId, end);
-                    }}
-                    onCancel={() => {
-                      setPending((current) => {
-                        const rest = new Map(current);
-                        rest.delete(profile.profileId);
-                        return rest;
-                      });
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })
-      )}
-      {loginNote === undefined ? null : (
-        <div className="note err" role="alert">
-          <span>{loginNote}</span>
-        </div>
-      )}
-    </div>
+    <AccountsStep
+      api={api}
+      profiles={profiles}
+      logged={logged}
+      pending={pending}
+      loginNote={loginNote}
+      simulated={stores === undefined}
+      onLogin={startLogin}
+      onLoginEnd={endLogin}
+      onLoginCancel={cancelLogin}
+      reread={reread}
+      onOpenSettings={() => {
+        props.onOpenSettings();
+        props.onClose();
+      }}
+    />
   );
 
   const options = presetOptionsOf(run);

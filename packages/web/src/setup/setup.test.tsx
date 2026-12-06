@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   apiError,
+  type SetupDetectedProfile,
+  type SetupModel,
+  type SetupModels,
   type SetupPlan,
   type SetupPrompt,
   type SetupRunView,
@@ -438,7 +441,11 @@ describe('the setup assistant in the sample data mode', () => {
 
 const RUN_STEPS: readonly SetupStepId[] = ['detect', 'preset', 'executors', 'review'];
 
-function promptOf(step: SetupStepId, plan: SetupPlan = DEFAULT_PLAN): SetupPrompt {
+function promptOf(
+  step: SetupStepId,
+  plan: SetupPlan = DEFAULT_PLAN,
+  added: readonly SetupDetectedProfile[] = [],
+): SetupPrompt {
   switch (step) {
     case 'detect':
       return {
@@ -463,6 +470,7 @@ function promptOf(step: SetupStepId, plan: SetupPlan = DEFAULT_PLAN): SetupPromp
             login: null,
             usable: false,
           },
+          ...added,
         ],
       };
     case 'preset':
@@ -504,6 +512,14 @@ class FakeSetupRoutes {
   readonly codes: string[] = [];
   /** The plan the review step shows. */
   plan: SetupPlan = DEFAULT_PLAN;
+  /** The accounts added from the step Contas (N444): the `detect` prompt lists them from then on. */
+  readonly added: SetupDetectedProfile[] = [];
+  /** The bodies of `POST /v1/profiles`. */
+  readonly profileBodies: unknown[] = [];
+  /** What the models of an account are (`GET /v1/setup/models/...`). */
+  models: SetupModels | undefined;
+  /** The bodies the flow `add_account` got, by step. */
+  readonly registered: unknown[] = [];
 
   attach(daemon: FakeDaemon): this {
     daemon.routes.push((call) => this.#answer(daemon, call));
@@ -519,7 +535,7 @@ class FakeSetupRoutes {
       step,
       steps: [...RUN_STEPS],
       done: [],
-      prompt: this.finished ? null : promptOf(step, this.plan),
+      prompt: this.finished ? null : promptOf(step, this.plan, this.added),
       result: this.finished
         ? { preset: 'balanced', executors: [], written: ['roles.preset'] }
         : null,
@@ -586,6 +602,8 @@ class FakeSetupRoutes {
       daemon.scenarios.push(scenario);
       return Response.json({ scenario, cursor: 0, lastEventId: 0 });
     }
+    const extra = this.#answerAccounts({ method, url, body });
+    if (extra !== undefined) return extra;
     const login = /^\/v1\/profiles\/([^/]+)\/([^/]+)\/login(\/code|\/cancel)?$/.exec(path);
     if (method === 'POST' && login !== null) {
       const profileId = `${login[1] ?? ''}/${login[2] ?? ''}`;
@@ -606,6 +624,155 @@ class FakeSetupRoutes {
     }
     return undefined;
   }
+
+  /** The routes the step Contas uses (N444): the form, the list of models and the flow `add_account`. */
+  #answerAccounts({ method, url, body }: FakeRouteCall): Response | undefined {
+    const path = url.pathname;
+    if (method === 'POST' && path === '/v1/setup/redetect') {
+      return Response.json({ added: [], clients: [{ client: 'claude-code', installed: true }] });
+    }
+    if (method === 'GET' && path === '/v1/executors') {
+      return Response.json({ items: [], nextCursor: null });
+    }
+    if (method === 'POST' && path === '/v1/profiles') {
+      this.calls.push('addProfile');
+      this.profileBodies.push(body);
+      const made = body as { client: string; name: string; kind: 'token_plan' | 'api' };
+      const profileId = `${made.client}/${made.name}`;
+      this.added.push({
+        profileId,
+        client: made.client,
+        kind: made.kind,
+        state: 'active',
+        hasSecret: false,
+        login: 'logged_out',
+        usable: false,
+      });
+      return Response.json({
+        status: 'added',
+        profile: {
+          id: profileId,
+          client: made.client,
+          name: made.name,
+          kind: made.kind,
+          provider: 'anthropic',
+          state: 'active',
+          dir: `/profiles/${profileId}`,
+          secretRef: null,
+          noticeAcceptedAt: null,
+          createdAt: 0,
+          updatedAt: 0,
+          removedAt: null,
+        },
+        hasSecret: false,
+        secretBackend: null,
+        login: 'logged_out',
+        notice: null,
+      });
+    }
+    if (method === 'GET' && /^\/v1\/setup\/models\/[^/]+\/[^/]+$/.test(path)) {
+      this.calls.push('models');
+      return Response.json(this.models);
+    }
+    if (method === 'POST' && path === '/v1/setup/add_account/start') {
+      this.calls.push('add_account:start');
+      return Response.json(accountRunView(null, []));
+    }
+    if (method === 'POST' && path === '/v1/setup/AR1/step') {
+      const submission = body as { step: string; input: { profileId?: string } };
+      this.calls.push(`add_account:${submission.step}`);
+      this.registered.push(body);
+      if (submission.step === 'account') {
+        return Response.json(
+          accountRunView(null, [
+            {
+              step: 'account',
+              input: { profileId: submission.input.profileId },
+              output: {
+                profile: { profileId: submission.input.profileId },
+                discovered: [
+                  {
+                    id: 'gpt-a-high',
+                    profileId: submission.input.profileId,
+                    model: 'gpt-a',
+                    effort: 'high',
+                  },
+                ],
+                notes: [],
+              },
+            },
+          ]),
+        );
+      }
+      return Response.json(
+        accountRunView(
+          { step: 'review', plan: { ...DEFAULT_PLAN, executors: [{ id: 'gpt-a-low' }] } },
+          [],
+        ),
+      );
+    }
+    if (method === 'POST' && path === '/v1/setup/AR1/confirm') {
+      this.calls.push('add_account:confirm');
+      return Response.json({
+        ...accountRunView(null, []),
+        state: 'confirmed',
+        result: { preset: 'balanced', executors: ['gpt-a-high', 'gpt-a-low'], written: [] },
+      });
+    }
+    if (method === 'POST' && path === '/v1/setup/AR1/cancel') {
+      this.calls.push('add_account:cancel');
+      return Response.json(accountRunView(null, []));
+    }
+    return undefined;
+  }
+}
+
+/** A run of the flow `add_account`, as the daemon says it (only what the client reads). */
+function accountRunView(prompt: unknown, done: readonly unknown[]): SetupRunView {
+  return {
+    id: 'AR1',
+    flow: 'add_account',
+    state: 'active',
+    step: 'account',
+    steps: ['account', 'executors', 'review'],
+    done,
+    prompt,
+    result: null,
+    createdAt: 0,
+    updatedAt: 0,
+    finishedAt: null,
+  } as unknown as SetupRunView;
+}
+
+function accountModel(id: string, extra: Partial<SetupModel> = {}): SetupModel {
+  return {
+    id,
+    name: null,
+    family: null,
+    efforts: ['low', 'medium', 'high'],
+    local: false,
+    contextWindow: null,
+    floating: null,
+    preset: [],
+    registered: [],
+    ...extra,
+  };
+}
+
+function modelsOfAccount(profileId: string): SetupModels {
+  return {
+    profileId,
+    kind: 'token_plan',
+    login: 'logged_in',
+    preset: 'balanced',
+    catalog: 'listed',
+    reason: null,
+    models: [
+      accountModel('gpt-a', { preset: [{ id: 'gpt-a-high', effort: 'high' }] }),
+      accountModel('gpt-b'),
+    ],
+    notes: [],
+  };
 }
 
 function seeded(config: Record<string, unknown> = {}): {
@@ -1095,5 +1262,119 @@ describe('the setup assistant in the api data mode', () => {
     await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
     expect(routes.calls.slice(-2)).toEqual(['scenario', 'confirm']);
     expect(query(container, '.keys-note').textContent).toBe('Projeto loja-api aberto.');
+  });
+});
+
+// ---- the step Contas: the account is added inside the assistant (N444, issue #628) -----------------------
+
+describe('the step Contas registers the account inside the assistant (N444)', () => {
+  const NEW_ACCOUNT = 'claude-code/extra';
+
+  async function reachAccounts(container: HTMLElement): Promise<HTMLElement> {
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    next(container);
+    await waitForStep(container, 'Contas');
+    return query(container, '#wiz-ovl');
+  }
+
+  /** Opens the form, writes the name and sends it: the account is added and its login starts. */
+  async function addAccount(wizard: HTMLElement, routes: FakeSetupRoutes): Promise<void> {
+    click(buttonWith(wizard, 'Nova assinatura'));
+    await settle(() => wizard.querySelector('.form input[type="text"]') !== null, 'the form');
+    typeInto(query(wizard, '.form input[type="text"]'), 'extra');
+    click(buttonWith(wizard, 'Adicionar conta'));
+    await settle(() => routes.profileBodies.length === 1, 'the account to be sent');
+  }
+
+  it('creates the subscription in the step, with the modal still open, and shows the new account', async () => {
+    const { daemon, routes } = seeded();
+    const container = await mountApi(daemon);
+    const wizard = await reachAccounts(container);
+    expect(wizard.querySelectorAll('.cli-row')).toHaveLength(2);
+
+    await addAccount(wizard, routes);
+    expect(routes.profileBodies[0]).toMatchObject({
+      client: 'claude-code',
+      name: 'extra',
+      kind: 'token_plan',
+    });
+    // The detection is read again: the new account is in the list, and the assistant did not close.
+    await settle(() => wizard.textContent.includes(NEW_ACCOUNT), 'the new account');
+    expect(wizard.querySelectorAll('.cli-row')).toHaveLength(3);
+    expect(container.querySelector('#wiz-ovl')).not.toBeNull();
+    expect(currentStep(container)).toBe('Contas');
+    // The form is closed and the login of the new account is open, in its row.
+    expect(wizard.querySelector('.form')).toBeNull();
+    await settle(() => wizard.querySelector('.lgn') !== null, 'the login box');
+    expect(routes.calls).toContain(`login:${NEW_ACCOUNT}`);
+  });
+
+  it('logs in, opens the list of models with the efforts of the preset and saves two efforts', async () => {
+    const { daemon, routes } = seeded();
+    routes.models = modelsOfAccount(NEW_ACCOUNT);
+    const container = await mountApi(daemon);
+    const wizard = await reachAccounts(container);
+    await addAccount(wizard, routes);
+    await settle(() => wizard.querySelector('.lgn') !== null, 'the login box');
+    // The list does not open before the login ends.
+    expect(wizard.querySelector('.modelpick')).toBeNull();
+
+    daemon.push(
+      fakeEvent(6, 'profile.login.completed', {
+        profileId: NEW_ACCOUNT,
+        mode: 'browser',
+        durationMs: 12,
+      }),
+    );
+    await settle(() => wizard.querySelector('.modelpick') !== null, 'the list of models');
+    expect(wizard.querySelector('.lgn')).toBeNull();
+    expect(routes.calls).toContain('models');
+    // The account is ready now: the step can go on, and the modal is still open.
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(false);
+
+    const rowOf = (id: string): HTMLElement => {
+      const row = [...wizard.querySelectorAll<HTMLElement>('.modelpick .mp-row')].find(
+        (one) => one.querySelector('label b')?.textContent === id,
+      );
+      if (row === undefined) throw new Error(`No row for ${id}`);
+      return row;
+    };
+    const chips = (id: string): { text: string; on: boolean }[] =>
+      [...rowOf(id).querySelectorAll('.mp-efforts button')].map((chip) => ({
+        text: chip.textContent.trim(),
+        on: chip.getAttribute('aria-pressed') === 'true',
+      }));
+    // The model of the preset starts checked, with the effort of the preset marked.
+    expect(chips('gpt-a')).toEqual([
+      { text: 'baixo', on: false },
+      { text: 'médio', on: false },
+      { text: 'alto', on: true },
+    ]);
+    // Another effort is marked: more than one makes more than one Executor.
+    click(buttonWith(rowOf('gpt-a'), 'baixo'));
+    expect(chips('gpt-a').map((chip) => chip.on)).toEqual([true, false, true]);
+
+    click(buttonWith(wizard, 'Gravar como Executores'));
+    await settle(() => routes.calls.includes('add_account:confirm'), 'the Executors to be written');
+    const executorsStep = routes.registered.find(
+      (body) => (body as { step: string }).step === 'executors',
+    ) as { input: { executors: { profileId: string; model: string; effort?: string }[] } };
+    expect(executorsStep.input.executors).toEqual([
+      expect.objectContaining({ profileId: NEW_ACCOUNT, model: 'gpt-a', effort: 'low' }),
+    ]);
+    // The list closes, the modal stays open at the same step and the new account stays in the list.
+    await settle(() => wizard.querySelector('.modelpick') === null, 'the list to close');
+    expect(container.querySelector('#wiz-ovl')).not.toBeNull();
+    expect(currentStep(container)).toBe('Contas');
+    expect(wizard.textContent).toContain(NEW_ACCOUNT);
+    expect(wizard.textContent).toContain('login válido');
+  });
+
+  it('keeps the Settings tab as a secondary option and says that the assistant closes', async () => {
+    const { daemon } = seeded();
+    const container = await mountApi(daemon);
+    const wizard = await reachAccounts(container);
+    expect(wizard.textContent).toContain('Abrir as Configurações fecha este assistente');
+    expect(buttonWith(wizard, 'Abrir as Configurações')).toBeDefined();
   });
 });
