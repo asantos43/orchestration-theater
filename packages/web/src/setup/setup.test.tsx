@@ -3,9 +3,12 @@
 import {
   apiError,
   type SetupDetectedProfile,
+  type SetupDoneStep,
+  type SetupExecutor,
   type SetupModel,
   type SetupModels,
   type SetupPlan,
+  type SetupStepSubmission,
   type SetupPrompt,
   type SetupRunView,
   type SetupStepId,
@@ -681,72 +684,106 @@ class FakeSetupRoutes {
     }
     if (method === 'POST' && path === '/v1/setup/add_account/start') {
       this.calls.push('add_account:start');
-      return Response.json(accountRunView(null, []));
+      return Response.json(accountRunView('account', []));
     }
-    if (method === 'POST' && path === '/v1/setup/AR1/step') {
-      const submission = body as { step: string; input: { profileId?: string } };
+    if (method === 'POST' && path === `/v1/setup/${ACCOUNT_RUN}/step`) {
+      const submission = body as SetupStepSubmission;
       this.calls.push(`add_account:${submission.step}`);
       this.registered.push(body);
       if (submission.step === 'account') {
         return Response.json(
-          accountRunView(null, [
+          accountRunView('executors', [
             {
               step: 'account',
               input: { profileId: submission.input.profileId },
               output: {
-                profile: { profileId: submission.input.profileId },
-                discovered: [
-                  {
-                    id: 'gpt-a-high',
-                    profileId: submission.input.profileId,
-                    model: 'gpt-a',
-                    effort: 'high',
-                  },
-                ],
+                profile: {
+                  profileId: submission.input.profileId,
+                  client: 'claude-code',
+                  kind: 'token_plan',
+                  state: 'active',
+                  hasSecret: false,
+                  login: 'logged_in',
+                  usable: true,
+                },
+                discovered: [accountExecutor('gpt-a-high', submission.input.profileId, 'high')],
                 notes: [],
               },
             },
           ]),
         );
       }
-      return Response.json(
-        accountRunView(
-          { step: 'review', plan: { ...DEFAULT_PLAN, executors: [{ id: 'gpt-a-low' }] } },
-          [],
-        ),
-      );
+      return Response.json(accountRunView('review', []));
     }
-    if (method === 'POST' && path === '/v1/setup/AR1/confirm') {
+    if (method === 'POST' && path === `/v1/setup/${ACCOUNT_RUN}/confirm`) {
       this.calls.push('add_account:confirm');
       return Response.json({
-        ...accountRunView(null, []),
+        ...accountRunView('review', []),
         state: 'confirmed',
-        result: { preset: 'balanced', executors: ['gpt-a-high', 'gpt-a-low'], written: [] },
+        prompt: null,
+        result: { preset: null, executors: ['gpt-a-high', 'gpt-a-low'], written: [] },
+        finishedAt: 0,
       });
     }
-    if (method === 'POST' && path === '/v1/setup/AR1/cancel') {
+    if (method === 'POST' && path === `/v1/setup/${ACCOUNT_RUN}/cancel`) {
       this.calls.push('add_account:cancel');
-      return Response.json(accountRunView(null, []));
+      return Response.json({ ...accountRunView('review', []), state: 'cancelled', prompt: null });
     }
     return undefined;
   }
 }
 
-/** A run of the flow `add_account`, as the daemon says it (only what the client reads). */
-function accountRunView(prompt: unknown, done: readonly unknown[]): SetupRunView {
+const ACCOUNT_RUN = 'SR9';
+
+function accountExecutor(id: string, profileId: string, effort: string): SetupExecutor {
   return {
-    id: 'AR1',
+    id,
+    profileId,
+    model: 'gpt-a',
+    alias: 'gpt-a',
+    effort,
+    provider: 'anthropic',
+    source: 'discovered',
+    presetExpand: true,
+    local: null,
+  };
+}
+
+/** A run of the flow `add_account`, as the daemon says it (it must pass the schema of the client). */
+function accountRunView(
+  step: 'account' | 'executors' | 'review',
+  done: SetupDoneStep[],
+): SetupRunView {
+  const prompts: Record<typeof step, SetupRunView['prompt']> = {
+    account: { step: 'account', profiles: [] },
+    executors: {
+      step: 'executors',
+      apiProfiles: [],
+      suggestedBudget: { dailyUsd: 5, monthlyUsd: 50 },
+    },
+    review: {
+      step: 'review',
+      plan: {
+        ...DEFAULT_PLAN,
+        flow: 'add_account',
+        preset: null,
+        executors: [accountExecutor('gpt-a-low', 'claude-code/extra', 'low')],
+      },
+    },
+  };
+  return {
+    id: ACCOUNT_RUN,
     flow: 'add_account',
     state: 'active',
-    step: 'account',
+    step,
     steps: ['account', 'executors', 'review'],
     done,
-    prompt,
+    prompt: prompts[step],
     result: null,
     createdAt: 0,
     updatedAt: 0,
     finishedAt: null,
-  } as unknown as SetupRunView;
+  };
 }
 
 function accountModel(id: string, extra: Partial<SetupModel> = {}): SetupModel {
