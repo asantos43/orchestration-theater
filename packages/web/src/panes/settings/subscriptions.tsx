@@ -186,8 +186,11 @@ function ProfileCard(props: {
   );
 }
 
-/** The form that adds an account: the pure form of the client, with the fields of the mockup's `.form`. */
-function AddAccount(props: {
+/**
+ * The form that adds an account: the pure form of the client, with the fields of the mockup's `.form`.
+ * The Subscriptions page and the Accounts step of the setup assistant (N444) both draw it.
+ */
+export function AddAccount(props: {
   readonly initial: AccountForm;
   readonly tools: PageTools;
   readonly config: SettingsData['config'];
@@ -367,6 +370,35 @@ function AddAccount(props: {
 }
 
 /**
+ * The state of the form that adds an account: `open` asks which clients are ready on the machine and
+ * starts the form with the first (a note says so when none is). The Subscriptions page and the Accounts
+ * step of the setup assistant (N444) both use it.
+ */
+export function useAccountForm(tools: PageTools): {
+  readonly form: AccountForm | undefined;
+  readonly open: () => void;
+  readonly close: () => void;
+} {
+  const { t } = useTranslation();
+  const [form, setForm] = useState<AccountForm | undefined>(undefined);
+  const open = () => {
+    void tools.act(async () => {
+      const clients = await tools.api.clients();
+      const next = accountFormStart(clients.filter((c) => c.installed).map((c) => c.client));
+      if (next === undefined) tools.say(t('settings.subscriptions.noClient'), 'warn');
+      else setForm(next);
+    });
+  };
+  return {
+    form,
+    open,
+    close: () => {
+      setForm(undefined);
+    },
+  };
+}
+
+/**
  * The Subscriptions page over the daemon: one card per account (drain, remove with a question,
  * sign in again), the form that adds one, and the sign-in panel while a login runs. [proposta] The
  * mockup's ceiling, "on exceed" and "swap key" controls have no route behind them, so the cards
@@ -380,7 +412,8 @@ export function LiveSubscriptions(props: {
   const tui = useTuiTranslate();
   const stores = useDaemonStores();
   const { tools } = props;
-  const [form, setForm] = useState<AccountForm | undefined>(undefined);
+  const accountForm = useAccountForm(tools);
+  const form = accountForm.form;
   const [login, setLogin] = useState<LoginRun | undefined>(undefined);
   const ended = useLoginEnd(login?.info.profileId, login?.since);
   const models = useModelsFlow(tools, props.data);
@@ -424,15 +457,6 @@ export function LiveSubscriptions(props: {
       setLogin({ info, since, added });
     });
   };
-  const openForm = () => {
-    void tools.act(async () => {
-      const clients = await tools.api.clients();
-      const next = accountFormStart(clients.filter((c) => c.installed).map((c) => c.client));
-      if (next === undefined) tools.say(t('settings.subscriptions.noClient'), 'warn');
-      else setForm(next);
-    });
-  };
-
   const profiles = props.data.profiles.filter((p) => p.profile.state !== 'removed');
   return (
     <>
@@ -476,7 +500,7 @@ export function LiveSubscriptions(props: {
           />
         ))}
         {form === undefined ? (
-          <button className="addcard" disabled={tools.busy} onClick={openForm}>
+          <button className="addcard" disabled={tools.busy} onClick={accountForm.open}>
             {t('settings.subscriptions.add')}
             <br />
             <small className="faint">{t('settings.subscriptions.addHint')}</small>
@@ -486,9 +510,7 @@ export function LiveSubscriptions(props: {
             initial={form}
             tools={tools}
             config={props.data.config}
-            onClose={() => {
-              setForm(undefined);
-            }}
+            onClose={accountForm.close}
             onLogin={(profileId) => {
               startLogin(profileId, true);
             }}

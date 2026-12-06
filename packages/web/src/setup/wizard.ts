@@ -187,6 +187,19 @@ export async function openFirstRun(setup: SetupApi): Promise<SetupRunView> {
 }
 
 /**
+ * Reads the run again (`GET /v1/setup`) so the `detect` prompt shows the accounts as they are now (N444: the
+ * Accounts step adds an account and logs in without leaving the assistant). `undefined` when the run is
+ * not the one that is active at `detect` any more: the page keeps what it has.
+ */
+export async function rereadDetect(
+  setup: SetupApi,
+  runId: string,
+): Promise<SetupRunView | undefined> {
+  const active = (await setup.overview()).flows.find((flow) => flow.flow === 'first_run')?.active;
+  return active?.id === runId && active.prompt?.step === 'detect' ? active : undefined;
+}
+
+/**
  * Answers `preset`, then the steps the page has nothing to ask at (`security`, `executors`), until the
  * run is at `review`. The number of rounds is bounded: a daemon with a step this page does not know
  * stops the loop at that step, and the caller shows what is there.
