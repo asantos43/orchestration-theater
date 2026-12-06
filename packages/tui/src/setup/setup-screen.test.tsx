@@ -1195,7 +1195,6 @@ describe('the setup screen: the list of models after a login (N324, item 2)', ()
       input: {
         executors: [{ profileId: WORK, model: 'claude-haiku-4-5', effort: 'high' }],
         budgets: [],
-        exclude: [],
       },
     });
   });
