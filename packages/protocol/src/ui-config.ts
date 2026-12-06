@@ -8,6 +8,9 @@ import { isKeyCombo } from './key-combo.js';
  * stay in the daemon's `config.ts`. The defaults are the ones the architecture states; what it
  * does not state is marked [proposta]. The schemas are here, and not in the daemon, so the
  * interfaces read the same shape (`GET /v1/config`) and the daemon validates it at start-up.
+ * The rule of the keys (N443, 2026-12-06): a `ui.*` key holds for the terminal interface and for the
+ * web when both have the behavior (`ui.quota.show`, `ui.settingsTab.modelsAfterLogin`,
+ * `ui.setup.modelPick`); a `web.*` key is only for what the web has alone.
  */
 
 /**
@@ -582,7 +585,7 @@ export type UiTuiMouseConfig = z.output<typeof UiTuiMouseConfigSchema>;
  * - `reviewNotes` (N324): `grouped` (default) folds the notes of the review that say no account has
  *   a model of the preset into one line per family of models, and the roles left with no Executor
  *   into one line; a key of the screen shows the detail. `all` shows every note, one per line.
- * - `modelPick` (N324): after the login of an account, which models of the list start checked:
+ * - `modelPick` (N324; the web reads it too, N443): after the login of an account, which models of the list start checked:
  *   `preset` (default) the ones the preset names, `all` every model the client lists, `none` none.
  * - `executorsInput` (N333): how the step of the Executors takes them: `list` (default) a list of
  *   the models of each account, with the preset's already checked and the effort on the arrows;
@@ -738,7 +741,7 @@ export const UI_SETTINGS_TAB_ROLES_MODES = ['line', 'list'] as const;
 
 /**
  * `ui.settingsTab.modelsAfterLogin` [proposta] (N330, the owner's test on Windows: "Fiz o login e
- * nada"): when the list of models opens after a login. `empty` (default) opens it after the login
+ * nada"): when the list of models opens after a login. The web reads it too (issue #619, N443). `empty` (default) opens it after the login
  * of an account added with A and after any login of an account with no Executor; `added` only after
  * the login of an account added with A (as before); `always` after every login (the list shows only
  * the models that are not Executors yet, so it opens only when there is one).
@@ -933,11 +936,13 @@ export const UiAgendaConfigSchema = z.strictObject({
 });
 export type UiAgendaConfig = z.output<typeof UiAgendaConfigSchema>;
 
-// ---- The quota of the accounts in the terminal interface ----------------------------------------
+// ---- The quota of the accounts, in the terminal interface and in the web (N443) ----------------------------------------
 
 /**
  * `ui.quota.show` [proposta] (N330, the owner on 2026-11-26: "melhor seria ver quanto falta para
  * 0"): what the percent of a quota window says, in the side bar, the Overview and the tab Settings.
+ * The key is read by the terminal interface and by the web (N443: a `ui.*` key holds when both have
+ * the behavior; `web.*` is only for what the web has alone).
  * `remaining` (default) is what is left of the window (100 minus the used part); `used` is the part
  * used, as before.
  */

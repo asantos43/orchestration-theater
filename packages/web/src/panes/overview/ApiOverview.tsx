@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  DEFAULT_QUOTA,
   formatRemaining,
   type ActorRow,
   type DaemonStores,
@@ -13,6 +12,7 @@ import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
 import { useSelectedScenario } from '../../selected-scenario.js';
 import { formatClock } from '../format.js';
+import { useQuotaShow } from '../shared/use-quota-show.js';
 import { DemandGraph } from './DemandGraph.js';
 import { ApiQuotaBody } from './QuotaCard.js';
 import { useNow, useOverviewData } from './use-overview.js';
@@ -114,6 +114,7 @@ export function ApiOverview(props: { readonly stores: DaemonStores }) {
   const { t } = useTranslation();
   const { selected } = useSelectedScenario();
   const now = useNow(true);
+  const quotaShow = useQuotaShow();
   const data = useOverviewData(props.stores, selected, now);
   const { play } = data;
 
@@ -202,7 +203,7 @@ export function ApiOverview(props: { readonly stores: DaemonStores }) {
       )}
 
       <Card id="overview.quotas" title={t('overview.quotas.title')}>
-        <ApiQuotaBody quotas={data.quotas} show={DEFAULT_QUOTA.show} now={now} />
+        <ApiQuotaBody quotas={data.quotas} show={quotaShow} now={now} />
       </Card>
     </>
   );

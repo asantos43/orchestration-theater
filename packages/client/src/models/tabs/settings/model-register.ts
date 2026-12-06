@@ -3,6 +3,7 @@ import type { SetupModels } from '@otheater/protocol';
 import { ApiRequestError } from '../../../errors.js';
 import {
   parseUiSettings,
+  type QuotaShowMode,
   type SettingsTabModelsAfterLoginMode,
   type SetupModelPickMode,
 } from '../../settings.js';
@@ -29,6 +30,15 @@ export function modelsAfterLoginOf(config: unknown): SettingsTabModelsAfterLogin
 /** `ui.setup.modelPick` of the effective configuration: which models start checked, `preset` by default. */
 export function modelPickModeOf(config: unknown): SetupModelPickMode {
   return parseUiSettings(uiOf(config)).setup.modelPick;
+}
+
+/**
+ * `ui.quota.show` of the effective configuration (`GET /v1/config`): what the percent of a quota
+ * window says, `remaining` (what is left, default) or `used` (N330). The TUI and the web read the
+ * same key (N443, issue #622); a value that is missing or not understood is the default.
+ */
+export function quotaShowOf(config: unknown): QuotaShowMode {
+  return parseUiSettings(uiOf(config)).quota.show;
 }
 
 function uiOf(config: unknown): unknown {

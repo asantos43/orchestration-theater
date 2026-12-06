@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import type { TFunction } from 'i18next';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { publishActiveScenarioId } from '../active-scenario.js';
@@ -43,6 +44,11 @@ function DotSpan(props: { readonly kind: string }) {
 
 const NONE = '—';
 
+/** The tooltip with what the numbers are, "left" or "used" (`ui.quota.show`, N443); the example data labels nothing. */
+function withShown(t: TFunction, title: string, sub: SubRow): string {
+  return sub.show === undefined ? title : `${title} · ${t(`quotaShown.${sub.show}`)}`;
+}
+
 function SubscriptionRow(props: { readonly sub: SubRow }) {
   const { t } = useTranslation();
   const { sub } = props;
@@ -55,7 +61,7 @@ function SubscriptionRow(props: { readonly sub: SubRow }) {
       resetWeek: sub.resetWeek ?? NONE,
     });
     return (
-      <div className="sub" title={title}>
+      <div className="sub" title={withShown(t, title, sub)}>
         <div className="row">
           <span>{sub.id}</span>
           <span>
@@ -67,7 +73,7 @@ function SubscriptionRow(props: { readonly sub: SubRow }) {
         </div>
         <div className="bar">
           <i
-            className={sub.five >= WARN_PERCENT ? 'w' : undefined}
+            className={sub.fiveUsed >= WARN_PERCENT ? 'w' : undefined}
             style={{ width: String(sub.five) + '%' }}
           ></i>
         </div>
@@ -78,7 +84,7 @@ function SubscriptionRow(props: { readonly sub: SubRow }) {
     );
   }
   return (
-    <div className="sub">
+    <div className="sub" {...(sub.show === undefined ? {} : { title: withShown(t, sub.id, sub) })}>
       <div className="row">
         <span>{sub.id}</span>
         <span>{sub.side}</span>
@@ -97,11 +103,15 @@ function RailQuota(props: { readonly sub: SubRow }) {
     return (
       <div
         className="q"
-        title={t('sidebar.railPlan', { id: sub.id, five: sub.five, week: sub.week ?? NONE })}
+        title={withShown(
+          t,
+          t('sidebar.railPlan', { id: sub.id, five: sub.five, week: sub.week ?? NONE }),
+          sub,
+        )}
       >
         <div className="bar">
           <i
-            className={sub.five >= WARN_PERCENT ? 'w' : undefined}
+            className={sub.fiveUsed >= WARN_PERCENT ? 'w' : undefined}
             style={{ width: String(sub.five) + '%' }}
           ></i>
         </div>
@@ -112,7 +122,10 @@ function RailQuota(props: { readonly sub: SubRow }) {
     );
   }
   return (
-    <div className="q" title={t('sidebar.railOther', { id: sub.id, usage: sub.side ?? NONE })}>
+    <div
+      className="q"
+      title={withShown(t, t('sidebar.railOther', { id: sub.id, usage: sub.side ?? NONE }), sub)}
+    >
       <div className="bar">
         <i className="a" style={{ width: String(sub.five) + '%' }}></i>
       </div>
