@@ -15,6 +15,7 @@ import {
   unknownClientText,
   type AccountForm,
   choiceOf,
+  DEFAULT_EFFORTS,
   modelPickKey,
   modelPickLines,
   opensModelsAfterLogin,
@@ -541,6 +542,30 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
     }
   };
 
+  /**
+   * N446 (issue #629): the effort of the Executor under the cursor goes to the next one, after the
+   * confirmation, by the route `changeExecutorEffort`; the new Executor takes the place of the old one
+   * in the roles. Without the route in the API (an older fake, a daemon without it) nothing happens.
+   */
+  const changeEffort = async (executorId: string, effort: string): Promise<void> => {
+    const change = api.changeExecutorEffort;
+    if (change === undefined) return;
+    try {
+      const result = await change(executorId, effort);
+      say(
+        t(result.merged ? 'settings.result.effortMerged' : 'settings.result.effortChanged', {
+          from: result.from,
+          to: result.to,
+          effort: result.effort,
+        }),
+        'ok',
+      );
+      await reload();
+    } catch (error) {
+      failed(error);
+    }
+  };
+
   const sayOpened = (outcome: OpenOutcome): void => {
     if (outcome.ok) {
       say(t('settings.login.opened', { command: outcome.command }), 'ok');
@@ -1010,26 +1035,54 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
       }
       return;
     }
-    if (section === 'settings.limits') {
-      const spec = LIMIT_KEYS[at];
-      if (spec === undefined) return;
-      if (name === 'unset') {
-        void write(limitUnsetEdit(spec.key));
-      } else if (name === 'edit') {
-        const limits = isRecord(data.config.config.limits) ? data.config.config.limits : {};
-        if (spec.kind === 'choice' && spec.choices !== undefined) {
-          void write(limitEdit(spec.key, nextChoice(spec.choices, limits[spec.key])));
-        } else {
-          openPrompt(
-            { purpose: 'limit', spec },
-            t('settings.prompt.limit', {
-              key: spec.key,
-              hint: t(spec.kind === 'count' ? 'settings.hint.whole' : 'settings.hint.duration', {
-                min: spec.min ?? 0,
-              }),
+    if (section === 'settings.executors') {
+      const executor = data.executors[at];
+      if (name !== 'edit' || executor === undefined || api.changeExecutorEffort === undefined) {
+        return;
+      }
+      if (scope === 'project') {
+        say(t('settings.result.readOnly'), 'warn');
+        return;
+      }
+      if (executor.validity !== 'valid' || executor.effort === null) {
+        say(t('settings.result.effortNone', { id: executor.id }), 'warn');
+        return;
+      }
+      const next = nextChoice(
+        DEFAULT_EFFORTS.includes(executor.effort as (typeof DEFAULT_EFFORTS)[number])
+          ? DEFAULT_EFFORTS
+          : [executor.effort, ...DEFAULT_EFFORTS],
+        executor.effort,
+      );
+      const executorId = executor.id;
+      setMode({
+        kind: 'confirm',
+        question: t('settings.prompt.confirmEffort', { id: executorId, effort: next }),
+        then: () => {
+          void changeEffort(executorId, next);
+        },
+      });
+      return;
+    }
+    // The last section: the limits.
+    const spec = LIMIT_KEYS[at];
+    if (spec === undefined) return;
+    if (name === 'unset') {
+      void write(limitUnsetEdit(spec.key));
+    } else if (name === 'edit') {
+      const limits = isRecord(data.config.config.limits) ? data.config.config.limits : {};
+      if (spec.kind === 'choice' && spec.choices !== undefined) {
+        void write(limitEdit(spec.key, nextChoice(spec.choices, limits[spec.key])));
+      } else {
+        openPrompt(
+          { purpose: 'limit', spec },
+          t('settings.prompt.limit', {
+            key: spec.key,
+            hint: t(spec.kind === 'count' ? 'settings.hint.whole' : 'settings.hint.duration', {
+              min: spec.min ?? 0,
             }),
-          );
-        }
+          }),
+        );
       }
     }
   };

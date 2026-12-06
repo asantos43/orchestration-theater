@@ -6,6 +6,11 @@ import {
   choiceOf,
   modelPickKey,
   modelPickLines,
+  effortsStartOf,
+  modelEffortAdded,
+  modelEffortCycled,
+  modelEffortDropped,
+  modelEffortToggled,
   modelPickStart,
   seedOfChoices,
   type ModelPick,
@@ -140,6 +145,7 @@ describe('the keys of the list', () => {
       profileId: ACCOUNT,
       offered: ['opus', 'haiku'],
       checked: ['opus'],
+      efforts: { opus: [], haiku: [] },
     });
   });
 
@@ -201,5 +207,151 @@ describe('what the choices give the step of the Executors [proposta]', () => {
       [ACCOUNT]: { profileId: ACCOUNT, offered: ['opus'], checked: [] },
     });
     expect(seed).toEqual({ executors: [], exclude: [] });
+  });
+});
+
+describe('the efforts of each model (N446)', () => {
+  const GPT = model('gpt', {
+    efforts: ['low', 'medium', 'high'],
+    defaultEffort: 'high',
+  });
+  const list = found([
+    GPT,
+    model('mini', { efforts: ['low', 'medium'] }),
+    model('plain'),
+    model('opus', {
+      efforts: ['low', 'medium', 'high'],
+      preset: [{ id: `opus-high@${ACCOUNT}`, effort: 'high' }],
+    }),
+    model('old', { efforts: ['low', 'high'], registered: [`old@${ACCOUNT}`] }),
+  ]);
+
+  it('starts on the preset effort, else the catalog default, else medium, else none', () => {
+    const start = must(modelPickStart(list, 'all'));
+    expect(start.efforts).toEqual({
+      gpt: ['high'],
+      mini: ['medium'],
+      // The catalog lists no effort and suggests none: the daemon decides, as before.
+      plain: [],
+      opus: ['high'],
+    });
+    expect(effortsStartOf(model('x', { preset: [{ id: 'x@a', effort: null }] }))).toEqual([]);
+    // A suggestion the model does not take is not used.
+    expect(effortsStartOf(model('x', { efforts: ['low'], defaultEffort: 'high' }))).toEqual([
+      'low',
+    ]);
+  });
+
+  it('toggles an effort: more than one can be selected, the last one stays', () => {
+    const start = must(modelPickStart(list, 'all'));
+    const two = modelEffortToggled(start, 'gpt', 'low');
+    expect(two.efforts.gpt).toEqual(['low', 'high']);
+    expect(modelEffortToggled(two, 'gpt', 'high').efforts.gpt).toEqual(['low']);
+    expect(modelEffortToggled(start, 'gpt', 'high')).toBe(start);
+    // An effort the model does not take, and a registered model, change nothing.
+    expect(modelEffortToggled(start, 'mini', 'high')).toBe(start);
+    expect(modelEffortToggled(start, 'old', 'low')).toBe(start);
+    expect(modelEffortToggled(start, 'plain', 'medium').efforts.plain).toEqual(['medium']);
+  });
+
+  it('cycles the effort of the model on the row with the keys, adds and drops others', () => {
+    const start = { ...must(modelPickStart(list, 'all')), cursor: 0 };
+    const right = modelPickKey(start, 'Right').pick;
+    expect(right.efforts.gpt).toEqual(['low']);
+    expect(modelPickKey(right, 'E').pick.efforts.gpt).toEqual(['medium']);
+    expect(modelPickKey(right, 'Left').pick.efforts.gpt).toEqual(['high']);
+    const plus = modelPickKey(modelPickKey(start, 'Left').pick, '+').pick;
+    expect(plus.efforts.gpt).toEqual(['medium', 'high']);
+    expect(modelPickKey(modelPickKey(plus, '+').pick, '+').pick.efforts.gpt).toEqual([
+      'low',
+      'medium',
+      'high',
+    ]);
+    expect(modelPickKey(plus, '-').pick.efforts.gpt).toEqual(['medium']);
+    expect(modelPickKey(modelPickKey(plus, '-').pick, '-').pick.efforts.gpt).toEqual(['medium']);
+    // The cursor on a registered row: the keys do nothing.
+    const onOld = { ...start, cursor: 4 };
+    expect(modelPickKey(onOld, 'E').pick).toBe(onOld);
+    expect(modelEffortCycled(start, 'plain', 1).efforts.plain).toEqual(['low']);
+    expect(modelEffortAdded(start, 'plain').efforts.plain).toEqual(['low']);
+    expect(modelEffortDropped(start, 'plain')).toBe(start);
+  });
+
+  it('draws the efforts of a checked model and keeps them in the choice', () => {
+    const start = must(modelPickStart(list, 'preset'));
+    const lines = modelPickLines(modelEffortToggled(start, 'opus', 'low'), t).map(
+      (line) => line.text,
+    );
+    expect(lines.find((line) => line.includes(' opus'))).toContain(
+      'setup.models.effort {"efforts":"low, high"}',
+    );
+    // An unchecked model shows none.
+    expect(lines.find((line) => line.includes(' gpt'))).not.toContain('setup.models.effort');
+    expect(choiceOf(modelEffortToggled(start, 'opus', 'low')).efforts).toMatchObject({
+      opus: ['low', 'high'],
+      gpt: ['high'],
+    });
+  });
+});
+
+describe('what the efforts give the step of the Executors (N446)', () => {
+  const high = { ...executor('opus-high@claude-code/work', 'opus'), alias: 'opus', effort: 'high' };
+  const run = runWith([ACCOUNT], [high]);
+
+  it('requests one Executor per effort selected that the preset did not find, with its alias', () => {
+    const seed = seedOfChoices(run, {
+      [ACCOUNT]: {
+        profileId: ACCOUNT,
+        offered: ['opus', 'haiku'],
+        checked: ['opus', 'haiku'],
+        efforts: { opus: ['low', 'high'], haiku: ['medium', 'high'] },
+      },
+    });
+    expect(seed).toEqual({
+      executors: [
+        { profileId: ACCOUNT, model: 'opus', effort: 'low', alias: 'opus' },
+        { profileId: ACCOUNT, model: 'haiku', effort: 'medium' },
+        { profileId: ACCOUNT, model: 'haiku', effort: 'high' },
+      ],
+      exclude: [],
+    });
+  });
+
+  it('excludes what the preset found at an effort that is not selected anymore', () => {
+    const seed = seedOfChoices(run, {
+      [ACCOUNT]: {
+        profileId: ACCOUNT,
+        offered: ['opus'],
+        checked: ['opus'],
+        efforts: { opus: ['medium'] },
+      },
+    });
+    expect(seed).toEqual({
+      executors: [{ profileId: ACCOUNT, model: 'opus', effort: 'medium', alias: 'opus' }],
+      exclude: ['opus-high@claude-code/work'],
+    });
+  });
+
+  it('keeps the preset as it is when no effort is chosen, and an unchecked model is excluded', () => {
+    expect(
+      seedOfChoices(run, {
+        [ACCOUNT]: {
+          profileId: ACCOUNT,
+          offered: ['opus'],
+          checked: ['opus'],
+          efforts: { opus: [] },
+        },
+      }),
+    ).toEqual({ executors: [], exclude: [] });
+    expect(
+      seedOfChoices(run, {
+        [ACCOUNT]: {
+          profileId: ACCOUNT,
+          offered: ['opus'],
+          checked: [],
+          efforts: { opus: ['high'] },
+        },
+      }),
+    ).toEqual({ executors: [], exclude: ['opus-high@claude-code/work'] });
   });
 });

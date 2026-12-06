@@ -2,7 +2,12 @@
 import type { SetupModel, SetupModels, SetupRunView } from '@otheater/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../../../errors.js';
-import { choiceOf, modelPickStart } from '../../setup/model-pick.js';
+import {
+  choiceOf,
+  modelEffortAdded,
+  modelEffortToggled,
+  modelPickStart,
+} from '../../setup/model-pick.js';
 import type { SettingsSetup } from './api.js';
 import {
   modelPickModeOf,
@@ -328,5 +333,53 @@ describe('registering the checked models', () => {
     const setup = fakeSetup({ confirm: error });
     expect(await registerModels(setup, choice(['gpt-b']))).toEqual({ kind: 'failed', error });
     expect(setup.calls.at(-1)).toBe('cancel');
+  });
+});
+
+describe('registering a model at more than one effort (N446)', () => {
+  it('sends one request per effort selected, and takes the preset one at another effort out', async () => {
+    const pick = modelPickStart(
+      found({
+        models: [
+          model('gpt-a', {
+            efforts: ['low', 'medium', 'high'],
+            preset: [{ id: 'gpt-a-high', effort: 'high' }],
+          }),
+          model('gpt-b', { efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }),
+        ],
+      }),
+      'all',
+    );
+    if (pick === undefined) throw new Error('no list');
+    // gpt-a: low and medium instead of the preset's high; gpt-b: the default and one more.
+    const edited = modelEffortAdded(
+      modelEffortToggled(modelEffortToggled(pick, 'gpt-a', 'low'), 'gpt-a', 'high'),
+      'gpt-b',
+    );
+    const bodies: unknown[] = [];
+    const base = fakeSetup();
+    const setup: SettingsSetup = {
+      ...base,
+      submit: (runId, body) => {
+        bodies.push(body);
+        return base.submit(runId, body);
+      },
+    };
+    const choice = choiceOf(modelEffortToggled(edited, 'gpt-a', 'medium'));
+    const result = await registerModels(setup, choice);
+    expect(result.kind).toBe('registered');
+    expect(bodies[1]).toEqual({
+      step: 'executors',
+      input: {
+        executors: [
+          { profileId: PROFILE, model: 'gpt-a', effort: 'low', alias: 'gpt-a' },
+          { profileId: PROFILE, model: 'gpt-a', effort: 'medium', alias: 'gpt-a' },
+          { profileId: PROFILE, model: 'gpt-b', effort: 'medium' },
+          { profileId: PROFILE, model: 'gpt-b', effort: 'high' },
+        ],
+        exclude: ['gpt-a-high'],
+        budgets: [],
+      },
+    });
   });
 });

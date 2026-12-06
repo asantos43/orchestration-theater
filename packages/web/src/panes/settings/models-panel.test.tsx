@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 // SPDX-License-Identifier: MPL-2.0
 import { ApiRequestError, type SettingsApi } from '@otheater/client';
-import type { ApiExecutor, SetupModel, SetupModels, SetupRunView } from '@otheater/protocol';
+import type {
+  ApiExecutor,
+  ChangeExecutorEffortResult,
+  SetupModel,
+  SetupModels,
+  SetupRunView,
+} from '@otheater/protocol';
 import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { useApiClient } from '../../api-context.js';
@@ -102,6 +108,8 @@ interface Fixture {
   readonly calls: string[];
   readonly bodies: unknown[];
   readonly reload: Mock<() => void>;
+  /** What the page asked the route of the effort: the id and the new effort. */
+  readonly efforts: [string, string][];
   readonly readModels: Mock<(profileId: string) => void>;
 }
 
@@ -110,6 +118,8 @@ interface Options {
   readonly executors?: readonly ApiExecutor[];
   readonly config?: Record<string, unknown>;
   readonly startError?: Error;
+  readonly effortResult?: ChangeExecutorEffortResult;
+  readonly effortError?: Error;
 }
 
 let fixture: Fixture;
@@ -155,6 +165,20 @@ function fakeApi(
       });
     },
     cancelLogin: () => Promise.resolve(),
+    changeExecutorEffort: (executorId: string, effort: string) => {
+      fixture.efforts.push([executorId, effort]);
+      return options.effortError === undefined
+        ? Promise.resolve(
+            options.effortResult ?? {
+              from: executorId,
+              to: `gpt-c-${effort}`,
+              effort,
+              roles: [],
+              merged: false,
+            },
+          )
+        : Promise.reject(options.effortError);
+    },
     clients: () => Promise.resolve([]),
     setup: {
       models: (profileId: string) => {
@@ -244,7 +268,7 @@ function Harness() {
         </p>
       )}
       <LiveSubscriptions data={data} tools={tools} />
-      <LiveExecutors executors={data.executors} />
+      <LiveExecutors executors={data.executors} tools={tools} />
     </>
   );
 }
@@ -283,6 +307,24 @@ function button(label: string): HTMLButtonElement {
   return found;
 }
 
+/** The chip of an effort of a model of the list: its label is the effort. */
+function chip(modelId: string, effort: string): HTMLButtonElement {
+  const row = Array.from(root().querySelectorAll('.modelpick .mp-row')).find(
+    (candidate) => candidate.querySelector('label b')?.textContent === modelId,
+  );
+  const found = Array.from(row?.querySelectorAll('.mp-efforts button') ?? []).find(
+    (candidate) => candidate.textContent.trim() === effort,
+  );
+  if (found === undefined) throw new Error(`No chip ${effort} for ${modelId}`);
+  return found as HTMLButtonElement;
+}
+
+function chipsOf(modelId: string): string[] {
+  return ['low', 'medium', 'high'].filter(
+    (effort) => chip(modelId, effort).getAttribute('aria-pressed') === 'true',
+  );
+}
+
 function boxOf(modelId: string): HTMLInputElement {
   const label = Array.from(root().querySelectorAll('.modelpick label')).find(
     (candidate) => candidate.querySelector('b')?.textContent === modelId,
@@ -300,6 +342,7 @@ async function mountHarness(next: Options = {}): Promise<FakeDaemon> {
     calls: [],
     bodies: [],
     reload: vi.fn(),
+    efforts: [],
     readModels: vi.fn(),
   };
   const registry = new TabRegistry([
@@ -518,5 +561,131 @@ describe('the page of the Settings in the `sample` mode', () => {
     await settle(() => root().querySelector('[data-subpane="executors"]') !== null, 'the page');
     expect(textOf()).not.toContain(NO_EXECUTORS_TEXT);
     expect(buttonLabelled('Go to Subscriptions')).toBeUndefined();
+  });
+});
+
+describe('the efforts of the models of the list (N446)', () => {
+  it('starts each checked model on the effort of the preset, and shows no chips for an unchecked one', async () => {
+    const daemon = await mountHarness();
+    await loginEnds(daemon, 'profile.login.completed');
+    await settle(() => textOf().includes('Models of codex/main'), 'the list');
+    expect(chipsOf('gpt-a')).toEqual(['high']);
+    expect(root().querySelectorAll('.modelpick .mp-row')).toHaveLength(3);
+    // gpt-b is not checked and gpt-c is already an Executor: no chips.
+    expect(() => chip('gpt-b', 'low')).toThrow();
+    expect(() => chip('gpt-c', 'low')).toThrow();
+    click(boxOf('gpt-b'));
+    // The catalog lists no effort for it and suggests none: no chip is on, the daemon decides.
+    expect(chipsOf('gpt-b')).toEqual([]);
+  });
+
+  it('writes one Executor per effort checked, and takes the preset one out when it is not kept', async () => {
+    const daemon = await mountHarness();
+    await loginEnds(daemon, 'profile.login.completed');
+    await settle(() => textOf().includes('Models of codex/main'), 'the list');
+    click(chip('gpt-a', 'low'));
+    click(chip('gpt-a', 'medium'));
+    expect(chipsOf('gpt-a')).toEqual(['low', 'medium', 'high']);
+    click(chip('gpt-a', 'high'));
+    expect(chipsOf('gpt-a')).toEqual(['low', 'medium']);
+    click(button('Save as Executors'));
+    await settle(() => fixture.calls.includes('confirm'), 'the confirmation');
+    expect(fixture.bodies[1]).toEqual({
+      step: 'executors',
+      input: {
+        executors: [
+          { profileId: PROFILE, model: 'gpt-a', effort: 'low', alias: 'gpt-a' },
+          { profileId: PROFILE, model: 'gpt-a', effort: 'medium', alias: 'gpt-a' },
+        ],
+        exclude: ['gpt-a-high'],
+        budgets: [],
+      },
+    });
+  });
+
+  it('keeps the last effort of a model on', async () => {
+    const daemon = await mountHarness();
+    await loginEnds(daemon, 'profile.login.completed');
+    await settle(() => textOf().includes('Models of codex/main'), 'the list');
+    click(chip('gpt-a', 'high'));
+    expect(chipsOf('gpt-a')).toEqual(['high']);
+  });
+});
+
+describe('the effort of an Executor in the page of the Executors (N446)', () => {
+  const CONFIRM = 'Switch gpt-c-high to low? The Executor changes its id in the roles.';
+
+  function selectOf(): HTMLSelectElement {
+    return query(root(), 'select[aria-label="Effort of gpt-c-high"]') as HTMLSelectElement;
+  }
+
+  function pick(effort: string): void {
+    const select = selectOf();
+    select.value = effort;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  it('asks to confirm, calls the route and says the new id in the message bar', async () => {
+    await mountHarness({ executors: [executorOf(PROFILE)] });
+    expect(selectOf().value).toBe('high');
+    pick('low');
+    await settle(() => textOf().includes(CONFIRM), 'the confirmation');
+    // Nothing is called before the answer.
+    expect(fixture.efforts).toEqual([]);
+    click(button('Yes'));
+    await settle(() => status().includes('gpt-c-low'), 'the message');
+    expect(fixture.efforts).toEqual([['gpt-c-high', 'low']]);
+    expect(status()).toBe(
+      'gpt-c-high is now gpt-c-low (effort low), in the same place in the roles.',
+    );
+    expect(fixture.reload).toHaveBeenCalledTimes(1);
+    expect(textOf()).not.toContain(CONFIRM);
+  });
+
+  it('leaves everything as it is when the confirmation is cancelled', async () => {
+    await mountHarness({ executors: [executorOf(PROFILE)] });
+    pick('low');
+    await settle(() => textOf().includes(CONFIRM), 'the confirmation');
+    click(button('Cancel'));
+    expect(textOf()).not.toContain(CONFIRM);
+    expect(fixture.efforts).toEqual([]);
+    expect(selectOf().value).toBe('high');
+  });
+
+  it('says the roles use the Executor that already existed (`merged`)', async () => {
+    await mountHarness({
+      executors: [executorOf(PROFILE)],
+      effortResult: {
+        from: 'gpt-c-high',
+        to: 'gpt-c-low',
+        effort: 'low',
+        roles: [],
+        merged: true,
+      },
+    });
+    pick('low');
+    await settle(() => textOf().includes(CONFIRM), 'the confirmation');
+    click(button('Yes'));
+    await settle(() => status().includes('already existed'), 'the message');
+    expect(status()).toBe(
+      'gpt-c-low already existed: the roles now use it, and gpt-c-high was removed.',
+    );
+  });
+
+  it('says why the route refused, and does not reload', async () => {
+    await mountHarness({
+      executors: [executorOf(PROFILE)],
+      effortError: new ApiRequestError({
+        status: 409,
+        body: { code: 'conflict', message: 'a scenario is running' },
+      }),
+    });
+    pick('low');
+    await settle(() => textOf().includes(CONFIRM), 'the confirmation');
+    click(button('Yes'));
+    await settle(() => status().includes('Could not change'), 'the message');
+    expect(status()).toContain('Could not change the effort of gpt-c-high');
+    expect(status()).toContain('a scenario is running');
+    expect(fixture.reload).not.toHaveBeenCalled();
   });
 });

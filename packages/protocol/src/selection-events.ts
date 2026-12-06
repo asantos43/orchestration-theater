@@ -236,3 +236,17 @@ export const ExecutorChangedPayloadSchema = z.strictObject({
   profile: z.string().min(1).max(256).nullable(),
   roles: z.array(roleName).max(32),
 });
+
+/**
+ * `executor.effort_changed` (N446, [proposta]): the effort of an Executor was changed. The new
+ * Executor (`to`, `<model>-<new effort>@<client>/<profile>`) took the place of the old one (`from`)
+ * in the list of each role in `roles`, in the same position, and the old one left the
+ * configuration. `merged` is true when `to` already existed and only the roles were swapped.
+ */
+export const ExecutorEffortChangedPayloadSchema = z.strictObject({
+  from: executor,
+  to: executor,
+  effort: z.string().min(1).max(64),
+  roles: z.array(roleName).max(32),
+  merged: z.boolean(),
+});

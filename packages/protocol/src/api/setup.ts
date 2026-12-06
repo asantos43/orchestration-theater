@@ -538,6 +538,12 @@ export const SetupModelSchema = z.strictObject({
   preset: z.array(z.strictObject({ id: z.string().min(1), effort: z.string().min(1).nullable() })),
   /** The ids of `executors.<id>` of the configuration that already run this model on the account. */
   registered: z.array(z.string().min(1)),
+  /**
+   * N446 [proposta]: the effort the catalog suggests for the model (the one a screen pre-checks
+   * when the preset does not name the model); null when it suggests none. Absent in an answer of
+   * an older daemon.
+   */
+  defaultEffort: z.string().min(1).nullable().optional(),
 });
 export type SetupModel = z.infer<typeof SetupModelSchema>;
 

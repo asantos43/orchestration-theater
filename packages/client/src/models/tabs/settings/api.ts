@@ -8,6 +8,7 @@ import {
   type ApiExecutor,
   type ApiProfile,
   type ApiRoles,
+  type ChangeExecutorEffortResult,
   type ConfigEditBody,
   type ConfigEditResult,
   type RemoveProfileResult,
@@ -61,6 +62,13 @@ export interface SettingsApi {
   cancelLogin(profileId: string): Promise<void>;
   /** N324, part B2: without it a new account is added as before, with no list of models. */
   readonly setup?: SettingsSetup | undefined;
+  /**
+   * N446 (the owner on 2026-12-06): changes the effort of an Executor. The one at the new effort
+   * takes its place in each role list and the old one leaves (`POST /v1/executors/effort`).
+   * Without it a screen shows the effort and does not offer the change.
+   */
+  readonly changeExecutorEffort?:
+    ((executorId: string, effort: string) => Promise<ChangeExecutorEffortResult>) | undefined;
 }
 
 /** `claude-code/main` to the two parts the routes take. */
@@ -118,6 +126,11 @@ export function settingsApiOf(client: ApiClient): SettingsApi {
         headers: key(),
       }),
     putConfig: (edit) => client.call(API_ROUTES.putConfig, { body: edit, headers: key() }),
+    changeExecutorEffort: (executorId, effort) =>
+      client.call(API_ROUTES.changeExecutorEffort, {
+        body: { executorId, effort },
+        headers: key(),
+      }),
     startLogin: (profileId) =>
       client.call(API_ROUTES.startProfileLogin, {
         params: profileParams(profileId),

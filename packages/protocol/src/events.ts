@@ -27,6 +27,7 @@ import {
   DemandResumedPayloadSchema,
   DemandWaitingPayloadSchema,
   ExecutorChangedPayloadSchema,
+  ExecutorEffortChangedPayloadSchema,
   ExecutorSelectedPayloadSchema,
   ScenarioDirectorResumedPayloadSchema,
   ScenarioDirectorWaitingPayloadSchema,
@@ -1226,6 +1227,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: ExecutorChangedPayloadSchema,
   }),
   defineEventType({
+    type: 'executor.effort_changed',
+    schemaVersion: 1,
+    payload: ExecutorEffortChangedPayloadSchema,
+  }),
+  defineEventType({
     type: 'daemon.notice',
     schemaVersion: 1,
     payload: DaemonNoticePayloadSchema,
@@ -2376,6 +2382,7 @@ export type ProfileLoginCompletedPayload = DaemonEventPayloads['profile.login.co
 export type ProfileLoginFailedPayload = DaemonEventPayloads['profile.login.failed'];
 export type ProfileLoginSkippedPayload = DaemonEventPayloads['profile.login.skipped'];
 export type ExecutorChangedPayload = DaemonEventPayloads['executor.changed'];
+export type ExecutorEffortChangedPayload = DaemonEventPayloads['executor.effort_changed'];
 export type DaemonNoticePayload = DaemonEventPayloads['daemon.notice'];
 export type RecoveryNoticePayload = DaemonEventPayloads['recovery.notice'];
 export type ScenarioNoticePayload = DaemonEventPayloads['scenario.notice'];

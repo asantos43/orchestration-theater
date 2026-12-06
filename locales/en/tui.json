@@ -1147,6 +1147,7 @@
     "prompt": {
       "limit": "New value of {{key}} ({{hint}})",
       "confirmRemove": "Remove {{profile}}? Its sessions drain, then its directory and key go. y/n",
+      "confirmEffort": "Switch {{id}} to the effort {{effort}}? The Executor changes its id in the roles. y/n",
       "confirmNotice": "{{provider}} already has {{existing}}.{{terms}} Add another? y/n",
       "hintEnter": "Enter confirms, Esc cancels",
       "hintConfirm": "y confirms, any other key cancels",
@@ -1199,6 +1200,9 @@
     "result": {
       "added": "Account added: {{profile}}.",
       "removed": "Account removed: {{profile}}.",
+      "effortChanged": "{{from}} is now {{to}} (effort {{effort}}), in the same place in the roles.",
+      "effortMerged": "{{to}} already existed: the roles now use it, and {{from}} was removed.",
+      "effortNone": "{{id}} has no effort to change.",
       "hot": "Applied now: {{keys}}.",
       "restart": "Applies on restart: {{keys}}.",
       "invalid": "Invalid configuration, nothing written: {{message}}",
@@ -1213,7 +1217,7 @@
       "noClient": "No client is ready on this machine, so there is no account to add yet. {{assistant}} opens the assistant, which says what is missing."
     },
     "models": {
-      "keys": "↑/↓ walk, Space checks, Enter writes the checked ones as Executors, Esc writes nothing",
+      "keys": "↑/↓ walk, Space checks, E or ←/→ changes the effort, +/- adds or drops another effort, Enter writes the checked ones as Executors, Esc writes nothing",
       "saving": "Writing the Executors of {{profile}}…",
       "registered_one": "{{profile}}: {{count}} Executor written ({{ids}}).",
       "registered_other": "{{profile}}: {{count}} Executors written ({{ids}}).",
@@ -1807,7 +1811,8 @@
         "family": "alias: the newest of the family"
       },
       "registered": "already an Executor",
-      "keys": "↑/↓ walk, Space checks, Enter takes the list, Esc keeps the preset",
+      "effort": "effort: {{efforts}}",
+      "keys": "↑/↓ walk, Space checks, E or ←/→ changes the effort, +/- adds or drops another effort, Enter takes the list, Esc keeps the preset",
       "loggedOut": "{{profile}} is not logged in yet, so its client does not list its models.",
       "loginCheckKeys": "L logs in again · S goes on without the login",
       "noLogin": "{{profile}} goes on without the login; log in later with L in Settings › Subscriptions.",

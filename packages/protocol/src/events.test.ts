@@ -170,6 +170,7 @@ describe('daemon event registry', () => {
       'profile.login.failed',
       'profile.login.skipped',
       'executor.changed',
+      'executor.effort_changed',
       'daemon.notice',
       'recovery.notice',
       'scenario.notice',

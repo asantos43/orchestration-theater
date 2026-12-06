@@ -220,3 +220,14 @@ select[aria-invalid='true'] {
 .modelpick label.off {
   opacity: 0.55;
 }
+/* The efforts of a checked model (N446, issue #629): chips under its row. [proposta] */
+.modelpick .mp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.modelpick .mp-efforts {
+  display: inline-flex;
+  gap: 4px;
+}

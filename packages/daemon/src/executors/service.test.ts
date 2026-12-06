@@ -659,3 +659,122 @@ describe('list, check and remove', () => {
     ).toEqual([]);
   });
 });
+
+describe('changeEffort: the new Executor takes the place of the old one (N446)', () => {
+  const OTHER = 'claude-sonnet-medium@claude-code/main';
+  const HIGH_ID = 'minimax-m2-high@opencode/local';
+  const yaml = `
+executors:
+  on_register: none
+  ${OTHER}:
+    client: claude-code
+    profile: main
+    model: fake-model
+    effort: medium
+roles:
+  critic:
+    executors: [${OTHER}]
+`;
+
+  it('swaps in the same position, removes the old one and announces it', async () => {
+    const rig = await setup(yaml);
+    registered(
+      await rig.service.add({
+        profileId: PROFILE,
+        model: MINIMAX,
+        roles: [{ role: 'critic', position: 0 }],
+      }),
+    );
+    expect((await rig.config()).roles.critic?.executors).toEqual([MINIMAX_ID, OTHER]);
+
+    const result = await rig.service.changeEffort(MINIMAX_ID, 'high');
+    expect(result).toEqual({
+      from: MINIMAX_ID,
+      to: HIGH_ID,
+      effort: 'high',
+      roles: ['critic'],
+      merged: false,
+    });
+    const config = await rig.config();
+    expect(config.roles.critic?.executors).toEqual([HIGH_ID, OTHER]);
+    expect(config.executors.entries[MINIMAX_ID]).toBeUndefined();
+    expect(config.executors.entries[HIGH_ID]).toMatchObject({
+      client: 'opencode',
+      profile: 'local',
+      model: MINIMAX,
+      effort: 'high',
+      provider: 'minimax',
+    });
+    expect(await rig.store.executors.get(MINIMAX_ID)).toMatchObject({
+      validity: 'invalid',
+      invalidReason: REMOVED_REASON,
+    });
+    expect(await rig.store.executors.get(HIGH_ID)).toMatchObject({
+      validity: 'valid',
+      model: 'minimax-m2',
+      effort: 'high',
+    });
+    const events = await rig.store.events.readFrom(0, 100);
+    expect(
+      events.filter((event) => event.type === 'executor.effort_changed').map((e) => e.payload),
+    ).toEqual([
+      { from: MINIMAX_ID, to: HIGH_ID, effort: 'high', roles: ['critic'], merged: false },
+    ]);
+  });
+
+  it('when the new one exists, only the lists are swapped and the old one leaves', async () => {
+    const rig = await setup(yaml);
+    registered(
+      await rig.service.add({
+        profileId: PROFILE,
+        model: MINIMAX,
+        roles: [{ role: 'critic', position: 0 }],
+      }),
+    );
+    registered(
+      await rig.service.add({
+        profileId: PROFILE,
+        model: MINIMAX,
+        effort: 'high',
+        roles: [{ role: 'critic' }],
+      }),
+    );
+    expect((await rig.config()).roles.critic?.executors).toEqual([MINIMAX_ID, OTHER, HIGH_ID]);
+
+    const result = await rig.service.changeEffort(MINIMAX_ID, 'high');
+    expect(result).toMatchObject({ from: MINIMAX_ID, to: HIGH_ID, merged: true });
+    const config = await rig.config();
+    expect(config.roles.critic?.executors).toEqual([OTHER, HIGH_ID]);
+    expect(config.executors.entries[MINIMAX_ID]).toBeUndefined();
+  });
+
+  it('a role that follows the preset gets its list written with the new one in the place', async () => {
+    const rig = await setup('executors:\n  on_register: preset_only\n');
+    registered(await rig.service.add({ profileId: PROFILE, model: MINIMAX }));
+    expect((await rig.config()).roles.actor?.executors).toBeUndefined();
+
+    const result = await rig.service.changeEffort(MINIMAX_ID, 'high');
+    expect(result.roles).toEqual(['actor']);
+    const list = (await rig.config()).roles.actor?.executors ?? [];
+    expect(list).toContain(HIGH_ID);
+    expect(list).not.toContain(MINIMAX_ID);
+  });
+
+  it('refuses an unknown Executor, an effort the levels do not have and the same effort', async () => {
+    const rig = await setup(yaml);
+    registered(await rig.service.add({ profileId: PROFILE, model: MINIMAX }));
+    await expect(
+      rig.service.changeEffort('nope-high@opencode/local', 'low'),
+    ).rejects.toBeInstanceOf(NotFound);
+    await expect(rig.service.changeEffort(MINIMAX_ID, 'extreme')).rejects.toBeInstanceOf(
+      InvalidInput,
+    );
+    await expect(rig.service.changeEffort(MINIMAX_ID, 'medium')).rejects.toBeInstanceOf(
+      InvalidInput,
+    );
+    // Nothing changed.
+    expect((await rig.config()).executors.entries[MINIMAX_ID]).toBeDefined();
+    await rig.service.remove(MINIMAX_ID);
+    await expect(rig.service.changeEffort(MINIMAX_ID, 'high')).rejects.toBeInstanceOf(NotFound);
+  });
+});

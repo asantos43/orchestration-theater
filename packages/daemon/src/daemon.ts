@@ -2645,6 +2645,15 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     await configReloader.remount();
   };
   if (assembledConfig !== undefined) await layerAnnouncer.announce(assembledConfig);
+  // One service of Executors for the setup assistant and for the change of effort (N446).
+  const executorService = new ExecutorService({
+    store,
+    clock,
+    logger,
+    configPath: paths.config,
+    catalogs: (client) => clientAdapter(client)?.models,
+    reload: configReloader.reload,
+  });
   const setup = new SetupService({
     store,
     clock,
@@ -2652,14 +2661,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     configPath: paths.config,
     profiles,
     reload: configReloader.reload,
-    executors: new ExecutorService({
-      store,
-      clock,
-      logger,
-      configPath: paths.config,
-      catalogs: (client) => clientAdapter(client)?.models,
-      reload: configReloader.reload,
-    }),
+    executors: executorService,
     catalogs: (client) => clientAdapter(client)?.models,
     installedClients: () =>
       new Set(CLIENT_IDS.filter((client) => clientAdapter(client) !== undefined)),
@@ -2783,6 +2785,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     ideas: orchestration?.ideas,
     slash,
     setup,
+    executors: executorService,
     direct,
     permissions,
     plugins: pluginPanel,

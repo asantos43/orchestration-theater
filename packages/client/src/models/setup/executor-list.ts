@@ -83,8 +83,8 @@ export interface ModelsRead {
   readonly failure?: string;
 }
 
-/** `codex-sol-high@codex/main` with effort `high` gives `codex-sol`. */
-function aliasOf(id: string, effort: string | null): string {
+/** `codex-sol-high@codex/main` with effort `high` gives `codex-sol` (N446: the model list reuses it). */
+export function aliasOf(id: string, effort: string | null): string {
   const at = id.lastIndexOf('@');
   const head = at <= 0 ? id : id.slice(0, at);
   return effort !== null && head.endsWith(`-${effort}`)

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   choiceOf,
+  effortOptionsOf,
+  modelEffortToggled,
   modelPickModeOf,
   readModels,
   registerModels,
@@ -23,6 +25,8 @@ import type { SettingsData } from './use-settings.js';
  * `add_account`, the way the client does it for the TUI (`registerModels`). What is not about the
  * screen is in `@otheater/client` (`model-register.ts`), with its tests; the texts are the TUI's
  * (`settings.models.*`, `setup.models.*`), and only what the TUI has not (buttons, tags) is in `web`.
+ * Each checked model has a chip per effort (N446, issue #629): it starts on the effort of the preset (else
+ * the default of the catalog), and more than one chip on makes more than one Executor of the model.
  */
 
 export interface ModelsFlow {
@@ -41,6 +45,8 @@ export interface ModelsFlow {
   /** The same, once a login ended (`worked`: it did): called from an effect, never from a render. */
   readonly openAfterLogin: (profileId: string, worked: boolean) => void;
   readonly toggle: (modelId: string) => void;
+  /** Selects or clears one effort of a checked model (N446): more than one makes more than one Executor. */
+  readonly toggleEffort: (modelId: string, effort: string) => void;
   readonly save: () => void;
   readonly skip: () => void;
 }
@@ -148,6 +154,11 @@ export function useModelsFlow(tools: PageTools, data: SettingsData): ModelsFlow 
     toggle: (modelId) => {
       setPick((current) => (current === undefined ? current : toggleModel(current, modelId)));
     },
+    toggleEffort: (modelId, effort) => {
+      setPick((current) =>
+        current === undefined ? current : modelEffortToggled(current, modelId, effort),
+      );
+    },
     save,
     skip: () => {
       if (pick === undefined) return;
@@ -162,6 +173,7 @@ export function ModelsPanel(props: {
   readonly pick: ModelPick;
   readonly busy: boolean;
   readonly onToggle: (modelId: string) => void;
+  readonly onEffort: (modelId: string, effort: string) => void;
   readonly onSave: () => void;
   readonly onSkip: () => void;
 }) {
@@ -174,28 +186,55 @@ export function ModelsPanel(props: {
         {pick.models.map((model) => {
           const registered = model.registered.length > 0;
           const name = model.name !== null && model.name !== model.id ? ` (${model.name})` : '';
+          const checked = !registered && pick.checked.includes(model.id);
+          const options = effortOptionsOf(model);
+          const selected = pick.efforts[model.id] ?? [];
           return (
-            <label key={model.id} className={registered ? 'off' : undefined}>
-              <input
-                type="checkbox"
-                checked={!registered && pick.checked.includes(model.id)}
-                disabled={registered || props.busy}
-                onChange={() => {
-                  props.onToggle(model.id);
-                }}
-              />
-              <b>{model.id}</b>
-              {name === '' ? null : <span className="faint">{name}</span>}
-              {model.preset.length > 0 ? (
-                <Badge tone="info">{tui('setup.models.inPreset')}</Badge>
-              ) : null}
-              {model.floating === null ? null : (
-                <span title={tui(`setup.models.floating.${model.floating}`)}>
-                  <Badge tone="warn">{t('settings.models.floating')}</Badge>
+            <div key={model.id} className="mp-row">
+              <label className={registered ? 'off' : undefined}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={registered || props.busy}
+                  onChange={() => {
+                    props.onToggle(model.id);
+                  }}
+                />
+                <b>{model.id}</b>
+                {name === '' ? null : <span className="faint">{name}</span>}
+                {model.preset.length > 0 ? (
+                  <Badge tone="info">{tui('setup.models.inPreset')}</Badge>
+                ) : null}
+                {model.floating === null ? null : (
+                  <span title={tui(`setup.models.floating.${model.floating}`)}>
+                    <Badge tone="warn">{t('settings.models.floating')}</Badge>
+                  </span>
+                )}
+                {registered ? <Badge tone="ok">{tui('setup.models.registered')}</Badge> : null}
+              </label>
+              {checked ? (
+                <span
+                  className="mp-efforts"
+                  role="group"
+                  aria-label={t('settings.models.effortLabel', { model: model.id })}
+                >
+                  {options.map((effort) => (
+                    <button
+                      key={effort}
+                      type="button"
+                      className={`btn sm${selected.includes(effort) ? ' pri' : ''}`}
+                      aria-pressed={selected.includes(effort)}
+                      disabled={props.busy}
+                      onClick={() => {
+                        props.onEffort(model.id, effort);
+                      }}
+                    >
+                      {t(`efforts.${effort}`, { defaultValue: effort })}
+                    </button>
+                  ))}
                 </span>
-              )}
-              {registered ? <Badge tone="ok">{tui('setup.models.registered')}</Badge> : null}
-            </label>
+              ) : null}
+            </div>
           );
         })}
       </div>

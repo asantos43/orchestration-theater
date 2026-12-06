@@ -3,6 +3,7 @@ import {
   AdapterUnavailable,
   Conflict,
   DEFAULT_ROLE_PRESET,
+  EFFORT_LEVELS,
   InvalidInput,
   NotFound,
   ROLE_PRESET_NAMES,
@@ -472,6 +473,7 @@ export class SetupService {
           .filter((executor) => executor.model === info.id)
           .map((executor) => ({ id: executor.id, effort: executor.effort })),
         registered: registered.filter(([, entry]) => entry.model === info.id).map(([id]) => id),
+        defaultEffort: defaultEffortOf(catalog, info),
       })),
       notes: found.notes,
     };
@@ -1047,4 +1049,12 @@ export class SetupService {
     });
     return this.#view(updated, await loadConfig(this.#o.configPath));
   }
+}
+
+/** N446: the effort the catalog suggests for the model, when it is one of the levels; else null. */
+function defaultEffortOf(catalog: ModelCatalog, info: ModelInfo): string | null {
+  const effort = catalog.suggest(info).effort;
+  return effort !== undefined && (EFFORT_LEVELS as readonly string[]).includes(effort)
+    ? effort
+    : null;
 }
