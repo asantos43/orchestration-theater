@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   apiError,
+  type SetupPlan,
   type SetupPrompt,
   type SetupRunView,
   type SetupStepId,
@@ -437,7 +438,7 @@ describe('the setup assistant in the sample data mode', () => {
 
 const RUN_STEPS: readonly SetupStepId[] = ['detect', 'preset', 'executors', 'review'];
 
-function promptOf(step: SetupStepId): SetupPrompt {
+function promptOf(step: SetupStepId, plan: SetupPlan = DEFAULT_PLAN): SetupPrompt {
   switch (step) {
     case 'detect':
       return {
@@ -477,20 +478,19 @@ function promptOf(step: SetupStepId): SetupPrompt {
         suggestedBudget: { dailyUsd: 5, monthlyUsd: 100 },
       };
     default:
-      return {
-        step: 'review',
-        plan: {
-          flow: 'first_run',
-          preset: 'balanced',
-          roles: [{ role: 'author', executors: ['claude-code/main'], whenExhausted: 'next' }],
-          executors: [],
-          budgets: [],
-          writes: ['roles.preset'],
-          notes: [],
-        },
-      };
+      return { step: 'review', plan };
   }
 }
+
+const DEFAULT_PLAN: SetupPlan = {
+  flow: 'first_run',
+  preset: 'balanced',
+  roles: [{ role: 'author', executors: ['claude-code/main'], whenExhausted: 'next' }],
+  executors: [],
+  budgets: [],
+  writes: ['roles.preset'],
+  notes: [],
+};
 
 /** The routes of the assistant, the folder check, the opening of a scenario and the login, in memory. */
 class FakeSetupRoutes {
@@ -502,6 +502,8 @@ class FakeSetupRoutes {
   readonly submitted: unknown[] = [];
   readonly scenarioBodies: unknown[] = [];
   readonly codes: string[] = [];
+  /** The plan the review step shows. */
+  plan: SetupPlan = DEFAULT_PLAN;
 
   attach(daemon: FakeDaemon): this {
     daemon.routes.push((call) => this.#answer(daemon, call));
@@ -517,7 +519,7 @@ class FakeSetupRoutes {
       step,
       steps: [...RUN_STEPS],
       done: [],
-      prompt: this.finished ? null : promptOf(step),
+      prompt: this.finished ? null : promptOf(step, this.plan),
       result: this.finished
         ? { preset: 'balanced', executors: [], written: ['roles.preset'] }
         : null,
@@ -962,6 +964,118 @@ describe('the setup assistant in the api data mode', () => {
     expect(query(container, '.keys-note').textContent).toBe(
       'Configuração concluída. Abra um projeto quando quiser.',
     );
+  });
+
+  it('shows the review as a table per role and folds the models out of reach (N447)', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { project: 'optional' } } });
+    routes.plan = {
+      flow: 'first_run',
+      preset: 'balanced',
+      roles: [
+        {
+          role: 'author',
+          executors: ['claude-opus-high@claude-code/main', 'codex-sol-medium@codex/api'],
+          whenExhausted: 'next',
+        },
+        {
+          role: 'reviewer',
+          executors: ['claude-opus-low@claude-code/main'],
+          whenExhausted: 'next',
+        },
+      ],
+      executors: [
+        {
+          id: 'claude-opus-high@claude-code/main',
+          profileId: 'claude-code/main',
+          model: 'claude-opus-4-8',
+          alias: 'claude-opus',
+          effort: 'high',
+          provider: 'anthropic',
+          source: 'discovered',
+          presetExpand: true,
+          local: null,
+        },
+      ],
+      budgets: [],
+      writes: ['roles.preset'],
+      notes: [
+        {
+          severity: 'warning',
+          code: 'no_account',
+          role: 'reviewer',
+          head: 'codex-sol-high',
+          preset: 'balanced',
+          reason: 'no_account',
+          message: 'English text kept for the log: reviewer, codex-sol-high',
+        },
+        {
+          severity: 'warning',
+          code: 'no_account',
+          role: 'author',
+          head: 'minimax-m2-high',
+          preset: 'balanced',
+          reason: 'no_account',
+          message: 'English text kept for the log: author, minimax-m2-high',
+        },
+        {
+          severity: 'warning',
+          code: 'no_account',
+          role: 'author',
+          head: 'claude-sonnet-medium',
+          preset: 'balanced',
+          reason: 'expand_off',
+          message: 'English text kept for the log: author, claude-sonnet-medium',
+        },
+        {
+          severity: 'warning',
+          code: 'effort_not_accepted',
+          role: 'author',
+          message: 'The effort does not fit this model.',
+        },
+      ],
+    };
+    const container = await mountApi(daemon);
+    const wizard = await reachProjectApi(daemon, container);
+    click(query(container, '#wiz-skip'));
+    await waitForStep(container, 'Preset');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+
+    // One table, a body per role, in the order of the plan.
+    const bodies = [...wizard.querySelectorAll('table.rev-roles tbody')];
+    expect(bodies.map((body) => body.getAttribute('data-role'))).toEqual(['author', 'reviewer']);
+    expect(
+      [...wizard.querySelectorAll('table.rev-roles thead th')].map((cell) => cell.textContent),
+    ).toEqual(['Papel', 'Executor', 'Modelo', 'Esforço', 'Conta']);
+    const rows = [...(bodies[0]?.querySelectorAll('tr') ?? [])];
+    expect(rows).toHaveLength(2);
+    // The role is the first cell of the first row only; the others: client, model, effort, account.
+    const first = [...(rows[0]?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent);
+    expect(first).toHaveLength(5);
+    expect(first.slice(1)).toEqual(['Claude Code', 'claude-opus', 'alto', 'main']);
+    const second = [...(rows[1]?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent);
+    expect(second).toEqual(['Codex', 'codex-sol', 'médio', 'api']);
+
+    // The models out of reach: folded, with the count, grouped by role, in Portuguese.
+    const out = query(wizard, 'details.rev-out') as HTMLDetailsElement;
+    expect(out.open).toBe(false);
+    expect(query(out, 'summary').textContent).toBe('Fora do alcance (3)');
+    expect(out.textContent).toContain('cadastrar uma conta do provedor');
+    expect(out.textContent).toContain('preset_expand: false');
+    const groups = [...out.querySelectorAll('.rev-out-role')];
+    expect(groups.map((group) => group.getAttribute('data-role'))).toEqual(['author', 'reviewer']);
+    expect([...(groups[0]?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual([
+      'minimax-m2 · alto',
+      'claude-sonnet · médioexpansão desligada',
+    ]);
+    expect([...(groups[1]?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual([
+      'codex-sol · alto',
+    ]);
+    // The raw English text of the models never shows; the other note stays as it came, in one box.
+    expect(wizard.textContent).not.toContain('English text kept for the log');
+    const boxes = [...wizard.querySelectorAll('.note.warn')];
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]?.textContent).toBe('The effort does not fit this model.');
   });
 
   it('has no Pular with web.setup.project: required, and the step stays as it was', async () => {

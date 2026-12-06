@@ -530,6 +530,38 @@ describe('the setup screen: the other flows', () => {
     expect(await screen.press('d')).not.toContain('no account has claude-opus-high for reviewer');
   });
 
+  it('words a model left out by preset_expand: false on its own, from the reason (N447)', async () => {
+    const api = new FakeSetupApi({ profiles: PROFILES, current: 'quality' });
+    api.notes = [
+      {
+        severity: 'info',
+        code: 'no_account',
+        role: 'author',
+        head: 'claude-opus-high',
+        preset: 'quality',
+        reason: 'expand_off',
+        message: 'every account that has it is set to preset_expand: false',
+      },
+      {
+        severity: 'info',
+        code: 'no_account',
+        role: 'author',
+        head: 'codex-sol-high',
+        preset: 'quality',
+        reason: 'no_account',
+        message: 'no account has it',
+      },
+    ];
+    const screen = mount('change_preset', api);
+    await screen.seen('Pick the preset of the roles.');
+    await screen.press(ENTER);
+    const folded = await screen.seen('This is what will be written.');
+    expect(folded).toContain(
+      '· 1 model of the preset kept out by preset_expand: false (claude): claude-opus-high',
+    );
+    expect(folded).toContain('· 1 model of the preset with no account (codex): codex-sol-high');
+  });
+
   it('shows every note at once with ui.setup.reviewNotes all (N324)', async () => {
     const api = new FakeSetupApi({ profiles: PROFILES, current: 'quality' });
     api.notes = [

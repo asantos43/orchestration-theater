@@ -34,4 +34,24 @@ describe('setup events (P4 of docs/18)', () => {
       expect(() => validateEventPayload(type, 1, payload)).toThrow();
     }
   });
+
+  it('[proposta] validates the preset_models_unavailable payload (N447), strictly', () => {
+    const payload = {
+      runId: 'SR1',
+      flow: 'first_run',
+      preset: 'balanced',
+      models: [
+        { role: 'director', head: 'codex-luna-low', reason: 'no_account' },
+        { role: 'author', head: 'claude-opus-high', reason: 'expand_off' },
+      ],
+    };
+    expect(validateEventPayload('setup.preset_models_unavailable', 1, payload)).toEqual(payload);
+    for (const bad of [
+      { ...payload, models: [] },
+      { ...payload, models: [{ role: 'director', head: 'x', reason: 'other' }] },
+      { ...payload, preset: 'cheap' },
+    ]) {
+      expect(() => validateEventPayload('setup.preset_models_unavailable', 1, bad)).toThrow();
+    }
+  });
 });

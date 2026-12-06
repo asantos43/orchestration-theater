@@ -196,6 +196,10 @@ export const NOTE_CODES = [
   'empty_list',
 ] as const;
 
+/** Why a model the preset names is left out of a role (N447). */
+export const PRESET_OMISSION_REASONS = ['no_account', 'expand_off'] as const;
+export type PresetOmissionReason = (typeof PRESET_OMISSION_REASONS)[number];
+
 export interface ResolveNote {
   readonly severity: 'info' | 'warning';
   readonly code: (typeof NOTE_CODES)[number];
@@ -203,6 +207,14 @@ export interface ResolveNote {
   readonly executorId: string | null;
   /** The `<model>-<effort>` of the preset a `no_account` note is about (N324), for the screens to group. */
   readonly head?: string | undefined;
+  /** The preset a `no_account` note is about (N447), for the screens to word it themselves. */
+  readonly preset?: RolePresetName | undefined;
+  /**
+   * Why the head of the preset is left out (N447): `no_account`, no account of this machine has
+   * it; `expand_off`, every account that has it is set to `preset_expand: false`. Only on a
+   * `no_account` note. The `message` stays the English text of the log.
+   */
+  readonly reason?: PresetOmissionReason | undefined;
   readonly message: string;
 }
 
@@ -467,6 +479,8 @@ export function resolveRoleExecutors(input: ResolveInput): ResolvedRoles {
             role,
             executorId: null,
             head,
+            preset,
+            reason: named.length > 0 ? 'expand_off' : 'no_account',
             message:
               named.length > 0
                 ? `roles.${role}: preset "${preset}" names "${head}" and every account that has it is set to preset_expand: false; it is left out`

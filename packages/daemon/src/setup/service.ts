@@ -588,7 +588,13 @@ export class SetupService {
   }
 
   async #emit<
-    T extends 'setup.started' | 'setup.step' | 'setup.back' | 'setup.cancelled' | 'setup.confirmed',
+    T extends
+      | 'setup.started'
+      | 'setup.step'
+      | 'setup.back'
+      | 'setup.cancelled'
+      | 'setup.confirmed'
+      | 'setup.preset_models_unavailable',
   >(type: T, payload: DaemonEventPayloads[T]): Promise<void> {
     await writeSituation(this.#o.store.events, this.#o.logger, type, payload);
   }
@@ -1045,6 +1051,27 @@ export class SetupService {
       executors: result.executors,
       written: result.written,
     });
+    // N447: the models the preset names that no account has (or that are out of the expansion)
+    // are also an event, with the data the review shows; the English text of each note stays in
+    // the log lines of the resolver and of the plan.
+    const unavailable = plan.notes.flatMap((note) =>
+      note.code === 'no_account' &&
+      note.role !== null &&
+      note.head !== undefined &&
+      note.preset !== undefined &&
+      note.reason !== undefined
+        ? [{ role: note.role, head: note.head, preset: note.preset, reason: note.reason }]
+        : [],
+    );
+    const presetOfRun = unavailable[0]?.preset;
+    if (presetOfRun !== undefined) {
+      await this.#emit('setup.preset_models_unavailable', {
+        runId: run.id,
+        flow: run.flow,
+        preset: presetOfRun,
+        models: unavailable.map(({ role, head, reason }) => ({ role, head, reason })),
+      });
+    }
     return this.#view(updated, await loadConfig(this.#o.configPath));
   }
 }

@@ -2302,7 +2302,21 @@
       "noProject": "No project for now; open one whenever you like.",
       "as": "as",
       "withGit": "· with git init",
-      "presetBadge": "preset"
+      "presetBadge": "preset",
+      "col": {
+        "role": "Role",
+        "executor": "Executor",
+        "model": "Model",
+        "effort": "Effort",
+        "account": "Account"
+      },
+      "roleEmpty": "No Executor for this role.",
+      "outOfReach": {
+        "title": "Out of reach ({{count}})",
+        "hint": "Models of the preset that no account reaches. To use them, just register an account of the provider.",
+        "hintExpandOff": "The ones marked already have an account, but it has preset_expand: false; turn the expansion on in the account.",
+        "expandOff": "expansion off"
+      }
     },
     "sample": {
       "firstRun": {

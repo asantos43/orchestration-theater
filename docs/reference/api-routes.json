@@ -17862,6 +17862,21 @@
                 "head": {
                   "type": "string"
                 },
+                "preset": {
+                  "type": "string",
+                  "enum": [
+                    "quality",
+                    "balanced",
+                    "economical"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "no_account",
+                    "expand_off"
+                  ]
+                },
                 "message": {
                   "type": "string"
                 }
@@ -29954,6 +29969,21 @@
                 "type": "string",
                 "minLength": 1
               },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
+              },
               "executorId": {
                 "type": "string",
                 "minLength": 1
@@ -31078,6 +31108,21 @@
               "head": {
                 "type": "string",
                 "minLength": 1
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
               },
               "executorId": {
                 "type": "string",
@@ -32239,6 +32284,21 @@
                 "type": "string",
                 "minLength": 1
               },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
+              },
               "executorId": {
                 "type": "string",
                 "minLength": 1
@@ -33397,6 +33457,21 @@
               "head": {
                 "type": "string",
                 "minLength": 1
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
               },
               "executorId": {
                 "type": "string",
@@ -34557,6 +34632,21 @@
                 "type": "string",
                 "minLength": 1
               },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
+              },
               "executorId": {
                 "type": "string",
                 "minLength": 1
@@ -35716,6 +35806,21 @@
                 "type": "string",
                 "minLength": 1
               },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "quality",
+                  "balanced",
+                  "economical"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_account",
+                  "expand_off"
+                ]
+              },
               "executorId": {
                 "type": "string",
                 "minLength": 1
@@ -36605,6 +36710,21 @@
                 "head": {
                   "type": "string",
                   "minLength": 1
+                },
+                "preset": {
+                  "type": "string",
+                  "enum": [
+                    "quality",
+                    "balanced",
+                    "economical"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "no_account",
+                    "expand_off"
+                  ]
                 },
                 "executorId": {
                   "type": "string",

@@ -46,6 +46,7 @@ import {
   SetupBackPayloadSchema,
   SetupCancelledPayloadSchema,
   SetupConfirmedPayloadSchema,
+  SetupPresetModelsUnavailablePayloadSchema,
   SetupStartedPayloadSchema,
   SetupStepPayloadSchema,
 } from './setup-events.js';
@@ -1414,6 +1415,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: SetupCancelledPayloadSchema,
   }),
   defineEventType({
+    type: 'setup.preset_models_unavailable',
+    schemaVersion: 1,
+    payload: SetupPresetModelsUnavailablePayloadSchema,
+  }),
+  defineEventType({
     type: 'decision.created',
     schemaVersion: 1,
     payload: DecisionCreatedPayloadSchema,
@@ -2443,6 +2449,8 @@ export type SetupStepPayload = DaemonEventPayloads['setup.step'];
 export type SetupBackPayload = DaemonEventPayloads['setup.back'];
 export type SetupConfirmedPayload = DaemonEventPayloads['setup.confirmed'];
 export type SetupCancelledPayload = DaemonEventPayloads['setup.cancelled'];
+export type SetupPresetModelsUnavailablePayload =
+  DaemonEventPayloads['setup.preset_models_unavailable'];
 export type DecisionCreatedPayload = DaemonEventPayloads['decision.created'];
 export type DecisionAnsweredPayload = DaemonEventPayloads['decision.answered'];
 export type DecisionUnattendedPayload = DaemonEventPayloads['decision.unattended'];

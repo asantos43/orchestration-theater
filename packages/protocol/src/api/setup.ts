@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  PRESET_OMISSION_REASONS,
   PROFILE_KINDS,
   PROFILE_STATES,
   knownRoleIds,
@@ -155,6 +156,14 @@ export const SetupNoteSchema = z.strictObject({
    * notes and from older daemons.
    */
   head: z.string().min(1).optional(),
+  /**
+   * N447: on a `no_account` note, the preset in force and why the head is left out (`no_account`:
+   * no account has it; `expand_off`: every account that has it is `preset_expand: false`), so the
+   * screens word it in the Producer's language instead of showing `message`. Absent on the other
+   * notes and from older daemons.
+   */
+  preset: z.enum(ROLE_PRESET_NAMES).optional(),
+  reason: z.enum(PRESET_OMISSION_REASONS).optional(),
   /**
    * The Executor and the account the note is about, when it is about one (2026-11-26): the review
    * groups the notes by account and words them by `code`, with `message` as the fallback. Absent
