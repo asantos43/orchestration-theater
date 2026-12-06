@@ -852,9 +852,9 @@ export type WebSetupFirstRunMode = (typeof WEB_SETUP_FIRST_RUN_MODES)[number];
 
 /**
  * `web.setup.project` [proposta] (N442, issue #620): whether the step "Projeto" of the setup assistant
- * of the web asks for a project. `optional` (default, the owner's request of 2026-12-06) lets the
- * person go on with the path blank and confirms the run with no project; `required` keeps the step
- * shut until a folder is chosen, as it was.
+ * of the web asks for a project. `optional` (default, the owner's request of 2026-12-06) adds the
+ * button Pular, which goes on with no project and confirms only the run; `required` has no Pular and
+ * keeps the step shut until a folder is chosen, as it was.
  */
 export const WEB_SETUP_PROJECT_MODES = ['optional', 'required'] as const;
 export type WebSetupProjectMode = (typeof WEB_SETUP_PROJECT_MODES)[number];

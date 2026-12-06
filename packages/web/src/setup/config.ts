@@ -22,7 +22,7 @@ export interface SetupWebConfig {
   readonly gitInit: WebSetupGitInitMode;
   /** `web.setup.first_run`: whether the assistant opens by itself when the daemon says a first run is needed. */
   readonly firstRun: WebSetupFirstRunMode;
-  /** `web.setup.project` (N442): whether the step "Projeto" can be left blank (`optional`) or must name a folder (`required`). */
+  /** `web.setup.project` (N442): whether the step "Projeto" can be skipped with Pular (`optional`) or must name a folder (`required`). */
   readonly project: WebSetupProjectMode;
 }
 
