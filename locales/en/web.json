@@ -2175,6 +2175,8 @@
     "exit": "Leave",
     "next": "Continue",
     "confirm": "Confirm and start",
+    "skip": "Skip",
+    "doneNoProject": "Setup complete. Open a project whenever you like.",
     "footer": "step {{step}} of {{total}} · Esc goes back a step",
     "created": "Project {{name}} opened.",
     "palette": {
@@ -2292,6 +2294,8 @@
       "accountsBadge": "{{ready}} of {{total}}",
       "accounts": "accounts ready; the others stay for later (in Settings)",
       "projectBadge": "project",
+      "noProjectBadge": "no project",
+      "noProject": "No project for now; open one whenever you like.",
       "as": "as",
       "withGit": "· with git init",
       "presetBadge": "preset"

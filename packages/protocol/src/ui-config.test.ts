@@ -22,6 +22,7 @@ import {
   WEB_DICTATION_PARTIAL_MODES,
   WEB_SETUP_FIRST_RUN_MODES,
   WEB_SETUP_GIT_INIT_MODES,
+  WEB_SETUP_PROJECT_MODES,
   WEB_SIDE_CHAT_CONTEXT_MODES,
   WEB_SIDE_CHAT_DOCK_MODES,
   WEB_WORKFLOWS_EDITOR_MODES,
@@ -359,7 +360,14 @@ describe('ui.* schemas of the terminal', () => {
 
   it('has the modes of web.setup.git_init and of web.side_chat (P9b of Phase 12, [proposta])', () => {
     expect([...WEB_SETUP_GIT_INIT_MODES]).toEqual(['ask', 'always', 'never']);
-    expect(WebSetupConfigSchema.parse({})).toEqual({ git_init: 'ask', first_run: 'auto' });
+    expect(WebSetupConfigSchema.parse({})).toEqual({
+      git_init: 'ask',
+      first_run: 'auto',
+      project: 'optional',
+    });
+    expect([...WEB_SETUP_PROJECT_MODES]).toEqual(['optional', 'required']);
+    expect(WebSetupConfigSchema.parse({ project: 'required' }).project).toBe('required');
+    expect(WebSetupConfigSchema.safeParse({ project: 'never' }).success).toBe(false);
     expect([...WEB_SETUP_FIRST_RUN_MODES]).toEqual(['auto', 'manual']);
     expect(WebSetupConfigSchema.safeParse({ first_run: 'later' }).success).toBe(false);
     for (const mode of WEB_SETUP_GIT_INIT_MODES) {

@@ -2175,6 +2175,8 @@
     "exit": "Sair",
     "next": "Continuar",
     "confirm": "Confirmar e começar",
+    "skip": "Pular",
+    "doneNoProject": "Configuração concluída. Abra um projeto quando quiser.",
     "footer": "passo {{step}} de {{total}} · Esc volta um passo",
     "created": "Projeto {{name}} aberto.",
     "palette": {
@@ -2292,6 +2294,8 @@
       "accountsBadge": "{{ready}} de {{total}}",
       "accounts": "contas prontas; as demais ficam para depois (nas Configurações)",
       "projectBadge": "projeto",
+      "noProjectBadge": "sem projeto",
+      "noProject": "Nenhum projeto agora; abra um quando quiser.",
       "as": "como",
       "withGit": "· com git init",
       "presetBadge": "preset"

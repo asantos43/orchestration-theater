@@ -6,6 +6,7 @@ import type {
   SetupRunView,
   StartProfileLoginResult,
   WebSetupGitInitMode,
+  WebSetupProjectMode,
 } from '@otheater/protocol';
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,10 +51,12 @@ export interface SetupWizardProps {
   readonly api: WizardApi;
   /** `web.setup.git_init`. */
   readonly mode: WebSetupGitInitMode;
+  /** `web.setup.project` (N442): with `optional` the step Projeto has the button Pular. */
+  readonly projectMode: WebSetupProjectMode;
   /** The folders of the projects there are already (the picker's list). */
   readonly suggestions: readonly string[];
-  /** The assistant is over: the project is open (and the run confirmed). */
-  readonly onDone: (result: OpenScenarioResult) => void;
+  /** The assistant is over: the run is confirmed and the project is open (`undefined` when it was skipped). */
+  readonly onDone: (result: OpenScenarioResult | undefined) => void;
   /** The person left. The run stays in the daemon, so the next opening picks it up. */
   readonly onClose: () => void;
   /** Opens the Settings tab (the accounts are added there). */
@@ -92,7 +95,7 @@ const STEP_KEYS: Record<WizardStep, string> = {
  */
 export function SetupWizard(props: SetupWizardProps) {
   const { t } = useTranslation();
-  const { api, mode } = props;
+  const { api, mode, projectMode } = props;
   const stores = useDaemonStores();
   // Without a daemon (`sample`), the first step says what the mockup says: the versions, the note and the text (N440).
   const sampleMode = useApiClient() === undefined;
@@ -198,20 +201,33 @@ export function SetupWizard(props: SetupWizardProps) {
     go(before);
   };
 
+  /**
+   * Leaves the step Projeto. The accounts that are ready are the answer to `detect`; the run goes to
+   * `preset`. Skipping (N442, `web.setup.project: optional`) drops the folder, so the assistant opens
+   * no project at the end; choosing a folder again, after going back, brings it back.
+   */
+  const leaveProject = (skip: boolean) => {
+    if (run === undefined) return;
+    work(async () => {
+      const answered = await api.setup.submit(run.id, {
+        step: 'detect',
+        input: { accounts: readyAccounts(profiles, logged) },
+      });
+      take(answered);
+      if (skip) {
+        setDraft(EMPTY_PROJECT_DRAFT);
+        created.current = undefined;
+      }
+      setPreset((current) => current ?? presetStart(answered));
+      go('preset');
+    });
+  };
+
   const next = () => {
     if (gate !== undefined || run === undefined) return;
     const after = nextStep(step);
     if (step === 'project') {
-      // The accounts that are ready are the answer to `detect`; the run goes to `preset`.
-      work(async () => {
-        const answered = await api.setup.submit(run.id, {
-          step: 'detect',
-          input: { accounts: readyAccounts(profiles, logged) },
-        });
-        take(answered);
-        setPreset((current) => current ?? presetStart(answered));
-        go('preset');
-      });
+      leaveProject(false);
       return;
     }
     if (step === 'preset') {
@@ -230,11 +246,27 @@ export function SetupWizard(props: SetupWizardProps) {
     if (after !== undefined) go(after);
   };
 
-  /** The project first (the part that can fail), then the confirmation of the run. */
+  /**
+   * The project first (the part that can fail), then the confirmation of the run. With no project
+   * (skipped, `web.setup.project: optional`) only the run is confirmed.
+   */
   const confirm = () => {
     if (run === undefined || busy) return;
     setBusy(true);
     setFailure(undefined);
+    if (draft.inspected === undefined && created.current === undefined) {
+      api.setup.confirm(run.id).then(
+        () => {
+          setBusy(false);
+          props.onDone(undefined);
+        },
+        (error: unknown) => {
+          setBusy(false);
+          setFailure(errorText(error));
+        },
+      );
+      return;
+    }
     const opening =
       created.current === undefined
         ? creation.create(draft)
@@ -488,17 +520,23 @@ export function SetupWizard(props: SetupWizardProps) {
           </span>
           <span>{t('setup.review.accounts')}</span>
         </li>
-        <li>
-          <span className="badge ok">{t('setup.review.projectBadge')}</span>
-          <span>
-            <code>{draft.inspected?.path ?? ''}</code> {t('setup.review.as')} <b>{draft.name}</b>
-            {draft.inspected !== undefined &&
-            !hasGit(draft.inspected) &&
-            initFor(draft.inspected, mode, draft.switchOn) !== undefined
-              ? ` ${t('setup.review.withGit')}`
-              : ''}
-          </span>
-        </li>
+        {draft.inspected === undefined ? (
+          <li>
+            <span className="badge warn">{t('setup.review.noProjectBadge')}</span>
+            <span>{t('setup.review.noProject')}</span>
+          </li>
+        ) : (
+          <li>
+            <span className="badge ok">{t('setup.review.projectBadge')}</span>
+            <span>
+              <code>{draft.inspected.path}</code> {t('setup.review.as')} <b>{draft.name}</b>
+              {!hasGit(draft.inspected) &&
+              initFor(draft.inspected, mode, draft.switchOn) !== undefined
+                ? ` ${t('setup.review.withGit')}`
+                : ''}
+            </span>
+          </li>
+        )}
         <li>
           <span className="badge ok">{t('setup.review.presetBadge')}</span>
           <span>
@@ -613,6 +651,19 @@ export function SetupWizard(props: SetupWizardProps) {
           <button className="btn" type="button" id="wiz-back" disabled={busy} onClick={back}>
             {index === 0 ? t('setup.exit') : t('setup.back')}
           </button>
+          {step === 'project' && projectMode === 'optional' ? (
+            <button
+              className="btn"
+              type="button"
+              id="wiz-skip"
+              disabled={blocked}
+              onClick={() => {
+                leaveProject(true);
+              }}
+            >
+              {t('setup.skip')}
+            </button>
+          ) : null}
           <button
             className="btn pri"
             type="button"

@@ -3251,7 +3251,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       terminal: { input: 'line' },
       workflows: { editor: 'sync', graph_fit: 'mockup', graph_max_height: 430 },
       dictation: { partial: 'show', on_stop: 'insert' },
-      setup: { git_init: 'ask', first_run: 'auto' },
+      setup: { git_init: 'ask', first_run: 'auto', project: 'optional' },
       side_chat: { dock: 'auto', context: 'active_tab' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
@@ -3344,7 +3344,15 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
   });
 
   it('web.setup.git_init and web.side_chat (P9b, [proposta]): defaults, modes and bad values', () => {
-    expect(parseConfig('').web.setup).toEqual({ git_init: 'ask', first_run: 'auto' });
+    expect(parseConfig('').web.setup).toEqual({
+      git_init: 'ask',
+      first_run: 'auto',
+      project: 'optional',
+    });
+    expect(parseConfig('web:\n  setup:\n    project: required\n').web.setup.project).toBe(
+      'required',
+    );
+    expect(() => parseConfig('web:\n  setup:\n    project: never\n')).toThrow(InvalidInput);
     expect(parseConfig('web:\n  setup:\n    first_run: manual\n').web.setup.first_run).toBe(
       'manual',
     );
