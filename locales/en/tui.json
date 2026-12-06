@@ -1,4 +1,13 @@
 {
+  "roles": {
+    "director": "Director",
+    "consultant": "Consultant",
+    "author": "Author",
+    "reviewer": "Reviewer",
+    "scriptwriter": "Scriptwriter",
+    "actor": "Actor",
+    "critic": "Critic"
+  },
   "groups": {
     "layout": "Layout",
     "tabs": "Tabs",
@@ -2286,7 +2295,7 @@
     "state": {
       "title": "Actors of the turn",
       "count": "{{count}} actors",
-      "director": "Orchestrator",
+      "director": "Director",
       "working": "working",
       "thinking": "thinking",
       "waiting": "waiting for you",

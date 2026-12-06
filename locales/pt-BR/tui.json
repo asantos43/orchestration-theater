@@ -1,4 +1,13 @@
 {
+  "roles": {
+    "director": "Diretor",
+    "consultant": "Consultor",
+    "author": "Autor",
+    "reviewer": "Revisor",
+    "scriptwriter": "Roteirista",
+    "actor": "Ator",
+    "critic": "Crítico"
+  },
   "groups": {
     "layout": "Layout",
     "tabs": "Abas",
@@ -2286,7 +2295,7 @@
     "state": {
       "title": "Atores do turno",
       "count": "{{count}} atores",
-      "director": "Orquestrador",
+      "director": "Diretor",
       "working": "trabalhando",
       "thinking": "pensando",
       "waiting": "esperando você",

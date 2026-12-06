@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import '../../styles/work.css';
 import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
+import { roleName } from '../../role-name.js';
 import { useTuiTranslate } from '../../tui-translate.js';
 
 interface DropMark {
@@ -53,10 +54,7 @@ function RoleCard(props: {
   };
 
   return (
-    <Card
-      id={`settings.role.${props.role.role}`}
-      title={t(`settings.roles.names.${props.role.role}`, { defaultValue: props.role.role })}
-    >
+    <Card id={`settings.role.${props.role.role}`} title={roleName(t, props.role.role)}>
       {props.ids.length === 0 ? (
         <p className="faint">{tui('settings.role.none')}</p>
       ) : (
