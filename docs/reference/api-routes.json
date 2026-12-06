@@ -5909,6 +5909,95 @@
       }
     },
     {
+      "id": "addExecutor",
+      "method": "POST",
+      "path": "/v1/executors",
+      "kind": "json",
+      "scope": "admin",
+      "summary": "Registers an Executor (model, effort and account) without placing it in a role list",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "409": [
+          "conflict"
+        ],
+        "500": [
+          "internal"
+        ],
+        "503": [
+          "unavailable"
+        ]
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "idempotency-key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[\\x21-\\x7e]+$"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "effort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "presetExpand": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "profileId",
+          "model"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "changeExecutorEffort",
       "method": "POST",
       "path": "/v1/executors/effort",
@@ -29397,6 +29486,13 @@
                                         "items": {
                                           "$ref": "#/$defs/__schema12"
                                         }
+                                      },
+                                      "roleLists": {
+                                        "maxItems": 16,
+                                        "type": "array",
+                                        "items": {
+                                          "$ref": "#/$defs/__schema17"
+                                        }
                                       }
                                     },
                                     "required": [
@@ -30168,6 +30264,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -30263,6 +30362,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema18"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema19"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema20"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema19": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema20": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -30595,6 +30737,13 @@
                           "type": "array",
                           "items": {
                             "$ref": "#/$defs/__schema11"
+                          }
+                        },
+                        "roleLists": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema16"
                           }
                         }
                       },
@@ -31308,6 +31457,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -31403,6 +31555,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema16": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema17"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema18"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema19"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema19": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -31771,6 +31966,13 @@
                           "items": {
                             "$ref": "#/$defs/__schema11"
                           }
+                        },
+                        "roleLists": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema16"
+                          }
                         }
                       },
                       "required": [
@@ -32483,6 +32685,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -32578,6 +32783,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema16": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema17"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema18"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema19"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema19": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -32945,6 +33193,13 @@
                           "items": {
                             "$ref": "#/$defs/__schema11"
                           }
+                        },
+                        "roleLists": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema16"
+                          }
                         }
                       },
                       "required": [
@@ -33657,6 +33912,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -33752,6 +34010,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema16": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema17"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema18"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema19"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema19": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -34119,6 +34420,13 @@
                           "items": {
                             "$ref": "#/$defs/__schema11"
                           }
+                        },
+                        "roleLists": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema16"
+                          }
                         }
                       },
                       "required": [
@@ -34831,6 +35139,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -34926,6 +35237,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema16": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema17"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema18"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema19"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema19": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -35293,6 +35647,13 @@
                           "items": {
                             "$ref": "#/$defs/__schema11"
                           }
+                        },
+                        "roleLists": {
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema16"
+                          }
                         }
                       },
                       "required": [
@@ -36005,6 +36366,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -36100,6 +36464,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema16": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema17"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema17": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema18"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema19"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema18": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema19": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       },
@@ -36301,6 +36708,13 @@
                     "items": {
                       "$ref": "#/$defs/__schema4"
                     }
+                  },
+                  "roleLists": {
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema9"
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -36356,6 +36770,9 @@
                   "llama-cpp",
                   "ollama"
                 ]
+              },
+              "presetExpand": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -36450,6 +36867,49 @@
               "type": "string",
               "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
             }
+          },
+          "__schema9": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "description": "A role of the role registry: one of the 7 official roles, or <bundle>/<role> or user/<role>."
+              },
+              "executors": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema10"
+                }
+              }
+            },
+            "required": [
+              "role",
+              "executors"
+            ],
+            "additionalProperties": false
+          },
+          "__schema10": {
+            "type": "object",
+            "properties": {
+              "executorId": {
+                "$ref": "#/$defs/__schema11"
+              },
+              "request": {
+                "$ref": "#/$defs/__schema12"
+              }
+            },
+            "additionalProperties": false
+          },
+          "__schema11": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "__schema12": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
           }
         }
       }

@@ -231,3 +231,63 @@ select[aria-invalid='true'] {
   display: inline-flex;
   gap: 4px;
 }
+
+/* The role editor (N448, issue #630): the list of a role with "+ Adicionar", the effort of each item,
+   up/down/remove and the bar of the changes not saved yet. Used by the tab Papéis and by the page
+   Confirmar. [proposta] */
+.role-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.role-editor .mp-efforts,
+.re-addpanel .mp-efforts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.role-editor .re-id {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.role-editor .re-efforts-item {
+  margin-left: auto;
+}
+.role-editor .re-tools {
+  display: inline-flex;
+  gap: 4px;
+}
+.re-addpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--panel);
+}
+.re-addpanel label,
+.re-addpanel .re-pick-efforts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+.re-addpanel select {
+  min-width: 180px;
+}
+.re-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.rev-roles .rev-edit {
+  margin-left: 8px;
+}
+.rev-roles .rev-editor > td {
+  background: var(--panel);
+}

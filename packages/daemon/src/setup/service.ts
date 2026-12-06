@@ -17,6 +17,7 @@ import {
   type ModelCatalog,
   type ModelInfo,
   type ProfileFact,
+  type RoleId,
   type RolePresetName,
   type SetupFlow,
   type SetupRunRecord,
@@ -44,6 +45,7 @@ import {
   type SetupRedetectResult,
   type SetupPrompt,
   type SetupResult,
+  type SetupRoleEdit,
   type SetupRolePlacement,
   type SetupRunView,
   type SetupStepId,
@@ -146,6 +148,8 @@ interface RunFacts {
   readonly givenBudgets: readonly SetupBudget[];
   /** N333: the roles given at the review to Executors of the run. */
   readonly placements: readonly ResolvedPlacement[];
+  /** N448: the whole lists edited at the review, with each Executor named by id. */
+  readonly roleLists: readonly { readonly role: RoleId; readonly executors: readonly string[] }[];
   /** N334: what the `security` step got: `warn` (yes), `keep` (no) or `none` (not asked). */
   readonly security: 'warn' | 'keep' | 'none';
   readonly notes: readonly SetupNote[];
@@ -213,6 +217,30 @@ function resolvePlacements(
   });
 }
 
+/**
+ * N448: the lists of roles of an answer with each entry named by id. A `request` is the index in
+ * `executors` of the same answer, as in the placements.
+ */
+function resolveRoleLists(
+  lists: readonly SetupRoleEdit[],
+  registered: readonly SetupExecutor[],
+): { role: RoleId; executors: string[] }[] {
+  return lists.map((list) => ({
+    role: list.role,
+    executors: list.executors.map((entry) => {
+      const executorId =
+        entry.executorId ??
+        (entry.request === undefined ? undefined : registered[entry.request]?.id);
+      if (executorId === undefined) {
+        throw new InvalidInput(
+          `The request ${String(entry.request)} is not one of the Executors this answer registers`,
+        );
+      }
+      return executorId;
+    }),
+  }));
+}
+
 function factsOf(done: readonly SetupDoneStep[]): RunFacts {
   let accounts: string[] | null = null;
   let preset: RolePresetName | null = null;
@@ -220,6 +248,7 @@ function factsOf(done: readonly SetupDoneStep[]): RunFacts {
   let registered: SetupExecutor[] = [];
   let givenBudgets: SetupBudget[] = [];
   let placements: ResolvedPlacement[] = [];
+  let roleLists: { role: RoleId; executors: string[] }[] = [];
   let security: RunFacts['security'] = 'none';
   const notes: SetupNote[] = [];
   for (const entry of done) {
@@ -246,12 +275,23 @@ function factsOf(done: readonly SetupDoneStep[]): RunFacts {
         registered = [...entry.output.executors];
         givenBudgets = [...entry.input.budgets];
         placements = resolvePlacements(entry.input.roles, entry.output.executors);
+        roleLists = resolveRoleLists(entry.input.roleLists ?? [], entry.output.executors);
         notes.push(...entry.output.notes);
         break;
       }
     }
   }
-  return { accounts, preset, discovered, registered, givenBudgets, placements, security, notes };
+  return {
+    accounts,
+    preset,
+    discovered,
+    registered,
+    givenBudgets,
+    placements,
+    roleLists,
+    security,
+    notes,
+  };
 }
 
 /** One change of `config.yaml` the confirmation makes. */
@@ -648,6 +688,7 @@ export class SetupService {
       registered: facts.registered,
       givenBudgets: facts.givenBudgets,
       placements: facts.placements,
+      roleLists: facts.roleLists,
       carriedNotes: facts.notes,
       security:
         this.#o.layer3 === undefined
@@ -864,6 +905,7 @@ export class SetupService {
         ...(request.alias === undefined ? {} : { alias: request.alias }),
         ...(request.localUrl === undefined ? {} : { localUrl: request.localUrl }),
         ...(request.localServer === undefined ? {} : { localServer: request.localServer }),
+        ...(request.presetExpand === undefined ? {} : { presetExpand: request.presetExpand }),
         testSession: 'off',
         dryRun: true,
       });
@@ -922,6 +964,24 @@ export class SetupService {
       placed.add(placement.executorId);
       if (new Set(placement.roles).size !== placement.roles.length) {
         throw new InvalidInput(`A role is repeated for ${placement.executorId}`);
+      }
+    }
+    // N448: the lists edited at the review name Executors of the run (the ones the catalogs found
+    // and not left out, the ones this answer registers) or ones the file already holds.
+    const listed = new Set<string>();
+    const inFile = new Set(Object.keys(config.executors.entries));
+    for (const list of resolveRoleLists(input.roleLists ?? [], registered)) {
+      if (listed.has(list.role)) throw new InvalidInput(`The list of ${list.role} is given twice`);
+      listed.add(list.role);
+      if (new Set(list.executors).size !== list.executors.length) {
+        throw new InvalidInput(`An Executor is repeated in the list of ${list.role}`);
+      }
+      for (const id of list.executors) {
+        if (!taken.has(id) && !inFile.has(id)) {
+          throw new InvalidInput(
+            `The Executor ${id} is not one of this run nor registered in the file: only those can be in the list of ${list.role}`,
+          );
+        }
       }
     }
     const seen = new Set<string>();

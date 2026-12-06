@@ -8,6 +8,7 @@ import type {
   SetupStepId,
   SetupStepSubmission,
 } from '@otheater/protocol';
+import { editsToInput, type ReviewEdits } from './review.js';
 
 /*
  * The logic of the setup assistant of the web (P9b of docs/32), with no React. The mockup has five
@@ -204,4 +205,24 @@ export async function advanceToReview(
     current = await setup.submit(current.id, answer);
   }
   return current;
+}
+
+/**
+ * Writes the lists edited on the page Confirmar (N448): the run goes back to `executors` (which takes
+ * that answer back; the answers before it stay) and answers it again with the new Executors and the
+ * lists, so the plan of `review` is the one Confirmar writes. Nothing is written to the file here.
+ */
+export async function applyReviewEdits(
+  setup: SetupApi,
+  run: SetupRunView,
+  edits: ReviewEdits,
+  newExecutor: 'only_here' | 'presets',
+): Promise<SetupRunView> {
+  if (Object.keys(edits).length === 0) return run;
+  const { executors, roleLists } = editsToInput(edits, newExecutor);
+  const at = await backToStep(setup, run, 'executors');
+  return setup.submit(at.id, {
+    step: 'executors',
+    input: { executors, budgets: [], exclude: [], roles: [], roleLists },
+  });
 }

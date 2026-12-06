@@ -3252,6 +3252,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       workflows: { editor: 'sync', graph_fit: 'mockup', graph_max_height: 430 },
       dictation: { partial: 'show', on_stop: 'insert' },
       setup: { git_init: 'ask', first_run: 'auto', project: 'optional' },
+      roles: { add_at: 'end', add_accounts: 'signed_in', new_executor: 'only_here' },
       side_chat: { dock: 'auto', context: 'active_tab' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
@@ -3367,6 +3368,22 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     expect(() => parseConfig('web:\n  setup:\n    git_init: maybe\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  side_chat:\n    dock: float\n')).toThrow(InvalidInput);
     expect(() => parseConfig('web:\n  side_chat:\n    context: all\n')).toThrow(InvalidInput);
+  });
+
+  it('web.roles (N448, [proposta]): defaults, modes and bad values', () => {
+    expect(parseConfig('').web.roles).toEqual({
+      add_at: 'end',
+      add_accounts: 'signed_in',
+      new_executor: 'only_here',
+    });
+    const roles = parseConfig(
+      'web:\n  roles:\n    add_at: start\n    add_accounts: all\n    new_executor: presets\n',
+    ).web.roles;
+    expect(roles).toEqual({ add_at: 'start', add_accounts: 'all', new_executor: 'presets' });
+    expect(() => parseConfig('web:\n  roles:\n    add_at: middle\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  roles:\n    add_accounts: none\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  roles:\n    new_executor: always\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  roles:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('rejects a mode that does not exist, a relative folder and a number out of range', () => {

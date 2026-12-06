@@ -20,9 +20,10 @@ import { failureText, type PageTools, type Tone } from './actions.js';
 import { LiveExecutors } from './executors.js';
 import { SettingsHeader } from './header.js';
 import { LiveLimits } from './limits.js';
-import { LiveRoles } from './roles.js';
+import { LiveRoles, type RolesEditorEnv } from './roles.js';
+import { accountsOfProfiles, rolesConfigOf } from './roles-config.js';
 import { LiveSubscriptions } from './subscriptions.js';
-import { limitsOf, useSettingsApi, useSettingsData } from './use-settings.js';
+import { limitsOf, useSettingsApi, useSettingsData, type SettingsData } from './use-settings.js';
 import { Row } from './sample-pages.js';
 import type { ApiClient } from '@otheater/client';
 
@@ -50,6 +51,17 @@ function ScenarioOverride(props: { readonly overrides: Readonly<Record<string, u
       <p className="faint">{tui('settings.result.readOnly')}</p>
     </Card>
   );
+}
+
+/** What the Roles page needs to edit the lists: the Executors, the accounts it offers and the keys of `web.roles`. */
+function rolesEditorOf(data: SettingsData, tools: PageTools): RolesEditorEnv {
+  const config = rolesConfigOf(data.config.config);
+  return {
+    tools,
+    executors: data.executors,
+    accounts: accountsOfProfiles(data.profiles, config.addAccounts),
+    config,
+  };
 }
 
 /**
@@ -221,7 +233,12 @@ export function LiveSettings(props: { readonly client: ApiClient }) {
                   <LiveExecutors executors={data.executors} tools={tools} />
                 ) : null}
                 {shell.settingsSub === 'roles' ? (
-                  <LiveRoles roles={data.roles} draft={rolesDraft} onDraft={setRolesDraft} />
+                  <LiveRoles
+                    roles={data.roles}
+                    draft={rolesDraft}
+                    onDraft={setRolesDraft}
+                    editor={rolesEditorOf(data, tools)}
+                  />
                 ) : null}
                 {shell.settingsSub === 'limits' ? (
                   <LiveLimits

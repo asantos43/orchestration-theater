@@ -871,6 +871,37 @@ export const WebSetupConfigSchema = z.strictObject({
 export type WebSetupConfig = z.output<typeof WebSetupConfigSchema>;
 
 /**
+ * `web.roles.add_at` [proposta] (N448, issue #630): where "+ Adicionar" of the role editor puts a new
+ * item in the list. `end` (default) after the last; `start` before the first (it becomes the head).
+ */
+export const WEB_ROLES_ADD_AT_MODES = ['end', 'start'] as const;
+export type WebRolesAddAtMode = (typeof WEB_ROLES_ADD_AT_MODES)[number];
+
+/**
+ * `web.roles.add_accounts` [proposta] (N448): which accounts "+ Adicionar" offers. `signed_in`
+ * (default) only the ones that can serve now (a key in the vault or a valid login); `all` every
+ * account, the ones with no login included (the list of models of such an account may be empty).
+ */
+export const WEB_ROLES_ADD_ACCOUNTS_MODES = ['signed_in', 'all'] as const;
+export type WebRolesAddAccountsMode = (typeof WEB_ROLES_ADD_ACCOUNTS_MODES)[number];
+
+/**
+ * `web.roles.new_executor` [proposta] (N448): what an Executor the editor creates does besides
+ * entering the list. `only_here` (default) keeps it out of the presets of the other roles
+ * (`preset_expand: false`); `presets` lets the presets use it, as `ot executor add` does.
+ */
+export const WEB_ROLES_NEW_EXECUTOR_MODES = ['only_here', 'presets'] as const;
+export type WebRolesNewExecutorMode = (typeof WEB_ROLES_NEW_EXECUTOR_MODES)[number];
+
+/** `web.roles` (N448): the role editor of the Roles tab and of the step Confirmar. */
+export const WebRolesConfigSchema = z.strictObject({
+  add_at: z.enum(WEB_ROLES_ADD_AT_MODES).default('end'),
+  add_accounts: z.enum(WEB_ROLES_ADD_ACCOUNTS_MODES).default('signed_in'),
+  new_executor: z.enum(WEB_ROLES_NEW_EXECUTOR_MODES).default('only_here'),
+});
+export type WebRolesConfig = z.output<typeof WebRolesConfigSchema>;
+
+/**
  * `web.side_chat.dock` [proposta] (P9b): where the side chat (the conversation that runs beside the
  * main one, with no effect on it) opens. `auto` (default) docks it beside the work panel when the
  * width allows and opens it as a tab when not; `tab` always as a tab; `off` has no side chat.

@@ -12,6 +12,7 @@ import {
   type InspectFolderResult,
   type OpenScenarioBody,
   type OpenScenarioResult,
+  type SetupModels,
   type SetupPrompt,
   type SetupRunView,
   type SetupStepId,
@@ -31,6 +32,8 @@ export interface WizardApi {
   readonly setup: SetupApi;
   readonly login: Pick<SettingsApi, 'startLogin' | 'submitLoginCode' | 'cancelLogin'>;
   inspect(path: string): Promise<InspectFolderResult>;
+  /** The models an account lists, for the role editor of the page Confirmar (N448); the example data has none. */
+  models?(profileId: string): Promise<SetupModels>;
   /** Opens the project; the `Idempotency-Key` is the caller's, so a retry of the same press repeats nothing. */
   createProject(body: OpenScenarioBody, idempotencyKey: string): Promise<OpenScenarioResult>;
 }
@@ -46,6 +49,12 @@ export function wizardApiOf(client: ApiClient): WizardApi {
       cancelLogin: (profileId) => settings.cancelLogin(profileId),
     },
     inspect: (path) => client.inspectFolder(path),
+    ...(settings.setup === undefined
+      ? {}
+      : {
+          models: (profileId: string) =>
+            settings.setup?.models(profileId) ?? Promise.reject(new Error('no models')),
+        }),
     createProject: (body, idempotencyKey) =>
       client.call(API_ROUTES.openScenario, {
         body,

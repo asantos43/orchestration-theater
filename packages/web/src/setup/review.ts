@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { SetupExecutor, SetupNote, SetupPlan } from '@otheater/protocol';
+import type {
+  ApiExecutor,
+  SetupExecutor,
+  SetupExecutorRequest,
+  SetupNote,
+  SetupPlan,
+  SetupRoleEdit,
+} from '@otheater/protocol';
+import { resolved, type EditorItem } from '../panes/settings/role-editor-model.js';
 
 /** The efforts an Executor id may end its model with (`<model>-<effort>@<client>/<profile>`). */
 const EFFORTS: readonly string[] = ['low', 'medium', 'high'];
@@ -104,4 +112,87 @@ export function groupByRole(items: readonly LeftOut[]): { role: string; items: L
   const groups = new Map<string, LeftOut[]>();
   for (const item of items) groups.set(item.role, [...(groups.get(item.role) ?? []), item]);
   return [...groups].map(([role, list]) => ({ role, items: list }));
+}
+
+// ---- the lists edited on the page Confirmar (N448, issue #630) ----------------------------------
+
+/** The roles the person edited here: the whole list of each, in the order they left it. Nothing is written before Confirmar. */
+export type ReviewEdits = Readonly<Record<string, readonly EditorItem[]>>;
+
+/** The Executors of the plan as the role editor knows Executors (what exists once the run is confirmed). */
+export function executorsOfPlan(plan: SetupPlan): readonly ApiExecutor[] {
+  return plan.executors.map((executor) => {
+    const slash = executor.profileId.indexOf('/');
+    return {
+      id: executor.id,
+      profileId: executor.profileId,
+      client: slash < 0 ? executor.profileId : executor.profileId.slice(0, slash),
+      profile: slash < 0 ? executor.profileId : executor.profileId.slice(slash + 1),
+      model: executor.model,
+      effort: executor.effort,
+      provider: executor.provider,
+      validity: 'valid',
+      invalidReason: null,
+      configured: false,
+      roles: [],
+    };
+  });
+}
+
+/** The ids of the list of a role as the page shows it: the edit when there is one, else the plan's. */
+export function roleIdsOf(plan: SetupPlan, role: string, edits: ReviewEdits): readonly string[] {
+  const edited = edits[role];
+  if (edited !== undefined) return edited.map((item) => item.id);
+  return plan.roles.find((entry) => entry.role === role)?.executors ?? [];
+}
+
+/**
+ * `edits` with the list of `role` replaced by `items`; the edit is dropped when it leaves the list as
+ * the plan has it (and every item is one the plan already holds).
+ */
+export function withRoleEdit(
+  plan: SetupPlan,
+  edits: ReviewEdits,
+  role: string,
+  items: readonly EditorItem[],
+): ReviewEdits {
+  const base = plan.roles.find((entry) => entry.role === role)?.executors ?? [];
+  const same =
+    items.length === base.length && items.every((item, at) => item.exists && item.id === base[at]);
+  const rest = Object.fromEntries(Object.entries(edits).filter(([name]) => name !== role));
+  return same ? rest : { ...rest, [role]: items };
+}
+
+/**
+ * What the executors step is answered again with so the edits are written on Confirmar: the new
+ * Executors the lists name (`presetExpand: false` unless `presets`), and the whole list of each role
+ * edited, an Executor of the run by id and a new one by the index of its request.
+ */
+export function editsToInput(
+  edits: ReviewEdits,
+  newExecutor: 'only_here' | 'presets',
+): { readonly executors: SetupExecutorRequest[]; readonly roleLists: SetupRoleEdit[] } {
+  const executors: SetupExecutorRequest[] = [];
+  const at = new Map<string, number>();
+  const roleLists: SetupRoleEdit[] = [];
+  for (const [role, items] of Object.entries(edits)) {
+    for (const create of resolved(items).toCreate) {
+      if (at.has(create.expectedId)) continue;
+      at.set(create.expectedId, executors.length);
+      executors.push({
+        profileId: create.profileId,
+        model: create.model,
+        ...(create.effort === null ? {} : { effort: create.effort }),
+        ...(newExecutor === 'only_here' ? { presetExpand: false } : {}),
+      });
+    }
+    roleLists.push({
+      role,
+      executors: items.map((item) => {
+        const request = item.exists ? undefined : at.get(item.id);
+        return request === undefined ? { executorId: item.id } : { request };
+      }),
+    });
+  }
+  return { executors, roleLists };
 }

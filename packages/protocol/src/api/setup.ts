@@ -255,6 +255,11 @@ export const SetupExecutorRequestSchema = z.strictObject({
   alias: z.string().min(1).max(64).optional(),
   localUrl: z.string().min(1).max(512).optional(),
   localServer: z.enum(LOCAL_SERVERS).optional(),
+  /**
+   * N448 [proposta]: `false` keeps the Executor out of the presets of the roles that have no list of
+   * their own (`preset_expand`); the review that edits the lists sets it for the Executors it adds.
+   */
+  presetExpand: z.boolean().optional(),
 });
 export type SetupExecutorRequest = z.infer<typeof SetupExecutorRequestSchema>;
 
@@ -311,6 +316,36 @@ export const SetupRolePlacementSchema = z
   });
 export type SetupRolePlacement = z.infer<typeof SetupRolePlacementSchema>;
 
+/** One entry of a role list the review edits: an Executor of the run, by id or by `request` index. */
+export const SetupRoleEditEntrySchema = z
+  .strictObject({
+    executorId: z.string().min(1).max(512).optional(),
+    request: z.number().int().min(0).max(31).optional(),
+  })
+  .superRefine((entry, ctx) => {
+    if ((entry.executorId === undefined) === (entry.request === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['executorId'],
+        message: 'name the Executor by exactly one of executorId and request',
+      });
+    }
+  });
+export type SetupRoleEditEntry = z.infer<typeof SetupRoleEditEntrySchema>;
+
+/**
+ * N448 [proposta]: the whole ordered list of one role, as the person left it at the review. The
+ * plan writes it in `roles.<role>.executors`, after the placements, in place of the list the preset
+ * (or the placements) gave; an empty list empties the role (the `role_emptied` warning applies). An
+ * entry is an Executor the catalogs found (not excluded), one the config already holds, or one
+ * registered by this answer (`request`).
+ */
+export const SetupRoleEditSchema = z.strictObject({
+  role: roleIdSchema(),
+  executors: z.array(SetupRoleEditEntrySchema).max(64),
+});
+export type SetupRoleEdit = z.infer<typeof SetupRoleEditSchema>;
+
 /**
  * `executors`: the Executors by API (or local) and the cap of each API account. An API account with
  * an Executor and no entry in `budgets` takes the suggested cap (`setup.suggested_budget`); an entry
@@ -331,6 +366,13 @@ export const SetupExecutorsInputSchema = z.strictObject({
    * of the run: found by the catalogs and not excluded, or registered by this answer.
    */
   roles: z.array(SetupRolePlacementSchema).max(64).default([]),
+  /**
+   * N448 [proposta]: the lists of roles the person edited at the review (the review goes back to
+   * this step with the same answer plus this field and, in `executors`, the new Executors the lists
+   * name by `request`). Absent: the plan keeps what the preset and the placements give. At most one
+   * list per role.
+   */
+  roleLists: z.array(SetupRoleEditSchema).max(16).optional(),
 });
 export const SetupExecutorsOutputSchema = z.strictObject({
   executors: z.array(SetupExecutorSchema),

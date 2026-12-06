@@ -824,7 +824,33 @@
       "next": "Próximo",
       "wait": "Esperar",
       "waitHint": "Esperar: aguarda o reset da cota sem rebaixar o modelo.",
-      "dragHint": "Arraste para reordenar (ou Alt+Cima e Alt+Baixo)"
+      "dragHint": "Arraste para reordenar (ou Alt+Cima e Alt+Baixo)",
+      "edit": {
+        "empty": "Nenhum Executor neste papel.",
+        "addTitle": "Adicionar Executor",
+        "account": "Conta",
+        "model": "Modelo",
+        "pickModel": "Escolha um modelo",
+        "efforts": "Esforços",
+        "effortsOf": "Esforços de {{model}}",
+        "effortOf": "Esforço de {{id}}",
+        "loadingModels": "Lendo os modelos da conta...",
+        "modelsFailed": "Não consegui ler os modelos da conta: {{message}}",
+        "noModels": "Esta conta não lista modelos.",
+        "new": "novo",
+        "up": "Subir {{id}}",
+        "down": "Descer {{id}}",
+        "remove": "Remover {{id}} do papel",
+        "add": "Adicionar",
+        "addButton": "+ Adicionar",
+        "cancel": "Cancelar",
+        "noAccounts": "Nenhuma conta pronta para adicionar Executores.",
+        "noCreate": "Não consigo criar o Executor novo: esta tela não tem a rota de cadastro.",
+        "saved": "{{role}}: lista salva com {{count}} Executor(es); {{created}} criado(s).",
+        "pending": "Alterações ainda não salvas.",
+        "discard": "Descartar",
+        "save": "Salvar"
+      }
     },
     "limits": {
       "title": "Limites do pipeline e de recursos",
@@ -2315,6 +2341,9 @@
         "account": "Conta"
       },
       "roleEmpty": "Nenhum Executor para este papel.",
+      "edit": "Editar",
+      "editDone": "Fechar",
+      "edited": "editado",
       "outOfReach": {
         "title": "Fora do alcance ({{count}})",
         "hint": "Modelos do preset que nenhuma conta alcança. Para usá-los, basta cadastrar uma conta do provedor.",
