@@ -15,7 +15,7 @@ export type ActorState = 'working' | 'thinking' | 'waiting' | 'paused' | 'done' 
 
 export interface ActorRow {
   readonly state: ActorState;
-  /** `D3 Middleware`, `Orquestrador`. */
+  /** `D3 Middleware`, `Diretor`. */
   readonly name: string;
   /** The Executor, as `model-effort@client/profile`. */
   readonly executor: string;

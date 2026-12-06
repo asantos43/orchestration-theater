@@ -114,7 +114,7 @@ interface Session {
 }
 
 /** The text box of the chat of the Director (it is enabled once a scenario is selected). */
-const chatBox = (page: Page) => page.locator('textarea[aria-label="Mensagem ao Orquestrador"]');
+const chatBox = (page: Page) => page.locator('textarea[aria-label="Mensagem ao Diretor"]');
 
 /** Opens the page with the one-use code, like `ot web`. */
 async function signIn(browser: Browser, harness: Harness, height = 900): Promise<Page> {
@@ -133,7 +133,7 @@ async function selectRepo(page: Page): Promise<void> {
   const item = page.locator('.side .item', { hasText: 'repo' }).first();
   await item.waitFor();
   await item.click();
-  await page.locator('textarea[aria-label="Mensagem ao Orquestrador"]:not([disabled])').waitFor();
+  await page.locator('textarea[aria-label="Mensagem ao Diretor"]:not([disabled])').waitFor();
 }
 
 /** Types the need in the chat and sends it with Enter. */
