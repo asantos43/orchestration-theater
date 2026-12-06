@@ -752,22 +752,23 @@ describe('SetupService gives roles to an Executor at the executors step (N333)',
     const plain = await service.submit(run.id, { step: 'executors', input: {} });
     if (plain.prompt?.step !== 'review') throw new Error('expected the review prompt');
     expect(plain.prompt.plan.roles.find((list) => list.role === 'author')?.executors).not.toEqual([
+      first,
       second,
     ]);
     await service.back(run.id);
     const review = await service.submit(run.id, {
       step: 'executors',
       input: {
-        roleLists: [{ role: 'author', executors: [{ executorId: second }, { executorId: first }] }],
+        roleLists: [{ role: 'author', executors: [{ executorId: first }, { executorId: second }] }],
       },
     });
     if (review.prompt?.step !== 'review') throw new Error('expected the review prompt');
     const list = review.prompt.plan.roles.find((entry) => entry.role === 'author');
-    expect(list?.executors).toEqual([second, first]);
+    expect(list?.executors).toEqual([first, second]);
     expect(review.prompt.plan.writes).toContain('roles.author.executors');
     await service.confirm(run.id);
     const config = await rig.config();
-    expect(config.roles.author?.executors).toEqual([second, first]);
+    expect(config.roles.author?.executors).toEqual([first, second]);
   });
 
   it('refuses a list with an Executor of no run, one left out, a repeat and a role given twice (N448)', async () => {

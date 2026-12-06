@@ -575,9 +575,11 @@ describe('the lists edited at the review (N448)', () => {
     expect(authorOf(result)).toEqual([API.id]);
   });
 
-  it('empty the role with an empty list', () => {
-    expect(authorOf(buildPlan(input({ roleLists: [{ role: 'author', executors: [] }] })))).toEqual(
-      [],
+  it('with an empty list, the file cannot hold it: the role takes the preset and a note says so', () => {
+    const result = buildPlan(input({ roleLists: [{ role: 'author', executors: [] }] }));
+    expect(result.plan.notes).toContainEqual(
+      expect.objectContaining({ code: 'role_emptied', role: 'author' }),
     );
+    expect(authorOf(result)).toEqual(authorOf(buildPlan(input())));
   });
 });

@@ -572,7 +572,6 @@ class FakeSetupRoutes {
       return Response.json(this.#view());
     }
     if (method === 'GET' && path === '/v1/setup/models/codex/api') {
-      this.calls.push('models:codex/api');
       return Response.json({
         profileId: 'codex/api',
         kind: 'api',
@@ -1133,6 +1132,7 @@ describe('the setup assistant in the api data mode', () => {
     next(container);
     await waitForStep(container, 'Confirmar');
 
+    const callsBeforeEdit = [...routes.calls];
     const author = query(wizard, 'tbody[data-role="author"]');
     click(query(author, '.rev-edit'));
     click(query(author, '.re-add'));
@@ -1155,7 +1155,7 @@ describe('the setup assistant in the api data mode', () => {
       'gpt-c-medium@codex/api',
     ]);
     // Nothing went to the daemon with the edit: the plan is still the one of the review.
-    expect(routes.calls.some((call) => call === 'back' || call === 'submit:executors')).toBe(false);
+    expect(routes.calls).toEqual(callsBeforeEdit);
 
     next(container);
     await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
