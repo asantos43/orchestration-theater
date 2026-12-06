@@ -518,6 +518,8 @@ class FakeSetupRoutes {
   readonly profileBodies: unknown[] = [];
   /** What the models of an account are (`GET /v1/setup/models/...`). */
   models: SetupModels | undefined;
+  /** The paths of the reads of the models of an account. */
+  readonly modelReads: string[] = [];
   /** The bodies the flow `add_account` got, by step. */
   readonly registered: unknown[] = [];
 
@@ -671,8 +673,11 @@ class FakeSetupRoutes {
       });
     }
     if (method === 'GET' && /^\/v1\/setup\/models\/[^/]+\/[^/]+$/.test(path)) {
-      this.calls.push('models');
-      return Response.json(this.models);
+      // Not in `calls`: the order of `calls` is the one of the run (the tests above compare it).
+      this.modelReads.push(path);
+      return this.models === undefined
+        ? Response.json({ code: 'not_found', message: 'no models' }, { status: 404 })
+        : Response.json(this.models);
     }
     if (method === 'POST' && path === '/v1/setup/add_account/start') {
       this.calls.push('add_account:start');
@@ -1328,7 +1333,7 @@ describe('the step Contas registers the account inside the assistant (N444)', ()
     );
     await settle(() => wizard.querySelector('.modelpick') !== null, 'the list of models');
     expect(wizard.querySelector('.lgn')).toBeNull();
-    expect(routes.calls).toContain('models');
+    expect(routes.modelReads).toHaveLength(1);
     // The account is ready now: the step can go on, and the modal is still open.
     expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(false);
 
@@ -1355,7 +1360,17 @@ describe('the step Contas registers the account inside the assistant (N444)', ()
     expect(chips('gpt-a').map((chip) => chip.on)).toEqual([true, false, true]);
 
     click(buttonWith(wizard, 'Gravar como Executores'));
-    await settle(() => routes.calls.includes('add_account:confirm'), 'the Executors to be written');
+    try {
+      await settle(
+        () => routes.calls.includes('add_account:confirm'),
+        'the Executors to be written',
+      );
+    } catch (error) {
+      throw new Error(
+        `${String(error)} [calls: ${routes.calls.join(',')}] [page: ${wizard.textContent.slice(-500)}]`,
+        { cause: error },
+      );
+    }
     const executorsStep = routes.registered.find(
       (body) => (body as { step: string }).step === 'executors',
     ) as { input: { executors: { profileId: string; model: string; effort?: string }[] } };
