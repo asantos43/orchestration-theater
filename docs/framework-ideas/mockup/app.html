@@ -737,7 +737,7 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
         <span class="pill warn" id="pend">1 decisão pendente</span>
       </div>
     </div>
-    <div class="who"><div class="avatar">D</div><b>Orquestrador (Diretor)</b><small id="who-sub">Haiku 5.5 · claude-code/empresa · fila 0</small><span class="badge ok" style="margin-left:auto">conectado</span></div>
+    <div class="who"><div class="avatar">D</div><b>Diretor</b><small id="who-sub">Haiku 5.5 · claude-code/empresa · fila 0</small><span class="badge ok" style="margin-left:auto">conectado</span></div>
 
     <div class="msgs" id="msgs"><div class="msgs-in" id="msgs-in">
       <div class="m you">Quero login OAuth com Google e GitHub na API, com testes de ponta a ponta. Pode abrir PR no final.</div>
@@ -790,7 +790,7 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
       <div class="box" id="cbox">
         <div class="cx a" id="cx-att"></div>
         <div class="dict" id="dict" hidden></div>
-        <textarea id="cta" placeholder="Fale com o Orquestrador… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)" aria-label="Mensagem para o Orquestrador"></textarea>
+        <textarea id="cta" placeholder="Fale com o Diretor… (Enter envia, Shift+Enter quebra linha, Ctrl+V cola imagem)" aria-label="Mensagem para o Diretor"></textarea>
         <div class="tools" id="ctools"></div>
         <div class="dwrap" id="dwrap"></div>
       </div>
@@ -1013,7 +1013,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
 
         <div class="sub-pane" data-subpane="papeis">
           <div class="roles">
-            <div class="card"><h3><span class="chev">▾</span>Diretor (Orquestrador)</h3><div class="cb"><ul class="ord">
+            <div class="card"><h3><span class="chev">▾</span>Diretor</h3><div class="cb"><ul class="ord">
               <li><span class="grip">⋮⋮</span><span class="n">1</span>claude-haiku-low@claude-code/empresa<span class="badge ok">ok</span></li>
               <li><span class="grip">⋮⋮</span><span class="n">2</span>codex-luna-low@codex/conta-1<span class="badge ok">ok</span></li>
               <li><span class="grip">⋮⋮</span><span class="n">3</span>gemma4-low@opencode/local<span class="badge ok">ok</span></li></ul>
@@ -1382,7 +1382,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     /* 6. Tela dividida: o segundo cenário */
     dividida:{
       crumb:'Tarefas / relatorio-mensal',titulo:'Relatório mensal de consumo',pills:[['pill warn','Aguardando você'],['pill','Peça #3'],['pill','12 min']],
-      quem:'Orquestrador (Diretor)',sub:'Haiku 5.5 · claude-code/pessoal · fila 0',
+      quem:'Diretor',sub:'Haiku 5.5 · claude-code/pessoal · fila 0',
       mensagens:[
         {k:'you',t:'Junte o consumo de novembro por assinatura e por papel, em uma tabela.'},
         {k:'orq',t:'Entendido. Abri a <b>peça #3</b>. O Autor leu os dados de consumo e montou a tabela; falta você escolher o formato do relatório.',meta:'09:30'},
@@ -2369,7 +2369,7 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   c2.innerHTML='<div class="ctx"><div class="ctx-top"><div style="min-width:0"><div class="crumb">'+esc(d2.crumb)+'</div><h1>'+esc(d2.titulo)+'</h1></div><div class="ctx-acts"><button class="ib" data-act="layout-set" data-arg="normal" title="Fechar a tela dividida">×</button></div></div><div class="pills">'+d2.pills.map(([c,t])=>'<span class="'+c+'">'+esc(t)+'</span>').join('')+'</div></div>'
     +'<div class="who"><div class="avatar">D</div><b>'+esc(d2.quem)+'</b><small>'+esc(d2.sub)+'</small></div>'
     +'<div class="msgs"><div class="msgs-in">'+d2.mensagens.map(m=>m.k==='sys'?'<div class="sys'+(m.cls?' '+m.cls:'')+'"><span class="tag">'+esc(m.tag)+'</span>'+esc(m.t)+'<time>'+m.hora+'</time></div>':'<div class="m '+m.k+'">'+m.t+(m.meta?'<div class="meta">'+m.meta+'</div>':'')+'</div>').join('')+'</div></div>'
-    +'<div class="composer"><div class="box"><textarea placeholder="Fale com o Orquestrador…"></textarea><div class="tools"><span>↳ relatorio-mensal</span><span>·</span><span>@ arquivo</span><span>·</span><span>/ comandos</span><button class="btn pri sm">Enviar</button></div></div></div>';
+    +'<div class="composer"><div class="box"><textarea placeholder="Fale com o Diretor…"></textarea><div class="tools"><span>↳ relatorio-mensal</span><span>·</span><span>@ arquivo</span><span>·</span><span>/ comandos</span><button class="btn pri sm">Enviar</button></div></div></div>';
   function setLayout(m){
     layout=LAYOUTS.some(l=>l[0]===m)?m:'normal';
     app.classList.toggle('split',layout==='split');app.classList.toggle('chat-right',layout==='chat-right');
