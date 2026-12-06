@@ -85,6 +85,15 @@ function daemonWith(show: unknown): FakeDaemon {
   const daemon = new FakeDaemon();
   daemon.head = 5;
   daemon.profiles = [planProfile()];
+  // The page of the Settings reads the Executors and the roles too.
+  daemon.answers.set('/v1/executors', { items: [], nextCursor: null });
+  daemon.answers.set('/v1/roles', {
+    preset: 'balanced',
+    capabilityCheck: 'warn',
+    allowedProfiles: null,
+    roles: [],
+    notes: [],
+  });
   if (show !== undefined) daemon.config = { ui: { quota: { show } } };
   return daemon;
 }
@@ -133,7 +142,10 @@ describe('the quota in the three screens, in the api data mode', () => {
     const daemon = daemonWith(undefined);
     app = await mountApp({ locale: 'en', session: createTestSession(daemon.fetch) });
     const { container } = app;
-    await settle(() => container.querySelector('[data-sec="ass"] .sub') !== null, 'the side bar');
+    await settle(
+      () => container.querySelector('[data-sec="ass"] .sub .bar') !== null,
+      'the side bar',
+    );
     const plan = sidebarPlan(container);
     expect(plan.text).toBe('60% · 90%');
     expect(plan.bars).toEqual(['60%', '90%']);
@@ -145,7 +157,9 @@ describe('the quota in the three screens, in the api data mode', () => {
     app = await mountApp({ locale: 'en', session: createTestSession(daemon.fetch) });
     const { container } = app;
     await settle(
-      () => sidebarPlan(container).text === '40% · 10%',
+      () =>
+        container.querySelector('[data-sec="ass"] .sub .bar') !== null &&
+        sidebarPlan(container).text === '40% · 10%',
       'the side bar in the mode used',
     );
     expect(sidebarPlan(container).bars).toEqual(['40%', '10%']);
