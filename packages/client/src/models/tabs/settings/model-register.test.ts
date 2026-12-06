@@ -10,6 +10,7 @@ import {
 } from '../../setup/model-pick.js';
 import type { SettingsSetup } from './api.js';
 import {
+  effortStartModeOf,
   modelPickModeOf,
   modelsAfterLoginOf,
   modelsReadOf,
@@ -147,6 +148,14 @@ describe('the configuration of the list', () => {
     expect(modelsAfterLoginOf(config)).toBe('always');
     expect(modelPickModeOf(config)).toBe('all');
   });
+
+  it('reads ui.setup.effortStart (N449), `preset` by default and for a mode it does not know', () => {
+    expect(effortStartModeOf({})).toBe('preset');
+    expect(effortStartModeOf(undefined)).toBe('preset');
+    expect(effortStartModeOf({ ui: { setup: { effortStart: 'high' } } })).toBe('high');
+    expect(effortStartModeOf({ ui: { setup: { effortStart: 'medium' } } })).toBe('medium');
+    expect(effortStartModeOf({ ui: { setup: { effortStart: 'low' } } })).toBe('preset');
+  });
 });
 
 describe('quotaShowOf (ui.quota.show, N443)', () => {
@@ -217,6 +226,16 @@ describe('reading the models', () => {
     expect(none.kind === 'pick' ? none.pick.checked : undefined).toEqual([]);
   });
 
+  it('starts the efforts as ui.setup.effortStart says (N449)', () => {
+    const efforts = (read: ReturnType<typeof modelsReadOf>) =>
+      read.kind === 'pick' ? read.pick.efforts : undefined;
+    const withEfforts = found({
+      models: [model('gpt-a', { efforts: ['low', 'medium', 'high'] })],
+    });
+    expect(efforts(modelsReadOf(withEfforts, 'all'))).toEqual({ 'gpt-a': ['medium'] });
+    expect(efforts(modelsReadOf(withEfforts, 'all', 'high'))).toEqual({ 'gpt-a': ['high'] });
+  });
+
   it('says the catalog is unavailable, with the reason', () => {
     expect(
       modelsReadOf(found({ catalog: 'unavailable', reason: 'timeout', models: [] }), 'preset'),
@@ -248,6 +267,14 @@ describe('reading the models', () => {
   it('reads through the route', async () => {
     const read = await readModels(fakeSetup(), PROFILE, 'all');
     expect(read.kind).toBe('pick');
+    // N449: the effort mode goes through to the list.
+    const high = await readModels(
+      fakeSetup({ models: found({ models: [model('gpt-a', { efforts: ['low', 'high'] })] }) }),
+      PROFILE,
+      'all',
+      'high',
+    );
+    expect(high.kind === 'pick' ? high.pick.efforts : undefined).toEqual({ 'gpt-a': ['high'] });
   });
 });
 

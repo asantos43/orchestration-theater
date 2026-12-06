@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import type { ApiClient } from '@otheater/client';
+import { effortStartModeOf, type ApiClient, type SetupEffortStartMode } from '@otheater/client';
 import {
   API_ROUTES,
   WEB_ROLES_ADD_ACCOUNTS_MODES,
@@ -25,12 +25,15 @@ export interface RolesWebConfig {
   readonly addAt: WebRolesAddAtMode;
   readonly addAccounts: WebRolesAddAccountsMode;
   readonly newExecutor: WebRolesNewExecutorMode;
+  /** `ui.setup.effortStart` (N449): the effort a model starts with in the panel "+ Adicionar". */
+  readonly effortStart: SetupEffortStartMode;
 }
 
 export const DEFAULT_ROLES_WEB_CONFIG: RolesWebConfig = {
   addAt: 'end',
   addAccounts: 'signed_in',
   newExecutor: 'only_here',
+  effortStart: 'preset',
 };
 
 function pick<Mode extends string>(modes: readonly Mode[], value: unknown, fallback: Mode): Mode {
@@ -53,6 +56,7 @@ export function rolesConfigOf(config: Readonly<Record<string, unknown>>): RolesW
       flat['web.roles.new_executor'],
       defaults.newExecutor,
     ),
+    effortStart: effortStartModeOf(config),
   };
 }
 

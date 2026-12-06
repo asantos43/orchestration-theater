@@ -387,21 +387,24 @@ describe('parseConfig', () => {
       readTimeoutMs: 5000,
       reviewNotes: 'grouped',
       modelPick: 'preset',
+      effortStart: 'preset',
       executorsInput: 'list',
       executorsLayout: 'table',
     });
     const { ui } = parseConfig(
-      'ui:\n  setup:\n    open: never\n    readTimeoutMs: 800\n    reviewNotes: all\n    modelPick: none\n    executorsInput: prompt\n    executorsLayout: list\n',
+      'ui:\n  setup:\n    open: never\n    readTimeoutMs: 800\n    reviewNotes: all\n    modelPick: none\n    effortStart: high\n    executorsInput: prompt\n    executorsLayout: list\n',
     );
     expect(ui.setup).toEqual({
       open: 'never',
       readTimeoutMs: 800,
       reviewNotes: 'all',
       modelPick: 'none',
+      effortStart: 'high',
       executorsInput: 'prompt',
       executorsLayout: 'list',
     });
     expect(() => parseConfig('ui:\n  setup:\n    modelPick: some\n')).toThrow(/ui\.setup/);
+    expect(() => parseConfig('ui:\n  setup:\n    effortStart: low\n')).toThrow(/ui\.setup/);
     expect(() => parseConfig('ui:\n  setup:\n    executorsInput: some\n')).toThrow(/ui\.setup/);
     expect(() => parseConfig('ui:\n  setup:\n    executorsLayout: grid\n')).toThrow(/ui\.setup/);
     expect(() => parseConfig('ui:\n  setup:\n    reviewNotes: some\n')).toThrow(/ui\.setup/);

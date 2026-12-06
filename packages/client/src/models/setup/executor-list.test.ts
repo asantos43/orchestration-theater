@@ -131,6 +131,34 @@ describe('the rows of the list of models (N333)', () => {
     expect(none.map((row) => [row.on, row.seed])).toEqual([[false, null]]);
   });
 
+  it('starts a row the preset does not name at the effort of ui.setup.effortStart, when the model takes it (N449)', () => {
+    const models = [
+      SOL,
+      model('gpt-mini', { efforts: ['low', 'medium'] }),
+      model('gpt-plain'),
+      model('gpt-odd', { efforts: ['low'] }),
+    ];
+    const efforts = (mode: 'preset' | 'medium' | 'high') =>
+      listOf([{ profileId: 'codex/work', found: catalog(models) }], undefined, mode).rows.map(
+        (row) => [row.model, row.effort],
+      );
+    expect(efforts('preset')).toEqual([
+      ['gpt-sol', 'high'],
+      ['gpt-mini', 'medium'],
+      ['gpt-plain', 'medium'],
+      ['gpt-odd', 'low'],
+    ]);
+    expect(efforts('medium')).toEqual(efforts('preset'));
+    // `high`: the row of the preset keeps its effort; the others take `high` when they accept it,
+    // else follow the order of `preset`.
+    expect(efforts('high')).toEqual([
+      ['gpt-sol', 'high'],
+      ['gpt-mini', 'medium'],
+      ['gpt-plain', 'high'],
+      ['gpt-odd', 'low'],
+    ]);
+  });
+
   it('gives a group per account, and no rows to a catalog that is not listed or failed', () => {
     const { rows, groups } = listOf([
       { profileId: 'a/one', found: catalog([SOL], { profileId: 'a/one' }) },

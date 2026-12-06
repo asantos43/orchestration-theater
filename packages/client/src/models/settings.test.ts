@@ -88,6 +88,7 @@ describe('parseUiSettings', () => {
         readTimeoutMs: 5000,
         reviewNotes: 'grouped',
         modelPick: 'preset',
+        effortStart: 'preset',
         executorsInput: 'list',
         executorsLayout: 'table',
       },
@@ -358,6 +359,7 @@ describe('parseUiSettings', () => {
       readTimeoutMs: 5000,
       reviewNotes: 'grouped',
       modelPick: 'preset',
+      effortStart: 'preset',
       executorsInput: 'list',
       executorsLayout: 'table',
     });
@@ -368,6 +370,7 @@ describe('parseUiSettings', () => {
           readTimeoutMs: 900,
           reviewNotes: 'all',
           modelPick: 'none',
+          effortStart: 'high',
           executorsInput: 'prompt',
           executorsLayout: 'list',
         },
@@ -377,6 +380,7 @@ describe('parseUiSettings', () => {
       readTimeoutMs: 900,
       reviewNotes: 'all',
       modelPick: 'none',
+      effortStart: 'high',
       executorsInput: 'prompt',
       executorsLayout: 'list',
     });
@@ -390,6 +394,8 @@ describe('parseUiSettings', () => {
     );
     // N324: a mode of modelPick the TUI does not know falls back to preset.
     expect(parseUiSettings({ setup: { modelPick: 'some' } }).setup.modelPick).toBe('preset');
+    // N449: a mode of effortStart the TUI does not know falls back to preset.
+    expect(parseUiSettings({ setup: { effortStart: 'low' } }).setup.effortStart).toBe('preset');
     // N324: a mode the TUI does not know falls back to grouped.
     expect(parseUiSettings({ setup: { reviewNotes: 'some' } }).setup.reviewNotes).toBe('grouped');
     expect(parseUiSettings({ setup: { open: 'always', readTimeoutMs: 5 } }).setup).toEqual(

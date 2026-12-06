@@ -532,6 +532,7 @@ export function SetupWizard(props: SetupWizardProps) {
             accounts: accountsOfDetected(profiles, rolesConfig.addAccounts),
             models: modelsOf(api),
             addAt: rolesConfig.addAt,
+            effortStart: rolesConfig.effortStart,
             disabled: busy,
           }}
         />

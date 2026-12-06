@@ -242,6 +242,47 @@ describe('the efforts of each model (N446)', () => {
     ]);
   });
 
+  it('starts on medium or high when ui.setup.effortStart says so and the model takes it (N449)', () => {
+    expect(must(modelPickStart(list, 'all', 'preset')).efforts).toEqual(
+      must(modelPickStart(list, 'all')).efforts,
+    );
+    // `medium`: it comes before the catalog's suggestion (gpt) and the first effort (plain);
+    // opus, which the preset names at high, keeps the effort of the preset.
+    expect(must(modelPickStart(list, 'all', 'medium')).efforts).toEqual({
+      gpt: ['medium'],
+      mini: ['medium'],
+      plain: ['medium'],
+      opus: ['high'],
+    });
+    // `high`: `mini` does not take it and falls back to the order of `preset` (medium).
+    expect(must(modelPickStart(list, 'all', 'high')).efforts).toEqual({
+      gpt: ['high'],
+      mini: ['medium'],
+      plain: ['high'],
+      opus: ['high'],
+    });
+    // A model whose catalog lists no effort takes the three the client assumes.
+    expect(effortsStartOf(model('x'), 'high')).toEqual(['high']);
+    // A model that does not take the effort of the mode: the order of `preset` (the catalog's suggestion).
+    expect(effortsStartOf(model('x', { efforts: ['low'], defaultEffort: 'low' }), 'high')).toEqual([
+      'low',
+    ]);
+    // The mode never overrides what the preset gives a model, even when the model takes the mode's effort.
+    expect(
+      effortsStartOf(
+        model('y', {
+          efforts: ['low', 'medium', 'high'],
+          preset: [{ id: `y-low@${ACCOUNT}`, effort: 'low' }],
+        }),
+        'high',
+      ),
+    ).toEqual(['low']);
+    expect(
+      effortsStartOf(model('n', { preset: [{ id: `n@${ACCOUNT}`, effort: null }] }), 'high'),
+    ).toEqual([]);
+    expect(effortsStartOf(model('z', { efforts: ['xhigh', 'max'] }), 'high')).toEqual(['xhigh']);
+  });
+
   it('toggles an effort: more than one can be selected, the last one stays', () => {
     const start = must(modelPickStart(list, 'all'));
     const two = modelEffortToggled(start, 'gpt', 'low');

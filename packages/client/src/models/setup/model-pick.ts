@@ -7,7 +7,7 @@ import type {
   SetupRunView,
 } from '@otheater/protocol';
 import type { UiTranslate } from '../../ui/text.js';
-import type { SetupModelPickMode } from '../settings.js';
+import type { SetupEffortStartMode, SetupModelPickMode } from '../settings.js';
 import { aliasOf, DEFAULT_EFFORTS, discoveredOfRun } from './executor-list.js';
 import type { ExecutorsSeed } from './model.js';
 
@@ -63,13 +63,23 @@ export function effortOptionsOf(model: SetupModel): readonly string[] {
  * with no effort, none (its Executor stays as it is); when the preset does not name it, the effort
  * the catalog suggests, else `medium` (or the first) of the efforts the catalog lists, else none
  * (the daemon decides, as before N446). [proposta]
+ *
+ * N449 (`ui.setup.effortStart`, the owner on 2026-12-06): `start` is the mode. `preset` (default) is
+ * the order above; `medium` and `high` come right after the effort of the preset (a model the preset
+ * names keeps what the preset gives it) and before the catalog's suggestion: a model the preset does
+ * not name starts at that effort when it takes it, and one that does not take it follows the order
+ * of `preset`. [proposta]
  */
-export function effortsStartOf(model: SetupModel): readonly string[] {
+export function effortsStartOf(
+  model: SetupModel,
+  start: SetupEffortStartMode = 'preset',
+): readonly string[] {
   const options = effortOptionsOf(model);
   if (model.preset.length > 0) {
     const given = model.preset.flatMap((entry) => (entry.effort === null ? [] : [entry.effort]));
     return options.filter((effort) => given.includes(effort));
   }
+  if (start !== 'preset' && options.includes(start)) return [start];
   const suggested = model.defaultEffort;
   if (suggested !== undefined && suggested !== null && options.includes(suggested)) {
     return [suggested];
@@ -80,9 +90,12 @@ export function effortsStartOf(model: SetupModel): readonly string[] {
   return fallback === undefined ? [] : [fallback];
 }
 
-function effortsOfModels(models: readonly SetupModel[]): Record<string, readonly string[]> {
+function effortsOfModels(
+  models: readonly SetupModel[],
+  start: SetupEffortStartMode,
+): Record<string, readonly string[]> {
   return Object.fromEntries(
-    offeredModels(models).map((model) => [model.id, effortsStartOf(model)]),
+    offeredModels(models).map((model) => [model.id, effortsStartOf(model, start)]),
   );
 }
 
@@ -169,6 +182,7 @@ export function modelEffortDropped(pick: ModelPick, modelId: string): ModelPick 
 export function modelPickStart(
   found: SetupModels,
   mode: SetupModelPickMode,
+  effortStart: SetupEffortStartMode = 'preset',
 ): ModelPick | undefined {
   if (found.catalog === 'none' || found.catalog === 'unavailable') return undefined;
   const offered = offeredModels(found.models);
@@ -185,7 +199,7 @@ export function modelPickStart(
     models: found.models,
     checked,
     cursor,
-    efforts: effortsOfModels(found.models),
+    efforts: effortsOfModels(found.models, effortStart),
   };
 }
 

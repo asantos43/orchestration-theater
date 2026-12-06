@@ -40,6 +40,14 @@ export const UI_SETUP_REVIEW_NOTES_MODES = ['grouped', 'all'] as const;
 /** `ui.setup.modelPick` (N324) [proposta]: which models of the list after a login start checked. */
 export const UI_SETUP_MODEL_PICK_MODES = ['preset', 'all', 'none'] as const;
 /**
+ * `ui.setup.effortStart` (N449) [proposta]: the effort a model starts with when it is checked in the
+ * list of models. `preset` (default) the order the client always had: the effort the preset gives
+ * the model, then the one the catalog suggests, then `medium`, then the first the model takes;
+ * `medium` and `high` come right after the preset's effort: a model the preset does not name starts
+ * at that effort when it takes it, and one that does not take it follows the order of `preset`.
+ */
+export const UI_SETUP_EFFORT_START_MODES = ['preset', 'medium', 'high'] as const;
+/**
  * `ui.setup.executorsInput` (N333) [proposta]: how the step "Executores" of the assistant takes the
  * Executors: `list` (default) a list of the models of each account to check, with the effort on the
  * arrow keys; `prompt` the line `<conta> <modelo> [esforço]` typed, as before.
@@ -587,6 +595,9 @@ export type UiTuiMouseConfig = z.output<typeof UiTuiMouseConfigSchema>;
  *   into one line; a key of the screen shows the detail. `all` shows every note, one per line.
  * - `modelPick` (N324; the web reads it too, N443): after the login of an account, which models of the list start checked:
  *   `preset` (default) the ones the preset names, `all` every model the client lists, `none` none.
+ * - `effortStart` (N449): the effort a model starts with when checked in that list: `preset` (default) the
+ *   effort of the preset, then the catalog's, then `medium`, then the first of the model; `medium` or `high`
+ *   that effort, after the preset's, for a model the preset does not name and that takes it (else the order of `preset`).
  * - `executorsInput` (N333): how the step of the Executors takes them: `list` (default) a list of
  *   the models of each account, with the preset's already checked and the effort on the arrows;
  *   `prompt` the typed line `<account> <model> [effort]`.
@@ -598,6 +609,7 @@ export const UiSetupConfigSchema = z.strictObject({
   readTimeoutMs: z.int().min(100).max(60_000).default(5000),
   reviewNotes: z.enum(UI_SETUP_REVIEW_NOTES_MODES).default('grouped'),
   modelPick: z.enum(UI_SETUP_MODEL_PICK_MODES).default('preset'),
+  effortStart: z.enum(UI_SETUP_EFFORT_START_MODES).default('preset'),
   executorsInput: z.enum(UI_SETUP_EXECUTORS_INPUT_MODES).default('list'),
   executorsLayout: z.enum(UI_SETUP_EXECUTORS_LAYOUT_MODES).default('table'),
 });

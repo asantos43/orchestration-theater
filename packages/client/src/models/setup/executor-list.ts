@@ -10,6 +10,7 @@ import type {
   SetupRolePlacement,
   SetupRunView,
 } from '@otheater/protocol';
+import type { SetupEffortStartMode } from '../settings.js';
 import { roleOrder } from './role-pick.js';
 
 /**
@@ -31,8 +32,15 @@ export type RowRole = SetupRoleList['role'];
 /** The efforts a model takes when its catalog lists none. [proposta] N333, item 2. */
 export const DEFAULT_EFFORTS = ['low', 'medium', 'high'] as const;
 
-/** The effort a new row starts on when the preset says none: `medium` if accepted, else the first. */
-function defaultEffort(efforts: readonly string[]): string | null {
+/**
+ * The effort a new row starts on when the preset says none: the one `ui.setup.effortStart` asks
+ * for (N449: `medium` or `high`) if the model takes it, else `medium` if accepted, else the first.
+ */
+function defaultEffort(
+  efforts: readonly string[],
+  start: SetupEffortStartMode = 'preset',
+): string | null {
+  if (start !== 'preset' && efforts.includes(start)) return start;
   if (efforts.includes('medium')) return 'medium';
   return efforts[0] ?? null;
 }
@@ -123,6 +131,7 @@ function rowsOf(
   profileId: string,
   found: SetupModels,
   discovered: readonly SetupExecutor[] | undefined,
+  effortStart: SetupEffortStartMode,
 ): ExecutorRow[] {
   const rows: ExecutorRow[] = [];
   for (const model of found.models) {
@@ -142,7 +151,7 @@ function rowsOf(
     if (seeds.length === 0) {
       rows.push({
         ...base,
-        effort: defaultEffort(efforts),
+        effort: defaultEffort(efforts, effortStart),
         on: false,
         seed: null,
         registered: false,
@@ -165,11 +174,13 @@ function rowsOf(
 /**
  * The rows and groups the reads give, in the order of the reads (the accounts of the run). With
  * `discovered` (what the catalogs found for the preset of the run), the rows start as the run's
- * Executors, not as the ones of the preset the route read.
+ * Executors, not as the ones of the preset the route read. `effortStart` (`ui.setup.effortStart`,
+ * N449) is the effort a row the preset does not name starts on.
  */
 export function listOf(
   reads: readonly ModelsRead[],
   discovered?: readonly SetupExecutor[],
+  effortStart: SetupEffortStartMode = 'preset',
 ): {
   rows: ExecutorRow[];
   groups: ExecutorGroup[];
@@ -187,7 +198,7 @@ export function listOf(
       reason: read.found.reason,
     });
     if (read.found.catalog === 'listed')
-      rows.push(...rowsOf(read.profileId, read.found, discovered));
+      rows.push(...rowsOf(read.profileId, read.found, discovered, effortStart));
   }
   return { rows, groups };
 }
