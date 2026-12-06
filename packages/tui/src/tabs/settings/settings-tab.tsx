@@ -548,10 +548,9 @@ function SettingsTab({ content, options }: TabProps): ReactNode {
    * in the roles. Without the route in the API (an older fake, a daemon without it) nothing happens.
    */
   const changeEffort = async (executorId: string, effort: string): Promise<void> => {
-    const change = api.changeExecutorEffort;
-    if (change === undefined) return;
+    if (api.changeExecutorEffort === undefined) return;
     try {
-      const result = await change(executorId, effort);
+      const result = await api.changeExecutorEffort(executorId, effort);
       say(
         t(result.merged ? 'settings.result.effortMerged' : 'settings.result.effortChanged', {
           from: result.from,

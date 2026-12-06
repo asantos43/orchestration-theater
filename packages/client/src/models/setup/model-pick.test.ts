@@ -262,6 +262,11 @@ describe('the efforts of each model (N446)', () => {
     expect(modelPickKey(right, 'Left').pick.efforts.gpt).toEqual(['high']);
     const plus = modelPickKey(modelPickKey(start, 'Left').pick, '+').pick;
     expect(plus.efforts.gpt).toEqual(['medium', 'high']);
+    // The TUI names the plus key `Plus`.
+    expect(modelPickKey(modelPickKey(start, 'Left').pick, 'Plus').pick.efforts.gpt).toEqual([
+      'medium',
+      'high',
+    ]);
     expect(modelPickKey(modelPickKey(plus, '+').pick, '+').pick.efforts.gpt).toEqual([
       'low',
       'medium',

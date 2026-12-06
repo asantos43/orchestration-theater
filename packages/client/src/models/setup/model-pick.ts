@@ -224,6 +224,8 @@ export function modelPickKey(pick: ModelPick, combo: string | undefined): ModelP
       return { pick: effortKey(pick, (id) => modelEffortCycled(pick, id, 1)) };
     case 'Left':
       return { pick: effortKey(pick, (id) => modelEffortCycled(pick, id, -1)) };
+    // The TUI names the plus key `Plus` (`+` is the separator of the combinations).
+    case 'Plus':
     case '+':
       return { pick: effortKey(pick, (id) => modelEffortAdded(pick, id)) };
     case '-':

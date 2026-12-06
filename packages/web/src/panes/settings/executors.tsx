@@ -35,7 +35,8 @@ export function LiveExecutors(props: {
   const tui = useTuiTranslate();
   const shell = useShell();
   const { tools } = props;
-  const change = tools.api.changeExecutorEffort;
+  // Bound: the API may be an object whose methods use `this`.
+  const change = tools.api.changeExecutorEffort?.bind(tools.api);
   const [pending, setPending] = useState<{ readonly id: string; readonly effort: string }>();
 
   const effortLabel = (effort: string): string => t(`efforts.${effort}`, { defaultValue: effort });
