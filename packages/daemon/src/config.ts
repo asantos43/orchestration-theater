@@ -4130,7 +4130,8 @@ export const DaemonConfigSchema = z
      * from 120 to 2000).
      * `setup.git_init` (P9b, [proposta]): `ask` (default) | `always` | `never`, what the new-project dialog
      * does with a folder that has no git (see `WEB_SETUP_GIT_INIT_MODES`); `setup.first_run` (`auto` | `manual`),
-     * whether the web opens the setup assistant by itself on a first run. `side_chat.dock` (`auto` |
+     * whether the web opens the setup assistant by itself on a first run; `setup.project` (N442, [proposta]):
+     * `optional` (default) | `required`, whether the step "Projeto" of the assistant can be left blank. `side_chat.dock` (`auto` |
      * `tab` | `off`) and `side_chat.context` (`active_tab` | `none`) are the keys of the side chat.
      */
     web: z

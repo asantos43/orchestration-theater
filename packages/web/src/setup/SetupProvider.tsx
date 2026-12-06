@@ -113,6 +113,18 @@ export function SetupProvider(props: { readonly children: ReactNode }) {
     },
     [stores, select, t],
   );
+  /** The assistant is over: with a project it is opened and selected; without one (skipped) only the notice. */
+  const finished = useCallback(
+    (result: OpenScenarioResult | undefined) => {
+      if (result !== undefined) {
+        created(result);
+        return;
+      }
+      setDialog(undefined);
+      setNotice(t('setup.doneNoProject'));
+    },
+    [created, t],
+  );
   const close = useCallback(() => {
     setDialog(undefined);
   }, []);
@@ -146,8 +158,9 @@ export function SetupProvider(props: { readonly children: ReactNode }) {
         <SetupWizard
           api={api}
           mode={config.gitInit}
+          projectMode={config.project}
           suggestions={suggestions}
-          onDone={created}
+          onDone={finished}
           onClose={close}
           onOpenSettings={() => {
             shell.openTab('settings', 'subscriptions');
