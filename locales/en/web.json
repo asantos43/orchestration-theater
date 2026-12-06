@@ -63,6 +63,10 @@
   "units": {
     "minutes": "{{minutes}} min"
   },
+  "quotaShown": {
+    "remaining": "left",
+    "used": "used"
+  },
   "sidebar": {
     "expand": "Expand the side bar (Ctrl+B)",
     "collapse": "Collapse the side bar (Ctrl+B)",

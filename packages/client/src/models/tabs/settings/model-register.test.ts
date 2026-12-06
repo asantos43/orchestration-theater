@@ -9,6 +9,7 @@ import {
   modelsAfterLoginOf,
   modelsReadOf,
   opensModelsAfterLogin,
+  quotaShowOf,
   readModels,
   registerModels,
   toggleModel,
@@ -140,6 +141,27 @@ describe('the configuration of the list', () => {
     };
     expect(modelsAfterLoginOf(config)).toBe('always');
     expect(modelPickModeOf(config)).toBe('all');
+  });
+});
+
+describe('quotaShowOf (ui.quota.show, N443)', () => {
+  it('is remaining by default', () => {
+    expect(quotaShowOf({})).toBe('remaining');
+    expect(quotaShowOf(undefined)).toBe('remaining');
+    expect(quotaShowOf({ ui: {} })).toBe('remaining');
+    expect(quotaShowOf({ ui: { quota: {} } })).toBe('remaining');
+  });
+
+  it('reads the two modes', () => {
+    expect(quotaShowOf({ ui: { quota: { show: 'remaining' } } })).toBe('remaining');
+    expect(quotaShowOf({ ui: { quota: { show: 'used' } } })).toBe('used');
+  });
+
+  it('falls back to the default on a value it does not understand', () => {
+    expect(quotaShowOf({ ui: { quota: { show: 'left' } } })).toBe('remaining');
+    expect(quotaShowOf({ ui: { quota: { show: 7 } } })).toBe('remaining');
+    expect(quotaShowOf({ ui: { quota: 'used' } })).toBe('remaining');
+    expect(quotaShowOf('used')).toBe('remaining');
   });
 });
 

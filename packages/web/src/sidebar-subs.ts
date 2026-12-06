@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
+  DEFAULT_QUOTA,
   pluginsApiOf,
   settingsApiOf,
   shownQuotaPercent,
@@ -10,6 +11,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useDaemonStores, useStoreState } from './api-context.js';
 import { useLoad } from './panes/shared/use-load.js';
+import { useQuotaShow } from './panes/shared/use-quota-show.js';
 import { SAMPLE_SUBSCRIPTIONS } from './sample.js';
 
 /** The count the mockup shows next to Plugins. */
@@ -28,10 +30,17 @@ export interface SubRow {
   /** The id of the account, `<client>/<name>`. */
   readonly id: string;
   readonly kind: 'plan' | 'api' | 'local';
-  /** Percent of the 5 hour window (plan) or of the ceiling (api and local). */
+  /**
+   * Percent of the 5 hour window (plan) or of the ceiling (api and local), as `ui.quota.show` says
+   * (N443): what is left of it or what was used. The bar and the text show this number.
+   */
   readonly five: number;
-  /** Percent of the 7 day window; only for a plan. */
+  /** The part of the 5 hour window (or of the ceiling) that was used, whatever the mode: it decides the warning tone. */
+  readonly fiveUsed: number;
+  /** Percent of the 7 day window, the same way; only for a plan. */
   readonly week?: number;
+  /** What `five` and `week` say; `undefined` for the example data of the mockup, which labels nothing. */
+  readonly show?: QuotaShowMode;
   readonly resetFive?: string;
   readonly resetWeek?: string;
   /** The short text at the right of a row that is not a plan (`16% do teto`). */
@@ -77,15 +86,15 @@ export function momentText(ms: number, language: string, withDay: boolean): stri
 
 /**
  * The rows of the subscriptions for the accounts of the daemon. An account that was removed is
- * not listed. [proposta] The bars show what was used (the mockup's way); an account with no
- * reading of its quota shows empty bars.
+ * not listed. The numbers and the bars follow `ui.quota.show` (N330, N443; the TUI draws its bars
+ * with the shown number too); an account with no reading of its quota shows empty bars.
  */
 export function subscriptionRows(
   profiles: readonly ApiProfile[],
   quotas: Readonly<Record<string, ApiQuotaStatus>>,
   language: string,
   noReading: string,
-  show: QuotaShowMode = 'used',
+  show: QuotaShowMode = DEFAULT_QUOTA.show,
 ): SubRow[] {
   const rows: SubRow[] = [];
   for (const entry of profiles) {
@@ -98,7 +107,9 @@ export function subscriptionRows(
         key: profile.id,
         id: profile.id,
         kind: 'api',
-        five: worst === undefined ? 0 : clampPercent(worst.usedPercent),
+        five: worst === undefined ? 0 : shownQuotaPercent(worst.usedPercent, show),
+        fiveUsed: worst === undefined ? 0 : clampPercent(worst.usedPercent),
+        show,
         side:
           worst === undefined
             ? noReading
@@ -112,8 +123,10 @@ export function subscriptionRows(
       key: profile.id,
       id: profile.id,
       kind: 'plan',
-      five: five === undefined ? 0 : clampPercent(five.usedPercent),
-      ...(week === undefined ? {} : { week: clampPercent(week.usedPercent) }),
+      five: five === undefined ? 0 : shownQuotaPercent(five.usedPercent, show),
+      fiveUsed: five === undefined ? 0 : clampPercent(five.usedPercent),
+      show,
+      ...(week === undefined ? {} : { week: shownQuotaPercent(week.usedPercent, show) }),
       ...(five?.resetsAt == null ? {} : { resetFive: momentText(five.resetsAt, language, false) }),
       ...(week?.resetsAt == null ? {} : { resetWeek: momentText(week.resetsAt, language, true) }),
     });
@@ -130,6 +143,7 @@ export function useSidebarSubscriptions(): { readonly live: boolean; readonly ro
   const client = useApiClient();
   const stores = useDaemonStores();
   const quotas = useStoreState(stores?.quotas);
+  const show = useQuotaShow();
   // A new account (or one that went away) is a new reading of the list; the quota of the accounts
   // that are already known moves with the store and needs no new reading.
   const known = Object.keys(quotas?.byProfile ?? {})
@@ -150,6 +164,7 @@ export function useSidebarSubscriptions(): { readonly live: boolean; readonly ro
         id: sub.id,
         kind: sub.kind,
         five: sub.five,
+        fiveUsed: sub.five,
         ...(sub.week === undefined ? {} : { week: sub.week }),
         ...(sub.resetFive === undefined ? {} : { resetFive: sub.resetFive }),
         ...(sub.resetWeek === undefined
@@ -161,9 +176,9 @@ export function useSidebarSubscriptions(): { readonly live: boolean; readonly ro
     }
     return {
       live: true,
-      rows: subscriptionRows(profiles ?? [], byProfile ?? {}, language, noReading),
+      rows: subscriptionRows(profiles ?? [], byProfile ?? {}, language, noReading, show),
     };
-  }, [client, profiles, byProfile, language, noReading, t]);
+  }, [client, profiles, byProfile, language, noReading, show, t]);
 }
 
 /** The count next to Plugins: the installed ones from the daemon, or the mockup's three. */

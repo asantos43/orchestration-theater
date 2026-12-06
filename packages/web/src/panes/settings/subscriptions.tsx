@@ -10,8 +10,10 @@ import {
   modelsAfterLoginOf,
   noticeTermsText,
   opensModelsAfterLogin,
+  quotaShowOf,
   windowCell,
   type AccountForm,
+  type QuotaShowMode,
 } from '@otheater/client';
 import type { AddProfileBody, ApiProfile, StartProfileLoginResult } from '@otheater/protocol';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -47,11 +49,13 @@ function ProfileCard(props: {
   readonly onLogin: (profileId: string) => void;
   /** The button Models: `undefined` when the daemon has no routes of the assistant. */
   readonly onModels: ((profileId: string) => void) | undefined;
+  /** `ui.quota.show`: whether the windows say what is left or what was used (N443). */
+  readonly show: QuotaShowMode;
 }) {
   const { t } = useTranslation();
   const tui = useTuiTranslate();
   const { profile: record, hasSecret, quota } = props.profile;
-  const { tools } = props;
+  const { tools, show } = props;
   const [confirming, setConfirming] = useState(false);
   const plan = record.kind === 'token_plan';
   const draining = record.state === 'draining';
@@ -100,7 +104,10 @@ function ProfileCard(props: {
             <span className="mono faint">{record.dir}</span>
           </Row>
           <Row label={t('settings.subscriptions.windows')}>
-            {windowCell(quota, '5h')} · {windowCell(quota, '7d')}
+            {windowCell(quota, '5h', show)} · {windowCell(quota, '7d', show)}{' '}
+            <small className="faint" title={tui(`settings.sections.subscriptionsQuota.${show}`)}>
+              {t(`quotaShown.${show}`)}
+            </small>
           </Row>
         </>
       ) : (
@@ -112,7 +119,10 @@ function ProfileCard(props: {
             </span>
           </Row>
           <Row label={t('settings.subscriptions.windows')}>
-            {windowCell(quota, '5h')} · {windowCell(quota, '7d')}
+            {windowCell(quota, '5h', show)} · {windowCell(quota, '7d', show)}{' '}
+            <small className="faint" title={tui(`settings.sections.subscriptionsQuota.${show}`)}>
+              {t(`quotaShown.${show}`)}
+            </small>
           </Row>
         </>
       )}
@@ -454,6 +464,7 @@ export function LiveSubscriptions(props: {
             profile={profile}
             tools={tools}
             onLogin={startLogin}
+            show={quotaShowOf(config.config)}
             onModels={
               models.available
                 ? (profileId) => {
