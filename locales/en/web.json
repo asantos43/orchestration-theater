@@ -782,7 +782,14 @@
       "empty": "No accounts yet. Add the first one below.",
       "keyStored": "stored in the keychain",
       "loginCode": "Code from the browser",
-      "noClient": "No client is installed on this machine."
+      "noClient": "No client is installed on this machine.",
+      "models": "Models"
+    },
+    "models": {
+      "save": "Save as Executors",
+      "skip": "Not now",
+      "floating": "floating",
+      "assistant": "Ctrl+K › Setup assistant"
     },
     "executors": {
       "title": "Executors",
@@ -796,7 +803,9 @@
       "removed": "removed",
       "valid": "valid",
       "invalid": "invalid",
-      "add": "+ New executor"
+      "add": "+ New executor",
+      "empty": "No Executor. In Subscriptions, use Models on an account to choose the models.",
+      "emptyGo": "Go to Subscriptions"
     },
     "roles": {
       "names": {

@@ -44,6 +44,7 @@ export * from './tabs/settings/api.js';
 export * from './tabs/settings/draft.js';
 export * from './tabs/settings/field.js';
 export * from './tabs/settings/model.js';
+export * from './tabs/settings/model-register.js';
 export * from './tabs/trajectories/model.js';
 export * from './tabs/usage/panels-model.js';
 export * from './tabs/workflows/api.js';

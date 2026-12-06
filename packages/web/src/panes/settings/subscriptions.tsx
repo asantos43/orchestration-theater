@@ -7,12 +7,14 @@ import {
   addedNoticeText,
   addLoginModeOf,
   asksProvider,
+  modelsAfterLoginOf,
   noticeTermsText,
+  opensModelsAfterLogin,
   windowCell,
   type AccountForm,
 } from '@otheater/client';
 import type { AddProfileBody, ApiProfile, StartProfileLoginResult } from '@otheater/protocol';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../../styles/work.css';
 import { useDaemonStores } from '../../api-context.js';
@@ -20,20 +22,31 @@ import { Card } from '../../components/Card.js';
 import { Badge } from '../../components/ui.js';
 import { useTuiTranslate } from '../../tui-translate.js';
 import { Row } from './sample-pages.js';
-import { drainProfile, lastEventId, useLoginEnd, type PageTools } from './actions.js';
+import {
+  drainProfile,
+  lastEventId,
+  useLoginEnd,
+  type LoginEnd,
+  type PageTools,
+} from './actions.js';
 import { LoginPanel } from './login-panel.js';
+import { ModelsPanel, useModelsFlow } from './models-panel.js';
 import type { SettingsData } from './use-settings.js';
 
 interface LoginRun {
   readonly info: StartProfileLoginResult;
   /** The id of the last event when it started: the end of this login is the first one after it. */
   readonly since: number;
+  /** The account was added just before this login (the list of models opens in every mode). */
+  readonly added: boolean;
 }
 
 function ProfileCard(props: {
   readonly profile: ApiProfile;
   readonly tools: PageTools;
   readonly onLogin: (profileId: string) => void;
+  /** The button Models: `undefined` when the daemon has no routes of the assistant. */
+  readonly onModels: ((profileId: string) => void) | undefined;
 }) {
   const { t } = useTranslation();
   const tui = useTuiTranslate();
@@ -132,6 +145,17 @@ function ProfileCard(props: {
               {t('settings.subscriptions.relogin')}
             </button>
           ) : null}
+          {props.onModels === undefined ? null : (
+            <button
+              className="btn sm"
+              disabled={tools.busy}
+              onClick={() => {
+                props.onModels?.(id);
+              }}
+            >
+              {t('settings.subscriptions.models')}
+            </button>
+          )}
           {draining ? null : (
             <button className="btn sm" disabled={tools.busy} onClick={drain}>
               {t('settings.subscriptions.drain')}
@@ -158,7 +182,10 @@ function AddAccount(props: {
   readonly tools: PageTools;
   readonly config: SettingsData['config'];
   readonly onClose: () => void;
+  /** Starts the login of the account just added. */
   readonly onLogin: (profileId: string) => void;
+  /** The account just added is logged in already: its list of models opens at once. */
+  readonly onLoggedIn: (profileId: string) => void;
 }) {
   const { t } = useTranslation();
   const tui = useTuiTranslate();
@@ -201,6 +228,9 @@ function AddAccount(props: {
         addLoginModeOf(props.config.config) !== 'off'
       ) {
         props.onLogin(result.profile.id);
+      } else if (result.profile.kind === 'token_plan' && result.login === 'logged_in') {
+        // Logged in already: the list of models opens at once (N324, part B2).
+        props.onLoggedIn(result.profile.id);
       }
     });
   };
@@ -343,31 +373,45 @@ export function LiveSubscriptions(props: {
   const [form, setForm] = useState<AccountForm | undefined>(undefined);
   const [login, setLogin] = useState<LoginRun | undefined>(undefined);
   const ended = useLoginEnd(login?.info.profileId, login?.since);
-  const [shown, setShown] = useState<string | undefined>(undefined);
-  if (
-    ended !== undefined &&
-    login !== undefined &&
-    shown !== `${login.info.profileId}:${String(login.since)}`
-  ) {
-    // The stream said the login ended: say how, and close the panel (once for this login).
-    setShown(`${login.info.profileId}:${String(login.since)}`);
+  const models = useModelsFlow(tools, props.data);
+  const { config, executors } = props.data;
+
+  // The stream said the login ended: say how, close the panel and, as `ui.settingsTab.modelsAfterLogin`
+  // says, open the list of models. An effect, so the render stays pure.
+  const onLoginEnded = useEffectEvent((end: LoginEnd, run: LoginRun) => {
+    const profileId = run.info.profileId;
     tools.say(
-      ended.worked
-        ? tui('settings.login.completed', { profile: login.info.profileId })
+      end.worked
+        ? tui('settings.login.completed', { profile: profileId })
         : tui('settings.login.failed', {
-            profile: login.info.profileId,
-            reason: tui(`settings.login.reason.${ended.reason}`),
+            profile: profileId,
+            reason: tui(`settings.login.reason.${end.reason}`),
           }),
-      ended.worked ? 'ok' : ended.reason === 'cancelled' ? 'warn' : 'err',
+      end.worked ? 'ok' : end.reason === 'cancelled' ? 'warn' : 'err',
     );
     setLogin(undefined);
-  }
+    if (
+      models.available &&
+      opensModelsAfterLogin({
+        mode: modelsAfterLoginOf(config.config),
+        profileId,
+        added: run.added,
+        worked: end.worked,
+        executors,
+      })
+    ) {
+      models.openAfterLogin(profileId, end.worked);
+    }
+  });
+  useEffect(() => {
+    if (ended !== undefined && login !== undefined) onLoginEnded(ended, login);
+  }, [ended, login]);
 
-  const startLogin = (profileId: string) => {
+  const startLogin = (profileId: string, added = false) => {
     void tools.act(async () => {
       const since = lastEventId(stores);
       const info = await tools.api.startLogin(profileId);
-      setLogin({ info, since });
+      setLogin({ info, since, added });
     });
   };
   const openForm = () => {
@@ -391,6 +435,15 @@ export function LiveSubscriptions(props: {
           }}
         />
       )}
+      {models.pick === undefined ? null : (
+        <ModelsPanel
+          pick={models.pick}
+          busy={tools.busy}
+          onToggle={models.toggle}
+          onSave={models.save}
+          onSkip={models.skip}
+        />
+      )}
       {profiles.length === 0 && form === undefined ? (
         <p className="pane-state">{t('settings.subscriptions.empty')}</p>
       ) : null}
@@ -401,6 +454,13 @@ export function LiveSubscriptions(props: {
             profile={profile}
             tools={tools}
             onLogin={startLogin}
+            onModels={
+              models.available
+                ? (profileId) => {
+                    void models.open(profileId, { asked: true });
+                  }
+                : undefined
+            }
           />
         ))}
         {form === undefined ? (
@@ -417,7 +477,12 @@ export function LiveSubscriptions(props: {
             onClose={() => {
               setForm(undefined);
             }}
-            onLogin={startLogin}
+            onLogin={(profileId) => {
+              startLogin(profileId, true);
+            }}
+            onLoggedIn={(profileId) => {
+              if (models.available) void models.open(profileId);
+            }}
           />
         )}
       </div>

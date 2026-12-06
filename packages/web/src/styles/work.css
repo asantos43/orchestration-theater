@@ -208,3 +208,15 @@ select[aria-invalid='true'] {
 .rows .error {
   color: var(--err);
 }
+/* The list of models of an account (issue #619). [proposta] */
+.modelpick label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 4px 0;
+}
+.modelpick label.off {
+  opacity: 0.55;
+}

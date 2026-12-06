@@ -782,7 +782,14 @@
       "empty": "Nenhuma conta ainda. Adicione a primeira abaixo.",
       "keyStored": "guardada no chaveiro",
       "loginCode": "Código do navegador",
-      "noClient": "Nenhum cliente instalado nesta máquina."
+      "noClient": "Nenhum cliente instalado nesta máquina.",
+      "models": "Modelos"
+    },
+    "models": {
+      "save": "Gravar como Executores",
+      "skip": "Agora não",
+      "floating": "flutuante",
+      "assistant": "Ctrl+K › Assistente de configuração"
     },
     "executors": {
       "title": "Executores",
@@ -796,7 +803,9 @@
       "removed": "removido",
       "valid": "válido",
       "invalid": "inválido",
-      "add": "+ Novo executor"
+      "add": "+ Novo executor",
+      "empty": "Nenhum Executor. Em Assinaturas, use Modelos numa conta para escolher os modelos.",
+      "emptyGo": "Ir para Assinaturas"
     },
     "roles": {
       "names": {
