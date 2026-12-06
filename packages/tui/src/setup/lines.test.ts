@@ -102,12 +102,12 @@ describe('the review by account', () => {
     );
     expect(lines).toContain('Accounts');
     expect(lines.some((line) => /^claude-code\/work +1 new Executor$/.test(line))).toBe(true);
-    expect(lines.some((line) => /^claude-haiku-low +director$/.test(line))).toBe(true);
+    expect(lines.some((line) => /^claude-haiku-low +Director$/.test(line))).toBe(true);
     expect(lines.some((line) => /^Roles +when exhausted$/.test(line))).toBe(true);
-    expect(lines.some((line) => /^director +claude-haiku-low +go to the next$/.test(line))).toBe(
+    expect(lines.some((line) => /^Director +claude-haiku-low +go to the next$/.test(line))).toBe(
       true,
     );
-    expect(lines.some((line) => /^author +no Executor +wait for the reset$/.test(line))).toBe(true);
+    expect(lines.some((line) => /^Author +no Executor +wait for the reset$/.test(line))).toBe(true);
     expect(lines).toContain('2 keys written · D shows the details');
   });
 
@@ -193,7 +193,7 @@ describe('the review by account', () => {
       [detected(['codex/home'])],
     );
     expect(lines).toContain(
-      '⚠ gpt-mini-low is neither registered nor in a catalog: left out of author',
+      '⚠ gpt-mini-low is neither registered nor in a catalog: left out of Author',
     );
   });
 });
@@ -223,7 +223,7 @@ describe('the finished screen', () => {
     );
     expect(lines).toContain('✓ Done. The configuration was written.');
     expect(lines).toContain('Preset: balanced');
-    expect(lines.some((line) => /^director +claude-haiku-low +go to the next$/.test(line))).toBe(
+    expect(lines.some((line) => /^Director +claude-haiku-low +go to the next$/.test(line))).toBe(
       true,
     );
     expect(lines).toContain('✓ 2 keys written');

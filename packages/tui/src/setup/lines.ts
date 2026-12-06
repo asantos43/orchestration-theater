@@ -9,6 +9,7 @@ import type {
 } from '@otheater/protocol';
 import type { TFunction } from 'i18next';
 import { TOKEN } from '../layout/theme.js';
+import { roleName } from '../role-name.js';
 import {
   cellWidth,
   fit,
@@ -312,7 +313,7 @@ function rowText(row: ExecutorRow, roles: readonly string[], t: TFunction): stri
   ];
   const beside =
     row.on && roles.length > 0
-      ? `  ${t('setup.executors.rowRoles', { roles: roles.join(', ') })}`
+      ? `  ${t('setup.executors.rowRoles', { roles: roles.map((role) => roleName(t, role)).join(', ') })}`
       : '';
   return `${box} ${row.model}${name}${effort}${beside}${tags.length > 0 ? `  ${tags.join(', ')}` : ''}`;
 }
@@ -364,12 +365,19 @@ function tableCells(
     mark: row.registered ? '[=]' : row.on ? '[x]' : '[ ]',
     model: row.model,
     effort: row.registered ? '' : (row.effort ?? '-'),
-    roles: part ? (roles.length === 0 ? '-' : roles.join(', ')) : '',
-    // `author#1 reviewer#3`; a role the person added has no place yet and goes to the end (`#+`);
+    roles: part
+      ? roles.length === 0
+        ? '-'
+        : roles.map((role) => roleName(t, role)).join(', ')
+      : '',
+    // `Author#1 Reviewer#3` (the names of N445); a role the person added has no place yet and goes to the end (`#+`);
     // `-` for an empty cell (decided by the owner on 2026-11-27).
     position: part
       ? rowPositions(run, row)
-          .map((entry) => `${entry.role}#${entry.position === null ? '+' : String(entry.position)}`)
+          .map(
+            (entry) =>
+              `${roleName(t, entry.role)}#${entry.position === null ? '+' : String(entry.position)}`,
+          )
           .join(' ')
       : '',
     status: status.join(', '),
@@ -685,7 +693,9 @@ function summaryLines(
         key: `x.${id}`,
         indent: 4,
         text: `${padHead(splitId(id).head)}  ${
-          roles.length === 0 ? t('setup.review.noRole') : roles.join(', ')
+          roles.length === 0
+            ? t('setup.review.noRole')
+            : roles.map((role) => roleName(t, role)).join(', ')
         }${selected ? `  (${t('setup.review.giveRole', { key: pick.key })})` : ''}`,
         ...(selected ? { selected: true } : {}),
       });
@@ -717,7 +727,7 @@ function summaryLines(
       : role.executors.map(name).join(', '),
   );
   if (plan.roles.length === 0) return lines;
-  const roleWidth = Math.max(0, ...plan.roles.map((role) => role.role.length));
+  const roleWidth = Math.max(0, ...plan.roles.map((role) => roleName(t, role.role).length));
   const listWidth = Math.max(0, ...shown.map((text) => text.length));
   lines.push({
     key: 'h.roles',
@@ -729,7 +739,7 @@ function summaryLines(
     lines.push({
       key: `r.${role.role}`,
       indent: 2,
-      text: `${role.role.padEnd(roleWidth)}  ${(shown[index] ?? '').padEnd(listWidth)}  ${t(`settings.role.${role.whenExhausted}`)}`,
+      text: `${roleName(t, role.role).padEnd(roleWidth)}  ${(shown[index] ?? '').padEnd(listWidth)}  ${t(`settings.role.${role.whenExhausted}`)}`,
     });
   });
   return lines;
@@ -813,7 +823,9 @@ function noteText(group: NoteGroup, t: TFunction, name: (id: string) => string):
       executors: unique(notes.map((note) => note.executorId))
         .map(name)
         .join(', '),
-      roles: unique(notes.map((note) => note.role)).join(', '),
+      roles: unique(notes.map((note) => note.role))
+        .map((role) => roleName(t, role))
+        .join(', '),
       profiles: unique(notes.map((note) => note.profileId)).join(', '),
       heads: unique(notes.map((note) => note.head)).join(', '),
       family: unique(

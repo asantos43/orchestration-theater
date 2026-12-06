@@ -517,13 +517,13 @@ describe('the setup screen: the other flows', () => {
       '· 2 models of the preset with no account (claude): claude-opus-high, claude-sonnet-medium',
     );
     expect(folded).toContain('· 1 model of the preset with no account (codex): codex-sol-high');
-    expect(folded).toContain('⚠ no Executor in author: they follow the when-exhausted rule');
+    expect(folded).toContain('⚠ no Executor in Author: they follow the when-exhausted rule');
     // A code the locale does not word shows the daemon's message.
     expect(folded).toContain('· a note of its own');
     expect(folded).not.toContain('no account has claude-opus-high for reviewer');
     expect(folded).toContain('D shows the details');
     const all = await screen.press('d');
-    expect(all).toContain('claude-opus-high has no account: left out of reviewer');
+    expect(all).toContain('claude-opus-high has no account: left out of Reviewer');
     expect(all).toContain('no account has claude-opus-high for reviewer');
     expect(all).toContain('author is empty');
     expect(all).toContain('D folds the notes and the keys again');
@@ -592,7 +592,7 @@ describe('the setup screen: the other flows', () => {
       () => (frame().includes('This is what will be written.') ? frame() : undefined),
       'review',
     );
-    expect(review).toContain('codex-sol-high has no account: left out of author');
+    expect(review).toContain('codex-sol-high has no account: left out of Author');
     expect(review).toContain('one by one');
     expect(review).not.toContain('models of the preset with no account');
   });
@@ -1466,9 +1466,9 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     const screen = await atList(api);
     const frame = await screen.seen('Check the models that become Executors');
     expect(api.accounts?.logins).toEqual([`models:${MAIN}`, `models:${WORK}`]);
-    expect(frame).toContain('[x] claude-sonnet-4-5  → director, reviewer, actor');
+    expect(frame).toContain('[x] claude-sonnet-4-5  → Director, Reviewer, Actor');
     expect(frame).toContain('[ ] claude-haiku-4-5  ‹medium›');
-    expect(frame).toContain('[x] gpt-sol  ‹high›  → author, reviewer');
+    expect(frame).toContain('[x] gpt-sol  ‹high›  → Author, Reviewer');
     expect(frame).toContain('[ ] gpt-mini  ‹medium›');
     expect(frame).toContain('/  Type');
     expect(frame).toContain('Space  Pick');
@@ -1486,10 +1486,10 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     await screen.press(DOWN);
     const sol = await screen.press(RIGHT);
     // The roles stay beside the row at any effort (the owner on 2026-12-01).
-    expect(sol).toContain('[x] gpt-sol  ‹xhigh›  → author, reviewer');
+    expect(sol).toContain('[x] gpt-sol  ‹xhigh›  → Author, Reviewer');
     await screen.press(LEFT);
     const medium = await screen.press(LEFT);
-    expect(medium).toContain('[x] gpt-sol  ‹medium›  → author, reviewer');
+    expect(medium).toContain('[x] gpt-sol  ‹medium›  → Author, Reviewer');
     // Down to gpt-mini, check it.
     await screen.press(DOWN);
     await screen.press(' ');
@@ -1718,11 +1718,11 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     expect(frame).toContain('Mark  Model');
     expect(frame).toContain('claude-code/main');
     expect(frame).toContain(
-      '[x]   claude-sonnet-4-5  -       director, reviewer, actor  director#1 reviewer#2 actor#1',
+      '[x]   claude-sonnet-4-5  -       Director, Reviewer, Actor  Director#1 Reviewer#2 Actor#1',
     );
     expect(frame).toContain('[ ]   claude-haiku-4-5   medium');
     expect(frame).toContain(
-      '[x]   gpt-sol            high    author, reviewer           author#1 reviewer#1',
+      '[x]   gpt-sol            high    Author, Reviewer           Author#1 Reviewer#1',
     );
     // Space edits the cell and Enter goes on from any row: there is no item of the table for it.
     expect(frame).toContain('Enter goes on to the review');
@@ -1735,7 +1735,7 @@ describe('the setup screen: the list of Executors and the roles of the review (N
   it('ui.setup.executorsLayout list keeps the rows of before', async () => {
     const screen = await atList(listing(), undefined, 'list');
     const frame = await screen.seen('Check the models that become Executors');
-    expect(frame).toContain('[x] gpt-sol  ‹high›  → author, reviewer');
+    expect(frame).toContain('[x] gpt-sol  ‹high›  → Author, Reviewer');
     expect(frame).not.toContain('Position');
   });
 
@@ -1761,8 +1761,8 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     await screen.press(DOWN);
     await screen.press(' ');
     const cell = await screen.press(ENTER);
-    expect(cell).toContain('author');
-    expect(cell).toContain('author#+');
+    expect(cell).toContain('Author');
+    expect(cell).toContain('Author#+');
     // Enter on the row goes on to the review, from any column.
     await screen.press(ENTER);
     await screen.seen('This is what will be written.');
@@ -1819,8 +1819,8 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     for (let at = 0; at < 3; at += 1) await screen.press(DOWN);
     await screen.press(' ');
     const cell = await screen.press(ENTER);
-    expect(cell).toContain('author, critic');
-    expect(cell).toContain('author#1 critic#+');
+    expect(cell).toContain('Author, Critic');
+    expect(cell).toContain('Author#1 Critic#+');
     await screen.press(ENTER);
     await screen.seen('This is what will be written.');
     expect(api.submissions.at(-1)).toEqual({
@@ -1892,7 +1892,7 @@ describe('the setup screen: the list of Executors and the roles of the review (N
     // Back at the step of the Executors, the row of the table has the roles given at the review.
     await screen.press(ESC);
     const table = await screen.seen('Position');
-    expect(table).toContain('critic');
+    expect(table).toContain('Critic');
   });
 
   it('Enter goes on to the review from a row of a model, whatever the column, and edits nothing', async () => {
