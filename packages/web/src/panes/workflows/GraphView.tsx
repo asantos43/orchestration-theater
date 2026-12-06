@@ -16,6 +16,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import { type KeyboardEvent, type Ref, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { roleName } from '../../role-name.js';
 
 /*
  * The graph of the tab Workflows, drawn by xyflow (`@xyflow/react`, MIT; the attribution it shows is
@@ -232,7 +233,7 @@ function Flow(props: GraphViewProps) {
       if (link === id) classes.push('lig');
       const w = box?.w ?? 0;
       const h = box?.h ?? 0;
-      const role = node?.role === undefined ? '' : ` · ${node.role}`;
+      const role = node?.role === undefined ? '' : ` · ${roleName(t, node.role)}`;
       return {
         id,
         type: 'wnode',
