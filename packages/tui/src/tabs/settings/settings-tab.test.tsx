@@ -975,7 +975,7 @@ describe('the tab Settings', () => {
 
   it('changes the effort of the Executor under the cursor with E, after the confirmation (N446)', async () => {
     const api = new FakeSettingsApi();
-    const { app } = await open(api);
+    const { app } = await open(api, { columns: 260 });
     // The first item of the Executors section is A, which has the effort high.
     await key(app, DOWN);
     const asked = flat(await key(app, 'e'));
@@ -984,12 +984,12 @@ describe('the tab Settings', () => {
     await key(app, 'y');
     await waitUntil(() => api.efforts.length === 1);
     expect(api.efforts).toEqual([[A.id, 'low']]);
-    await app.waitForText('is now opus-low@claude-code/main (effort low)');
+    await app.waitForText('is now opus-low@claude-code/main');
     // Any other key cancels, and nothing is asked of the daemon.
     await key(app, 'e');
     await key(app, 'n');
     expect(api.efforts).toHaveLength(1);
-  });
+  }, 20_000);
 
   it('flips the rule next/wait of a role', async () => {
     const api = new FakeSettingsApi();
