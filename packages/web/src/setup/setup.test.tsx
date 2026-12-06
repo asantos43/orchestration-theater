@@ -305,6 +305,74 @@ describe('the setup assistant in the sample data mode', () => {
     expect(wizard.textContent).toContain('login válido');
   });
 
+  /** Opens the assistant and leaves the first two steps with one account logged in; stops at Projeto. */
+  async function reachProject(container: HTMLElement): Promise<HTMLElement> {
+    await openWizard(container);
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn') !== null, 'the login box');
+    typeInto(query(wizard, '.lgn input'), 'x');
+    click(buttonWith(wizard, 'Confirmar código'));
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the account',
+    );
+    next(container);
+    expect(currentStep(container)).toBe('Projeto');
+    return wizard;
+  }
+
+  it('skips the project (N442): Continuar stays shut, Pular goes on, nothing is opened', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    const wizard = await reachProject(container);
+    // The button is in the footer, secondary, and Continuar does not take an empty path.
+    const skip = query(container, '#wiz-skip') as HTMLButtonElement;
+    expect(skip.textContent).toBe('Pular');
+    expect(skip.className).toBe('btn');
+    expect(skip.disabled).toBe(false);
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(wizard.textContent).toContain('Escolha a pasta do projeto para continuar.');
+    // A path typed and not used keeps Continuar shut too.
+    typeInto(pathInput(container), '/home/dev/projetos/loja-api');
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+
+    click(skip);
+    await waitForStep(container, 'Preset');
+    expect(container.querySelector('#wiz-skip')).toBeNull();
+    next(container);
+    await waitForStep(container, 'Confirmar');
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('sem projeto');
+    expect(wizard.querySelector('.ckl')?.textContent).not.toContain('/home/dev');
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(query(container, '.keys-note').textContent).toBe(
+      'Configuração concluída. Abra um projeto quando quiser.',
+    );
+  });
+
+  it('brings the project back when the person goes back after skipping and chooses a folder', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    const wizard = await reachProject(container);
+    click(query(container, '#wiz-skip'));
+    await waitForStep(container, 'Preset');
+    click(query(container, '#wiz-back'));
+    await waitForStep(container, 'Projeto');
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    next(container);
+    await waitForStep(container, 'Preset');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('/home/dev/projetos/loja-api');
+    expect(wizard.querySelector('.ckl')?.textContent).not.toContain('sem projeto');
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(query(container, '.keys-note').textContent).toBe('Projeto loja-api aberto.');
+  });
+
   it('shows the three modes of the login: terminal, device code and browser code', async () => {
     app = await mountApp({ locale: 'pt-BR' });
     const { container } = app;
@@ -845,5 +913,73 @@ describe('the setup assistant in the api data mode', () => {
     await waitForStep(container, 'Projeto');
     expect(routes.calls.at(-1)).toBe('back');
     expect(routes.step).toBe('detect');
+  });
+
+  /** Brings the assistant to the step Projeto with the account logged in on the stream. */
+  async function reachProjectApi(daemon: FakeDaemon, container: HTMLElement): Promise<HTMLElement> {
+    await settle(() => container.querySelector('#wiz-ovl .cli-row') !== null, 'the assistant');
+    const wizard = query(container, '#wiz-ovl');
+    next(container);
+    click(query(wizard, '.cli-row button.btn.sm'));
+    await settle(() => wizard.querySelector('.lgn input') !== null, 'the login box');
+    daemon.push(
+      fakeEvent(6, 'profile.login.completed', {
+        profileId: 'claude-code/main',
+        mode: 'browser',
+        durationMs: 1,
+      }),
+    );
+    await settle(
+      () => !(query(container, '#wiz-next') as HTMLButtonElement).disabled,
+      'the login to end',
+    );
+    next(container);
+    expect(currentStep(container)).toBe('Projeto');
+    return wizard;
+  }
+
+  it('skips the project with web.setup.project: optional: confirms the run and opens nothing', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { project: 'optional' } } });
+    const container = await mountApi(daemon);
+    const wizard = await reachProjectApi(daemon, container);
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    click(query(container, '#wiz-skip'));
+    await waitForStep(container, 'Preset');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+    expect(wizard.querySelector('.ckl')?.textContent).toContain('sem projeto');
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(routes.calls).toEqual([
+      'start',
+      'login:claude-code/main',
+      'submit:detect',
+      'submit:preset',
+      'submit:executors',
+      'confirm',
+    ]);
+    expect(routes.scenarioBodies).toEqual([]);
+    expect(query(container, '.keys-note').textContent).toBe(
+      'Configuração concluída. Abra um projeto quando quiser.',
+    );
+  });
+
+  it('has no Pular with web.setup.project: required, and the step stays as it was', async () => {
+    const { daemon, routes } = seeded({ web: { setup: { project: 'required' } } });
+    const container = await mountApi(daemon);
+    const wizard = await reachProjectApi(daemon, container);
+    expect(container.querySelector('#wiz-skip')).toBeNull();
+    expect((query(container, '#wiz-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(wizard.textContent).toContain('Escolha a pasta do projeto para continuar.');
+    await chooseFolder(container, '/home/dev/projetos/loja-api');
+    next(container);
+    await waitForStep(container, 'Preset');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+    expect(wizard.querySelector('.ckl')?.textContent).not.toContain('sem projeto');
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(routes.calls.slice(-2)).toEqual(['scenario', 'confirm']);
+    expect(query(container, '.keys-note').textContent).toBe('Projeto loja-api aberto.');
   });
 });

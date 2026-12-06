@@ -187,14 +187,27 @@ describe('git in the new project', () => {
 
 describe('the keys of the assistant', () => {
   it('reads the flat configuration and falls back to the defaults', () => {
-    expect(DEFAULT_SETUP_WEB_CONFIG).toEqual({ gitInit: 'ask', firstRun: 'auto' });
+    expect(DEFAULT_SETUP_WEB_CONFIG).toEqual({
+      gitInit: 'ask',
+      firstRun: 'auto',
+      project: 'optional',
+    });
     expect(setupConfigFrom({})).toEqual(DEFAULT_SETUP_WEB_CONFIG);
     expect(
-      setupConfigFrom({ 'web.setup.git_init': 'never', 'web.setup.first_run': 'manual' }),
-    ).toEqual({ gitInit: 'never', firstRun: 'manual' });
-    expect(setupConfigFrom({ 'web.setup.git_init': 'bogus', 'web.setup.first_run': 3 })).toEqual(
-      DEFAULT_SETUP_WEB_CONFIG,
-    );
+      setupConfigFrom({
+        'web.setup.git_init': 'never',
+        'web.setup.first_run': 'manual',
+        'web.setup.project': 'required',
+      }),
+    ).toEqual({ gitInit: 'never', firstRun: 'manual', project: 'required' });
+    expect(setupConfigFrom({ 'web.setup.project': 'optional' }).project).toBe('optional');
+    expect(
+      setupConfigFrom({
+        'web.setup.git_init': 'bogus',
+        'web.setup.first_run': 3,
+        'web.setup.project': 'never',
+      }),
+    ).toEqual(DEFAULT_SETUP_WEB_CONFIG);
   });
 });
 
@@ -409,6 +422,10 @@ describe('the pages of the assistant', () => {
     expect(gateOf('accounts', { ...open, ready: 0 })).toBe('accounts');
     expect(gateOf('accounts', open)).toBeUndefined();
     expect(gateOf('project', { ...open, projectReady: false })).toBe('project');
+    // An empty path does not open the step in either mode of web.setup.project: Pular is the way out (N442).
+    expect(
+      gateOf('project', { ...open, projectReady: projectReady(EMPTY_PROJECT_DRAFT, 'ask') }),
+    ).toBe('project');
     expect(gateOf('preset', { ...open, preset: undefined })).toBe('preset');
     expect(gateOf('detect', { ready: 0, projectReady: false, preset: undefined })).toBeUndefined();
     expect(gateOf('review', { ready: 0, projectReady: false, preset: undefined })).toBeUndefined();

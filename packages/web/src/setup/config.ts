@@ -4,15 +4,17 @@ import {
   API_ROUTES,
   WEB_SETUP_FIRST_RUN_MODES,
   WEB_SETUP_GIT_INIT_MODES,
+  WEB_SETUP_PROJECT_MODES,
   type WebSetupFirstRunMode,
   type WebSetupGitInitMode,
+  type WebSetupProjectMode,
 } from '@otheater/protocol';
 import { useEffect, useState } from 'react';
 import { flattenConfig } from '../files/viewer-config.js';
 
 /*
- * The two keys of the setup assistant and the new-project dialog (P9b of docs/32, [proposta]):
- * `web.setup.git_init` and `web.setup.first_run`, read from `GET /v1/config`.
+ * The keys of the setup assistant and the new-project dialog (P9b of docs/32, [proposta]):
+ * `web.setup.git_init`, `web.setup.first_run` and `web.setup.project` (N442), read from `GET /v1/config`.
  */
 
 export interface SetupWebConfig {
@@ -20,9 +22,15 @@ export interface SetupWebConfig {
   readonly gitInit: WebSetupGitInitMode;
   /** `web.setup.first_run`: whether the assistant opens by itself when the daemon says a first run is needed. */
   readonly firstRun: WebSetupFirstRunMode;
+  /** `web.setup.project` (N442): whether the step "Projeto" can be skipped with Pular (`optional`) or must name a folder (`required`). */
+  readonly project: WebSetupProjectMode;
 }
 
-export const DEFAULT_SETUP_WEB_CONFIG: SetupWebConfig = { gitInit: 'ask', firstRun: 'auto' };
+export const DEFAULT_SETUP_WEB_CONFIG: SetupWebConfig = {
+  gitInit: 'ask',
+  firstRun: 'auto',
+  project: 'optional',
+};
 
 function pick<Mode extends string>(modes: readonly Mode[], value: unknown, fallback: Mode): Mode {
   return modes.find((mode) => mode === value) ?? fallback;
@@ -34,6 +42,7 @@ export function setupConfigFrom(flat: Readonly<Record<string, unknown>>): SetupW
   return {
     gitInit: pick(WEB_SETUP_GIT_INIT_MODES, flat['web.setup.git_init'], defaults.gitInit),
     firstRun: pick(WEB_SETUP_FIRST_RUN_MODES, flat['web.setup.first_run'], defaults.firstRun),
+    project: pick(WEB_SETUP_PROJECT_MODES, flat['web.setup.project'], defaults.project),
   };
 }
 
