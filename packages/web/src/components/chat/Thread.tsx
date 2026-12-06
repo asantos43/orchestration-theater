@@ -16,6 +16,7 @@ import {
 import { renderMarkdown, type CodeHighlight } from '@otheater/file-viewers';
 import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { roleName } from '../../role-name.js';
 import { entryTranslate, type ChatTranslate } from './texts.js';
 import type { IndicationNote } from './use-indication-notes.js';
 
@@ -291,6 +292,7 @@ export function Thread(props: ThreadProps) {
       turnFooter: props.turnFooter ?? 'full',
       diff: props.diff ?? 'color',
       highlight: props.highlight ?? true,
+      roleName: (id: string) => roleName(t, id),
     };
     return props.entries.map((entry) => entryTextOf(translate, entry, options));
     // `i18n.language` makes the words follow the language that changes without a new `t`.

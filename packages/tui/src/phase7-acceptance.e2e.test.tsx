@@ -260,11 +260,11 @@ describe.skipIf(NO_LAUNCHER).each(LOCALES)(
           // Executors section is empty, so the first arrow lands on it with nothing to see.
           await press(app, DOWN);
           await press(app, DOWN);
-          await seen(app, '›director');
+          await seen(app, '›Director');
           await press(app, 'e');
           await seen(app, T('settings.result.hot', { keys: 'roles.director.when_exhausted' }));
           // One line per role (`ui.settingsTab.roles: line`): the role, its list and the rule.
-          await seen(app, new RegExp(`director [^→]*→ ${t('settings.role.wait')}`));
+          await seen(app, new RegExp(`Director [^→]*→ ${t('settings.role.wait')}`));
           expect(await readFile(join(chat.dataDir, 'config.yaml'), 'utf8')).toMatch(
             /when_exhausted:\s*wait/,
           );

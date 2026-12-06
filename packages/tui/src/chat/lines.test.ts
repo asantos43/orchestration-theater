@@ -63,6 +63,23 @@ describe('messageOf', () => {
     ).toBe('[layout.chat.entry.error message=gone]');
   });
 
+  it('names the role a notice waits for with the name of the role, as the roles of the screens (N445)', () => {
+    const notice: Extract<ChatEntry['body'], { kind: 'system' }>['notice'] = {
+      scenarioId: 's1',
+      kind: 'selection_wait',
+      role: 'reviewer',
+      playId: 'p1',
+      demandId: 'd1',
+      crossCheck: 'require_other_provider',
+      workedProvider: 'anthropic',
+      on: [{ executor: 'gpt@codex/b', profile: 'codex/b', reason: 'quota' }],
+      until: null,
+    };
+    expect(messageOf(t, entry({ kind: 'system', notice })).text).toBe(
+      '[layout.chat.entry.selectionWait role=[roles.reviewer],on=codex/b (quota),until=[layout.chat.entry.sometime]]',
+    );
+  });
+
   it('says when a turn generated nothing and when it opened a play', () => {
     expect(messageOf(t, entry({ kind: 'generated', tools: [], playId: undefined })).text).toBe(
       '[layout.chat.entry.generatedNone]',

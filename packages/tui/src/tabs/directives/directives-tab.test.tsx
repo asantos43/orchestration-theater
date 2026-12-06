@@ -157,7 +157,7 @@ describe('what the tab draws', () => {
         }),
       ]);
     });
-    expect(frame).toContain('Roles: writer, reviewer');
+    expect(frame).toContain('Roles: writer, Reviewer');
     expect(frame).toContain('Time zone America/Sao_Paulo');
     expect(frame).toContain('Given by tui');
     app.press('\x1b[1;2B');
