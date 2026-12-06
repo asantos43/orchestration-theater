@@ -537,3 +537,47 @@ describe('the plan and the layers of guarantee (N334, [proposta])', () => {
     expect(codes(other)).not.toContain('unenforced_warn');
   });
 });
+
+describe('the lists edited at the review (N448)', () => {
+  const authorOf = (result: ReturnType<typeof buildPlan>) =>
+    result.plan.roles.find((role) => role.role === 'author')?.executors;
+
+  it('make the list of the role exactly the one given, in the plan and in what is applied', () => {
+    const baseline = buildPlan(input());
+    expect(authorOf(baseline)).toEqual([OPUS.id, API.id]);
+    const result = buildPlan(
+      input({ roleLists: [{ role: 'author', executors: [API.id, OPUS.id] }] }),
+    );
+    expect(authorOf(result)).toEqual([API.id, OPUS.id]);
+    expect(result.apply.lists.find((list) => list.role === 'author')?.executors).toEqual([
+      API.id,
+      OPUS.id,
+    ]);
+    expect(result.plan.writes).toContain('roles.author.executors');
+    // The other roles keep what the preset gave.
+    expect(result.plan.roles.find((role) => role.role === 'reviewer')).toEqual(
+      baseline.plan.roles.find((role) => role.role === 'reviewer'),
+    );
+  });
+
+  it('change nothing when the list is the one the plan already shows', () => {
+    expect(
+      buildPlan(input({ roleLists: [{ role: 'author', executors: [OPUS.id, API.id] }] })),
+    ).toEqual(buildPlan(input()));
+  });
+
+  it('drop an Executor that does not exist and a repeat, and leave a role with a shorter list', () => {
+    const result = buildPlan(
+      input({
+        roleLists: [{ role: 'author', executors: [API.id, 'ghost-high@claude-code/main', API.id] }],
+      }),
+    );
+    expect(authorOf(result)).toEqual([API.id]);
+  });
+
+  it('empty the role with an empty list', () => {
+    expect(authorOf(buildPlan(input({ roleLists: [{ role: 'author', executors: [] }] })))).toEqual(
+      [],
+    );
+  });
+});

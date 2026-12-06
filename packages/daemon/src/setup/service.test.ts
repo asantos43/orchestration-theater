@@ -744,6 +744,59 @@ describe('SetupService gives roles to an Executor at the executors step (N333)',
       submit([{ executorId: kept, roles: ['author', 'author'] }]),
     ).rejects.toBeInstanceOf(InvalidInput);
   });
+
+  it('writes the whole list the review edited, in the review and in the file (N448)', async () => {
+    const { rig, service, run, ids } = await atExecutors();
+    const [first, second] = ids;
+    if (first === undefined || second === undefined) throw new Error('expected two Executors');
+    const plain = await service.submit(run.id, { step: 'executors', input: {} });
+    if (plain.prompt?.step !== 'review') throw new Error('expected the review prompt');
+    expect(plain.prompt.plan.roles.find((list) => list.role === 'author')?.executors).not.toEqual([
+      second,
+    ]);
+    await service.back(run.id);
+    const review = await service.submit(run.id, {
+      step: 'executors',
+      input: {
+        roleLists: [{ role: 'author', executors: [{ executorId: second }, { executorId: first }] }],
+      },
+    });
+    if (review.prompt?.step !== 'review') throw new Error('expected the review prompt');
+    const list = review.prompt.plan.roles.find((entry) => entry.role === 'author');
+    expect(list?.executors).toEqual([second, first]);
+    expect(review.prompt.plan.writes).toContain('roles.author.executors');
+    await service.confirm(run.id);
+    const config = await rig.config();
+    expect(config.roles.author?.executors).toEqual([second, first]);
+  });
+
+  it('refuses a list with an Executor of no run, one left out, a repeat and a role given twice (N448)', async () => {
+    const { service, run, ids } = await atExecutors();
+    const [dropped, kept] = ids;
+    if (dropped === undefined || kept === undefined) throw new Error('expected two Executors');
+    const submit = (
+      roleLists: { role: 'author'; executors: { executorId?: string; request?: number }[] }[],
+    ) => service.submit(run.id, { step: 'executors', input: { exclude: [dropped], roleLists } });
+    await expect(
+      submit([{ role: 'author', executors: [{ executorId: `codex-ghost@${CODEX}` }] }]),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    await expect(
+      submit([{ role: 'author', executors: [{ executorId: dropped }] }]),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    await expect(
+      submit([{ role: 'author', executors: [{ executorId: kept }, { executorId: kept }] }]),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    await expect(
+      submit([
+        { role: 'author', executors: [{ executorId: kept }] },
+        { role: 'author', executors: [] },
+      ]),
+    ).rejects.toBeInstanceOf(InvalidInput);
+    // A request that is not one of this answer is refused too.
+    await expect(submit([{ role: 'author', executors: [{ request: 3 }] }])).rejects.toBeInstanceOf(
+      InvalidInput,
+    );
+  });
 });
 
 describe('SetupService looks for the clients again (P18, N321)', () => {

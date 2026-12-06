@@ -19,6 +19,19 @@ let tmp: Awaited<ReturnType<typeof makeTempDataDir>>;
 let daemon: DaemonHandle;
 let token: string;
 
+async function post(path: string, body: unknown): Promise<{ status: number; text: string }> {
+  const response = await fetch(`${daemon.api.url}${path}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      'idempotency-key': `add-${path}-${JSON.stringify(body)}`,
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, text: await response.text() };
+}
+
 async function change(body: unknown): Promise<{ status: number; text: string }> {
   const response = await fetch(`${daemon.api.url}/v1/executors/effort`, {
     method: 'POST',
@@ -74,5 +87,28 @@ describe('POST /v1/executors/effort', () => {
     const answer = await change({ executorId: ID });
     expect(answer.status, answer.text).toBe(400);
     expect(JSON.parse(answer.text)).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+});
+
+describe('POST /v1/executors (N448)', () => {
+  it('answers 404 not_found for an account that does not exist', async () => {
+    const answer = await post('/v1/executors', {
+      profileId: 'claude-code/ghost',
+      model: 'fake-model',
+    });
+    expect(answer.status, answer.text).toBe(404);
+    expect(JSON.parse(answer.text)).toMatchObject({ error: { code: 'not_found' } });
+  });
+
+  it('answers 400 invalid_input for a body that does not fit the schema', async () => {
+    for (const body of [
+      { profileId: 'claude-code/main' },
+      { profileId: 'claude-code/main', model: 'fake-model', extra: 1 },
+      { profileId: 'claude-code/main', model: 'fake-model', presetExpand: 'no' },
+    ]) {
+      const answer = await post('/v1/executors', body);
+      expect(answer.status, answer.text).toBe(400);
+      expect(JSON.parse(answer.text)).toMatchObject({ error: { code: 'invalid_input' } });
+    }
   });
 });

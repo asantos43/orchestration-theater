@@ -364,6 +364,23 @@ roles:
     }
   });
 
+  it('presetExpand: false keeps the Executor out of the presets, whatever the mode (N448)', async () => {
+    for (const mode of ['ask', 'preset_only']) {
+      const rig = await setup(`executors:\n  on_register: ${mode}\n`);
+      const result = registered(
+        await rig.service.add({ profileId: PROFILE, model: MINIMAX, presetExpand: false }),
+      );
+      expect((await rig.config()).executors.entries[MINIMAX_ID]?.presetExpand).toBe(false);
+      expect(result.executor.roles).toEqual([]);
+    }
+  });
+
+  it('presetExpand: true leaves it to the presets even with on_register: none (N448)', async () => {
+    const rig = await setup(`executors:\n  on_register: none\n`);
+    await rig.service.add({ profileId: PROFILE, model: MINIMAX, presetExpand: true });
+    expect((await rig.config()).executors.entries[MINIMAX_ID]?.presetExpand).toBeUndefined();
+  });
+
   it('none with --role: it enters only the role the Producer named', async () => {
     const rig = await setup(`executors:\n  on_register: none\n`);
     const result = registered(

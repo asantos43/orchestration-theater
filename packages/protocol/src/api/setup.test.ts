@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   SETUP_FLOW_STEPS,
+  SetupExecutorRequestSchema,
   SetupExecutorsInputSchema,
   SetupPromptSchema,
   SetupResultSchema,
+  SetupRoleEditSchema,
   SetupRolePlacementSchema,
   SetupSecurityInputSchema,
 } from './setup.js';
@@ -112,5 +114,55 @@ describe('the security step of the assistant (N334, [proposta])', () => {
     expect(
       SetupResultSchema.parse({ ...result, restart: ['security.unenforced'] }).restart,
     ).toEqual(['security.unenforced']);
+  });
+});
+
+describe('the lists of roles edited at the review (N448, [proposta])', () => {
+  it('are absent by default, so an older client answers the step as before', () => {
+    expect(SetupExecutorsInputSchema.parse({}).roleLists).toBeUndefined();
+  });
+
+  it('take the whole list of a role, each Executor by id or by the index of the request', () => {
+    const parsed = SetupExecutorsInputSchema.parse({
+      roleLists: [
+        {
+          role: 'author',
+          executors: [{ executorId: 'codex-sol-high@codex/main' }, { request: 0 }],
+        },
+        { role: 'critic', executors: [] },
+      ],
+    });
+    expect(parsed.roleLists).toHaveLength(2);
+    expect(parsed.roleLists?.[1]?.executors).toEqual([]);
+  });
+
+  it('refuse an entry with both or neither of executorId and request, an unknown role and an extra field', () => {
+    const entry = (value: unknown) =>
+      SetupRoleEditSchema.safeParse({ role: 'author', executors: [value] }).success;
+    expect(entry({ executorId: 'a@b/c', request: 0 })).toBe(false);
+    expect(entry({})).toBe(false);
+    expect(entry({ request: 32 })).toBe(false);
+    expect(entry({ request: 1 })).toBe(true);
+    expect(SetupRoleEditSchema.safeParse({ role: 'judge', executors: [] }).success).toBe(false);
+    expect(SetupRoleEditSchema.safeParse({ role: 'author', executors: [], extra: 1 }).success).toBe(
+      false,
+    );
+  });
+
+  it('go with presetExpand on the Executors the review adds', () => {
+    expect(
+      SetupExecutorRequestSchema.parse({
+        profileId: 'codex/api',
+        model: 'gpt-c',
+        presetExpand: false,
+      }).presetExpand,
+    ).toBe(false);
+    expect(
+      SetupExecutorRequestSchema.safeParse({
+        profileId: 'codex/api',
+        model: 'gpt-c',
+        presetExpand: 'no',
+      }).success,
+    ).toBe(false);
   });
 });

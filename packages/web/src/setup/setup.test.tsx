@@ -571,6 +571,31 @@ class FakeSetupRoutes {
       this.finished = true;
       return Response.json(this.#view());
     }
+    if (method === 'GET' && path === '/v1/setup/models/codex/api') {
+      this.calls.push('models:codex/api');
+      return Response.json({
+        profileId: 'codex/api',
+        kind: 'api',
+        login: null,
+        preset: 'balanced',
+        catalog: 'listed',
+        reason: null,
+        models: [
+          {
+            id: 'gpt-c',
+            name: null,
+            family: null,
+            efforts: [],
+            local: false,
+            contextWindow: null,
+            floating: null,
+            preset: [],
+            registered: [],
+          },
+        ],
+        notes: [],
+      });
+    }
     if (method === 'POST' && path === '/v1/folders/inspect') {
       return Response.json(sampleInspect((body as { path: string }).path));
     }
@@ -1076,6 +1101,82 @@ describe('the setup assistant in the api data mode', () => {
     const boxes = [...wizard.querySelectorAll('.note.warn')];
     expect(boxes).toHaveLength(1);
     expect(boxes[0]?.textContent).toBe('The effort does not fit this model.');
+  });
+
+  it('edits a role on the page Confirmar and writes it only on Confirmar (N448)', async () => {
+    const { daemon, routes } = seeded({
+      web: { setup: { project: 'optional' }, roles: { add_accounts: 'all' } },
+    });
+    routes.plan = {
+      ...DEFAULT_PLAN,
+      roles: [
+        { role: 'author', executors: ['claude-opus-high@claude-code/main'], whenExhausted: 'next' },
+      ],
+      executors: [
+        {
+          id: 'claude-opus-high@claude-code/main',
+          profileId: 'claude-code/main',
+          model: 'claude-opus-4-8',
+          alias: 'claude-opus',
+          effort: 'high',
+          provider: 'anthropic',
+          source: 'discovered',
+          presetExpand: true,
+          local: null,
+        },
+      ],
+    };
+    const container = await mountApi(daemon);
+    const wizard = await reachProjectApi(daemon, container);
+    click(query(container, '#wiz-skip'));
+    await waitForStep(container, 'Preset');
+    next(container);
+    await waitForStep(container, 'Confirmar');
+
+    const author = query(wizard, 'tbody[data-role="author"]');
+    click(query(author, '.rev-edit'));
+    click(query(author, '.re-add'));
+    await settle(() => author.querySelector('select.re-account') !== null, 'the accounts');
+    const account = query(author, 'select.re-account') as HTMLSelectElement;
+    act(() => {
+      account.value = 'codex/api';
+      account.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle(() => author.querySelector('select.re-model') !== null, 'the models');
+    const model = query(author, 'select.re-model') as HTMLSelectElement;
+    act(() => {
+      model.value = 'gpt-c';
+      model.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    click(query(author, '.re-confirm'));
+    expect(query(author, '.badge.warn').textContent).toBe('editado');
+    expect([...author.querySelectorAll('.re-id')].map((one) => one.textContent)).toEqual([
+      'claude-opus-high@claude-code/main',
+      'gpt-c-medium@codex/api',
+    ]);
+    // Nothing went to the daemon with the edit: the plan is still the one of the review.
+    expect(routes.calls.some((call) => call === 'back' || call === 'submit:executors')).toBe(false);
+
+    next(container);
+    await settle(() => container.querySelector('#wiz-ovl') === null, 'the assistant to close');
+    expect(routes.calls.slice(-3)).toEqual(['back', 'submit:executors', 'confirm']);
+    expect(routes.submitted.at(-1)).toEqual({
+      step: 'executors',
+      input: {
+        executors: [
+          { profileId: 'codex/api', model: 'gpt-c', effort: 'medium', presetExpand: false },
+        ],
+        budgets: [],
+        exclude: [],
+        roles: [],
+        roleLists: [
+          {
+            role: 'author',
+            executors: [{ executorId: 'claude-opus-high@claude-code/main' }, { request: 0 }],
+          },
+        ],
+      },
+    });
   });
 
   it('has no Pular with web.setup.project: required, and the step stays as it was', async () => {
