@@ -2236,7 +2236,10 @@
     },
     "accounts": {
       "intro": "Ligue ao menos uma conta. O login é o oficial de cada cliente: o OTheater não vê a sua senha.",
-      "none": "O daemon ainda não tem contas cadastradas. Cadastre uma nas Configurações e volte aqui.",
+      "none": "O daemon ainda não tem contas cadastradas. Use \"Nova assinatura\" abaixo.",
+      "add": "Nova assinatura",
+      "settingsNote": "As contas também ficam nas Configurações. Abrir as Configurações fecha este assistente (o passo atual fica guardado).",
+      "rereadFailed": "Não consegui reler as contas: {{reason}}",
       "openSettings": "Abrir as Configurações",
       "login": "Entrar (login oficial)",
       "needsKey": "Falta a chave de API no cofre. Cadastre-a nas Configurações.",

@@ -2236,7 +2236,10 @@
     },
     "accounts": {
       "intro": "Connect at least one account. The login is each client's official one: OTheater never sees your password.",
-      "none": "The daemon has no accounts yet. Add one in Settings and come back.",
+      "none": "The daemon has no accounts yet. Use \"New subscription\" below.",
+      "add": "New subscription",
+      "settingsNote": "Accounts also live in Settings. Opening Settings closes this assistant (the current step is kept).",
+      "rereadFailed": "Could not read the accounts again: {{reason}}",
       "openSettings": "Open Settings",
       "login": "Log in (official login)",
       "needsKey": "The API key is not in the vault. Add it in Settings.",

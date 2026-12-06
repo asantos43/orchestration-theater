@@ -30,6 +30,11 @@ import { folderName, parentOf } from './project.js';
 
 export interface WizardApi {
   readonly setup: SetupApi;
+  /**
+   * What the Accounts step needs to add an account and to list its models (N444): the same API the
+   * Settings tab uses. Absent in the `sample` data mode, which has no daemon: the step then has no form.
+   */
+  readonly settings?: SettingsApi | undefined;
   readonly login: Pick<SettingsApi, 'startLogin' | 'submitLoginCode' | 'cancelLogin'>;
   inspect(path: string): Promise<InspectFolderResult>;
   /** The models an account lists, for the role editor of the page Confirmar (N448); the example data has none. */
@@ -43,6 +48,7 @@ export function wizardApiOf(client: ApiClient): WizardApi {
   const settings = settingsApiOf(client);
   return {
     setup: setupApiOf(client),
+    settings,
     login: {
       startLogin: (profileId) => settings.startLogin(profileId),
       submitLoginCode: (profileId, code) => settings.submitLoginCode(profileId, code),
