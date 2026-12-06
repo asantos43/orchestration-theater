@@ -313,7 +313,10 @@ async function mountHarness(next: Options = {}): Promise<FakeDaemon> {
   openTab(app, 'models-harness');
   await settle(() => textOf().includes('Log in again'), 'the page');
   // The stream is open before a test pushes an event into it.
-  await settle(() => badges().includes('connected'), 'the connection');
+  await settle(
+    () => daemon.requests.some((request) => request.path === '/v1/events'),
+    'the connection',
+  );
   return daemon;
 }
 
