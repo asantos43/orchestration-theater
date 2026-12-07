@@ -3459,13 +3459,10 @@ describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
     expect(() =>
       parseConfig('app:\n  keymap:\n    overrides: { window.zoomIn: Ctrl+0 }\n'),
     ).toThrow(/Ctrl\+0.*desktop/s);
-    // A repeat on the web is told as before, without the surface.
-    try {
-      parseConfig('app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n');
-      expect.unreachable();
-    } catch (error) {
-      expect(String(error)).not.toMatch(/surface: desktop/);
-    }
+    // A repeat on the web is told on the action of the override, as before.
+    expect(() =>
+      parseConfig('app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n'),
+    ).toThrow(/app\.keymap\.overrides\.scenarios\.rename/);
   });
 
   it('checks the overrides against the chosen preset', () => {

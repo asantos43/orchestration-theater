@@ -1011,7 +1011,11 @@ function appKeymapErrors(keymap: AppKeymapInput): readonly { actionId: string; m
       if (told.has(key)) continue;
       told.add(key);
       errors.push({
-        actionId: error.actionId,
+        // A repeat is told on the action of the owner's override, not on the preset's one it hit.
+        actionId:
+          error.actionId in keymap.overrides || error.otherActionId === undefined
+            ? error.actionId
+            : error.otherActionId,
         message: surface === 'web' ? error.message : `${error.message} (surface: desktop)`,
       });
     }
