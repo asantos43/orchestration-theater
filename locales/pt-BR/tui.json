@@ -21,7 +21,9 @@
     "workflows": "Workflows",
     "bundles": "Bundles",
     "agenda": "Agenda",
-    "scenarios": "Cenários"
+    "scenarios": "Cenários",
+    "window": "Janela",
+    "edit": "Editar"
   },
   "tabs": {
     "overview": "Visão geral",
@@ -265,6 +267,21 @@
       "search": "Buscar cenários",
       "back": "Voltar",
       "forward": "Avançar"
+    },
+    "window": {
+      "reload": "Recarregar",
+      "zoomReset": "Tamanho real",
+      "zoomIn": "Aumentar o zoom",
+      "zoomOut": "Diminuir o zoom",
+      "fullscreen": "Tela cheia"
+    },
+    "edit": {
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "cut": "Recortar",
+      "copy": "Copiar",
+      "paste": "Colar",
+      "selectAll": "Selecionar tudo"
     }
   },
   "bar": {
@@ -2376,6 +2393,16 @@
       "steer": "Diretor · turno em curso",
       "steerHint": "o que mudar de rumo?",
       "steerKeys": "enter envia sem parar o turno  esc interrompe o turno"
+    }
+  },
+  "menu": {
+    "groups": {
+      "file": "Arquivo",
+      "edit": "Editar",
+      "view": "Ver",
+      "scenarios": "Cenários",
+      "panels": "Painéis",
+      "help": "Ajuda"
     }
   }
 }

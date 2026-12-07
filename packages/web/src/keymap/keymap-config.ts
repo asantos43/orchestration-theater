@@ -16,6 +16,7 @@ import {
 } from '@otheater/protocol';
 import { useEffect, useState } from 'react';
 import { useApiClient } from '../api-context.js';
+import type { WebSurface } from '../surface.js';
 
 /*
  * The keymap of the web (P10 of docs/32): the keys `app.keymap.preset`, `app.keymap.digits` and `app.keymap.overrides`
@@ -148,13 +149,17 @@ export function withDigits(
   return { ...overrides, ...settings.overrides };
 }
 
-/** The keymap of the `web` surface for these settings, on this system. */
+/**
+ * The keymap of the page for these settings, on this system: the `web` surface's, or the `desktop`
+ * one's when the page runs in the window of the app (`surface=desktop`, P3 of Phase 13).
+ */
 export function resolveWebKeymap(
   settings: KeymapSettings,
   environment: KeymapEnvironment,
+  surface: WebSurface = 'web',
 ): WebKeymap {
   return resolveKeymapOrPreset(DEFAULT_UI_REGISTRY, {
-    surface: 'web',
+    surface,
     preset: settings.preset,
     overrides: withDigits(settings),
     environment,

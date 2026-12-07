@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { COLLISION_REASONS } from './keymap.js';
-import { registryTextKeys, type UiRegistry } from './registry.js';
+import { registryTextKeys, UI_MENU_GROUPS, type UiRegistry } from './registry.js';
 import { TERMINAL_PROBLEMS } from './keys.js';
 
 /**
@@ -10,6 +10,7 @@ import { TERMINAL_PROBLEMS } from './keys.js';
 export function uiCatalogKeys(registry: UiRegistry): readonly string[] {
   return [
     ...registryTextKeys(registry),
+    ...UI_MENU_GROUPS.map((group) => `menu.groups.${group}`),
     'keymap.errors.unknownAction',
     'keymap.errors.invalidCombo',
     'keymap.errors.duplicate',

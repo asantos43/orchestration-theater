@@ -21,7 +21,9 @@
     "workflows": "Workflows",
     "bundles": "Bundles",
     "agenda": "Agenda",
-    "scenarios": "Scenarios"
+    "scenarios": "Scenarios",
+    "window": "Window",
+    "edit": "Edit"
   },
   "tabs": {
     "overview": "Overview",
@@ -265,6 +267,21 @@
       "search": "Search scenarios",
       "back": "Go back",
       "forward": "Go forward"
+    },
+    "window": {
+      "reload": "Reload",
+      "zoomReset": "Actual size",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fullscreen": "Full screen"
+    },
+    "edit": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "selectAll": "Select all"
     }
   },
   "bar": {
@@ -2376,6 +2393,16 @@
       "steer": "Director · turn in progress",
       "steerHint": "what should change course?",
       "steerKeys": "enter sends without stopping the turn  esc interrupts the turn"
+    }
+  },
+  "menu": {
+    "groups": {
+      "file": "File",
+      "edit": "Edit",
+      "view": "View",
+      "scenarios": "Scenarios",
+      "panels": "Panels",
+      "help": "Help"
     }
   }
 }
