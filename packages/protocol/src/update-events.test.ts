@@ -10,7 +10,8 @@ import {
 } from './api/updates.js';
 import { DAEMON_NOTICE_KINDS } from './notice-events.js';
 import { ELEVATION_PURPOSES } from './service-events.js';
-import { UPDATE_PHASES, UPDATE_REASONS } from './update-events.js';
+import { DESKTOP_UPDATE_RESTART_MODES } from './desktop-events.js';
+import { UPDATE_COMPONENTS, UPDATE_PHASES, UPDATE_REASONS } from './update-events.js';
 import { validateEventPayload } from './events.js';
 
 /** The event and the routes of the search for a new version (Phase 10, P7). [proposta] */
@@ -62,6 +63,61 @@ describe('daemon.update', () => {
     const withoutReason: Partial<typeof found> = { ...found };
     delete withoutReason.reason;
     expect(() => validateEventPayload('daemon.update', 1, withoutReason)).toThrow();
+  });
+});
+
+describe('daemon.update, the components (Phase 13, P8)', () => {
+  it('is optional, so an event of an installation with no app reads as before', () => {
+    expect(validateEventPayload('daemon.update', 1, found)).toEqual(found);
+  });
+
+  it('names the parts the step is about', () => {
+    for (const components of [['daemon'], ['daemon', 'desktop'], ['desktop']]) {
+      const event = { ...found, components };
+      expect(validateEventPayload('daemon.update', 1, event)).toEqual(event);
+    }
+    expect([...UPDATE_COMPONENTS]).toEqual(['daemon', 'desktop']);
+  });
+
+  it('refuses an empty list, a part it does not know and a third part', () => {
+    for (const components of [[], ['browser'], ['daemon', 'desktop', 'daemon']]) {
+      expect(() => validateEventPayload('daemon.update', 1, { ...found, components })).toThrow();
+    }
+  });
+});
+
+describe('the desktop app in the update (Phase 13, P8)', () => {
+  it('the quit request is an event of the daemon with a strict payload', () => {
+    const request = { version: '0.6.0', mode: 'idle', timeoutMs: 60000 };
+    expect(validateEventPayload('desktop.update.quit_requested', 1, request)).toEqual(request);
+    expect(
+      validateEventPayload('desktop.update.quit_requested', 1, { ...request, mode: 'ask' }),
+    ).toEqual({ ...request, mode: 'ask' });
+    // `next_start` never asks the app to quit.
+    for (const bad of [
+      { ...request, mode: 'next_start' },
+      { ...request, timeoutMs: 0 },
+      { ...request, extra: 1 },
+      { mode: 'idle', timeoutMs: 1 },
+    ]) {
+      expect(() => validateEventPayload('desktop.update.quit_requested', 1, bad)).toThrow();
+    }
+    expect([...DESKTOP_UPDATE_RESTART_MODES]).toEqual(['idle', 'ask', 'next_start']);
+  });
+
+  it('the app that did not quit is a reason and a notice', () => {
+    const busy = { ...found, phase: 'failed', reason: 'desktop_busy', components: ['desktop'] };
+    expect(validateEventPayload('daemon.update', 1, busy)).toEqual(busy);
+    for (const kind of [
+      'update_desktop_busy',
+      'update_desktop_missing',
+      'update_desktop_rollback_failed',
+      'update_desktop_relaunch_failed',
+    ]) {
+      expect(DAEMON_NOTICE_KINDS).toContain(kind);
+      const notice = { kind, subject: '0.6.0', detail: 'timeout' };
+      expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
+    }
   });
 });
 

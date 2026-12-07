@@ -29,6 +29,13 @@ export const SWAP_CRASH_POINTS = {
   beforeRestore: 'swap.before_restore',
   afterRestore: 'swap.after_restore',
   beforeClearStaging: 'swap.before_clear_staging',
+  /** The folder of the app is at `previous/desktop/` and the new one is not in place yet (Phase 13, P8). */
+  afterMovePreviousDesktop: 'swap.after_move_previous_desktop',
+  /** The new executable is in place and the new folder of the app is not (the app moves second). */
+  beforePlaceDesktop: 'swap.before_place_desktop',
+  afterPlaceDesktop: 'swap.after_place_desktop',
+  beforeRestoreDesktop: 'swap.before_restore_desktop',
+  afterRestoreDesktop: 'swap.after_restore_desktop',
 } as const;
 
 export async function exists(file: string): Promise<boolean> {
@@ -82,4 +89,92 @@ export async function undoLink(layout: InstallLayout, retry?: FsRetryPolicy): Pr
 export async function clearStaging(layout: InstallLayout, retry?: FsRetryPolicy): Promise<void> {
   await crashPoint(SWAP_CRASH_POINTS.beforeClearStaging);
   await retryFs('rm staging', () => rm(layout.stagingDir, { recursive: true, force: true }), retry);
+}
+
+/**
+ * The folder of the desktop app moves with the executable (Phase 13, P8; [proposta]): the same three
+ * places (`desktop/`, `previous/desktop/`, `staging/desktop/`) and the same rule, a rename inside one
+ * volume. The state of the folders on the disk says where a swap stopped, so each function looks at
+ * what is there and can run again after a stop:
+ * - S0: `desktop/` is the old app, `staging/desktop/` the new one;
+ * - S1: `desktop/` is gone, `previous/desktop/` is the old app (after {@link movePreviousDesktop});
+ * - S2: `desktop/` is the new app, `previous/desktop/` the old one (after {@link placeDesktop}).
+ * The executable is placed before the app, so S1 with the new executable in place is a swap that
+ * goes on, and S1 with the old one is a swap that goes back ({@link restoreDesktop}).
+ */
+
+/** S0 to S1: the old folder of the app is kept at `previous/desktop/`, replacing an older copy. */
+export async function movePreviousDesktop(
+  layout: InstallLayout,
+  retry?: FsRetryPolicy,
+): Promise<void> {
+  await mkdir(layout.previousDir, { recursive: true });
+  await retryFs(
+    'rm previous desktop',
+    () => rm(layout.previousDesktopDir, { recursive: true, force: true }),
+    retry,
+  );
+  await retryFs(
+    'move desktop to previous',
+    () => rename(layout.desktopDir, layout.previousDesktopDir),
+    retry,
+  );
+  await crashPoint(SWAP_CRASH_POINTS.afterMovePreviousDesktop);
+}
+
+/** S1 to S2: the new folder of the app becomes `desktop/`. */
+export async function placeDesktop(layout: InstallLayout, retry?: FsRetryPolicy): Promise<void> {
+  await crashPoint(SWAP_CRASH_POINTS.beforePlaceDesktop);
+  await retryFs(
+    'place staged desktop',
+    () => rename(layout.stagingDesktopDir, layout.desktopDir),
+    retry,
+  );
+  await crashPoint(SWAP_CRASH_POINTS.afterPlaceDesktop);
+}
+
+/** Whether the swap stopped between the move of the old app and the place of the new one (S1). */
+export async function desktopHalfSwapped(layout: InstallLayout): Promise<boolean> {
+  return (
+    !(await exists(layout.desktopDir)) &&
+    (await exists(layout.previousDesktopDir)) &&
+    (await exists(layout.stagingDesktopDir))
+  );
+}
+
+/**
+ * Takes the old folder of the app back (S1 or S2 to S0 as far as the old app goes): what is at
+ * `desktop/` (the new app, or nothing) is removed and `previous/desktop/` takes its place. Does
+ * nothing when there is no `previous/desktop/` (the swap never moved it). Only to be called for a
+ * swap that has the app in it: a `previous/desktop/` that an older swap left is not this swap's.
+ */
+export async function restoreDesktop(layout: InstallLayout, retry?: FsRetryPolicy): Promise<void> {
+  if (!(await exists(layout.previousDesktopDir))) return;
+  await crashPoint(SWAP_CRASH_POINTS.beforeRestoreDesktop);
+  await retryFs(
+    'rm new desktop',
+    () => rm(layout.desktopDir, { recursive: true, force: true }),
+    retry,
+  );
+  await retryFs(
+    'restore previous desktop',
+    () => rename(layout.previousDesktopDir, layout.desktopDir),
+    retry,
+  );
+  await crashPoint(SWAP_CRASH_POINTS.afterRestoreDesktop);
+}
+
+/**
+ * Puts the old app back when the swap goes back before the new executable was placed (S1 to S0): only
+ * when `desktop/` is gone and `previous/desktop/` is there, so a `previous/desktop/` left by an older
+ * swap never replaces the folder that is in use.
+ */
+export async function undoMoveDesktop(layout: InstallLayout, retry?: FsRetryPolicy): Promise<void> {
+  if (await exists(layout.desktopDir)) return;
+  if (!(await exists(layout.previousDesktopDir))) return;
+  await retryFs(
+    'undo move desktop',
+    () => rename(layout.previousDesktopDir, layout.desktopDir),
+    retry,
+  );
 }

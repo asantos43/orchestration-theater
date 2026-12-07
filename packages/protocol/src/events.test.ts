@@ -303,6 +303,7 @@ describe('daemon event registry', () => {
       'desktop.deep_link.opened',
       'desktop.deep_link.rejected',
       'desktop.gpu_fallback',
+      'desktop.update.quit_requested',
       'api.remote.started',
       'api.remote.degraded',
       'api.tls.generated',

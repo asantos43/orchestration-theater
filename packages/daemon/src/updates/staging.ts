@@ -34,17 +34,35 @@ const ReadySchema = z.strictObject({
     size: z.int().min(1),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
   }),
+  /** The desktop app archive that came with this version (Phase 13, P8; [proposta]); absent without the app. */
+  desktop: z
+    .strictObject({
+      name: z.string().min(1).max(128),
+      size: z.int().min(1),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .optional(),
   storedAt: z.int().min(0),
 });
+
+export interface StagedAsset {
+  readonly name: string;
+  readonly size: number;
+  readonly sha256: string;
+}
 
 export interface StagedUpdate {
   readonly version: string;
   readonly channel: (typeof UPDATE_CHANNELS)[number];
   readonly platform: string;
-  readonly asset: { readonly name: string; readonly size: number; readonly sha256: string };
+  readonly asset: StagedAsset;
+  /** The app archive stored beside the executable, when the installation has the app. */
+  readonly desktop?: StagedAsset | undefined;
   readonly storedAt: number;
   /** The absolute path of the stored executable. */
   readonly file: string;
+  /** The absolute path of the stored app archive. */
+  readonly desktopFile?: string | undefined;
 }
 
 export interface CommitInput {
@@ -54,6 +72,8 @@ export interface CommitInput {
   readonly asset: ManifestAsset;
   /** The checked download, as {@link UpdateStaging.partialPath} gave it. */
   readonly partial: string;
+  /** The checked app archive (a second download, the same way), when the installation has the app. */
+  readonly desktop?: { readonly asset: ManifestAsset; readonly partial: string } | undefined;
   readonly manifest: Uint8Array;
   readonly signature: string;
   readonly storedAt: number;
@@ -118,11 +138,25 @@ export class UpdateStaging {
       await chmod(file, 0o700);
       await writeFile(join(incoming, 'manifest.json'), input.manifest, { mode: 0o600 });
       await writeFile(join(incoming, 'manifest.json.sig'), input.signature, { mode: 0o600 });
+      if (input.desktop !== undefined) {
+        const desktopFile = join(incoming, input.desktop.asset.name);
+        await rename(input.desktop.partial, desktopFile);
+        await chmod(desktopFile, 0o600);
+      }
       const ready = {
         version: input.version,
         channel: input.channel,
         platform: input.platform,
         asset: { name: input.asset.name, size: input.asset.size, sha256: input.asset.sha256 },
+        ...(input.desktop === undefined
+          ? {}
+          : {
+              desktop: {
+                name: input.desktop.asset.name,
+                size: input.desktop.asset.size,
+                sha256: input.desktop.asset.sha256,
+              },
+            }),
         storedAt: input.storedAt,
       };
       await writeFile(join(incoming, READY_FILE), `${JSON.stringify(ready, null, 2)}\n`, {
@@ -132,7 +166,13 @@ export class UpdateStaging {
         if (!name.startsWith('.')) await rm(join(this.dir, name), { recursive: true, force: true });
       }
       await rename(incoming, target);
-      return { ...ready, file: join(target, input.asset.name) };
+      return {
+        ...ready,
+        file: join(target, input.asset.name),
+        ...(input.desktop === undefined
+          ? {}
+          : { desktopFile: join(target, input.desktop.asset.name) }),
+      };
     } catch (error) {
       await rm(incoming, { recursive: true, force: true }).catch(() => undefined);
       throw new UpdateStop('storage', `the version could not be stored (${codeOf(error)})`);
@@ -174,8 +214,13 @@ export class UpdateStaging {
         if (ready.version !== name) continue;
         const file = join(this.dir, name, ready.asset.name);
         if ((await stat(file)).size !== ready.asset.size) continue;
+        let desktopFile: string | undefined;
+        if (ready.desktop !== undefined) {
+          desktopFile = join(this.dir, name, ready.desktop.name);
+          if ((await stat(desktopFile)).size !== ready.desktop.size) continue;
+        }
         if (best === undefined || semver.gt(ready.version, best.version)) {
-          best = { ...ready, file };
+          best = { ...ready, file, ...(desktopFile === undefined ? {} : { desktopFile }) };
         }
       } catch {
         // Not a stored version (or a damaged one): it is not offered.

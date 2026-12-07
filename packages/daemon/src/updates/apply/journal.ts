@@ -32,6 +32,16 @@ export const JOURNAL_STEPS = [
 ] as const;
 export type JournalStep = (typeof JOURNAL_STEPS)[number];
 
+/**
+ * What the swap found out about the desktop app that the new daemon tells as an event (Phase 13, P8;
+ * [proposta]): the applier is a process of its own with no event log, so it leaves the notes here.
+ * - `missing`: the folder of the app was gone at the swap, so only the daemon was changed;
+ * - `rollback_failed`: the rollback put the daemon back and could not put the app folder back;
+ * - `relaunch_failed`: the app that was open could not be opened again.
+ */
+export const DESKTOP_NOTES = ['missing', 'rollback_failed', 'relaunch_failed'] as const;
+export type DesktopNote = (typeof DESKTOP_NOTES)[number];
+
 export const FINAL_STEPS: readonly JournalStep[] = ['committed', 'rolled_back', 'failed'];
 
 const version = z.string().min(1).max(64);
@@ -65,6 +75,22 @@ export const JournalSchema = z.strictObject({
    */
   fsRetry: z.enum(FS_RETRY_MODES).optional(),
   fsRetryTimeoutMs: z.int().min(1).optional(),
+  /**
+   * The desktop app is part of this swap (Phase 13, P8; absent: the daemon alone, as in a journal
+   * from before the app). `archive` is the file in `staging/` (a name, not a path) and `sha256` its
+   * hash, which the manifest signs and the applier checks again before it takes the folder out;
+   * `reopen` is the file of the app, relative to `desktop/`, to run again when the swap ends (`null`:
+   * the app was not open, so it is not opened).
+   */
+  desktop: z
+    .strictObject({
+      archive: z.string().regex(/^[A-Za-z0-9._+-]{1,128}$/),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      reopen: z.string().min(1).max(512).nullable(),
+    })
+    .optional(),
+  /** What happened to the app that the new daemon has to tell (see {@link DESKTOP_NOTES}). */
+  desktopNotes: z.array(z.enum(DESKTOP_NOTES)).max(DESKTOP_NOTES.length).optional(),
   /** The backup made before a migration (its folder), or `null` when none was made. */
   backup: z.string().min(1).nullable(),
   reason: z.enum(UPDATE_REASONS).nullable(),

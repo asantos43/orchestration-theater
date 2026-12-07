@@ -404,6 +404,7 @@ import {
   DesktopQuitPayloadSchema,
   DesktopShortcutUnavailablePayloadSchema,
   DesktopStartedPayloadSchema,
+  DesktopUpdateQuitRequestedPayloadSchema,
 } from './desktop-events.js';
 import {
   ApiDeviceRevokedPayloadSchema,
@@ -1906,6 +1907,12 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: DesktopGpuFallbackPayloadSchema,
   }),
+  // Written by the daemon (not by the app): the update asks the open app to quit (plan of Phase 13, P8).
+  defineEventType({
+    type: 'desktop.update.quit_requested',
+    schemaVersion: 1,
+    payload: DesktopUpdateQuitRequestedPayloadSchema,
+  }),
   // The remote API: the VPN and proxy modes, the certificate, the pairing and the devices (plan of Phase 12, P18a).
   defineEventType({
     type: 'api.remote.started',
@@ -2484,6 +2491,8 @@ export type DesktopQuickChatSentPayload = DaemonEventPayloads['desktop.quick_cha
 export type DesktopDeepLinkOpenedPayload = DaemonEventPayloads['desktop.deep_link.opened'];
 export type DesktopDeepLinkRejectedPayload = DaemonEventPayloads['desktop.deep_link.rejected'];
 export type DesktopGpuFallbackPayload = DaemonEventPayloads['desktop.gpu_fallback'];
+export type DesktopUpdateQuitRequestedPayload =
+  DaemonEventPayloads['desktop.update.quit_requested'];
 export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];
 export type ApiRemoteDegradedPayload = DaemonEventPayloads['api.remote.degraded'];
 export type ApiTlsGeneratedPayload = DaemonEventPayloads['api.tls.generated'];

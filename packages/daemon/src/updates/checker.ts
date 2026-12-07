@@ -8,6 +8,7 @@ import {
   type ApiUpdateApply,
   type ApiUpdateStatus,
   type DaemonUpdatePayload,
+  type UpdateComponent,
   type UpdatePhase,
   type UpdateReason,
 } from '@otheater/protocol';
@@ -17,7 +18,13 @@ import type { Logger } from '../logger.js';
 import { situationSubject, type SituationSink } from '../situations.js';
 import { phaseOf, UpdateStop } from './errors.js';
 import type { UpdateInstallKind } from './install.js';
-import { assetFor, parseManifest, type UpdateAssetKind, type UpdateManifest } from './manifest.js';
+import {
+  assetFor,
+  parseManifest,
+  type ManifestAsset,
+  type UpdateAssetKind,
+  type UpdateManifest,
+} from './manifest.js';
 import {
   checkChannel,
   checkExpiry,
@@ -103,6 +110,12 @@ export interface UpdateCheckerOptions {
    * on Windows, whose update runs the new setup.exe as the administrator (N413).
    */
   readonly assetKind?: UpdateAssetKind | undefined;
+  /**
+   * Whether this installation has the desktop app (`desktop/` beside the executable; Phase 13, P8;
+   * [proposta]). Only then is the app archive of the manifest downloaded and checked too; without it,
+   * or with a manifest that lists no app, nothing changes. Never for the `setup` route.
+   */
+  readonly desktopInstalled?: (() => boolean | Promise<boolean>) | undefined;
 }
 
 interface Context {
@@ -147,6 +160,19 @@ export class UpdateChecker {
     }
     if (this.#o.key.state !== 'valid') return { mode: 'check', notes };
     return { mode: asked, notes };
+  }
+
+  /**
+   * The app archive of the manifest for this platform, when this installation takes it. `undefined`
+   * is the usual answer: no app installed, the `setup` route, or a manifest of a release with no app.
+   */
+  async #desktopAsset(manifest: UpdateManifest): Promise<ManifestAsset | undefined> {
+    if (this.#o.desktopInstalled === undefined || (this.#o.assetKind ?? 'exe') !== 'exe') {
+      return undefined;
+    }
+    const asset = assetFor(manifest, this.#o.platform, 'desktop');
+    if (asset === undefined) return undefined;
+    return (await this.#o.desktopInstalled()) ? asset : undefined;
   }
 
   /** The state of the application when nothing applies (no step, or a build that cannot). */
@@ -290,6 +316,16 @@ export class UpdateChecker {
         staged.version,
       );
     }
+    if (staged.desktop !== undefined) {
+      const desktop = assetFor(manifest, this.#o.platform, 'desktop');
+      if (desktop?.sha256 !== staged.desktop.sha256 || desktop.size !== staged.desktop.size) {
+        throw new UpdateStop(
+          'sha256',
+          'the stored app archive is not the one of the manifest',
+          staged.version,
+        );
+      }
+    }
     this.#noticeNoExpiry(manifest, checkManifestPolicy(manifest, this.#policy()));
   }
 
@@ -388,7 +424,18 @@ export class UpdateChecker {
     checkMinVersion(manifest, this.#policy());
     this.#noticeNoExpiry(manifest, checkExpiry(manifest, this.#policy()));
     this.#found = manifest.version;
-    this.#tell('found', manifest.version, null, mode, `found:${manifest.version}`, context.manual);
+    const desktopAsset = await this.#desktopAsset(manifest);
+    const components: UpdateComponent[] =
+      desktopAsset === undefined ? ['daemon'] : ['daemon', 'desktop'];
+    this.#tell(
+      'found',
+      manifest.version,
+      null,
+      mode,
+      `found:${manifest.version}`,
+      context.manual,
+      components,
+    );
     if (mode === 'check') return 'found';
 
     const asset = assetFor(manifest, this.#o.platform, this.#o.assetKind);
@@ -403,7 +450,9 @@ export class UpdateChecker {
     if (
       staged?.version === manifest.version &&
       staged.asset.sha256 === asset.sha256 &&
-      staged.asset.size === asset.size
+      staged.asset.size === asset.size &&
+      staged.desktop?.sha256 === desktopAsset?.sha256 &&
+      staged.desktop?.size === desktopAsset?.size
     ) {
       this.#setReady(manifest.version, false);
       return 'ready';
@@ -411,8 +460,21 @@ export class UpdateChecker {
 
     // 5. 6. 7. The download has a name no one reads until size and SHA-256 are the signed ones.
     const partial = await staging.partialPath();
+    let desktopPartial: string | undefined;
     try {
       await source.download(files.fileUrl(asset.name), partial, asset.size, this.#abort.signal);
+      await this.#verifyDownload(partial, asset, manifest.version);
+      if (desktopAsset !== undefined) {
+        // The app archive goes the same way, with the size and the SHA-256 that are signed for it.
+        desktopPartial = await staging.partialPath();
+        await source.download(
+          files.fileUrl(desktopAsset.name),
+          desktopPartial,
+          desktopAsset.size,
+          this.#abort.signal,
+        );
+        await this.#verifyDownload(desktopPartial, desktopAsset, manifest.version);
+      }
       this.#tell(
         'downloaded',
         manifest.version,
@@ -420,39 +482,56 @@ export class UpdateChecker {
         mode,
         `downloaded:${manifest.version}`,
         true,
+        components,
       );
-      const size = await sizeOf(partial);
-      if (size !== asset.size) {
-        throw new UpdateStop(
-          'size',
-          `the file has ${String(size)} bytes, the manifest says ${String(asset.size)}`,
-          manifest.version,
-        );
-      }
-      if ((await sha256OfFile(partial)) !== asset.sha256) {
-        throw new UpdateStop(
-          'sha256',
-          'the SHA-256 of the file is not the one of the manifest',
-          manifest.version,
-        );
-      }
       await staging.commit({
         version: manifest.version,
         channel: manifest.channel,
         platform: this.#o.platform,
         asset,
         partial,
+        ...(desktopAsset === undefined || desktopPartial === undefined
+          ? {}
+          : { desktop: { asset: desktopAsset, partial: desktopPartial } }),
         manifest: files.manifest,
         signature: files.signature,
         storedAt: this.#o.clock.now(),
       });
     } catch (error) {
       await staging.discard(partial);
+      if (desktopPartial !== undefined) await staging.discard(desktopPartial);
       throw error;
     }
     this.#setReady(manifest.version, false);
-    this.#tell('verified', manifest.version, null, mode, `verified:${manifest.version}`, true);
+    this.#tell(
+      'verified',
+      manifest.version,
+      null,
+      mode,
+      `verified:${manifest.version}`,
+      true,
+      components,
+    );
     return 'ready';
+  }
+
+  /** The size and the SHA-256 of a download must be the signed ones. */
+  async #verifyDownload(file: string, asset: ManifestAsset, version: string): Promise<void> {
+    const size = await sizeOf(file);
+    if (size !== asset.size) {
+      throw new UpdateStop(
+        'size',
+        `the file has ${String(size)} bytes, the manifest says ${String(asset.size)}`,
+        version,
+      );
+    }
+    if ((await sha256OfFile(file)) !== asset.sha256) {
+      throw new UpdateStop(
+        'sha256',
+        'the SHA-256 of the file is not the one of the manifest',
+        version,
+      );
+    }
   }
 
   /** A search that ended in a stop: what is told, counted and kept. */
@@ -516,6 +595,7 @@ export class UpdateChecker {
     mode: ActiveMode,
     key: string,
     always: boolean,
+    components?: readonly UpdateComponent[],
   ): boolean {
     if (!always && this.#told.has(key)) return false;
     this.#told.add(key);
@@ -527,6 +607,7 @@ export class UpdateChecker {
       mode: this.#o.settings.mode === 'off' ? mode : this.#o.settings.mode,
       effectiveMode: mode,
       reason,
+      components: [...(components ?? ['daemon'])],
     };
     this.#o.situations.record('daemon.update', payload);
     return true;

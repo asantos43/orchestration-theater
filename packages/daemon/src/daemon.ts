@@ -254,9 +254,14 @@ import { installReadyWorkflows } from './workflows/definitions/ready-workflows.j
 import { createPlayRunPort } from './workflows/steps/play/run-play-port.js';
 import { BackupScheduler, type ActivityProbe } from './recovery/schedule.js';
 import { TrackingLauncher } from './recovery/tracking-launcher.js';
-import { ApplyCoordinator, type ApplyCoordinatorOptions } from './updates/apply/coordinator.js';
+import {
+  ApplyCoordinator,
+  type ApplyCoordinatorOptions,
+  type DesktopRoute,
+} from './updates/apply/coordinator.js';
 import { launchApplier } from './updates/apply/launch.js';
 import { layoutOf } from './updates/apply/layout.js';
+import { exists as pathExists } from './updates/apply/swap.js';
 import { UpdateChecker } from './updates/checker.js';
 import { detectInstallKind, updatePlatform, type UpdateInstallKind } from './updates/install.js';
 import { embeddedPublicKeyPem } from './updates/key.js';
@@ -391,6 +396,12 @@ export interface UpdatesOptions {
   readonly installInfo?: InstallInfo | undefined;
   /** The elevated launch of the setup; default: the real one (PowerShell, UAC). Tests give a fake. */
   readonly setupLauncher?: SetupLauncher | undefined;
+  /**
+   * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]): the mode
+   * (`app.desktop.update_restart`, once that key exists; `idle` by default) and the waits. The
+   * installation takes the app in the update only when `desktop/` is beside the executable.
+   */
+  readonly desktop?: DesktopRoute | undefined;
 }
 
 export type StopReason = 'signal' | 'shutdown' | 'error';
@@ -2544,6 +2555,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       idlePollMs: wanted?.idlePollMs,
       reportPollMs: wanted?.reportPollMs,
       stableMs: wanted?.stableMs,
+      desktop: wanted?.desktop,
     });
     updatesChecker = new UpdateChecker({
       settings: config.updates,
@@ -2551,6 +2563,9 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       platform,
       installKind,
       assetKind: setupRoute === undefined ? 'exe' : 'setup',
+      // The app archive is downloaded only for an installation that has the app (`desktop/` beside `ot`).
+      desktopInstalled:
+        installKind === 'own' ? () => pathExists(layoutOf(exe).desktopDir) : undefined,
       key,
       source: createUpdateSource(
         config.updates.source === 'url' && config.updates.url !== undefined

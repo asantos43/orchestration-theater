@@ -45,6 +45,15 @@ export const UPDATE_PHASES = [
 ] as const;
 export type UpdatePhase = (typeof UPDATE_PHASES)[number];
 
+/**
+ * The parts of an installation an update brings (Phase 13, P8; docs/33; [proposta]): `daemon` is the
+ * executable `ot`, `desktop` the folder of the desktop app (`desktop/` beside it), which the manifest
+ * lists as one more component with a SHA-256 of its own, under the same signature. An installation
+ * without the app only ever has `daemon`.
+ */
+export const UPDATE_COMPONENTS = ['daemon', 'desktop'] as const;
+export type UpdateComponent = (typeof UPDATE_COMPONENTS)[number];
+
 /** The modes of `updates.mode`; `off` never searches, so it is not a mode an event is written in. */
 export const UPDATE_EVENT_MODES = ['auto', 'notify', 'check'] as const;
 
@@ -81,6 +90,11 @@ export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
  * - `hash_changed`: the file in the staging folder is not the one that was checked (it changed on
  *   disk after the download), so nothing was applied.
  *
+ * The reason below is the one of the desktop app in the swap (Phase 13, P8; [proposta]):
+ * - `desktop_busy`: the app is open and did not quit in the time asked (`desktop.update.quit_requested`),
+ *   so nothing was applied and the version stays ready for the next try. A swap that moved the
+ *   daemon and could not move the app folder is `swap_failed` and goes back whole.
+ *
  * The reasons below are the ones of the install for all users on Windows, where the update runs
  * the new `setup.exe` as the administrator (P23b; N413; [proposta] the names):
  * - `elevation_denied`: the person refused the UAC (or the dialog was dismissed), so nothing was
@@ -113,6 +127,7 @@ export const UPDATE_REASONS = [
   'elevation_denied',
   'elevation_failed',
   'setup_failed',
+  'desktop_busy',
 ] as const;
 export type UpdateReason = (typeof UPDATE_REASONS)[number];
 
@@ -136,5 +151,11 @@ export const DaemonUpdatePayloadSchema = z.strictObject({
   effectiveMode: z.enum(UPDATE_EVENT_MODES),
   /** For `rejected`, `skipped`, `failed` and `rolled_back`; `null` for the other phases. */
   reason: z.enum(UPDATE_REASONS).nullable(),
+  /**
+   * Phase 13, P8 [proposta]: the components the step is about. Absent where the step does not say
+   * (a refusal before the manifest was read, an event of an earlier version); `['daemon']` is an
+   * installation with no app, or a manifest with no app in it.
+   */
+  components: z.array(z.enum(UPDATE_COMPONENTS)).min(1).max(UPDATE_COMPONENTS.length).optional(),
 });
 export type DaemonUpdatePayload = z.infer<typeof DaemonUpdatePayloadSchema>;
