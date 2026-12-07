@@ -97,9 +97,9 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
 | `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos são [proposta] |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
-| `app.desktop.update_quit_timeout` | duração, padrão `60s` (de `5s` a `30m`): quanto o atualizador espera o app sair depois do pedido | P8b | [proposta] (N458); vale a quente |
-| `app.desktop.update_ask_timeout` | duração, padrão `5m` (de `10s` a `1h`): quanto o app espera a resposta de "Reiniciar agora?" no modo `ask`; sem resposta, vale "não" | P8b | [proposta] (N458); vale a quente |
-| `app.desktop.update_poll` | duração, padrão `500ms` (de `100ms` a `10s`): o intervalo com que o atualizador confere se o app saiu | P8b | [proposta] (N458); vale a quente |
+| `app.desktop.update_quit_timeout` | duração, padrão `60s` (de `5s` a `30m`): quanto o atualizador espera o app sair depois do pedido | P8b | N458 (dono); vale a quente |
+| `app.desktop.update_ask_timeout` | duração, padrão `5m` (de `10s` a `1h`): quanto o app espera a resposta de "Reiniciar agora?" no modo `ask`; sem resposta, vale "não" | P8b | N458 (dono); vale a quente |
+| `app.desktop.update_poll` | duração, padrão `500ms` (de `100ms` a `10s`): o intervalo com que o atualizador confere se o app saiu | P8b | N458 (dono); vale a quente |
 | `app.keymap.preset` | `claude` (padrão no app), `agents`, `classic` | P3 | §5.13 (N39, N398) |
 
 A casca de cada alvo é uma **chave de build**, não de usuário: `desktop.shell` em cada alvo do `tools/release/release.config.json`, com os modos `electron` (padrão nos três alvos) e `tauri` **[proposta]** (N455). O P5 a cria; o P11 só muda o alvo `win32-x64` para `tauri` quando o Tauri passar.
@@ -215,7 +215,7 @@ Depois da decisão da Q6/N7 (N455):
 
 ### P8b. A ligação do app ao atualizador
 
-O P5 e o P8 saíram separados; o P8b os liga **[proposta]** (N458):
+O P5 e o P8 saíram separados; o P8b os liga, como decidido pelo dono na N458:
 - **Daemon:** a rota `desktop` do atualizador sai da configuração em vigor na hora da troca (`desktopRouteFromConfig`), com os modos de `app.desktop.update_restart` e as três durações acima, todas a quente.
 - **Presença:** depois de carregar a página, o app grava o `desktop-presence.json` (`{v, pid, version, exe, startedAt}`, com `startedAt` em milissegundos) na pasta de dados do daemon, que ele lê do `dataDir` de `ot web --json`. O arquivo é escrito inteiro (arquivo temporário e `rename`) e só é apagado, na saída, se o pid dentro dele for o do próprio app.
 - **Pedido de sair:** o app assina `desktop.update.quit_requested` pelo fluxo de eventos. Em `idle` sai na hora (o gancho `isIdle` espera o chat rápido do P6); em `ask` mostra "Reiniciar agora para atualizar para X?" e, sem resposta no tempo, vale "não". Ao sair grava `desktop.quit` com `reason: update`. Um pedido mais velho que o `timeoutMs` é descartado (repetição depois de reconexão).
