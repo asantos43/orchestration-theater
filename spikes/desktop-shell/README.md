@@ -21,7 +21,7 @@ roda. Resultado e recomendação: [RESULTADO.md](RESULTADO.md).
 
 ## O que as duas cascas fazem (as mesmas coisas)
 
-Abrem a URL com o código (`OT_SPIKE_URL`) numa janela de 1024x700; registram o atalho global Ctrl+Alt+K e
+Abrem a URL com o código (`OT_SPIKE_URL`) numa janela de 1000x640; registram o atalho global Ctrl+Alt+K e
 os aceleradores de menu Ctrl+N, Ctrl+W, Ctrl+T e Ctrl+Tab; têm o ícone na bandeja; ao fechar a janela
 ficam na bandeja. Contam o que acontece ao driver por `POST /event` e recebem comandos por
 `GET /cmd` (hide, show, close, rect, quit). Ficam atrás do **proxy local** de `bus.mjs`: a CSP da web
@@ -48,8 +48,8 @@ credencial ou rede externa.
 
 ## Limites conhecidos
 
-- O viewport é 1024x700 (e não 900 como na fidelidade do repositório) para a janela caber na tela
-  1024x768 do runner do Windows.
+- O viewport é 1000x640 (e não 1024x900 como na fidelidade do repositório) para a janela caber na tela
+  1024x768 dos runners do Windows e do macOS (barra de tarefas, barra de menus e a sombra de 8 px da janela sem moldura do Tauri no Windows).
 - Teclas e atalho global dependem de a sessão ter área de trabalho e permissões: no macOS, o runner pode
   negar o `osascript` (Acessibilidade) e a captura da tela. Fica `unavailable` com o motivo.
 - No macOS, a memória do WebKit do Tauri vive em serviços do sistema (`com.apple.WebKit.*`); o driver

@@ -41,6 +41,9 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2));
+// One viewport for every system and shell: the 1024x768 screens (Windows, macOS) with the taskbar, the menu bar
+// and the 8 px shadow offset of an undecorated Tauri window on Windows leave no room for 1024x700 [proposta].
+const VIEW = { w: 1000, h: 640 };
 const repo = resolve(args.repo);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const log = (text) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${args.shell}: ${text}`);
@@ -105,8 +108,8 @@ async function launch(phaseName, url) {
     OT_SPIKE_URL: url,
     OT_SPIKE_CTRL: bus.ctrl,
     OT_SPIKE_PHASE: phaseName,
-    OT_SPIKE_W: '1024',
-    OT_SPIKE_H: '700',
+    OT_SPIKE_W: String(VIEW.w),
+    OT_SPIKE_H: String(VIEW.h),
   };
   const began = Date.now();
   const child = spawn(args.bin, args.arg, { env, stdio: ['ignore', fd, fd], windowsHide: false });
@@ -212,6 +215,7 @@ async function testKeys(state) {
       out.combos[combo] = unavailable(sent.reason);
       continue;
     }
+    const injection = sent.note ?? null;
     await sleep(1800);
     const events = bus.since(mark);
     const page = events.find((e) => e.source === 'page' && e.type === 'key' && keyMatches(e, combo));
@@ -220,6 +224,7 @@ async function testKeys(state) {
       reachedPage: Boolean(page),
       defaultPreventedByPage: page ? page.defaultPrevented : null,
       menuAcceleratorFired: Boolean(menu),
+      ...(injection ? { injection } : {}),
     };
   }
   const stray = bus.since(state.mark, (e) => e.source === 'page' && e.type === 'key').length;
@@ -279,13 +284,13 @@ async function fidelity(state, webOrigin) {
   const { PNG } = webRequire('pngjs');
   const { chromium } = webRequire('playwright-core');
   const wanted = ['shell', 'settings', 'shortcuts'].map((id) => SCREENS.find((screen) => screen.id === id)).filter(Boolean);
-  const width = 1024;
-  const height = 700;
+  const width = VIEW.w;
+  const height = VIEW.h;
   const out = {
     viewport: `${String(width)}x${String(height)}`,
     threshold: config.threshold,
     pixelTolerance: config.pixelTolerance,
-    note: 'same limit as packages/web/fidelity (threshold, pixelTolerance); viewport 1024x700 instead of 1024x900 so the window fits the 1024x768 screen of the Windows runner',
+    note: 'same limit as packages/web/fidelity (threshold, pixelTolerance); viewport 1000x640 instead of 1024x900 so the window fits the 1024x768 screens of the Windows and macOS runners',
     screens: {},
   };
 
@@ -347,6 +352,11 @@ async function fidelity(state, webOrigin) {
         const done = await bus.pageCommand('screen', { tab: screen.webTab });
         if (!done.ok) {
           row.shell = unavailable(`the page could not be prepared: ${done.error}`);
+          continue;
+        }
+        out.pageGeometry = { innerWidth: done.innerWidth, innerHeight: done.innerHeight, screen: `${String(done.screenW)}x${String(done.screenH)} (available ${String(done.availW)}x${String(done.availH)})` };
+        if (done.innerWidth !== width || done.innerHeight !== height) {
+          row.shell = unavailable(`the page viewport is ${String(done.innerWidth)}x${String(done.innerHeight)}, not ${String(width)}x${String(height)} (the OS or the shell resized the window)`);
           continue;
         }
         let mark = bus.mark();
@@ -419,7 +429,7 @@ async function main() {
     const state = await launch('keys', webUrl);
     const out = {
       startedEvent: state.started ? { pid: state.started.pid, version: state.started.version, chrome: state.started.chrome ?? null, webview: state.started.webview ?? null, sessionType: state.started.sessionType } : unavailable('the shell never reported "started" (see the log)'),
-      pageReady: state.ready ? { dpr: state.ready.dpr, innerWidth: state.ready.innerWidth, innerHeight: state.ready.innerHeight, userAgent: scrub(state.ready.userAgent) } : unavailable('the page never reported "ready"'),
+      pageReady: state.ready ? { dpr: state.ready.dpr, innerWidth: state.ready.innerWidth, innerHeight: state.ready.innerHeight, screen: `${String(state.ready.screenW)}x${String(state.ready.screenH)} (available ${String(state.ready.availW)}x${String(state.ready.availH)})`, userAgent: scrub(state.ready.userAgent) } : unavailable('the page never reported "ready"'),
       startupMs: { toShellStarted: state.startMs ?? null, toPageReady: state.readyMs ?? null },
       exitedEarly: state.exited ? { code: state.exited.code, signal: state.exited.signal } : null,
     };

@@ -97,7 +97,7 @@
     try {
       if (command.op === 'screen') await prepareScreen(command.tab);
       else if (command.op === 'focus') window.focus();
-      send({ type: 'cmd-done', id: command.id, ok: true });
+      send({ type: 'cmd-done', id: command.id, ok: true, innerWidth: window.innerWidth, innerHeight: window.innerHeight, dpr: window.devicePixelRatio, screenW: screen.width, screenH: screen.height, availW: screen.availWidth, availH: screen.availHeight });
     } catch (error) {
       send({ type: 'cmd-done', id: command.id, ok: false, error: String(error && error.message ? error.message : error) });
     }
@@ -121,6 +121,10 @@
       dpr: window.devicePixelRatio,
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
+      screenW: screen.width,
+      screenH: screen.height,
+      availW: screen.availWidth,
+      availH: screen.availHeight,
       userAgent: navigator.userAgent,
       href: location.pathname,
     });
