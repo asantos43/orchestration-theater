@@ -46,6 +46,21 @@ describe('DesktopEvents', () => {
     expect(sent).toEqual([event(0)]);
   });
 
+  it.each([0, 1, 2, 3, 4, 5, 6])(
+    'sends an event emitted %i microtasks after the first, however close to the end of the drain',
+    async (ticks) => {
+      const events = new DesktopEvents(() => undefined);
+      const { api, sent } = recorder();
+      events.attach(api);
+      events.emit(event(0));
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve();
+      events.emit(event(1));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(sent).toEqual([event(0), event(1)]);
+      expect(events.pending).toBe(0);
+    },
+  );
+
   it('keeps an event the daemon did not take and tries it again at the next flush', async () => {
     const logs: string[] = [];
     const events = new DesktopEvents((level, message) => logs.push(`${level}:${message}`));

@@ -2,7 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { API_ROUTES } from './api/registry.js';
 import { ClientEventSchema } from './api/client-events.js';
-import { DESKTOP_EVENT_TYPES, DesktopQuickChatSentPayloadSchema } from './desktop-events.js';
+import {
+  DESKTOP_DEEP_LINK_REJECT_REASONS,
+  DESKTOP_EVENT_TYPES,
+  DesktopDeepLinkRejectedPayloadSchema,
+  DesktopQuickChatSentPayloadSchema,
+  desktopScenarioLink,
+} from './desktop-events.js';
 import { DAEMON_EVENT_DEFINITIONS } from './events.js';
 
 describe('the events of the desktop app (Phase 13, P2)', () => {
@@ -22,6 +28,29 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
     expect(
       DesktopQuickChatSentPayloadSchema.safeParse({ target: 'ask', text: 'secret' }).success,
     ).toBe(false);
+  });
+});
+
+describe('the link of a scenario (Phase 13, P6b, [proposta])', () => {
+  it('writes otheater://scenario/<id> for an id the app takes, and for no other', () => {
+    expect(desktopScenarioLink('loja-api')).toBe('otheater://scenario/loja-api');
+    expect(desktopScenarioLink('S3')).toBe('otheater://scenario/S3');
+    for (const id of ['', 'a b', 'a/b', 'a?b', '-a', 'ação', 'x'.repeat(65)]) {
+      expect(desktopScenarioLink(id), id).toBeUndefined();
+    }
+  });
+
+  it('names five reasons to refuse a link, `disabled` among them', () => {
+    expect(DESKTOP_DEEP_LINK_REJECT_REASONS).toEqual([
+      'scheme',
+      'route',
+      'id',
+      'length',
+      'disabled',
+    ]);
+    expect(DesktopDeepLinkRejectedPayloadSchema.safeParse({ reason: 'disabled' }).success).toBe(
+      true,
+    );
   });
 });
 

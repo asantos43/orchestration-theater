@@ -481,6 +481,64 @@ describe('the shell', () => {
     });
   });
 
+  describe('the route of a link (P6b)', () => {
+    function open(): { window: ShellWindow; native: BrowserWindow } {
+      const window = makeShell().createWindow();
+      return { window, native: last(fake.windows) };
+    }
+
+    it('takes the page to a route of the web by its hash, without loading it again', async () => {
+      const { window, native } = open();
+      await window.openRoute('#/s/loja-api');
+      expect(native.webContents.scripts).toEqual([`window.location.hash = "#/s/loja-api"`]);
+      expect(native.loaded).toEqual([]);
+    });
+
+    it.each([
+      'https://evil.example/',
+      '#/s/a"; alert(1); "',
+      '/s/a',
+      '#',
+      '',
+      '#/' + 'x'.repeat(400),
+    ])('refuses what is not a route of the web: %j', async (hash) => {
+      const { window, native } = open();
+      await expect(window.openRoute(hash)).rejects.toThrow('not a route of the web');
+      expect(native.webContents.scripts).toEqual([]);
+    });
+
+    it('lets the page failure come out, for the core to log', async () => {
+      const { window } = open();
+      fake.scriptError = new Error('page is gone');
+      await expect(window.openRoute('#/s/a')).rejects.toThrow('page is gone');
+    });
+
+    it('does nothing for a window that is gone', async () => {
+      const { window, native } = open();
+      native.destroy();
+      await expect(window.openRoute('#/s/a')).resolves.toBeUndefined();
+      expect(native.webContents.scripts).toEqual([]);
+    });
+  });
+
+  describe('the notice (P6b)', () => {
+    it('shows a quiet notice of the system', () => {
+      makeShell().notify('Title', 'Body');
+      expect(fake.notifications).toEqual([{ title: 'Title', body: 'Body', silent: true }]);
+    });
+
+    it('does nothing where the system has no notices, and never throws', () => {
+      fake.notificationsSupported = false;
+      makeShell().notify('Title', 'Body');
+      expect(fake.notifications).toEqual([]);
+      fake.notificationsSupported = true;
+      fake.notificationThrows = true;
+      expect(() => {
+        makeShell().notify('Title', 'Body');
+      }).not.toThrow();
+    });
+  });
+
   describe('global shortcuts', () => {
     it('says whether the system took the shortcut, and never throws', () => {
       const shell = makeShell();

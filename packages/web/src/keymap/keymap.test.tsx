@@ -88,6 +88,62 @@ describe('the keys in the window of the desktop (P3 of Phase 13)', () => {
   });
 });
 
+describe('the copy of the link of a scenario (Phase 13, P6b)', () => {
+  let written: string[] = [];
+
+  beforeEach(() => {
+    written = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          written.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+
+  const copy = (): void => {
+    press('l', 'KeyL', { ctrlKey: true, altKey: true });
+  };
+
+  it('copies the address of the page in the browser', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    copy();
+    await settle(() => written.length === 1, 'the link to be copied');
+    expect(written[0]).toMatch(/^http.*#\/s\/loja-api$/);
+  });
+
+  it('copies the otheater:// link inside the app', async () => {
+    window.history.replaceState(null, '', '/?surface=desktop');
+    app = await mountApp({ locale: 'pt-BR' });
+    copy();
+    await settle(() => written.length === 1, 'the link to be copied');
+    expect(written).toEqual(['otheater://scenario/loja-api']);
+  });
+
+  it('keeps the address of the page inside the app when the daemon says app.deep_link: off', async () => {
+    window.history.replaceState(null, '', '/?surface=desktop');
+    const daemon = new FakeDaemon();
+    daemon.config = { app: { deep_link: 'off' } };
+    daemon.head = 5;
+    daemon.scenarios = [fakeScenario('loja-api', { name: 'Loja', updatedAt: 3 })];
+    app = await mountApp({ locale: 'en', session: createTestSession(daemon.fetch) });
+    const { container } = app;
+    await settle(
+      () => container.querySelectorAll('[data-sec="cen"] .item .nm > div').length === 1,
+      'the scenarios',
+    );
+    click(query(container, '[data-sec="cen"] .item'));
+    // The settings come with the first answer of the daemon: wait for it, then copy.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    copy();
+    await settle(() => written.length === 1, 'the link to be copied');
+    expect(written[0]).toMatch(/^http.*#\/s\/loja-api$/);
+  });
+});
+
 describe('the keys in the sample data mode', () => {
   it('opens and closes the palette with Ctrl+K and lists the screens and the commands of the mockup', async () => {
     app = await mountApp({ locale: 'pt-BR' });

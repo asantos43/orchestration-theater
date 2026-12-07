@@ -47,6 +47,9 @@ export class FakeWindow implements ShellWindow {
   cookie: string | undefined = 'cookie-value';
   cookieReads = 0;
   keys: DesktopAccelerator[] = [];
+  /** The routes of the web the app took the page to (P6b), in order. */
+  routes: string[] = [];
+  routeError: Error | undefined;
   destroyed = false;
   calls: string[] = [];
   onClose: (() => CloseDecision) | undefined;
@@ -96,6 +99,12 @@ export class FakeWindow implements ShellWindow {
   sendKey(accelerator: DesktopAccelerator): void {
     this.keys.push(accelerator);
   }
+  openRoute(hash: string): Promise<void> {
+    this.calls.push('openRoute');
+    if (this.routeError !== undefined) return Promise.reject(this.routeError);
+    this.routes.push(hash);
+    return Promise.resolve();
+  }
   destroy(): void {
     this.destroyed = true;
   }
@@ -141,6 +150,8 @@ export class FakeShell implements Shell {
   /** The answers to the dialog of the missing daemon, one per prompt; `quit` when it runs out. */
   answers: NoServiceChoice[] = [];
   messages: { title: string; message: string }[] = [];
+  /** The quiet notices (P6b), in order. */
+  notices: { title: string; message: string }[] = [];
   /** The questions "restart to update?", and the answers, one per question (`false` when it runs out). */
   confirms: ConfirmPrompt[] = [];
   confirmAnswers: (boolean | Promise<boolean>)[] = [];
@@ -198,6 +209,9 @@ export class FakeShell implements Shell {
   showMessage(title: string, message: string): Promise<void> {
     this.messages.push({ title, message });
     return Promise.resolve();
+  }
+  notify(title: string, message: string): void {
+    this.notices.push({ title, message });
   }
   onQuitRequested(handler: (reason: 'user' | 'system') => void): void {
     this.quitRequested = handler;

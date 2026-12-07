@@ -24,6 +24,7 @@ export class DesktopEvents {
   readonly #queue: ClientEvent[] = [];
   #api: DaemonApi | undefined;
   #flushing: Promise<void> | undefined;
+  #draining = false;
 
   constructor(log: LogFn) {
     this.#log = log;
@@ -52,27 +53,37 @@ export class DesktopEvents {
 
   /** Sends what waits, in order, and resolves when the queue is empty or the daemon did not answer. */
   flush(): Promise<void> {
-    this.#flushing ??= this.#drain().finally(() => {
-      this.#flushing = undefined;
-    });
-    return this.#flushing;
+    if (this.#flushing !== undefined) return this.#flushing;
+    const run = this.#drain();
+    // A drain with nothing to wait for is over before it returns: there is nothing to share.
+    if (!this.#draining) return run;
+    this.#flushing = run;
+    return run;
   }
 
   async #drain(): Promise<void> {
     const api = this.#api;
     if (api === undefined) return;
-    while (this.#queue.length > 0) {
-      const event = this.#queue[0];
-      if (event === undefined) break;
-      try {
-        await api.sendEvent(event);
-      } catch (error) {
-        // The daemon is gone or refused: keep the event for the next flush, but only the first
-        // failure is told, so a daemon that is down does not fill the log.
-        this.#log('warn', `cannot send ${describe(event)}: ${(error as Error).message}`);
-        return;
+    this.#draining = true;
+    try {
+      while (this.#queue.length > 0) {
+        const event = this.#queue[0];
+        if (event === undefined) break;
+        try {
+          await api.sendEvent(event);
+        } catch (error) {
+          // The daemon is gone or refused: keep the event for the next flush, but only the first
+          // failure is told, so a daemon that is down does not fill the log.
+          this.#log('warn', `cannot send ${describe(event)}: ${(error as Error).message}`);
+          return;
+        }
+        this.#queue.shift();
       }
-      this.#queue.shift();
+    } finally {
+      // Leaving the loop and being free to start another happen in the same step: an event
+      // emitted right after the last one went would otherwise wait for a flush that never comes.
+      this.#draining = false;
+      this.#flushing = undefined;
     }
   }
 }

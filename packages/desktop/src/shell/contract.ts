@@ -46,6 +46,12 @@ export interface ShellWindow {
   readCookie(url: string, name: string): Promise<string | undefined>;
   /** Sends a key to the page, as if the person typed it (the menu items the web answers by key). */
   sendKey(accelerator: DesktopAccelerator): void;
+  /**
+   * Takes the page already loaded to a route of the web (`hash` is `#/...`, the hash the web
+   * reads), without loading the page again (P6b). [proposta] The shell refuses anything that is
+   * not a hash route, so a link can never take the window to another address.
+   */
+  openRoute(hash: string): Promise<void>;
   /** Closes and frees the window. */
   destroy(): void;
 }
@@ -137,9 +143,11 @@ export interface Shell {
   registerGlobalShortcut(combo: string, onPress: () => void): boolean;
   unregisterGlobalShortcuts(): void;
   /**
-   * The link `otheater://...` the system gave the app (P6). [proposta] Only the point in the
-   * contract: the Electron shell calls the handler when the framework delivers one; nothing
-   * registers the scheme in the system here (the installer does, P7).
+   * The link `otheater://...` the system gave the app (P6b). [proposta] The Electron shell calls
+   * the handler when the framework delivers one (the command line of the first and of a second
+   * instance, `open-url` on macOS), including the ones that came before the handler was set. The
+   * core reads and checks the link; nothing registers the scheme in the system here (the
+   * installer does, P7).
    */
   onDeepLink(handler: (link: string) => void): void;
   /** Opens `url` in the browser of the system. The shell refuses anything that is not `http:` or `https:`. */
@@ -153,6 +161,11 @@ export interface Shell {
   confirm(prompt: ConfirmPrompt): Promise<boolean>;
   /** Shows a plain message (an error the person should read). */
   showMessage(title: string, message: string): Promise<void>;
+  /**
+   * Shows a discreet notice of the system that asks nothing (P6b: a link the app refused). A
+   * system with no notices does nothing: the event of the app says the same.
+   */
+  notify(title: string, message: string): void;
   /** Called when something asks the app to quit (Ctrl+Q, the tray, the system shutting down). */
   onQuitRequested(handler: (reason: 'user' | 'system') => void): void;
   /** Called when the framework reports the graphics process failing. */

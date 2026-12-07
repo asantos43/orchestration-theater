@@ -1778,6 +1778,7 @@ describe('the ! command (N43, N187)', () => {
     });
     expect(config.app).toEqual({
       terminal: 'sandbox',
+      deep_link: 'on',
       files: {
         edit: 'idle_only',
         max_size: 8 * 1024 * 1024,
@@ -3374,6 +3375,13 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       expect(() => parseConfig(`app:\n  desktop:\n    ${key}: nope\n`)).toThrow(InvalidInput);
     }
     expect(() => parseConfig('app:\n  desktop:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('app.deep_link (Phase 13, P6b, [proposta]): on by default, off, and bad values', () => {
+    expect(parseConfig('').app.deep_link).toBe('on');
+    expect(parseConfig('app:\n  deep_link: off\n').app.deep_link).toBe('off');
+    expect(parseConfig('app:\n  deep_link: on\n').app.deep_link).toBe('on');
+    expect(() => parseConfig('app:\n  deep_link: maybe\n')).toThrow(InvalidInput);
   });
 
   it('app.desktop.update_*_timeout and update_poll (Phase 13, P8b, [proposta]): durations with limits', () => {

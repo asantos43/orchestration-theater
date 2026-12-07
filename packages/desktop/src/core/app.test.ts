@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it, vi } from 'vitest';
-import { DesktopApp, HIDDEN_FLAG, TRAY_QUIT, TRAY_SHOW } from './app.js';
+import { DEEP_LINK_QUEUE_LIMIT, DesktopApp, HIDDEN_FLAG, TRAY_QUIT, TRAY_SHOW } from './app.js';
 import {
   DATA_DIR,
   harness,
@@ -93,14 +93,6 @@ describe('DesktopApp: the start', () => {
     noTray.shell.trayAvailable = false;
     await noTray.make({ argv: ['app', HIDDEN_FLAG] }).run();
     expect(noTray.shell.window.visible).toBe(true);
-  });
-
-  it('passes an otheater:// link to the handler', async () => {
-    const h = await harness(build);
-    const links: string[] = [];
-    await h.make({ onDeepLink: (link) => links.push(link) }).run();
-    h.shell.deepLink?.('otheater://open/x');
-    expect(links).toEqual(['otheater://open/x']);
   });
 
   it('works without a session when the page never gets the cookie', async () => {
@@ -760,5 +752,194 @@ describe('DesktopApp: what only went to the log now is an event too (P8b)', () =
       { type: 'desktop.navigation_blocked', data: { kind: 'other' } },
       { type: 'desktop.navigation_blocked', data: { kind: 'other' } },
     ]);
+  });
+});
+
+describe('DesktopApp: the otheater:// link (P6b)', () => {
+  const link = 'otheater://scenario/loja-api';
+
+  function events(h: Harness, type: string): unknown[] {
+    return h.api.events.filter((event) => event.type === type);
+  }
+
+  it('takes the page to the scenario, brings the window to the front and tells the daemon', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.window.hide();
+    h.shell.window.calls.length = 0;
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.visible).toBe(true);
+    expect(h.shell.window.calls).toEqual(['show', 'focus', 'openRoute']);
+    expect(h.shell.window.routes).toEqual(['#/s/loja-api']);
+    expect(h.shell.notices).toEqual([]);
+    await vi.waitFor(() => {
+      expect(events(h, 'desktop.deep_link.opened')).toEqual([
+        { type: 'desktop.deep_link.opened', data: { route: 'scenario' } },
+      ]);
+    });
+    // The page is not loaded again: only its route changes.
+    expect(h.shell.window.loaded).toEqual([WEB_URL]);
+  });
+
+  it('also opens the link that comes by a second instance (the shell hands it over the same way)', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.deepLink?.('otheater://scenario/a');
+    h.shell.deepLink?.('otheater://scenario/b');
+    expect(h.shell.window.routes).toEqual(['#/s/a', '#/s/b']);
+  });
+
+  it.each([
+    ['https://example.com/scenario/a', 'scheme'],
+    ['otheater://play/a', 'route'],
+    ['otheater://scenario/a/b', 'route'],
+    ['otheater://scenario/a b', 'id'],
+    ['otheater://scenario/..', 'id'],
+    [`otheater://scenario/${'x'.repeat(300)}`, 'length'],
+  ] as const)('refuses %#: says only the reason, with a notice', async (bad, reason) => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.deepLink?.(bad);
+    expect(h.shell.window.routes).toEqual([]);
+    expect(h.shell.notices).toHaveLength(1);
+    expect(h.shell.notices[0]?.title).toBe('OTheater did not open the link');
+    await vi.waitFor(() => {
+      expect(events(h, 'desktop.deep_link.rejected')).toEqual([
+        { type: 'desktop.deep_link.rejected', data: { reason } },
+      ]);
+    });
+    // The link is never kept: not in the events, the notice or the log.
+    const everything = JSON.stringify([h.api.events, h.shell.notices, h.logs]);
+    expect(everything).not.toContain(bad.slice(0, 40));
+    expect(everything).not.toContain('example.com');
+  });
+
+  it('with app.deep_link: off, refuses even a good link, with the reason disabled', async () => {
+    const h = await harness(build);
+    h.api.config = { app: { deep_link: 'off' } };
+    await h.make().run();
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.routes).toEqual([]);
+    expect(h.shell.notices).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(events(h, 'desktop.deep_link.rejected')).toEqual([
+        { type: 'desktop.deep_link.rejected', data: { reason: 'disabled' } },
+      ]);
+    });
+  });
+
+  it('with app.deep_link: on (or no key), opens it', async () => {
+    const h = await harness(build);
+    h.api.config = { app: { deep_link: 'on' } };
+    await h.make().run();
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.routes).toEqual(['#/s/loja-api']);
+  });
+
+  it('keeps the link that arrives before the page and opens it after the load, in order', async () => {
+    const h = await harness(build);
+    const app = h.make();
+    const running = app.run();
+    // The shell hands the link over while the app is still starting (no page yet).
+    h.shell.deepLink?.('otheater://scenario/first');
+    h.shell.deepLink?.('otheater://play/x');
+    expect(h.shell.window.routes).toEqual([]);
+    await running;
+    expect(h.shell.window.routes).toEqual(['#/s/first']);
+    expect(h.shell.notices).toHaveLength(1);
+    // Every route came after the page was loaded.
+    expect(h.shell.window.calls.indexOf('openRoute')).toBeGreaterThan(
+      h.shell.window.calls.indexOf('loadUrl'),
+    );
+  });
+
+  it('applies app.deep_link: off to the link that waited', async () => {
+    const h = await harness(build);
+    h.api.config = { app: { deep_link: 'off' } };
+    const running = h.make().run();
+    h.shell.deepLink?.(link);
+    await running;
+    expect(h.shell.window.routes).toEqual([]);
+    await vi.waitFor(() => {
+      expect(events(h, 'desktop.deep_link.rejected')).toHaveLength(1);
+    });
+  });
+
+  it('waits for the daemon: a link that comes while the dialog of the missing daemon is open is opened after the retry', async () => {
+    const ot = scriptedOt([webError('no_daemon'), webOk()]);
+    const h = await harness(build, { ot: ot.run });
+    let release: (() => void) | undefined;
+    h.shell.promptNoService = (prompt) => {
+      h.shell.prompts.push(prompt);
+      return new Promise((resolve) => {
+        release = () => {
+          resolve('retry');
+        };
+      });
+    };
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.prompts).toHaveLength(1);
+    });
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.routes).toEqual([]);
+    release?.();
+    await running;
+    expect(h.shell.window.routes).toEqual(['#/s/loja-api']);
+  });
+
+  it('keeps only the last few links that wait', async () => {
+    const h = await harness(build);
+    const running = h.make().run();
+    for (let n = 1; n <= DEEP_LINK_QUEUE_LIMIT + 3; n += 1) {
+      h.shell.deepLink?.(`otheater://scenario/s${String(n)}`);
+    }
+    await running;
+    expect(h.shell.window.routes).toHaveLength(DEEP_LINK_QUEUE_LIMIT);
+    expect(h.shell.window.routes[0]).toBe('#/s/s4');
+    expect(h.shell.window.routes.at(-1)).toBe(`#/s/s${String(DEEP_LINK_QUEUE_LIMIT + 3)}`);
+  });
+
+  it('opens a link that waited even when the page got no session', async () => {
+    const h = await harness(build);
+    h.shell.window.cookie = undefined;
+    const running = h.make().run();
+    h.shell.deepLink?.(link);
+    await running;
+    expect(h.shell.window.routes).toEqual(['#/s/loja-api']);
+  });
+
+  it('brings a window hidden in the tray back with the link', async () => {
+    const h = await harness(build);
+    await h.make({ argv: ['app', HIDDEN_FLAG] }).run();
+    expect(h.shell.window.visible).toBe(false);
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.visible).toBe(true);
+    expect(h.shell.window.routes).toEqual(['#/s/loja-api']);
+  });
+
+  it('logs the page that did not take the route, and does not say it opened', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.window.routeError = new Error('page is gone');
+    h.shell.deepLink?.(link);
+    await vi.waitFor(() => {
+      expect(
+        h.logs.some((log) => log.level === 'warn' && log.message.includes('page is gone')),
+      ).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(types(h)).toContain('desktop.started');
+    });
+    expect(events(h, 'desktop.deep_link.opened')).toEqual([]);
+  });
+
+  it('ignores a link while the app is quitting', async () => {
+    const h = await harness(build);
+    const app = h.make();
+    await app.run();
+    h.shell.quitRequested?.('user');
+    h.shell.deepLink?.(link);
+    expect(h.shell.window.routes).toEqual([]);
   });
 });

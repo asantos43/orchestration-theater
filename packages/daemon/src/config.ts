@@ -3778,6 +3778,15 @@ export const DaemonConfigSchema = z
       .strictObject({
         terminal: z.enum(APP_TERMINAL_MODES).default('sandbox'),
         /**
+         * The links `otheater://scenario/<id>` (plan of Phase 13, P6 and P7; [proposta]). `on`
+         * (default): the desktop app opens the link the system gives it, and "copy link" in the app
+         * copies one; the installer (P7) registers the scheme. `off`: the app refuses every link
+         * (the event `desktop.deep_link.rejected` says `disabled`) and "copy link" copies the web
+         * address. The daemon only keeps the key and serves it in `GET /v1/config`; the app and the
+         * web read it.
+         */
+        deep_link: z.enum(['on', 'off']).default('on'),
+        /**
          * The Arquivos panel: the files of the worktree of a demand (architecture section 10, N376;
          * plan of Phase 12, P12b).
          * - `edit`: when the Producer may save a file. `idle_only` (default, the architecture's):
