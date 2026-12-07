@@ -499,7 +499,7 @@ describe('DesktopApp: the presence file (P8b)', () => {
   });
 
   it('says so when `ot web` gave no data folder, and writes nothing', async () => {
-    const h = await harness(build, { ot: scriptedOt([webOk(WEB_URL, undefined)]).run });
+    const h = await harness(build, { ot: scriptedOt([webOk(WEB_URL, null)]).run });
     await h.make().run();
     expect(h.presence.writes).toEqual([]);
     await vi.waitFor(() => {

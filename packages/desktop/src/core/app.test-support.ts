@@ -299,10 +299,10 @@ export const WEB_ORIGIN = 'http://127.0.0.1:41500';
 
 export const DATA_DIR = '/data/otheater';
 
-export function webOk(url = WEB_URL, dataDir: string | undefined = DATA_DIR): OtRun {
+export function webOk(url = WEB_URL, dataDir: string | null = DATA_DIR): OtRun {
   return {
     exitCode: 0,
-    stdout: `${JSON.stringify({ url, expiresAt: '2026-12-07T12:00:00.000Z', dataDir })}\n`,
+    stdout: `${JSON.stringify({ url, expiresAt: '2026-12-07T12:00:00.000Z', ...(dataDir === null ? {} : { dataDir }) })}\n`,
     stderr: '',
   };
 }

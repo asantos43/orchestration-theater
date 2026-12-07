@@ -118,7 +118,12 @@ export interface DaemonApiOptions extends CookieFetchOptions {
 /** The failure of a stream as one of the three reasons of the event. */
 export function streamProblemOf(error: unknown): StreamProblem {
   if (error instanceof ApiRequestError) return 'rejected';
-  if (error instanceof ApiProtocolError) return 'invalid';
+  if (error instanceof ApiProtocolError) {
+    // An error status with a body that is not the envelope (a proxy page, an empty body) is still a refusal or an outage.
+    if (error.reason === 'invalid_error_body')
+      return error.status >= 500 ? 'unreachable' : 'rejected';
+    return 'invalid';
+  }
   if (error instanceof ApiNetworkError) return 'unreachable';
   return 'unreachable';
 }
