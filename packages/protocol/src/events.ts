@@ -395,6 +395,17 @@ import {
   WebSessionRejectedPayloadSchema,
 } from './web-events.js';
 import {
+  DesktopClosedToTrayPayloadSchema,
+  DesktopDeepLinkOpenedPayloadSchema,
+  DesktopDeepLinkRejectedPayloadSchema,
+  DesktopGpuFallbackPayloadSchema,
+  DesktopNoServicePayloadSchema,
+  DesktopQuickChatSentPayloadSchema,
+  DesktopQuitPayloadSchema,
+  DesktopShortcutUnavailablePayloadSchema,
+  DesktopStartedPayloadSchema,
+} from './desktop-events.js';
+import {
   ApiDeviceRevokedPayloadSchema,
   ApiPairCompletedPayloadSchema,
   ApiPairIssuedPayloadSchema,
@@ -1849,6 +1860,52 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: WebSessionRejectedPayloadSchema,
   }),
+  // The desktop app tells the daemon what happened to it by POST /v1/client-events (plan of Phase 13, P2).
+  defineEventType({
+    type: 'desktop.started',
+    schemaVersion: 1,
+    payload: DesktopStartedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.quit',
+    schemaVersion: 1,
+    payload: DesktopQuitPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.closed_to_tray',
+    schemaVersion: 1,
+    payload: DesktopClosedToTrayPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.no_service',
+    schemaVersion: 1,
+    payload: DesktopNoServicePayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.shortcut_unavailable',
+    schemaVersion: 1,
+    payload: DesktopShortcutUnavailablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.quick_chat.sent',
+    schemaVersion: 1,
+    payload: DesktopQuickChatSentPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.deep_link.opened',
+    schemaVersion: 1,
+    payload: DesktopDeepLinkOpenedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.deep_link.rejected',
+    schemaVersion: 1,
+    payload: DesktopDeepLinkRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.gpu_fallback',
+    schemaVersion: 1,
+    payload: DesktopGpuFallbackPayloadSchema,
+  }),
   // The remote API: the VPN and proxy modes, the certificate, the pairing and the devices (plan of Phase 12, P18a).
   defineEventType({
     type: 'api.remote.started',
@@ -2418,6 +2475,15 @@ export type ScheduleKeepAwakeFailedPayload = DaemonEventPayloads['schedule.keep_
 export type WebSessionOpenedPayload = DaemonEventPayloads['web.session.opened'];
 export type WebSessionClosedPayload = DaemonEventPayloads['web.session.closed'];
 export type WebSessionRejectedPayload = DaemonEventPayloads['web.session.rejected'];
+export type DesktopStartedPayload = DaemonEventPayloads['desktop.started'];
+export type DesktopQuitPayload = DaemonEventPayloads['desktop.quit'];
+export type DesktopClosedToTrayPayload = DaemonEventPayloads['desktop.closed_to_tray'];
+export type DesktopNoServicePayload = DaemonEventPayloads['desktop.no_service'];
+export type DesktopShortcutUnavailablePayload = DaemonEventPayloads['desktop.shortcut_unavailable'];
+export type DesktopQuickChatSentPayload = DaemonEventPayloads['desktop.quick_chat.sent'];
+export type DesktopDeepLinkOpenedPayload = DaemonEventPayloads['desktop.deep_link.opened'];
+export type DesktopDeepLinkRejectedPayload = DaemonEventPayloads['desktop.deep_link.rejected'];
+export type DesktopGpuFallbackPayload = DaemonEventPayloads['desktop.gpu_fallback'];
 export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];
 export type ApiRemoteDegradedPayload = DaemonEventPayloads['api.remote.degraded'];
 export type ApiTlsGeneratedPayload = DaemonEventPayloads['api.tls.generated'];

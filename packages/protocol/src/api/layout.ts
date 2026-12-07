@@ -8,8 +8,12 @@ import { defineRoute, defineRoutes } from './route.js';
  * one is migrated or replaced by the default, never a reason to fail the start.
  */
 
-/** The interfaces that have a layout. */
-export const LAYOUT_INTERFACES = ['tui', 'web'] as const;
+/**
+ * The interfaces that have a layout. `desktop` (Phase 13, P2) is the app: it opens the web
+ * interface, but keeps its own record (zoom and window), so the browser and the app do not fight
+ * over one.
+ */
+export const LAYOUT_INTERFACES = ['tui', 'web', 'desktop'] as const;
 export type LayoutInterface = (typeof LAYOUT_INTERFACES)[number];
 export const LayoutInterfaceSchema = z.enum(LAYOUT_INTERFACES);
 

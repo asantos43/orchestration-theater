@@ -8,6 +8,7 @@
     "missingBackupPath": "\"ot restore\" precisa da pasta do backup a restaurar.",
     "tooManyArguments": "Argumentos demais para \"ot {{command}}\".",
     "invalidOption": "Opção inválida: {{message}}",
+    "badSurface": "--surface precisa ser um destes: {{choices}}.",
     "badInit": "--init precisa ser um de: {{choices}}.",
     "initWithNewProject": "--init não vai junto com --new-project: o projeto novo já cria o repositório.",
     "missingRepo": "\"ot chat\" precisa de um repositório: use --repo <pasta>.",
@@ -911,8 +912,17 @@
       },
       "web": {
         "summary": "Abre a interface web no navegador",
-        "description": "Pede ao daemon em execução um código de uso único e abre a interface web com ele. A página troca o código por um cookie de sessão; o token da API nunca vai no endereço. A chave web.open escolhe entre abrir o navegador (auto), só mostrar o endereço (print) e desligar o comando (off).",
-        "usage": "ot web"
+        "description": "Pede ao daemon em execução um código de uso único e abre a interface web com ele. A página troca o código por um cookie de sessão; o token da API nunca vai no endereço. A chave web.open escolhe entre abrir o navegador (auto), só mostrar o endereço (print) e desligar o comando (off). Com --json o comando não abre nada, seja qual for o web.open, e imprime uma linha JSON com o endereço e a hora em que o código vence ({ \"url\", \"expiresAt\" }); uma falha é uma linha JSON com { \"error\": { \"code\", \"message\" } } e código de saída 1. É para a casca do app desktop.",
+        "usage": "ot web [--json] [--surface web|desktop]",
+        "options": {
+          "json": {
+            "summary": "Imprime uma linha JSON com o endereço e o vencimento do código, e não abre nada"
+          },
+          "surface": {
+            "summary": "Onde a página vai rodar: web (padrão) ou desktop",
+            "value": "<superfície>"
+          }
+        }
       },
       "run": {
         "usage": "ot run [<tarefa>]",

@@ -38,6 +38,7 @@ import { UPDATE_ROUTES } from './updates.js';
 import { BUNDLE_ROUTES } from './bundles.js';
 import { WORKFLOW_ROUTES } from './workflows.js';
 import { WEB_ROUTES } from './web.js';
+import { CLIENT_EVENT_ROUTES } from './client-events.js';
 import { PAIRING_ROUTES } from './pairing.js';
 import { EXTENSION_ROUTES } from './extension.js';
 import { DISCOVERY_ROUTES } from './tailnet-discovery.js';
@@ -87,6 +88,7 @@ export const API_ROUTES = {
   ...WORKFLOW_ROUTES,
   ...HEALTH_ROUTES,
   ...WEB_ROUTES,
+  ...CLIENT_EVENT_ROUTES,
   ...PAIRING_ROUTES,
   ...EXTENSION_ROUTES,
   ...DISCOVERY_ROUTES,

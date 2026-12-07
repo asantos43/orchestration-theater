@@ -103,6 +103,7 @@ describe('the layout over REST', () => {
     const send = await client(await start());
     expect((await send('GET', '/v1/layout/tui')).json).toEqual(defaultLayout('tui'));
     expect((await send('GET', '/v1/layout/web')).json).toEqual(defaultLayout('web'));
+    expect((await send('GET', '/v1/layout/desktop')).json).toEqual(defaultLayout('desktop'));
     expect((await send('GET', '/v1/layout/other')).status).toBe(400);
     // The keys a client reads to know where to keep its layout come with the effective config.
     const config = (await send('GET', '/v1/config')).json as {
