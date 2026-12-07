@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { desktopAssetName } from './manifest.js';
 import { GITHUB_REPOSITORY, type FetchFunction } from './source.js';
 
 /**
@@ -85,6 +86,17 @@ export interface ReleaseSpec {
   readonly name?: string;
   /** Changes the manifest before it is signed. */
   readonly manifest?: Record<string, unknown>;
+  /**
+   * The desktop app of the release (Phase 13, P8): one more asset of kind `desktop`, whose archive is the
+   * bytes given (see `desktop-fixture.ts`). `sha256` and `size` are what the manifest says when it must
+   * differ from the bytes served. Absent: a release with no app, like every one before the app.
+   */
+  readonly desktop?: {
+    readonly archive: Buffer;
+    readonly sha256?: string;
+    readonly size?: number;
+    readonly name?: string;
+  };
 }
 
 export interface TestRelease {
@@ -95,6 +107,8 @@ export interface TestRelease {
   readonly exe: Buffer;
   readonly name: string;
   readonly manifest: Record<string, unknown>;
+  /** The archive of the app served with the release, when the spec had one. */
+  readonly desktop?: { readonly name: string; readonly archive: Buffer };
 }
 
 export const EXE_BYTES = Buffer.from('#!/bin/sh\necho an executable of the test\n');
@@ -102,6 +116,8 @@ export const EXE_BYTES = Buffer.from('#!/bin/sh\necho an executable of the test\
 export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
   const exe = spec.exe ?? EXE_BYTES;
   const name = spec.name ?? `otheater-${spec.version}-linux-x64`;
+  const desktopName =
+    spec.desktop?.name ?? desktopAssetName(spec.platform ?? 'linux-x64', spec.version);
   const manifest = {
     schema: 1,
     version: spec.version,
@@ -115,6 +131,19 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
         size: spec.size ?? exe.length,
         sha256: spec.sha256 ?? createHash('sha256').update(exe).digest('hex'),
       },
+      ...(spec.desktop === undefined
+        ? []
+        : [
+            {
+              platform: spec.platform ?? 'linux-x64',
+              kind: 'desktop',
+              name: desktopName,
+              size: spec.desktop.size ?? spec.desktop.archive.length,
+              sha256:
+                spec.desktop.sha256 ??
+                createHash('sha256').update(spec.desktop.archive).digest('hex'),
+            },
+          ]),
     ],
     ...(spec.minVersion === undefined ? {} : { minVersion: spec.minVersion }),
     ...(spec.expires === undefined ? {} : { expires: spec.expires }),
@@ -128,6 +157,9 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
     exe,
     name,
     manifest,
+    ...(spec.desktop === undefined
+      ? {}
+      : { desktop: { name: desktopName, archive: spec.desktop.archive } }),
   };
 }
 
@@ -150,6 +182,9 @@ export class FakeOrigin {
     this.files.set(`${base}manifest.json`, release.manifestBytes);
     this.files.set(`${base}manifest.json.sig`, release.signature);
     this.files.set(`${base}${release.name}`, release.exe);
+    if (release.desktop !== undefined) {
+      this.files.set(`${base}${release.desktop.name}`, release.desktop.archive);
+    }
   }
 
   readonly fetch: FetchFunction = (input) => {

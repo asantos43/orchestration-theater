@@ -38362,7 +38362,8 @@
                   "hash_changed",
                   "elevation_denied",
                   "elevation_failed",
-                  "setup_failed"
+                  "setup_failed",
+                  "desktop_busy"
                 ]
               },
               {
@@ -38470,7 +38471,8 @@
                               "hash_changed",
                               "elevation_denied",
                               "elevation_failed",
-                              "setup_failed"
+                              "setup_failed",
+                              "desktop_busy"
                             ]
                           },
                           {
@@ -38715,7 +38717,8 @@
                   "hash_changed",
                   "elevation_denied",
                   "elevation_failed",
-                  "setup_failed"
+                  "setup_failed",
+                  "desktop_busy"
                 ]
               },
               {
@@ -38823,7 +38826,8 @@
                               "hash_changed",
                               "elevation_denied",
                               "elevation_failed",
-                              "setup_failed"
+                              "setup_failed",
+                              "desktop_busy"
                             ]
                           },
                           {
@@ -39101,7 +39105,8 @@
                   "hash_changed",
                   "elevation_denied",
                   "elevation_failed",
-                  "setup_failed"
+                  "setup_failed",
+                  "desktop_busy"
                 ]
               },
               {
@@ -39209,7 +39214,8 @@
                               "hash_changed",
                               "elevation_denied",
                               "elevation_failed",
-                              "setup_failed"
+                              "setup_failed",
+                              "desktop_busy"
                             ]
                           },
                           {

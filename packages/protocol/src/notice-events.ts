@@ -106,6 +106,17 @@ const detail = z.string().min(1).max(512).nullable();
  *   of a warning (24 to 26: the service with no login was not whole), so the version is in place
  *   (`update_applied` is told too) but something is left to do (`subject`: the version; `detail`: the
  *   exit code of the setup).
+ * - The desktop app in the update (Phase 13, P8; docs/33; [proposta]); `subject` is the version:
+ *   - `update_desktop_busy`: the app is open and `app.desktop.update_restart` keeps it so (`detail`:
+ *     `next_start`, the swap waits for the app to be closed), or it was asked to quit and did not in
+ *     time (`detail`: `timeout`; the update is `daemon.update` `failed` with `desktop_busy`);
+ *   - `update_desktop_missing`: the manifest brings the app, the installation has it, and its folder
+ *     was not there when the swap needed it, so the daemon was updated alone (`detail`: where it
+ *     was missed: `swap`, `staging`);
+ *   - `update_desktop_rollback_failed`: the daemon went back to the old version and the app folder
+ *     could not be put back, so the app stays at the new one (`detail`: the code of the error);
+ *   - `update_desktop_relaunch_failed`: the app was open before the swap and could not be opened
+ *     again (`detail`: the code of the error).
  * - The managed ACP adapters (Phase 10, P13; N254 revised; [proposta]); `subject` is the adapter
  *   (`claude-agent-acp`, `codex-acp`) and `detail` says the rest:
  *   - `adapter_installing`: the official client is on `PATH`, the adapter is not installed and
@@ -223,6 +234,10 @@ export const DAEMON_NOTICE_KINDS = [
   'update_untrusted_journal',
   'update_needs_elevation',
   'update_setup_warning',
+  'update_desktop_busy',
+  'update_desktop_missing',
+  'update_desktop_rollback_failed',
+  'update_desktop_relaunch_failed',
   'adapter_installing',
   'adapter_installed',
   'adapter_install_failed',

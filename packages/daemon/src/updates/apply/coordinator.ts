@@ -5,12 +5,20 @@ import { Cancelled, type Clock } from '@otheater/core';
 import type {
   ApiUpdateApply,
   DaemonUpdatePayload,
+  DesktopUpdateRestartMode,
+  UpdateComponent,
   UpdatePhase,
   UpdateReason,
 } from '@otheater/protocol';
 import type { UpdatesConfig } from '../../config.js';
 import type { Logger } from '../../logger.js';
 import { situationSubject, situationText, type SituationSink } from '../../situations.js';
+import {
+  launchDesktopApp,
+  readLiveDesktop,
+  type DesktopLaunchResult,
+  type LiveDesktop,
+} from '../desktop.js';
 import { phaseOf, UpdateStop } from '../errors.js';
 import { assetFor, parseManifest, type UpdateAssetKind, type UpdateManifest } from '../manifest.js';
 import { classifySetupExit, setupArguments, type SetupAutostart } from '../setup/args.js';
@@ -29,6 +37,7 @@ import type { StagedUpdate, UpdateStaging } from '../staging.js';
 import { sha256Hex, sha256OfFile, verifySignature, type PublicKeyResult } from '../verify.js';
 import { checkManifestPolicy } from '../policy.js';
 import { FINAL_STEPS, readJournal, writeJournal, type UpdateJournal } from './journal.js';
+import { exists } from './swap.js';
 import type { InstallLayout } from './layout.js';
 import { migrationTestHook } from './test-migration.js';
 import { checkJournalTrust, PROOF_MANIFEST, PROOF_SIGNATURE, type JournalTrust } from './trust.js';
@@ -97,6 +106,43 @@ export interface SetupRoute {
   readonly autostart: SetupAutostart;
 }
 
+/**
+ * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]). The mode is
+ * `app.desktop.update_restart` once the daemon wires the key; here it is a parameter.
+ * - `idle` (default): the daemon asks the app to quit (`desktop.update.quit_requested`, mode `idle`:
+ *   it quits by itself, when it can), waits `quitTimeoutMs` for it to be gone, swaps the daemon and the
+ *   app together and opens the app again;
+ * - `ask`: the same, with the app asking the person, so the wait is `askTimeoutMs`;
+ * - `next_start`: the daemon never asks; with the app open nothing is applied (told once, as a notice
+ *   with detail `next_start`), and the version is tried again at the next search or start of the daemon.
+ * An app that does not quit in time stops the update before anything moves (`desktop_busy`). An
+ * installation without `desktop/`, or a release without the app, never reaches any of this.
+ */
+export interface DesktopRoute {
+  readonly mode?: DesktopUpdateRestartMode | undefined;
+  /** How long `idle` waits for the app to be gone. [proposta] default 60 s. */
+  readonly quitTimeoutMs?: number | undefined;
+  /** How long `ask` waits for the person to answer and the app to be gone. [proposta] default 5 min. */
+  readonly askTimeoutMs?: number | undefined;
+  /** The time between two looks at whether the app is gone. Default 500 ms. */
+  readonly pollMs?: number | undefined;
+  /** Whether the app is open; the default reads the presence file (the tests give a fake). */
+  readonly live?: (() => Promise<LiveDesktop | undefined>) | undefined;
+  /** Opens the app again; the default is a detached process (the tests give a fake). */
+  readonly reopen?: ((file: string) => Promise<DesktopLaunchResult>) | undefined;
+}
+
+/** What the journal says about the app of a swap (see `JournalSchema.desktop`). */
+interface DesktopPlan {
+  readonly archive: string;
+  readonly sha256: string;
+  readonly reopen: string | null;
+}
+
+const DESKTOP_QUIT_TIMEOUT_MS = 60_000;
+const DESKTOP_ASK_TIMEOUT_MS = 5 * 60_000;
+const DESKTOP_POLL_MS = 500;
+
 export interface ApplyCoordinatorOptions {
   readonly settings: UpdatesConfig;
   /** The installed version. */
@@ -135,6 +181,8 @@ export interface ApplyCoordinatorOptions {
   readonly pid?: number | undefined;
   /** The route of an install for all users (see {@link SetupRoute}); `undefined`: the applier swap. */
   readonly setup?: SetupRoute | undefined;
+  /** What to do with the desktop app when it is open (see {@link DesktopRoute}); the defaults when absent. */
+  readonly desktop?: DesktopRoute | undefined;
 }
 
 const IDLE_POLL_MS = 5000;
@@ -163,6 +211,10 @@ export class ApplyCoordinator {
   #reporter: Promise<void> | undefined;
   /** The version the notice "this update needs the administrator" was told for. */
   #elevationNoticed: string | null = null;
+  /** The version the notice "the app is open and the swap waits" was told for. */
+  #desktopHoldNoticed: string | null = null;
+  /** The components of the swap now under way (`daemon`, and `desktop` when the app goes too). */
+  #applyComponents: readonly UpdateComponent[] = ['daemon'];
 
   constructor(options: ApplyCoordinatorOptions) {
     this.#o = options;
@@ -376,7 +428,9 @@ export class ApplyCoordinator {
     this.#set('applying');
     // Not tracked in `#loops`: it ends in the shutdown of the daemon, and `stop()` waits for the loops.
     void this.#applyNow().catch((error: unknown) => {
-      this.#o.logger.error({ err: error }, 'update: the apply failed in a way it did not expect');
+      if (!(error instanceof Cancelled)) {
+        this.#o.logger.error({ err: error }, 'update: the apply failed in a way it did not expect');
+      }
       this.#giveUp();
     });
   }
@@ -387,7 +441,12 @@ export class ApplyCoordinator {
     this.#set('none');
   }
 
-  #tell(phase: UpdatePhase, version: string | null, reason: UpdateReason | null): void {
+  #tell(
+    phase: UpdatePhase,
+    version: string | null,
+    reason: UpdateReason | null,
+    components: readonly UpdateComponent[] = this.#applyComponents,
+  ): void {
     const asked = this.#o.settings.mode;
     const effective = this.#o.effectiveMode();
     const effectiveMode = effective === 'off' ? 'check' : effective;
@@ -399,6 +458,7 @@ export class ApplyCoordinator {
       mode: asked === 'off' ? effectiveMode : asked,
       effectiveMode,
       reason,
+      components: [...components],
     };
     this.#o.situations.record('daemon.update', payload);
   }
@@ -412,6 +472,7 @@ export class ApplyCoordinator {
     manifest: UpdateManifest;
     manifestBytes: Buffer;
     signature: string;
+    desktop: { readonly file: string; readonly name: string; readonly sha256: string } | undefined;
   }> {
     const staged = await this.#o.staging.ready();
     if (staged?.version !== version) {
@@ -450,7 +511,149 @@ export class ApplyCoordinator {
     if ((await sha256OfFile(staged.file)) !== asset.sha256) {
       throw new UpdateStop('sha256', 'the stored file changed on disk', version);
     }
-    return { staged, manifest, manifestBytes, signature };
+    let desktop:
+      { readonly file: string; readonly name: string; readonly sha256: string } | undefined;
+    if (kind === 'exe' && staged.desktop !== undefined && staged.desktopFile !== undefined) {
+      // The app archive is checked the same way: against the manifest, and by the bytes on disk.
+      const app = assetFor(manifest, this.#o.platform, 'desktop');
+      if (
+        app?.sha256 !== staged.desktop.sha256 ||
+        app.size !== staged.desktop.size ||
+        app.name !== staged.desktop.name
+      ) {
+        throw new UpdateStop(
+          'sha256',
+          'the stored app archive is not the one of the manifest',
+          version,
+        );
+      }
+      if ((await sha256OfFile(staged.desktopFile)) !== app.sha256) {
+        throw new UpdateStop('sha256', 'the stored app archive changed on disk', version);
+      }
+      desktop = { file: staged.desktopFile, name: app.name, sha256: app.sha256 };
+    }
+    return { staged, manifest, manifestBytes, signature, desktop };
+  }
+
+  /** The mode of the app (`app.desktop.update_restart`; `idle` when nobody said). */
+  #desktopMode(): DesktopUpdateRestartMode {
+    return this.#o.desktop?.mode ?? 'idle';
+  }
+
+  async #liveDesktop(layout: InstallLayout): Promise<LiveDesktop | undefined> {
+    const custom = this.#o.desktop?.live;
+    return custom === undefined ? await readLiveDesktop(this.#o.dataDir, layout) : await custom();
+  }
+
+  /**
+   * The app in this swap, before anything moves. `undefined`: the daemon goes alone (the folder of
+   * the app is not there, told as `update_desktop_missing`). `'hold'`: the app is open and the mode
+   * is `next_start`, so nothing is applied now. Otherwise the app is asked to quit when it is open, and
+   * what the journal needs is returned (`reopen` is where to open it again, `null` when it was closed).
+   * An app that does not quit in time is `desktop_busy`.
+   */
+  async #planDesktop(
+    layout: InstallLayout,
+    version: string,
+    archive: { readonly name: string; readonly sha256: string },
+  ): Promise<DesktopPlan | 'hold' | undefined> {
+    if (!(await exists(layout.desktopDir))) {
+      this.#applyComponents = ['daemon'];
+      this.#o.logger.warn(
+        { version, folder: layout.desktopDir },
+        'update: the release has the desktop app, but its folder is not here; only the daemon is updated',
+      );
+      this.#o.situations.record('daemon.notice', {
+        kind: 'update_desktop_missing',
+        subject: situationSubject(version),
+        detail: 'staging',
+      });
+      return undefined;
+    }
+    this.#applyComponents = ['daemon', 'desktop'];
+    const live = await this.#liveDesktop(layout);
+    if (live === undefined) return { archive: archive.name, sha256: archive.sha256, reopen: null };
+    const mode = this.#desktopMode();
+    if (mode === 'next_start') {
+      if (this.#desktopHoldNoticed !== version) {
+        this.#desktopHoldNoticed = version;
+        this.#o.logger.warn(
+          { version },
+          'update: the desktop app is open and app.desktop.update_restart is next_start; the swap waits for it to be closed',
+        );
+        this.#o.situations.record('daemon.notice', {
+          kind: 'update_desktop_busy',
+          subject: situationSubject(version),
+          detail: 'next_start',
+        });
+      }
+      return 'hold';
+    }
+    if (!(await this.#askQuit(layout, version, mode))) {
+      this.#o.logger.warn(
+        { version, mode },
+        'update: the desktop app did not quit in time; nothing was applied',
+      );
+      this.#o.situations.record('daemon.notice', {
+        kind: 'update_desktop_busy',
+        subject: situationSubject(version),
+        detail: 'timeout',
+      });
+      throw new UpdateStop('desktop_busy', 'the desktop app did not quit in time', version);
+    }
+    return { archive: archive.name, sha256: archive.sha256, reopen: live.reopen };
+  }
+
+  /**
+   * Asks the app to quit (`desktop.update.quit_requested`, which the app hears on the event stream) and
+   * waits for it to be gone: the presence file is removed, or its pid is no longer alive. `false` when
+   * the time ran out.
+   */
+  async #askQuit(
+    layout: InstallLayout,
+    version: string,
+    mode: Exclude<DesktopUpdateRestartMode, 'next_start'>,
+  ): Promise<boolean> {
+    const route = this.#o.desktop;
+    const timeoutMs =
+      mode === 'ask'
+        ? (route?.askTimeoutMs ?? DESKTOP_ASK_TIMEOUT_MS)
+        : (route?.quitTimeoutMs ?? DESKTOP_QUIT_TIMEOUT_MS);
+    this.#o.situations.record('desktop.update.quit_requested', { version, mode, timeoutMs });
+    const { clock } = this.#o;
+    const deadline = clock.now() + timeoutMs;
+    for (;;) {
+      if ((await this.#liveDesktop(layout)) === undefined) return true;
+      if (clock.now() >= deadline) return false;
+      await clock.sleep(route?.pollMs ?? DESKTOP_POLL_MS, this.#abort.signal);
+    }
+  }
+
+  /** The app was asked to quit and the swap did not start: it is opened again. Never throws. */
+  async #reopenDesktop(
+    layout: InstallLayout,
+    version: string,
+    reopen: string | null,
+  ): Promise<void> {
+    if (reopen === null) return;
+    const file = join(layout.desktopDir, reopen);
+    let failure: string | undefined;
+    try {
+      const opened = await (this.#o.desktop?.reopen ?? launchDesktopApp)(file);
+      if (!opened.ok) failure = opened.detail;
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+    if (failure === undefined) return;
+    this.#o.logger.warn(
+      { version, detail: failure },
+      'update: the desktop app could not be opened again',
+    );
+    this.#o.situations.record('daemon.notice', {
+      kind: 'update_desktop_relaunch_failed',
+      subject: situationSubject(version),
+      detail: situationText(failure, 512) ?? null,
+    });
   }
 
   /** Whether the new version may need a database this one cannot read back (so a backup is made). */
@@ -494,6 +697,9 @@ export class ApplyCoordinator {
     const { logger } = this.#o;
     let journal: UpdateJournal;
     let applierExe: string;
+    this.#applyComponents = ['daemon'];
+    // Where the app is opened again if the swap does not start after the app was asked to quit.
+    let quitReopen: string | null = null;
     try {
       const busy = await readJournal(layout.journal);
       // Only a journal that is backed by a signed manifest can hold the way: a forged one with a
@@ -507,11 +713,29 @@ export class ApplyCoordinator {
       ) {
         throw new UpdateStop('swap_failed', 'another swap is under way', version);
       }
-      const { staged, manifest, manifestBytes, signature } = await this.#verifyStaged(version);
+      const { staged, manifest, manifestBytes, signature, desktop } =
+        await this.#verifyStaged(version);
       applierExe = staged.file;
       const backup = await this.#backupFor(manifest, version);
+      let appPlan: DesktopPlan | 'hold' | undefined;
+      if (desktop !== undefined) {
+        appPlan = await this.#planDesktop(layout, version, desktop);
+        if (appPlan === 'hold') {
+          this.#giveUp();
+          return;
+        }
+        quitReopen = appPlan?.reopen ?? null;
+      }
       await rm(layout.stagingDir, { recursive: true, force: true });
       await mkdir(layout.stagingDir, { recursive: true, mode: 0o755 });
+      if (desktop !== undefined && appPlan !== undefined && appPlan !== 'hold') {
+        const archive = join(layout.stagingDir, appPlan.archive);
+        await copyFile(desktop.file, archive);
+        await chmod(archive, 0o600);
+        if ((await sha256OfFile(archive)) !== appPlan.sha256) {
+          throw new UpdateStop('sha256', 'the copy of the app archive does not match', version);
+        }
+      }
       await copyFile(staged.file, layout.stagingExe);
       await chmod(layout.stagingExe, 0o755);
       // The proof the journal is backed by (P8a): the manifest and its signature, beside the executable.
@@ -537,6 +761,7 @@ export class ApplyCoordinator {
         stableMs: this.#o.stableMs ?? STABLE_MS,
         fsRetry: this.#o.settings.apply.fs_retry,
         fsRetryTimeoutMs: this.#o.settings.apply.fs_retry_timeout,
+        ...(appPlan === undefined || appPlan === 'hold' ? {} : { desktop: appPlan }),
         backup,
         reason: null,
         reported: false,
@@ -545,6 +770,7 @@ export class ApplyCoordinator {
       };
       await writeJournal(layout.journal, journal);
     } catch (error) {
+      await this.#reopenDesktop(layout, version, quitReopen);
       await this.#refused(error, version);
       return;
     }
@@ -556,6 +782,7 @@ export class ApplyCoordinator {
       logger.error({ err: error }, 'update: the applier could not be started');
       await rm(layout.journal, { force: true }).catch(() => undefined);
       await rm(layout.stagingDir, { recursive: true, force: true }).catch(() => undefined);
+      await this.#reopenDesktop(layout, version, quitReopen);
       await this.#refused(
         new UpdateStop('swap_failed', 'the applier could not be started', version),
         version,
@@ -1009,10 +1236,29 @@ export class ApplyCoordinator {
     return current === journal.to || current === journal.from;
   }
 
+  /** What the applier found out about the app (it has no event log of its own): one warning, one event. */
+  #tellDesktopNotes(journal: UpdateJournal, subject: string | null): void {
+    const kinds = {
+      missing: ['update_desktop_missing', 'swap'],
+      rollback_failed: ['update_desktop_rollback_failed', 'restore'],
+      relaunch_failed: ['update_desktop_relaunch_failed', 'launch'],
+    } as const;
+    for (const note of journal.desktopNotes ?? []) {
+      const [kind, detail] = kinds[note];
+      this.#o.logger.warn({ version: journal.to, note }, `update: desktop app: ${note}`);
+      this.#o.situations.record('daemon.notice', { kind, subject, detail });
+    }
+  }
+
   async #tellEnd(layout: InstallLayout, journal: UpdateJournal): Promise<void> {
     const subject = situationSubject(journal.to);
+    const notes = journal.desktopNotes ?? [];
+    const components: UpdateComponent[] =
+      journal.desktop === undefined || notes.includes('missing')
+        ? ['daemon']
+        : ['daemon', 'desktop'];
     if (journal.step === 'committed') {
-      this.#tell('applied', journal.to, null);
+      this.#tell('applied', journal.to, null, components);
       this.#o.situations.record('daemon.notice', {
         kind: 'update_applied',
         subject,
@@ -1022,20 +1268,21 @@ export class ApplyCoordinator {
       await this.#o.staging.drop(journal.to);
       this.#o.forget(journal.to);
     } else if (journal.step === 'rolled_back') {
-      this.#tell('rolled_back', journal.to, journal.reason);
+      this.#tell('rolled_back', journal.to, journal.reason, components);
       this.#o.situations.record('daemon.notice', {
         kind: 'update_rolled_back',
         subject,
         detail: journal.reason,
       });
     } else {
-      this.#tell('failed', journal.to, journal.reason);
+      this.#tell('failed', journal.to, journal.reason, components);
       this.#o.situations.record('daemon.notice', {
         kind: 'update_failed',
         subject,
         detail: journal.reason,
       });
     }
+    this.#tellDesktopNotes(journal, subject);
     await writeJournal(layout.journal, { ...journal, reported: true });
   }
 }

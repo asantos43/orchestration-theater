@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { armFaults, disarmFaults } from '../../chaos/crash-points.js';
+import { buildDesktopArchive, buildTarGz, DESKTOP_EXE_NAME, sha256Of } from '../desktop-fixture.js';
 import { recoverInterrupted, runApply, type ApplyPorts } from './applier.js';
+import { extractTarGz } from './archive.js';
 import type { JournalTrust } from './trust.js';
 import type { HealthReading } from './health.js';
 import { readJournal, writeJournal, type JournalStep, type UpdateJournal } from './journal.js';
@@ -32,6 +35,7 @@ const NEW_FLAKY = '#!/bin/sh\necho flaky\n# new\n';
 
 const folders: string[] = [];
 afterEach(async () => {
+  disarmFaults();
   await Promise.all(folders.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -407,5 +411,345 @@ describe.skipIf(!posix)('an applier that died half way (the journal)', () => {
       kind: 'corrupt',
     });
     expect(await readFile(r.layout.journal, 'utf8')).toBe('{not json');
+  });
+});
+
+/**
+ * The desktop app in the swap (Phase 13, P8): `desktop/` moves with the executable, both or neither.
+ * The archive of the new app is in `staging/` beside the new executable, as the daemon leaves it.
+ */
+const OLD_APP = 'old app\n';
+const ARCHIVE_NAME = 'otheater-desktop-0.6.0-linux-x64.tar.gz';
+
+interface AppOptions {
+  /** The archive in `staging/` (default: a good one tagged `new`). */
+  archive?: Buffer;
+  /** The hash the journal says (default: the one of the archive). */
+  sha256?: string;
+  /** The file to open again, or `null` when the app was closed. */
+  reopen?: string | null;
+  /** `false`: the folder of the app is not there at the swap. */
+  installed?: boolean;
+}
+
+async function addApp(r: Rig, options: AppOptions = {}): Promise<UpdateJournal> {
+  const archive = options.archive ?? buildDesktopArchive('new');
+  if (options.installed !== false) {
+    await put(join(r.layout.desktopDir, DESKTOP_EXE_NAME), OLD_APP);
+    await writeFile(join(r.layout.desktopDir, 'marker'), 'old');
+  }
+  await writeFile(join(r.layout.stagingDir, ARCHIVE_NAME), archive);
+  const journal: UpdateJournal = {
+    ...r.journal,
+    desktop: {
+      archive: ARCHIVE_NAME,
+      sha256: options.sha256 ?? sha256Of(archive),
+      reopen: options.reopen === undefined ? null : options.reopen,
+    },
+  };
+  await writeJournal(r.layout.journal, journal);
+  return journal;
+}
+
+/** The ports of the rig with the app that opens again recorded (`opened`) and able to fail. */
+function withLaunch(r: Rig, fails = false): { ports: ApplyPorts; opened: string[] } {
+  const opened: string[] = [];
+  const ports: ApplyPorts = {
+    ...r.ports,
+    launchDesktop: (file) => {
+      opened.push(file);
+      return Promise.resolve(fails ? { ok: false, detail: 'no display' } : { ok: true });
+    },
+  };
+  return { ports, opened };
+}
+
+const appTag = (layout: InstallLayout): Promise<string> =>
+  readFile(join(layout.desktopDir, 'resources', 'app.asar'), 'utf8').catch(() => 'none');
+
+async function notes(layout: InstallLayout): Promise<readonly string[]> {
+  const reading = await readJournal(layout.journal);
+  return reading.kind === 'ok' ? (reading.journal.desktopNotes ?? []) : [];
+}
+
+describe.skipIf(!posix)('the swap with the desktop app', () => {
+  it('swaps the daemon and the app together, and keeps the old app at previous/desktop/', async () => {
+    const r = await rig();
+    const journal = await addApp(r);
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(NEW_OK);
+    expect(await appTag(r.layout)).toBe('app new\n');
+    expect(await readFile(join(r.layout.previousDesktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(
+      OLD_APP,
+    );
+    expect(await present(r.layout.stagingDir)).toBe(false);
+    expect(await step(r.layout)).toBe('committed');
+    expect(await notes(r.layout)).toEqual([]);
+  });
+
+  it('keeps one previous app: a second swap replaces it', async () => {
+    const r = await rig();
+    await runApply(r.layout, r.ports, await addApp(r));
+    await put(r.layout.stagingExe, `${NEW_OK}# newer\n`);
+    const second = await addApp(r, { archive: buildDesktopArchive('newer'), installed: false });
+    await runApply(r.layout, r.ports, {
+      ...second,
+      sha256: await sha256OfFile(r.layout.stagingExe),
+    });
+    expect(await appTag(r.layout)).toBe('app newer\n');
+    expect(await readFile(join(r.layout.previousDesktopDir, 'resources', 'app.asar'), 'utf8')).toBe(
+      'app new\n',
+    );
+  });
+
+  it('without the app in the journal, nothing about the app changes', async () => {
+    const r = await rig();
+    await put(join(r.layout.desktopDir, DESKTOP_EXE_NAME), OLD_APP);
+    expect(await runApply(r.layout, r.ports, r.journal)).toEqual({ kind: 'committed' });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+  });
+
+  it('a release with the app on an installation without it changes the daemon only, and says so', async () => {
+    const r = await rig();
+    const journal = await addApp(r, { installed: false });
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(NEW_OK);
+    expect(await present(r.layout.desktopDir)).toBe(false);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+    expect(await notes(r.layout)).toEqual(['missing']);
+  });
+
+  it('opens the app again, from the new folder, once the daemon is kept', async () => {
+    const r = await rig();
+    const { ports, opened } = withLaunch(r);
+    const journal = await addApp(r, { reopen: DESKTOP_EXE_NAME });
+    expect(await runApply(r.layout, ports, journal)).toEqual({ kind: 'committed' });
+    expect(opened).toEqual([join(r.layout.desktopDir, DESKTOP_EXE_NAME)]);
+    expect(await notes(r.layout)).toEqual([]);
+  });
+
+  it('does not open an app that was not open', async () => {
+    const r = await rig();
+    const { ports, opened } = withLaunch(r);
+    await runApply(r.layout, ports, await addApp(r, { reopen: null }));
+    expect(opened).toEqual([]);
+  });
+
+  it('an app that cannot be opened again is a note, not a failed update', async () => {
+    const r = await rig();
+    const { ports } = withLaunch(r, true);
+    const journal = await addApp(r, { reopen: DESKTOP_EXE_NAME });
+    expect(await runApply(r.layout, ports, journal)).toEqual({ kind: 'committed' });
+    expect(await notes(r.layout)).toEqual(['relaunch_failed']);
+  });
+
+  it('a name to open again that leads out of desktop/ is not run', async () => {
+    const r = await rig();
+    const { ports, opened } = withLaunch(r);
+    await runApply(r.layout, ports, await addApp(r, { reopen: '../ot' }));
+    expect(opened).toEqual([]);
+    expect(await notes(r.layout)).toEqual(['relaunch_failed']);
+  });
+});
+
+describe.skipIf(!posix)('the rollback with the desktop app', () => {
+  it('takes both back when the new daemon does not start', async () => {
+    const r = await rig({ staged: NEW_FAILS });
+    const { ports, opened } = withLaunch(r);
+    const journal = await addApp(r, { reopen: DESKTOP_EXE_NAME });
+    const outcome = await runApply(r.layout, ports, journal);
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'not_started' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+    expect(await present(r.layout.previousExe)).toBe(false);
+    // The app that was open is opened again, and it is the old one.
+    expect(opened).toEqual([join(r.layout.desktopDir, DESKTOP_EXE_NAME)]);
+    expect(await notes(r.layout)).toEqual([]);
+  });
+
+  it('takes both back when the health never turns good', async () => {
+    const r = await rig({ staged: NEW_SICK, healthTimeoutMs: 1000 });
+    const outcome = await runApply(r.layout, r.ports, await addApp(r));
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'health' });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+  });
+
+  it('rollback: off leaves the new daemon and the new app, and says it failed', async () => {
+    const r = await rig({ staged: NEW_FAILS, rollback: 'off' });
+    const outcome = await runApply(r.layout, r.ports, await addApp(r));
+    expect(outcome).toEqual({ kind: 'failed', reason: 'not_started' });
+    expect(await appTag(r.layout)).toBe('app new\n');
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(NEW_FAILS);
+  });
+
+  it('a failure when the new app is put in place takes the executable and the old app back', async () => {
+    const r = await rig();
+    const { ports, opened } = withLaunch(r);
+    const journal = await addApp(r, { reopen: DESKTOP_EXE_NAME });
+    armFaults(
+      { crash: [{ point: 'swap.before_place_desktop', nth: 1 }], fail: [] },
+      {
+        onCrash: () => {
+          throw new Error('the place of the app failed');
+        },
+      },
+    );
+    const outcome = await runApply(r.layout, ports, journal);
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'swap_failed' });
+    // Half of the swap had been done: the new executable was in place and the old app at previous/.
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+    // The new daemon never ran, and the app that was open is back.
+    expect(r.calls).toEqual(['start:ok']);
+    expect(opened).toEqual([join(r.layout.desktopDir, DESKTOP_EXE_NAME)]);
+    expect(await step(r.layout)).toBe('rolled_back');
+  });
+
+  it('a failure after the old app was moved aside puts it back, with the old executable', async () => {
+    const r = await rig();
+    armFaults(
+      { crash: [{ point: 'swap.after_move_previous_desktop', nth: 1 }], fail: [] },
+      {
+        onCrash: () => {
+          throw new Error('stopped');
+        },
+      },
+    );
+    const outcome = await runApply(r.layout, r.ports, await addApp(r));
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'swap_failed' });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+  });
+
+  it('an old app that cannot be put back is a note, and the daemon is rolled back all the same', async () => {
+    const r = await rig({ staged: NEW_FAILS });
+    const journal = await addApp(r);
+    armFaults(
+      { crash: [{ point: 'swap.before_restore_desktop', nth: 1 }], fail: [] },
+      {
+        onCrash: () => {
+          throw new Error('the restore of the app failed');
+        },
+      },
+    );
+    const outcome = await runApply(r.layout, r.ports, journal);
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'not_started' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await notes(r.layout)).toEqual(['rollback_failed']);
+  });
+
+  it('moves nothing when the archive is not the one that was checked', async () => {
+    const r = await rig();
+    const journal = await addApp(r, { sha256: 'e'.repeat(64) });
+    const outcome = await runApply(r.layout, r.ports, journal);
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'hash_changed' });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await present(r.layout.stagingDesktopDir)).toBe(false);
+  });
+
+  it('moves nothing when the archive has an entry that leaves the folder', async () => {
+    const r = await rig();
+    const archive = buildTarGz([{ name: '../escape', content: 'x' }]);
+    const outcome = await runApply(r.layout, r.ports, await addApp(r, { archive }));
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'swap_failed' });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await present(r.layout.stagingDesktopDir)).toBe(false);
+    expect(await present(join(r.layout.stagingDir, '..', 'escape'))).toBe(false);
+  });
+});
+
+describe.skipIf(!posix)('an applier that died half way, with the desktop app', () => {
+  /**
+   * The disk of an applier that stopped: `moved` (the old app is at previous/desktop/), `exeNew` (the
+   * new executable is the executable) and `appNew` (the new app is `desktop/`).
+   */
+  async function diedAt(
+    r: Rig,
+    stepName: JournalStep,
+    state: { moved: boolean; exeNew: boolean; appNew: boolean },
+  ): Promise<void> {
+    const journal = await addApp(r);
+    await extractTarGz(join(r.layout.stagingDir, ARCHIVE_NAME), r.layout.stagingDesktopDir);
+    await put(r.layout.previousExe, OLD_DAEMON);
+    if (state.moved) {
+      await mkdir(r.layout.previousDir, { recursive: true });
+      await rename(r.layout.desktopDir, r.layout.previousDesktopDir);
+    }
+    if (state.exeNew) {
+      await put(r.layout.exe, NEW_OK);
+      await rm(r.layout.stagingExe, { force: true });
+    }
+    if (state.appNew) await rename(r.layout.stagingDesktopDir, r.layout.desktopDir);
+    await writeJournal(r.layout.journal, {
+      ...journal,
+      step: stepName,
+      applierPid: 999_999,
+      sha256: state.exeNew ? await sha256OfFile(r.layout.exe) : journal.sha256,
+    });
+  }
+
+  it('waiting: the old app, which was moved aside, is put back with the link undone', async () => {
+    const r = await rig();
+    await diedAt(r, 'waiting', { moved: true, exeNew: false, appNew: false });
+    const result = await recoverInterrupted(r.layout, r.ports, false, TRUSTED);
+    expect(result).toEqual({
+      kind: 'finished',
+      outcome: { kind: 'rolled_back', reason: 'interrupted' },
+    });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+  });
+
+  it('linked, with the new executable not yet in place: the old app is put back', async () => {
+    const r = await rig();
+    await diedAt(r, 'linked', { moved: true, exeNew: false, appNew: false });
+    const result = await recoverInterrupted(r.layout, r.ports, false, TRUSTED);
+    expect(result).toEqual({
+      kind: 'finished',
+      outcome: { kind: 'rolled_back', reason: 'interrupted' },
+    });
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+  });
+
+  it('linked, the new executable in place and the app not: it puts the new app in place and goes on', async () => {
+    const r = await rig();
+    await diedAt(r, 'linked', { moved: true, exeNew: true, appNew: false });
+    r.state.current = 'ok';
+    const result = await recoverInterrupted(r.layout, r.ports, false, TRUSTED);
+    expect(result).toEqual({ kind: 'finished', outcome: { kind: 'committed' } });
+    expect(await appTag(r.layout)).toBe('app new\n');
+    expect(await readFile(join(r.layout.previousDesktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(
+      OLD_APP,
+    );
+  });
+
+  it('placed, with a new daemon that does not answer: both go back', async () => {
+    const r = await rig();
+    await diedAt(r, 'placed', { moved: true, exeNew: true, appNew: true });
+    r.state.current = 'none';
+    const result = await recoverInterrupted(r.layout, r.ports, false, TRUSTED);
+    expect(result).toEqual({
+      kind: 'finished',
+      outcome: { kind: 'rolled_back', reason: 'interrupted' },
+    });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await present(r.layout.previousDesktopDir)).toBe(false);
+  });
+
+  it('rolling_back: finishes putting the old app back too', async () => {
+    const r = await rig();
+    await diedAt(r, 'rolling_back', { moved: true, exeNew: true, appNew: true });
+    const result = await recoverInterrupted(r.layout, r.ports, false, TRUSTED);
+    expect(result.kind).toBe('finished');
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
   });
 });

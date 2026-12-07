@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { phaseOf, UpdateStop } from './errors.js';
-import { assetFor, parseManifest } from './manifest.js';
+import { buildDesktopArchive, sha256Of } from './desktop-fixture.js';
+import { assetFor, desktopAssetName, parseManifest } from './manifest.js';
 import { buildRelease, makeKeys } from './release-fixture.js';
 
 const keys = makeKeys();
@@ -121,5 +122,44 @@ describe('what each reason of an update ends as', () => {
     for (const reason of ['elevation_denied', 'elevation_failed', 'setup_failed'] as const) {
       expect(phaseOf(reason)).toBe('failed');
     }
+  });
+});
+
+describe('the manifest with the desktop app (Phase 13, P8)', () => {
+  const archive = buildDesktopArchive('1');
+
+  it('lists the app as a component of its own, with its own name, size and SHA-256', () => {
+    const release = buildRelease(keys, { version: '1.2.3', desktop: { archive } });
+    const manifest = parseManifest(release.manifestBytes);
+    const app = assetFor(manifest, 'linux-x64', 'desktop');
+    expect(app).toMatchObject({
+      kind: 'desktop',
+      name: 'otheater-desktop-1.2.3-linux-x64.tar.gz',
+      size: archive.length,
+      sha256: sha256Of(archive),
+    });
+    // The executable is the same asset it always was, found by the default kind.
+    expect(assetFor(manifest, 'linux-x64')?.name).toBe('otheater-1.2.3-linux-x64');
+    expect(assetFor(manifest, 'linux-x64')?.sha256).not.toBe(app?.sha256);
+  });
+
+  it('an old manifest, with no app, is still valid and has no desktop asset', () => {
+    const manifest = parseManifest(buildRelease(keys, { version: '1.2.3' }).manifestBytes);
+    expect(assetFor(manifest, 'linux-x64', 'desktop')).toBeUndefined();
+    expect(assetFor(manifest, 'linux-x64')).toBeDefined();
+  });
+
+  it('refuses an app asset with a name that leaves the folder or a hash that is not one', () => {
+    const asset = { platform: 'linux-x64', kind: 'desktop', size: 10, sha256: 'a'.repeat(64) };
+    expect(reason({ assets: [{ ...asset, name: '../evil.tar.gz' }] })).toBe('bad_manifest');
+    expect(reason({ assets: [{ ...asset, name: 'x.tar.gz', sha256: 'zz' }] })).toBe('bad_manifest');
+    expect(reason({ assets: [{ ...asset, name: 'x.tar.gz' }] })).toBeUndefined();
+  });
+
+  it('names the archive of the app as the release and the installer look for it', () => {
+    expect(desktopAssetName('win32-x64', '1.2.3')).toBe('otheater-desktop-1.2.3-win32-x64.tar.gz');
+    expect(desktopAssetName('linux-x64', '1.2.3-rc.1+build.5')).toBe(
+      'otheater-desktop-1.2.3-rc.1-linux-x64.tar.gz',
+    );
   });
 });

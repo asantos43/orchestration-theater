@@ -4,17 +4,31 @@ import type { UpdateReason } from '@otheater/protocol';
 import { crashPoint } from '../../chaos/crash-points.js';
 import type { Logger } from '../../logger.js';
 import type { HealthProbe, HealthReading } from './health.js';
-import { FINAL_STEPS, readJournal, writeJournal, type UpdateJournal } from './journal.js';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { extractTarGz, isInside } from './archive.js';
+import {
+  FINAL_STEPS,
+  readJournal,
+  writeJournal,
+  type DesktopNote,
+  type UpdateJournal,
+} from './journal.js';
 import type { FsRetryPolicy } from './fs-retry.js';
 import type { InstallLayout } from './layout.js';
 import type { JournalTrust } from './trust.js';
 import {
   clearStaging,
+  desktopHalfSwapped,
   exists,
   linkPrevious,
+  movePreviousDesktop,
+  placeDesktop,
   placeStaged,
+  restoreDesktop,
   restorePrevious,
   undoLink,
+  undoMoveDesktop,
 } from './swap.js';
 
 /**
@@ -29,6 +43,13 @@ import {
  * ends in `failed` and leaves what is there. A failure before the new executable is in place
  * (the old daemon does not end, the staged file changed) moves nothing, so it is always
  * `rolled_back` and the old daemon is started again.
+ *
+ * The desktop app (Phase 13, P8; [proposta]) is one more component of the same swap, when the journal
+ * names it: the applier checks the archive again, takes the new folder out of it, moves the old
+ * `desktop/` to `previous/desktop/` and, after the executable, puts the new one in place. The two go
+ * in or go back together: a rollback restores the executable and the folder, and what it could not
+ * restore is left as a note in the journal for the daemon to tell (`desktopNotes`). An app that was
+ * open (the daemon asked it to quit before it launched the applier) is opened again at the end.
  *
  * Every effect goes through a port, so the tests run it over a temporary folder with fake scripts
  * for executables and the real file moves. The applier never throws for a failed version: it
@@ -48,6 +69,15 @@ export interface ApplyPorts {
   /** Puts the backup made before the migration back. Called with no daemon running. */
   readonly restoreBackup: (backupDir: string) => Promise<void>;
   readonly sha256: (file: string) => Promise<string>;
+  /**
+   * Opens the desktop app again (Phase 13, P8): a detached process of `file`, which is inside
+   * `desktop/`. Absent in the tests that do not care and in a recovery that leaves it to the person.
+   */
+  readonly launchDesktop?:
+    | ((
+        file: string,
+      ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly detail: string }>)
+    | undefined;
   readonly logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   /** How long to wait for the old daemon to end. Default 60 s. */
   readonly oldExitTimeoutMs?: number | undefined;
@@ -119,6 +149,45 @@ async function waitFor(
   }
 }
 
+/** Whether the app folder is part of this swap (the journal names it, and it was there at the swap). */
+function desktopInSwap(journal: UpdateJournal): boolean {
+  return journal.desktop !== undefined && journal.desktopNotes?.includes('missing') !== true;
+}
+
+function withNote(journal: UpdateJournal, note: DesktopNote): UpdateJournal {
+  const notes = journal.desktopNotes ?? [];
+  return notes.includes(note) ? journal : { ...journal, desktopNotes: [...notes, note] };
+}
+
+/**
+ * Opens the app again when the daemon had asked it to quit (`desktop.reopen`). A failure is a note in
+ * the journal (`relaunch_failed`) and not a failed swap: the daemon is in place, the person opens the app.
+ */
+async function reopenDesktop(
+  layout: InstallLayout,
+  ports: ApplyPorts,
+  journal: UpdateJournal,
+): Promise<UpdateJournal> {
+  const reopen = journal.desktop?.reopen ?? null;
+  if (reopen === null || ports.launchDesktop === undefined || !desktopInSwap(journal)) {
+    return journal;
+  }
+  const file = join(layout.desktopDir, reopen);
+  if (!isInside(layout.desktopDir, file) || !(await exists(file))) {
+    ports.logger.warn({ reopen }, 'update: the desktop app to open again is not in the folder');
+    return withNote(journal, 'relaunch_failed');
+  }
+  const opened = await ports.launchDesktop(file);
+  if (!opened.ok) {
+    ports.logger.warn(
+      { detail: opened.detail },
+      'update: the desktop app could not be opened again',
+    );
+    return withNote(journal, 'relaunch_failed');
+  }
+  return journal;
+}
+
 /** Nothing was moved: the old version is still the executable. The old daemon is started again if it is gone. */
 async function abortBeforeSwap(
   layout: InstallLayout,
@@ -127,6 +196,15 @@ async function abortBeforeSwap(
   reason: UpdateReason,
 ): Promise<ApplyOutcome> {
   await undoLink(layout, retryOf(ports));
+  let current = journal;
+  if (desktopInSwap(journal)) {
+    try {
+      await undoMoveDesktop(layout, retryOf(ports));
+    } catch (error) {
+      ports.logger.error({ err: error }, 'update: the old desktop app could not be put back');
+      current = withNote(current, 'rollback_failed');
+    }
+  }
   ports.logger.warn(
     { reason, to: journal.to },
     'update: the swap did not start; nothing was changed',
@@ -136,7 +214,44 @@ async function abortBeforeSwap(
     if (!started.ok)
       ports.logger.error({ detail: started.detail }, 'update: the old daemon did not start again');
   }
-  await save(layout, ports, journal, { step: 'rolled_back', reason, reported: false });
+  current = await reopenDesktop(layout, ports, current);
+  await save(layout, ports, current, { step: 'rolled_back', reason, reported: false });
+  return { kind: 'rolled_back', reason };
+}
+
+/**
+ * The new executable is in place and the new app could not be: both go back (the executable and the
+ * old app), without the backup of a migration (the new daemon never ran, so nothing was migrated).
+ */
+async function abortHalfSwapped(
+  layout: InstallLayout,
+  ports: ApplyPorts,
+  journal: UpdateJournal,
+  reason: UpdateReason,
+): Promise<ApplyOutcome> {
+  let current = journal;
+  try {
+    if (await exists(layout.previousExe)) await restorePrevious(layout, retryOf(ports));
+  } catch (error) {
+    ports.logger.error({ err: error }, 'update: the old executable could not be put back');
+  }
+  try {
+    await undoMoveDesktop(layout, retryOf(ports));
+  } catch (error) {
+    ports.logger.error({ err: error }, 'update: the old desktop app could not be put back');
+    current = withNote(current, 'rollback_failed');
+  }
+  ports.logger.warn(
+    { reason, to: journal.to },
+    'update: the app folder could not be placed; the swap went back',
+  );
+  if (journal.oldPid === 0 || !ports.isAlive(journal.oldPid)) {
+    const started = await ports.startDaemon();
+    if (!started.ok)
+      ports.logger.error({ detail: started.detail }, 'update: the old daemon did not start again');
+  }
+  current = await reopenDesktop(layout, ports, current);
+  await save(layout, ports, current, { step: 'rolled_back', reason, reported: false });
   return { kind: 'rolled_back', reason };
 }
 
@@ -166,10 +281,21 @@ export async function rollBack(
     }
   }
   if (await exists(layout.previousExe)) await restorePrevious(layout, retryOf(ports));
+  if (desktopInSwap(current)) {
+    // Both or neither: the old app folder goes back with the executable. A folder that cannot be
+    // restored is told (a note the new daemon turns into an event), and the daemon is still rolled back.
+    try {
+      await restoreDesktop(layout, retryOf(ports));
+    } catch (error) {
+      ports.logger.error({ err: error }, 'update: the old desktop app could not be put back');
+      current = withNote(current, 'rollback_failed');
+    }
+  }
   if (restart) {
     const started = await ports.startDaemon();
     if (!started.ok)
       ports.logger.error({ detail: started.detail }, 'update: the old daemon did not start again');
+    current = await reopenDesktop(layout, ports, current);
   }
   current = await save(layout, ports, current, { step: 'rolled_back', reason, reported: false });
   ports.logger.warn({ reason, from: current.from, to: current.to }, 'update: rolled back');
@@ -240,8 +366,16 @@ export async function runApply(
   if (staged !== journal.sha256)
     return await abortBeforeSwap(layout, ports, journal, 'hash_changed');
 
+  if (journal.desktop !== undefined) {
+    const prepared = await prepareDesktop(layout, ports, journal);
+    if ('abort' in prepared) return await abortBeforeSwap(layout, ports, journal, prepared.abort);
+    journal = prepared.journal;
+  }
+  const withDesktop = desktopInSwap(journal);
+
   try {
     await linkPrevious(layout, retryOf(ports));
+    if (withDesktop) await movePreviousDesktop(layout, retryOf(ports));
   } catch (error) {
     ports.logger.error({ err: error }, 'update: the old executable could not be kept');
     return await abortBeforeSwap(layout, ports, journal, 'swap_failed');
@@ -253,8 +387,58 @@ export async function runApply(
     ports.logger.error({ err: error }, 'update: the new executable could not be put in place');
     return await abortBeforeSwap(layout, ports, journal, 'swap_failed');
   }
+  if (withDesktop) {
+    try {
+      await placeDesktop(layout, retryOf(ports));
+    } catch (error) {
+      ports.logger.error({ err: error }, 'update: the new desktop app could not be put in place');
+      return await abortHalfSwapped(layout, ports, journal, 'swap_failed');
+    }
+  }
   journal = await save(layout, ports, journal, { step: 'placed' });
   return await startAndWatch(layout, ports, journal, true);
+}
+
+/**
+ * The app of a swap that has one, before anything of the installation moves: the folder must still
+ * be there (`missing` otherwise: only the daemon is changed, and the daemon says so), the archive must
+ * be the one the manifest signs, and its folder is taken out into `staging/desktop/`. A stop here
+ * moves nothing, so the whole swap is given up (`abort`).
+ */
+async function prepareDesktop(
+  layout: InstallLayout,
+  ports: ApplyPorts,
+  journal: UpdateJournal,
+): Promise<{ readonly journal: UpdateJournal } | { readonly abort: UpdateReason }> {
+  const desktop = journal.desktop;
+  if (desktop === undefined) return { journal };
+  if (!(await exists(layout.desktopDir))) {
+    ports.logger.warn(
+      { folder: layout.desktopDir },
+      'update: the desktop app folder is gone; only the daemon is updated',
+    );
+    return { journal: await save(layout, ports, withNote(journal, 'missing'), {}) };
+  }
+  const archive = join(layout.stagingDir, desktop.archive);
+  let sha: string | undefined;
+  try {
+    sha = (await exists(archive)) ? await ports.sha256(archive) : undefined;
+  } catch {
+    sha = undefined;
+  }
+  if (sha !== desktop.sha256) return { abort: 'hash_changed' };
+  try {
+    await rm(layout.stagingDesktopDir, { recursive: true, force: true });
+    await extractTarGz(archive, layout.stagingDesktopDir);
+  } catch (error) {
+    ports.logger.error(
+      { err: error },
+      'update: the desktop app could not be taken out of its archive',
+    );
+    await rm(layout.stagingDesktopDir, { recursive: true, force: true }).catch(() => undefined);
+    return { abort: 'swap_failed' };
+  }
+  return { journal };
 }
 
 /** From `placed` on: start the daemon, wait for it, and keep or take back the version. */
@@ -274,15 +458,18 @@ async function startAndWatch(
   journal = await save(layout, ports, journal, { step: 'checking' });
   const seen = await watch(ports, journal);
   if (!seen.ok) return await fail(layout, ports, journal, seen.reason, restart);
-  return await commit(layout, ports, journal);
+  return await commit(layout, ports, journal, restart);
 }
 
 async function commit(
   layout: InstallLayout,
   ports: ApplyPorts,
-  journal: UpdateJournal,
+  initial: UpdateJournal,
+  relaunch: boolean,
 ): Promise<ApplyOutcome> {
   await crashPoint(APPLY_CRASH_POINTS.beforeCommit);
+  // The app that was open comes back now that the new daemon holds (a recovery leaves it to the person).
+  const journal = relaunch ? await reopenDesktop(layout, ports, initial) : initial;
   // The journal first: while it still asks for something, the proof it rests on is beside it (P8a).
   await save(layout, ports, journal, { step: 'committed', reason: null, reported: false });
   await clearStaging(layout, retryOf(ports));
@@ -347,6 +534,7 @@ export async function recoverInterrupted(
   switch (journal.step) {
     case 'waiting': {
       await undoLink(layout, retryOf(ports));
+      if (desktopInSwap(journal)) await undoMoveDesktop(layout, retryOf(ports));
       await save(layout, ports, journal, {
         step: 'rolled_back',
         reason: 'interrupted',
@@ -359,12 +547,28 @@ export async function recoverInterrupted(
         (await exists(layout.exe)) && (await ports.sha256(layout.exe)) === journal.sha256;
       if (!inPlace) {
         await undoLink(layout, retryOf(ports));
+        if (desktopInSwap(journal)) await undoMoveDesktop(layout, retryOf(ports));
         await save(layout, ports, journal, {
           step: 'rolled_back',
           reason: 'interrupted',
           reported: false,
         });
         return { kind: 'finished', outcome: { kind: 'rolled_back', reason: 'interrupted' } };
+      }
+      // The executable is in place and the app goes second: a stop between the two is finished here.
+      if (desktopInSwap(journal) && (await desktopHalfSwapped(layout))) {
+        try {
+          await placeDesktop(layout, retryOf(ports));
+        } catch (error) {
+          ports.logger.error(
+            { err: error },
+            'update: the new desktop app could not be put in place',
+          );
+          return {
+            kind: 'finished',
+            outcome: await fail(layout, ports, journal, 'interrupted', restart),
+          };
+        }
       }
       return await judge(
         layout,
@@ -397,7 +601,7 @@ async function judge(
 ): Promise<RecoveryResult> {
   const reading = await ports.probe({ version: journal.to, notPid: journal.oldPid });
   if (reading === 'ok') {
-    return { kind: 'finished', outcome: await commit(layout, ports, journal) };
+    return { kind: 'finished', outcome: await commit(layout, ports, journal, restart) };
   }
   return { kind: 'finished', outcome: await fail(layout, ports, journal, 'interrupted', restart) };
 }

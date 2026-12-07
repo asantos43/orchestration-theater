@@ -123,3 +123,33 @@ export const DESKTOP_GPU_FALLBACK_REASONS = ['init_failed', 'crash'] as const;
 export const DesktopGpuFallbackPayloadSchema = z.strictObject({
   reason: z.enum(DESKTOP_GPU_FALLBACK_REASONS),
 });
+
+/**
+ * How an update treats the app when it is open (the modes of `app.desktop.update_restart`, Phase 13, P8;
+ * [proposta]): `idle` asks it to quit and reopens it once the swap is done, the app picking the moment
+ * (when its text box is empty); `ask` asks it to quit and lets the person answer; `next_start` does not
+ * ask: the swap waits until the app is closed.
+ */
+export const DESKTOP_UPDATE_RESTART_MODES = ['idle', 'ask', 'next_start'] as const;
+export type DesktopUpdateRestartMode = (typeof DESKTOP_UPDATE_RESTART_MODES)[number];
+
+/** The modes in which the daemon asks the app to quit (`next_start` never does). */
+export const DESKTOP_QUIT_REQUEST_MODES = ['idle', 'ask'] as const;
+
+/**
+ * `desktop.update.quit_requested` (Phase 13, P8; [proposta]): written by the DAEMON, not by the app (the
+ * app cannot write it through `POST /v1/client-events`), when an update needs the app to leave before
+ * the folder of the app is swapped (on Windows an open app locks its own files). The app hears it on
+ * the event stream and answers by quitting for real: it writes `desktop.quit` with `reason: 'update'`
+ * and ends, which also removes its presence file. The daemon waits `timeoutMs` for that and reopens the
+ * app after the swap.
+ * - `idle`: the app quits when it can (nothing typed in the quick chat or in the message box); it
+ *   does not ask the person;
+ * - `ask`: the app asks the person ("restart now?"); no answer by `timeoutMs` is "no".
+ * `version` is the version being applied.
+ */
+export const DesktopUpdateQuitRequestedPayloadSchema = z.strictObject({
+  version: z.string().min(1).max(64),
+  mode: z.enum(DESKTOP_QUIT_REQUEST_MODES),
+  timeoutMs: z.int().min(1),
+});

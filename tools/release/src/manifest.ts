@@ -2,6 +2,7 @@
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  desktopAssetName,
   UpdateManifestSchema,
   type ManifestAsset,
   type UpdateManifest,
@@ -72,7 +73,8 @@ export function setupAssetName(version: string): string {
 
 /**
  * Finds the files of a release in `dir` by the names above: an executable and the notices of each
- * platform, and the setup.exe of `version`. A name that is not one of these is ignored (the folder also
+ * platform, the archive of the desktop app of each platform (Phase 13, P8; `otheater-desktop-<version>-<platform>.tar.gz`,
+ * present only when the app was built) and the setup.exe of `version`. A name that is not one of these is ignored (the folder also
  * holds the manifest, the signature and `install.sh`).
  */
 export async function discoverAssets(dir: string, version: string): Promise<AssetFile[]> {
@@ -88,6 +90,17 @@ export async function discoverAssets(dir: string, version: string): Promise<Asse
     const notices = /^THIRD_PARTY_NOTICES-(.+)\.md$/.exec(name)?.[1];
     if (notices !== undefined && isTargetId(notices)) {
       found.push({ platform: notices, kind: 'notices', file });
+      continue;
+    }
+    const desktop = /^otheater-desktop-.+-(linux-x64|win32-x64|darwin-arm64)\.tar\.gz$/.exec(
+      name,
+    )?.[1];
+    if (
+      desktop !== undefined &&
+      isTargetId(desktop) &&
+      name === desktopAssetName(desktop, version)
+    ) {
+      found.push({ platform: desktop, kind: 'desktop', file });
       continue;
     }
     if (name === setupAssetName(version))

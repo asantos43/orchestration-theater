@@ -15,6 +15,7 @@ import {
   type ServiceManager,
 } from '../../service/index.js';
 import { ensureDaemon, spawnDetachedDaemon } from '../../service/ensure-daemon.js';
+import { launchDesktopApp } from '../desktop.js';
 import { sha256OfFile } from '../verify.js';
 import type { ApplyPorts } from './applier.js';
 import { createHealthProbe } from './health.js';
@@ -191,6 +192,7 @@ export function realApplyPorts(input: RealPortsInput): ApplyPorts {
       }
     },
     sha256: sha256OfFile,
+    launchDesktop: (file) => launchDesktopApp(file, env),
     logger: input.logger,
   };
 }

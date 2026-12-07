@@ -8,6 +8,7 @@ import { UpdatesConfigSchema } from '../config.js';
 import { createSilentLogger } from '../logger.js';
 import { RecordingSituations } from '../test-helpers.js';
 import { UpdateChecker, type UpdateCheckerOptions } from './checker.js';
+import { buildDesktopArchive, sha256Of } from './desktop-fixture.js';
 import {
   buildRelease,
   EXE_BYTES,
@@ -70,6 +71,8 @@ async function rig(
     installKind?: UpdateCheckerOptions['installKind'];
     version?: string;
     tamper?: (bytes: Buffer) => Buffer;
+    /** Whether this installation has the desktop app (`desktop/` beside the executable). */
+    desktopInstalled?: boolean;
   } = {},
 ): Promise<Rig> {
   const dir = await mkdtemp(join(tmpdir(), 'ot-updates-'));
@@ -98,6 +101,9 @@ async function rig(
     currentVersion: options.version ?? INSTALLED,
     platform: 'linux-x64',
     installKind: options.installKind ?? 'own',
+    ...(options.desktopInstalled === undefined
+      ? {}
+      : { desktopInstalled: () => options.desktopInstalled === true }),
     key: parsePublicKey(options.publicPem ?? keys.publicPem),
     source: createUpdateSource({ kind: 'url', url: TEST_ORIGIN }, { fetch: origin.fetch }),
     staging,
@@ -747,5 +753,130 @@ describe('the GitHub origin', () => {
     const g = await githubRig('beta', { version: NEWER, channel: 'beta' });
     g.origin.files.set(GITHUB_LIST, JSON.stringify([{ tag_name: 'v0.5.9', prerelease: false }]));
     expect((await g.checker.checkNow()).lastResult).toBe('up_to_date');
+  });
+});
+
+describe('the desktop app in an update (Phase 13, P8)', () => {
+  const APP = buildDesktopArchive('new');
+  const components = (r: Rig): unknown[] => r.updates().map((event) => event.components);
+
+  it('with the app installed and in the manifest, both are downloaded, checked and stored', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP } },
+      desktopInstalled: true,
+    });
+    expect(await r.checker.checkNow()).toMatchObject({ lastResult: 'ready', ready: NEWER });
+    expect(phases(r)).toEqual(['found', 'downloaded', 'verified']);
+    expect(components(r)).toEqual([
+      ['daemon', 'desktop'],
+      ['daemon', 'desktop'],
+      ['daemon', 'desktop'],
+    ]);
+    const stored = await r.staging.ready();
+    expect(stored?.desktop?.sha256).toBe(sha256Of(APP));
+    expect(await readFile(stored?.desktopFile ?? '')).toEqual(APP);
+    expect(await r.leftovers()).toEqual([NEWER]);
+  });
+
+  it('with the app installed but not in the manifest, only the daemon is taken (an old release)', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER },
+      desktopInstalled: true,
+    });
+    expect((await r.checker.checkNow()).lastResult).toBe('ready');
+    expect(components(r)).toEqual([['daemon'], ['daemon'], ['daemon']]);
+    expect((await r.staging.ready())?.desktop).toBeUndefined();
+  });
+
+  it('without the app installed, its archive is never asked for', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP } },
+      desktopInstalled: false,
+    });
+    expect((await r.checker.checkNow()).lastResult).toBe('ready');
+    expect(components(r)).toEqual([['daemon'], ['daemon'], ['daemon']]);
+    expect(r.origin.asked.some((address) => address.includes('otheater-desktop-'))).toBe(false);
+    expect((await r.staging.ready())?.desktop).toBeUndefined();
+  });
+
+  it('an installation that does not know about the app (no probe) takes only the daemon', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP } },
+    });
+    expect((await r.checker.checkNow()).lastResult).toBe('ready');
+    expect(r.origin.asked.some((address) => address.includes('otheater-desktop-'))).toBe(false);
+  });
+
+  it('a version stored with the app is not downloaded again', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP } },
+      desktopInstalled: true,
+    });
+    await r.checker.checkNow();
+    const before = r.origin.asked.filter((address) => address.includes('otheater-')).length;
+    await r.checker.checkNow();
+    expect(r.origin.asked.filter((address) => address.includes('otheater-'))).toHaveLength(before);
+  });
+
+  it('a version stored with no app is downloaded again when the app gets installed', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP } },
+      desktopInstalled: false,
+    });
+    await r.checker.checkNow();
+    const again = new UpdateChecker({
+      settings: UpdatesConfigSchema.parse({
+        mode: 'notify',
+        source: 'url',
+        url: TEST_ORIGIN,
+        check_interval: 'off',
+      }),
+      currentVersion: INSTALLED,
+      platform: 'linux-x64',
+      installKind: 'own',
+      desktopInstalled: () => true,
+      key: parsePublicKey(r.keys.publicPem),
+      source: createUpdateSource({ kind: 'url', url: TEST_ORIGIN }, { fetch: r.origin.fetch }),
+      staging: r.staging,
+      clock: r.clock,
+      situations: new RecordingSituations(),
+      logger: createSilentLogger(),
+    });
+    expect((await again.checkNow()).lastResult).toBe('ready');
+    const stored = await r.staging.ready();
+    expect(stored?.desktop?.sha256).toBe(sha256Of(APP));
+  });
+
+  it('an app archive with another SHA-256 than the signed one is refused and leaves nothing', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: {
+        version: NEWER,
+        desktop: { archive: APP, sha256: sha256Of(Buffer.from('another')) },
+      },
+      desktopInstalled: true,
+    });
+    await r.checker.checkNow();
+    expect(r.checker.status()).toMatchObject({ lastResult: 'rejected', lastReason: 'sha256' });
+    expect(await r.staging.ready()).toBeUndefined();
+    expect(await r.leftovers()).toEqual([]);
+  });
+
+  it('an app archive of another size than the signed one is refused and leaves nothing', async () => {
+    const r = await rig({
+      settings: { mode: 'notify' },
+      release: { version: NEWER, desktop: { archive: APP, size: APP.length + 1 } },
+      desktopInstalled: true,
+    });
+    await r.checker.checkNow();
+    expect(r.checker.status()).toMatchObject({ lastResult: 'rejected', lastReason: 'size' });
+    expect(await r.staging.ready()).toBeUndefined();
+    expect(await r.leftovers()).toEqual([]);
   });
 });

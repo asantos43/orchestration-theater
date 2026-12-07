@@ -103,3 +103,71 @@ describe('the staging folder', () => {
     await s.sweep();
   });
 });
+
+describe('the staging folder with the desktop app (Phase 13, P8)', () => {
+  async function storeWithApp(s: UpdateStaging, version: string, app: string): Promise<void> {
+    const partial = await s.partialPath();
+    await writeFile(partial, 'exe');
+    const appPartial = await s.partialPath();
+    await writeFile(appPartial, app);
+    await s.commit({
+      version,
+      channel: 'stable',
+      platform: 'linux-x64',
+      asset: {
+        platform: 'linux-x64',
+        kind: 'exe',
+        name: `ot-${version}`,
+        size: 3,
+        sha256: 'c'.repeat(64),
+      },
+      desktop: {
+        asset: {
+          platform: 'linux-x64',
+          kind: 'desktop',
+          name: `app-${version}.tar.gz`,
+          size: app.length,
+          sha256: 'd'.repeat(64),
+        },
+        partial: appPartial,
+      },
+      partial,
+      manifest: Buffer.from('{}'),
+      signature: 'sig',
+      storedAt: 1,
+    });
+  }
+
+  it('keeps the archive of the app beside the executable, and gives both back', async () => {
+    const s = await staging();
+    await storeWithApp(s, '1.0.0', 'the app');
+    expect((await readdir(join(s.dir, '1.0.0'))).sort()).toEqual([
+      'app-1.0.0.tar.gz',
+      'manifest.json',
+      'manifest.json.sig',
+      'ot-1.0.0',
+      'ready.json',
+    ]);
+    const ready = await s.ready();
+    expect(ready?.desktop).toMatchObject({ name: 'app-1.0.0.tar.gz', sha256: 'd'.repeat(64) });
+    expect(await readFile(ready?.desktopFile ?? '', 'utf8')).toBe('the app');
+    if (process.platform !== 'win32') {
+      expect((await stat(ready?.desktopFile ?? '')).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it('a version stored without the app has no archive to give back', async () => {
+    const s = await staging();
+    await store(s, '1.0.0');
+    const ready = await s.ready();
+    expect(ready?.desktop).toBeUndefined();
+    expect(ready?.desktopFile).toBeUndefined();
+  });
+
+  it('an archive that was cut short makes the whole version not offered', async () => {
+    const s = await staging();
+    await storeWithApp(s, '1.0.0', 'the app');
+    await writeFile(join(s.dir, '1.0.0', 'app-1.0.0.tar.gz'), 'cut');
+    expect(await s.ready()).toBeUndefined();
+  });
+});

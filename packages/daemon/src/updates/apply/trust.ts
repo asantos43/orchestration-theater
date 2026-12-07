@@ -75,6 +75,13 @@ export async function checkJournalTrust(input: TrustInput): Promise<JournalTrust
   if (asset?.sha256 !== journal.sha256) {
     return no('the executable of the journal is not the one the manifest signs');
   }
+  if (journal.desktop !== undefined) {
+    // The app folder of a swap is what the manifest signs for this platform, too (Phase 13, P8).
+    const desktop = assetFor(manifest, input.platform, 'desktop');
+    if (desktop?.sha256 !== journal.desktop.sha256 || desktop.name !== journal.desktop.archive) {
+      return no('the desktop archive of the journal is not the one the manifest signs');
+    }
+  }
   return { ok: true };
 }
 
