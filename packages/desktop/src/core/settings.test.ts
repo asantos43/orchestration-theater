@@ -124,6 +124,17 @@ describe('runtimeSettingsFromConfig', () => {
   });
 });
 
+describe('app.deep_link (Phase 13, P6b)', () => {
+  it('is on by default and by a value that does not exist, and off when the config says so', () => {
+    expect(DEFAULT_RUNTIME_SETTINGS.deepLink).toBe('on');
+    expect(runtimeSettingsFromConfig({}).deepLink).toBe('on');
+    expect(runtimeSettingsFromConfig({ app: { deep_link: 'off' } }).deepLink).toBe('off');
+    expect(runtimeSettingsFromConfig({ app: { deep_link: 'on' } }).deepLink).toBe('on');
+    expect(runtimeSettingsFromConfig({ app: { deep_link: 'maybe' } }).deepLink).toBe('on');
+    expect(runtimeSettingsFromConfig({ app: { deep_link: false } }).deepLink).toBe('on');
+  });
+});
+
 describe('effectiveLocale', () => {
   it('follows the setting, or the system for auto', () => {
     expect(effectiveLocale('en', 'pt-BR')).toBe('en');

@@ -31,6 +31,10 @@ export type DesktopGpuMode = (typeof DESKTOP_GPU_MODES)[number];
 export const DESKTOP_UPDATE_RESTART_MODES = ['idle', 'ask', 'next_start'] as const;
 export type DesktopUpdateRestartMode = (typeof DESKTOP_UPDATE_RESTART_MODES)[number];
 
+/** `app.deep_link` (P6b): whether the app opens the links `otheater://`. The key is not under `app.desktop`: the web reads it too. */
+export const DEEP_LINK_MODES = ['on', 'off'] as const;
+export type DeepLinkMode = (typeof DEEP_LINK_MODES)[number];
+
 export interface DesktopSettings {
   readonly close: DesktopCloseMode;
   readonly start: DesktopStartMode;
@@ -119,6 +123,8 @@ export interface RuntimeSettings {
   readonly desktop: DesktopSettings;
   /** `ui.locale`: `auto`, `en` or `pt-BR`. */
   readonly locale: string;
+  /** `app.deep_link`: `on` (default) or `off`. */
+  readonly deepLink: DeepLinkMode;
   readonly keymapPreset: AppKeymapPreset;
   readonly keymapOverrides: Readonly<Record<string, string | readonly string[]>>;
 }
@@ -126,6 +132,7 @@ export interface RuntimeSettings {
 export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
   desktop: DEFAULT_DESKTOP_SETTINGS,
   locale: 'auto',
+  deepLink: 'on',
   keymapPreset: 'claude',
   keymapOverrides: {},
 };
@@ -155,6 +162,7 @@ export function runtimeSettingsFromConfig(
   return {
     desktop: parseDesktopSettings(app.desktop),
     locale: typeof ui.locale === 'string' ? ui.locale : DEFAULT_RUNTIME_SETTINGS.locale,
+    deepLink: pick(DEEP_LINK_MODES, app.deep_link, DEFAULT_RUNTIME_SETTINGS.deepLink),
     keymapPreset: isKeymapPreset(keymap.preset)
       ? keymap.preset
       : DEFAULT_RUNTIME_SETTINGS.keymapPreset,

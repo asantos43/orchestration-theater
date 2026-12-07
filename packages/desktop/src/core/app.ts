@@ -22,6 +22,7 @@ import {
   type QuitRequest,
   type WaitForCookieOptions,
 } from './daemon-api.js';
+import { parseDeepLink } from './deep-link.js';
 import { actionSlug, comboField, DesktopEvents, type LogFn } from './events.js';
 import { decideNavigation, isWebUrl, navigationKind, originOf } from './navigation.js';
 import {
@@ -62,6 +63,9 @@ export const TRAY_QUIT = 'quit';
 /** [proposta] The flag the entry of the logon (P7) passes so the app starts in the tray, with no window. */
 export const HIDDEN_FLAG = '--hidden';
 
+/** How many links the app keeps while the page is not up; the oldest goes first when it is full. [proposta] */
+export const DEEP_LINK_QUEUE_LIMIT = 5;
+
 /** How long the close waits for the last events to be sent. [proposta] */
 export const DEFAULT_QUIT_FLUSH_MS = 1500;
 
@@ -87,8 +91,6 @@ export interface DesktopAppOptions {
     ((origin: string, readCookie: () => Promise<string | undefined>) => DaemonApi) | undefined;
   readonly cookieWait?: WaitForCookieOptions | undefined;
   readonly quitFlushMs?: number | undefined;
-  /** What to do with an `otheater://` link (P6); the default only logs it. */
-  readonly onDeepLink?: ((link: string) => void) | undefined;
   /**
    * The presence file in the data folder of the daemon (P8b). Without it the app leaves no file and the
    * update of the daemon does not know it is open.
@@ -124,7 +126,6 @@ export class DesktopApp {
   readonly #createApi: NonNullable<DesktopAppOptions['createApi']>;
   readonly #cookieWait: WaitForCookieOptions;
   readonly #quitFlushMs: number;
-  readonly #onDeepLink: (link: string) => void;
   readonly #presence: PresenceStore | undefined;
   readonly #pid: number;
   readonly #exe: string;
@@ -150,6 +151,10 @@ export class DesktopApp {
   #stopWatching: (() => void) | undefined;
   /** A dialog "restart to update?" is open. */
   #asking = false;
+  /** The links that arrived before the page was ready for them (the page, then the configuration). */
+  readonly #pendingLinks: string[] = [];
+  /** The page is up and the configuration was read: a link is read at once from now on. */
+  #linksReady = false;
 
   constructor(options: DesktopAppOptions) {
     this.#shell = options.shell;
@@ -163,11 +168,6 @@ export class DesktopApp {
       options.createApi ?? ((origin, readCookie) => createDaemonApi({ origin, readCookie }));
     this.#cookieWait = options.cookieWait ?? {};
     this.#quitFlushMs = options.quitFlushMs ?? DEFAULT_QUIT_FLUSH_MS;
-    this.#onDeepLink =
-      options.onDeepLink ??
-      (() => {
-        this.#log('info', 'an otheater:// link arrived; no handler yet (P6)');
-      });
     this.#presence = options.presence;
     this.#pid = options.pid ?? process.pid;
     this.#exe = options.exe ?? process.execPath;
@@ -207,7 +207,7 @@ export class DesktopApp {
       void this.#quit(reason);
     });
     shell.onDeepLink((link) => {
-      this.#onDeepLink(link);
+      this.#onDeepLinkArrived(link);
     });
     if (this.#settings.instance === 'single') {
       const first = shell.requestSingleInstance(() => {
@@ -251,6 +251,7 @@ export class DesktopApp {
     const outcome = await this.#loadPage();
     if (outcome === 'quit') return;
     await this.#afterLoad();
+    this.#openPendingLinks();
   }
 
   /**
@@ -406,6 +407,64 @@ export class DesktopApp {
         framework: this.#shell.framework,
       },
     });
+  }
+
+  // ---- The links otheater:// (P6b) -------------------------------------------------------------
+
+  /**
+   * A link arrived (the command line, a second instance, macOS). Before the page is up and the
+   * configuration read (`app.deep_link` is only known then) it waits; after, it is read at once.
+   */
+  #onDeepLinkArrived(link: string): void {
+    if (this.#quitting) return;
+    if (this.#linksReady) {
+      this.#openLink(link);
+      return;
+    }
+    this.#pendingLinks.push(link);
+    if (this.#pendingLinks.length > DEEP_LINK_QUEUE_LIMIT) this.#pendingLinks.shift();
+    this.#log('info', 'an otheater:// link arrived and waits for the page');
+  }
+
+  /** The page is up and the configuration was read (or could not be): the links that waited go now, in order. */
+  #openPendingLinks(): void {
+    this.#linksReady = true;
+    for (const link of this.#pendingLinks.splice(0)) this.#openLink(link);
+  }
+
+  /**
+   * Reads one link and does what it says: refuses it (`app.deep_link: off`, a scheme, a route, an
+   * id or a length the app does not take) with the event and a plain notice, or brings the window
+   * to the front and takes the web to the scenario. The link itself is never logged or sent.
+   */
+  #openLink(link: string): void {
+    const window = this.#window;
+    const parsed = parseDeepLink(link);
+    if (this.#runtime.deepLink === 'off') {
+      this.#refuseLink('disabled');
+      return;
+    }
+    if (!parsed.ok) {
+      this.#refuseLink(parsed.reason);
+      return;
+    }
+    if (window === undefined) return;
+    this.#showWindow();
+    window.openRoute(parsed.hash).then(
+      () => {
+        this.#events.emit({ type: 'desktop.deep_link.opened', data: { route: parsed.route } });
+      },
+      (error: unknown) => {
+        this.#log('warn', `the page did not take the route of a link: ${(error as Error).message}`);
+      },
+    );
+  }
+
+  #refuseLink(reason: 'scheme' | 'route' | 'id' | 'length' | 'disabled'): void {
+    this.#log('warn', `an otheater:// link was refused: ${reason}`);
+    this.#events.emit({ type: 'desktop.deep_link.rejected', data: { reason } });
+    const t = this.#t();
+    this.#shell.notify(t('deepLink.rejected.title'), t(`deepLink.rejected.reason.${reason}`));
   }
 
   // ---- The update of the daemon (P8b) -----------------------------------------------------------

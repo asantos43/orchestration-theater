@@ -10,7 +10,12 @@ import {
   resolveWebKeymap,
 } from './keymap-config.js';
 import { goNumber, lastArchived, neighbourOf, scenarioAt, stepScenario } from './scenario-nav.js';
-import { scenarioHash, scenarioIdFromHash, scenarioLink } from './scenario-route.js';
+import {
+  scenarioHash,
+  scenarioIdFromHash,
+  scenarioLink,
+  scenarioShareLink,
+} from './scenario-route.js';
 
 /** The pure parts of the web keymap (P10 of docs/32): no DOM and no daemon. */
 
@@ -36,6 +41,35 @@ describe('the address of a scenario', () => {
     const location = { origin: 'http://127.0.0.1:7777', pathname: '/', search: '?data=sample' };
     expect(scenarioLink(location, 'loja-api')).toBe(
       'http://127.0.0.1:7777/?data=sample#/s/loja-api',
+    );
+  });
+});
+
+describe('the link copied for a scenario (Phase 13, P6b)', () => {
+  const location = { origin: 'http://127.0.0.1:7777', pathname: '/', search: '?surface=desktop' };
+  const page = 'http://127.0.0.1:7777/?surface=desktop#/s/loja-api';
+
+  it('is the otheater:// link inside the app, with app.deep_link on', () => {
+    expect(scenarioShareLink(location, 'loja-api', { surface: 'desktop', deepLink: 'on' })).toBe(
+      'otheater://scenario/loja-api',
+    );
+  });
+
+  it('is the address of the page in the browser, whatever app.deep_link says', () => {
+    for (const deepLink of ['on', 'off'] as const) {
+      expect(scenarioShareLink(location, 'loja-api', { surface: 'web', deepLink })).toBe(page);
+    }
+  });
+
+  it('is the address of the page inside the app with app.deep_link off', () => {
+    expect(scenarioShareLink(location, 'loja-api', { surface: 'desktop', deepLink: 'off' })).toBe(
+      page,
+    );
+  });
+
+  it('falls back to the address of the page for an id the app would not take', () => {
+    expect(scenarioShareLink(location, 'a b/c', { surface: 'desktop', deepLink: 'on' })).toBe(
+      scenarioLink(location, 'a b/c'),
     );
   });
 });
@@ -93,7 +127,22 @@ describe('which scenario a key reaches', () => {
 describe('the settings of the keymap', () => {
   it('uses the claude preset and no override when the daemon has nothing', () => {
     expect(keymapSettingsFromConfig({})).toEqual(DEFAULT_KEYMAP_SETTINGS);
-    expect(DEFAULT_KEYMAP_SETTINGS).toEqual({ preset: 'claude', digits: 'on', overrides: {} });
+    expect(DEFAULT_KEYMAP_SETTINGS).toEqual({
+      preset: 'claude',
+      digits: 'on',
+      overrides: {},
+      deepLink: 'on',
+    });
+  });
+
+  it('reads app.deep_link, with or without app.keymap, and defaults to on (Phase 13, P6b)', () => {
+    expect(keymapSettingsFromConfig({ app: { deep_link: 'off' } }).deepLink).toBe('off');
+    expect(
+      keymapSettingsFromConfig({ app: { deep_link: 'off', keymap: { preset: 'agents' } } }),
+    ).toMatchObject({ preset: 'agents', deepLink: 'off' });
+    expect(keymapSettingsFromConfig({ app: { deep_link: 'on' } }).deepLink).toBe('on');
+    expect(keymapSettingsFromConfig({ app: { deep_link: 'maybe' } }).deepLink).toBe('on');
+    expect(keymapSettingsFromConfig({}).deepLink).toBe('on');
   });
 
   it('reads the preset and the overrides of app.keymap', () => {
@@ -110,7 +159,12 @@ describe('the settings of the keymap', () => {
     const settings = keymapSettingsFromConfig({
       app: { keymap: { preset: 'nope', overrides: { a: 1, b: [1], c: 'Ctrl+P' } } },
     });
-    expect(settings).toEqual({ preset: 'claude', digits: 'on', overrides: { c: 'Ctrl+P' } });
+    expect(settings).toEqual({
+      preset: 'claude',
+      digits: 'on',
+      overrides: { c: 'Ctrl+P' },
+      deepLink: 'on',
+    });
   });
 
   it('takes macOS for a Mac and the rest for another system', () => {
@@ -146,7 +200,7 @@ describe('the keymap of the web surface', () => {
 
   it('refuses an override that takes a key of another action, and keeps the plain preset', () => {
     const { keymap, errors } = resolveWebKeymap(
-      { preset: 'claude', digits: 'on', overrides: { 'palette.open': 'Ctrl+B' } },
+      { preset: 'claude', digits: 'on', overrides: { 'palette.open': 'Ctrl+B' }, deepLink: 'on' },
       linux,
     );
     expect(errors.length).toBeGreaterThan(0);
@@ -156,7 +210,7 @@ describe('the keymap of the web surface', () => {
   it('`digits: off` takes the keys of the nine positions away, and an override still wins (P10b)', () => {
     for (const preset of ['claude', 'agents', 'classic'] as const) {
       const { keymap, errors } = resolveWebKeymap(
-        { preset, digits: 'off', overrides: { 'scenarios.go2': 'F8' } },
+        { preset, digits: 'off', overrides: { 'scenarios.go2': 'F8' }, deepLink: 'on' },
         linux,
       );
       expect(errors).toEqual([]);
@@ -167,7 +221,10 @@ describe('the keymap of the web surface', () => {
     expect(
       keymapSettingsFromConfig({ app: { keymap: { preset: 'agents', digits: 'off' } } }).digits,
     ).toBe('off');
-    const on = resolveWebKeymap({ preset: 'agents', digits: 'on', overrides: {} }, linux);
+    const on = resolveWebKeymap(
+      { preset: 'agents', digits: 'on', overrides: {}, deepLink: 'on' },
+      linux,
+    );
     expect(on.keymap.bindings.get('scenarios.go1')).toEqual(['Alt+1']);
   });
 

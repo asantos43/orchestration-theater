@@ -3327,7 +3327,8 @@
                       "scheme",
                       "route",
                       "id",
-                      "length"
+                      "length",
+                      "disabled"
                     ]
                   }
                 },

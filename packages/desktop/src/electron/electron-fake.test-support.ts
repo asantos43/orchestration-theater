@@ -36,6 +36,7 @@ class FakeWebContents extends EventEmitter {
   zoomFactor = 1;
   windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
   inputs: InputEvent[] = [];
+  scripts: string[] = [];
   permissionRequest:
     | ((
         contents: unknown,
@@ -70,6 +71,12 @@ class FakeWebContents extends EventEmitter {
   }
   sendInputEvent(event: InputEvent): void {
     this.inputs.push(event);
+  }
+  executeJavaScript(code: string): Promise<unknown> {
+    this.scripts.push(code);
+    return fake.scriptError === undefined
+      ? Promise.resolve(undefined)
+      : Promise.reject(fake.scriptError);
   }
 }
 
@@ -189,6 +196,18 @@ export const dialog = {
   },
 };
 
+export class Notification {
+  static isSupported(): boolean {
+    return fake.notificationsSupported;
+  }
+  constructor(readonly options: Record<string, unknown>) {
+    if (fake.notificationThrows) throw new Error('no notification service');
+  }
+  show(): void {
+    fake.notifications.push(this.options);
+  }
+}
+
 export const globalShortcut = {
   register(combo: string, onPress: () => void): boolean {
     if (fake.shortcutThrows) throw new Error('invalid accelerator');
@@ -259,6 +278,10 @@ export const fake = {
   unregisteredAll: 0,
   external: [] as string[],
   externalFails: false,
+  scriptError: undefined as Error | undefined,
+  notificationsSupported: true,
+  notificationThrows: false,
+  notifications: [] as Record<string, unknown>[],
 };
 
 /** Back to a clean start: the state, and every listener the shell put on `app`. */
@@ -286,4 +309,8 @@ export function resetFake(): void {
   fake.unregisteredAll = 0;
   fake.external = [];
   fake.externalFails = false;
+  fake.scriptError = undefined;
+  fake.notificationsSupported = true;
+  fake.notificationThrows = false;
+  fake.notifications = [];
 }

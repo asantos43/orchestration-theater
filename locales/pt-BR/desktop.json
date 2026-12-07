@@ -27,6 +27,18 @@
     "quit": "Sair",
     "tooltip": "OTheater"
   },
+  "deepLink": {
+    "rejected": {
+      "title": "O OTheater não abriu o link",
+      "reason": {
+        "scheme": "O link não é um link do OTheater.",
+        "route": "O link pede algo que o app não abre. Ele só abre cenários.",
+        "id": "O nome do cenário no link não é válido.",
+        "length": "O link é longo demais.",
+        "disabled": "A abertura de links está desligada (app.deep_link)."
+      }
+    }
+  },
   "update": {
     "ask": {
       "title": "Reiniciar para atualizar?",

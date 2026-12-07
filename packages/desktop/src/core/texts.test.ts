@@ -30,6 +30,12 @@ const USED_KEYS = [
   'tray.show',
   'tray.quit',
   'tray.tooltip',
+  'deepLink.rejected.title',
+  'deepLink.rejected.reason.scheme',
+  'deepLink.rejected.reason.route',
+  'deepLink.rejected.reason.id',
+  'deepLink.rejected.reason.length',
+  'deepLink.rejected.reason.disabled',
 ];
 
 describe('the catalogs of the app', () => {

@@ -113,8 +113,35 @@ export const DesktopDeepLinkOpenedPayloadSchema = z.strictObject({
   route: SlugSchema,
 });
 
-/** Why a link was refused: not our scheme, a route the app does not know, a malformed id or a link too long. */
-export const DESKTOP_DEEP_LINK_REJECT_REASONS = ['scheme', 'route', 'id', 'length'] as const;
+/**
+ * The link `otheater://scenario/<id>` (Phase 13, P6b; docs/33). [proposta] The shape lives here so
+ * the app that opens it and the web that copies it agree: the scheme, the longest link the app
+ * takes (256 characters, so a link made of garbage is refused before it is read) and the ids it
+ * takes (letters, digits, `.`, `_` and `-`, the first a letter or a digit, up to 64). The ids of
+ * the daemon are opaque; one that does not fit is not given a link (the web copies its address).
+ */
+export const DESKTOP_DEEP_LINK_SCHEME = 'otheater';
+export const DESKTOP_DEEP_LINK_MAX_LENGTH = 256;
+export const DESKTOP_DEEP_LINK_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** The link that opens scenario `id` in the app, or `undefined` when the id is not one the app takes. */
+export function desktopScenarioLink(id: string): string | undefined {
+  return DESKTOP_DEEP_LINK_ID_PATTERN.test(id)
+    ? `${DESKTOP_DEEP_LINK_SCHEME}://scenario/${id}`
+    : undefined;
+}
+
+/**
+ * Why a link was refused: not our scheme, a route the app does not know, a malformed id, a link too
+ * long, or `app.deep_link: off` (P6b, [proposta]: `disabled`).
+ */
+export const DESKTOP_DEEP_LINK_REJECT_REASONS = [
+  'scheme',
+  'route',
+  'id',
+  'length',
+  'disabled',
+] as const;
 
 /** `desktop.deep_link.rejected`: a `otheater://` link was refused; the link itself is not kept. */
 export const DesktopDeepLinkRejectedPayloadSchema = z.strictObject({

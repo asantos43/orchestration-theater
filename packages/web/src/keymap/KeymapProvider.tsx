@@ -41,7 +41,7 @@ import {
 import { Palette, type PaletteEntry, type PaletteMode } from './Palette.js';
 import { RenameDialog } from './RenameDialog.js';
 import { goNumber, lastArchived, neighbourOf, scenarioAt, stepScenario } from './scenario-nav.js';
-import { scenarioIdFromHash, scenarioHash, scenarioLink } from './scenario-route.js';
+import { scenarioIdFromHash, scenarioHash, scenarioShareLink } from './scenario-route.js';
 
 /*
  * The keys of the web (P10 of docs/32): one listener on the document that turns each key press into
@@ -335,7 +335,10 @@ export function KeymapProvider(props: KeymapProviderProps) {
           return;
         case 'scenarios.copyLink': {
           if (selected === undefined) return;
-          const link = scenarioLink(window.location, selected);
+          const link = scenarioShareLink(window.location, selected, {
+            surface,
+            deepLink: settings.deepLink,
+          });
           navigator.clipboard.writeText(link).then(
             () => {
               showNotice(t('keys.linkCopied'));
@@ -405,6 +408,8 @@ export function KeymapProvider(props: KeymapProviderProps) {
       showNotice,
       setup,
       t,
+      surface,
+      settings.deepLink,
     ],
   );
 

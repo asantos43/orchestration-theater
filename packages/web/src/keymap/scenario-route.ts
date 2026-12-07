@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { desktopScenarioLink } from '@otheater/protocol';
+import type { WebSurface } from '../surface.js';
 
 /*
  * The URL of a scenario on the web (P10 of docs/32): `#/s/<id>`. [proposta] The route is in the
@@ -35,4 +37,23 @@ export function scenarioLink(
   id: string,
 ): string {
   return location.origin + location.pathname + location.search + scenarioHash(id);
+}
+
+/**
+ * The link `copyLink` puts on the clipboard (Phase 13, P6b). [proposta] Inside the window of the
+ * app (`surface=desktop`) with `app.deep_link: on`, it is `otheater://scenario/<id>`, which the
+ * system hands to the app; a scenario whose id the app would not take (`desktopScenarioLink`
+ * answers `undefined`) gets the address of the page, as everywhere else. In the browser, the
+ * address of the page, as it always was.
+ */
+export function scenarioShareLink(
+  location: Pick<Location, 'origin' | 'pathname' | 'search'>,
+  id: string,
+  options: { readonly surface: WebSurface; readonly deepLink: 'on' | 'off' },
+): string {
+  if (options.surface === 'desktop' && options.deepLink === 'on') {
+    const link = desktopScenarioLink(id);
+    if (link !== undefined) return link;
+  }
+  return scenarioLink(location, id);
 }

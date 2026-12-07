@@ -31,6 +31,11 @@ export interface KeymapSettings {
   /** `app.keymap.digits` (P10b): `off` takes away the keys of the scenario positions 1 to 9. */
   readonly digits: AppKeymapDigitsMode;
   readonly overrides: Readonly<Record<string, string | readonly string[]>>;
+  /**
+   * `app.deep_link` (Phase 13, P6b): `on` makes `scenarios.copyLink` copy an `otheater://` link
+   * inside the app; `off` keeps the address of the page.
+   */
+  readonly deepLink: 'on' | 'off';
 }
 
 /** [proposta] `claude` is the default of the web: it is the map that follows the table of N39. */
@@ -38,6 +43,7 @@ export const DEFAULT_KEYMAP_SETTINGS: KeymapSettings = {
   preset: 'claude',
   digits: 'on',
   overrides: {},
+  deepLink: 'on',
 };
 
 export function isKeymapPreset(value: unknown): value is AppKeymapPreset {
@@ -58,7 +64,8 @@ export function keymapSettingsFromConfig(
 ): KeymapSettings {
   const app = config.app;
   const keymap = isRecord(app) ? app.keymap : undefined;
-  if (!isRecord(keymap)) return DEFAULT_KEYMAP_SETTINGS;
+  const deepLink = isRecord(app) && app.deep_link === 'off' ? 'off' : 'on';
+  if (!isRecord(keymap)) return { ...DEFAULT_KEYMAP_SETTINGS, deepLink };
   const preset = isKeymapPreset(keymap.preset) ? keymap.preset : DEFAULT_KEYMAP_SETTINGS.preset;
   const overrides: Record<string, string | readonly string[]> = {};
   if (isRecord(keymap.overrides)) {
@@ -69,7 +76,7 @@ export function keymapSettingsFromConfig(
     }
   }
   const digits = keymap.digits === 'off' ? 'off' : 'on';
-  return { preset, digits, overrides };
+  return { preset, digits, overrides, deepLink };
 }
 
 /** The system the page runs on: macOS takes Cmd where the map says Ctrl. [proposta] `userAgent` reads it. */

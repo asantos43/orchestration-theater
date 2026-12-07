@@ -27,6 +27,18 @@
     "quit": "Quit",
     "tooltip": "OTheater"
   },
+  "deepLink": {
+    "rejected": {
+      "title": "OTheater did not open the link",
+      "reason": {
+        "scheme": "The link is not an OTheater link.",
+        "route": "The link asks for something the app does not open. It opens scenarios only.",
+        "id": "The scenario name in the link is not valid.",
+        "length": "The link is too long.",
+        "disabled": "Opening links is turned off (app.deep_link)."
+      }
+    }
+  },
   "update": {
     "ask": {
       "title": "Restart to update?",

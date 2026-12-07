@@ -6,6 +6,7 @@ import {
   globalShortcut,
   Menu,
   nativeImage,
+  Notification,
   shell as electronShell,
   Tray,
   type MenuItemConstructorOptions,
@@ -49,7 +50,7 @@ export interface ElectronShellOptions {
   readonly iconPath: string;
 }
 
-/** The scheme of the deep link (P6). [proposta] */
+/** The scheme of the deep link (P6b). [proposta] */
 export const DEEP_LINK_SCHEME = 'otheater:';
 
 /** How often the window looks for a zoom the person changed. [proposta] Electron has no event for the keys and the menu. */
@@ -75,6 +76,9 @@ function sameOrigin(url: string, origin: string | undefined): boolean {
     return false;
   }
 }
+
+/** A route of the web the shell takes the page to (P6b): `#/` and the characters of a path, nothing else. */
+const HASH_ROUTE = /^#\/[A-Za-z0-9._~/-]{1,300}$/;
 
 function isDeepLink(value: string): boolean {
   return value.toLowerCase().startsWith(`${DEEP_LINK_SCHEME}//`);
@@ -213,6 +217,17 @@ class ElectronWindow implements ShellWindow {
     const contents = this.#window.webContents;
     contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
     contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+  }
+
+  async openRoute(hash: string): Promise<void> {
+    if (this.#window.isDestroyed()) return;
+    // Only a route of the web: the page keeps its address and its session, and a link can never
+    // take the window to another place. The hash is written as a JSON string, so no character of
+    // it can leave the string.
+    if (!HASH_ROUTE.test(hash)) throw new Error('not a route of the web');
+    await this.#window.webContents.executeJavaScript(
+      `window.location.hash = ${JSON.stringify(hash)}`,
+    );
   }
 
   destroy(): void {
@@ -442,6 +457,15 @@ class ElectronShell implements Shell {
 
   async showMessage(title: string, message: string): Promise<void> {
     await dialog.showMessageBox({ type: 'error', title, message: title, detail: message });
+  }
+
+  notify(title: string, message: string): void {
+    try {
+      if (!Notification.isSupported()) return;
+      new Notification({ title, body: message, silent: true }).show();
+    } catch {
+      // A notice is a courtesy: the event of the app says the same.
+    }
   }
 
   onQuitRequested(handler: (reason: 'user' | 'system') => void): void {
