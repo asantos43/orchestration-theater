@@ -296,6 +296,17 @@ describe('the tray', () => {
 });
 
 describe('the application menu', () => {
+  // The menu depends on the system the shell runs on: these tests are on Linux unless one says
+  // otherwise, so they give the same result on the macOS and Windows runners of the CI.
+  let realPlatform: PropertyDescriptor | undefined;
+  beforeEach(() => {
+    realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+  });
+  afterEach(() => {
+    if (realPlatform !== undefined) Object.defineProperty(process, 'platform', realPlatform);
+  });
+
   const groups: DesktopMenuGroup[] = [
     {
       id: 'file',
