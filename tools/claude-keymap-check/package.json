@@ -1,0 +1,17 @@
+{
+  "name": "@otheater/tools-claude-keymap-check",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "bin": {
+    "otheater-claude-keymap-check": "./dist/cli.js"
+  },
+  "scripts": {
+    "check": "tsc -b tsconfig.json && node dist/cli.js"
+  },
+  "dependencies": {
+    "@otheater/client": "workspace:*",
+    "@otheater/protocol": "workspace:*"
+  }
+}

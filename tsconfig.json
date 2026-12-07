@@ -32,6 +32,7 @@
     { "path": "tools/verify" },
     { "path": "tools/eslint-rules" },
     { "path": "tools/bench" },
+    { "path": "tools/claude-keymap-check" },
     { "path": "tools/release" },
     { "path": "tools/ci" },
     { "path": "packages/adapters/local-llama-cpp" },
