@@ -773,6 +773,68 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
   .sob-win{max-height:calc(100vh - 190px)}
   .sob-dd.o1{margin-left:0}
 }
+/* ==========================================================================
+   CHAT RÁPIDO GLOBAL (Fase 13, P6a) [proposta]
+   A tela /quick numa janela pequena do app desktop (~640x200 px), aberta pelo atalho global. Só aparece nas
+   demonstrações #demo=quick*; nenhuma tela que já existe muda. Reaproveita a barra e o palco do Sobre (.sob-tb,
+   .sob-sc, .sob-tit, .sob-closed, .sob-ac, .sob-dsk, .sob-dd), a paleta (.pal-i), .chip, .btn, .note, .kbd e .badge.
+   ========================================================================== */
+#qk-layer{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;pointer-events:none}
+#qk-layer.on{display:flex}
+#qk-fab{position:fixed;right:16px;bottom:16px;z-index:60;display:none;box-shadow:var(--pop)}
+#qk-fab.on{display:inline-block}
+.qk-sc{position:relative;flex-direction:column;justify-content:flex-start;align-items:center;gap:10px;padding-top:min(10vh,84px)}
+.qk-win{position:relative;width:min(640px,96vw);height:200px;flex:none;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--pop);overflow:hidden;color:var(--text)}
+.qk-win:focus-within{border-color:var(--accent)}
+.qk-win.pick{height:352px}
+.qk-win .sob-tit{gap:6px;cursor:grab}
+.qk-win .sob-tit .badge{flex:none}
+.qk-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 14px 10px}
+.qk-body .note{margin:0 0 8px;padding:6px 10px}
+.qk-ta{flex:1;min-height:40px;width:100%;resize:none;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:15px;line-height:1.5;padding:0}
+.qk-ta::placeholder{color:var(--faint)}
+.qk-ta[readonly]{color:var(--muted)}
+.qk-foot{display:flex;align-items:center;gap:8px 10px;flex:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.qk-to{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qk-to b{font-weight:600;color:var(--text)}
+.qk-to.need{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.qk-to.need b{color:var(--warn)}
+.qk-to:disabled{opacity:.6;cursor:default}
+.qk-hints{margin-left:auto;display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:flex-end;font-size:11.5px;color:var(--faint)}
+.qk-hints .kbd{font-size:10.5px;padding:0 5px;color:var(--muted)}
+.qk-foot .btn{flex:none}
+.qk-spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;margin-right:5px;opacity:.8}
+.qk-pickh{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:10px 14px 4px;font-size:12px;color:var(--muted);flex:none}
+.qk-pickh b{color:var(--text);font-size:13px;margin-right:auto}
+.qk-pickh .kbd{font-size:10.5px;padding:0 5px}
+.qk-pickw{margin:6px 14px 0;flex:none;padding:6px 10px}
+.qk-pick{flex:1;min-height:0;overflow:auto;padding:6px 8px 8px;outline:0}
+.qk-pick:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-soft)}
+.qk-pick .pal-i small{min-width:52px}
+.qk-pick .pal-i .sub{color:var(--faint);font-size:12px;margin-left:4px}
+.qk-pick .pal-i .kbd{margin-left:auto}
+.qk-pick .sp-h{padding:6px 10px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.qk-cap{width:min(640px,96vw);margin:0;font-size:11.5px;color:rgba(255,255,255,.78);text-align:center}
+.qk-evt{width:min(640px,96vw);border-radius:10px;background:rgba(10,8,18,.62);border:1px solid rgba(255,255,255,.18);color:#eee8f8;padding:8px 12px}
+.qk-evt h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;color:rgba(255,255,255,.7)}
+.qk-evt pre{margin:0;font:11.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.qk-evt p{margin:4px 0 0;font-size:11.5px;color:rgba(255,255,255,.72)}
+.qk-toast{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;align-items:flex-start;max-width:min(380px,calc(100% - 32px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);padding:10px 12px;font-size:13px}
+.qk-toast .ck{flex:none;width:20px;height:20px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:12px;font-weight:700}
+.qk-toast .tx{flex:1;min-width:0}
+.qk-toast .tx small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.qk-toast .btn{margin-top:6px}
+.qk-code{margin:8px 0 0;padding:8px 10px;font:11.5px/1.5 var(--mono);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmp.qk-ac-res{margin:10px 0 0}
+@media (prefers-reduced-motion:no-preference){
+  .qk-spin{animation:qk-turn .8s linear infinite}
+  .qk-win{transition:height .14s ease-out}
+}
+@keyframes qk-turn{to{transform:rotate(360deg)}}
+@media (max-width:700px){
+  .qk-hints{display:none}
+  .qk-sc{padding-top:12px}
+}
 </style>
 </head>
 <body>
@@ -3227,6 +3289,217 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
     'sobre-ajuda':()=>{sobAjudaFoot();openTab('atalhos');}
   });
   if(SOB.demo)sobAjudaFoot();
+
+  /* ==========================================================================
+     CHAT RÁPIDO GLOBAL (Fase 13, P6a) [proposta]
+     A tela /quick numa janela pequena do app desktop, aberta pelo atalho global (app.quick_chat.shortcut, padrão
+     Ctrl+Alt+K) mesmo com o app só na bandeja. Só nas demonstrações abaixo (nenhuma tela que já existe muda):
+       app.html#demo=quick             vazio: só a caixa de texto e o destino (app.quick_chat.target: new_chat)
+       app.html#demo=quick-texto       com texto (Enter envia, Shift+Enter quebra a linha, Esc fecha)
+       app.html#demo=quick-longo       com texto longo: a caixa rola, a janela não cresce
+       app.html#demo=quick-novo        o seletor de destino no modo new_chat (chat genérico novo)
+       app.html#demo=quick-ultimo      o seletor de destino no modo last_scenario (o último cenário usado)
+       app.html#demo=quick-pergunta    o seletor de destino no modo ask (sem destino até escolher)
+       app.html#demo=quick-enviando    a mensagem indo para o daemon
+       app.html#demo=quick-enviado     a janela fechou e o aviso diz para onde foi (e o evento, sem o texto)
+       app.html#demo=quick-erro        o daemon recusou: o texto continua na caixa
+       app.html#demo=quick-sem-daemon  sem daemon: o texto fica na caixa até ele voltar
+       app.html#demo=quick-fechado     fechado com Esc: o rascunho fica guardado só na memória do app
+       app.html#demo=quick-atalho      o sistema recusou o atalho global (desktop.shortcut_unavailable)
+       app.html#demo=quick-escuro      a janela no tema escuro
+       app.html#demo=quick-claro       a janela no tema claro
+     Dados inventados: os cenários são os do mockup. O texto digitado nunca sai do app no evento: só o destino.
+     ========================================================================== */
+  const QK={view:'win',mode:'new_chat',to:{k:'new'},text:'',draft:'',restored:false,phase:'edit',daemon:'ok',pick:false,pickI:0,need:false,closed:false,err:'',
+    sel:'Ctrl+Alt+K',reg:'refused',regAcc:'Ctrl+Alt+K',hit:false};
+  const QK_SAMPLE='Resuma o que mudou na peça #14 e diga se os testes do callback ainda falham.';
+  const QK_LONG='Preciso de um resumo para a reunião de amanhã.\n\n1. O que a peça #14 entregou até agora.\n2. Quais testes ainda falham e por quê.\n3. O que o Crítico reprovou na execução D2.\n4. Quanto da cota de cada assinatura já foi usada hoje.\n\nSe faltar algum dado, diga qual e onde procurar.';
+  const QK_TIPO={P:'Peça',T:'Tarefa',C:'Chat'};
+  const qkDef=m=>m==='new_chat'?{k:'new'}:m==='last_scenario'?{k:'sc',id:MOCK.cenario.id}:null;
+  const qkNew='Chat rápido '+MOCK.hora;
+  const qkLabel=t=>!t?'':t.k==='new'?'Chat novo':t.id;
+  const qkSame=(a,b)=>!!a&&!!b&&a.k===b.k&&a.id===b.id;
+  const qkDest=t=>t.k==='new'?'um chat novo (“'+qkNew+'”)':'o cenário '+t.id;
+  function qkOpts(){
+    const o=[{to:{k:'new'},tipo:'Novo',label:'Chat novo',sub:'chat genérico, com o Diretor padrão'}];
+    MOCK.cenarios.forEach(c=>o.push({to:{k:'sc',id:c.id},tipo:QK_TIPO[c.tipo],label:c.id,sub:c.sub+(QK.mode==='last_scenario'&&c.id===MOCK.cenario.id?' · o último usado':'')}));
+    return o;
+  }
+
+  function qkWinHtml(){
+    const off=QK.daemon==='offline',busy=QK.phase==='sending',err=QK.phase==='error',to=QK.to,need=QK.mode==='ask'&&!to,empty=!QK.text.trim();
+    const hd='<div class="sob-tit"><span class="lg">OT</span><span class="t">Chat rápido</span>'+(QK.restored?bd('','rascunho de antes'):'')
+      +(off?bd('err','○ sem daemon'):bd('ok','● conectado'))+'<button class="wb" data-act="qk-close" title="Fechar (Esc)" aria-label="Fechar o chat rápido">×</button></div>';
+    if(QK.pick){
+      const o=qkOpts();
+      return '<div class="qk-win pick" role="dialog" aria-label="Chat rápido: escolher o destino">'+hd
+        +'<div class="qk-pickh"><b>Enviar para…</b><span><span class="kbd">↑</span> <span class="kbd">↓</span> escolhem</span><span><span class="kbd">Enter</span> confirma</span><span><span class="kbd">Esc</span> volta</span></div>'
+        +(QK.need?'<div class="note warn qk-pickw" role="alert">Escolha para onde a mensagem vai antes de enviar (<span class="mono">app.quick_chat.target: ask</span>).</div>':'')
+        +'<div class="qk-pick" id="qk-pick" role="listbox" tabindex="0" aria-label="Destino da mensagem" aria-activedescendant="qk-o'+QK.pickI+'">'
+        +o.map((x,i)=>(i===1?'<div class="sp-h" role="presentation">Cenários</div>':'')+'<div class="pal-i'+(i===QK.pickI?' on':'')+'" id="qk-o'+i+'" role="option" aria-selected="'+qkSame(x.to,to)+'" data-act="qk-choose" data-arg="'+i+'"><small>'+x.tipo+'</small><span>'+esc(x.label)+'<span class="sub">'+esc(x.sub)+'</span></span>'+(qkSame(x.to,to)?'<span class="kbd">escolhido</span>':'')+'</div>').join('')+'</div></div>';
+    }
+    let note='';
+    if(off)note='<div class="note err" role="alert"><span>Sem daemon em '+SOBD.addr+'. O texto fica aqui até ele voltar.</span><span class="sp"></span><button class="btn sm" data-act="qk-gomain">Abrir o OTheater</button></div>';
+    else if(err)note='<div class="note err" role="alert"><span>Não enviou: '+esc(QK.err)+' O texto continua aqui.</span></div>';
+    const lab=need?'Escolher o destino':'Para: <b>'+esc(qkLabel(to))+'</b>'+(QK.mode==='last_scenario'&&to&&to.k==='sc'&&to.id===MOCK.cenario.id?' <span class="faint">(último)</span>':'');
+    const chip='<button class="chip qk-to'+(need?' need':'')+'" id="qk-chip" data-act="qk-pick" aria-haspopup="listbox" aria-expanded="false" title="Mudar o destino só desta mensagem"'+(busy?' disabled':'')+'>'+lab+' ▾</button>';
+    const hints=busy?'<span class="qk-hints" role="status"><span><i class="qk-spin"></i>Enviando para '+esc(qkDest(to||{k:'new'}))+'…</span></span>'
+      :'<span class="qk-hints"><span><span class="kbd">Enter</span> envia</span><span><span class="kbd">Shift+Enter</span> linha nova</span><span><span class="kbd">Esc</span> fecha</span></span>';
+    const btn=busy?'<button class="btn pri sm" disabled><i class="qk-spin"></i>Enviando…</button>'
+      :off?'<button class="btn sm" data-act="qk-retry">Tentar de novo</button>'
+      :'<button class="btn pri sm" id="qk-send" data-act="qk-send"'+(empty?' disabled':'')+'>'+(err?'Enviar de novo':'Enviar')+'</button>';
+    return '<div class="qk-win" role="dialog" aria-label="Chat rápido">'+hd+'<div class="qk-body">'+note
+      +'<textarea class="qk-ta" id="qk-ta" aria-label="Mensagem para o OTheater" placeholder="Fale com o Diretor…"'+(busy?' readonly':'')+' spellcheck="false">'+escT(QK.text)+'</textarea>'
+      +'<div class="qk-foot">'+chip+hints+btn+'</div></div></div>';
+  }
+  function qkEvent(){
+    const t=QK.to||{k:'new'};
+    const ev={type:'desktop.quick_chat.sent',mode:QK.mode,target:t.k==='new'?'new_chat':'scenario',scenario_id:t.k==='new'?'chat-rapido-'+MOCK.hora.replace(':',''):t.id};
+    return '<div class="qk-evt"><h4>Evento no protocolo [proposta]</h4><pre>'+esc(JSON.stringify(ev,null,2))+'</pre><p>Só o destino. O texto da mensagem (nem o tamanho, nem um trecho) nunca vai no evento nem no log.</p></div>';
+  }
+  function qkAtalho(){
+    const reg=QK.reg,sel=QK.sel;
+    const note=reg==='refused'?'<div class="note warn" role="alert"><span><b>O atalho do chat rápido não ficou ativo.</b> O sistema recusou <span class="kbd">'+esc(QK.regAcc)+'</span>: outro app já o usa, ou o Wayland não deixa [N].</span><span class="sp"></span><button class="btn sm" data-act="qk-acc-go">Escolher outro atalho</button></div>'
+      :reg==='ok'?'<div class="note ok" role="status"><span><b>Atalho ativo:</b> <span class="kbd">'+esc(QK.regAcc)+'</span> abre o chat rápido, mesmo com o app só na bandeja.</span></div>'
+      :'<div class="note info" role="status"><span><b>Atalho desligado</b> (<span class="mono">app.quick_chat.shortcut: off</span>). O chat rápido abre só pela bandeja.</span></div>';
+    const evt=JSON.stringify({type:'desktop.shortcut_unavailable',action:'quick_chat',accelerator:'Ctrl+Alt+K'},null,2);
+    const res=reg==='ok'?'<p class="cmp qk-ac-res"><button class="btn sm pri" data-act="qk-open">Apertar '+esc(QK.regAcc)+'</button> <span class="faint" style="font-size:11.5px">abre a janela do chat rápido</span></p>':'';
+    return '<div class="sob-ac">'
+      +card('1 · O aviso, na janela do app','<span class="mono">desktop.shortcut_unavailable</span>',
+        '<p class="cmp">Ao abrir, se o sistema recusar o atalho, a janela do app mostra este aviso uma vez por abertura, e o evento vai ao protocolo [proposta]. O app não fica sem o chat rápido: a bandeja continua abrindo.</p>'
+        +note
+        +(QK.hit&&reg==='refused'?'<div class="note" role="status">Você apertou <span class="kbd">Ctrl+Alt+K</span>: nada abriu, porque o sistema recusou o atalho.</div>':reg==='refused'?'<p class="cmp" style="margin:0 0 8px"><button class="btn sm" data-act="qk-hit">Apertar Ctrl+Alt+K</button> <span class="faint" style="font-size:11.5px">o que o Produtor veria</span></p>':'')
+        +'<pre class="qk-code">'+esc(evt)+'</pre><p class="cmp" style="margin-top:8px">Campos do evento [proposta]; a mesma forma vale para os aceleradores do menu (P5).</p>')
+      +card('2 · A bandeja segue abrindo','',
+        '<p class="cmp">O item "Chat rápido" do menu da bandeja (o mesmo do mockup do Sobre) abre a mesma janela, sem depender do atalho [proposta].</p>'
+        +'<div class="sob-dsk"><div class="sob-dd"><div><span>Abrir o OTheater</span><span></span></div><div class="on"><span>Chat rápido</span><span></span></div><hr><div><span>Sobre o OTheater</span><span></span></div><hr><div><span>Sair</span><span></span></div></div><span class="ic">OT</span></div>'
+        +'<button class="btn sm pri" data-act="qk-open">Abrir o chat rápido</button>')
+      +'<div id="qk-card-acc">'+card('3 · Escolher outro atalho','<span class="mono">app.quick_chat.shortcut</span>',
+        '<p class="cmp">A combinação vai no formato do acelerador (<span class="mono">Ctrl+Alt+K</span>). Com <span class="mono">off</span>, nenhum atalho global é pedido ao sistema. A lista abaixo é de exemplo; o campo de verdade aceita qualquer combinação [proposta]. Aqui, só <span class="mono">Ctrl+Alt+K</span> é recusado.</p>'
+        +seg('qk-acc',[['Ctrl+Alt+K','Ctrl+Alt+K'],['Ctrl+Alt+Space','Ctrl+Alt+Space'],['Ctrl+Shift+Space','Ctrl+Shift+Space'],['off','off']],sel)
+        +'<p class="cmp qk-ac-res"><button class="btn sm pri" data-act="qk-acc-reg">Registrar no sistema</button></p>'+res)+'</div>'
+      +'</div>';
+  }
+  function qkBar(){
+    const win=QK.view==='win',ph=QK.closed&&QK.phase!=='sent'?'':QK.phase;
+    return '<div class="sob-tb"><b>Mockup · Chat rápido</b>'+bd('info','[proposta]')
+      +seg('qk-view',[['win','Janela'],['atalho','Atalho recusado']],QK.view)
+      +(win?'<span class="lb"><span class="mono">app.quick_chat.target</span>'+seg('qk-mode',[['new_chat','new_chat'],['last_scenario','last_scenario'],['ask','ask']],QK.mode)+'</span>'
+        +'<span class="lb">Daemon'+seg('qk-daemon',[['ok','conectado'],['offline','sem daemon']],QK.daemon)+'</span>'
+        +'<span class="lb">Estado'+seg('qk-phase',[['edit','digitando'],['sending','enviando'],['sent','enviado'],['error','falha']],ph)+'</span>':'')
+      +'<span class="sp"></span>'
+      +(win&&QK.closed?'<button class="btn sm pri" data-act="qk-open" title="O atalho global (Ctrl+Alt+K) também abre">Abrir pelo atalho <span class="kbd" style="color:var(--muted)">Ctrl+Alt+K</span></button>':'')
+      +(win&&!QK.closed&&QK.phase==='edit'&&!QK.pick?'<button class="btn sm" data-act="qk-fill">Texto de exemplo</button>':'')
+      +'<button class="btn sm" data-act="qk-theme">◐ Tema</button><button class="btn sm" data-act="qk-hide" title="Mostra o mockup por baixo">Ver o app</button><button class="btn sm ghost" data-act="qk-exit">Sair</button>'
+      +'<p class="sob-cap">'+(sobReduced()?bd('warn','prefers-reduced-motion: reduce')+' Este navegador pede menos movimento: o giro do "Enviando" e a troca de altura da janela ficam parados. ':'')
+      +'Janela sem moldura do sistema, sempre no alto, de 640 × 200 px, centrada no monitor do ponteiro; a barra de cima arrasta. É a rota <code>/quick</code> da web, a mesma tela, carregada pelo app. O destino escolhido vale só para a mensagem; o modo padrão vem de <code>app.quick_chat.target</code>. Cenários e destino são de exemplo.</p></div>';
+  }
+  function qkRender(focus){
+    const L=$('#qk-layer');if(!L)return;
+    let sc;
+    if(QK.view==='atalho')sc='<div class="sob-sc acesso">'+qkAtalho()+'</div>';
+    else if(QK.phase==='sent'){
+      const t=QK.to||{k:'new'};
+      sc='<div class="sob-sc desk qk-sc">'+qkEvent()
+        +'<div class="qk-toast" role="status"><span class="ck">✓</span><div class="tx"><b>Enviado</b> para '+esc(qkDest(t))+'<small>A janela do chat rápido fechou.</small><button class="btn sm" data-act="qk-gomain">Abrir '+(t.k==='new'?'o chat':'o cenário')+'</button></div></div></div>';
+    }else if(QK.closed)sc='<div class="sob-sc desk qk-sc"></div><div class="sob-closed">A janela fechou'+(QK.draft?' e guardou o rascunho (só na memória do app)':'')+'. <button class="btn sm pri" data-act="qk-open">Abrir de novo</button></div>';
+    else sc='<div class="sob-sc desk qk-sc">'+qkWinHtml()+'<p class="qk-cap">Arraste pela barra de cima · <span class="kbd">Esc</span> fecha '+(QK.pick?'o seletor':'a janela')+'</p></div>';
+    L.innerHTML=qkBar()+sc;L.classList.add('on');$('#qk-fab').classList.remove('on');
+    if(focus!==false&&QK.view==='win'&&!QK.closed&&QK.phase!=='sent'){
+      const el=QK.pick?$('#qk-pick'):QK.phase==='sending'?null:$('#qk-ta');
+      if(el){el.focus({preventScroll:true});if(el.id==='qk-ta')el.setSelectionRange(el.value.length,el.value.length);}
+    }
+  }
+  function qkShow(view){
+    if(view)QK.view=view;
+    if(!$('#qk-layer')){const d=document.createElement('div');d.id='qk-layer';d.setAttribute('aria-label','Mockup: Chat rápido');document.body.appendChild(d);
+      const f=document.createElement('button');f.id='qk-fab';f.className='btn pri';f.dataset.act='qk-unhide';f.textContent='↩ Voltar ao Chat rápido';document.body.appendChild(f);}
+    qkRender();
+  }
+  /* o estado de uma demonstração: texto, destino, modo */
+  function qkSet(o){
+    o=o||{};
+    Object.assign(QK,{view:'win',mode:'new_chat',phase:'edit',daemon:'ok',pick:false,pickI:0,need:false,closed:false,err:'',text:'',restored:false},o);
+    if(!('to' in o))QK.to=qkDef(QK.mode);
+  }
+  function qkOpen(){QK.view='win';QK.closed=false;QK.phase='edit';QK.pick=false;QK.err='';QK.text=QK.draft;QK.restored=!!QK.draft;qkRender();}
+  function qkClosePick(){QK.pick=false;QK.need=false;qkRender(false);const c=$('#qk-chip');if(c)c.focus();}
+
+  ACT['qk-view']=a=>{QK.view=a;qkRender();};
+  ACT['qk-mode']=a=>{QK.mode=a;QK.to=qkDef(a);QK.pick=false;QK.need=false;if(QK.phase!=='edit'&&!QK.to)QK.to={k:'new'};qkRender();};
+  ACT['qk-daemon']=a=>{QK.daemon=a;if(a==='offline'&&QK.phase!=='edit')QK.phase='edit';QK.closed=false;qkRender();};
+  ACT['qk-phase']=a=>{
+    if(!QK.text.trim())QK.text=QK_SAMPLE;
+    if(!QK.to)QK.to={k:'new'};
+    QK.phase=a;QK.closed=a==='sent';QK.pick=false;QK.daemon='ok';
+    QK.err=QK.to.k==='sc'?'o cenário '+QK.to.id+' foi arquivado.':'o daemon recusou criar o chat (limite de chats abertos).';
+    qkRender();
+  };
+  ACT['qk-fill']=()=>{QK.text=QK_SAMPLE;QK.restored=false;qkRender();};
+  ACT['qk-theme']=()=>$('#theme').click();
+  ACT['qk-hide']=()=>{$('#qk-layer').classList.remove('on');$('#qk-fab').classList.add('on');};
+  ACT['qk-unhide']=()=>qkRender(false);
+  ACT['qk-exit']=()=>{history.replaceState(null,'',location.pathname+location.search);location.reload();};
+  ACT['qk-gomain']=()=>ACT['qk-hide']();
+  ACT['qk-close']=()=>{if(QK.phase==='sending')return;QK.draft=QK.text.trim()?QK.text:'';QK.closed=true;QK.pick=false;QK.phase='edit';qkRender(false);};
+  ACT['qk-open']=()=>qkOpen();
+  ACT['qk-retry']=()=>{QK.daemon='ok';qkRender();};
+  ACT['qk-pick']=()=>{QK.pick=true;QK.need=false;const i=qkOpts().findIndex(x=>qkSame(x.to,QK.to));QK.pickI=i<0?0:i;qkRender();};
+  ACT['qk-choose']=a=>{
+    const x=qkOpts()[+a];if(!x)return;
+    QK.to=x.to;QK.pick=false;QK.need=false;qkRender(false);
+    const ta=$('#qk-ta');if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+  };
+  ACT['qk-send']=()=>{
+    if(QK.phase==='sending'||QK.daemon==='offline'||!QK.text.trim())return;
+    if(!QK.to){QK.need=true;QK.pick=true;QK.pickI=0;qkRender();return;}
+    QK.phase='sending';qkRender();
+    setTimeout(()=>{if(QK.phase!=='sending')return;QK.phase='sent';QK.closed=true;QK.draft='';QK.restored=false;qkRender();},1100);
+  };
+  ACT['qk-hit']=()=>{QK.hit=true;qkRender();};
+  ACT['qk-acc']=a=>{QK.sel=a;qkRender();};
+  ACT['qk-acc-reg']=()=>{QK.hit=false;QK.reg=QK.sel==='off'?'off':QK.sel==='Ctrl+Alt+K'?'refused':'ok';QK.regAcc=QK.sel;qkRender();};
+  ACT['qk-acc-go']=()=>{const c=$('#qk-card-acc');if(c)c.scrollIntoView({block:'nearest'});const b=c&&c.querySelector('.seg button.on');if(b)b.focus();};
+  /* o campo de texto: guarda o que foi digitado sem redesenhar (o foco e o cursor ficam) */
+  document.addEventListener('input',e=>{
+    if(e.target.id!=='qk-ta')return;
+    QK.text=e.target.value;QK.restored=false;const b=$('#qk-send');if(b)b.disabled=!QK.text.trim();
+  });
+  document.addEventListener('keydown',e=>{
+    const L=$('#qk-layer');if(!L||!L.classList.contains('on'))return;
+    if(e.ctrlKey&&e.altKey&&e.code==='KeyK'){
+      e.preventDefault();
+      if(QK.view==='win'){if(QK.closed)qkOpen();else if(!QK.pick){const ta=$('#qk-ta');if(ta)ta.focus();}}
+      else if(QK.reg==='refused'){QK.hit=true;qkRender();}
+      return;
+    }
+    if(QK.view!=='win'||QK.closed)return;
+    const t=e.target;
+    if(e.key==='Escape'){e.preventDefault();if(QK.pick)qkClosePick();else ACT['qk-close']();return;}
+    if(t.id==='qk-ta'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ACT['qk-send']();return;}
+    if(QK.pick&&t.id==='qk-pick'){
+      const n=qkOpts().length;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();QK.pickI=(QK.pickI+(e.key==='ArrowDown'?1:n-1))%n;qkRender();}
+      else if(e.key==='Home'||e.key==='End'){e.preventDefault();QK.pickI=e.key==='Home'?0:n-1;qkRender();}
+      else if(e.key==='Enter'){e.preventDefault();ACT['qk-choose'](String(QK.pickI));}
+    }
+  });
+  Object.assign(DEMOS,{
+    quick:()=>{qkSet();qkShow('win');},
+    'quick-texto':()=>{qkSet({text:'Resuma o que mudou na peça #14\ne diga se os testes do callback ainda falham.'});qkShow('win');},
+    'quick-longo':()=>{qkSet({text:QK_LONG});qkShow('win');},
+    'quick-novo':()=>{qkSet({mode:'new_chat',text:QK_SAMPLE,pick:true});qkShow('win');},
+    'quick-ultimo':()=>{qkSet({mode:'last_scenario',text:QK_SAMPLE,pick:true,pickI:1});qkShow('win');},
+    'quick-pergunta':()=>{qkSet({mode:'ask',text:QK_SAMPLE,pick:true,need:true});qkShow('win');},
+    'quick-enviando':()=>{qkSet({mode:'last_scenario',text:QK_SAMPLE,phase:'sending'});qkShow('win');},
+    'quick-enviado':()=>{qkSet({mode:'last_scenario',text:QK_SAMPLE,phase:'sent',closed:true});qkShow('win');},
+    'quick-erro':()=>{qkSet({mode:'last_scenario',to:{k:'sc',id:'migracao-db'},text:QK_SAMPLE,phase:'error',err:'o cenário migracao-db foi arquivado.'});qkShow('win');},
+    'quick-sem-daemon':()=>{qkSet({text:QK_SAMPLE,daemon:'offline'});qkShow('win');},
+    'quick-fechado':()=>{qkSet({text:QK_SAMPLE});QK.draft=QK_SAMPLE;QK.closed=true;qkShow('win');},
+    'quick-atalho':()=>{qkSet();qkShow('atalho');},
+    'quick-escuro':()=>{document.documentElement.dataset.theme='dark';qkSet({text:QK_SAMPLE});qkShow('win');},
+    'quick-claro':()=>{document.documentElement.dataset.theme='light';qkSet({text:QK_SAMPLE});qkShow('win');}
+  });
 
   /* ---------- botões [data-act] ---------- */
   document.addEventListener('click',e=>{
