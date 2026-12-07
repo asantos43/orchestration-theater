@@ -107,8 +107,11 @@ export interface SetupRoute {
 }
 
 /**
- * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]). The mode is
- * `app.desktop.update_restart` once the daemon wires the key; here it is a parameter.
+ * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]). The daemon
+ * builds it from the configuration in force (`desktopRouteFromConfig`, P8b): the mode is
+ * `app.desktop.update_restart` and the waits are `update_quit_timeout`, `update_ask_timeout` and
+ * `update_poll`. The fields are read at the moment of use, so a reload of the configuration reaches
+ * the next update; the tests give a plain object.
  * - `idle` (default): the daemon asks the app to quit (`desktop.update.quit_requested`, mode `idle`:
  *   it quits by itself, when it can), waits `quitTimeoutMs` for it to be gone, swaps the daemon and the
  *   app together and opens the app again;
@@ -120,11 +123,11 @@ export interface SetupRoute {
  */
 export interface DesktopRoute {
   readonly mode?: DesktopUpdateRestartMode | undefined;
-  /** How long `idle` waits for the app to be gone. [proposta] default 60 s. */
+  /** How long `idle` waits for the app to be gone (`app.desktop.update_quit_timeout`). [proposta] default 60 s. */
   readonly quitTimeoutMs?: number | undefined;
-  /** How long `ask` waits for the person to answer and the app to be gone. [proposta] default 5 min. */
+  /** How long `ask` waits for the person to answer and the app to be gone (`app.desktop.update_ask_timeout`). [proposta] default 5 min. */
   readonly askTimeoutMs?: number | undefined;
-  /** The time between two looks at whether the app is gone. Default 500 ms. */
+  /** The time between two looks at whether the app is gone (`app.desktop.update_poll`). Default 500 ms. */
   readonly pollMs?: number | undefined;
   /** Whether the app is open; the default reads the presence file (the tests give a fake). */
   readonly live?: (() => Promise<LiveDesktop | undefined>) | undefined;
@@ -535,7 +538,7 @@ export class ApplyCoordinator {
     return { staged, manifest, manifestBytes, signature, desktop };
   }
 
-  /** The mode of the app (`app.desktop.update_restart`; `idle` when nobody said). */
+  /** The mode of the app (`app.desktop.update_restart` through the route of the daemon; `idle` when nobody said). */
   #desktopMode(): DesktopUpdateRestartMode {
     return this.#o.desktop?.mode ?? 'idle';
   }

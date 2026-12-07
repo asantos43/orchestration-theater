@@ -7,6 +7,7 @@ import { DesktopApp, type DesktopResources } from '../core/app.js';
 import type { LogFn } from '../core/events.js';
 import { readDesktopSettingsSync } from '../core/ot-process.js';
 import { resolveOt } from '../core/ot-resolver.js';
+import { FilePresenceStore } from '../core/presence.js';
 import { DEFAULT_DESKTOP_SETTINGS } from '../core/settings.js';
 import { FileStateStore } from '../core/state-store.js';
 import { loadDesktopTexts } from '../core/texts.js';
@@ -84,6 +85,9 @@ async function main(): Promise<void> {
     state: new FileStateStore(app.getPath('userData')),
     log,
     argv: process.argv,
+    presence: new FilePresenceStore(),
+    pid: process.pid,
+    exe: process.execPath,
   });
   await desktop.run();
 }

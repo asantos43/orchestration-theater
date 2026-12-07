@@ -3877,6 +3877,14 @@ export const DaemonConfigSchema = z
          *   graphics driver breaks the window).
          * - `update_restart` (default `idle`): when the app restarts to apply an update (P8): `idle`
          *   waits for the app to be idle, `ask` asks first, `next_start` waits for the next start.
+         *   Read at the moment of each update (hot, like `security.unenforced`): a change applies to
+         *   the next update with no restart of the daemon.
+         * - `update_quit_timeout` [proposta: 60s; 5s to 30m]: how long the update waits for the app to
+         *   leave after it asked (`idle`), counted from the request.
+         * - `update_ask_timeout` [proposta: 5m; 10s to 1h]: the same wait when the person is asked
+         *   (`ask`); no answer in that time is "no", and the swap waits for the app to be closed.
+         * - `update_poll` [proposta: 500ms; 100ms to 10s]: how often the update looks at whether the
+         *   app is gone (its presence file).
          */
         desktop: z
           .strictObject({
@@ -3887,6 +3895,19 @@ export const DaemonConfigSchema = z
             zoom: z.enum(['remember', 'reset']).default('remember'),
             gpu: z.enum(['auto', 'off']).default('auto'),
             update_restart: z.enum(['idle', 'ask', 'next_start']).default('idle'),
+            update_quit_timeout: DurationSchema.refine(
+              (value) => value >= 5_000 && value <= 1_800_000,
+              {
+                message: 'app.desktop.update_quit_timeout must be between 5s and 30m',
+              },
+            ).prefault('60s'),
+            update_ask_timeout: DurationSchema.refine(
+              (value) => value >= 10_000 && value <= 3_600_000,
+              { message: 'app.desktop.update_ask_timeout must be between 10s and 1h' },
+            ).prefault('5m'),
+            update_poll: DurationSchema.refine((value) => value >= 100 && value <= 10_000, {
+              message: 'app.desktop.update_poll must be between 100ms and 10s',
+            }).prefault('500ms'),
           })
           .prefault({}),
       })

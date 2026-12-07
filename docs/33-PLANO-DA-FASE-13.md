@@ -48,14 +48,15 @@ Lido no código em 2026-12-06 [V]:
 | P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | a fazer |
 | P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
-| P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | a fazer |
+| P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | a fazer |
 | P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | a fazer |
-| P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | a fazer |
+| P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
+| P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
-| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | a fazer |
+| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app, a fazer |
 
 **Ondas.**
 - **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.
@@ -96,6 +97,9 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
 | `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos são [proposta] |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
+| `app.desktop.update_quit_timeout` | duração, padrão `60s` (de `5s` a `30m`): quanto o atualizador espera o app sair depois do pedido | P8b | [proposta] (N458); vale a quente |
+| `app.desktop.update_ask_timeout` | duração, padrão `5m` (de `10s` a `1h`): quanto o app espera a resposta de "Reiniciar agora?" no modo `ask`; sem resposta, vale "não" | P8b | [proposta] (N458); vale a quente |
+| `app.desktop.update_poll` | duração, padrão `500ms` (de `100ms` a `10s`): o intervalo com que o atualizador confere se o app saiu | P8b | [proposta] (N458); vale a quente |
 | `app.keymap.preset` | `claude` (padrão no app), `agents`, `classic` | P3 | §5.13 (N39, N398) |
 
 A casca de cada alvo é uma **chave de build**, não de usuário: `desktop.shell` em cada alvo do `tools/release/release.config.json`, com os modos `electron` (padrão nos três alvos) e `tauri` **[proposta]** (N455). O P5 a cria; o P11 só muda o alvo `win32-x64` para `tauri` quando o Tauri passar.
@@ -116,6 +120,11 @@ Todos **[proposta]**. Pela regra do dono, todo aviso do app também vira evento.
 | `desktop.deep_link.opened` / `.rejected` | um link `otheater://` foi aberto ou recusado | P6 |
 | `desktop.gpu_fallback` | o app desligou a aceleração depois de uma falha do motor | P5 |
 | `daemon.update.*` | já existem; ganham o campo `components` (`daemon`, `desktop`) | P8 |
+| `desktop.tray_unavailable` | o sistema não tem bandeja: fechar a janela sai do app | P8b |
+| `desktop.navigation_blocked` | a janela recusou um endereço que não é da web, com o `kind` (`file`, `data`, `javascript`, `otheater`, `other`), nunca o endereço | P8b |
+| `desktop.config_unreadable` | o app não conseguiu ler a configuração do daemon e usou os padrões | P8b |
+| `desktop.event_stream_failed` | o fluxo de eventos do daemon caiu (`unreachable`, `rejected`, `invalid`), uma vez por queda | P8b |
+| `desktop.presence_unavailable` | o app não pôde deixar o `desktop-presence.json` (`no_data_dir`, `write_failed`) | P8b |
 
 ## Detalhe dos passos
 
@@ -156,7 +165,7 @@ As teclas no Windows ficaram [N] nas duas cascas: o runner não tem sessão inte
 ### P2. O que o app pede ao daemon
 
 Sem framework, para servir aos dois:
-- **`ot web --json`** imprime `{ url, expiresAt }` com o código de uso único, sem abrir nada. A casca chama o `ot` que está ao lado dela e não lê o token. Isso funciona igual numa casca em Node ou em Rust.
+- **`ot web --json`** imprime `{ url, expiresAt, dataDir }` com o código de uso único, sem abrir nada. A casca chama o `ot` que está ao lado dela e não lê o token. Isso funciona igual numa casca em Node ou em Rust.
 - **Rota de evento do cliente:** `POST /v1/client-events`, com o token ou o cookie, que grava um evento com o prefixo `desktop.` e um esquema por nome, conferido pelo zod do `packages/protocol`. Um nome fora da lista é recusado com 400.
 - **Superfície na web:** a web passa a usar a superfície `desktop` quando a casca diz que está dentro dela (um parâmetro `surface=desktop` na URL do código, guardado na sessão). Assim, a paleta, a ajuda e a tela de atalhos mostram as teclas do desktop.
 - **Layout:** `LAYOUT_INTERFACES` ganha `desktop`, para o zoom e o tamanho da janela.
@@ -202,6 +211,14 @@ Depois da decisão da Q6/N7 (N455):
 - O manifesto da N73 passa a listar o app como mais um componente, com SHA-256 próprio, sob a mesma assinatura Ed25519.
 - A troca e a volta (`apply/swap.ts` e `apply/recover.ts`) tratam a pasta do app junto com a do daemon: ou trocam os dois, ou nenhum.
 - Com o app aberto, a troca segue `app.desktop.update_restart`. No Windows, o app aberto trava os próprios arquivos; o atualizador pede ao app que saia antes (pela API) e o abre de novo depois.
+
+### P8b. A ligação do app ao atualizador
+
+O P5 e o P8 saíram separados; o P8b os liga **[proposta]** (N458):
+- **Daemon:** a rota `desktop` do atualizador sai da configuração em vigor na hora da troca (`desktopRouteFromConfig`), com os modos de `app.desktop.update_restart` e as três durações acima, todas a quente.
+- **Presença:** depois de carregar a página, o app grava o `desktop-presence.json` (`{v, pid, version, exe, startedAt}`, com `startedAt` em milissegundos) na pasta de dados do daemon, que ele lê do `dataDir` de `ot web --json`. O arquivo é escrito inteiro (arquivo temporário e `rename`) e só é apagado, na saída, se o pid dentro dele for o do próprio app.
+- **Pedido de sair:** o app assina `desktop.update.quit_requested` pelo fluxo de eventos. Em `idle` sai na hora (o gancho `isIdle` espera o chat rápido do P6); em `ask` mostra "Reiniciar agora para atualizar para X?" e, sem resposta no tempo, vale "não". Ao sair grava `desktop.quit` com `reason: update`. Um pedido mais velho que o `timeoutMs` é descartado (repetição depois de reconexão).
+- **Avisos viram eventos:** os cinco eventos novos da tabela acima. Ficam sem evento, porque não há para quem mandá-lo ou ele seria circular: `ot` ausente e falha do `ot init` (não há daemon), falta do cookie de sessão (não há como chamar a API), fila de eventos cheia ou envio que falha (o evento usaria o mesmo canal), zoom não salvo e leitura do catálogo de textos (ruído local).
 
 ### P9. e2e e instalação na CI
 

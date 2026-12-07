@@ -92,6 +92,16 @@ export interface NoServicePrompt {
   readonly choices: readonly { readonly id: NoServiceChoice; readonly label: string }[];
 }
 
+/** The question "restart now to update?" the app asks when the daemon wants to update itself (P8b). */
+export interface ConfirmPrompt {
+  readonly title: string;
+  readonly message: string;
+  readonly yes: string;
+  readonly no: string;
+  /** After this long without an answer the dialog closes and the answer is "no". */
+  readonly timeoutMs: number;
+}
+
 /** What the core asks the shell to do before it starts (the framework settings that only work early). */
 export interface ShellPrepareOptions {
   /** `app.desktop.gpu: off`: turn the hardware acceleration off. */
@@ -136,6 +146,11 @@ export interface Shell {
   openExternal(url: string): Promise<boolean>;
   /** Shows the dialog of the daemon that is missing and answers the choice. */
   promptNoService(prompt: NoServicePrompt): Promise<NoServiceChoice>;
+  /**
+   * Asks a yes or no question and answers `true` only for the yes button. Closing the dialog and
+   * the end of `timeoutMs` are a "no". [proposta] P8b.
+   */
+  confirm(prompt: ConfirmPrompt): Promise<boolean>;
   /** Shows a plain message (an error the person should read). */
   showMessage(title: string, message: string): Promise<void>;
   /** Called when something asks the app to quit (Ctrl+Q, the tray, the system shutting down). */

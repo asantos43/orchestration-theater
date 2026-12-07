@@ -19,10 +19,11 @@ import {
   SESSION_COOKIE,
   waitForCookie,
   type DaemonApi,
+  type QuitRequest,
   type WaitForCookieOptions,
 } from './daemon-api.js';
 import { actionSlug, comboField, DesktopEvents, type LogFn } from './events.js';
-import { decideNavigation, isWebUrl, originOf } from './navigation.js';
+import { decideNavigation, isWebUrl, navigationKind, originOf } from './navigation.js';
 import {
   OT_INIT_ARGS,
   OT_INIT_COMMAND,
@@ -30,6 +31,7 @@ import {
   type NoServiceReason,
   type OtRunner,
 } from './ot-process.js';
+import { presenceOf, type PresenceStore } from './presence.js';
 import {
   DEFAULT_RUNTIME_SETTINGS,
   effectiveLocale,
@@ -87,6 +89,20 @@ export interface DesktopAppOptions {
   readonly quitFlushMs?: number | undefined;
   /** What to do with an `otheater://` link (P6); the default only logs it. */
   readonly onDeepLink?: ((link: string) => void) | undefined;
+  /**
+   * The presence file in the data folder of the daemon (P8b). Without it the app leaves no file and the
+   * update of the daemon does not know it is open.
+   */
+  readonly presence?: PresenceStore | undefined;
+  /** The pid and the executable of this process, which the presence file says (`process.pid`, `process.execPath`). */
+  readonly pid?: number | undefined;
+  readonly exe?: string | undefined;
+  /**
+   * Whether the app has nothing the person is in the middle of, so an update may restart it with no
+   * question (`app.desktop.update_restart: idle`). [proposta] P8b leaves the hook with the answer
+   * "yes": the check of text typed in the quick chat depends on it (P6), which plugs in here.
+   */
+  readonly isIdle?: (() => boolean) | undefined;
 }
 
 /** What the app reads from `locales/`. */
@@ -109,6 +125,10 @@ export class DesktopApp {
   readonly #cookieWait: WaitForCookieOptions;
   readonly #quitFlushMs: number;
   readonly #onDeepLink: (link: string) => void;
+  readonly #presence: PresenceStore | undefined;
+  readonly #pid: number;
+  readonly #exe: string;
+  readonly #isIdle: () => boolean;
   readonly #events: DesktopEvents;
   readonly #startedAt: number;
   readonly #refused = new Set<string>();
@@ -122,6 +142,14 @@ export class DesktopApp {
   #origin: string | undefined;
   #quitting = false;
   #zoom = 1;
+  /** The data folder where this app wrote its presence file, once it did. */
+  #presenceDir: string | undefined;
+  /** The data folder of the daemon, from `ot web --json`. */
+  #dataDir: string | undefined;
+  /** Stops listening to the quit requests of the daemon. */
+  #stopWatching: (() => void) | undefined;
+  /** A dialog "restart to update?" is open. */
+  #asking = false;
 
   constructor(options: DesktopAppOptions) {
     this.#shell = options.shell;
@@ -140,6 +168,10 @@ export class DesktopApp {
       (() => {
         this.#log('info', 'an otheater:// link arrived; no handler yet (P6)');
       });
+    this.#presence = options.presence;
+    this.#pid = options.pid ?? process.pid;
+    this.#exe = options.exe ?? process.execPath;
+    this.#isIdle = options.isIdle ?? (() => true);
     this.#settings = options.settings;
     this.#runtime = { ...DEFAULT_RUNTIME_SETTINGS, desktop: options.settings };
     this.#events = new DesktopEvents(options.log);
@@ -213,6 +245,7 @@ export class DesktopApp {
     this.#tray = this.#settings.close === 'tray' ? this.#createTray() : undefined;
     if (this.#settings.close === 'tray' && this.#tray === undefined) {
       this.#log('warn', 'the system has no tray: closing the window quits the app');
+      this.#events.emit({ type: 'desktop.tray_unavailable', data: {} });
     }
     this.#applyMenu();
     const outcome = await this.#loadPage();
@@ -244,7 +277,7 @@ export class DesktopApp {
     return texts === undefined ? (key) => key : translatorFor(texts, language);
   }
 
-  /** Asks `ot` for the address and loads it; with no daemon, follows `app.desktop.no_service`. */
+  /** Asks `ot` for the address and loads it; with no daemon, follows `app.desktop.no_service`. The data folder of the daemon is kept for the presence file. */
   async #loadPage(): Promise<LoadOutcome> {
     const window = this.#window;
     if (window === undefined) return 'quit';
@@ -268,6 +301,7 @@ export class DesktopApp {
           this.#origin = origin;
           try {
             await window.loadUrl(result.url);
+            this.#dataDir = result.dataDir;
             return 'loaded';
           } catch (error) {
             this.#log('warn', `the page did not load: ${(error as Error).message}`);
@@ -342,6 +376,7 @@ export class DesktopApp {
     const hidden = this.#argv.includes(HIDDEN_FLAG) && this.#tray !== undefined;
     if (!hidden) this.#showWindow();
     await this.#applyStoredZoom();
+    await this.#writePresence();
     const api = this.#createApi(origin, () => window.readCookie(origin, SESSION_COOKIE));
     // The page trades its code for the cookie after it loads; the API works once it has it.
     const cookie = await waitForCookie(
@@ -353,6 +388,7 @@ export class DesktopApp {
       return;
     }
     this.#events.attach(api);
+    this.#watchQuitRequests(api);
     try {
       this.#runtime = runtimeSettingsFromConfig(await api.getConfig());
       this.#settings = this.#runtime.desktop;
@@ -360,6 +396,7 @@ export class DesktopApp {
       this.#tray?.setMenu(this.#trayItems());
     } catch (error) {
       this.#log('warn', `cannot read the configuration: ${(error as Error).message}`);
+      this.#events.emit({ type: 'desktop.config_unreadable', data: {} });
     }
     this.#events.emit({
       type: 'desktop.started',
@@ -369,6 +406,101 @@ export class DesktopApp {
         framework: this.#shell.framework,
       },
     });
+  }
+
+  // ---- The update of the daemon (P8b) -----------------------------------------------------------
+
+  /** Leaves `desktop-presence.json` in the data folder of the daemon, so the update knows the app is open. */
+  async #writePresence(): Promise<void> {
+    const store = this.#presence;
+    if (store === undefined) return;
+    const dataDir = this.#dataDir;
+    if (dataDir === undefined) {
+      this.#log('warn', 'ot web did not say the data folder: no presence file');
+      this.#events.emit({ type: 'desktop.presence_unavailable', data: { reason: 'no_data_dir' } });
+      return;
+    }
+    try {
+      await store.write(
+        dataDir,
+        presenceOf({
+          pid: this.#pid,
+          version: this.#shell.version,
+          exe: this.#exe,
+          startedAt: this.#startedAt,
+        }),
+      );
+      this.#presenceDir = dataDir;
+    } catch (error) {
+      this.#log('warn', `cannot write the presence file: ${(error as Error).message}`);
+      this.#events.emit({ type: 'desktop.presence_unavailable', data: { reason: 'write_failed' } });
+    }
+  }
+
+  /** Deletes the presence file when it is ours (the store checks the pid). Never throws. */
+  async #removePresence(): Promise<void> {
+    const dir = this.#presenceDir;
+    if (dir === undefined || this.#presence === undefined) return;
+    this.#presenceDir = undefined;
+    try {
+      await this.#presence.remove(dir, this.#pid);
+    } catch (error) {
+      this.#log('warn', `cannot remove the presence file: ${(error as Error).message}`);
+    }
+  }
+
+  /** Listens to the daemon asking the app to quit for an update. A failure of the stream is told once per outage. */
+  #watchQuitRequests(api: DaemonApi): void {
+    this.#stopWatching?.();
+    this.#stopWatching = api.watchQuitRequests({
+      onRequest: (request) => {
+        this.#onQuitRequest(request);
+      },
+      onProblem: (reason) => {
+        this.#log('warn', `the event stream of the daemon failed: ${reason}`);
+        this.#events.emit({ type: 'desktop.event_stream_failed', data: { reason } });
+      },
+    });
+  }
+
+  #onQuitRequest(request: QuitRequest): void {
+    if (this.#quitting || this.#asking) return;
+    // The stream resumes from the last event after a reconnection: a request the daemon already gave up on is no request.
+    const age = Math.max(0, this.#now() - request.at);
+    if (age > request.timeoutMs) {
+      this.#log('info', 'ignored a quit request that is past its time');
+      return;
+    }
+    if (request.mode === 'idle') {
+      if (!this.#isIdle()) {
+        this.#log('info', 'the app is busy: the quit for the update waits');
+        return;
+      }
+      void this.#quit('update');
+      return;
+    }
+    void this.#askRestart(request, request.timeoutMs - age);
+  }
+
+  /** "Restart now to update to X?": only a yes quits; no answer within the time is a no. */
+  async #askRestart(request: QuitRequest, timeoutMs: number): Promise<void> {
+    const t = this.#t();
+    this.#asking = true;
+    let yes = false;
+    try {
+      yes = await this.#shell.confirm({
+        title: t('update.ask.title'),
+        message: t('update.ask.message', { version: request.version }),
+        yes: t('update.ask.yes'),
+        no: t('update.ask.no'),
+        timeoutMs: Math.max(1, Math.round(timeoutMs)),
+      });
+    } catch (error) {
+      this.#log('warn', `the question of the update failed: ${(error as Error).message}`);
+    } finally {
+      this.#asking = false;
+    }
+    if (yes) await this.#quit('update');
   }
 
   async #applyStoredZoom(): Promise<void> {
@@ -413,6 +545,10 @@ export class DesktopApp {
       });
     } else {
       this.#log('warn', 'a navigation to a non-web address was blocked');
+      this.#events.emit({
+        type: 'desktop.navigation_blocked',
+        data: { kind: navigationKind(url) },
+      });
     }
     return 'deny';
   }
@@ -501,6 +637,8 @@ export class DesktopApp {
   async #quit(reason: 'user' | 'system' | 'update'): Promise<void> {
     if (this.#quitting) return;
     this.#quitting = true;
+    this.#stopWatching?.();
+    this.#stopWatching = undefined;
     this.#events.emit({
       type: 'desktop.quit',
       data: { reason, uptimeMs: Math.max(0, Math.round(this.#now() - this.#startedAt)) },
@@ -517,6 +655,7 @@ export class DesktopApp {
         this.#log('warn', `cannot keep the zoom: ${(error as Error).message}`);
       }
     }
+    await this.#removePresence();
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       this.#events.flush(),

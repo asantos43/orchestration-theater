@@ -35,7 +35,13 @@ export type NoServiceReason = 'no_daemon' | 'serve_off' | 'unreachable';
 export type WebUrlFailure = NoServiceReason | 'ot_missing';
 
 export type WebUrlResult =
-  | { readonly ok: true; readonly url: string; readonly expiresAt: string }
+  | {
+      readonly ok: true;
+      readonly url: string;
+      readonly expiresAt: string;
+      /** The data folder of the daemon (`ot web --json`, P8b): where the presence file goes. `undefined` for an `ot` that does not say. */
+      readonly dataDir?: string | undefined;
+    }
   | { readonly ok: false; readonly reason: WebUrlFailure; readonly detail: string };
 
 /** The `code` of `{ error: { code } }` of `ot web --json` to the reason the app tells. */
@@ -69,7 +75,8 @@ function lastJsonLine(text: string): unknown {
 
 /**
  * Asks `ot` for the address of the web interface with a one-use code (`ot web --json --surface
- * desktop`). The address is a secret for a few seconds: it is never logged.
+ * desktop`). The address is a secret for a few seconds: it is never logged. It also carries `dataDir`,
+ * the data folder of the daemon, where the app leaves its presence file (P8b).
  */
 export async function requestWebUrl(run: OtRunner): Promise<WebUrlResult> {
   const result = await run(['web', '--json', '--surface', 'desktop']);
@@ -78,12 +85,19 @@ export async function requestWebUrl(run: OtRunner): Promise<WebUrlResult> {
   }
   const parsed = lastJsonLine(result.stdout);
   if (typeof parsed === 'object' && parsed !== null) {
-    const record = parsed as { url?: unknown; expiresAt?: unknown; error?: unknown };
+    const record = parsed as {
+      url?: unknown;
+      expiresAt?: unknown;
+      dataDir?: unknown;
+      error?: unknown;
+    };
     if (result.exitCode === 0 && typeof record.url === 'string') {
       return {
         ok: true,
         url: record.url,
         expiresAt: typeof record.expiresAt === 'string' ? record.expiresAt : '',
+        dataDir:
+          typeof record.dataDir === 'string' && record.dataDir !== '' ? record.dataDir : undefined,
       };
     }
     const error = record.error as { code?: unknown; message?: unknown } | undefined;

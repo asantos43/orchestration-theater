@@ -26,5 +26,13 @@
     "show": "Open OTheater",
     "quit": "Quit",
     "tooltip": "OTheater"
+  },
+  "update": {
+    "ask": {
+      "title": "Restart to update?",
+      "message": "Restart now to update to {{version}}? The app closes and opens again by itself.",
+      "yes": "Restart now",
+      "no": "Later"
+    }
   }
 }

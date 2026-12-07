@@ -43,8 +43,9 @@ export interface WebCommandSeams {
  *
  * Phase 13, P2 (docs/33): `--json` is for the shell of the desktop app, which calls the `ot` that
  * sits next to it and never reads the token. [proposta] It prints exactly one line on the standard
- * output, `{ "url", "expiresAt" }` (the address with the code, and when the code stops being good,
- * ISO 8601), opens nothing and ignores `web.open` (the shell decides what to show). A failure is
+ * output, `{ "url", "expiresAt", "dataDir" }` (the address with the code, when the code stops being good,
+ * ISO 8601, and the data folder of the daemon, where the app leaves its presence file for the
+ * updates, P8b: the app does not repeat the logic that finds it), opens nothing and ignores `web.open` (the shell decides what to show). A failure is
  * also one line on the standard output, `{ "error": { "code", "message" } }`, with exit code 1; the
  * `code` is one of {@link WEB_JSON_ERROR_CODES}, for the shell to choose its message
  * (`app.desktop.no_service`). With `--surface desktop` the address carries `surface=desktop`.
@@ -104,7 +105,7 @@ export async function runWebCommand(
   const address = `${discovery.info.url}/?code=${encodeURIComponent(parsed.data.code)}${surface}`;
   if (json) {
     const expiresAt = new Date((seams.now ?? Date.now)() + parsed.data.expiresInMs).toISOString();
-    context.out(JSON.stringify({ url: address, expiresAt }));
+    context.out(JSON.stringify({ url: address, expiresAt, dataDir: paths.dataDir }));
     return EXIT_OK;
   }
   const seconds = Math.max(1, Math.round(parsed.data.expiresInMs / 1000));

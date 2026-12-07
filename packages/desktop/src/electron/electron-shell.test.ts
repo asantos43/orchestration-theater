@@ -561,6 +561,42 @@ describe('the shell', () => {
       );
     });
 
+    describe('the question of the update (P8b)', () => {
+      const prompt = { title: 'T', message: 'M', yes: 'Restart', no: 'Later', timeoutMs: 5000 };
+
+      it('answers yes only for the first button', async () => {
+        const shell = makeShell();
+        fake.dialogResponse = 0;
+        await expect(shell.confirm(prompt)).resolves.toBe(true);
+        expect(fake.dialogs[0]).toMatchObject({
+          type: 'question',
+          title: 'T',
+          detail: 'M',
+          buttons: ['Restart', 'Later'],
+          defaultId: 1,
+          cancelId: 1,
+        });
+        fake.dialogResponse = 1;
+        await expect(shell.confirm(prompt)).resolves.toBe(false);
+      });
+
+      it('takes no answer after the time as "no" and closes the dialog', async () => {
+        vi.useFakeTimers();
+        try {
+          fake.dialogHangs = true;
+          const answer = makeShell().confirm(prompt);
+          await vi.advanceTimersByTimeAsync(4999);
+          const signal = fake.dialogs[0]?.signal as AbortSignal;
+          expect(signal.aborted).toBe(false);
+          await vi.advanceTimersByTimeAsync(1);
+          expect(signal.aborted).toBe(true);
+          await expect(answer).resolves.toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it('shows a plain message', async () => {
       await makeShell().showMessage('Title', 'Body');
       expect(fake.dialogs[0]).toMatchObject({ type: 'error', title: 'Title', detail: 'Body' });

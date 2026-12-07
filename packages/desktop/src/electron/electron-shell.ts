@@ -17,6 +17,7 @@ import {
 } from '@otheater/client';
 import type {
   CloseDecision,
+  ConfirmPrompt,
   GpuProblem,
   MenuResult,
   NavigationDecision,
@@ -411,6 +412,32 @@ class ElectronShell implements Shell {
       noLink: true,
     });
     return prompt.choices[result.response]?.id ?? 'quit';
+  }
+
+  async confirm(prompt: ConfirmPrompt): Promise<boolean> {
+    // The signal closes the dialog when the time is over, so no dialog stays open with nobody to answer it.
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, prompt.timeoutMs);
+    try {
+      const result = await dialog.showMessageBox({
+        type: 'question',
+        title: prompt.title,
+        message: prompt.title,
+        detail: prompt.message,
+        buttons: [prompt.yes, prompt.no],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        signal: controller.signal,
+      });
+      return result.response === 0 && !controller.signal.aborted;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async showMessage(title: string, message: string): Promise<void> {

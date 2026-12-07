@@ -13,6 +13,7 @@ function recorder(): { api: DaemonApi; sent: ClientEvent[]; fail: { error: Error
   const fail: { error: Error | undefined } = { error: undefined };
   const api: DaemonApi = {
     getConfig: () => Promise.resolve({}),
+    watchQuitRequests: () => () => undefined,
     sendEvent: (e) => {
       if (fail.error !== undefined) return Promise.reject(fail.error);
       sent.push(e);

@@ -45,3 +45,28 @@ export function decideNavigation(
   if (origin === undefined) return 'block';
   return origin === allowedOrigin ? 'allow' : 'external';
 }
+
+/**
+ * What a blocked address was, by kind, for `desktop.navigation_blocked`: never the address itself.
+ * `other` is any other scheme, and an address that does not parse.
+ */
+export function navigationKind(url: string): 'file' | 'data' | 'javascript' | 'otheater' | 'other' {
+  let protocol: string;
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    return 'other';
+  }
+  switch (protocol) {
+    case 'file:':
+      return 'file';
+    case 'data:':
+      return 'data';
+    case 'javascript:':
+      return 'javascript';
+    case 'otheater:':
+      return 'otheater';
+    default:
+      return 'other';
+  }
+}

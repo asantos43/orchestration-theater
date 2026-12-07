@@ -26,12 +26,12 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
 });
 
 describe('POST /v1/client-events (Phase 13, P2)', () => {
-  it('is in the registry, with a body of the nine desktop.* names only', () => {
+  it('is in the registry, with a body of the fourteen desktop.* names only', () => {
     expect(API_ROUTES.postClientEvent).toMatchObject({
       method: 'POST',
       path: '/v1/client-events',
     });
-    expect(DESKTOP_EVENT_TYPES).toHaveLength(9);
+    expect(DESKTOP_EVENT_TYPES).toHaveLength(14);
     for (const type of DESKTOP_EVENT_TYPES) expect(type.startsWith('desktop.')).toBe(true);
     expect(ClientEventSchema.safeParse({ type: 'daemon.notice', data: {} }).success).toBe(false);
     expect(ClientEventSchema.safeParse({ type: 'desktop.closed_to_tray', data: {} }).success).toBe(
