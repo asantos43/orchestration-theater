@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createReadStream } from 'node:fs';
 import { chmod, mkdir, open, symlink, type FileHandle } from 'node:fs/promises';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 
 /**
@@ -300,7 +300,13 @@ export async function extractTarGz(
   return { entries, bytes };
 }
 
-/** Whether `child` is `parent` or inside it (both absolute). */
+/**
+ * Whether `child` is `parent` or inside it (both absolute). Both are resolved first, so a `..` in
+ * `child` (the `exe` of a presence file, say) cannot climb out of `parent`, and the separators are
+ * the system's (`/a/desktop/x` is under `/a/desktop` on Windows too).
+ */
 export function isInside(parent: string, child: string): boolean {
-  return child === parent || child.startsWith(parent.endsWith(sep) ? parent : `${parent}${sep}`);
+  const folder = resolve(parent);
+  const path = resolve(child);
+  return path === folder || path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`);
 }

@@ -147,5 +147,7 @@ describe('isInside', () => {
     expect(isInside('/a/desktop', '/a/desktop/x/y')).toBe(true);
     expect(isInside('/a/desktop', '/a/desktop-old/x')).toBe(false);
     expect(isInside('/a/desktop', '/a/other')).toBe(false);
+    expect(isInside('/a/desktop', '/a/desktop/../other/ot')).toBe(false);
+    expect(isInside('/a/desktop', '/a/desktop/x/../y')).toBe(true);
   });
 });
