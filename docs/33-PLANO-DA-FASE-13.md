@@ -1,0 +1,205 @@
+# 33. Plano da Fase 13
+
+Versão 1, de 2026-12-06. Este documento divide em passos a Fase 13 da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 13 — App desktop"), com as seções 5.13 (desktop e o mapa de teclas do Claude Desktop, N39) e 5.21 (atualização automática, N73). O formato segue o do [docs/32](32-PLANO-DA-FASE-12.md).
+
+A Fase 12 fechou no nível automático em 2026-12-05 (N441), e as escolhas [proposta] dela foram levadas ao dono até 2026-12-06 (N449, N450) [V: `git log`]. O roteiro do dono da Fase 12 ([docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) não bloqueia esta fase.
+
+Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde, por squash, sem o ok do dono em cada PR. O PR deste plano também. A exceção é a escolha do framework (D1): o P5 em diante só começa depois de o dono decidir a Q6/N7 com o resultado da medição do P1.
+
+**Regra central da fase:** o app é uma **casca fina** em volta da web da Fase 12. A janela carrega a web que o daemon serve (D2). O que o app acrescenta é só o que o navegador não dá: menu nativo, atalhos que o navegador reserva, bandeja, chat rápido global, link profundo `otheater://` e instalação junto do daemon. Nenhuma tela é desenhada de novo; a fidelidade continua conferida na web.
+
+## Decisões do plano (2026-12-06)
+
+Foram tomadas pelo dono por múltipla escolha. Três são iguais à recomendação. Na primeira, o dono escolheu medir antes de decidir, em vez da recomendação (Electron). Estão registradas no [docs/13](13-DECISOES-EM-ABERTO.md) (N451 a N454) e na §12 da arquitetura (item 42).
+
+| D | N | Decisão |
+|---|---|---|
+| D1 | N451 | **Electron × Tauri por medição.** O P1 faz um spike dos dois com a web atual e mede tamanho, memória, fidelidade, teclas e custo na CI. O dono decide a Q6/N7 com o resultado. A recomendação levada ao dono era o Electron; ela fica como [proposta] até a medição. |
+| D2 | N452 | **A janela carrega a web do daemon.** Cliente fino: a janela abre a web que o daemon já serve (D4 da Fase 12, N388), com o código de uso único de `POST /v1/web/codes` trocado por cookie, como o `ot web`. A versão da web é sempre a do daemon, sem CORS nem outra autenticação. |
+| D3 | N453 | **O app vai nos instaladores atuais.** Ele entra no mesmo pacote do daemon (o `setup.exe` do Inno Setup, N412, e o `install.sh`), no mesmo release, e é atualizado pelo atualizador da N73, com a assinatura Ed25519 e a volta automática. O empacotador do framework só gera a pasta do app; o instalador e o atualizador próprios dele não entram. |
+| D4 | N454 | **Fechar a janela deixa o app na bandeja.** A chave `app.desktop.close` tem os modos `tray` (padrão: o app continua na bandeja, e o chat rápido global segue funcionando) e `quit` (o app sai). O daemon não para em nenhum dos dois. |
+
+## Ponto de partida
+
+Lido no código em 2026-12-06 [V]:
+- **Web.** `packages/web` (Vite e React DOM) segue o mockup, com a fidelidade em `fail` na CI (`web-fidelity`, N440). O daemon serve o build (`web.serve: daemon`); `packages/daemon/src/api/web/dist.ts` procura o `index.html` em `web.dist_dir`, no `dist` de `packages/web` e na pasta `web` ao lado do binário (a que o release leva).
+- **`ot web`** (`packages/daemon/src/commands-web.ts`): lê a descoberta da API, pede `POST /v1/web/codes` com o token e abre `http://127.0.0.1:<porta>/?code=<código>`. `web.open`: `auto`, `print` ou `off`; `web.session.code_ttl` dá a validade do código. Não há saída em JSON.
+- **Registro de ações** (`packages/client/src/ui/`): `UI_SURFACES` é `tui`, `web` e `desktop`. O preset `claude` existe para a web (`webKeymap('claude')`, com a variante `mac` por `claudeMacCombo`). Nenhuma entrada tem teclas próprias da superfície `desktop`, e não há gerador de menu nativo.
+- **Instaladores.** `installer/inno/otheater.iss` (893 linhas) instala `ot.exe`, `ot-job-launcher.exe`, `ot-service-host.exe`, a licença e os avisos; `installer/install.sh` (1262 linhas) instala no Linux e no macOS. Nenhum dos dois leva a web nem um app.
+- **Release.** `tools/release/release.config.json`: alvos `linux-x64`, `win32-x64` e `darwin-arm64`; assinatura de código `off` no Windows e no macOS (N247). Os workflows `dist-*.yml` testam a instalação em cada sistema.
+- **Atualizador** (`packages/daemon/src/updates/`): manifesto, verificação do SHA-256 e da Ed25519, área de preparo, troca (`apply/swap.ts`), checagem de saúde e volta (`apply/recover.ts`). Hoje troca só os binários do daemon.
+- **Rust.** O projeto já tem `native/job-launcher` e `native/windows-service-host`; na máquina do dono, cargo e rustc 1.98.0 [V].
+- **Linux da máquina do dono:** Fedora com `webkit2gtk4.1-devel` 2.54.3 instalado e GPU AMD [V].
+- **Não existem:** `packages/desktop`, o link `otheater://`, o chat rápido global, uma rota para um cliente gravar evento no log, nem a conferência do preset `claude` como ferramenta.
+
+**Versões e fontes, conferidas em 2026-12-06:**
+- [V] no npm: `electron` 45.6.1, `electron-builder` 26.18.0 (MIT) e `@tauri-apps/cli` 2.13.0.
+- [S] Electron 45 traz o Chromium 156 e o Node 24, e o projeto mantém as três últimas versões maiores (releases.electronjs.org; endoflife.date/electron).
+- [S] O Tauri 2 usa o WebKitGTK no Linux, o WKWebView no macOS e o WebView2 no Windows (v2.tauri.app). O runtime com Chromium (CEF) ainda é alfa, na linha do Tauri 3.
+- [S] O WebKitGTK tem problemas conhecidos de gráficos no Linux, sobretudo com NVIDIA e DMABUF (v2.tauri.app/develop/debug/linux-graphics).
+- [S] O updater do Tauri exige chave própria do `tauri signer` e um endpoint JSON próprio (v2.tauri.app/plugin/updater). Pela D3, ele não entra.
+
+## Passos
+
+| Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
+|---|---|---|---|---|---|
+| P0 | Plano e decisões (este documento) | — | nada | nada | feito |
+| P1 | Medição Electron × Tauri em `spikes/desktop-shell/` (D1), com o relatório ao dono | 1 | P0 | P2, P3, P4 | a fazer |
+| P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | a fazer |
+| P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
+| P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
+| P5 | `packages/desktop`: a janela com a web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | a fazer |
+| P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | a fazer |
+| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | a fazer |
+| P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | a fazer |
+| P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
+| P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
+
+**Ondas.**
+- **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.
+- **2:** P5 e P6, só depois da decisão da Q6/N7.
+- **3:** P7 e P8. O P8 pode começar logo depois da decisão, porque mexe só no atualizador.
+- **4:** P9 e P10.
+
+## Critério de aceite
+
+O da arquitetura (§10):
+- instalar e desinstalar numa máquina limpa, nos três sistemas, pelos instaladores atuais (D3);
+- fechar a janela sem interromper a peça: com `app.desktop.close: tray` e com `quit`, a peça em curso continua no daemon;
+- todas as ações da tabela da N39 funcionam pelo atalho e pela paleta, no Linux, no Windows e no macOS.
+
+Também:
+- a janela abre a web do daemon sem pedir token ao Produtor (D2), e a web, dentro do app, usa as teclas da superfície `desktop` (Ctrl+N, Ctrl+W, Ctrl+T e Ctrl+Tab, que o navegador reserva);
+- o chat rápido global abre com o app só na bandeja;
+- uma atualização troca o daemon e o app juntos, e uma falha na checagem de saúde volta os dois (D3).
+
+O macOS é conferido na CI (runner `macos`), mas as teclas num Mac de verdade e o olhar visual ficam no roteiro do dono (P10).
+
+## Chaves de configuração
+
+Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O padrão vem primeiro.
+
+| Chave | Modos ou valores (padrão primeiro) | Passo | Origem |
+|---|---|---|---|
+| `app.desktop.close` | `tray`, `quit` | P5 | D4 (N454) |
+| `app.desktop.start` | `manual` (abre só quando o Produtor abre), `login` (abre no logon, na bandeja) | P5 | [proposta] |
+| `app.desktop.instance` | `single` (um segundo app foca a janela que já existe), `multi` | P5 | [proposta] |
+| `app.desktop.no_service` | `assistant` (abre o assistente do daemon, 5.7, que instala o serviço), `message` (só explica e mostra o comando) | P5 | §10 (o assistente) e os modos [proposta] |
+| `app.desktop.zoom` | `remember` (guarda o zoom no layout `desktop`), `reset` | P5 | [proposta] |
+| `app.desktop.gpu` | `auto`, `off` (desliga a aceleração, para o Linux com problema de gráficos) | P5 | [proposta]; a forma depende do framework (R2) |
+| `app.quick_chat.shortcut` | `Ctrl+Alt+K` (o do Claude Desktop, N39), outra combinação, `off` | P6 | §5.13 |
+| `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | [proposta] |
+| `app.deep_link` | `on` (registra `otheater://` na instalação), `off` | P6 e P7 | §5.13 (copiar link) e os modos [proposta] |
+| `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
+| `app.keymap.preset` | `claude` (padrão no app), `agents`, `classic` | P3 | §5.13 (N39, N398) |
+
+As opções do instalador não são chaves: `/COMPONENTS` do Inno Setup e `--desktop yes|no` do `install.sh` [proposta], com o app incluído por padrão.
+
+## Eventos
+
+Todos **[proposta]**. Pela regra do dono, todo aviso do app também vira evento. O app grava pelo daemon (P2), e o daemon recusa nomes fora do prefixo `desktop.`.
+
+| Evento | Quando | Passo |
+|---|---|---|
+| `desktop.started` / `desktop.quit` | o app abre ou sai (com a versão, o sistema e o framework) | P5 |
+| `desktop.closed_to_tray` | a janela fechou e o app ficou na bandeja | P5 |
+| `desktop.no_service` | o app não achou o daemon e abriu o assistente ou a mensagem | P5 |
+| `desktop.shortcut_unavailable` | o sistema recusou um atalho global ou um acelerador (outro app usa a combinação) | P5 e P6 |
+| `desktop.quick_chat.sent` | o chat rápido mandou uma mensagem (com o destino, sem o texto) | P6 |
+| `desktop.deep_link.opened` / `.rejected` | um link `otheater://` foi aberto ou recusado | P6 |
+| `desktop.gpu_fallback` | o app desligou a aceleração depois de uma falha do motor | P5 |
+| `daemon.update.*` | já existem; ganham o campo `components` (`daemon`, `desktop`) | P8 |
+
+## Detalhe dos passos
+
+### P1. Medição Electron × Tauri (D1)
+
+Spike descartável em `spikes/desktop-shell/`, com duas cascas mínimas, `electron/` e `tauri/`, que fazem a mesma coisa:
+- abrem a web do daemon com o código de uso único, com o daemon rodando com o fake-agent;
+- registram o atalho global Ctrl+Alt+K e os aceleradores de Ctrl+N, Ctrl+W, Ctrl+T e Ctrl+Tab;
+- mostram o ícone na bandeja e ficam nela ao fechar.
+
+O que se mede, nos três sistemas (Linux na máquina do dono e nos runners; Windows e macOS só nos runners):
+1. **Tamanho:** o instalador e a pasta do app, sem e com compressão.
+2. **Memória:** RSS da casca, ociosa e com a peça do fake-agent a 60 s de eventos na tela.
+3. **Fidelidade:** a captura das telas da Fase 12 dentro da casca, comparada com o mockup pelo mesmo comparador do `web-fidelity`, com o mesmo limite. No Tauri, isso mostra a diferença do WebKitGTK e do WKWebView para o Chromium.
+4. **Teclas:** quais das combinações da N39 chegam à página e quais o motor ou o sistema seguram; o atalho global com a janela escondida.
+5. **Custo na CI:** tempo de build, pacotes do sistema que o job precisa (o WebKitGTK no Linux, no Tauri) e cache.
+6. **Riscos de licença:** o pacote de avisos que cada um exige (o Chromium traz muitos), conferido por `tools/verify/policy.json`.
+
+O resultado vai num relatório em `spikes/desktop-shell/RESULTADO.md`, com as marcas [V] e [S], e numa pergunta ao dono por múltipla escolha, com a recomendação que sair dos números. Depois da resposta, a Q6/N7 fica decidida no docs/13 e na §12 (item 7), e as linhas da §5.13, da §6.0 e do layout dos pacotes passam a nomear só o escolhido.
+
+Nada do spike vai para o produto. Rodar o `cargo` e o `npm` do spike baixa dependências: os downloads entram só pela CI ou com o ok do dono, como os da Fase 10.
+
+### P2. O que o app pede ao daemon
+
+Sem framework, para servir aos dois:
+- **`ot web --json`** imprime `{ url, expiresAt }` com o código de uso único, sem abrir nada. A casca chama o `ot` que está ao lado dela e não lê o token. Isso funciona igual numa casca em Node ou em Rust.
+- **Rota de evento do cliente:** `POST /v1/client-events`, com o token ou o cookie, que grava um evento com o prefixo `desktop.` e um esquema por nome, conferido pelo zod do `packages/protocol`. Um nome fora da lista é recusado com 400.
+- **Superfície na web:** a web passa a usar a superfície `desktop` quando a casca diz que está dentro dela (um parâmetro `surface=desktop` na URL do código, guardado na sessão). Assim, a paleta, a ajuda e a tela de atalhos mostram as teclas do desktop.
+- **Layout:** `LAYOUT_INTERFACES` ganha `desktop`, para o zoom e o tamanho da janela.
+
+### P3. Teclas da superfície `desktop` e o menu
+
+- O preset `claude` ganha as teclas da superfície `desktop`: as da web, mais as que o navegador reserva (Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab e Ctrl+Shift+Tab), na forma da tabela da N39. A variante `mac` segue a regra `claudeMacCombo`.
+- Uma função pura `desktopMenu(registry, preset, platform)` gera o modelo do menu nativo (grupos, rótulos em pt-BR e en e aceleradores no formato do framework escolhido, por um adaptador pequeno). O menu, a paleta, a ajuda e a tela de atalhos saem do mesmo registro.
+- A checagem de conflito do registro passa a valer também para a superfície `desktop`.
+
+### P4. Conferência do preset `claude`
+
+Uma ferramenta em `tools/claude-keymap-check/` lê, na máquina do dono, os aceleradores do Claude Desktop instalado, como na N39, e compara com o preset `claude`. A saída é só uma lista de diferenças (ação, combinação esperada e encontrada) para o dono decidir.
+- Nada do Claude Desktop é copiado para o repositório: nem código, nem texto, nem ícone. A ferramenta não roda na CI.
+- O Linux fica [V]. As teclas do macOS continuam [N] até a conferência num Mac, que vai no roteiro do dono (P10).
+- A divergência conhecida da tecla do menu de modelo (Ctrl+Shift+. no registro e Cmd+Shift+I na tela de atalhos do Claude) entra na lista.
+
+### P5. `packages/desktop`
+
+Depois da decisão da Q6/N7:
+- **Janela:** chama `ot web --json` e carrega a URL. Sem daemon, segue `app.desktop.no_service`: abre o assistente de configuração do daemon (5.7) e, com o serviço no ar, carrega a web.
+- **Instância única, bandeja e fechar** (D4, `app.desktop.close`). Sair pela bandeja ou por Ctrl+Q fecha só o app; o daemon continua.
+- **Menu nativo** gerado pelo `desktopMenu` (P3), com as teclas ativas do preset e dos `overrides`.
+- **Navegação travada:** a janela só abre a origem do daemon; um link externo vai ao navegador do sistema (`xdg-open` no Linux).
+- **Ícones e nome:** os do OTheater. Nada do Claude é copiado (N39).
+
+### P6. Chat rápido global e `otheater://`
+
+- **Chat rápido:** uma janela pequena, aberta pelo `app.quick_chat.shortcut` mesmo com o app só na bandeja. Ela é uma tela da web (a rota nova `/quick`), para não haver um segundo desenho. Antes de implementar, a tela entra no mockup e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32).
+- **`otheater://`:** o link do cenário (copiar link, N39) abre o app no cenário. O registro do esquema é feito pelo instalador (P7). Um link com outro destino que não um cenário conhecido é recusado, com evento.
+
+### P7. O app nos instaladores e no release
+
+- **Release:** o `tools/release` passa a montar, em cada alvo, a pasta do app gerada pelo empacotador do framework (sem o instalador dele), junto com a pasta `web` do daemon.
+- **Windows:** o `otheater.iss` ganha o componente "App desktop" (marcado por padrão), o atalho no menu Iniciar e o registro de `otheater://` no `HKCU`. A desinstalação remove tudo.
+- **Linux e macOS:** o `install.sh` ganha `--desktop yes|no` e instala o `.desktop` com o esquema (Linux) ou o `.app` em `~/Applications` (macOS), sem assinatura de código (N247).
+- **Avisos de licença:** os avisos do framework (e os do Chromium, se for o Electron) entram em `THIRD_PARTY_NOTICES`, conferidos pela política.
+
+### P8. O app no atualizador
+
+- O manifesto da N73 passa a listar o app como mais um componente, com SHA-256 próprio, sob a mesma assinatura Ed25519.
+- A troca e a volta (`apply/swap.ts` e `apply/recover.ts`) tratam a pasta do app junto com a do daemon: ou trocam os dois, ou nenhum.
+- Com o app aberto, a troca segue `app.desktop.update_restart`. No Windows, o app aberto trava os próprios arquivos; o atualizador pede ao app que saia antes (pela API) e o abre de novo depois.
+
+### P9. e2e e instalação na CI
+
+- **e2e:** com o Electron, o `_electron` do Playwright; com o Tauri, o `tauri-driver` (WebDriver) [S]. Ele abre o app com o fake-agent e confere as ações da N39 pelo atalho e pela paleta, fechar a janela com a peça rodando e o chat rápido.
+- **Instalação:** os jobs `dist-setup`, `dist-install-sh` e `dist-acceptance` instalam e desinstalam o app numa máquina limpa nos três sistemas.
+- O job do app roda só quando `packages/desktop`, `packages/web`, `packages/client/src/ui` ou os instaladores mudam, para não pesar a fila.
+
+### P10. Aceite da fase
+
+O aceite automático é o P9 verde. O roteiro do dono, em `docs/reference/phase13-acceptance.md`, fica com o que exige o dono: instalar pelo release na máquina dele, o olhar visual, a conferência do P4 e as teclas num Mac de verdade. O roteiro diz o que já foi coberto pela CI.
+
+## Fora desta fase
+
+- A assinatura de código do Windows e do macOS (N247) e o notarizar do macOS.
+- O instalador e o atualizador próprios do framework (D3).
+- Linux ARM e macOS Intel, que não são alvos do release (`release.config.json`).
+
+## Riscos
+
+- **R1. A medição pode não separar os dois com clareza** **[N]**. Mitigação: o relatório do P1 traz os números lado a lado e a recomendação, e a decisão é do dono.
+- **R2. O WebKitGTK no Linux** tem problemas de gráficos e pode divergir da fidelidade conferida no Chromium **[S: v2.tauri.app]**. Mitigação: o P1 mede no Linux do dono (AMD) e nos runners; a chave `app.desktop.gpu` cobre o caso de falha.
+- **R3. O tamanho do Electron** (o Chromium dentro do app) pesa no release e no download do atualizador **[S]**. Mitigação: o P1 mede; o app é um componente opcional no instalador (P7).
+- **R4. O atalho global pode estar ocupado** por outro app, ou ser recusado pelo Wayland **[N]**. Mitigação: o evento `desktop.shortcut_unavailable`, o aviso na tela e a chave `app.quick_chat.shortcut`.
+- **R5. Sem assinatura de código**, o SmartScreen e o Gatekeeper avisam na instalação (N247) **[S]**. Mitigação: o roteiro do dono documenta o aviso; a assinatura fica fora da fase.
+- **R6. O macOS só pela CI.** As teclas num Mac de verdade ficam [N] até o roteiro do dono.
