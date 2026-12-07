@@ -3431,16 +3431,38 @@ describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
     expect(keymap.overrides['navigation.back']).toEqual([]);
   });
 
-  it('refuses an action the web does not have, a bad combination and a repeated shortcut', () => {
+  it('refuses an action neither the web nor the desktop has, a bad combination and a repeated shortcut', () => {
     const bad = [
       'app:\n  keymap:\n    overrides: { not.anAction: Ctrl+Alt+E }\n',
       // An action of the terminal only.
-      'app:\n  keymap:\n    overrides: { app.quit: Ctrl+Alt+E }\n',
+      'app:\n  keymap:\n    overrides: { help.about: Ctrl+Alt+E }\n',
       'app:\n  keymap:\n    overrides: { scenarios.rename: Banana+E }\n',
       // Ctrl+K is the palette's in `claude`.
       'app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n',
     ];
     for (const text of bad) expect(() => parseConfig(text), text).toThrow(InvalidInput);
+  });
+
+  it('takes an override of an action of the desktop only, as window.zoomIn (Phase 13, P3b)', () => {
+    const keymap = parseConfig(
+      'app:\n  keymap:\n    overrides: { window.zoomIn: Ctrl+Alt+Up, app.quit: Ctrl+Alt+Q, edit.undo: [] }\n',
+    ).app.keymap;
+    expect(keymap.overrides['window.zoomIn']).toBe('Ctrl+Alt+Up');
+    expect(keymap.overrides['app.quit']).toBe('Ctrl+Alt+Q');
+  });
+
+  it('refuses an override that repeats a shortcut only on the desktop, naming the surface', () => {
+    // Ctrl+0 is window.zoomReset on the desktop, and scenarios.rename is on the web too.
+    const text = 'app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+0 }\n';
+    expect(() => parseConfig(text)).toThrow(/app\.keymap\.overrides\.scenarios\.rename.*desktop/s);
+    // The same repeat among desktop actions.
+    expect(() =>
+      parseConfig('app:\n  keymap:\n    overrides: { window.zoomIn: Ctrl+0 }\n'),
+    ).toThrow(/Ctrl\+0.*desktop/s);
+    // A repeat on the web is told on the action of the override, as before.
+    expect(() =>
+      parseConfig('app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n'),
+    ).toThrow(/app\.keymap\.overrides\.scenarios\.rename/);
   });
 
   it('checks the overrides against the chosen preset', () => {

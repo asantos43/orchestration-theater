@@ -967,6 +967,62 @@ function isOriginText(text: string): boolean {
   }
 }
 
+/** What `appKeymapErrors` takes: `app.keymap` as parsed. */
+interface AppKeymapInput {
+  readonly preset: string;
+  readonly overrides: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/**
+ * The errors of `app.keymap` (Phase 13, P3b): the keymap of the app is valid when it resolves on
+ * the web and on the desktop. An override counts on each surface the action is on: an action of
+ * the web only (`scenarios.rename`) is checked on the web, one of the desktop only (`window.zoomIn`)
+ * on the desktop, and one on both (`app.quit` is on the terminal and the desktop; the tabs are on
+ * both) on both. An id that is on neither surface is an unknown action. A problem only the desktop
+ * has carries `(surface: desktop)` in its message; the one both share is told once. Pure.
+ */
+function appKeymapErrors(keymap: AppKeymapInput): readonly { actionId: string; message: string }[] {
+  const idsOf = (surface: 'web' | 'desktop') =>
+    new Set(
+      DEFAULT_UI_REGISTRY.entries
+        .filter((entry) => entry.surfaces.includes(surface))
+        .map((e) => e.id),
+    );
+  const onWeb = idsOf('web');
+  const onDesktop = idsOf('desktop');
+  const forWeb: Record<string, string | readonly string[]> = {};
+  const forDesktop: Record<string, string | readonly string[]> = {};
+  for (const [actionId, value] of Object.entries(keymap.overrides)) {
+    // An id on neither surface goes to the web, which says it is not an action of the registry.
+    if (onWeb.has(actionId) || !onDesktop.has(actionId)) forWeb[actionId] = value;
+    if (onDesktop.has(actionId)) forDesktop[actionId] = value;
+  }
+  const errors: { actionId: string; message: string }[] = [];
+  const told = new Set<string>();
+  for (const surface of ['web', 'desktop'] as const) {
+    const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
+      surface,
+      preset: keymap.preset,
+      overrides: surface === 'web' ? forWeb : forDesktop,
+    });
+    if (result.ok) continue;
+    for (const error of result.errors) {
+      const key = `${error.actionId}\u0000${error.message}`;
+      if (told.has(key)) continue;
+      told.add(key);
+      errors.push({
+        // A repeat is told on the action of the owner's override, not on the preset's one it hit.
+        actionId:
+          error.actionId in keymap.overrides || error.otherActionId === undefined
+            ? error.actionId
+            : error.otherActionId,
+        message: surface === 'web' ? error.message : `${error.message} (surface: desktop)`,
+      });
+    }
+  }
+  return errors;
+}
+
 export const SANDBOX_MCP_BRIDGE_MODES = ['auto', 'proxy', 'unix', 'off'] as const;
 export type SandboxMcpBridgeMode = (typeof SANDBOX_MCP_BRIDGE_MODES)[number];
 
@@ -3754,16 +3810,13 @@ export const DaemonConfigSchema = z
          * preset (`claude`, the default [proposta]; `agents`; `classic`) and the shortcuts the owner
          * changes. As `ui.keymap`, the registry of `@otheater/client` checks the ids and refuses a
          * repeated shortcut, so the daemon does not start with a keymap the web cannot use. An
-         * override a browser keeps for itself is not refused: the web warns about it.
+         * override of an action of the web or of the desktop (`window.zoomIn`, `app.quit`; Phase 13,
+         * P3b) is accepted, and one that repeats a shortcut on either surface the action is on is
+         * refused (the message names `desktop` when the repeat is only there). An override a browser
+         * keeps for itself is not refused: the web warns about it.
          */
         keymap: AppKeymapConfigSchema.superRefine((keymap, ctx) => {
-          const result = resolveKeymap(DEFAULT_UI_REGISTRY, {
-            surface: 'web',
-            preset: keymap.preset,
-            overrides: keymap.overrides,
-          });
-          if (result.ok) return;
-          for (const error of result.errors)
+          for (const error of appKeymapErrors(keymap))
             ctx.addIssue({
               code: 'custom',
               path: ['overrides', error.actionId],
