@@ -10,7 +10,10 @@ if command -v openbox >/dev/null 2>&1; then
   wm=$!
   sleep 1
 fi
-node "$here/measure.mjs" --shell "$shell_name" --bin "$exe" --repo "$repo" --out "$json" "$@"
+extra=()
+# The runner has no SUID chrome-sandbox: Electron aborts without --no-sandbox (a CI limit, noted in the JSON).
+[ "$shell_name" = electron ] && extra=(--arg --no-sandbox)
+node "$here/measure.mjs" --shell "$shell_name" --bin "$exe" --repo "$repo" --out "$json" "${extra[@]}" "$@"
 code=$?
 [ -n "${wm:-}" ] && kill "$wm" 2>/dev/null
 exit "$code"

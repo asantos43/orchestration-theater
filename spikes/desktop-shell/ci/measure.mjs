@@ -71,6 +71,9 @@ const result = {
   phases: {},
   notes: [],
 };
+if (args.arg.includes('--no-sandbox')) {
+  result.notes.push('the shell ran with --no-sandbox (the CI runner has no SUID chrome-sandbox); a real install needs the sandbox helper or user namespaces [N]');
+}
 const outDir = dirname(resolve(args.out));
 mkdirSync(outDir, { recursive: true });
 const flush = () => writeFileSync(args.out, `${JSON.stringify(result, null, 2)}\n`);
