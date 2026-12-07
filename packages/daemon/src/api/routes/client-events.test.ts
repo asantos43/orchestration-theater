@@ -47,6 +47,11 @@ async function client(handle: DaemonHandle) {
   return { token, post };
 }
 
+/** Gives the queue of the situations time to write what it was given (to prove nothing was). */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 200));
+}
+
 /** The events are written by the queue of the situations: waits until `read` returns `count`. */
 async function waitForEvents(handle: DaemonHandle, type: string, count: number) {
   const deadline = Date.now() + 5000;
@@ -162,7 +167,8 @@ describe('POST /v1/client-events', () => {
       const refused = await post(body);
       expect(refused.status, JSON.stringify(body)).toBe(400);
     }
-    expect(await waitForEvents(handle, 'desktop.quick_chat.sent', 1)).toHaveLength(0);
+    await settle();
+    expect(await waitForEvents(handle, 'desktop.quick_chat.sent', 0)).toHaveLength(0);
   });
 
   it('wants the token, like the other routes', async () => {
@@ -179,6 +185,7 @@ describe('POST /v1/client-events', () => {
       body: JSON.stringify({ type: 'desktop.closed_to_tray', data: {} }),
     });
     expect(wrong.status).toBe(401);
-    expect(await waitForEvents(handle, 'desktop.closed_to_tray', 1)).toHaveLength(0);
+    await settle();
+    expect(await waitForEvents(handle, 'desktop.closed_to_tray', 0)).toHaveLength(0);
   });
 });
