@@ -49,8 +49,8 @@ Lido no código em 2026-12-06 [V]:
 | P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
-| P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | a fazer |
-| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | a fazer |
+| P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655) e P6b (link, #656) feitos; P6c (o chat rápido no app), a fazer |
+| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
@@ -91,9 +91,9 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.desktop.no_service` | `assistant` (abre o assistente do daemon, 5.7, que instala o serviço), `message` (só explica e mostra o comando) | P5 | §10 (o assistente) e os modos [proposta] |
 | `app.desktop.zoom` | `remember` (guarda o zoom no layout `desktop`), `reset` | P5 | [proposta] |
 | `app.desktop.gpu` | `auto`, `off` (desliga a aceleração, para o Linux com problema de gráficos) | P5 | [proposta]; no Electron, a troca de `app.disableHardwareAcceleration()` (R2) |
-| `app.quick_chat.shortcut` | `Ctrl+Alt+K` (o do Claude Desktop, N39), outra combinação, `off` | P6 | §5.13 |
-| `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | [proposta] |
-| `app.deep_link` | `on` (registra `otheater://` na instalação), `off` | P6 e P7 | §5.13 (copiar link) e os modos [proposta] |
+| `app.quick_chat.shortcut` | `Ctrl+Alt+K` (o do Claude Desktop, N39), outra combinação (campo livre validado), `off` | P6 | §5.13; o campo livre, N459 |
+| `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | N459 (o seletor da janela muda só a mensagem atual) |
+| `app.deep_link` | `on` (registra `otheater://` na instalação), `off` (recusa o link com o motivo `disabled`; copiar link dá o endereço http) | P6 e P7 | §5.13 (copiar link); os modos, N459 |
 | `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
 | `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos são [proposta] |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
@@ -198,12 +198,13 @@ Depois da decisão da Q6/N7 (N455):
 
 - **Chat rápido:** uma janela pequena, aberta pelo `app.quick_chat.shortcut` mesmo com o app só na bandeja. Ela é uma tela da web (a rota nova `/quick`), para não haver um segundo desenho. Antes de implementar, a tela entra no mockup e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32).
 - **`otheater://`:** o link do cenário (copiar link, N39) abre o app no cenário. O registro do esquema é feito pelo instalador (P7). Um link com outro destino que não um cenário conhecido é recusado, com evento.
+- **Decisões (N459, 2026-12-07):** o dono aceitou as 18 recomendações do P6 e do P7. O P6 saiu em três partes: o P6a pôs a tela `#demo=quick` no mockup (#655), o P6b fez o link `otheater://scenario/<id>` com a chave `app.deep_link` (#656), e o P6c implementa o chat rápido no app (a rota `/quick`, a janela, o atalho global e as duas chaves `app.quick_chat.*`), conforme o mockup e a N459.
 
 ### P7. O app nos instaladores e no release
 
 - **Release:** o `tools/release` passa a montar, em cada alvo, a pasta do app gerada pelo empacotador do framework (sem o instalador dele), junto com a pasta `web` do daemon.
-- **Windows:** o `otheater.iss` ganha o componente "App desktop" (marcado por padrão), o atalho no menu Iniciar e o registro de `otheater://` no `HKCU`. A desinstalação remove tudo.
-- **Linux e macOS:** o `install.sh` ganha `--desktop yes|no` e instala o `.desktop` com o esquema (Linux) ou o `.app` em `~/Applications` (macOS), sem assinatura de código (N247).
+- **Windows:** o `otheater.iss` ganha o componente "App desktop" (marcado por padrão), o atalho no menu Iniciar e o registro de `otheater://` na raiz HKA (HKCU na instalação por usuário, HKLM para todos; N459). A desinstalação remove tudo.
+- **Linux e macOS:** o `install.sh` ganha `--desktop yes|no` (padrão `yes`, N459; também `OT_INSTALL_DESKTOP`) e instala o `.desktop` com o esquema (Linux) ou o `.app` em `~/Applications` (macOS), sem assinatura de código (N247).
 - **Avisos de licença:** os avisos do framework (e os do Chromium, se for o Electron) entram em `THIRD_PARTY_NOTICES`, conferidos pela política.
 
 ### P8. O app no atualizador
