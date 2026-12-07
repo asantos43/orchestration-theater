@@ -125,12 +125,10 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
   /** The archive of an app, with `tag` in its resource, so one version can be told from the other. */
   function appArchive(tag = 'one', extra: readonly TarEntry[] = []): Buffer {
     const parts = appExe().split('/');
-    const dirs = parts
-      .slice(0, -1)
-      .map((_, index) => ({
-        name: `./${parts.slice(0, index + 1).join('/')}/`,
-        type: 'dir' as const,
-      }));
+    const dirs = parts.slice(0, -1).map((_, index) => ({
+      name: `./${parts.slice(0, index + 1).join('/')}/`,
+      type: 'dir' as const,
+    }));
     return buildTarGz([
       { name: './', type: 'dir' },
       ...dirs,

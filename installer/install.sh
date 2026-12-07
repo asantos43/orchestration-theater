@@ -1040,7 +1040,7 @@ desktop_archive_safe() {
 # desktop_safe_path PATH: succeeds when PATH can go inside the quotes of an Exec= line.
 desktop_safe_path() {
   case $1 in
-    *'"'* | *'$'* | *'`'* | *'\'* | *'%'* | *"$NL"*) return 1 ;;
+    *'"'* | *'$'* | *'`'* | *\\* | *'%'* | *"$NL"*) return 1 ;;
   esac
   return 0
 }
