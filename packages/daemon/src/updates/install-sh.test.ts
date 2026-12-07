@@ -28,6 +28,7 @@ import {
   type ReleaseServer,
   type RunResult,
 } from './install-sh-fixture.js';
+import { buildTarGz, type TarEntry } from './desktop-fixture.js';
 import { buildRelease, makeKeys, type ReleaseSpec, type TestKeys } from './release-fixture.js';
 
 /**
@@ -107,7 +108,48 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
     server.files.set('manifest.json.sig', release.signature);
     server.files.set('manifest.json.sshsig', release.sshsig);
     server.files.set(exeName(), options.served ?? exe);
+    // The archive of the desktop app, when the spec has one (Phase 13, P7).
+    if (release.desktop !== undefined) {
+      server.files.set(release.desktop.name, release.desktop.archive);
+    }
     return exe;
+  }
+
+  /** The folder of the app of the release, as the packager leaves it (the names of `desktop.ts` of the release tool). */
+  const appExe = (): string =>
+    PLATFORM === 'darwin-arm64' ? 'OTheater.app/Contents/MacOS/OTheater' : 'otheater';
+  const desktopDir = (): string => join(bin(), 'desktop');
+  const entryFile = (): string => join(home, '.local', 'share', 'applications', 'otheater.desktop');
+  const appLink = (): string => join(home, 'Applications', 'OTheater.app');
+
+  /** The archive of an app, with `tag` in its resource, so one version can be told from the other. */
+  function appArchive(tag = 'one', extra: readonly TarEntry[] = []): Buffer {
+    const parts = appExe().split('/');
+    const dirs = parts
+      .slice(0, -1)
+      .map((_, index) => ({
+        name: `./${parts.slice(0, index + 1).join('/')}/`,
+        type: 'dir' as const,
+      }));
+    return buildTarGz([
+      { name: './', type: 'dir' },
+      ...dirs,
+      { name: `./${appExe()}`, content: `#!/bin/sh\necho app ${tag}\n`, mode: 0o755 },
+      { name: './resources/', type: 'dir' },
+      { name: './resources/app.asar', content: `app ${tag}\n` },
+      { name: './resources/current', type: 'symlink', link: 'app.asar' },
+      ...extra,
+    ]);
+  }
+
+  /** A fake `xdg-mime` first in the PATH: it only logs what it is asked, so no handler of the real HOME is touched. */
+  async function fakeXdgMime(): Promise<Record<string, string>> {
+    const dir = join(home, 'fake-bin');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'xdg-mime'), '#!/bin/sh\necho "$*" >> "$HOME/fake-xdg-mime.log"\n', {
+      mode: 0o755,
+    });
+    return { PATH: `${dir}${delimiter}${process.env.PATH ?? ''}` };
   }
 
   /** A copy of install.sh with a key and/or a pinned manifest hash in it, as the release job makes it. */
@@ -715,6 +757,248 @@ exit 0
       expect(await readFile(link(), 'utf8')).toBe('another program\n');
       expect(result.stdout).not.toContain('is not in the PATH');
     });
+
+    describe('the desktop app (Phase 13, P7; [proposta])', () => {
+      const LINUX = PLATFORM === 'linux-x64';
+      const MAC = PLATFORM === 'darwin-arm64';
+
+      it('installs the app beside ot, checked like the executable, and binds the otheater:// scheme', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        const env = await fakeXdgMime();
+        const result = await install(env);
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain(`Desktop app installed: ${desktopDir()}`);
+        expect(await readFile(join(desktopDir(), 'resources', 'app.asar'), 'utf8')).toBe(
+          'app one\n',
+        );
+        expect((await stat(join(desktopDir(), appExe()))).mode & 0o111).not.toBe(0);
+        expect(await readlink(join(desktopDir(), 'resources', 'current'))).toBe('app.asar');
+        // The archive and the staging folder are gone: ot and the app are all that is in bin/.
+        expect((await readdir(bin())).sort()).toEqual(['desktop', 'otheater']);
+        expect(server.requests).toEqual([
+          '/releases/manifest.json',
+          '/releases/manifest.json.sig',
+          `/releases/${exeName()}`,
+          `/releases/otheater-desktop-1.2.3-${PLATFORM ?? 'none'}.tar.gz`,
+        ]);
+        if (LINUX) {
+          const entry = await readFile(entryFile(), 'utf8');
+          expect(entry).toContain('MimeType=x-scheme-handler/otheater;');
+          expect(entry).toContain('Type=Application');
+          expect(entry).toContain('Terminal=false');
+          // The resolver of the app looks for `ot` beside it, and the executable here is `otheater`.
+          expect(entry).toContain(
+            `Exec=env "OT_DESKTOP_OT=${installed()}" "${join(desktopDir(), 'otheater')}" %u`,
+          );
+          expect(await readFile(join(home, 'fake-xdg-mime.log'), 'utf8')).toBe(
+            'default otheater.desktop x-scheme-handler/otheater\n',
+          );
+        }
+        if (MAC) {
+          expect(await readlink(appLink())).toBe(join(desktopDir(), 'OTheater.app'));
+          expect(
+            await readlink(
+              join(desktopDir(), 'OTheater.app', 'Contents', 'Resources', 'bin', 'ot'),
+            ),
+          ).toBe(installed());
+        }
+      });
+
+      it('is also what OT_INSTALL_DESKTOP=yes and --desktop yes say, and the messages come in Portuguese', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        const result = await install({ OT_INSTALL_DESKTOP: 'yes', LANG: 'pt_BR.UTF-8' }, [
+          '--desktop',
+          'yes',
+        ]);
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain(`App desktop instalado: ${desktopDir()}`);
+      });
+
+      it('--desktop no (and OT_INSTALL_DESKTOP=no) installs only ot and asks for no archive', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        for (const [extra, args] of [
+          [{}, ['--desktop', 'no']],
+          [{}, ['--desktop=no']],
+          [{ OT_INSTALL_DESKTOP: 'no' }, []],
+        ] as const) {
+          server.requests.length = 0;
+          await rm(join(home, '.local'), { recursive: true, force: true });
+          const result = await install(extra, args);
+          expect(result.code, result.stderr).toBe(0);
+          expect(result.stdout).toContain('Desktop app: not installed (--desktop no).');
+          expect(await readdir(bin())).toEqual(['otheater']);
+          expect(server.requests).not.toContain(
+            `/releases/otheater-desktop-1.2.3-${PLATFORM ?? 'none'}.tar.gz`,
+          );
+          expect(await exists(entryFile())).toBe(false);
+          expect(await exists(appLink())).toBe(false);
+        }
+      });
+
+      it('--desktop no on top of an install that had the app takes it away, with its entries', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        const env = await fakeXdgMime();
+        expect((await install(env)).code).toBe(0);
+        // The copies of the updater go with it.
+        await mkdir(join(bin(), 'previous', 'desktop'), { recursive: true });
+        await mkdir(join(bin(), 'staging', 'desktop'), { recursive: true });
+        const result = await install(env, ['--desktop', 'no']);
+        expect(result.code, result.stderr).toBe(0);
+        expect(await exists(desktopDir())).toBe(false);
+        expect(await exists(join(bin(), 'previous', 'desktop'))).toBe(false);
+        expect(await exists(join(bin(), 'staging', 'desktop'))).toBe(false);
+        expect(await exists(entryFile())).toBe(false);
+        expect(await exists(appLink())).toBe(false);
+        expect(await exists(installed())).toBe(true);
+      });
+
+      it('a release with no app for this platform installs only ot, tells it and exits 0', async () => {
+        publish();
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).toContain('this release has no app for');
+        expect(await readdir(bin())).toEqual(['otheater']);
+        expect(server.requests.length).toBe(3);
+        expect(await exists(entryFile())).toBe(false);
+      });
+
+      it('refuses an archive that is not the one of the signed manifest, and installs nothing', async () => {
+        publish({
+          spec: { desktop: { archive: appArchive(), sha256: 'f'.repeat(64) } },
+        });
+        const result = await install();
+        expect(result.code).toBe(3);
+        await expectNothingInstalled();
+        expect(await exeNeverRan()).toBe(true);
+        expect(await exists(entryFile())).toBe(false);
+      });
+
+      it('refuses an archive of another size', async () => {
+        const archive = appArchive();
+        publish({ spec: { desktop: { archive, size: archive.length - 1 } } });
+        const result = await install();
+        expect(result.code).not.toBe(0);
+        await expectNothingInstalled();
+      });
+
+      it.each([
+        ['a link that goes up', { name: './up', type: 'symlink', link: '../outside' }],
+        ['an absolute link', { name: './abs', type: 'symlink', link: '/etc/passwd' }],
+        ['a hard link', { name: './hard', type: 'hardlink', link: './resources/app.asar' }],
+        ['a device', { name: './dev', type: 'device' }],
+        ['a name that goes up', { name: './../evil', content: 'x' }],
+        ['an absolute name', { name: '/tmp/evil', content: 'x' }],
+      ] as const)(
+        'refuses an archive with %s, signed and checked as it is',
+        async (_what, entry) => {
+          publish({ spec: { desktop: { archive: appArchive('one', [entry]) } } });
+          const result = await install();
+          expect(result.code).toBe(3);
+          expect(result.stderr).toContain('REFUSED');
+          await expectNothingInstalled();
+          expect(await exeNeverRan()).toBe(true);
+        },
+      );
+
+      it('refuses an archive that has no executable of the app', async () => {
+        const archive = buildTarGz([
+          { name: './resources/', type: 'dir' },
+          { name: './resources/app.asar', content: 'x' },
+        ]);
+        publish({ spec: { desktop: { archive } } });
+        const result = await install();
+        expect(result.code).toBe(3);
+        expect(result.stderr).toContain('has no executable of the app');
+        await expectNothingInstalled();
+      });
+
+      it('a reinstall puts the new app in the place of the old one', async () => {
+        publish({
+          spec: {
+            desktop: { archive: appArchive('one', [{ name: './old-only.txt', content: 'old' }]) },
+          },
+        });
+        expect((await install()).code).toBe(0);
+        publish({ spec: { desktop: { archive: appArchive('two') } } });
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(await readFile(join(desktopDir(), 'resources', 'app.asar'), 'utf8')).toBe(
+          'app two\n',
+        );
+        expect(await exists(join(desktopDir(), 'old-only.txt'))).toBe(false);
+      });
+
+      it.skipIf(!LINUX)('does not overwrite a menu entry that is not its own', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        await mkdir(join(entryFile(), '..'), { recursive: true });
+        await writeFile(entryFile(), '[Desktop Entry]\nName=Another\n');
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).toContain('already exists and is not from this installer');
+        expect(await readFile(entryFile(), 'utf8')).toBe('[Desktop Entry]\nName=Another\n');
+        // And the uninstall leaves it where it is.
+        const gone = await runInstaller(['--uninstall'], { HOME: home, OT_INSTALL_SERVICE: 'off' });
+        expect(gone.code).toBe(0);
+        expect(await readFile(entryFile(), 'utf8')).toBe('[Desktop Entry]\nName=Another\n');
+      });
+
+      it.skipIf(!MAC)('does not replace an app in ~/Applications that is not its own', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        await mkdir(appLink(), { recursive: true });
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).toContain('already exists and is not from this installer');
+        expect((await lstat(appLink())).isDirectory()).toBe(true);
+      });
+
+      it('--uninstall removes the app, the copies of the updater and the entries, and keeps the data', async () => {
+        publish({ spec: { desktop: { archive: appArchive() } } });
+        const env = await fakeXdgMime();
+        expect((await install(env)).code).toBe(0);
+        await mkdir(join(bin(), 'previous', 'desktop'), { recursive: true });
+        await writeFile(join(bin(), 'previous', 'desktop', 'app.asar'), 'old');
+        await mkdir(join(bin(), 'staging', 'desktop'), { recursive: true });
+        await mkdir(dataDir(), { recursive: true });
+        await writeFile(join(dataDir(), 'config.yaml'), 'ui:\n  locale: en\n');
+        const result = await runInstaller(['--uninstall'], {
+          HOME: home,
+          OT_INSTALL_SERVICE: 'off',
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).not.toContain('WARNING');
+        expect(result.stdout).toContain(`Removed: ${desktopDir()}`);
+        expect(await exists(bin())).toBe(false);
+        expect(await exists(entryFile())).toBe(false);
+        expect(await exists(appLink())).toBe(false);
+        expect(await readFile(join(dataDir(), 'config.yaml'), 'utf8')).toContain('locale: en');
+      });
+
+      it('--uninstall with only the app left still finds something to remove', async () => {
+        await mkdir(join(desktopDir(), 'resources'), { recursive: true });
+        const result = await runInstaller(['--uninstall'], {
+          HOME: home,
+          OT_INSTALL_SERVICE: 'off',
+        });
+        expect(result.code).toBe(0);
+        expect(result.stdout).not.toContain('There is no install in');
+        expect(await exists(desktopDir())).toBe(false);
+      });
+
+      it('does not follow a desktop/ that is a link out of the install folder', async () => {
+        await mkdir(bin(), { recursive: true });
+        const outside = join(home, 'outside');
+        await mkdir(outside);
+        await writeFile(join(outside, 'keep.txt'), 'not ours\n');
+        await symlink(outside, desktopDir());
+        const result = await runInstaller(['--uninstall'], {
+          HOME: home,
+          OT_INSTALL_SERVICE: 'off',
+        });
+        expect(result.code).toBe(0);
+        expect(await exists(desktopDir())).toBe(false);
+        expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('not ours\n');
+      });
+    });
   });
 
   describe.skipIf(!sshKeygenVerify)('with ssh-keygen -Y verify (the SSHSIG of N288)', () => {
@@ -1128,6 +1412,22 @@ exit 0
       expect(both.stderr).toContain('--no-service only works for the install');
     });
 
+    it('a desktop mode that is not yes or no, --desktop without a value, and --desktop with --uninstall (P7)', async () => {
+      const variable = await install({ OT_INSTALL_DESKTOP: 'maybe' });
+      expect(variable.code).toBe(2);
+      expect(variable.stderr).toContain('use yes or no');
+      const flag = await install({}, ['--desktop', 'sometimes']);
+      expect(flag.code).toBe(2);
+      expect(flag.stderr).toContain('use yes or no');
+      const bare = await install({}, ['--desktop']);
+      expect(bare.code).toBe(2);
+      expect(bare.stderr).toContain('--desktop needs a value');
+      const uninstall = await install({}, ['--uninstall', '--desktop', 'no']);
+      expect(uninstall.code).toBe(2);
+      expect(uninstall.stderr).toContain('--desktop only works for the install');
+      expect(server.requests).toEqual([]);
+    });
+
     it('an argument it does not know, and --purge-data without --uninstall', async () => {
       expect((await install({}, ['--frobnicate'])).code).toBe(2);
       const purge = await install({}, ['--purge-data']);
@@ -1355,6 +1655,21 @@ exit 0
       expect(fn('detect_platform', 'Darwin', 'x86_64')).toBe('');
       expect(fn('detect_platform', 'Linux', 'aarch64')).toBe('');
       expect(fn('detect_platform', 'FreeBSD', 'amd64')).toBe('');
+    });
+
+    it('desktop_exe_rel: the executable of the app, by the names of the packager (P7)', () => {
+      expect(fn('desktop_exe_rel', 'linux-x64')).toBe('otheater');
+      expect(fn('desktop_exe_rel', 'darwin-arm64')).toBe('OTheater.app/Contents/MacOS/OTheater');
+    });
+
+    it('desktop_safe_path: what may go inside the quotes of an Exec= line (P7)', () => {
+      const ok = (path: string): boolean =>
+        callInstallerFunction('desktop_safe_path', [path]).code === 0;
+      expect(ok('/home/ana/.local/share/otheater/bin/desktop/otheater')).toBe(true);
+      expect(ok('/home/ana maria/app')).toBe(true);
+      for (const bad of ['/a"b', '/a$b', '/a`b', '/a\\b', '/a%b', '/a\nb']) {
+        expect(ok(bad), bad).toBe(false);
+      }
     });
 
     it('check_base: https, or http on the loopback, and no user', () => {

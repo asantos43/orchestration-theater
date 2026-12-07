@@ -17,6 +17,10 @@
       "types": "./dist/updates/manifest.d.ts",
       "default": "./dist/updates/manifest.js"
     },
+    "./updates/apply/archive": {
+      "types": "./dist/updates/apply/archive.d.ts",
+      "default": "./dist/updates/apply/archive.js"
+    },
     "./updates/verify": {
       "types": "./dist/updates/verify.d.ts",
       "default": "./dist/updates/verify.js"

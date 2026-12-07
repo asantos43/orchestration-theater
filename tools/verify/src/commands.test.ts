@@ -194,6 +194,7 @@ snapshots:
         'native/job-launcher/THIRD_PARTY_NOTICES.md': 'launcher crates\n',
         'native/windows-service-host/THIRD_PARTY_NOTICES.md': 'service host crates\n',
         'installer/inno/THIRD_PARTY_NOTICES.md': 'inno license\n',
+        'packages/desktop/THIRD_PARTY_NOTICES.md': 'electron license\n',
       });
       const exec = pnpmOutput(
         { plain: { license: 'MIT', dir: plain }, '@n/keyring': { license: 'MIT', dir: keyring } },

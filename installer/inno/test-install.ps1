@@ -54,6 +54,8 @@ $UninstallId = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{18E858E0-79
 $UninstallKey = "HKCU:\$UninstallId"
 $AllUsersUninstallKey = "HKLM:\$UninstallId"
 $StartMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OTheater'
+# The desktop app (Phase 13, P7): the folder beside ot.exe and the protocol otheater:// of the user.
+$ProtocolKey = 'HKCU:\Software\Classes\otheater'
 # Test values made here, never a real secret; they go by the environment, never on the command line.
 $vaultSecret = 'otheater-test-vault-password'
 $Setup = (Resolve-Path $Setup).Path
@@ -197,6 +199,25 @@ if (Test-Path (Join-Path $StartMenu 'OTheater (web).lnk')) {
   $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenu 'OTheater (web).lnk'))
   Check ($shortcut.TargetPath -eq (Join-Path $InstallDir 'ot.exe') -and $shortcut.Arguments -eq 'web') 'OTheater (web) runs ot web'
 }
+# The desktop app (P7): the component "desktop" is checked by default, so the silent install has it.
+$DesktopExe = Join-Path $InstallDir 'desktop\otheater.exe'
+foreach ($file in 'otheater.exe', 'LICENSE', 'LICENSES.chromium.html', 'THIRD_PARTY_NOTICES-desktop.md') {
+  Check (Test-Path (Join-Path $InstallDir "desktop\$file") -PathType Leaf) "installed desktop\$file"
+}
+Check (Test-Path (Join-Path $StartMenu 'OTheater.lnk') -PathType Leaf) 'the Start menu has OTheater (the desktop app)'
+if (Test-Path (Join-Path $StartMenu 'OTheater.lnk')) {
+  $appShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenu 'OTheater.lnk'))
+  Check ($appShortcut.TargetPath -eq $DesktopExe) 'OTheater runs the desktop\otheater.exe of the install folder'
+}
+Check (Test-Path $ProtocolKey) 'HKCU\Software\Classes\otheater (the protocol otheater://) is registered'
+if (Test-Path $ProtocolKey) {
+  Check ($null -ne (Get-ItemProperty -Path $ProtocolKey).'URL Protocol') 'the protocol key has the URL Protocol value'
+  $protocolCommand = (Get-ItemProperty -Path "$ProtocolKey\shell\open\command").'(default)'
+  Write-Host "protocol command: $protocolCommand"
+  Check ($protocolCommand -eq "`"$DesktopExe`" `"%1`"") 'otheater:// opens the desktop app with the address'
+}
+# The app finds the ot.exe beside it: desktop\ is inside the folder of ot.exe (the resolver looks one folder up).
+Check (Test-Path (Join-Path (Split-Path -Parent $DesktopExe) '..\ot.exe')) 'ot.exe is one folder above the desktop app'
 Check (Test-TaskExists) "the Scheduled Task $TaskName exists"
 if (Test-TaskExists) {
   $action = (Get-ScheduledTask -TaskName $TaskName).Actions[0]
@@ -282,6 +303,11 @@ $updateLeftovers = @(
   'update-state.json', 'update-state.json.4242.tmp', 'update-apply.log',
   'previous\ot.exe', 'staging\ot.exe', 'staging\manifest.json', 'staging\manifest.json.sig'
 )
+# The updater swaps the app folder too (P8): previous\desktop and staging\desktop, with files and a subfolder.
+foreach ($folder in 'previous\desktop\resources', 'staging\desktop\resources') {
+  New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir $folder) | Out-Null
+  Set-Content -Path (Join-Path $InstallDir "$folder\app.asar") -Value 'left by an update'
+}
 foreach ($name in $updateLeftovers) { Set-Content -Path (Join-Path $InstallDir $name) -Value 'left by an update' }
 Check (@($updateLeftovers | Where-Object { Test-Path (Join-Path $InstallDir $_) }).Count -eq $updateLeftovers.Count) 'the leftovers of an update are in place'
 # A file that is not the OTheater's (decided by the owner on 2026-11-24): the uninstall must keep it, and
@@ -311,6 +337,8 @@ Check (Test-Path $stranger) 'the file that is not the OTheater''s stayed'
 Check (Test-Path $InstallDir) 'the install folder stayed, with that file in it'
 Check (-not (Test-Path (Join-Path $InstallDir 'previous'))) 'the empty previous folder is gone'
 Check (-not (Test-Path (Join-Path $InstallDir 'staging'))) 'the empty staging folder is gone'
+Check (-not (Test-Path (Join-Path $InstallDir 'desktop'))) 'the desktop app folder is gone, with what the updater left'
+Check (-not (Test-Path $ProtocolKey)) 'the protocol otheater:// is gone from HKCU\Software\Classes'
 foreach ($name in $updateLeftovers) { Check (-not (Test-Path (Join-Path $InstallDir $name))) "$name (left by an update) is gone" }
 Check (-not (Test-TaskExists)) "the Scheduled Task $TaskName is gone"
 Check (-not (Test-Path $UninstallKey)) 'the uninstall entry is gone'
@@ -324,6 +352,17 @@ Check (Test-Path (Join-Path $DataDir 'marker.txt')) 'the data folder kept its fi
 Remove-Item -LiteralPath $stranger -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $InstallDir -Force -ErrorAction SilentlyContinue
 Check (-not (Test-Path $InstallDir)) 'the install folder is gone once the stranger file is removed'
+
+Step 'Install without the desktop app: setup /VERYSILENT /CURRENTUSER /COMPONENTS= (P7)'
+$code = Invoke-Setup @('/CURRENTUSER', '/COMPONENTS=', '/VAULT=keyring', '/LOGON_SERVICE=0', '/PREFETCH_ADAPTERS=0') 'setup-no-desktop.log'
+Check ($code -eq 0) "setup /COMPONENTS= exited with 0 (got $code)"
+Check (Test-Path (Join-Path $InstallDir 'ot.exe')) 'ot.exe is installed'
+Check (-not (Test-Path (Join-Path $InstallDir 'desktop'))) 'no desktop folder without the component'
+Check (-not (Test-Path $ProtocolKey)) 'no otheater:// protocol without the component'
+Check (-not (Test-Path (Join-Path $StartMenu 'OTheater.lnk'))) 'no desktop shortcut in the Start menu without the component'
+$code = Invoke-Uninstall 'setup-no-desktop-uninstall.log'
+Check ($code -eq 0) "unins000.exe exited with 0 (got $code)"
+Check (-not (Test-Path $InstallDir)) 'the install folder is gone'
 
 # For all users with the service with no login (Phase 10b, P5; N413; docs/22; [proposta]). /ALLUSERS
 # installs in Program Files with the PATH of the machine (the runner is an administrator, so the setup
@@ -340,6 +379,8 @@ function Remove-BootInstall([string] $LogName) {
   Check (-not (Test-TaskExists)) "the Scheduled Task $TaskName is gone"
   Check (-not (Test-Path $AllUsersUninstallKey)) 'the uninstall entry for all users is gone'
   Check (-not (Test-Path 'HKLM:\Software\OTheater')) 'the registry key of OTheater in HKLM is gone'
+  Check (-not (Test-Path 'HKLM:\Software\Classes\otheater')) 'the protocol otheater:// is gone from HKLM\Software\Classes'
+  Check (-not (Test-Path (Join-Path $AllUsersDir 'desktop'))) 'the desktop app folder is gone from Program Files'
   Check (((Get-PathEntries 'Machine') -join ';') -eq $machinePathBefore) 'the PATH of the machine is what it was before'
 }
 
@@ -352,6 +393,9 @@ Check (Test-Path $AllUsersExe) 'OTheater stayed installed in Program Files (the 
 Check (Test-Path $AllUsersUninstallKey) 'the uninstall entry is in the registry of the machine'
 Check ((Get-ItemProperty -Path 'HKLM:\Software\OTheater' -ErrorAction SilentlyContinue).InstallScope -eq 'all') 'HKLM\Software\OTheater says InstallScope = all'
 Check ((Get-PathEntries 'Machine') -contains $AllUsersDir) 'the install folder is in the PATH of the machine'
+Check (Test-Path (Join-Path $AllUsersDir 'desktop\otheater.exe')) 'the desktop app is in Program Files'
+Check (Test-Path 'HKLM:\Software\Classes\otheater\shell\open\command') 'the protocol otheater:// is registered for all users (HKLM)'
+Check (-not (Test-Path $ProtocolKey)) 'and not for the user'
 Check (-not ((Get-UserPathEntries) -contains $AllUsersDir)) 'and not in the PATH of the user'
 Check (Test-TaskExists) "the service was registered anyway: the task $TaskName exists"
 if (Test-Path $configPath) {

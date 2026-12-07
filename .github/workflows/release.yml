@@ -200,8 +200,9 @@ jobs:
             exit 1
           fi
 
-  # The executables, the notices (dist-sea.yml) and the setup.exe (dist-setup.yml), as the workflows of P1, P4 and
-  # P10 build and test them. `upload` keeps the files as artifacts of this run (one day).
+  # The executables, the notices and the desktop app archive (dist-sea.yml, with fetch-electron in the rehearsal
+  # only: Phase 13, P7, N457) and the setup.exe (dist-setup.yml), as the workflows of P1, P4 and P10 build and
+  # test them. `upload` keeps the files as artifacts of this run (one day).
   sea:
     needs: [plan, signing]
     uses: ./.github/workflows/dist-sea.yml
@@ -478,6 +479,14 @@ jobs:
               *) echo "::error::the executable says '$installed', and the release is $VERSION"; exit 1 ;;
             esac
             test -s "$HOME/.local/share/otheater/THIRD_PARTY_NOTICES.md"
+            # The desktop app (Phase 13, P7): the archive of the rehearsal is in the manifest, so install.sh
+            # checks it like the executable and puts the folder beside it (bin/desktop, where P8 looks for it).
+            case "${{ matrix.target }}" in
+              darwin-*) app="$HOME/.local/share/otheater/bin/desktop/OTheater.app/Contents/MacOS/OTheater" ;;
+              *) app="$HOME/.local/share/otheater/bin/desktop/otheater" ;;
+            esac
+            test -x "$app"
+            echo "desktop app ($verifier): $app"
             echo "- ${{ matrix.target }}, verifier $verifier: installed $installed from the rehearsal release" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: A manifest changed after it was signed is refused

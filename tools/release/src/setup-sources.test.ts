@@ -52,11 +52,16 @@ describe('the sources of the setup.exe', () => {
     expect([...required].sort()).toEqual(
       ['JobLauncher', 'License', 'Notices', 'OtExe', 'SemVer', 'ServiceHost', 'Version'].sort(),
     );
-    expect([...passed].sort()).toEqual([...required, 'LauncherNotices'].sort());
+    // The optional ones: the notices of the launcher and the desktop app (P7), each behind an #ifdef.
+    expect([...passed].sort()).toEqual(
+      [...required, 'DesktopDir', 'DesktopNotices', 'LauncherNotices'].sort(),
+    );
     expect(buildScript).toMatch(
       /if \(\$withLauncherNotices\) \{ \$isccArgs \+= "\/DLauncherNotices=/,
     );
     expect(script).toMatch(/^#ifdef LauncherNotices$/m);
+    expect(script).toMatch(/^#ifdef DesktopDir$/m);
+    expect(buildScript).toMatch(/if \(-not \$NoDesktop\) \{\s*\$isccArgs \+= "\/DDesktopDir=/);
     // The two with a default can still be passed by /D (the look and the size of the wizard).
     for (const name of ['WizardSize', 'WizardLook']) {
       expect(script).toMatch(new RegExp(`^#ifndef ${name}\\s*\\n\\s*#define ${name} "`, 'm'));
@@ -198,6 +203,58 @@ describe('the sources of the setup.exe', () => {
       '{app}\\staging\\ot.exe',
     ]);
     expect(testScript).toMatch(/update-state\.json/);
+  });
+
+  it('puts the desktop app in an optional component, checked by default, with the protocol and its removal (P7)', () => {
+    expect(section('Components')).toMatch(/^Name: "desktop"; [^\n]*Types: full custom$/m);
+    expect(section('Types')).toMatch(/^Name: "full";/m);
+    // The folder goes in {app}\desktop (the one the updater of P8 swaps), beside ot.exe, which the app
+    // finds one folder up.
+    expect(section('Files')).toContain(
+      'Source: "{#DesktopDir}\\*"; DestDir: "{app}\\desktop"; Components: desktop;',
+    );
+    expect(section('Icons')).toContain(
+      'Name: "{group}\\{cm:IconDesktop}"; Filename: "{app}\\desktop\\otheater.exe";',
+    );
+    // The protocol: HKCU only for me, HKLM for all users (HKA), and it opens the app with the address.
+    const registry = section('Registry');
+    expect(registry).toContain(
+      'Subkey: "Software\\Classes\\otheater"; ValueType: string; ValueData: "URL:OTheater"; Flags: uninsdeletekey;',
+    );
+    expect(registry).toContain('ValueName: "URL Protocol"; ValueData: ""');
+    expect(registry).toContain(
+      'Subkey: "Software\\Classes\\otheater\\shell\\open\\command"; ValueType: string; ValueData: """{app}\\desktop\\otheater.exe"" ""%1"""',
+    );
+    // Everything of the app goes at the uninstall, with what the updater left beside it.
+    const removals = [
+      ...section('UninstallDelete').matchAll(/^Type: filesandordirs; Name: "([^"]+)"/gm),
+    ].map((m) => m[1]);
+    expect(removals).toEqual([
+      '{app}\\desktop',
+      '{app}\\previous\\desktop',
+      '{app}\\staging\\desktop',
+    ]);
+    // A running app holds its files: it is ended with ot.exe, by its full path.
+    expect(routine('EndInstalledProcesses')).toContain("'{app}\\desktop\\otheater.exe'");
+    // The test of the setup checks all of it, with and without the component.
+    for (const text of [
+      "'HKCU:\\Software\\Classes\\otheater'",
+      "'/COMPONENTS='",
+      "'HKLM:\\Software\\Classes\\otheater\\shell\\open\\command'",
+      'previous\\desktop\\resources',
+    ]) {
+      expect(testScript).toContain(text);
+    }
+    // build.ps1 refuses a folder with no executable or no licenses of Electron and Chromium.
+    for (const name of ['otheater.exe', 'LICENSE', 'LICENSES.chromium.html']) {
+      expect(buildScript).toContain(`'${name}'`);
+    }
+    // The workflow fetches Electron and packages the app before the setup is built (N457).
+    expect(workflow).toContain('pnpm --filter @otheater/desktop fetch-electron');
+    expect(workflow).toContain('node tools/release/dist/cli.js desktop --target win32-x64');
+    expect(workflow.indexOf('fetch-electron')).toBeLessThan(
+      workflow.indexOf('./installer/inno/build.ps1'),
+    );
   });
 
   it('derives the version from the config the way build.ps1 does', () => {

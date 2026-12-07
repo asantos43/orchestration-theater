@@ -153,14 +153,34 @@ jobs:
           bytes=$(wc -c < "$exe")
           echo "${{ matrix.target }}: $bytes bytes"
           echo "- ${{ matrix.target }}: $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
-      # Release rehearsal (P9): the files as the release names them, otheater-<platform>[.exe] and
-      # THIRD_PARTY_NOTICES-<platform>.md. A workflow artifact for this run only: one day, no secret.
-      - name: Keep the executable and the notices for the rehearsal
+      # The desktop app of the release (Phase 13, P7; N457), only in the rehearsal of the release: the Electron
+      # zip is fetched here (the cache of the packager, checked by its checksums) and the release tool
+      # writes otheater-desktop-<version>-<platform>.tar.gz next to the executable. The other runs of this
+      # workflow (push, pull request) do not download Electron: the app is tested by dist-setup.yml and
+      # dist-install-sh.yml. Nothing is published.
+      - name: Fetch Electron (cache of the packager)
+        if: inputs.upload == true
+        timeout-minutes: 10
+        run: pnpm --filter @otheater/desktop fetch-electron
+      - name: Build the desktop app and its archive
+        if: inputs.upload == true
+        timeout-minutes: 15
+        env:
+          OT_RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node tools/release/dist/cli.js desktop --target ${{ matrix.target }} --out dist/sea ${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}
+          # With `desktop.shell` off in release.config.json the command writes no archive, and the release has none.
+          ls -l dist/sea/${{ matrix.target }}/otheater-desktop-*.tar.gz 2>/dev/null || echo "no desktop archive (desktop.shell is off)"
+      # Release rehearsal (P9): the files as the release names them, otheater-<platform>[.exe],
+      # THIRD_PARTY_NOTICES-<platform>.md and otheater-desktop-<version>-<platform>.tar.gz. A workflow artifact
+      # for this run only: one day, no secret.
+      - name: Keep the executable, the notices and the desktop app for the rehearsal
         if: inputs.upload == true
         run: |
           mkdir -p upload
           cp "dist/sea/${{ matrix.target }}/otheater${{ matrix.target == 'win32-x64' && '.exe' || '' }}" "upload/otheater-${{ matrix.target }}${{ matrix.target == 'win32-x64' && '.exe' || '' }}"
           cp "dist/sea/${{ matrix.target }}/THIRD_PARTY_NOTICES-${{ matrix.target }}.md" upload/
+          if ls dist/sea/${{ matrix.target }}/otheater-desktop-*.tar.gz >/dev/null 2>&1; then cp dist/sea/${{ matrix.target }}/otheater-desktop-*.tar.gz upload/; fi
       - name: Upload the rehearsal files
         if: inputs.upload == true
         uses: actions/upload-artifact@v4

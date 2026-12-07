@@ -25,6 +25,9 @@ on:
       - 'packages/daemon/src/commands/vault.ts'
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/sea/**'
+      - 'packages/desktop/**'
+      - 'tools/release/src/desktop*.ts'
+      - 'tools/release/src/tar*.ts'
   pull_request:
   workflow_dispatch:
 
@@ -53,7 +56,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/(service|vault)\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/(service|vault)\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/|packages/desktop/|tools/release/src/(desktop|tar)[^/]*\.ts$)'; then
             touched=true
           else
             touched=false
@@ -97,6 +100,20 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: node tools/release/dist/cli.js build --target ${{ matrix.target }} --out dist/sea
       - run: node tools/release/dist/cli.js smoke dist/sea/${{ matrix.target }}/otheater
+
+      # The desktop app (Phase 13, P7; N457): the Electron zip is fetched here (the cache of the packager,
+      # checked by its checksums), the release tool packages the app and writes the archive that the real
+      # install.sh test installs (OT_TEST_DESKTOP_ARCHIVE). Nothing is published.
+      - name: Fetch Electron (cache of the packager)
+        timeout-minutes: 10
+        run: pnpm --filter @otheater/desktop fetch-electron
+      - name: Build the desktop app
+        timeout-minutes: 15
+        run: |
+          node tools/release/dist/cli.js desktop --target ${{ matrix.target }} --out dist/sea
+          archive=$(ls dist/sea/${{ matrix.target }}/otheater-desktop-*.tar.gz)
+          ls -l "$archive"
+          echo "OT_TEST_DESKTOP_ARCHIVE=$PWD/$archive" >> "$GITHUB_ENV"
 
       # [N] A runner has no login session for the user, so `systemd --user` may have no bus. Linger
       # starts the user manager of the runner user (as in dist-service.yml); where it still does not

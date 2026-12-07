@@ -300,6 +300,7 @@ describe('notices per platform', () => {
     const packages = gatherPlatformNotices(selected).filter(
       (p) => `${p.name}@${p.version}` !== drop,
     );
+    const desktopApp = { title: 'Electron and Chromium (the desktop app; N457)', text: 'electron' };
     const extraSections =
       platform === 'win32-x64'
         ? [
@@ -309,8 +310,9 @@ describe('notices per platform', () => {
               text: 'crates',
             },
             { title: 'Inno Setup (the stub of the setup.exe; N412)', text: 'license' },
+            desktopApp,
           ]
-        : [];
+        : [desktopApp];
     return { text: renderNotices(packages, [], { platform, basis: 'bundle', extraSections }), ids };
   }
 
@@ -393,6 +395,17 @@ describe('notices per platform', () => {
       'section missing: Inno Setup (the stub of the setup.exe; N412)',
     );
     expect(rendered('darwin-arm64').text).not.toContain('Inno Setup');
+  });
+
+  it('every platform file carries the notice of Electron and Chromium (the desktop app, N457)', () => {
+    for (const platform of PLATFORM_IDS) {
+      const entry = rendered(platform);
+      expect(entry.text).toContain('## Electron and Chromium (the desktop app; N457)');
+      const without = entry.text.replace(/## Electron and Chromium[\s\S]*?(?=\n## |$)/, '');
+      expect(check(platform, without, entry.ids).findings.map((f) => f.message)).toContain(
+        'section missing: Electron and Chromium (the desktop app; N457)',
+      );
+    }
   });
 
   it('a heading inside a license text is not a package', () => {
