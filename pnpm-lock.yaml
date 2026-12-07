@@ -907,6 +907,15 @@ importers:
 
   tools/ci: {}
 
+  tools/claude-keymap-check:
+    dependencies:
+      '@otheater/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@otheater/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+
   tools/eslint-rules: {}
 
   tools/release:
