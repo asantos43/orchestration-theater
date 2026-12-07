@@ -1,10 +1,10 @@
 # 33. Plano da Fase 13
 
-Versão 1, de 2026-12-06. Este documento divide em passos a Fase 13 da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 13 — App desktop"), com as seções 5.13 (desktop e o mapa de teclas do Claude Desktop, N39) e 5.21 (atualização automática, N73). O formato segue o do [docs/32](32-PLANO-DA-FASE-12.md).
+Versão 2, de 2026-12-07 (a v1, de 2026-12-06, ganhou o resultado do P1 e a decisão da casca, N455). Este documento divide em passos a Fase 13 da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 13 — App desktop"), com as seções 5.13 (desktop e o mapa de teclas do Claude Desktop, N39) e 5.21 (atualização automática, N73). O formato segue o do [docs/32](32-PLANO-DA-FASE-12.md).
 
 A Fase 12 fechou no nível automático em 2026-12-05 (N441), e as escolhas [proposta] dela foram levadas ao dono até 2026-12-06 (N449, N450) [V: `git log`]. O roteiro do dono da Fase 12 ([docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) não bloqueia esta fase.
 
-Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde, por squash, sem o ok do dono em cada PR. O PR deste plano também. A exceção é a escolha do framework (D1): o P5 em diante só começa depois de o dono decidir a Q6/N7 com o resultado da medição do P1.
+Pela autorização do dono de 2026-11-29 ("Pode seguir com as proximas fases com a dispensa de OK para merge."; N354), os PRs desta fase mesclam com a CI verde, por squash, sem o ok do dono em cada PR. O PR deste plano também. A exceção era a escolha do framework (D1): o P5 em diante esperava o dono decidir a Q6/N7 com o resultado da medição do P1. Ele decidiu em 2026-12-07 (N455).
 
 **Regra central da fase:** o app é uma **casca fina** em volta da web da Fase 12. A janela carrega a web que o daemon serve (D2). O que o app acrescenta é só o que o navegador não dá: menu nativo, atalhos que o navegador reserva, bandeja, chat rápido global, link profundo `otheater://` e instalação junto do daemon. Nenhuma tela é desenhada de novo; a fidelidade continua conferida na web.
 
@@ -14,7 +14,7 @@ Foram tomadas pelo dono por múltipla escolha. Três são iguais à recomendaç�
 
 | D | N | Decisão |
 |---|---|---|
-| D1 | N451 | **Electron × Tauri por medição.** O P1 faz um spike dos dois com a web atual e mede tamanho, memória, fidelidade, teclas e custo na CI. O dono decide a Q6/N7 com o resultado. A recomendação levada ao dono era o Electron; ela fica como [proposta] até a medição. |
+| D1 | N451 | **Electron × Tauri por medição.** O P1 faz um spike dos dois com a web atual e mede tamanho, memória, fidelidade, teclas e custo na CI. O dono decide a Q6/N7 com o resultado. **Resultado (N455, 2026-12-07, igual à recomendação):** um contrato neutro de casca no P5, a casca Electron nos três sistemas e a casca Tauri no Windows num passo seguinte (P11), depois de medir as teclas numa sessão interativa. |
 | D2 | N452 | **A janela carrega a web do daemon.** Cliente fino: a janela abre a web que o daemon já serve (D4 da Fase 12, N388), com o código de uso único de `POST /v1/web/codes` trocado por cookie, como o `ot web`. A versão da web é sempre a do daemon, sem CORS nem outra autenticação. |
 | D3 | N453 | **O app vai nos instaladores atuais.** Ele entra no mesmo pacote do daemon (o `setup.exe` do Inno Setup, N412, e o `install.sh`), no mesmo release, e é atualizado pelo atualizador da N73, com a assinatura Ed25519 e a volta automática. O empacotador do framework só gera a pasta do app; o instalador e o atualizador próprios dele não entram. |
 | D4 | N454 | **Fechar a janela deixa o app na bandeja.** A chave `app.desktop.close` tem os modos `tray` (padrão: o app continua na bandeja, e o chat rápido global segue funcionando) e `quit` (o app sai). O daemon não para em nenhum dos dois. |
@@ -44,22 +44,24 @@ Lido no código em 2026-12-06 [V]:
 | Passo | Título | Onda | Depende de | Pode correr junto com | Estado |
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | feito |
-| P1 | Medição Electron × Tauri em `spikes/desktop-shell/` (D1), com o relatório ao dono | 1 | P0 | P2, P3, P4 | a fazer |
+| P1 | Medição Electron × Tauri em `spikes/desktop-shell/` (D1), com o relatório ao dono | 1 | P0 | P2, P3, P4 | feito (decidido na N455) |
 | P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | a fazer |
 | P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
-| P5 | `packages/desktop`: a janela com a web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | a fazer |
+| P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | a fazer |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | a fazer |
 | P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | a fazer |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | a fazer |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
+| P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
 
 **Ondas.**
 - **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.
 - **2:** P5 e P6, só depois da decisão da Q6/N7.
 - **3:** P7 e P8. O P8 pode começar logo depois da decisão, porque mexe só no atualizador.
 - **4:** P9 e P10.
+- **5:** P11, que não bloqueia o aceite da fase. A troca da casca do Windows só vale depois de o P11 passar no e2e e no instalador **[proposta]**.
 
 ## Critério de aceite
 
@@ -86,12 +88,14 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.desktop.instance` | `single` (um segundo app foca a janela que já existe), `multi` | P5 | [proposta] |
 | `app.desktop.no_service` | `assistant` (abre o assistente do daemon, 5.7, que instala o serviço), `message` (só explica e mostra o comando) | P5 | §10 (o assistente) e os modos [proposta] |
 | `app.desktop.zoom` | `remember` (guarda o zoom no layout `desktop`), `reset` | P5 | [proposta] |
-| `app.desktop.gpu` | `auto`, `off` (desliga a aceleração, para o Linux com problema de gráficos) | P5 | [proposta]; a forma depende do framework (R2) |
+| `app.desktop.gpu` | `auto`, `off` (desliga a aceleração, para o Linux com problema de gráficos) | P5 | [proposta]; no Electron, a troca de `app.disableHardwareAcceleration()` (R2) |
 | `app.quick_chat.shortcut` | `Ctrl+Alt+K` (o do Claude Desktop, N39), outra combinação, `off` | P6 | §5.13 |
 | `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | [proposta] |
 | `app.deep_link` | `on` (registra `otheater://` na instalação), `off` | P6 e P7 | §5.13 (copiar link) e os modos [proposta] |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
 | `app.keymap.preset` | `claude` (padrão no app), `agents`, `classic` | P3 | §5.13 (N39, N398) |
+
+A casca de cada alvo é uma **chave de build**, não de usuário: `desktop.shell` em cada alvo do `tools/release/release.config.json`, com os modos `electron` (padrão nos três alvos) e `tauri` **[proposta]** (N455). O P5 a cria; o P11 só muda o alvo `win32-x64` para `tauri` quando o Tauri passar.
 
 As opções do instalador não são chaves: `/COMPONENTS` do Inno Setup e `--desktop yes|no` do `install.sh` [proposta], com o app incluído por padrão.
 
@@ -131,6 +135,21 @@ O resultado vai num relatório em `spikes/desktop-shell/RESULTADO.md`, com as ma
 
 Nada do spike vai para o produto. Rodar o `cargo` e o `npm` do spike baixa dependências: os downloads entram só pela CI ou com o ok do dono, como os da Fase 10.
 
+**Resultado (2026-12-07)** [V: runs 47732585017 e 47735738396 do workflow `spike-desktop-shell`, PR #647; o relatório completo é o `spikes/desktop-shell/RESULTADO.md`]:
+
+| Medida | Electron | Tauri |
+|---|---|---|
+| Pasta do app (Linux, Windows, macOS) | 274, 358 e 257 MiB | 12, 9,3 e 10,7 MiB |
+| Build na CI | de 2 a 11 s | de 145 a 317 s |
+| Memória (PSS no Linux) | 387 MiB | 549 MiB |
+| Fidelidade (limite 0,002) | passa do limite; mais perto da referência nas 9 telas | passa do limite |
+| Teclas | iguais no Linux e no macOS | variam por sistema |
+| Atalho global, bandeja, fechar para a bandeja | ok nos três sistemas | ok nos três sistemas |
+| Pacotes do sistema no Linux | nenhum | 170 pacotes (252 MiB) |
+| Avisos de licença | 5,3 MiB | de 2,0 a 2,3 MiB |
+
+As teclas no Windows ficaram [N] nas duas cascas: o runner não tem sessão interativa. Por isso a casca do Windows fica no Electron até o P11 medir as teclas do Tauri numa sessão interativa. Com o resultado, o dono decidiu a Q6/N7 (N455).
+
 ### P2. O que o app pede ao daemon
 
 Sem framework, para servir aos dois:
@@ -154,7 +173,9 @@ Uma ferramenta em `tools/claude-keymap-check/` lê, na máquina do dono, os acel
 
 ### P5. `packages/desktop`
 
-Depois da decisão da Q6/N7:
+Depois da decisão da Q6/N7 (N455):
+- **Contrato neutro de casca:** uma interface que o resto do app usa sem saber a casca: janela, bandeja, menu, atalho global, instância única, link profundo, abrir fora e o pedido de sair. O contrato fica em TypeScript em `packages/desktop`; a casca Electron o implementa no processo principal, e a Tauri (P11) o implementará pelos comandos do Rust **[proposta]** quanto aos nomes e à forma.
+- **Casca Electron** nos três sistemas, escolhida pela chave de build `desktop.shell` (padrão `electron`). O menu usa o `toElectronAccelerator` do P3.
 - **Janela:** chama `ot web --json` e carrega a URL. Sem daemon, segue `app.desktop.no_service`: abre o assistente de configuração do daemon (5.7) e, com o serviço no ar, carrega a web.
 - **Instância única, bandeja e fechar** (D4, `app.desktop.close`). Sair pela bandeja ou por Ctrl+Q fecha só o app; o daemon continua.
 - **Menu nativo** gerado pelo `desktopMenu` (P3), com as teclas ativas do preset e dos `overrides`.
@@ -188,6 +209,14 @@ Depois da decisão da Q6/N7:
 ### P10. Aceite da fase
 
 O aceite automático é o P9 verde. O roteiro do dono, em `docs/reference/phase13-acceptance.md`, fica com o que exige o dono: instalar pelo release na máquina dele, o olhar visual, a conferência do P4 e as teclas num Mac de verdade. O roteiro diz o que já foi coberto pela CI.
+
+### P11. A casca Tauri no Windows
+
+Depois do aceite, sem bloqueá-lo (N455):
+- **Medir as teclas** do Tauri no Windows numa sessão interativa (no Windows do dono ou num runner com sessão de usuário), as mesmas combinações da N39 do P1. Se o WebView2 segurar alguma tecla que o Electron entrega, o resultado volta ao dono antes da troca.
+- **Casca Tauri** atrás do mesmo contrato do P5, com o `toTauriAccelerator` do P3 e o plugin oficial `global-shortcut` [S].
+- **Release e instalador:** o alvo `win32-x64` passa a `desktop.shell: tauri`; o Inno Setup instala a pasta do Tauri; o atualizador da N73 troca a pasta como no P8; os avisos de licença do Tauri entram na política.
+- **e2e e instalação:** os mesmos do P9 no Windows, com o `tauri-driver` [S].
 
 ## Fora desta fase
 
