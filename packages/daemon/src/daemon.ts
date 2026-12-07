@@ -263,6 +263,7 @@ import { launchApplier } from './updates/apply/launch.js';
 import { layoutOf } from './updates/apply/layout.js';
 import { exists as pathExists } from './updates/apply/swap.js';
 import { UpdateChecker } from './updates/checker.js';
+import { desktopRouteFromConfig } from './updates/desktop-route.js';
 import { detectInstallKind, updatePlatform, type UpdateInstallKind } from './updates/install.js';
 import { embeddedPublicKeyPem } from './updates/key.js';
 import { createUpdateSource, type FetchFunction } from './updates/source.js';
@@ -397,9 +398,11 @@ export interface UpdatesOptions {
   /** The elevated launch of the setup; default: the real one (PowerShell, UAC). Tests give a fake. */
   readonly setupLauncher?: SetupLauncher | undefined;
   /**
-   * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]): the mode
-   * (`app.desktop.update_restart`, once that key exists; `idle` by default) and the waits. The
-   * installation takes the app in the update only when `desktop/` is beside the executable.
+   * What an update does with the desktop app when it is open (Phase 13, P8; [proposta]): the mode and
+   * the waits. Default (P8b): built from the configuration in force (`app.desktop.update_restart`,
+   * `update_quit_timeout`, `update_ask_timeout`, `update_poll`; `desktopRouteFromConfig`), read at the
+   * moment of each update. Tests give their own route. The installation takes the app in the update
+   * only when `desktop/` is beside the executable.
    */
   readonly desktop?: DesktopRoute | undefined;
 }
@@ -2555,7 +2558,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       idlePollMs: wanted?.idlePollMs,
       reportPollMs: wanted?.reportPollMs,
       stableMs: wanted?.stableMs,
-      desktop: wanted?.desktop,
+      desktop: wanted?.desktop ?? desktopRouteFromConfig(config),
     });
     updatesChecker = new UpdateChecker({
       settings: config.updates,

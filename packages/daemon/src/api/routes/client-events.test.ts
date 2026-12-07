@@ -87,6 +87,11 @@ const VALID: Readonly<Record<(typeof DESKTOP_EVENT_TYPES)[number], unknown>> = {
   'desktop.deep_link.opened': { route: 'scenario' },
   'desktop.deep_link.rejected': { reason: 'scheme' },
   'desktop.gpu_fallback': { reason: 'init_failed' },
+  'desktop.tray_unavailable': {},
+  'desktop.navigation_blocked': { kind: 'file' },
+  'desktop.config_unreadable': {},
+  'desktop.event_stream_failed': { reason: 'unreachable' },
+  'desktop.presence_unavailable': { reason: 'write_failed' },
 };
 
 describe('POST /v1/client-events', () => {

@@ -29,6 +29,39 @@ describe('hot reload of the configuration (N188)', () => {
     expect(live.security.catalog_probe).toBe('allow');
   });
 
+  it('takes in the update keys of app.desktop alone, not the rest of app (Phase 13, P8b)', () => {
+    for (const key of [
+      'update_restart',
+      'update_quit_timeout',
+      'update_ask_timeout',
+      'update_poll',
+    ]) {
+      expect(isHotPath(`app.desktop.${key}`), key).toBe(true);
+    }
+    for (const path of [
+      'app.desktop.close',
+      'app.desktop.gpu',
+      'app.desktop',
+      'app.quick_chat.target',
+    ]) {
+      expect(isHotPath(path), path).toBe(false);
+    }
+    const live = parseConfig('app:\n  desktop:\n    close: tray\n    update_restart: idle\n');
+    const desktop = live.app.desktop;
+    const next = parseConfig(
+      'app:\n  desktop:\n    close: quit\n    update_restart: ask\n    update_quit_timeout: 2m\n    update_ask_timeout: 10m\n    update_poll: 1s\n',
+    );
+    applyHotSections(live, next, ['app.desktop.update_restart']);
+    expect(live.app.desktop).toBe(desktop);
+    expect(live.app.desktop).toMatchObject({
+      update_restart: 'ask',
+      update_quit_timeout: 120_000,
+      update_ask_timeout: 600_000,
+      update_poll: 1_000,
+      close: 'tray',
+    });
+  });
+
   it('takes in the executors and the budget and local blocks of a profile (P23), not the rest of profiles', () => {
     expect(isHotPath('executors.sonnet-high@claude-code/main')).toBe(true);
     expect(isHotPath('executors.on_register')).toBe(true);

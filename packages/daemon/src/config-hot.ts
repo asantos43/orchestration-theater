@@ -28,6 +28,12 @@ import type { DaemonConfig } from './config.js';
  * edition of the configuration) reaches the next session at once; a session already open keeps
  * what it got. The rest of `security` shapes the adapters at the start and waits for a restart.
  *
+ * Phase 13, P8b [proposta]: the four keys of `app.desktop` that the update coordinator reads
+ * (`update_restart`, `update_quit_timeout`, `update_ask_timeout`, `update_poll`) are hot. The daemon
+ * hands the coordinator a route whose fields read `config.app.desktop` at the moment of the update
+ * (`desktopRouteFromConfig`), so a change of the file reaches the next update with no restart. The
+ * other keys of `app.desktop` are read by the app, which asks `GET /v1/config` when it starts.
+ *
  * The reload replaces the sections IN PLACE, so every service that holds the `config` object sees
  * the new values without being told. A play already open keeps the limits it opened with (the play
  * copies `limits.*` when it opens), which is how `limits` always worked.
@@ -40,9 +46,17 @@ export type HotConfigSection = (typeof HOT_CONFIG_SECTIONS)[number];
 /** The blocks of `profiles.<id>` that a running daemon takes in (the other one, `codex_link`, wires the quota at the start). */
 const HOT_PROFILE_BLOCKS: readonly string[] = ['budget', 'local'];
 
+/** The keys of `app.desktop` that a running daemon takes in (the ones of the update of the app, P8b). */
+export const HOT_APP_DESKTOP_KEYS: readonly string[] = [
+  'update_restart',
+  'update_quit_timeout',
+  'update_ask_timeout',
+  'update_poll',
+];
+
 /**
  * Whether the dotted key path applies without a restart: the sections of {@link HOT_CONFIG_SECTIONS},
- * `executors.*`, `bundles.presets.*`, `security.unenforced` (N405), and the `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
+ * `executors.*`, `bundles.presets.*`, `security.unenforced` (N405), the update keys of `app.desktop` (P8b), and the `budget` and `local` blocks of a profile (`profiles.<client>/<name>.budget...`). A profile name
  * with a dot cannot be told from a deeper key, so its path is the conservative answer (restart).
  */
 export function isHotPath(path: string): boolean {
@@ -54,6 +68,10 @@ export function isHotPath(path: string): boolean {
   if (head === 'executors') return true;
   // N405: only this key of `security`; the layers and the rest are built at the start.
   if (head === 'security' && second === 'unenforced' && third === undefined) return true;
+  // P8b: only the keys of the update of the app; the rest of `app` is read at the start.
+  if (head === 'app' && second === 'desktop' && third !== undefined) {
+    return HOT_APP_DESKTOP_KEYS.includes(third);
+  }
   if (head === 'bundles' && second === 'presets') return true;
   if (head === 'profiles' && second?.includes('/') === true) {
     return third === undefined || HOT_PROFILE_BLOCKS.includes(third);
@@ -150,6 +168,14 @@ export function applyHotSections(
   if (touches('security')) {
     // N405: the mode is copied alone; the other keys of `security` stay as the start built them.
     live.security.unenforced = next.security.unenforced;
+  }
+  if (touches('app')) {
+    // P8b: the update keys are copied alone; the rest of `app.desktop` is read by the app at its start.
+    for (const key of HOT_APP_DESKTOP_KEYS) {
+      (live.app.desktop as Record<string, unknown>)[key] = (
+        next.app.desktop as Record<string, unknown>
+      )[key];
+    }
   }
   if (touches('profiles')) syncProfileEntries(live, next);
 }

@@ -176,6 +176,15 @@ export const nativeImage = {
 export const dialog = {
   showMessageBox(options: Record<string, unknown>): Promise<{ response: number }> {
     fake.dialogs.push(options);
+    if (fake.dialogHangs) {
+      // A dialog nobody answers: it ends when the signal of the shell aborts it, as Electron does.
+      const signal = options.signal as AbortSignal | undefined;
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          reject(new Error('aborted'));
+        });
+      });
+    }
     return Promise.resolve({ response: fake.dialogResponse });
   },
 };
@@ -243,6 +252,7 @@ export const fake = {
   applicationMenu: undefined as readonly Template[] | undefined,
   dialogs: [] as Record<string, unknown>[],
   dialogResponse: 0,
+  dialogHangs: false,
   shortcuts: new Map<string, () => void>(),
   shortcutAccepts: true,
   shortcutThrows: false,
@@ -269,6 +279,7 @@ export function resetFake(): void {
   fake.applicationMenu = undefined;
   fake.dialogs = [];
   fake.dialogResponse = 0;
+  fake.dialogHangs = false;
   fake.shortcuts = new Map();
   fake.shortcutAccepts = true;
   fake.shortcutThrows = false;

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DesktopApp, HIDDEN_FLAG, TRAY_QUIT, TRAY_SHOW } from './app.js';
 import {
+  DATA_DIR,
   harness,
   scriptedOt,
   WEB_ORIGIN,
@@ -453,5 +454,311 @@ describe('DesktopApp: menu, shortcuts and events', () => {
     await app.run();
     expect(h.shell.messages[0]?.message).toContain('no catalog');
     expect(h.shell.quits).toBe(1);
+  });
+});
+
+describe('DesktopApp: the presence file (P8b)', () => {
+  it('writes it after the page loads, with the pid, the version, the executable and the start', async () => {
+    const h = await harness(build);
+    await h.make({ now: () => 1_000_000 }).run();
+    expect(h.presence.writes).toEqual([
+      {
+        dataDir: DATA_DIR,
+        presence: {
+          v: 1,
+          pid: 4242,
+          version: '9.9.9',
+          exe: '/opt/otheater/desktop/otheater-desktop',
+          startedAt: 1_000_000,
+        },
+      },
+    ]);
+  });
+
+  it('removes it on quit, when the pid in it is its own', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.presence.removes).toEqual([{ dataDir: DATA_DIR, pid: 4242 }]);
+    expect(h.presence.files.size).toBe(0);
+  });
+
+  it('leaves the file of another app in place', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    const other = { v: 1 as const, pid: 7, version: '9', exe: '/x', startedAt: 1 };
+    h.presence.files.set(DATA_DIR, other);
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.presence.files.get(DATA_DIR)).toEqual(other);
+  });
+
+  it('says so when `ot web` gave no data folder, and writes nothing', async () => {
+    const h = await harness(build, { ot: scriptedOt([webOk(WEB_URL, null)]).run });
+    await h.make().run();
+    expect(h.presence.writes).toEqual([]);
+    await vi.waitFor(() => {
+      expect(h.api.events).toContainEqual({
+        type: 'desktop.presence_unavailable',
+        data: { reason: 'no_data_dir' },
+      });
+    });
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.presence.removes).toEqual([]);
+  });
+
+  it('says so when the file cannot be written, and does not try to remove it', async () => {
+    const h = await harness(build);
+    h.presence.writeError = new Error('read-only');
+    await h.make().run();
+    await vi.waitFor(() => {
+      expect(h.api.events).toContainEqual({
+        type: 'desktop.presence_unavailable',
+        data: { reason: 'write_failed' },
+      });
+    });
+    expect(h.logs.some((log) => log.level === 'warn' && log.message.includes('read-only'))).toBe(
+      true,
+    );
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.presence.removes).toEqual([]);
+  });
+
+  it('still quits when the file cannot be removed', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.presence.removeError = new Error('busy');
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.logs.some((log) => log.message.includes('busy'))).toBe(true);
+  });
+});
+
+describe('DesktopApp: the quit the daemon asks for an update (P8b)', () => {
+  const NOW = 5_000_000;
+  const request = (extra: Record<string, unknown> = {}) => ({
+    version: '1.2.3',
+    mode: 'idle' as const,
+    timeoutMs: 60_000,
+    at: NOW,
+    ...extra,
+  });
+
+  async function started(overrides: Parameters<Harness['make']>[0] = {}) {
+    const h = await harness(build);
+    const app = h.make({ now: () => NOW, ...overrides });
+    await app.run();
+    const watcher = h.api.watcher;
+    if (watcher === undefined) throw new Error('the app did not listen to the stream');
+    return { h, app, watcher };
+  }
+
+  it('listens once the page has a session, and stops when it quits', async () => {
+    const { h } = await started();
+    expect(h.api.watches).toBe(1);
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.api.stops).toBe(1);
+  });
+
+  it('does not listen without a session', async () => {
+    const h = await harness(build);
+    h.shell.window.cookie = undefined;
+    await h.make().run();
+    expect(h.api.watches).toBe(0);
+  });
+
+  it('in idle mode quits now, for the reason update, and takes the presence file away', async () => {
+    const { h, watcher } = await started();
+    watcher.onRequest(request());
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.shell.confirms).toEqual([]);
+    expect(h.api.events).toContainEqual({
+      type: 'desktop.quit',
+      data: { reason: 'update', uptimeMs: 0 },
+    });
+    expect(h.presence.files.size).toBe(0);
+  });
+
+  it('in idle mode waits while the hook says the app is busy', async () => {
+    let busy = true;
+    const { h, watcher } = await started({ isIdle: () => !busy });
+    watcher.onRequest(request());
+    await Promise.resolve();
+    expect(h.shell.quits).toBe(0);
+    busy = false;
+    watcher.onRequest(request());
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+  });
+
+  it('in ask mode asks, with the version, and quits on yes', async () => {
+    const { h, watcher } = await started();
+    h.shell.confirmAnswers = [true];
+    watcher.onRequest(request({ mode: 'ask', timeoutMs: 300_000 }));
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    const prompt = h.shell.confirms[0];
+    expect(prompt?.message).toContain('1.2.3');
+    expect(prompt).toMatchObject({ yes: 'Restart now', no: 'Later', timeoutMs: 300_000 });
+    expect(h.api.events).toContainEqual({
+      type: 'desktop.quit',
+      data: { reason: 'update', uptimeMs: 0 },
+    });
+  });
+
+  it('in ask mode keeps running on no, and on no answer', async () => {
+    const { h, watcher } = await started();
+    h.shell.confirmAnswers = [false];
+    watcher.onRequest(request({ mode: 'ask' }));
+    await vi.waitFor(() => {
+      expect(h.shell.confirms).toHaveLength(1);
+    });
+    await Promise.resolve();
+    expect(h.shell.quits).toBe(0);
+    expect(h.presence.files.size).toBe(1);
+    // The shell answers "no" at the end of the time; the next request asks again.
+    watcher.onRequest(request({ mode: 'ask' }));
+    await vi.waitFor(() => {
+      expect(h.shell.confirms).toHaveLength(2);
+    });
+    expect(h.shell.quits).toBe(0);
+  });
+
+  it('gives the dialog what is left of the time of the request', async () => {
+    const { h, watcher } = await started();
+    watcher.onRequest(request({ mode: 'ask', timeoutMs: 300_000, at: NOW - 100_000 }));
+    await vi.waitFor(() => {
+      expect(h.shell.confirms).toHaveLength(1);
+    });
+    expect(h.shell.confirms[0]?.timeoutMs).toBe(200_000);
+  });
+
+  it('asks once at a time', async () => {
+    const { h, watcher } = await started();
+    let answer: (yes: boolean) => void = () => undefined;
+    h.shell.confirmAnswers = [
+      new Promise<boolean>((resolve) => {
+        answer = resolve;
+      }),
+    ];
+    watcher.onRequest(request({ mode: 'ask' }));
+    watcher.onRequest(request({ mode: 'ask' }));
+    await vi.waitFor(() => {
+      expect(h.shell.confirms).toHaveLength(1);
+    });
+    answer(false);
+    await Promise.resolve();
+    expect(h.shell.confirms).toHaveLength(1);
+    expect(h.shell.quits).toBe(0);
+  });
+
+  it('ignores a request that is past its time (a replay after a reconnection)', async () => {
+    const { h, watcher } = await started();
+    watcher.onRequest(request({ at: NOW - 60_001 }));
+    watcher.onRequest(request({ mode: 'ask', at: NOW - 60_001 }));
+    await Promise.resolve();
+    expect(h.shell.quits).toBe(0);
+    expect(h.shell.confirms).toEqual([]);
+  });
+
+  it('ignores a request while it is already quitting', async () => {
+    const { h, watcher } = await started();
+    h.shell.quitRequested?.('user');
+    watcher.onRequest(request({ mode: 'ask' }));
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+    expect(h.shell.confirms).toEqual([]);
+    expect(h.api.events.filter((event) => event.type === 'desktop.quit')).toHaveLength(1);
+  });
+
+  it('logs a failure of the stream and tells the daemon, with the reason', async () => {
+    const { h, watcher } = await started();
+    watcher.onProblem('unreachable');
+    await vi.waitFor(() => {
+      expect(h.api.events).toContainEqual({
+        type: 'desktop.event_stream_failed',
+        data: { reason: 'unreachable' },
+      });
+    });
+    expect(h.logs.some((log) => log.level === 'warn' && log.message.includes('unreachable'))).toBe(
+      true,
+    );
+  });
+
+  it('survives a question that fails', async () => {
+    const { h, watcher } = await started();
+    h.shell.confirm = () => Promise.reject(new Error('no dialog'));
+    watcher.onRequest(request({ mode: 'ask' }));
+    await vi.waitFor(() => {
+      expect(h.logs.some((log) => log.message.includes('no dialog'))).toBe(true);
+    });
+    expect(h.shell.quits).toBe(0);
+  });
+});
+
+describe('DesktopApp: what only went to the log now is an event too (P8b)', () => {
+  it('tells the daemon the system has no tray', async () => {
+    const h = await harness(build);
+    h.shell.trayAvailable = false;
+    await h.make().run();
+    await vi.waitFor(() => {
+      expect(h.api.events).toContainEqual({ type: 'desktop.tray_unavailable', data: {} });
+    });
+  });
+
+  it('tells the daemon the configuration could not be read', async () => {
+    const h = await harness(build);
+    h.api.configError = new Error('500');
+    await h.make().run();
+    await vi.waitFor(() => {
+      expect(h.api.events).toContainEqual({ type: 'desktop.config_unreadable', data: {} });
+    });
+  });
+
+  it('tells the daemon about a blocked navigation by kind, never by address', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    const nav = h.shell.window.onNav;
+    nav?.('file:///etc/passwd');
+    nav?.('data:text/html,x');
+    nav?.('javascript:alert(1)');
+    nav?.('otheater://open');
+    nav?.('smb://host/share');
+    nav?.('not a url');
+    nav?.('https://example.com/docs');
+    const blocked = (): unknown[] =>
+      h.api.events.filter((event) => event.type === 'desktop.navigation_blocked');
+    await vi.waitFor(() => {
+      expect(blocked()).toHaveLength(6);
+    });
+    expect(blocked()).toEqual([
+      { type: 'desktop.navigation_blocked', data: { kind: 'file' } },
+      { type: 'desktop.navigation_blocked', data: { kind: 'data' } },
+      { type: 'desktop.navigation_blocked', data: { kind: 'javascript' } },
+      { type: 'desktop.navigation_blocked', data: { kind: 'otheater' } },
+      { type: 'desktop.navigation_blocked', data: { kind: 'other' } },
+      { type: 'desktop.navigation_blocked', data: { kind: 'other' } },
+    ]);
   });
 });

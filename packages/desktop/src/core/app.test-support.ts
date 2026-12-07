@@ -2,9 +2,10 @@
 import { fileURLToPath } from 'node:url';
 import type { DesktopAccelerator, DesktopMenuGroup } from '@otheater/client';
 import { loadUiCatalogs } from '@otheater/client/node';
-import type { ClientEvent } from '@otheater/protocol';
+import type { ClientEvent, DesktopPresence } from '@otheater/protocol';
 import type {
   CloseDecision,
+  ConfirmPrompt,
   GpuProblem,
   MenuResult,
   NavigationDecision,
@@ -20,8 +21,9 @@ import type {
   ShellWindow,
 } from '../shell/contract.js';
 import type { DesktopApp, DesktopAppOptions, DesktopResources } from './app.js';
-import type { DaemonApi } from './daemon-api.js';
+import type { DaemonApi, QuitWatchHandlers } from './daemon-api.js';
 import type { OtRun, OtRunner } from './ot-process.js';
+import type { PresenceStore } from './presence.js';
 import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './settings.js';
 import type { DesktopState, StateStore } from './state-store.js';
 import { loadDesktopTexts } from './texts.js';
@@ -139,6 +141,9 @@ export class FakeShell implements Shell {
   /** The answers to the dialog of the missing daemon, one per prompt; `quit` when it runs out. */
   answers: NoServiceChoice[] = [];
   messages: { title: string; message: string }[] = [];
+  /** The questions "restart to update?", and the answers, one per question (`false` when it runs out). */
+  confirms: ConfirmPrompt[] = [];
+  confirmAnswers: (boolean | Promise<boolean>)[] = [];
   quitRequested: ((reason: 'user' | 'system') => void) | undefined;
   gpuProblem: ((problem: GpuProblem) => void) | undefined;
   deepLink: ((link: string) => void) | undefined;
@@ -185,6 +190,10 @@ export class FakeShell implements Shell {
   promptNoService(prompt: NoServicePrompt): Promise<NoServiceChoice> {
     this.prompts.push(prompt);
     return Promise.resolve(this.answers.shift() ?? 'quit');
+  }
+  confirm(prompt: ConfirmPrompt): Promise<boolean> {
+    this.confirms.push(prompt);
+    return Promise.resolve(this.confirmAnswers.shift() ?? false);
   }
   showMessage(title: string, message: string): Promise<void> {
     this.messages.push({ title, message });
@@ -234,8 +243,42 @@ export function configFor(settings: DesktopSettings): Record<string, unknown> {
   };
 }
 
+/** The presence file in memory: what was written, in order, and what is there now. */
+export class FakePresence implements PresenceStore {
+  /** The file of each data folder, as the app left it. */
+  files = new Map<string, DesktopPresence>();
+  writes: { dataDir: string; presence: DesktopPresence }[] = [];
+  removes: { dataDir: string; pid: number }[] = [];
+  writeError: Error | undefined;
+  removeError: Error | undefined;
+  write(dataDir: string, presence: DesktopPresence): Promise<void> {
+    if (this.writeError !== undefined) return Promise.reject(this.writeError);
+    this.writes.push({ dataDir, presence });
+    this.files.set(dataDir, presence);
+    return Promise.resolve();
+  }
+  remove(dataDir: string, pid: number): Promise<void> {
+    this.removes.push({ dataDir, pid });
+    if (this.removeError !== undefined) return Promise.reject(this.removeError);
+    // The same rule as the real store: the file of another pid stays.
+    if (this.files.get(dataDir)?.pid === pid) this.files.delete(dataDir);
+    return Promise.resolve();
+  }
+}
+
 export class FakeApi implements DaemonApi {
   events: ClientEvent[] = [];
+  /** The handlers of the stream of quit requests, once the app listens; the test fires them. */
+  watcher: QuitWatchHandlers | undefined;
+  watches = 0;
+  stops = 0;
+  watchQuitRequests(handlers: QuitWatchHandlers): () => void {
+    this.watches += 1;
+    this.watcher = handlers;
+    return () => {
+      this.stops += 1;
+    };
+  }
   config: Readonly<Record<string, unknown>> = {};
   configError: Error | undefined;
   sendError: Error | undefined;
@@ -254,10 +297,12 @@ export class FakeApi implements DaemonApi {
 export const WEB_URL = 'http://127.0.0.1:41500/?code=abc';
 export const WEB_ORIGIN = 'http://127.0.0.1:41500';
 
-export function webOk(url = WEB_URL): OtRun {
+export const DATA_DIR = '/data/otheater';
+
+export function webOk(url = WEB_URL, dataDir: string | null = DATA_DIR): OtRun {
   return {
     exitCode: 0,
-    stdout: `${JSON.stringify({ url, expiresAt: '2026-12-07T12:00:00.000Z' })}\n`,
+    stdout: `${JSON.stringify({ url, expiresAt: '2026-12-07T12:00:00.000Z', ...(dataDir === null ? {} : { dataDir }) })}\n`,
     stderr: '',
   };
 }
@@ -291,6 +336,7 @@ export function scriptedOt(runs: readonly OtRun[]): {
 export interface Harness {
   readonly shell: FakeShell;
   readonly api: FakeApi;
+  readonly presence: FakePresence;
   readonly state: MemoryState;
   readonly logs: { level: string; message: string }[];
   readonly options: DesktopAppOptions;
@@ -307,6 +353,7 @@ export async function harness(
 ): Promise<Harness> {
   const shell = new FakeShell();
   const api = new FakeApi();
+  const presence = new FakePresence();
   const state = new MemoryState();
   const logs: { level: string; message: string }[] = [];
   const resources = await loadResources();
@@ -322,10 +369,14 @@ export async function harness(
     createApi: () => api,
     cookieWait: { attempts: 2, delayMs: 0, sleep: () => Promise.resolve() },
     quitFlushMs: 20,
+    presence,
+    pid: 4242,
+    exe: '/opt/otheater/desktop/otheater-desktop',
   };
   return {
     shell,
     api,
+    presence,
     state,
     logs,
     options: base,

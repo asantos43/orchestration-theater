@@ -26,5 +26,13 @@
     "show": "Abrir o OTheater",
     "quit": "Sair",
     "tooltip": "OTheater"
+  },
+  "update": {
+    "ask": {
+      "title": "Reiniciar para atualizar?",
+      "message": "Reiniciar agora para atualizar para {{version}}? O app fecha e abre de novo sozinho.",
+      "yes": "Reiniciar agora",
+      "no": "Depois"
+    }
   }
 }

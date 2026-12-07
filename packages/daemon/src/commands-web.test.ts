@@ -174,8 +174,10 @@ describe('ot web', () => {
       expect(opened).toEqual([]);
       expect(err).toEqual([]);
       expect(out).toHaveLength(1);
-      const line = JSON.parse(out[0] ?? '') as { url: string; expiresAt: string };
-      expect(Object.keys(line).sort()).toEqual(['expiresAt', 'url']);
+      const line = JSON.parse(out[0] ?? '') as { url: string; expiresAt: string; dataDir: string };
+      expect(Object.keys(line).sort()).toEqual(['dataDir', 'expiresAt', 'url']);
+      // The data folder of the daemon: where the app leaves its presence file (Phase 13, P8b).
+      expect(line.dataDir).toBe(dir);
       const address = new URL(line.url);
       expect(address.origin).toBe(api.url);
       expect((address.searchParams.get('code') ?? '').length).toBeGreaterThanOrEqual(16);

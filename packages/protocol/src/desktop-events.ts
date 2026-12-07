@@ -22,6 +22,11 @@ export const DESKTOP_EVENT_TYPES = [
   'desktop.deep_link.opened',
   'desktop.deep_link.rejected',
   'desktop.gpu_fallback',
+  'desktop.tray_unavailable',
+  'desktop.navigation_blocked',
+  'desktop.config_unreadable',
+  'desktop.event_stream_failed',
+  'desktop.presence_unavailable',
 ] as const;
 export type DesktopEventType = (typeof DESKTOP_EVENT_TYPES)[number];
 
@@ -122,6 +127,57 @@ export const DESKTOP_GPU_FALLBACK_REASONS = ['init_failed', 'crash'] as const;
 /** `desktop.gpu_fallback`: the app turned the graphics acceleration off after a failure of the engine. */
 export const DesktopGpuFallbackPayloadSchema = z.strictObject({
   reason: z.enum(DESKTOP_GPU_FALLBACK_REASONS),
+});
+
+/** `desktop.tray_unavailable`: the system has no tray (or refused the icon); the app runs without it. No fields. */
+export const DesktopTrayUnavailablePayloadSchema = z.strictObject({});
+
+/**
+ * What a blocked navigation was heading to, by kind, never the address: a `file:` / `data:` /
+ * `javascript:` link, the scheme of the app (`otheater:`, which has its own door) or any other scheme
+ * (`other`; also an address that could not be read).
+ */
+export const DESKTOP_NAVIGATION_BLOCKED_KINDS = [
+  'file',
+  'data',
+  'javascript',
+  'otheater',
+  'other',
+] as const;
+
+/** `desktop.navigation_blocked`: the window tried to go to a page that is not web and the app refused. */
+export const DesktopNavigationBlockedPayloadSchema = z.strictObject({
+  kind: z.enum(DESKTOP_NAVIGATION_BLOCKED_KINDS),
+});
+
+/** `desktop.config_unreadable`: the app could not read the settings of the daemon and used its defaults. No fields. */
+export const DesktopConfigUnreadablePayloadSchema = z.strictObject({});
+
+/**
+ * Why the event stream of the app (where the daemon asks it to quit for an update) failed: the daemon did
+ * not answer (`unreachable`), refused the session (`rejected`) or sent something the app cannot read
+ * (`invalid`).
+ */
+export const DESKTOP_EVENT_STREAM_FAIL_REASONS = ['unreachable', 'rejected', 'invalid'] as const;
+
+/**
+ * `desktop.event_stream_failed` ([proposta]): the app lost or could not open its event stream. It is
+ * written once per outage (at the first failure), not at every retry; the app keeps retrying with the
+ * backoff of the client. While it is down the app does not hear the request to quit for an update.
+ */
+export const DesktopEventStreamFailedPayloadSchema = z.strictObject({
+  reason: z.enum(DESKTOP_EVENT_STREAM_FAIL_REASONS),
+});
+
+/** Why the app could not leave its presence file: the daemon did not say where its data folder is, or the write failed. */
+export const DESKTOP_PRESENCE_UNAVAILABLE_REASONS = ['no_data_dir', 'write_failed'] as const;
+
+/**
+ * `desktop.presence_unavailable` ([proposta]): the app could not write `desktop-presence.json`, so an
+ * update does not know the app is open and swaps its folder without asking it to quit.
+ */
+export const DesktopPresenceUnavailablePayloadSchema = z.strictObject({
+  reason: z.enum(DESKTOP_PRESENCE_UNAVAILABLE_REASONS),
 });
 
 /**

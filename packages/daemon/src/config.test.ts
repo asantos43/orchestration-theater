@@ -1805,6 +1805,9 @@ describe('the ! command (N43, N187)', () => {
         zoom: 'remember',
         gpu: 'auto',
         update_restart: 'idle',
+        update_quit_timeout: 60_000,
+        update_ask_timeout: 300_000,
+        update_poll: 500,
       },
     });
     expect(config.terminal).toEqual({
@@ -3349,6 +3352,9 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       zoom: 'remember',
       gpu: 'auto',
       update_restart: 'idle',
+      update_quit_timeout: 60_000,
+      update_ask_timeout: 300_000,
+      update_poll: 500,
     });
     const modes = {
       close: ['tray', 'quit'],
@@ -3362,12 +3368,33 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     for (const [key, values] of Object.entries(modes)) {
       for (const value of values) {
         const desktop = parseConfig(`app:\n  desktop:\n    ${key}: ${value}\n`).app
-          .desktop as Record<string, string>;
+          .desktop as unknown as Record<string, string>;
         expect(desktop[key]).toBe(value);
       }
       expect(() => parseConfig(`app:\n  desktop:\n    ${key}: nope\n`)).toThrow(InvalidInput);
     }
     expect(() => parseConfig('app:\n  desktop:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('app.desktop.update_*_timeout and update_poll (Phase 13, P8b, [proposta]): durations with limits', () => {
+    const desktop = parseConfig(
+      'app:\n  desktop:\n    update_quit_timeout: 2m\n    update_ask_timeout: 10m\n    update_poll: 1s\n',
+    ).app.desktop;
+    expect(desktop.update_quit_timeout).toBe(120_000);
+    expect(desktop.update_ask_timeout).toBe(600_000);
+    expect(desktop.update_poll).toBe(1_000);
+    const edges: Record<string, [string, string]> = {
+      update_quit_timeout: ['5s', '30m'],
+      update_ask_timeout: ['10s', '1h'],
+      update_poll: ['100ms', '10s'],
+    };
+    for (const [key, [low, high]] of Object.entries(edges)) {
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: ${low}\n`)).not.toThrow();
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: ${high}\n`)).not.toThrow();
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: 1ms\n`)).toThrow(InvalidInput);
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: 2d\n`)).toThrow(InvalidInput);
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: soon\n`)).toThrow(InvalidInput);
+    }
   });
 
   it('web.dictation (P14, [proposta]): partial and on_stop, defaults, modes and bad values', () => {

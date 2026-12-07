@@ -396,14 +396,19 @@ import {
 } from './web-events.js';
 import {
   DesktopClosedToTrayPayloadSchema,
+  DesktopConfigUnreadablePayloadSchema,
   DesktopDeepLinkOpenedPayloadSchema,
   DesktopDeepLinkRejectedPayloadSchema,
+  DesktopEventStreamFailedPayloadSchema,
   DesktopGpuFallbackPayloadSchema,
+  DesktopNavigationBlockedPayloadSchema,
   DesktopNoServicePayloadSchema,
+  DesktopPresenceUnavailablePayloadSchema,
   DesktopQuickChatSentPayloadSchema,
   DesktopQuitPayloadSchema,
   DesktopShortcutUnavailablePayloadSchema,
   DesktopStartedPayloadSchema,
+  DesktopTrayUnavailablePayloadSchema,
   DesktopUpdateQuitRequestedPayloadSchema,
 } from './desktop-events.js';
 import {
@@ -1907,6 +1912,32 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: DesktopGpuFallbackPayloadSchema,
   }),
+  // Situations that the app only logged before; each is also an event (plan of Phase 13, P8b).
+  defineEventType({
+    type: 'desktop.tray_unavailable',
+    schemaVersion: 1,
+    payload: DesktopTrayUnavailablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.navigation_blocked',
+    schemaVersion: 1,
+    payload: DesktopNavigationBlockedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.config_unreadable',
+    schemaVersion: 1,
+    payload: DesktopConfigUnreadablePayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.event_stream_failed',
+    schemaVersion: 1,
+    payload: DesktopEventStreamFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.presence_unavailable',
+    schemaVersion: 1,
+    payload: DesktopPresenceUnavailablePayloadSchema,
+  }),
   // Written by the daemon (not by the app): the update asks the open app to quit (plan of Phase 13, P8).
   defineEventType({
     type: 'desktop.update.quit_requested',
@@ -2491,6 +2522,11 @@ export type DesktopQuickChatSentPayload = DaemonEventPayloads['desktop.quick_cha
 export type DesktopDeepLinkOpenedPayload = DaemonEventPayloads['desktop.deep_link.opened'];
 export type DesktopDeepLinkRejectedPayload = DaemonEventPayloads['desktop.deep_link.rejected'];
 export type DesktopGpuFallbackPayload = DaemonEventPayloads['desktop.gpu_fallback'];
+export type DesktopTrayUnavailablePayload = DaemonEventPayloads['desktop.tray_unavailable'];
+export type DesktopNavigationBlockedPayload = DaemonEventPayloads['desktop.navigation_blocked'];
+export type DesktopConfigUnreadablePayload = DaemonEventPayloads['desktop.config_unreadable'];
+export type DesktopEventStreamFailedPayload = DaemonEventPayloads['desktop.event_stream_failed'];
+export type DesktopPresenceUnavailablePayload = DaemonEventPayloads['desktop.presence_unavailable'];
 export type DesktopUpdateQuitRequestedPayload =
   DaemonEventPayloads['desktop.update.quit_requested'];
 export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];

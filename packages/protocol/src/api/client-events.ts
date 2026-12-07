@@ -2,14 +2,19 @@
 import { z } from 'zod';
 import {
   DesktopClosedToTrayPayloadSchema,
+  DesktopConfigUnreadablePayloadSchema,
   DesktopDeepLinkOpenedPayloadSchema,
   DesktopDeepLinkRejectedPayloadSchema,
+  DesktopEventStreamFailedPayloadSchema,
   DesktopGpuFallbackPayloadSchema,
+  DesktopNavigationBlockedPayloadSchema,
   DesktopNoServicePayloadSchema,
+  DesktopPresenceUnavailablePayloadSchema,
   DesktopQuickChatSentPayloadSchema,
   DesktopQuitPayloadSchema,
   DesktopShortcutUnavailablePayloadSchema,
   DesktopStartedPayloadSchema,
+  DesktopTrayUnavailablePayloadSchema,
 } from '../desktop-events.js';
 import { defineRoute, defineRoutes } from './route.js';
 
@@ -54,6 +59,26 @@ export const ClientEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('desktop.gpu_fallback'),
     data: DesktopGpuFallbackPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.tray_unavailable'),
+    data: DesktopTrayUnavailablePayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.navigation_blocked'),
+    data: DesktopNavigationBlockedPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.config_unreadable'),
+    data: DesktopConfigUnreadablePayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.event_stream_failed'),
+    data: DesktopEventStreamFailedPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.presence_unavailable'),
+    data: DesktopPresenceUnavailablePayloadSchema,
   }),
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;

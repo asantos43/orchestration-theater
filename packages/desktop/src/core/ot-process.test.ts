@@ -45,6 +45,21 @@ describe('requestWebUrl', () => {
     });
   });
 
+  it('reads the data folder of the daemon, when `ot` says it (P8b), and takes none for an empty or odd one', async () => {
+    const ok = (extra: Record<string, unknown>): Promise<unknown> =>
+      requestWebUrl(
+        runner({
+          exitCode: 0,
+          stdout: json({ url: 'http://127.0.0.1:41500/?code=x', expiresAt: 'x', ...extra }),
+          stderr: '',
+        }),
+      );
+    expect(await ok({ dataDir: '/data/otheater' })).toMatchObject({ dataDir: '/data/otheater' });
+    expect(await ok({})).toMatchObject({ ok: true, dataDir: undefined });
+    expect(await ok({ dataDir: '' })).toMatchObject({ dataDir: undefined });
+    expect(await ok({ dataDir: 42 })).toMatchObject({ dataDir: undefined });
+  });
+
   it('reads the last line when `ot` printed a notice first', async () => {
     const result = await requestWebUrl(
       runner({
