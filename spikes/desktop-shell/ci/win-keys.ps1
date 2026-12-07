@@ -1,13 +1,18 @@
 # SPDX-License-Identifier: MPL-2.0
-# Spike descartavel (Fase 13, P1): manda uma combinacao de teclas ao Windows (keybd_event), depois de
-# trazer a janela do processo para a frente. Uso: win-keys.ps1 -Keys "ctrl+alt+k" [-ProcessId 123]
+# Spike descartavel (Fase 13, P1): manda uma combinacao de teclas ao Windows (keybd_event, com o codigo de
+# varredura), depois de trazer a janela do processo para a frente. Uso: win-keys.ps1 -Keys "ctrl+alt+k" [-ProcessId 123]
+# Imprime "foreground=true|false|no-window" e "window=..." (diagnostico: titulo, visivel, minimizada).
 param([string]$Keys, [int]$ProcessId = 0)
 $ErrorActionPreference = 'Stop'
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 public class SpikeKeys {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -15,13 +20,29 @@ public class SpikeKeys {
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint from, uint to, bool attach);
   [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  // The visible top-level windows of a process, the biggest title first (a tray helper has no title).
+  public static List<IntPtr> WindowsOf(uint pid) {
+    var found = new List<IntPtr>();
+    EnumWindows((h, l) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      if (owner == pid && IsWindowVisible(h)) found.Add(h);
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static string Title(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
 }
 "@
 if ($ProcessId -gt 0) {
-  $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-  if ($p -and $p.MainWindowHandle -ne 0) {
-    $h = $p.MainWindowHandle
+  $handles = [SpikeKeys]::WindowsOf([uint32]$ProcessId)
+  $h = [IntPtr]::Zero
+  foreach ($candidate in $handles) { if ([SpikeKeys]::Title($candidate).Length -gt 0) { $h = $candidate; break } }
+  if ($h -ne [IntPtr]::Zero) {
     [SpikeKeys]::ShowWindow($h, 5) | Out-Null
     # The foreground lock refuses SetForegroundWindow from a background process: attach to the input
     # thread of the current foreground window first (no Alt tap, it would open the menu of the target).
@@ -37,8 +58,10 @@ if ($ProcessId -gt 0) {
     Start-Sleep -Milliseconds 400
     $now = [SpikeKeys]::GetForegroundWindow()
     Write-Output ("foreground=" + ($now -eq $h).ToString().ToLower())
+    Write-Output ("window=title:'" + [SpikeKeys]::Title($h) + "' visible:" + [SpikeKeys]::IsWindowVisible($h) + " minimized:" + [SpikeKeys]::IsIconic($h) + " foregroundTitle:'" + [SpikeKeys]::Title($now) + "'")
   } else {
     Write-Output "foreground=no-window"
+    Write-Output ("window=visible top-level windows of the pid: " + $handles.Count)
   }
 }
 $map = @{ ctrl = 0x11; alt = 0x12; shift = 0x10; tab = 0x09; win = 0x5B }
@@ -48,6 +71,6 @@ foreach ($part in $Keys.ToLower().Split('+')) {
   elseif ($part.Length -eq 1) { $codes += [byte][char]$part.ToUpper() }
   else { throw "unknown key: $part" }
 }
-foreach ($c in $codes) { [SpikeKeys]::keybd_event($c, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+foreach ($c in $codes) { [SpikeKeys]::keybd_event($c, [byte][SpikeKeys]::MapVirtualKey($c, 0), 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
 [array]::Reverse($codes)
-foreach ($c in $codes) { [SpikeKeys]::keybd_event($c, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+foreach ($c in $codes) { [SpikeKeys]::keybd_event($c, [byte][SpikeKeys]::MapVirtualKey($c, 0), 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40 }

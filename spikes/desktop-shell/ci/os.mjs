@@ -146,7 +146,7 @@ export function sendKeys(combo, pid) {
   }
   if (OS === 'windows') {
     const out = ps('win-keys.ps1', '-Keys', combo, ...(pid ? ['-ProcessId', String(pid)] : []));
-    return out.code === 0 ? { ok: true, note: out.stdout.trim().split(/\r?\n/).find((line) => line.startsWith('foreground=')) } : { ok: false, reason: `keybd_event: ${out.stderr.trim().slice(0, 300)}` };
+    return out.code === 0 ? { ok: true, note: out.stdout.trim().split(/\r?\n/).filter((line) => /^(foreground|window)=/.test(line)).join(' | ') } : { ok: false, reason: `keybd_event: ${out.stderr.trim().slice(0, 300)}` };
   }
   const key = parts[parts.length - 1];
   const modifiers = parts
