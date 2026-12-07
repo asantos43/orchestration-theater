@@ -3,7 +3,14 @@
 // is bundled by esbuild into one file, the texts and the icon go beside it, and `@electron/packager`
 // puts them over the Electron binary. The result is `out/OTheater-<platform>-<arch>/`. It reuses
 // the zip that `fetch-electron` left in the cache, checked against the checksums of the `electron`
-// package. The code signature and the icon of each system are for P7.
+// package. The code signature of each system is not done here (N247).
+//
+// Phase 13, P7: what the release (`tools/release`, `desktop.shell`) and the installers need from it:
+// - `OT_DESKTOP_VERSION` (the release sets it) is the version of the app: `app.getVersion()` is what the
+//   app tells the daemon in its presence file, and it has to be the one of the release it ships in;
+// - `OT_DESKTOP_PLATFORM` and `OT_DESKTOP_ARCH` name the target (the release builds each on its own platform);
+// - `protocols` registers the scheme `otheater://` (N455) in the Info.plist of the macOS app. On Linux
+//   and Windows the scheme is registered by the installers (`.desktop` file, registry), not by the folder.
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -18,6 +25,7 @@ const stage = join(packageRoot, 'out', 'stage');
 const output = join(packageRoot, 'out');
 
 const own = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
+const appVersion = process.env.OT_DESKTOP_VERSION || own.version;
 const electronVersion = JSON.parse(
   await readFile(require.resolve('electron/package.json'), 'utf8'),
 ).version;
@@ -45,7 +53,7 @@ await build({
 
 await writeFile(
   join(stage, 'package.json'),
-  `${JSON.stringify({ name: 'otheater', productName: 'OTheater', version: own.version, main: 'main.mjs', type: 'module', license: own.license }, null, 2)}\n`,
+  `${JSON.stringify({ name: 'otheater', productName: 'OTheater', version: appVersion, description: own.description, author: 'OTheater', main: 'main.mjs', type: 'module', license: own.license }, null, 2)}\n`,
 );
 await cp(join(packageRoot, 'assets'), join(stage, 'assets'), { recursive: true });
 for (const language of ['en', 'pt-BR']) {
@@ -62,6 +70,8 @@ const folders = await packager({
   name: 'OTheater',
   executableName: 'otheater',
   electronVersion,
+  appVersion,
+  protocols: [{ name: 'OTheater', schemes: ['otheater'] }],
   platform: process.env.OT_DESKTOP_PLATFORM ?? process.platform,
   arch: process.env.OT_DESKTOP_ARCH ?? process.arch,
   overwrite: true,

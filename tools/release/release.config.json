@@ -3,5 +3,8 @@
   "versionOverride": null,
   "notices": "per_platform",
   "manifestValidityDays": 365,
-  "signing": { "windows": "off", "macos": "off" }
+  "signing": { "windows": "off", "macos": "off" },
+  "desktop": {
+    "shell": { "linux-x64": "electron", "win32-x64": "electron", "darwin-arm64": "electron" }
+  }
 }

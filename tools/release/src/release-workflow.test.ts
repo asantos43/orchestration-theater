@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
@@ -195,6 +195,69 @@ describe('release.yml: the rehearsal', () => {
     expect(JSON.stringify(job)).toContain('rehearsal-release');
     expect(JSON.stringify(job)).toContain('install.sh');
     expect(job.needs).toContain('manifest');
+  });
+});
+
+/**
+ * The desktop app in the release (Phase 13, P7, N457). Electron is downloaded (the cache of the packager)
+ * only by the jobs that build the release or test the installers, never by the light CI or by a job that
+ * publishes. The rehearsal builds one archive per platform and keeps it in the artifact the manifest reads.
+ */
+const workflowsDir = path.join(repoRoot(), '.github', 'workflows');
+const readWorkflow = (name: string): { text: string; jobs: Record<string, Json> } => {
+  const body = readFileSync(path.join(workflowsDir, name), 'utf8');
+  return { text: body, jobs: asRecord(asRecord(parse(body)).jobs) as Record<string, Json> };
+};
+/** The jobs that may fetch Electron: workflow file -> job names. */
+const FETCH_ELECTRON_JOBS: Record<string, string[]> = {
+  'dist-sea.yml': ['sea'],
+  'dist-setup.yml': ['setup'],
+  'dist-install-sh.yml': ['install-sh'],
+};
+
+describe('release.yml: the desktop app (P7)', () => {
+  it('fetches Electron only in the jobs that build the release or test the installers', () => {
+    const found: Record<string, string[]> = {};
+    for (const name of readdirSync(workflowsDir).filter((file) => file.endsWith('.yml'))) {
+      const { jobs: fileJobs } = readWorkflow(name);
+      for (const [jobName, job] of Object.entries(fileJobs)) {
+        if (commandsOf(job).includes('fetch-electron')) (found[name] ??= []).push(jobName);
+      }
+    }
+    // This map is the allowlist: a new workflow or job that fetches Electron (the light CI, the signing,
+    // the manifest, the publish, the acceptance) fails here.
+    expect(found).toEqual(FETCH_ELECTRON_JOBS);
+  });
+
+  it('builds the archive of the app in the rehearsal of dist-sea.yml, and keeps it in the artifact', () => {
+    const { text: sea, jobs: seaJobs } = readWorkflow('dist-sea.yml');
+    const steps = stepsOf(asRecord(seaJobs.sea));
+    const fetch = steps.find((step) => (step.run ?? '').includes('fetch-electron'));
+    const build = steps.find((step) => (step.run ?? '').includes('cli.js desktop'));
+    const keep = steps.find((step) => (step.run ?? '').includes('mkdir -p upload'));
+    // Only the rehearsal downloads Electron: a push or a pull request of dist-sea.yml does not.
+    expect(fetch?.if).toBe('inputs.upload == true');
+    expect(build?.if).toBe('inputs.upload == true');
+    expect(keep?.if).toBe('inputs.upload == true');
+    expect(build?.run).toContain('--target ${{ matrix.target }}');
+    expect(keep?.run).toContain('otheater-desktop-');
+    expect(sea).toContain('path: upload/*');
+    // The manifest and the publish jobs read the artifacts sea-*, so the archive reaches both with no step of its own.
+    for (const name of ['manifest', 'publish']) {
+      expect(JSON.stringify(jobs[name]), name).toContain('sea-*');
+    }
+  });
+
+  it('installs the app from the rehearsal release, on both systems, and checks the executable', () => {
+    const check = commandsOf(asRecord(jobs['install-check']));
+    expect(check).toContain('bin/desktop/otheater');
+    expect(check).toContain('OTheater.app/Contents/MacOS/OTheater');
+  });
+
+  it('puts no Electron step in the jobs that sign or publish', () => {
+    for (const name of ['signing', 'sign-windows', 'sign-macos', 'manifest', 'publish']) {
+      expect(commandsOf(asRecord(jobs[name])), name).not.toContain('fetch-electron');
+    }
   });
 });
 

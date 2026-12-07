@@ -14,6 +14,7 @@ import {
 } from './acceptance-busy.js';
 import { buildTarget } from './build.js';
 import { loadReleaseConfig, parseReleaseConfig, ReleaseConfigError } from './config.js';
+import { buildDesktop, DesktopBuildError } from './desktop.js';
 import {
   RELEASE_COMMANDS,
   RELEASE_USAGE,
@@ -22,6 +23,7 @@ import {
 } from './release-cli.js';
 import { repoRoot } from './resolve.js';
 import { runSmoke } from './smoke.js';
+import { TarError } from './tar.js';
 import { hostTarget, isTargetId, TARGET_IDS, type TargetId } from './targets.js';
 
 const USAGE = `Usage: otheater-release <command> [options]
@@ -36,6 +38,13 @@ Commands:
       version into the executable instead of the one of the package (the release sets it).
       --public-key is the file of the update public key to embed (default
       tools/release/keys/update-public-key.pem); a missing or invalid file stops the build.
+  desktop [--target <id>] [--out <dir>] [--config <file>] [--version <x.y.z>]
+      Builds the desktop app (Phase 13, P7) of the platform this machine is, as \`desktop.shell\` of the
+      config says (electron, off; tauri is reserved): runs the packager of packages/desktop (the Electron zip
+      has to be in the cache already: \`pnpm --filter @otheater/desktop fetch-electron\`, N457), checks the
+      app folder has the executable and the licenses of Electron and Chromium, and writes
+      <out>/<target>/otheater-desktop-<version>-<platform>.tar.gz, which \`assemble\` lists as kind
+      "desktop". Nothing is downloaded or published here.
   smoke <executable> [--version <x.y.z>]
       Runs the executable as the acceptance of the build does: --version, the daemon in a temporary
       folder and its API, the TUI without a terminal, the MCP shim and the modes not yet available.
@@ -118,6 +127,57 @@ export async function main(argv: readonly string[]): Promise<number> {
     });
     process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
     return 0;
+  }
+  if (command === 'desktop') {
+    const { values } = parseArgs({
+      args: [...rest],
+      options: {
+        target: { type: 'string' },
+        out: { type: 'string' },
+        config: { type: 'string' },
+        version: { type: 'string' },
+      },
+      strict: true,
+    });
+    let config;
+    try {
+      config = loadReleaseConfig(
+        values.config ?? path.join(root, 'tools', 'release', 'release.config.json'),
+      );
+      if (values.version !== undefined) {
+        config = parseReleaseConfig({ ...config, versionOverride: values.version });
+      }
+    } catch (error) {
+      if (error instanceof ReleaseConfigError) fail(error.message);
+      throw error;
+    }
+    const host = hostTarget();
+    let target: TargetId | undefined;
+    if (values.target !== undefined) {
+      if (!isTargetId(values.target))
+        fail(`unknown target "${values.target}" (${TARGET_IDS.join(', ')})`);
+      target = values.target;
+    } else {
+      target = config.targets.find((id) => id === host);
+    }
+    if (target === undefined) fail('no target to build on this machine');
+    try {
+      const record = await buildDesktop({
+        root,
+        target,
+        config,
+        outDir: path.resolve(values.out ?? path.join(root, 'dist', 'sea')),
+        log: (line) => process.stdout.write(`${line}\n`),
+      });
+      process.stdout.write(`${JSON.stringify(record ?? { target, shell: 'off' }, null, 2)}\n`);
+      return 0;
+    } catch (error) {
+      if (error instanceof DesktopBuildError || error instanceof TarError) {
+        process.stderr.write(`otheater-release desktop: ${error.message}\n`);
+        return 1;
+      }
+      throw error;
+    }
   }
   if (command === 'smoke') {
     const { values, positionals } = parseArgs({

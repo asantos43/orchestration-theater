@@ -64,6 +64,42 @@ describe('resolveOt', () => {
     );
   });
 
+  it('finds the `otheater` of install.sh next to the folder of the app (Linux and macOS)', () => {
+    const linuxExec = '/home/u/.local/share/otheater/bin/desktop/otheater-desktop';
+    const linuxOt = join('/home/u/.local/share/otheater/bin/desktop', '..', 'otheater');
+    expect(resolveOt(options([linuxOt], { platform: 'linux', execPath: linuxExec }))).toEqual({
+      command: linuxOt,
+      prefix: [],
+      source: 'beside',
+    });
+    const macExec =
+      '/Users/u/.local/share/otheater/bin/desktop/OTheater.app/Contents/MacOS/OTheater';
+    const macOt = join(
+      '/Users/u/.local/share/otheater/bin/desktop/OTheater.app/Contents/MacOS',
+      '..',
+      '..',
+      '..',
+      '..',
+      'otheater',
+    );
+    expect(besideCandidates(macExec, 'darwin')).toContain(macOt);
+    expect(resolveOt(options([macOt], { platform: 'darwin', execPath: macExec }))?.source).toBe(
+      'beside',
+    );
+  });
+
+  it('never takes the app itself, also named `otheater`, for the CLI', () => {
+    const linuxExec = '/opt/o/bin/desktop/otheater';
+    expect(besideCandidates(linuxExec, 'linux')).not.toContain(linuxExec);
+    const macExec = '/opt/o/bin/desktop/OTheater.app/Contents/MacOS/otheater';
+    expect(besideCandidates(macExec, 'darwin')).not.toContain(macExec);
+    expect(
+      besideCandidates('C:\\OTheater\\desktop\\otheater.exe', 'win32').every((c) =>
+        c.endsWith('ot.exe'),
+      ),
+    ).toBe(true);
+  });
+
   it('runs the CLI of the workspace under node, not under Electron', () => {
     const cli = join('/repo', 'packages', 'daemon', 'dist', 'cli.js');
     expect(resolveOt(options([cli], { workspaceRoot: '/repo' }))).toEqual({

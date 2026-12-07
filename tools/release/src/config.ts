@@ -26,6 +26,11 @@ import { isTargetId, TARGET_IDS, type TargetId } from './targets.js';
  *   - `signing.macos`: `off` or `codesign` (signs with a Developer ID certificate and notarizes). The
  *     ad hoc signature the build always applies to the arm64 executable (P1) is not this: it is no
  *     certificate and no identity.
+ * - `desktop.shell` (Phase 13, P7; D3, N453, N457) [proposta]: the shell of the desktop app that the release
+ *   builds and ships as `otheater-desktop-<version>-<platform>.tar.gz`. `electron` (default, the three
+ *   targets), `tauri` (reserved: it has no packager yet, so the build refuses it) or `off` (the release
+ *   has no app). It is one word for every target (`"shell": "electron"`) or an object by target
+ *   (`"shell": { "linux-x64": "electron", "win32-x64": "off" }`; a target left out takes the default).
  */
 export interface ReleaseConfig {
   readonly targets: readonly TargetId[];
@@ -33,6 +38,15 @@ export interface ReleaseConfig {
   readonly notices: NoticesMode;
   readonly manifestValidityDays: number | null;
   readonly signing: SigningConfig;
+  readonly desktop: DesktopConfig;
+}
+
+export const DESKTOP_SHELLS = ['electron', 'tauri', 'off'] as const;
+export type DesktopShell = (typeof DESKTOP_SHELLS)[number];
+
+export interface DesktopConfig {
+  /** The shell of the app for each target, always complete. */
+  readonly shell: Readonly<Record<TargetId, DesktopShell>>;
 }
 
 export const WINDOWS_SIGNING_MODES = ['off', 'signtool'] as const;
@@ -57,6 +71,9 @@ export const DEFAULT_RELEASE_CONFIG: ReleaseConfig = {
   notices: 'per_platform',
   manifestValidityDays: 365,
   signing: { windows: 'off', macos: 'off' },
+  desktop: {
+    shell: { 'linux-x64': 'electron', 'win32-x64': 'electron', 'darwin-arm64': 'electron' },
+  },
 };
 
 /** A version that is safe to bake into the bundle and to print: dotted numbers, an optional tag. */
@@ -77,7 +94,8 @@ export function parseReleaseConfig(raw: unknown): ReleaseConfig {
       key !== 'versionOverride' &&
       key !== 'notices' &&
       key !== 'manifestValidityDays' &&
-      key !== 'signing',
+      key !== 'signing' &&
+      key !== 'desktop',
   );
   if (unknown.length > 0) {
     throw new ReleaseConfigError(`release.config.json has unknown keys: ${unknown.join(', ')}`);
@@ -135,7 +153,43 @@ export function parseReleaseConfig(raw: unknown): ReleaseConfig {
     notices,
     manifestValidityDays,
     signing: parseSigning(raw.signing),
+    desktop: parseDesktop(raw.desktop),
   };
+}
+
+function parseShell(value: unknown, where: string): DesktopShell {
+  if (typeof value !== 'string' || !(DESKTOP_SHELLS as readonly string[]).includes(value)) {
+    throw new ReleaseConfigError(`"${where}" must be one of: ${DESKTOP_SHELLS.join(', ')}`);
+  }
+  return value as DesktopShell;
+}
+
+/** `desktop`: a missing key takes `electron`; an unknown key, target or mode is an error. */
+function parseDesktop(raw: unknown): DesktopConfig {
+  if (raw === undefined) return DEFAULT_RELEASE_CONFIG.desktop;
+  if (!isRecord(raw)) throw new ReleaseConfigError('"desktop" must be an object');
+  const unknown = Object.keys(raw).filter((key) => key !== 'shell');
+  if (unknown.length > 0) {
+    throw new ReleaseConfigError(`"desktop" has unknown keys: ${unknown.join(', ')}`);
+  }
+  const defaults = DEFAULT_RELEASE_CONFIG.desktop.shell;
+  if (raw.shell === undefined) return DEFAULT_RELEASE_CONFIG.desktop;
+  if (isRecord(raw.shell)) {
+    const bad = Object.keys(raw.shell).filter((key) => !isTargetId(key));
+    if (bad.length > 0) {
+      throw new ReleaseConfigError(
+        `"desktop.shell" has unknown platforms (${bad.join(', ')}); known: ${TARGET_IDS.join(', ')}`,
+      );
+    }
+    const shell = { ...defaults };
+    for (const id of TARGET_IDS) {
+      const value = raw.shell[id];
+      if (value !== undefined) shell[id] = parseShell(value, `desktop.shell.${id}`);
+    }
+    return { shell };
+  }
+  const one = parseShell(raw.shell, 'desktop.shell');
+  return { shell: { 'linux-x64': one, 'win32-x64': one, 'darwin-arm64': one } };
 }
 
 /** `signing`: a missing key takes `off`; an unknown key or mode is an error, never a silent `off`. */

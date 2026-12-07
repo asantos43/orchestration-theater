@@ -20,6 +20,12 @@ describe('release.config.json', () => {
     expect(config.manifestValidityDays).toBe(365);
     // Code signing is off in the repository: no account and no certificate exist (N247).
     expect(config.signing).toEqual({ windows: 'off', macos: 'off' });
+    // The desktop app (Phase 13, P7) is built with Electron on the three platforms.
+    expect(config.desktop.shell).toEqual({
+      'linux-x64': 'electron',
+      'win32-x64': 'electron',
+      'darwin-arm64': 'electron',
+    });
   });
 
   it('an empty object takes the defaults', () => {
@@ -37,7 +43,39 @@ describe('release.config.json', () => {
       notices: 'per_platform',
       manifestValidityDays: 365,
       signing: { windows: 'off', macos: 'off' },
+      desktop: DEFAULT_RELEASE_CONFIG.desktop,
     });
+  });
+
+  it('takes the desktop shell as one word for every target or as one word by target', () => {
+    expect(parseReleaseConfig({ desktop: { shell: 'off' } }).desktop.shell).toEqual({
+      'linux-x64': 'off',
+      'win32-x64': 'off',
+      'darwin-arm64': 'off',
+    });
+    expect(
+      parseReleaseConfig({ desktop: { shell: { 'win32-x64': 'off', 'darwin-arm64': 'tauri' } } })
+        .desktop.shell,
+    ).toEqual({ 'linux-x64': 'electron', 'win32-x64': 'off', 'darwin-arm64': 'tauri' });
+    expect(parseReleaseConfig({ desktop: {} }).desktop).toEqual(DEFAULT_RELEASE_CONFIG.desktop);
+  });
+
+  it('keeps the desktop shell when the config is parsed again (the CLI spreads it)', () => {
+    const config = parseReleaseConfig({ desktop: { shell: { 'linux-x64': 'off' } } });
+    expect(parseReleaseConfig({ ...config, versionOverride: '1.2.3' }).desktop).toEqual(
+      config.desktop,
+    );
+  });
+
+  it.each([
+    ['a shell that does not exist', { desktop: { shell: 'wails' } }],
+    ['a shell that is not text', { desktop: { shell: true } }],
+    ['a shell that does not exist for one target', { desktop: { shell: { 'linux-x64': 'x' } } }],
+    ['a platform that is not one', { desktop: { shell: { 'linux-arm64': 'electron' } } }],
+    ['an unknown desktop key', { desktop: { shells: 'electron' } }],
+    ['a desktop block that is not an object', { desktop: 'electron' }],
+  ])('rejects %s', (_name, raw) => {
+    expect(() => parseReleaseConfig(raw)).toThrow(ReleaseConfigError);
   });
 
   it('takes the signing modes, each on its own, and a missing key is off', () => {

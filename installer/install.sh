@@ -3,13 +3,18 @@
 #
 # OTheater installer for macOS and Linux (Phase 10, step P5; docs/21, N248).
 #
-#   install:    sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes]
+#   install:    sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--desktop <yes|no>] [--yes]
 #   uninstall:  sh install.sh --uninstall [--purge-data] [--yes]
 #
 # It downloads the release (manifest.json, its signatures and the executable of this platform),
 # checks the Ed25519 signature of the manifest BEFORE it reads it or runs anything it downloaded, then
 # the SHA-256 of the executable, installs both for the current user and registers the logon service
 # (`ot service install`). No sudo, nothing outside the HOME folder, no download beyond those files.
+# The desktop app (Phase 13, P7; [proposta]) is one more file of the manifest, the archive
+# otheater-desktop-<version>-<platform>.tar.gz, checked like the executable and taken out into
+# <app>/bin/desktop (where the updater of P8 looks for it); --desktop no leaves it out. On Linux it
+# also writes the applications-menu entry that binds otheater:// to it; on macOS it links the .app in
+# ~/Applications. The uninstall removes all of it.
 # The one exception is the service in the no-login mode (`--service boot`, Phase 10b P5): it is
 # registered by `ot service install`, which asks the system administrator through its own elevation
 # door (`service.elevate`); the installer itself never runs sudo.
@@ -39,6 +44,8 @@
 #                         (adapters.vault, written by `ot vault use`; keep changes nothing) (--vault)
 #   OT_INSTALL_PREFETCH   auto (default) or off: whether to download the ACP adapters now
 #                         (`ot adapters install`) (--no-prefetch: off)
+#   OT_INSTALL_DESKTOP    yes (default) or no: whether to install the desktop app (--desktop <yes|no>).
+#                         A release with no app for this platform installs only `ot`, with a warning.
 #   OT_INSTALL_ASK        auto (default), off or stdin: auto asks the three choices above on the
 #                         terminal when there is one; off asks nothing; stdin reads the answers from
 #                         the standard input (scripts and tests). A choice given by a flag or a
@@ -82,6 +89,9 @@ MAX_MANIFEST_BYTES=262144
 MAX_SIGNATURE_BYTES=4096
 MAX_EXE_BYTES=1073741824
 MAX_NOTICES_BYTES=4194304
+MAX_DESKTOP_BYTES=1073741824
+NL='
+'
 
 STAGE=''
 BIN_DIR=''
@@ -100,7 +110,7 @@ esac
 fmt() {
   if [ "$LANG_ID" = pt ]; then
     case $1 in
-      usage) echo 'Uso: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
+      usage) echo 'Uso: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--desktop <yes|no>] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
       bad_arg) echo 'argumento desconhecido: %s' ;;
       purge_needs_uninstall) echo '--purge-data só vale com --uninstall' ;;
       no_home) echo 'HOME não está definido como uma pasta absoluta' ;;
@@ -180,11 +190,24 @@ fmt() {
       purge_refused) echo 'AVISO: %s não parece uma pasta de dados do OTheater (sem config.yaml, store.sqlite nem daemon-id), ou é a raiz ou o HOME: não apaguei.' ;;
       purged) echo 'Dados apagados: %s' ;;
       keyring_note) echo 'As credenciais guardadas no chaveiro do sistema não são tocadas.' ;;
+      bad_desktop) echo 'OT_INSTALL_DESKTOP=%s (ou --desktop): use yes ou no' ;;
+      desktop_needs_value) echo '--desktop precisa de um valor: yes ou no' ;;
+      desktop_off) echo 'App desktop: não instalado (--desktop no).' ;;
+      desktop_none) echo 'App desktop: esta release não tem o app para %s; só o ot foi instalado.' ;;
+      desktop_unsafe) echo 'RECUSADO: o arquivo do app desktop (%s) tem uma entrada que sai da pasta dele ou de um tipo que não é aceito. Nada foi instalado.' ;;
+      desktop_extract_failed) echo 'não consegui extrair o arquivo do app desktop (%s). Nada foi instalado.' ;;
+      desktop_bad) echo 'o arquivo do app desktop (%s) não tem o executável do app (%s). Nada foi instalado.' ;;
+      desktop_installed) echo 'App desktop instalado: %s' ;;
+      desktop_entry) echo 'Entrada do menu de aplicativos (e do esquema otheater://): %s' ;;
+      desktop_entry_skipped) echo 'AVISO: o caminho do app tem um caractere que a entrada do menu não aceita (aspas, $, crase, barra invertida ou %%); não criei %s.' ;;
+      desktop_mime_failed) echo 'AVISO: "xdg-mime default" falhou; o esquema otheater:// não ficou ligado ao app.' ;;
+      desktop_link_ok) echo 'App em ~/Applications: %s' ;;
+      desktop_link_foreign) echo 'AVISO: %s já existe e não é deste instalador; não mexi nele.' ;;
       *) echo "$1" ;;
     esac
   else
     case $1 in
-      usage) echo 'Usage: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
+      usage) echo 'Usage: sh install.sh [--vault <keep|keyring|encrypted-file|auto>] [--service <logon|boot|off>] [--no-service] [--no-prefetch] [--desktop <yes|no>] [--yes] | --uninstall [--purge-data] [--yes] | --help' ;;
       bad_arg) echo 'unknown argument: %s' ;;
       purge_needs_uninstall) echo '--purge-data only works with --uninstall' ;;
       no_home) echo 'HOME is not set to an absolute folder' ;;
@@ -264,6 +287,19 @@ fmt() {
       purge_refused) echo 'WARNING: %s does not look like an OTheater data folder (no config.yaml, store.sqlite or daemon-id), or it is the root or the HOME: I did not delete it.' ;;
       purged) echo 'Data deleted: %s' ;;
       keyring_note) echo 'The credentials kept in the system keyring are not touched.' ;;
+      bad_desktop) echo 'OT_INSTALL_DESKTOP=%s (or --desktop): use yes or no' ;;
+      desktop_needs_value) echo '--desktop needs a value: yes or no' ;;
+      desktop_off) echo 'Desktop app: not installed (--desktop no).' ;;
+      desktop_none) echo 'Desktop app: this release has no app for %s; only ot was installed.' ;;
+      desktop_unsafe) echo 'REFUSED: the archive of the desktop app (%s) has an entry that leaves its folder or a kind that is not accepted. Nothing was installed.' ;;
+      desktop_extract_failed) echo 'could not extract the archive of the desktop app (%s). Nothing was installed.' ;;
+      desktop_bad) echo 'the archive of the desktop app (%s) has no executable of the app (%s). Nothing was installed.' ;;
+      desktop_installed) echo 'Desktop app installed: %s' ;;
+      desktop_entry) echo 'Entry of the applications menu (and of the otheater:// scheme): %s' ;;
+      desktop_entry_skipped) echo 'WARNING: the path of the app has a character the menu entry does not take (quote, $, backtick, backslash or %%); I did not create %s.' ;;
+      desktop_mime_failed) echo 'WARNING: "xdg-mime default" failed; the otheater:// scheme is not bound to the app.' ;;
+      desktop_link_ok) echo 'App in ~/Applications: %s' ;;
+      desktop_link_foreign) echo 'WARNING: %s already exists and is not from this installer; I left it alone.' ;;
       *) echo "$1" ;;
     esac
   fi
@@ -825,6 +861,34 @@ do_install() {
     fi
   fi
 
+  # 4b. The desktop app [proposta, Phase 13 P7]: the archive of the manifest, checked like the
+  # executable, looked into before anything is taken out of it, and taken out into the stage. A
+  # release with no app for this platform is not an error: only `ot` is installed, and it says so.
+  have_desktop=0
+  if [ "$DESKTOP" = no ]; then
+    say desktop_off
+  else
+    app=$(find_asset "$MANIFEST" "$PLATFORM" desktop '')
+    if [ -z "$app" ]; then
+      warn desktop_none "$PLATFORM"
+    else
+      # shellcheck disable=SC2086
+      set -- $app
+      valid_asset "$1" "$2" "${3:-}" "$MAX_DESKTOP_BYTES" || die "$EXIT_UNVERIFIED" manifest_bad "$PLATFORM"
+      download "$1" "$BASE/$1" "$STAGE/desktop.tar.gz" "$2" 1800
+      check_file "$STAGE/desktop.tar.gz" "$2" "$3" || die "$EXIT_UNVERIFIED" hash_bad "$1"
+      desktop_archive_safe "$STAGE/desktop.tar.gz" || die "$EXIT_UNVERIFIED" desktop_unsafe "$1"
+      mkdir "$STAGE/desktop"
+      tar -xzf "$STAGE/desktop.tar.gz" -C "$STAGE/desktop" 2>/dev/null || die "$EXIT_FAILED" desktop_extract_failed "$1"
+      desktop_exe=$(desktop_exe_rel "$PLATFORM")
+      if [ ! -f "$STAGE/desktop/$desktop_exe" ] || [ ! -x "$STAGE/desktop/$desktop_exe" ]; then
+        die "$EXIT_UNVERIFIED" desktop_bad "$1" "$desktop_exe"
+      fi
+      rm -f "$STAGE/desktop.tar.gz"
+      have_desktop=1
+    fi
+  fi
+
   # 5. It has to run here, and say its version.
   installed_version=$("$STAGE/otheater" --version 2>/dev/null | head -n 1) || installed_version=''
   [ -n "$installed_version" ] || die "$EXIT_FAILED" exe_wont_run
@@ -838,6 +902,17 @@ do_install() {
   if [ "$have_notices" = 1 ]; then
     mv -f "$STAGE/notices.md" "$APP_DIR/THIRD_PARTY_NOTICES.md"
     say installed_notices "$APP_DIR/THIRD_PARTY_NOTICES.md"
+  fi
+  if [ "$have_desktop" = 1 ]; then
+    # The old app goes first, then the new one is one rename (the copies of the updater stay, like
+    # previous/otheater).
+    desktop_remove "$BIN_DIR" replace
+    mv "$STAGE/desktop" "$BIN_DIR/desktop"
+    say desktop_installed "$BIN_DIR/desktop"
+    desktop_integrate "$PLATFORM" "$BIN_DIR/desktop" "$EXE"
+  elif [ "$DESKTOP" = no ]; then
+    # --desktop no on top of an install that had the app: it leaves, with its entries.
+    desktop_remove "$BIN_DIR" all
   fi
   rm -rf "$STAGE"
   STAGE=''
@@ -930,6 +1005,156 @@ do_install() {
 }
 
 # ---------------------------------------------------------------------------------------------
+# The desktop app (Phase 13, P7; [proposta]): the folder `desktop/` beside the executable, where the
+# updater of P8 looks for it (apply/layout.ts), and the integration with the desktop of the user.
+
+DESKTOP_MARK='Written by the OTheater installer'
+
+# desktop_exe_rel PLATFORM: the executable of the app, relative to its folder (the packager's names:
+# packages/desktop/scripts/package.mjs, tools/release/src/desktop.ts).
+desktop_exe_rel() {
+  case $1 in
+    darwin-*) echo 'OTheater.app/Contents/MacOS/OTheater' ;;
+    *) echo otheater ;;
+  esac
+}
+
+# desktop_archive_safe FILE: succeeds when every entry of the tar.gz is a file, a folder or a relative
+# link that only goes down: the same rules as the extractor of the updater
+# (packages/daemon/src/updates/apply/archive.ts). The archive is already checked by its SHA-256 (the
+# manifest is signed); this is the second lock, before anything is taken out of it.
+desktop_archive_safe() {
+  das_names=$(tar -tzf "$1" 2>/dev/null) || return 1
+  [ -n "$das_names" ] || return 1
+  if printf '%s\n' "$das_names" | grep -Eq '(^/|^[A-Za-z]:|\\|(^|/)\.\.(/|$))'; then return 1; fi
+  das_long=$(tar -tvzf "$1" 2>/dev/null) || return 1
+  # Only regular files (-), folders (d) and symbolic links (l): no hard link, device, pipe or socket.
+  if printf '%s\n' "$das_long" | grep -Eq '^[^-dl]'; then return 1; fi
+  das_targets=$(printf '%s\n' "$das_long" | sed -n 's/^l.* -> //p')
+  if [ -n "$das_targets" ]; then
+    if printf '%s\n' "$das_targets" | grep -Eq '(^$|^/|^[A-Za-z]:|\\|(^|/)\.\.(/|$))'; then return 1; fi
+  fi
+  return 0
+}
+
+# desktop_safe_path PATH: succeeds when PATH can go inside the quotes of an Exec= line.
+desktop_safe_path() {
+  case $1 in
+    *'"'* | *'$'* | *'`'* | *\\* | *'%'* | *"$NL"*) return 1 ;;
+  esac
+  return 0
+}
+
+# desktop_entry_file: the applications-menu entry of the app (Linux).
+desktop_entry_file() {
+  case ${XDG_DATA_HOME:-} in
+    /*) echo "$XDG_DATA_HOME/applications/otheater.desktop" ;;
+    *) echo "$HOME/.local/share/applications/otheater.desktop" ;;
+  esac
+}
+
+# desktop_integrate PLATFORM DIR EXE: DIR is the folder of the app, EXE the `ot` executable.
+#
+# The resolver of the app (packages/desktop/src/core/ot-resolver.ts) finds the `otheater` of this
+# installer (N303) next to the folder desktop/, also after the updater of P8 replaces that folder.
+# The entry of Linux still sets OT_DESKTOP_OT, the first thing the resolver reads, and on macOS a
+# link Contents/Resources/bin/ot is made here; both only make the choice explicit.
+desktop_integrate() {
+  case $1 in
+    darwin-*) desktop_integrate_darwin "$2" "$3" ;;
+    *) desktop_integrate_linux "$2/$(desktop_exe_rel "$1")" "$3" ;;
+  esac
+}
+
+# desktop_integrate_linux APP_EXE EXE: the .desktop file with the otheater:// scheme, and the
+# default handler of the scheme when `xdg-mime` exists. Nothing here needs more than HOME.
+desktop_integrate_linux() {
+  dil_file=$(desktop_entry_file)
+  if ! desktop_safe_path "$1" || ! desktop_safe_path "$2"; then
+    warn desktop_entry_skipped "$dil_file"
+    return 0
+  fi
+  if [ -e "$dil_file" ] || [ -L "$dil_file" ]; then
+    if [ -L "$dil_file" ] || ! grep -q "$DESKTOP_MARK" "$dil_file" 2>/dev/null; then
+      warn desktop_link_foreign "$dil_file"
+      return 0
+    fi
+  fi
+  mkdir -p "${dil_file%/*}"
+  dil_tmp="$dil_file.tmp.$$"
+  {
+    printf '%s\n' "# $DESKTOP_MARK; install.sh --uninstall removes it."
+    printf '%s\n' '[Desktop Entry]'
+    printf '%s\n' 'Type=Application'
+    printf '%s\n' 'Version=1.0'
+    printf '%s\n' 'Name=OTheater'
+    printf '%s\n' 'Comment=Orchestration Theater'
+    printf '%s\n' "Exec=env \"OT_DESKTOP_OT=$2\" \"$1\" %u"
+    printf '%s\n' 'Terminal=false'
+    printf '%s\n' 'Categories=Development;'
+    printf '%s\n' 'MimeType=x-scheme-handler/otheater;'
+  } >"$dil_tmp"
+  mv -f "$dil_tmp" "$dil_file"
+  say desktop_entry "$dil_file"
+  if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default otheater.desktop x-scheme-handler/otheater >/dev/null 2>&1 || warn desktop_mime_failed
+  fi
+}
+
+# desktop_integrate_darwin DIR EXE: the link of `ot` inside the .app, and the link of the .app in
+# ~/Applications (the scheme is in the Info.plist the packager wrote; no code signing, N247).
+desktop_integrate_darwin() {
+  did_app="$1/OTheater.app"
+  mkdir -p "$did_app/Contents/Resources/bin"
+  ln -sf "$2" "$did_app/Contents/Resources/bin/ot"
+  did_dir="$HOME/Applications"
+  did_link="$did_dir/OTheater.app"
+  mkdir -p "$did_dir"
+  if [ ! -e "$did_link" ] && [ ! -L "$did_link" ]; then
+    ln -s "$did_app" "$did_link"
+    say desktop_link_ok "$did_link"
+  elif [ -L "$did_link" ] && [ "$(readlink "$did_link")" = "$did_app" ]; then
+    say desktop_link_ok "$did_link"
+  else
+    warn desktop_link_foreign "$did_link"
+    return 0
+  fi
+  # Tells the Launch Services about the app, so the scheme is known at once [N]; a failure is no matter.
+  did_lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  if [ -x "$did_lsregister" ]; then "$did_lsregister" -f "$did_app" >/dev/null 2>&1 || true; fi
+}
+
+# desktop_remove BIN MODE: replace removes only BIN/desktop (the new app comes in its place); all
+# also removes the copies of the updater (previous/desktop, staging/desktop), the menu entry and the
+# link of ~/Applications, but only what this installer wrote. A link is removed, never entered.
+desktop_remove() {
+  dr_bin=$1
+  if [ -e "$dr_bin/desktop" ] || [ -L "$dr_bin/desktop" ]; then
+    rm -rf "$dr_bin/desktop"
+    [ "$2" = all ] && say removed "$dr_bin/desktop"
+  fi
+  [ "$2" = all ] || return 0
+  for dr_dir in previous staging; do
+    [ -L "$dr_bin/$dr_dir" ] && continue
+    if [ -e "$dr_bin/$dr_dir/desktop" ] || [ -L "$dr_bin/$dr_dir/desktop" ]; then
+      rm -rf "$dr_bin/$dr_dir/desktop"
+      say removed "$dr_bin/$dr_dir/desktop"
+    fi
+  done
+  dr_file=$(desktop_entry_file)
+  if [ -f "$dr_file" ] && [ ! -L "$dr_file" ] && grep -q "$DESKTOP_MARK" "$dr_file" 2>/dev/null; then
+    rm -f "$dr_file"
+    say removed "$dr_file"
+  fi
+  dr_link="$HOME/Applications/OTheater.app"
+  if [ -L "$dr_link" ] && [ "$(readlink "$dr_link")" = "$dr_bin/desktop/OTheater.app" ]; then
+    rm -f "$dr_link"
+    say removed "$dr_link"
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------------------------
 # Uninstall.
 
 # purge_refusal DIR: succeeds (prints nothing) when DIR may be deleted as a data folder, the same
@@ -984,7 +1209,9 @@ confirm_purge() {
 # log `update-apply.log`, the copy of the old executable `previous/NAME` and the staged one
 # `staging/NAME` with its two proofs. The names come from packages/daemon/src/updates/apply/layout.ts,
 # journal.ts, trust.ts and main.ts: when the applier gets a file, it goes here, in
-# installer/inno/otheater.iss ([UninstallDelete]) and in the check of tools/release/src/acceptance.ts. Then
+# installer/inno/otheater.iss ([UninstallDelete]) and in the check of tools/release/src/acceptance.ts. The
+# folders of the desktop app (`desktop`, `previous/desktop`, `staging/desktop`) are `desktop_remove`'s,
+# which runs before this. Then
 # `previous` and `staging` go with `rmdir`, so a folder with anything else in it stays. A folder that
 # is a link is not entered.
 remove_update_leftovers() {
@@ -1042,7 +1269,10 @@ do_uninstall() {
   if [ "$PURGE" = 1 ]; then confirm_purge "$DATA_DIR"; fi
 
   found=0
-  if [ -x "$EXE" ] || [ -e "$APP_DIR/THIRD_PARTY_NOTICES.md" ] || [ -L "$LINK" ]; then found=1; fi
+  if [ -x "$EXE" ] || [ -e "$APP_DIR/THIRD_PARTY_NOTICES.md" ] || [ -L "$LINK" ] ||
+    [ -e "$BIN_DIR/desktop" ] || [ -L "$BIN_DIR/desktop" ]; then
+    found=1
+  fi
   [ "$found" = 1 ] || say uninstall_nothing "$APP_DIR"
 
   # The service first: `ot uninstall` stops the daemon and removes the definition, and keeps the data.
@@ -1064,6 +1294,9 @@ do_uninstall() {
     say removed "$APP_DIR/THIRD_PARTY_NOTICES.md"
   fi
   rm -rf "$BIN_DIR"/.install.* 2>/dev/null || true
+  # The desktop app (Phase 13, P7), its copies of the updater and its entries, before the rmdir of
+  # previous/ and staging/ below.
+  desktop_remove "$BIN_DIR" all
   # What the updates left beside the executable goes too (N303); the data (store, config, the files
   # of the user) is never in this list. A folder with a stranger's file in it stays, and says so.
   remove_update_leftovers "$BIN_DIR" "${EXE##*/}"
@@ -1155,6 +1388,7 @@ main() {
   VAULT=${OT_INSTALL_VAULT:-}
   SERVICE=${OT_INSTALL_SERVICE:-}
   PREFETCH=${OT_INSTALL_PREFETCH:-}
+  DESKTOP=${OT_INSTALL_DESKTOP:-}
   while [ "$#" -gt 0 ]; do
     case $1 in
       --uninstall) UNINSTALL=1 ;;
@@ -1188,6 +1422,16 @@ main() {
         PREFETCH=off
         INSTALL_FLAG=--no-prefetch
         ;;
+      --desktop=*)
+        DESKTOP=${1#--desktop=}
+        INSTALL_FLAG=--desktop
+        ;;
+      --desktop)
+        [ "$#" -gt 1 ] || die "$EXIT_USAGE" desktop_needs_value
+        shift
+        DESKTOP=$1
+        INSTALL_FLAG=--desktop
+        ;;
       --help | -h)
         say usage
         return 0
@@ -1215,6 +1459,10 @@ main() {
   case $PREFETCH in
     '' | auto | off) ;;
     *) die "$EXIT_USAGE" bad_prefetch "$PREFETCH" ;;
+  esac
+  case $DESKTOP in
+    '' | yes | no) ;;
+    *) die "$EXIT_USAGE" bad_desktop "$DESKTOP" ;;
   esac
   ASK=${OT_INSTALL_ASK:-auto}
   case $ASK in
@@ -1252,6 +1500,7 @@ main() {
     VAULT=${VAULT:-keep}
     SERVICE=${SERVICE:-auto}
     PREFETCH=${PREFETCH:-auto}
+    DESKTOP=${DESKTOP:-yes}
     do_install
   fi
 }

@@ -10,6 +10,12 @@
 ; end, `ot service uninstall` runs before the files go, and the leftovers of an update are removed by
 ; name (N303). The data folder (%LOCALAPPDATA%\OTheater, one per user, in both modes) is never touched.
 ;
+; The desktop app (Phase 13, P7; D3, N453, N457): the optional component "desktop" (checked by default;
+; /COMPONENTS="" leaves it out) puts the app folder in {app}\desktop (the place the updater of P8 replaces),
+; a Start menu shortcut, and the protocol otheater:// in Software\Classes (HKCU only for me, HKLM for all
+; users), which opens the app. The uninstall removes all of it, and what the updater left in previous\desktop
+; and staging\desktop. The app finds the ot.exe beside it ({app}\ot.exe, one folder above its own).
+;
 ; build.ps1 compiles it with ISCC and the defines below (/D). Nothing here is downloaded or signed.
 
 #ifndef Version
@@ -32,6 +38,14 @@
 #endif
 #ifndef Notices
   #error Notices is passed by build.ps1
+#endif
+; The app folder of the desktop app (packages/desktop/out/OTheater-win32-x64, from the packager) and its
+; notices (Electron and Chromium). Both come from build.ps1; without them the setup has no "desktop"
+; component (build.ps1 -NoDesktop). [proposta]
+#ifdef DesktopDir
+  #ifndef DesktopNotices
+    #error DesktopNotices is passed by build.ps1 together with DesktopDir
+  #endif
 #endif
 ; The size of the wizard, in percent of the default (Inno's WizardSizePercent). [accepted by the owner, N413, 2026-12-02]
 #ifndef WizardSize
@@ -96,6 +110,16 @@ SolidCompression=yes
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
+#ifdef DesktopDir
+[Types]
+Name: "full"; Description: "{cm:TypeFull}"
+Name: "custom"; Description: "{cm:TypeCustom}"; Flags: iscustom
+
+[Components]
+; Checked by default (the "full" type); a silent install takes /COMPONENTS="desktop" or /COMPONENTS="".
+Name: "desktop"; Description: "{cm:CompDesktop}"; Types: full custom
+#endif
+
 [Files]
 Source: "{#OtExe}"; DestDir: "{app}"; DestName: "ot.exe"; Flags: ignoreversion
 Source: "{#JobLauncher}"; DestDir: "{app}"; DestName: "ot-job-launcher.exe"; Flags: ignoreversion
@@ -104,6 +128,12 @@ Source: "{#License}"; DestDir: "{app}"; DestName: "LICENSE"; Flags: ignoreversio
 Source: "{#Notices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.md"; Flags: ignoreversion
 #ifdef LauncherNotices
 Source: "{#LauncherNotices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES-job-launcher.md"; Flags: ignoreversion
+#endif
+#ifdef DesktopDir
+; The app folder as the packager left it, next to ot.exe: {app}\desktop\otheater.exe. The updater of P8 swaps
+; this folder whole (previous\desktop, staging\desktop); the notices file is the one the release archive carries.
+Source: "{#DesktopDir}\*"; DestDir: "{app}\desktop"; Components: desktop; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#DesktopNotices}"; DestDir: "{app}\desktop"; DestName: "THIRD_PARTY_NOTICES-desktop.md"; Components: desktop; Flags: ignoreversion
 #endif
 
 [Tasks]
@@ -114,14 +144,29 @@ Name: "startmenu"; Description: "{cm:TaskStartMenu}"
 Name: "{group}\{cm:IconWeb}"; Filename: "{app}\ot.exe"; Parameters: "web"; WorkingDir: "{userdocs}"; Tasks: startmenu
 Name: "{group}\{cm:IconTerminal}"; Filename: "{app}\ot.exe"; Parameters: "tui"; WorkingDir: "{userdocs}"; Tasks: startmenu
 Name: "{group}\{cm:UninstallProgram,OTheater}"; Filename: "{uninstallexe}"; Tasks: startmenu
+#ifdef DesktopDir
+Name: "{group}\{cm:IconDesktop}"; Filename: "{app}\desktop\otheater.exe"; WorkingDir: "{userdocs}"; Components: desktop; Tasks: startmenu
+#endif
 
 [Registry]
 ; HKA: HKCU only for me, HKLM for all users. InstallScope is read by the updater (N303; P23b).
 Root: HKA; Subkey: "Software\OTheater"; ValueType: string; ValueName: "Version"; ValueData: "{#SemVer}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OTheater"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OTheater"; ValueType: string; ValueName: "InstallScope"; ValueData: "{code:InstallScope}"; Flags: uninsdeletekey
+#ifdef DesktopDir
+; The protocol otheater:// opens the desktop app (it takes the address as its argument, and a second instance
+; hands it to the first). HKA: HKCU\Software\Classes only for me, HKLM\Software\Classes for all users.
+Root: HKA; Subkey: "Software\Classes\otheater"; ValueType: string; ValueData: "URL:OTheater"; Flags: uninsdeletekey; Components: desktop
+Root: HKA; Subkey: "Software\Classes\otheater"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Components: desktop
+Root: HKA; Subkey: "Software\Classes\otheater\DefaultIcon"; ValueType: string; ValueData: "{app}\desktop\otheater.exe,0"; Components: desktop
+Root: HKA; Subkey: "Software\Classes\otheater\shell\open\command"; ValueType: string; ValueData: """{app}\desktop\otheater.exe"" ""%1"""; Components: desktop
+#endif
 
 [UninstallDelete]
+; The app folder goes whole: an update (P8) swaps it, so its files are not all in the log of the setup.
+Type: filesandordirs; Name: "{app}\desktop"
+Type: filesandordirs; Name: "{app}\previous\desktop"
+Type: filesandordirs; Name: "{app}\staging\desktop"
 ; What an update leaves beside ot.exe (N303), one name each; the only pattern is the temporary journal
 ; of a killed writer. A file of the user stays, and the folder with it.
 Type: files; Name: "{app}\update-state.json"
@@ -162,6 +207,10 @@ en.VaultInitFailed=The encrypted vault was not created (ot vault init exited wit
 en.TaskStartMenu=Shortcuts in the Start menu
 en.IconWeb=OTheater (web)
 en.IconTerminal=OTheater (terminal)
+en.IconDesktop=OTheater
+en.TypeFull=Full installation (with the desktop app)
+en.TypeCustom=Custom installation
+en.CompDesktop=Desktop app (a window of its own, and the otheater:// links)
 en.AdaptersCaption=ACP adapters
 en.AdaptersDescription=The clients run through their ACP adapters.
 en.AdaptersSub=Download the ACP adapters now (from the npm registry; it needs the internet):
@@ -212,6 +261,10 @@ ptbr.VaultInitFailed=O cofre cifrado não foi criado (o ot vault init saiu com %
 ptbr.TaskStartMenu=Atalhos no Menu Iniciar
 ptbr.IconWeb=OTheater (web)
 ptbr.IconTerminal=OTheater (terminal)
+ptbr.IconDesktop=OTheater
+ptbr.TypeFull=Instalação completa (com o app desktop)
+ptbr.TypeCustom=Instalação personalizada
+ptbr.CompDesktop=App desktop (uma janela própria e os links otheater://)
 ptbr.AdaptersCaption=Adaptadores ACP
 ptbr.AdaptersDescription=Os clientes rodam pelos adaptadores ACP.
 ptbr.AdaptersSub=Baixar os adaptadores ACP agora (do registro do npm; precisa de internet):
@@ -558,6 +611,8 @@ begin
     + CustomMessage('MemoVault') + NewLine + Space + VaultPage.CheckListBox.ItemCaption[VaultPage.SelectedValueIndex] + NewLine + NewLine
     + CustomMessage('MemoService') + NewLine + Space + Service + NewLine + NewLine
     + CustomMessage('MemoAdapters') + NewLine + Space + Adapters;
+  if MemoComponentsInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoComponentsInfo;
   if MemoTasksInfo <> '' then
     Result := Result + NewLine + NewLine + MemoTasksInfo;
 end;
@@ -782,7 +837,8 @@ begin
   Command := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "'
     + '$exe = @(' + PowerShellQuote(ExpandConstant('{app}\ot.exe')) + ', '
     + PowerShellQuote(ExpandConstant('{app}\ot-job-launcher.exe')) + ', '
-    + PowerShellQuote(ExpandConstant('{app}\ot-service-host.exe')) + '); '
+    + PowerShellQuote(ExpandConstant('{app}\ot-service-host.exe')) + ', '
+    + PowerShellQuote(ExpandConstant('{app}\desktop\otheater.exe')) + '); '
     + '$end = (Get-Date).AddSeconds({#StopWait}); '
     + 'do { $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $exe -contains $_.Path }); '
     + 'if ($left.Count -eq 0) { exit 0 }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $end); '

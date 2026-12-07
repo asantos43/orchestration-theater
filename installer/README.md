@@ -18,7 +18,8 @@ O que ele faz (tudo por usuário, sem `sudo`, sem escrever fora do HOME):
 4. grava o cofre escolhido com `ot vault use <modo>` (a menos que seja `keep`) (N322);
 5. baixa os adaptadores ACP com `ot adapters install` (a menos que `OT_INSTALL_PREFETCH=off`); uma falha só avisa (N321, N322);
 6. registra o serviço de logon com `ot service install` (a menos que `OT_INSTALL_SERVICE=off`); com `--service boot`, o serviço sem login (ver "O serviço sem login");
-7. diz o que falta: o `PATH`, os adaptadores ACP que não vieram e o `loginctl enable-linger` no Linux.
+7. instala o app desktop (Fase 13, P7) [proposta], a menos que `--desktop no` (ver "O app desktop"); se a release não tiver o app da sua plataforma, avisa e só o `ot` fica;
+8. diz o que falta: o `PATH`, os adaptadores ACP que não vieram e o `loginctl enable-linger` no Linux.
 
 ### As escolhas (N322)
 
@@ -41,6 +42,7 @@ Ele falha fechado: o que não confere é apagado, nada é instalado e o código 
 | `OT_INSTALL_VAULT_PASSWORD_FILE` | arquivo               | nenhum                                | Só com `boot` [proposta]: a primeira linha é a senha mestra do cofre `encrypted-file`, que o instalador sela. Nunca vai em argumento. Sem ele, a senha vem da entrada (`OT_INSTALL_ASK=stdin`) ou de uma pergunta no terminal, sem eco. |
 | `OT_INSTALL_VAULT`           | `keep`, `keyring`, `encrypted-file`, `auto` | `keep`             | O cofre dos segredos (`adapters.vault`, por `ot vault use`); `keep` não muda nada. `--vault <modo>` ganha da variável. |
 | `OT_INSTALL_PREFETCH`        | `auto`, `off`            | `auto`                                | `auto` baixa os adaptadores ACP (`ot adapters install`, do registro npm); `off` não. `--no-prefetch` é o mesmo que `off`. |
+| `OT_INSTALL_DESKTOP`         | `yes`, `no`             | `yes` [proposta]                      | `yes` instala o app desktop (o arquivo `otheater-desktop-<versão>-<plataforma>.tar.gz` da release); `no` não instala e tira o que uma instalação anterior deixou. `--desktop <yes\|no>` ganha da variável. |
 | `OT_INSTALL_ASK`             | `auto`, `off`, `stdin`   | `auto`                                | `auto` pergunta as escolhas quando há terminal; `off` não pergunta; `stdin` lê as respostas da entrada padrão (scripts e testes). |
 | `OT_INSTALL_BASE_URL`        | `https://...` ou loopback | Releases do repositório               | Onde estão os arquivos (espelho ou teste). `http` só em loopback; sem usuário e senha na URL.   |
 | `OT_INSTALL_VERIFIER`        | `auto`, `openssl`, `ssh-keygen`, `pinned` | `auto`               | Quem confere o manifesto. `auto` tenta `openssl`, depois `ssh-keygen`, depois `pinned`; com um nome, só esse. |
@@ -55,9 +57,18 @@ Todas são chaves de configuração do instalador com modos e padrão documentad
 
 - `--uninstall`: para e remove o serviço (`ot uninstall`), apaga o executável e o link `ot` (só se for dele) e o que as atualizações deixaram ao lado dele em `bin/` (N303): `update-state.json` (e o `update-state.json.<pid>.tmp` de um escritor que morreu), `update-apply.log`, `previous/<exe>` e `staging/<exe>`, `staging/manifest.json` e `staging/manifest.json.sig`, um por um, pelo nome, nunca por curinga de pasta. Depois tira com `rmdir` as pastas que ficaram vazias (`previous/`, `staging/`, `bin/` e a pasta do app); uma pasta com um arquivo que não é do OTheater fica, com o arquivo, e o script avisa na saída. Os dados (store, configuração, arquivos do usuário) ficam.
 - `--uninstall --purge-data`: apaga também a pasta de dados. Pergunta antes (`[y/N]`); sem terminal, exige `--yes`. Só apaga uma pasta que tenha `config.yaml`, `store.sqlite` ou `daemon-id`, e nunca a raiz nem o HOME. O chaveiro do sistema não é tocado.
-- `--vault <modo>` (ou `--vault=<modo>`), `--service <auto|logon|boot|off>`, `--no-service`, `--no-prefetch`: as escolhas da instalação sem perguntar (N322). Não valem com `--uninstall` (código 2).
+- `--vault <modo>` (ou `--vault=<modo>`), `--service <auto|logon|boot|off>`, `--no-service`, `--no-prefetch`, `--desktop <yes|no>`: as escolhas da instalação sem perguntar (N322). Não valem com `--uninstall` (código 2).
 - `--yes`: na instalação, não pergunta e fica com os padrões.
 - `--help`.
+
+### O app desktop (Fase 13, P7) [proposta]
+
+O arquivo do app está no manifesto assinado (`kind: desktop`) e é conferido como o executável: SHA-256 e tamanho do manifesto, e só então uma segunda checagem das entradas (só arquivos, pastas e links relativos que descem; qualquer outra coisa recusa a instalação com código 3, antes de extrair). A pasta vai para `~/.local/share/otheater/bin/desktop/`, o lugar onde o atualizador (P8) a procura, e é trocada de uma vez só numa atualização.
+
+- **Linux:** além da pasta, cria `~/.local/share/applications/otheater.desktop` (o menu de aplicativos e o esquema `otheater://`, ligado com `xdg-mime default`; se o `xdg-mime` falhar, só avisa) e a `Exec` leva `env OT_DESKTOP_OT=<caminho do ot>`, porque o app procura o `ot` ao lado de si (`here/../ot`) e aqui o `ot` está em `bin/otheater`, uma pasta acima de `desktop/` com outro nome. [N] Uma alternativa sem essa variável seria um candidato a mais no `ot-resolver` do app (código do P5, fora deste passo) ou um lançador.
+- **macOS:** o `OTheater.app` fica dentro da pasta `desktop/`, e `~/Applications/OTheater.app` é um link para ele, só se não existir ou se já for deste instalador (um `OTheater.app` de outra origem não é tocado; o script avisa). Dentro do `.app`, `Contents/Resources/bin/ot` é um link para o `ot` instalado, onde o app o procura. [N] O atualizador do P8 troca a pasta `desktop/` inteira e esse link se perde numa atualização; o app cai então no `PATH` (`~/.local/bin/ot`). [N] Não testado num macOS real: o comportamento do Launch Services (`lsregister`) com um `.app` por link e o registro do `otheater://` ainda precisam do dono.
+- `--desktop no`, ou `--uninstall`, tira a pasta, a entrada `.desktop` e o link do macOS (só os que são deste instalador). O `xdg-mime default` não é desfeito (o `xdg-mime` não tem comando para isso; a entrada some e o sistema deixa de achá-la).
+- O app não é assinado nem notarizado (Fase 10, N247): no macOS o Gatekeeper pode pedir uma confirmação na primeira abertura.
 
 ### O serviço sem login (Fase 10b, P5) [proposta]
 
@@ -97,4 +108,4 @@ Sem a senha (nenhuma das três fontes), o instalador **avisa e segue** com o có
 ### Testes
 
 - `packages/daemon/src/updates/install-sh.test.ts`: roda o script de verdade com HOME temporário, um servidor de releases em loopback e arquivos assinados por uma chave feita no teste. O `ot` é um falso que só registra as chamadas, então nenhum serviço é tocado. Cobre instalar, recusar assinatura ruim (e SHA, tamanho, canal), desinstalar e `--purge-data`.
-- `packages/daemon/src/updates/install-sh-real.test.ts` e `.github/workflows/dist-install-sh.yml`: o mesmo com o executável único real e o serviço real, só na CI (`OT_TEST_REAL_SERVICE=1`, `CI=true`) em ubuntu e macOS. Um segundo teste cobre o `--service boot`: pasta de dados de teste (`OT_DATA_DIR`), uma senha de teste num arquivo e o `sudo` sem senha do runner. O id do serviço é o do produto (`ot service install` não tem como trocá-lo), então esse teste exige um runner descartável e se recusa a rodar onde já há uma instalação. [N] Ainda não rodou na CI.
+- `packages/daemon/src/updates/install-sh-real.test.ts` e `.github/workflows/dist-install-sh.yml`: o mesmo com o executável único real e o serviço real, só na CI (`OT_TEST_REAL_SERVICE=1`, `CI=true`) em ubuntu e macOS. Um segundo teste cobre o app desktop real (`OT_TEST_DESKTOP_ARCHIVE`: o arquivo que a CI acabou de montar com o Electron; sem a variável o teste é pulado): instala, confere o executável e a entrada `.desktop` (Linux) ou o link em `~/Applications` (macOS), tira com `--desktop no` e com `--uninstall`. Um terceiro cobre o `--service boot`: pasta de dados de teste (`OT_DATA_DIR`), uma senha de teste num arquivo e o `sudo` sem senha do runner. O id do serviço é o do produto (`ot service install` não tem como trocá-lo), então esse teste exige um runner descartável e se recusa a rodar onde já há uma instalação. [N] Ainda não rodou na CI.

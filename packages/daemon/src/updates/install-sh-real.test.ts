@@ -44,6 +44,8 @@ const ENABLED =
   SEA !== '' &&
   hostPlatform() !== undefined;
 const OPENSSL = process.env.OT_TEST_OPENSSL ?? 'openssl';
+// The real app archive that `otheater-release desktop` made (Phase 13, P7; the CI job that fetched Electron).
+const DESKTOP_ARCHIVE = process.env.OT_TEST_DESKTOP_ARCHIVE ?? '';
 
 const exists = (path: string): Promise<boolean> =>
   access(path).then(
@@ -70,7 +72,12 @@ interface Release {
 }
 
 /** A signed release of the SEA on the loopback, and the key file that the installer is told to trust. */
-async function publishRelease(scratch: string, platform: string, sea: string): Promise<Release> {
+async function publishRelease(
+  scratch: string,
+  platform: string,
+  sea: string,
+  desktop?: Buffer,
+): Promise<Release> {
   const keys = makeKeys();
   const keyFile = join(scratch, 'public-key.pem');
   // Where openssl has `-rawin` (OpenSSL 3) the override is the PEM and the openssl verifier decides;
@@ -81,11 +88,19 @@ async function publishRelease(scratch: string, platform: string, sea: string): P
   const exe = await readFile(sea);
   const name = `otheater-${platform}`;
   const server = await startReleaseServer();
-  const release = buildRelease(keys, { version: '1.0.0', platform, name, exe });
+  const release = buildRelease(keys, {
+    version: '1.0.0',
+    platform,
+    name,
+    exe,
+    ...(desktop === undefined ? {} : { desktop: { archive: desktop } }),
+  });
   server.files.set('manifest.json', release.manifestBytes);
   server.files.set('manifest.json.sig', release.signature);
   server.files.set('manifest.json.sshsig', release.sshsig);
   server.files.set(name, exe);
+  if (release.desktop !== undefined)
+    server.files.set(release.desktop.name, release.desktop.archive);
   return { server, keyFile, exe, name, platform, keys };
 }
 
@@ -233,4 +248,67 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
       }
     }
   }, 420_000);
+
+  // The desktop app (Phase 13, P7; [proposta]): the real archive of `otheater-release desktop`, extracted by
+  // the real install.sh, with the integration of the system, and removed by the uninstall. The app is not run
+  // (a runner has no display; the window is the business of the desktop tests).
+  it.skipIf(DESKTOP_ARCHIVE === '')(
+    'installs and removes the real desktop app',
+    async () => {
+      const platform = hostPlatform();
+      if (platform === undefined || SEA === undefined) throw new Error('not enabled');
+      const scratch = await mkdtemp(join(tmpdir(), 'otheater-install-desktop-'));
+      const home = process.platform === 'linux' ? homedir() : join(scratch, 'home');
+      const share = join(home, '.local', 'share');
+      const installed = join(share, 'otheater', 'bin', 'otheater');
+      if (await exists(installed)) {
+        throw new Error(`${installed} already exists: this test only runs on a clean runner`);
+      }
+      const release = await publishRelease(scratch, platform, SEA, await readFile(DESKTOP_ARCHIVE));
+      const env = {
+        ...installerEnv(home, release),
+        OT_INSTALL_SERVICE: 'off',
+        OT_INSTALL_ASK: 'off',
+      };
+      const app = join(
+        share,
+        'otheater',
+        'bin',
+        'desktop',
+        platform === 'darwin-arm64' ? 'OTheater.app/Contents/MacOS/OTheater' : 'otheater',
+      );
+      const entry = join(share, 'applications', 'otheater.desktop');
+      const link = join(home, 'Applications', 'OTheater.app');
+      try {
+        const result = await runInstaller([], env, { timeoutMs: 600_000 });
+        expect(result.code, result.stderr).toBe(0);
+        expect(await exists(app)).toBe(true);
+        if (platform === 'linux-x64') {
+          const text = await readFile(entry, 'utf8');
+          expect(text).toContain('MimeType=x-scheme-handler/otheater;');
+          expect(text).toContain(`"${app}" %u`);
+        } else {
+          expect(await exists(link)).toBe(true);
+        }
+        // `--desktop no` over the install takes the app away and leaves ot.
+        const without = await runInstaller(['--desktop', 'no'], env, { timeoutMs: 300_000 });
+        expect(without.code, without.stderr).toBe(0);
+        expect(await exists(app)).toBe(false);
+        expect(await exists(entry)).toBe(false);
+        expect(await exists(installed)).toBe(true);
+      } finally {
+        const gone = await runInstaller(['--uninstall'], env, { timeoutMs: 120_000 });
+        await release.server.close();
+        try {
+          expect(gone.code, gone.stderr).toBe(0);
+          expect(await exists(installed)).toBe(false);
+          expect(await exists(entry)).toBe(false);
+          expect(await exists(link)).toBe(false);
+        } finally {
+          await rm(scratch, { recursive: true, force: true });
+        }
+      }
+    },
+    900_000,
+  );
 });

@@ -274,10 +274,22 @@ export function noticesFileName(platform: PlatformId): string {
   return `THIRD_PARTY_NOTICES-${platform}.md`;
 }
 
+/**
+ * The notices of the desktop app (Phase 13, P7; N453, N457): Electron's license and where the ones of
+ * Chromium are. The app travels as an asset of the release beside the executable and the installers
+ * take the notices file of the platform, so every platform carries this section.
+ */
+const DESKTOP_APP_EXTRA = {
+  title: 'Electron and Chromium (the desktop app; N457)',
+  file: 'packages/desktop/THIRD_PARTY_NOTICES.md',
+} as const;
+
 /** Files of the repository a platform's notices carry whole (the Windows launcher's own list of crates). */
 export const PLATFORM_EXTRAS: Readonly<
   Partial<Record<PlatformId, readonly { title: string; file: string }[]>>
 > = {
+  'linux-x64': [DESKTOP_APP_EXTRA],
+  'darwin-arm64': [DESKTOP_APP_EXTRA],
   'win32-x64': [
     {
       title: 'Windows job launcher (native/job-launcher)',
@@ -291,6 +303,7 @@ export const PLATFORM_EXTRAS: Readonly<
       title: 'Inno Setup (the stub of the setup.exe; N412)',
       file: 'installer/inno/THIRD_PARTY_NOTICES.md',
     },
+    DESKTOP_APP_EXTRA,
   ],
 };
 

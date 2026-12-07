@@ -46,6 +46,15 @@
 .PARAMETER LauncherNoticesFile
   The notices of the launcher. Default: native/job-launcher/THIRD_PARTY_NOTICES.md. An empty string
   leaves it out (for when the notices of the platform already cover the launcher).
+.PARAMETER DesktopDir
+  The app folder of the desktop app (Phase 13, P7): the output of packages/desktop/scripts/package.mjs
+  for win32-x64. Default: packages/desktop/out/OTheater-win32-x64. It goes in <install>\desktop as the
+  optional component "desktop" (checked by default) of the setup, with the protocol otheater:// and a
+  Start menu shortcut. The folder has to exist: a setup with no app is asked for with -NoDesktop.
+.PARAMETER DesktopNoticesFile
+  The notices of the desktop app (Electron and Chromium). Default: packages/desktop/THIRD_PARTY_NOTICES.md.
+.PARAMETER NoDesktop
+  Builds the setup without the desktop app (the component is not there). [proposta]
 .PARAMETER LicenseFile
   The license of the product. Default: LICENSE.
 .PARAMETER ConfigFile
@@ -69,6 +78,9 @@ param(
   [string] $NoticesFile,
   [string] $LauncherNoticesFile,
   [string] $LicenseFile,
+  [string] $DesktopDir,
+  [string] $DesktopNoticesFile,
+  [switch] $NoDesktop,
   [string] $ConfigFile,
   [string] $Version,
   [string] $OutDir,
@@ -103,6 +115,8 @@ $ServiceHost = Resolve-Input $ServiceHost 'native\windows-service-host\target\re
 $NoticesFile = Resolve-Input $NoticesFile 'THIRD_PARTY_NOTICES.md'
 $LicenseFile = Resolve-Input $LicenseFile 'LICENSE'
 $ConfigFile = Resolve-Input $ConfigFile 'tools\release\release.config.json'
+$DesktopDir = Resolve-Input $DesktopDir 'packages\desktop\out\OTheater-win32-x64'
+$DesktopNoticesFile = Resolve-Input $DesktopNoticesFile 'packages\desktop\THIRD_PARTY_NOTICES.md'
 $OutDir = Resolve-Input $OutDir 'dist\setup'
 
 # The semver of the build: the argument, else versionOverride, else the version of the daemon package.
@@ -248,6 +262,18 @@ if ($withLauncherNotices -and -not (Test-Path -LiteralPath $LauncherNoticesFile 
   throw "LauncherNoticesFile not found: $LauncherNoticesFile"
 }
 
+if (-not $NoDesktop) {
+  # The executable and the licenses of Electron and Chromium: a folder without them is no app to ship.
+  foreach ($name in 'otheater.exe', 'LICENSE', 'LICENSES.chromium.html') {
+    if (-not (Test-Path -LiteralPath (Join-Path $DesktopDir $name) -PathType Leaf)) {
+      throw "DesktopDir has no ${name}: $DesktopDir (build the app with packages/desktop/scripts/package.mjs, or pass -NoDesktop)"
+    }
+  }
+  if (-not (Test-Path -LiteralPath $DesktopNoticesFile -PathType Leaf)) {
+    throw "DesktopNoticesFile not found: $DesktopNoticesFile"
+  }
+}
+
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutPath = (Resolve-Path $OutDir).Path
 $Setup = Join-Path $OutPath $SetupName
@@ -266,6 +292,10 @@ $isccArgs = @(
   "/DLicense=$(Get-FullPath $LicenseFile)",
   "/DNotices=$(Get-FullPath $NoticesFile)"
 )
+if (-not $NoDesktop) {
+  $isccArgs += "/DDesktopDir=$(Get-FullPath $DesktopDir)"
+  $isccArgs += "/DDesktopNotices=$(Get-FullPath $DesktopNoticesFile)"
+}
 if ($withLauncherNotices) { $isccArgs += "/DLauncherNotices=$(Get-FullPath $LauncherNoticesFile)" }
 $isccArgs += (Join-Path $PSScriptRoot 'otheater.iss')
 
