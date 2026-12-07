@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+# Spike descartavel (Fase 13, P1). Fora de qualquer workspace do cargo: o [workspace] vazio abaixo
+# impede que o cargo suba a arvore atras de outro. Versoes exatas, conferidas no indice do crates.io
+# em 2026-12-06. Nao ha Cargo.lock no git: o da CI nasce do build.
+[package]
+name = "otheater-spike-tauri"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MPL-2.0"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "=2.4.1"
+
+[profile.release]
+# The defaults of `tauri build`: nothing tuned for the measurement.

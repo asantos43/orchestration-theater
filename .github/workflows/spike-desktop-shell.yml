@@ -1,0 +1,66 @@
+name: Spike desktop shell
+
+# Phase 13, P1 (N451, D1): Electron x Tauri with the current web, measured on the three systems.
+# [proposta] It runs on a push to the branch of the spike only (and by hand): it is a measurement, not
+# a gate. It publishes nothing (no release, no tag, no secret), runs only on the disposable runner and
+# downloads from the public registries (npm, crates.io, apt) what the two shells need. The result is
+# the step summary and a JSON artifact kept for 3 days. Code and README: spikes/desktop-shell/.
+
+on:
+  push:
+    branches: [fase13/p1-medicao-desktop]
+    paths:
+      - spikes/desktop-shell/**
+      - .github/workflows/spike-desktop-shell.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-desktop-shell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - run: pnpm --filter @otheater/web build
+      - name: Measure (ubuntu)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash spikes/desktop-shell/ci/linux.sh
+        timeout-minutes: 45
+      - name: Measure (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./spikes/desktop-shell/ci/windows.ps1
+        timeout-minutes: 45
+      - name: Measure (macos)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash spikes/desktop-shell/ci/macos.sh
+        timeout-minutes: 45
+      - name: Upload the JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-shell-${{ matrix.os }}
+          path: ${{ runner.temp }}/desktop-shell/
+          retention-days: 3
+          if-no-files-found: warn

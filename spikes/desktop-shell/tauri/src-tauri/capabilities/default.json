@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Nothing: the remote page gets no IPC. The shell only uses Rust APIs.",
+  "windows": ["main"],
+  "permissions": []
+}

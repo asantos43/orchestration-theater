@@ -1,0 +1,7 @@
+node_modules/
+out/
+target/
+gen/
+src-tauri/icons/
+Cargo.lock
+package-lock.json
