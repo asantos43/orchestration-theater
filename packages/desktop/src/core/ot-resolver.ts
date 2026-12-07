@@ -35,28 +35,29 @@ export function otFileName(platform: NodeJS.Platform): string {
 }
 
 /**
- * The names of the executable on `platform`. The installer of Windows names it `ot.exe`; `install.sh`
- * (Linux and macOS) names it `otheater` (N303), and a hand-made folder may still call it `ot`.
+ * The places beside the app where the installers of P7 put `ot`, in the order they are tried. The
+ * app itself is named `otheater` too (scripts/package.mjs), so that name is looked for only outside
+ * the folder of the app: next to the folder `desktop/` (Linux) and next to the folder that holds
+ * the bundle (macOS), which also survive the updater of P8, which replaces the whole folder.
  */
-export function otFileNames(platform: NodeJS.Platform): readonly string[] {
-  return platform === 'win32' ? ['ot.exe'] : ['ot', 'otheater'];
-}
-
-/** The places beside the app where the installer of P7 puts `ot`, in the order they are tried. */
 export function besideCandidates(execPath: string, platform: NodeJS.Platform): readonly string[] {
   const here = dirname(execPath);
-  return otFileNames(platform).flatMap((name) => [
-    join(here, name),
-    join(here, 'bin', name),
-    join(here, '..', 'bin', name),
-    // The folder `desktop/` next to the executable (Windows and Linux; desktop-install.ts).
-    join(here, '..', name),
+  const ot = otFileName(platform);
+  const candidates = [
+    join(here, ot),
+    join(here, 'bin', ot),
+    join(here, '..', 'bin', ot),
+    join(here, '..', ot),
     // macOS: Foo.app/Contents/MacOS/Foo, with `ot` in Foo.app/Contents/Resources/bin.
-    join(here, '..', 'Resources', 'bin', name),
-    // macOS: the bundle inside the folder `desktop/` that install.sh puts next to `otheater`; this
-    // place survives the updater of P8, which replaces the whole folder.
-    join(here, '..', '..', '..', '..', name),
-  ]);
+    join(here, '..', 'Resources', 'bin', ot),
+  ];
+  if (platform === 'win32') return candidates;
+  // install.sh (N303): <app>/bin/otheater, with the app in <app>/bin/desktop/.
+  const named =
+    platform === 'darwin'
+      ? join(here, '..', '..', '..', '..', 'otheater')
+      : join(here, '..', 'otheater');
+  return [...candidates, named];
 }
 
 /** Where `ot` is, or `undefined` when no place has it. */
@@ -81,13 +82,13 @@ export function resolveOt(options: ResolveOtOptions): OtCommand | undefined {
     }
   }
   // The `PATH` last: a development machine with `ot` installed, and the user of a portable folder.
+  // install.sh links its `otheater` as `ot` in the PATH, so `ot` is the one name looked for here.
+  const name = otFileName(options.platform);
   const separator = options.platform === 'win32' ? ';' : delimiter;
   for (const folder of (options.env.PATH ?? '').split(separator)) {
     if (folder === '') continue;
-    for (const name of otFileNames(options.platform)) {
-      const candidate = join(folder, name);
-      if (options.exists(candidate)) return { command: candidate, prefix: [], source: 'path' };
-    }
+    const candidate = join(folder, name);
+    if (options.exists(candidate)) return { command: candidate, prefix: [], source: 'path' };
   }
   return undefined;
 }

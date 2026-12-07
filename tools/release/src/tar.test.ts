@@ -90,12 +90,13 @@ describe('tar.gz of the desktop app', () => {
   it('sorts the entries by their bytes, whatever the locale', async () => {
     const source = path.join(dir, 'source');
     await put(source, 'b', '');
-    await put(source, 'B', '');
+    // Not `B`: Windows and macOS keep `b` and `B` as one file.
+    await put(source, 'Z', '');
     await put(source, 'a/z', '');
     await put(source, 'a.txt', '');
     const names = (await collectEntries(source)).map((entry) => entry.name);
-    expect(names).toEqual(['B', 'a', 'a.txt', 'a/z', 'b']);
-    expect(compareNames('B', 'a')).toBeLessThan(0);
+    expect(names).toEqual(['Z', 'a', 'a.txt', 'a/z', 'b']);
+    expect(compareNames('Z', 'a')).toBeLessThan(0);
   });
 
   it('takes the bytes of an entry that is not a file on disk', async () => {

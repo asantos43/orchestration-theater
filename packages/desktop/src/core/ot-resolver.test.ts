@@ -88,9 +88,13 @@ describe('resolveOt', () => {
     );
   });
 
-  it('never looks for `otheater` on Windows', () => {
+  it('never takes the app itself, also named `otheater`, for the CLI', () => {
+    const linuxExec = '/opt/o/bin/desktop/otheater';
+    expect(besideCandidates(linuxExec, 'linux')).not.toContain(linuxExec);
+    const macExec = '/opt/o/bin/desktop/OTheater.app/Contents/MacOS/otheater';
+    expect(besideCandidates(macExec, 'darwin')).not.toContain(macExec);
     expect(
-      besideCandidates('C:\\OTheater\\desktop\\OTheater.exe', 'win32').every((c) =>
+      besideCandidates('C:\\OTheater\\desktop\\otheater.exe', 'win32').every((c) =>
         c.endsWith('ot.exe'),
       ),
     ).toBe(true);

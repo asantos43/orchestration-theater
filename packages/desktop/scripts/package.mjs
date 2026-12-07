@@ -53,7 +53,7 @@ await build({
 
 await writeFile(
   join(stage, 'package.json'),
-  `${JSON.stringify({ name: 'otheater', productName: 'OTheater', version: appVersion, main: 'main.mjs', type: 'module', license: own.license }, null, 2)}\n`,
+  `${JSON.stringify({ name: 'otheater', productName: 'OTheater', version: appVersion, description: own.description, author: 'OTheater', main: 'main.mjs', type: 'module', license: own.license }, null, 2)}\n`,
 );
 await cp(join(packageRoot, 'assets'), join(stage, 'assets'), { recursive: true });
 for (const language of ['en', 'pt-BR']) {
