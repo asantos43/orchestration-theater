@@ -3,11 +3,14 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FakeClock } from '@otheater/core/testing';
+import type { DesktopUpdateRestartMode } from '@otheater/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdatesConfigSchema } from '../../config.js';
 import { createSilentLogger } from '../../logger.js';
 import { RecordingSituations } from '../../test-helpers.js';
 import { UpdateChecker } from '../checker.js';
+import type { LiveDesktop } from '../desktop.js';
+import { buildDesktopArchive, DESKTOP_EXE_NAME, sha256Of } from '../desktop-fixture.js';
 import {
   buildRelease,
   FakeOrigin,
@@ -59,7 +62,33 @@ interface Work {
   releases: number;
 }
 
+/** The desktop app of a rig (Phase 13, P8): in the release, in the folder, open or not, and how it behaves. */
+interface AppOptions {
+  /** The release carries the app archive (default true). */
+  readonly inRelease?: boolean;
+  /** The folder `desktop/` is next to the executable (default true). */
+  readonly folder?: boolean;
+  /** The app is open when the update starts. */
+  readonly open?: boolean;
+  /** The open app quits as soon as it is asked to (default true). */
+  readonly quits?: boolean;
+  readonly mode?: DesktopUpdateRestartMode;
+  readonly quitTimeoutMs?: number;
+  readonly askTimeoutMs?: number;
+  /** What opening it again does (default: it works). */
+  readonly reopen?: 'ok' | 'fails' | 'throws';
+}
+
+interface AppState {
+  /** The files the daemon ran to open the app again. */
+  readonly reopened: string[];
+  /** Whether the app is open now. */
+  open: boolean;
+  quitAsks(): Record<string, unknown>[];
+}
+
 interface Rig {
+  readonly app: AppState;
   readonly checker: UpdateChecker;
   readonly coordinator: ApplyCoordinator;
   readonly clock: FakeClock;
@@ -90,6 +119,7 @@ async function rig(
     launchFails?: boolean;
     running?: number;
     release?: boolean;
+    app?: AppOptions;
   } = {},
 ): Promise<Rig> {
   const dir = await mkdtemp(join(tmpdir(), 'ot-coordinator-'));
@@ -99,6 +129,10 @@ async function rig(
   const layout = layoutOf(join(folder, 'ot'));
   await writeFile(layout.exe, '#!/bin/sh\necho ok\n');
   await chmod(layout.exe, 0o755);
+  if (options.app !== undefined && options.app.folder !== false) {
+    await mkdir(layout.desktopDir, { recursive: true });
+    await writeFile(join(layout.desktopDir, DESKTOP_EXE_NAME), 'old app\n');
+  }
   const keys = makeKeys();
   const origin = new FakeOrigin();
   origin.publish(
@@ -107,6 +141,9 @@ async function rig(
       version: NEWER,
       exe: NEW_BODY,
       expires: '2999-01-01T00:00:00.000Z',
+      ...(options.app === undefined || options.app.inRelease === false
+        ? {}
+        : { desktop: { archive: buildDesktopArchive('new') } }),
       ...(options.manifest === undefined ? {} : { manifest: options.manifest }),
     }),
   );
@@ -125,6 +162,22 @@ async function rig(
   const shutdowns: string[] = [];
   const backups: string[] = [];
   const held: { checker?: UpdateChecker } = {};
+  const appOptions = options.app;
+  const app: AppState = {
+    reopened: [],
+    open: appOptions?.open === true,
+    quitAsks: () => situations.of('desktop.update.quit_requested') as Record<string, unknown>[],
+  };
+  const live: LiveDesktop = {
+    presence: {
+      v: 1,
+      pid: 999_999,
+      version: INSTALLED,
+      exe: join(layout.desktopDir, DESKTOP_EXE_NAME),
+      startedAt: 1,
+    },
+    reopen: DESKTOP_EXE_NAME,
+  };
 
   const make = (over: Partial<ApplyCoordinatorOptions> = {}): ApplyCoordinatorOptions => ({
     settings,
@@ -170,6 +223,32 @@ async function rig(
     forget: (version) => held.checker?.forget(version),
     releaseBuild: options.releaseBuild ?? false,
     env: options.env ?? {},
+    ...(appOptions === undefined
+      ? {}
+      : {
+          desktop: {
+            mode: appOptions.mode ?? 'idle',
+            quitTimeoutMs: appOptions.quitTimeoutMs ?? 2000,
+            askTimeoutMs: appOptions.askTimeoutMs ?? 6000,
+            pollMs: 500,
+            live: () => {
+              // An app that quits does so when the daemon has asked, not before.
+              if (app.open && appOptions.quits !== false && app.quitAsks().length > 0) {
+                app.open = false;
+              }
+              return Promise.resolve(app.open ? live : undefined);
+            },
+            reopen: (file: string) => {
+              app.reopened.push(file);
+              if (appOptions.reopen === 'throws') return Promise.reject(new Error('spawn EACCES'));
+              return Promise.resolve(
+                appOptions.reopen === 'fails'
+                  ? { ok: false as const, detail: 'no display' }
+                  : { ok: true as const },
+              );
+            },
+          },
+        }),
     idlePollMs: 5000,
     reportPollMs: 1000,
     stableMs: 0,
@@ -182,6 +261,7 @@ async function rig(
     currentVersion: INSTALLED,
     platform: 'linux-x64',
     installKind: 'own',
+    ...(appOptions === undefined ? {} : { desktopInstalled: () => true }),
     key,
     source: createUpdateSource({ kind: 'url', url: TEST_ORIGIN }, { fetch: origin.fetch }),
     staging,
@@ -193,6 +273,7 @@ async function rig(
   held.checker = checker;
   // Nothing runs until the test asks: the checker is not started.
   return {
+    app,
     checker,
     coordinator,
     clock,
@@ -817,5 +898,350 @@ describe('from the request to the report, with the swap in between', () => {
       expect(phases(r)).toContain('applied');
     }, WAIT);
     await back.stop();
+  });
+});
+
+describe('the desktop app in an apply (Phase 13, P8)', () => {
+  const journalOfApp = async (r: Rig): Promise<UpdateJournal | undefined> => {
+    const reading = await readJournal(r.layout.journal);
+    return reading.kind === 'ok' ? reading.journal : undefined;
+  };
+  const noticeKinds = (r: Rig): unknown[] => r.notices().map((notice) => notice.kind);
+  /** Moves the clock until the wait of the coordinator for the app ends. */
+  const untilFinished = async (r: Rig, done: () => boolean): Promise<void> => {
+    await vi.waitFor(async () => {
+      await r.clock.advance(500);
+      expect(done()).toBe(true);
+    }, WAIT);
+  };
+
+  it('an app that is not open is not asked to quit, and goes in the journal with no reopen', async () => {
+    const r = await rig({ settings: { apply_when: 'park' }, app: {} });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    expect(r.app.quitAsks()).toEqual([]);
+    const journal = await journalOfApp(r);
+    expect(journal?.desktop).toMatchObject({ reopen: null });
+    expect(journal?.desktop?.sha256).toBe(sha256Of(buildDesktopArchive('new')));
+    // The archive is next to the executable the applier runs, under the name the journal gives.
+    expect(await sha256OfFile(join(r.layout.stagingDir, journal?.desktop?.archive ?? '?'))).toBe(
+      journal?.desktop?.sha256,
+    );
+    expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe('old app\n');
+    expect(r.updates().map((event) => event.components)).toEqual([
+      ['daemon', 'desktop'],
+      ['daemon', 'desktop'],
+      ['daemon', 'desktop'],
+      ['daemon', 'desktop'],
+    ]);
+    expect(r.app.reopened).toEqual([]);
+    expect(noticeKinds(r)).toEqual([]);
+    // The journal rests on the signed manifest, which vouches for the app archive too.
+    expect(
+      journal === undefined
+        ? undefined
+        : await checkJournalTrust({
+            layout: r.layout,
+            journal,
+            key: parsePublicKey(r.keys.publicPem),
+            platform: 'linux-x64',
+          }),
+    ).toEqual({ ok: true });
+  });
+
+  it('idle: asks the app to quit, waits for it, and swaps with the reopen in the journal', async () => {
+    const r = await rig({ settings: { apply_when: 'park' }, app: { open: true } });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    expect(r.app.quitAsks()).toEqual([{ version: NEWER, mode: 'idle', timeoutMs: 2000 }]);
+    expect(r.app.open).toBe(false);
+    expect((await journalOfApp(r))?.desktop).toMatchObject({ reopen: DESKTOP_EXE_NAME });
+    expect(noticeKinds(r)).toEqual([]);
+  });
+
+  it('idle: an app that quits a little later is waited for', async () => {
+    const r = await rig({ settings: { apply_when: 'park' }, app: { open: true, quits: false } });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.app.quitAsks()).toHaveLength(1);
+    }, WAIT);
+    await r.clock.advance(500);
+    expect(r.shutdowns).toEqual([]);
+    r.app.open = false;
+    await untilFinished(r, () => r.shutdowns.length === 1);
+    expect((await journalOfApp(r))?.desktop).toMatchObject({ reopen: DESKTOP_EXE_NAME });
+  });
+
+  it('ask: the same question, with the mode in the event and the long wait', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, mode: 'ask', askTimeoutMs: 6000 },
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    expect(r.app.quitAsks()).toEqual([{ version: NEWER, mode: 'ask', timeoutMs: 6000 }]);
+  });
+
+  it('ask: waits past the time of idle for the person to answer', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, quits: false, mode: 'ask', quitTimeoutMs: 1000, askTimeoutMs: 6000 },
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.app.quitAsks()).toHaveLength(1);
+    }, WAIT);
+    for (let i = 0; i < 4; i += 1) await r.clock.advance(500);
+    expect(r.state()).not.toBe('none');
+    expect(r.notices()).toEqual([]);
+    r.app.open = false;
+    await untilFinished(r, () => r.shutdowns.length === 1);
+  });
+
+  it('next_start: never asks; with the app open nothing is applied, told once', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, mode: 'next_start' },
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(noticeKinds(r)).toEqual(['update_desktop_busy']);
+    }, WAIT);
+    expect(r.notices()[0]).toMatchObject({ subject: NEWER, detail: 'next_start' });
+    expect(r.app.quitAsks()).toEqual([]);
+    expect(r.shutdowns).toEqual([]);
+    expect(r.launched).toEqual([]);
+    expect(await journalOfApp(r)).toBeUndefined();
+    expect(r.state()).toBe('none');
+    expect(r.app.open).toBe(true);
+    // Asked again (a new search), it holds again and does not tell it a second time.
+    r.coordinator.request('park');
+    await vi.waitFor(() => {
+      expect(r.state()).toBe('none');
+    }, WAIT);
+    await r.clock.advance(1);
+    expect(noticeKinds(r)).toEqual(['update_desktop_busy']);
+  });
+
+  it('next_start: with the app closed the update goes on', async () => {
+    const r = await rig({ settings: { apply_when: 'park' }, app: { mode: 'next_start' } });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    expect(r.app.quitAsks()).toEqual([]);
+    expect((await journalOfApp(r))?.desktop).toMatchObject({ reopen: null });
+  });
+
+  it('an app that does not quit in time stops the update and moves nothing (the app is still open)', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, quits: false, quitTimeoutMs: 1500 },
+    });
+    await r.checker.checkNow();
+    await untilFinished(r, () => r.updates().some((event) => event.phase === 'failed'));
+    expect(r.updates().at(-1)).toMatchObject({
+      phase: 'failed',
+      reason: 'desktop_busy',
+      version: NEWER,
+    });
+    expect(noticeKinds(r)).toEqual(['update_desktop_busy', 'update_failed']);
+    expect(r.notices()[0]).toMatchObject({ detail: 'timeout' });
+    expect(r.shutdowns).toEqual([]);
+    expect(r.launched).toEqual([]);
+    expect(await journalOfApp(r)).toBeUndefined();
+    expect(await exists(r.layout.stagingExe)).toBe(false);
+    expect(await readFile(r.layout.exe, 'utf8')).toBe('#!/bin/sh\necho ok\n');
+    expect(r.state()).toBe('none');
+    expect(r.app.reopened).toEqual([]);
+    expect(r.app.open).toBe(true);
+  });
+
+  it('a release with the app on an installation with no folder: only the daemon, with a notice', async () => {
+    const r = await rig({ settings: { apply_when: 'park' }, app: { folder: false } });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    expect(noticeKinds(r)).toEqual(['update_desktop_missing']);
+    expect(r.notices()[0]).toMatchObject({ subject: NEWER, detail: 'staging' });
+    const journal = await journalOfApp(r);
+    expect(journal?.desktop).toBeUndefined();
+    expect(r.updates().at(-1)).toMatchObject({ phase: 'applying', components: ['daemon'] });
+  });
+
+  it('a release with no app, on an installation that has it, changes nothing', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, inRelease: false },
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.shutdowns).toHaveLength(1);
+    }, WAIT);
+    // The app is not part of this swap, so it is not asked to quit.
+    expect(r.app.quitAsks()).toEqual([]);
+    expect((await journalOfApp(r))?.desktop).toBeUndefined();
+    expect(r.updates().map((event) => event.components)).toEqual([
+      ['daemon'],
+      ['daemon'],
+      ['daemon'],
+      ['daemon'],
+    ]);
+  });
+
+  it('an applier that cannot be started: the app that was asked to quit is opened again', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true },
+      launchFails: true,
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.updates().at(-1)).toMatchObject({ phase: 'failed', reason: 'swap_failed' });
+    }, WAIT);
+    expect(r.app.reopened).toEqual([join(r.layout.desktopDir, DESKTOP_EXE_NAME)]);
+    expect(noticeKinds(r)).toEqual(['update_failed']);
+    expect(await journalOfApp(r)).toBeUndefined();
+  });
+
+  it('an app that cannot be opened again is told as a notice, with the reason', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, reopen: 'fails' },
+      launchFails: true,
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(noticeKinds(r)).toContain('update_desktop_relaunch_failed');
+    }, WAIT);
+    expect(r.notices().find((n) => n.kind === 'update_desktop_relaunch_failed')).toMatchObject({
+      subject: NEWER,
+      detail: 'no display',
+    });
+  });
+
+  it('a reopen that throws is told the same way and does not stop the report', async () => {
+    const r = await rig({
+      settings: { apply_when: 'park' },
+      app: { open: true, reopen: 'throws' },
+      launchFails: true,
+    });
+    await r.checker.checkNow();
+    await vi.waitFor(() => {
+      expect(r.updates().at(-1)).toMatchObject({ phase: 'failed' });
+    }, WAIT);
+    expect(noticeKinds(r)).toEqual(['update_desktop_relaunch_failed', 'update_failed']);
+  });
+});
+
+describe('what the applier left about the app, told by the daemon that comes back (Phase 13, P8)', () => {
+  const appJournal = (r: Rig, over: Partial<UpdateJournal>): UpdateJournal =>
+    journalOf(r, {
+      desktop: {
+        archive: 'otheater-desktop-0.6.0-linux-x64.tar.gz',
+        sha256: 'c'.repeat(64),
+        reopen: null,
+      },
+      ...over,
+    });
+
+  it('committed with the app: applied, with both components', async () => {
+    const r = await rig({ settings: { mode: 'notify' } });
+    await writeJournal(r.layout.journal, appJournal(r, { step: 'committed' }));
+    const back = new ApplyCoordinator(r.options({ version: NEWER, forget: () => undefined }));
+    back.start();
+    await vi.waitFor(() => {
+      expect(phases(r)).toContain('applied');
+    }, WAIT);
+    expect(r.updates().at(-1)).toMatchObject({
+      phase: 'applied',
+      components: ['daemon', 'desktop'],
+    });
+    expect(r.notices().map((notice) => notice.kind)).toEqual(['update_applied']);
+    await back.stop();
+  });
+
+  it('rolled_back with the app that could not be put back: a notice for the app', async () => {
+    const r = await rig({ settings: { mode: 'notify' } });
+    await writeJournal(
+      r.layout.journal,
+      appJournal(r, { step: 'rolled_back', reason: 'health', desktopNotes: ['rollback_failed'] }),
+    );
+    r.coordinator.start();
+    await vi.waitFor(() => {
+      expect(r.notices()).toHaveLength(2);
+    }, WAIT);
+    expect(r.notices()).toEqual([
+      { kind: 'update_rolled_back', subject: NEWER, detail: 'health' },
+      { kind: 'update_desktop_rollback_failed', subject: NEWER, detail: 'restore' },
+    ]);
+    expect(r.updates().at(-1)).toMatchObject({
+      phase: 'rolled_back',
+      components: ['daemon', 'desktop'],
+    });
+    await r.coordinator.stop();
+  });
+
+  it('committed with an app that could not be opened again: a notice for the app', async () => {
+    const r = await rig({ settings: { mode: 'notify' } });
+    await writeJournal(
+      r.layout.journal,
+      appJournal(r, { step: 'committed', desktopNotes: ['relaunch_failed'] }),
+    );
+    const back = new ApplyCoordinator(r.options({ version: NEWER, forget: () => undefined }));
+    back.start();
+    await vi.waitFor(() => {
+      expect(r.notices()).toHaveLength(2);
+    }, WAIT);
+    expect(r.notices()[1]).toEqual({
+      kind: 'update_desktop_relaunch_failed',
+      subject: NEWER,
+      detail: 'launch',
+    });
+    await back.stop();
+  });
+
+  it('a folder of the app that was gone at the swap: the daemon alone, with a notice', async () => {
+    const r = await rig({ settings: { mode: 'notify' } });
+    await writeJournal(
+      r.layout.journal,
+      appJournal(r, { step: 'committed', desktopNotes: ['missing'] }),
+    );
+    const back = new ApplyCoordinator(r.options({ version: NEWER, forget: () => undefined }));
+    back.start();
+    await vi.waitFor(() => {
+      expect(r.notices()).toHaveLength(2);
+    }, WAIT);
+    expect(r.updates().at(-1)).toMatchObject({ phase: 'applied', components: ['daemon'] });
+    expect(r.notices()[1]).toEqual({
+      kind: 'update_desktop_missing',
+      subject: NEWER,
+      detail: 'swap',
+    });
+    await back.stop();
+  });
+
+  it('tells the notes once: a journal that was reported is only read', async () => {
+    const r = await rig({ settings: { mode: 'notify' } });
+    await writeJournal(
+      r.layout.journal,
+      appJournal(r, {
+        step: 'rolled_back',
+        reason: 'health',
+        reported: true,
+        desktopNotes: ['rollback_failed'],
+      }),
+    );
+    r.coordinator.start();
+    await r.clock.advance(1);
+    expect(r.notices()).toEqual([]);
+    await r.coordinator.stop();
   });
 });

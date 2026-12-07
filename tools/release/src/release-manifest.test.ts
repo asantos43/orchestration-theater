@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseManifest } from '@otheater/daemon/updates/manifest';
+import { desktopAssetName, parseManifest } from '@otheater/daemon/updates/manifest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assembleFromDirectory,
@@ -160,6 +160,80 @@ describe('assemble', () => {
         assets: [...assets, { ...linux, file: path.join(dir, 'other', 'otheater-linux-x64') }],
       }),
     ).rejects.toThrow(/same name/);
+  });
+});
+
+describe('the desktop app in the manifest (Phase 13, P8)', () => {
+  const APP = 'the folder of the app, as an archive';
+
+  async function assemble(): Promise<Uint8Array> {
+    const result = await assembleFromDirectory({
+      dir,
+      out: path.join(dir, 'manifest.json'),
+      version: VERSION,
+      channel: 'stable',
+      requiredPlatforms: TARGET_IDS,
+      now: NOW,
+    });
+    return result.bytes;
+  }
+
+  it('lists the archive of the app of each platform as a component of its own, with its SHA-256', async () => {
+    await writeRelease();
+    await writeFile(path.join(dir, desktopAssetName('linux-x64', VERSION)), APP);
+    const found = await discoverAssets(dir, VERSION);
+    expect(found.filter((a) => a.kind === 'desktop').map((a) => a.platform)).toEqual(['linux-x64']);
+
+    const read = parseManifest(await assemble());
+    const app = read.assets.find((a) => a.kind === 'desktop');
+    expect(app).toMatchObject({
+      platform: 'linux-x64',
+      name: `otheater-desktop-${VERSION}-linux-x64.tar.gz`,
+      size: APP.length,
+    });
+    expect(app?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // The executable is still listed beside it, with a hash of its own.
+    const exe = read.assets.find((a) => a.kind === 'exe' && a.platform === 'linux-x64');
+    expect(exe?.sha256).not.toBe(app?.sha256);
+  });
+
+  it('a release without the app is the manifest it always was', async () => {
+    await writeRelease();
+    const read = parseManifest(await assemble());
+    expect(read.assets.some((a) => a.kind === 'desktop')).toBe(false);
+  });
+
+  it('ignores an archive of another version or with a name that is not the release one', async () => {
+    await writeRelease();
+    await writeFile(path.join(dir, desktopAssetName('linux-x64', '9.9.9')), APP);
+    await writeFile(path.join(dir, 'otheater-desktop-linux-x64.tar.gz'), APP);
+    const found = await discoverAssets(dir, VERSION);
+    expect(found.some((a) => a.kind === 'desktop')).toBe(false);
+  });
+
+  it('is under the same signature: the app archive is checked, and one that changed is refused', async () => {
+    await writeRelease();
+    const archive = path.join(dir, desktopAssetName('linux-x64', VERSION));
+    await writeFile(archive, APP);
+    const bytes = await assemble();
+    const keys = generateEphemeralKey();
+    const signature = signManifest(bytes, keys.privatePem);
+    const good = await verifyRelease({
+      manifestBytes: bytes,
+      signature,
+      publicPem: keys.publicPem,
+      assetsDir: dir,
+    });
+    expect(good.assets.some((a) => a.kind === 'desktop')).toBe(true);
+    await writeFile(archive, APP.toUpperCase());
+    await expect(
+      verifyRelease({
+        manifestBytes: bytes,
+        signature,
+        publicPem: keys.publicPem,
+        assetsDir: dir,
+      }),
+    ).rejects.toBeInstanceOf(ReleaseVerifyError);
   });
 });
 
