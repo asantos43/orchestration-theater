@@ -25,6 +25,17 @@ public class SpikeKeys {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  public static string Rect(IntPtr h) { RECT r; GetWindowRect(h, out r); return r.L + "," + r.T + " " + (r.R - r.L) + "x" + (r.B - r.T); }
+  // A click in the middle of the window, so the web contents (not only the frame) has the keyboard focus.
+  public static void ClickCenter(IntPtr h) {
+    RECT r; GetWindowRect(h, out r);
+    SetCursorPos((r.L + r.R) / 2, (r.T + r.B) / 2);
+    mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+  }
   // The visible top-level windows of a process, the biggest title first (a tray helper has no title).
   public static List<IntPtr> WindowsOf(uint pid) {
     var found = new List<IntPtr>();
@@ -56,9 +67,13 @@ if ($ProcessId -gt 0) {
     [SpikeKeys]::SwitchToThisWindow($h, $true)
     if ($fgThread -ne 0 -and $fgThread -ne $me) { [SpikeKeys]::AttachThreadInput($me, $fgThread, $false) | Out-Null }
     Start-Sleep -Milliseconds 400
+    $rect = [SpikeKeys]::Rect($h)
+    $visibleBeforeClick = [SpikeKeys]::IsWindowVisible($h)
+    [SpikeKeys]::ClickCenter($h)
+    Start-Sleep -Milliseconds 300
     $now = [SpikeKeys]::GetForegroundWindow()
     Write-Output ("foreground=" + ($now -eq $h).ToString().ToLower())
-    Write-Output ("window=title:'" + [SpikeKeys]::Title($h) + "' visible:" + [SpikeKeys]::IsWindowVisible($h) + " minimized:" + [SpikeKeys]::IsIconic($h) + " foregroundTitle:'" + [SpikeKeys]::Title($now) + "'")
+    Write-Output ("window=title:'" + [SpikeKeys]::Title($h) + "' visible:" + [SpikeKeys]::IsWindowVisible($h) + " minimized:" + [SpikeKeys]::IsIconic($h) + " rect:" + $rect + " visibleBeforeClick:" + $visibleBeforeClick + " clicked:true foregroundTitle:'" + [SpikeKeys]::Title($now) + "'")
   } else {
     Write-Output "foreground=no-window"
     Write-Output ("window=visible top-level windows of the pid: " + $handles.Count)
