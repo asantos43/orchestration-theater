@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { APP_KEYMAP_PRESETS } from '@otheater/protocol';
 import { createUiRegistry, type UiRegistryDefinition } from './registry.js';
 
 /**
@@ -13,7 +14,7 @@ function terminalKeys(agents: readonly string[], classic: readonly string[] = ag
   };
 }
 
-/** The combinations of a preset of the web: one list, or the list of Windows and Linux and the one of macOS. */
+/** The combinations of a preset of the web and of the desktop (the Ctrl ones; the macOS list comes from them). */
 type WebCombos = readonly string[];
 
 /**
@@ -28,20 +29,11 @@ export function claudeMacCombo(combo: string): string {
   return parts.map((part) => (part === 'Ctrl' ? 'Cmd' : part)).join('+');
 }
 
-/**
- * The keys of the web in the three presets of `app.keymap.preset` (N39, P10 of docs/32). `claude`
- * is the table of N39 without what a browser reserves (Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab). The two
- * others start from the terminal's. The actions only the web has (P10b, N416, the owner's table of
- * 2026-12-03): `classic` takes the keys of `claude`, which do not collide with its own; `agents`
- * takes the Alt family (Alt+N, Alt+R, Alt+L, Alt+O, Alt+[ and Alt+], Alt+1 to Alt+9, and Alt+Shift
- * for the rest), away from Alt+D, Alt+E and Alt+F, which a browser may keep for its menus [N].
- */
-function webKeys(spec: {
-  readonly claude?: WebCombos;
-  readonly agents?: WebCombos;
-  readonly classic?: WebCombos;
-}) {
-  const presets: Record<string, { default: string[]; mac: string[] }> = {};
+/** The preset to its combinations, for one surface (`mac` is the `claudeMacCombo` of the `claude` preset). */
+type PresetCombos = Record<string, { default: string[]; mac: string[] }>;
+
+function presetCombos(spec: WebSpec): PresetCombos {
+  const presets: PresetCombos = {};
   for (const [name, combos] of Object.entries(spec) as [string, WebCombos | undefined][]) {
     if (combos === undefined) continue;
     presets[name] = {
@@ -49,7 +41,50 @@ function webKeys(spec: {
       mac: name === 'claude' ? combos.map(claudeMacCombo) : [...combos],
     };
   }
-  return { web: presets };
+  return presets;
+}
+
+/** The combinations of an entry, by preset. */
+interface WebSpec {
+  readonly claude?: WebCombos;
+  readonly agents?: WebCombos;
+  readonly classic?: WebCombos;
+}
+
+/**
+ * The keys of the web in the three presets of `app.keymap.preset` (N39, P10 of docs/32). `claude`
+ * is the table of N39 without what a browser reserves (Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab). The two
+ * others start from the terminal's. The actions only the web has (P10b, N416, the owner's table of
+ * 2026-12-03): `classic` takes the keys of `claude`, which do not collide with its own; `agents`
+ * takes the Alt family (Alt+N, Alt+R, Alt+L, Alt+O, Alt+[ and Alt+], Alt+1 to Alt+9, and Alt+Shift
+ * for the rest), away from Alt+D, Alt+E and Alt+F, which a browser may keep for its menus [N].
+ *
+ * The desktop (P3 of Phase 13) is the same app in a window of its own, so it has the keys of the
+ * web too. What a browser reserves, and the desktop does not, goes in `desktop`: per preset, those
+ * combinations take the place of the web's (a preset the argument leaves out keeps the web's).
+ */
+function webKeys(spec: WebSpec, desktop: WebSpec = {}) {
+  return {
+    web: presetCombos(spec),
+    desktop: presetCombos({ ...spec, ...desktop }),
+  };
+}
+
+/** The keys of an entry only the desktop has (`desktop`, as in {@link webKeys}). */
+function desktopKeys(spec: WebSpec) {
+  return { desktop: presetCombos(spec) };
+}
+
+/**
+ * The keys of the system on the desktop (zoom, reload, full screen, quit, the editing of the text):
+ * the same in the three presets, since they are the operating system's and not the app's. Ctrl
+ * becomes Cmd on macOS in every preset, as in the menus of the system; `mac` gives the ones that
+ * differ (the full screen is Ctrl+Cmd+F there) [N: not checked on a Mac].
+ */
+function systemKeys(combos: WebCombos, mac: WebCombos = combos.map(claudeMacCombo)) {
+  const presets: PresetCombos = {};
+  for (const name of APP_KEYMAP_PRESETS) presets[name] = { default: [...combos], mac: [...mac] };
+  return { desktop: presets };
 }
 
 /** The keys of one entry in the terminal and on the web. */
@@ -348,6 +383,60 @@ function setupActions(): NonNullable<UiRegistryDefinition['actions']> {
 }
 
 /**
+ * The actions of the system the desktop has and the web and the terminal do not (the table of N39,
+ * group "Janela"): zoom, reload, full screen and the editing of the text. The shell gives each one
+ * the behaviour of the system through its `role` in the native menu; the keys are the table's, the
+ * same in the three presets (they are the system's, not the app's). The web never lists them: it
+ * answers none of them. [proposta] The text of `F10` (application menu) and Find (Ctrl+F, F3) of
+ * the table are not here: they need a screen of their own, which Phase 13 does not have.
+ */
+function desktopSystemActions(): NonNullable<UiRegistryDefinition['actions']> {
+  const window = (
+    name: string,
+    role: 'zoomIn' | 'zoomOut' | 'resetZoom' | 'reload' | 'togglefullscreen',
+    order: number,
+    keys: WebCombos,
+    mac?: WebCombos,
+  ) => ({
+    id: `window.${name}`,
+    textKey: `actions.window.${name}`,
+    group: 'window',
+    surfaces: ['desktop' as const],
+    keys: systemKeys(keys, mac),
+    menu: { group: 'view' as const, order, role },
+  });
+  const edit = (
+    name: string,
+    role: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll',
+    order: number,
+    keys: WebCombos,
+  ) => ({
+    id: `edit.${name}`,
+    textKey: `actions.edit.${name}`,
+    group: 'edit',
+    surfaces: ['desktop' as const],
+    // The editing keys act on the text under the cursor, they are not commands of the palette.
+    palette: false,
+    keys: systemKeys(keys),
+    menu: { group: 'edit' as const, order, role },
+  });
+  return [
+    // N39: Ctrl+0, Ctrl+= and Ctrl+- (actual size, zoom in and zoom out), F5, F11.
+    window('zoomReset', 'resetZoom', 30, ['Ctrl+0']),
+    window('zoomIn', 'zoomIn', 31, ['Ctrl+=']),
+    window('zoomOut', 'zoomOut', 32, ['Ctrl+-']),
+    window('fullscreen', 'togglefullscreen', 40, ['F11'], ['Ctrl+Cmd+F']),
+    window('reload', 'reload', 50, ['F5'], ['Cmd+R']),
+    edit('undo', 'undo', 10, ['Ctrl+Z']),
+    edit('redo', 'redo', 11, ['Ctrl+Shift+Z']),
+    edit('cut', 'cut', 20, ['Ctrl+X']),
+    edit('copy', 'copy', 21, ['Ctrl+C']),
+    edit('paste', 'paste', 22, ['Ctrl+V']),
+    edit('selectAll', 'selectAll', 30, ['Ctrl+A']),
+  ];
+}
+
+/**
  * The entries of the registry for the terminal, from the table of 5.13 ("Mapa de teclas") and the
  * tabs of the work panel. The tab Agenda (P12 of Phase 9b) is the last one, on F9.
  */
@@ -366,6 +455,8 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
     { id: 'agenda', textKey: 'groups.agenda', order: 39 },
     { id: 'setup', textKey: 'groups.setup', order: 38 },
     { id: 'general', textKey: 'groups.general', order: 40 },
+    { id: 'window', textKey: 'groups.window', order: 41 },
+    { id: 'edit', textKey: 'groups.edit', order: 42 },
   ],
   tabs: [
     {
@@ -373,10 +464,29 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       textKey: 'tabs.overview',
       order: 10,
       keys: webKeys({ claude: ['Ctrl+Alt+N'], agents: ['Alt+O'], classic: ['Ctrl+Alt+N'] }),
+      menu: { group: 'panels', order: 10 },
     },
-    { id: 'trajectories', textKey: 'tabs.trajectories', order: 20, keys: {} },
-    { id: 'usage', textKey: 'tabs.usage', order: 30, keys: {} },
-    { id: 'direct', textKey: 'tabs.direct', order: 40, keys: {} },
+    {
+      id: 'trajectories',
+      textKey: 'tabs.trajectories',
+      order: 20,
+      keys: {},
+      menu: { group: 'panels', order: 11 },
+    },
+    {
+      id: 'usage',
+      textKey: 'tabs.usage',
+      order: 30,
+      keys: {},
+      menu: { group: 'panels', order: 12 },
+    },
+    {
+      id: 'direct',
+      textKey: 'tabs.direct',
+      order: 40,
+      keys: {},
+      menu: { group: 'panels', order: 13 },
+    },
     { id: 'directives', textKey: 'tabs.directives', order: 50, keys: {} },
     {
       id: 'settings',
@@ -386,11 +496,30 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         { agents: ['F5'] },
         { claude: ['Ctrl+,'], agents: ['Ctrl+,'], classic: ['Ctrl+,'] },
       ),
+      menu: { group: 'panels', order: 20 },
     },
-    { id: 'plugins', textKey: 'tabs.plugins', order: 70, keys: terminalKeys(['F6']) },
+    {
+      id: 'plugins',
+      textKey: 'tabs.plugins',
+      order: 70,
+      keys: terminalKeys(['F6']),
+      menu: { group: 'panels', order: 21 },
+    },
     { id: 'workflows', textKey: 'tabs.workflows', order: 80, keys: terminalKeys(['F7']) },
-    { id: 'bundles', textKey: 'tabs.bundles', order: 90, keys: terminalKeys(['F8']) },
-    { id: 'agenda', textKey: 'tabs.agenda', order: 100, keys: terminalKeys(['F9']) },
+    {
+      id: 'bundles',
+      textKey: 'tabs.bundles',
+      order: 90,
+      keys: terminalKeys(['F8']),
+      menu: { group: 'panels', order: 22 },
+    },
+    {
+      id: 'agenda',
+      textKey: 'tabs.agenda',
+      order: 100,
+      keys: terminalKeys(['F9']),
+      menu: { group: 'panels', order: 23 },
+    },
   ],
   actions: [
     {
@@ -402,6 +531,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         { claude: ['Ctrl+B'], agents: ['Alt+S'], classic: ['Ctrl+B'] },
       ),
       bar: { textKey: 'bar.layout.toggleSidebar', order: 10 },
+      menu: { group: 'view', order: 20 },
     },
     {
       id: 'layout.togglePanel',
@@ -412,6 +542,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         { claude: ['Ctrl+.'], agents: ['Alt+J'], classic: ['Ctrl+J'] },
       ),
       bar: { textKey: 'bar.layout.togglePanel', order: 20 },
+      menu: { group: 'view', order: 21 },
     },
     {
       // N39: Ctrl+\ closes the panel (the mockup's, and what the web did before the keymap).
@@ -420,6 +551,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'layout',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({ claude: ['Ctrl+\\'], agents: ['Alt+Shift+J'], classic: ['Ctrl+\\'] }),
+      menu: { group: 'view', order: 22 },
     },
     {
       id: 'layout.narrowChat',
@@ -443,6 +575,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       // N39: F6 and Shift+F6 go to the next and the previous region (the web does not take Tab).
       keys: bothKeys({ agents: ['Tab'] }, { claude: ['F6'], agents: ['F6'], classic: ['F6'] }),
       bar: { textKey: 'bar.layout.focusNext', order: 25 },
+      menu: { group: 'view', order: 23 },
     },
     {
       id: 'layout.focusPrev',
@@ -452,6 +585,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         { agents: ['Shift+Tab'] },
         { claude: ['Shift+F6'], agents: ['Shift+F6'], classic: ['Shift+F6'] },
       ),
+      menu: { group: 'view', order: 24 },
     },
     {
       id: 'tabs.add',
@@ -459,17 +593,29 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'tabs',
       // Ctrl+T is the mockup's key (N403). The text box of the terminal has no use for it, so it is a
       // second key in `agents`; Alt+A stays the first one (the one the bar shows).
-      // On the web Ctrl+T is the browser's: the command stays in the palette (N39).
-      keys: terminalKeys(['Alt+A', 'Ctrl+T'], ['Ctrl+T']),
+      // On the web Ctrl+T is the browser's: the command stays in the palette (N39). The desktop has no
+      // browser to take it (the table of N39: "Nova aba do navegador"). [proposta] In `agents` it takes
+      // the key of the terminal, Alt+A.
+      keys: {
+        ...terminalKeys(['Alt+A', 'Ctrl+T'], ['Ctrl+T']),
+        ...desktopKeys({ claude: ['Ctrl+T'], agents: ['Alt+A'], classic: ['Ctrl+T'] }),
+      },
       bar: { textKey: 'bar.tabs.add', order: 22 },
+      menu: { group: 'file', order: 20 },
     },
     {
       id: 'tabs.close',
       textKey: 'actions.tabs.close',
       group: 'tabs',
-      // On the web Ctrl+W is the browser's: the command stays in the palette (N39).
-      keys: terminalKeys(['Alt+W'], ['Ctrl+W']),
+      // On the web Ctrl+W is the browser's: the command stays in the palette (N39). On the desktop it
+      // closes the tab (the table of N39: "fechar aba, painel ou cenário"); [proposta] `agents` takes
+      // the terminal's Alt+W.
+      keys: {
+        ...terminalKeys(['Alt+W'], ['Ctrl+W']),
+        ...desktopKeys({ claude: ['Ctrl+W'], agents: ['Alt+W'], classic: ['Ctrl+W'] }),
+      },
       bar: { textKey: 'bar.tabs.close', order: 24 },
+      menu: { group: 'file', order: 21 },
     },
     {
       id: 'tabs.openOrders',
@@ -477,6 +623,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'tabs',
       surfaces: [...WEB_AND_DESKTOP],
       section: 'screens',
+      menu: { group: 'panels', order: 30 },
     },
     {
       id: 'tabs.openFiles',
@@ -489,29 +636,42 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         agents: ['Alt+Shift+F'],
         classic: ['Ctrl+Shift+F'],
       }),
+      menu: { group: 'panels', order: 31 },
     },
     {
       id: 'scenarios.new',
       textKey: 'actions.scenarios.new',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      // N39: Ctrl+N is the browser's; on the web a new scenario is Ctrl+Shift+O.
-      keys: webKeys({ claude: ['Ctrl+Shift+O'], agents: ['Alt+N'], classic: ['Ctrl+Shift+O'] }),
+      // N39: Ctrl+N is the browser's; on the web a new scenario is Ctrl+Shift+O. The desktop has both.
+      keys: webKeys(
+        { claude: ['Ctrl+Shift+O'], agents: ['Alt+N'], classic: ['Ctrl+Shift+O'] },
+        { claude: ['Ctrl+N', 'Ctrl+Shift+O'], classic: ['Ctrl+N', 'Ctrl+Shift+O'] },
+      ),
+      menu: { group: 'file', order: 10 },
     },
     {
       id: 'scenarios.next',
       textKey: 'actions.scenarios.next',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      // N39: Ctrl+Tab is the browser's; on the web, Ctrl+Shift+] and Ctrl+Shift+[.
-      keys: webKeys({ claude: ['Ctrl+Shift+]'], agents: ['Alt+]'], classic: ['Ctrl+Shift+]'] }),
+      // N39: Ctrl+Tab is the browser's; on the web, Ctrl+Shift+] and Ctrl+Shift+[. The desktop has both.
+      keys: webKeys(
+        { claude: ['Ctrl+Shift+]'], agents: ['Alt+]'], classic: ['Ctrl+Shift+]'] },
+        { claude: ['Ctrl+Tab', 'Ctrl+Shift+]'], classic: ['Ctrl+Tab', 'Ctrl+Shift+]'] },
+      ),
+      menu: { group: 'scenarios', order: 10 },
     },
     {
       id: 'scenarios.prev',
       textKey: 'actions.scenarios.prev',
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
-      keys: webKeys({ claude: ['Ctrl+Shift+['], agents: ['Alt+['], classic: ['Ctrl+Shift+['] }),
+      keys: webKeys(
+        { claude: ['Ctrl+Shift+['], agents: ['Alt+['], classic: ['Ctrl+Shift+['] },
+        { claude: ['Ctrl+Shift+Tab', 'Ctrl+Shift+['], classic: ['Ctrl+Shift+Tab', 'Ctrl+Shift+['] },
+      ),
+      menu: { group: 'scenarios', order: 11 },
     },
     ...GO_TO_SCENARIOS,
     {
@@ -525,6 +685,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         agents: ['Alt+Shift+T'],
         classic: ['Ctrl+Shift+T'],
       }),
+      menu: { group: 'file', order: 11 },
     },
     {
       id: 'scenarios.rename',
@@ -532,6 +693,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({ claude: ['Ctrl+Alt+R'], agents: ['Alt+R'], classic: ['Ctrl+Alt+R'] }),
+      menu: { group: 'scenarios', order: 30 },
     },
     {
       id: 'scenarios.archive',
@@ -543,6 +705,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         agents: ['Alt+Shift+A'],
         classic: ['Ctrl+Shift+Backspace', 'Ctrl+Alt+A'],
       }),
+      menu: { group: 'scenarios', order: 31 },
     },
     {
       id: 'scenarios.copyLink',
@@ -550,6 +713,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'scenarios',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({ claude: ['Ctrl+Alt+L'], agents: ['Alt+L'], classic: ['Ctrl+Alt+L'] }),
+      menu: { group: 'scenarios', order: 32 },
     },
     {
       id: 'navigation.search',
@@ -561,6 +725,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         agents: ['Alt+Shift+K'],
         classic: ['Ctrl+Shift+K'],
       }),
+      menu: { group: 'view', order: 11 },
     },
     {
       id: 'navigation.back',
@@ -568,6 +733,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'navigation',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({ claude: ['Alt+Left'], agents: ['Alt+Left'], classic: ['Alt+Left'] }),
+      menu: { group: 'scenarios', order: 20 },
     },
     {
       id: 'navigation.forward',
@@ -575,6 +741,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       group: 'navigation',
       surfaces: [...WEB_AND_DESKTOP],
       keys: webKeys({ claude: ['Alt+Right'], agents: ['Alt+Right'], classic: ['Alt+Right'] }),
+      menu: { group: 'scenarios', order: 21 },
     },
     {
       id: 'chat.scrollUp',
@@ -1059,6 +1226,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         { claude: ['Ctrl+K'], agents: ['Alt+K', 'F1'], classic: ['Ctrl+K', 'F1'] },
       ),
       bar: { textKey: 'bar.palette.open', order: 30 },
+      menu: { group: 'view', order: 10 },
     },
     {
       // The theme picker (N403, `drawTema` of the mockup): palette only, as the mockup lists it.
@@ -1079,6 +1247,7 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
         agents: ['Ctrl+/'],
         classic: ['Ctrl+/'],
       }),
+      menu: { group: 'help', order: 10 },
     },
     {
       // The window "Sobre o OTheater" (N404): from the palette, from the footer of the help (the
@@ -1089,13 +1258,16 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
       surfaces: ['tui'],
     },
     {
+      // On the desktop it closes the app (the daemon stays on, D4 of Phase 13); Cmd+Q on macOS.
       id: 'app.quit',
       textKey: 'actions.app.quit',
       group: 'general',
-      surfaces: ['tui'],
-      keys: terminalKeys(['Ctrl+Q']),
+      surfaces: ['tui', 'desktop'],
+      keys: { ...terminalKeys(['Ctrl+Q']), ...systemKeys(['Ctrl+Q']) },
       bar: { textKey: 'bar.app.quit', order: 40 },
+      menu: { group: 'file', order: 90, role: 'quit' },
     },
+    ...desktopSystemActions(),
   ],
 };
 

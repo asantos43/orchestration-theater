@@ -171,6 +171,29 @@ describe('the keymap of the web surface', () => {
     expect(on.keymap.bindings.get('scenarios.go1')).toEqual(['Alt+1']);
   });
 
+  it('gives the page the keymap of the desktop when the surface says so (P3 of Phase 13)', () => {
+    const web = resolveWebKeymap(DEFAULT_KEYMAP_SETTINGS, linux);
+    const desktop = resolveWebKeymap(DEFAULT_KEYMAP_SETTINGS, linux, 'desktop');
+    expect(web.keymap.surface).toBe('web');
+    expect(desktop.keymap.surface).toBe('desktop');
+    expect(desktop.errors).toEqual([]);
+    // Without the third argument nothing changes.
+    expect(resolveWebKeymap(DEFAULT_KEYMAP_SETTINGS, linux, 'web').keymap.bindings).toEqual(
+      web.keymap.bindings,
+    );
+    expect(web.keymap.bindings.get('scenarios.new')).toEqual(['Ctrl+Shift+O']);
+    expect(desktop.keymap.bindings.get('scenarios.new')).toEqual(['Ctrl+N', 'Ctrl+Shift+O']);
+    expect(desktop.keymap.bindings.get('tabs.close')).toEqual(['Ctrl+W']);
+    expect(desktop.keymap.bindings.get('scenarios.next')).toEqual(['Ctrl+Tab', 'Ctrl+Shift+]']);
+    // The keys of the actions the web handles are the same on both surfaces.
+    expect(desktop.keymap.bindings.get('palette.open')).toEqual(
+      web.keymap.bindings.get('palette.open'),
+    );
+    // `digits: off` works on the desktop too.
+    const off = resolveWebKeymap({ ...DEFAULT_KEYMAP_SETTINGS, digits: 'off' }, linux, 'desktop');
+    expect(off.keymap.bindings.get('scenarios.go1')).toEqual([]);
+  });
+
   it('opens a different tab for each tab action, and the keys kept from the text boxes are handled ones', () => {
     expect(new Set(Object.values(TAB_OF_ACTION)).size).toBe(Object.keys(TAB_OF_ACTION).length);
     for (const id of SKIPPED_IN_TEXT) expect(HANDLED_ACTIONS.has(id)).toBe(true);

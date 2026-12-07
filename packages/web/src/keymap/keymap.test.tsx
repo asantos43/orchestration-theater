@@ -23,6 +23,7 @@ let app: MountedApp | undefined;
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -49,6 +50,43 @@ function activeTab(container: HTMLElement): string | null {
 function palette(container: HTMLElement): HTMLElement {
   return query(container, '#ovl');
 }
+
+describe('the keys in the window of the desktop (P3 of Phase 13)', () => {
+  it('keeps the keymap of the web without `surface=desktop`: Ctrl+Tab does nothing', async () => {
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    expect(selectedName(container)).toBe('loja-api');
+    press('Tab', 'Tab');
+    expect(selectedName(container)).toBe('loja-api');
+  });
+
+  it('follows the keymap of the desktop with `?surface=desktop`: Ctrl+Tab walks the scenarios', async () => {
+    window.history.replaceState(null, '', '/?surface=desktop');
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    expect(selectedName(container)).toBe('loja-api');
+    press('Tab', 'Tab');
+    expect(selectedName(container)).toBe('relatorio-mensal');
+    press('Tab', 'Tab', { ctrlKey: true, shiftKey: true });
+    expect(selectedName(container)).toBe('loja-api');
+    // The actions of the system (zoom, reload, quit) belong to the menu of the shell, not to the page.
+    press('k', 'KeyK');
+    const ids = [...container.querySelectorAll<HTMLElement>('#pal-l .pal-i')].map(
+      (row) => row.dataset.id ?? '',
+    );
+    expect(ids).toContain('tabs.open.settings');
+    expect(ids.filter((id) => id.startsWith('window.') || id.startsWith('edit.'))).toEqual([]);
+    expect(ids).not.toContain('app.quit');
+  });
+
+  it('keeps the surface of the session when the address loses the parameter', async () => {
+    sessionStorage.setItem('otheater.web.surface', 'desktop');
+    app = await mountApp({ locale: 'pt-BR' });
+    const { container } = app;
+    press('Tab', 'Tab');
+    expect(selectedName(container)).toBe('relatorio-mensal');
+  });
+});
 
 describe('the keys in the sample data mode', () => {
   it('opens and closes the palette with Ctrl+K and lists the screens and the commands of the mockup', async () => {

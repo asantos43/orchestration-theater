@@ -7,3 +7,4 @@ export * from './keymap.js';
 export * from './derive.js';
 export * from './catalog-keys.js';
 export * from './key-event.js';
+export * from './desktop.js';

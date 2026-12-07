@@ -28,6 +28,7 @@ import { useSidebarScenarios } from '../scenario-items.js';
 import { SAMPLE_PALETTE } from '../sample.js';
 import { useSelectedScenario } from '../selected-scenario.js';
 import { useOptionalSetupUi } from '../setup/SetupProvider.js';
+import { readSurface, type WebSurface } from '../surface.js';
 import { useTuiTranslate } from '../tui-translate.js';
 import { HANDLED_ACTIONS, SKIPPED_IN_TEXT, TAB_OF_ACTION } from './handled-actions.js';
 import {
@@ -128,6 +129,8 @@ function moveFocus(step: 1 | -1): void {
 
 export interface KeymapProviderProps {
   readonly shell: KeymapShellActions;
+  /** The surface the page runs in; the address and the browser session say it when omitted. */
+  readonly surface?: WebSurface | undefined;
   readonly children: ReactNode;
 }
 
@@ -149,7 +152,14 @@ export function KeymapProvider(props: KeymapProviderProps) {
   const setup = useOptionalSetupUi();
 
   const environment = useMemo(() => detectWebEnvironment(navigator.userAgent), []);
-  const webKeymap = useMemo(() => resolveWebKeymap(settings, environment), [settings, environment]);
+  const surface = useMemo(
+    () => props.surface ?? readSurface(window.location.search),
+    [props.surface],
+  );
+  const webKeymap = useMemo(
+    () => resolveWebKeymap(settings, environment, surface),
+    [settings, environment, surface],
+  );
 
   const [overlay, setOverlay] = useState<Overlay>(undefined);
   const [rename, setRename] = useState<RenameState | undefined>(undefined);

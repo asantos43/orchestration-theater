@@ -59,6 +59,46 @@ export const UiGroupSchema = z.strictObject({
 /** What the bar of shortcuts shows of an entry: a short label and the place in the bar. */
 const BarSchema = z.strictObject({ textKey: TextKeySchema, order: z.int() });
 
+/**
+ * The menus of the native menu bar of the desktop (`desktop.ts`, P3 of Phase 13), in the order of
+ * the bar: File, Edit, View, Scenarios, Panels and Help. Each one is the text `menu.groups.<id>` of
+ * the catalog.
+ */
+export const UI_MENU_GROUPS = ['file', 'edit', 'view', 'scenarios', 'panels', 'help'] as const;
+export type UiMenuGroup = (typeof UI_MENU_GROUPS)[number];
+
+/**
+ * The roles of the system a native menu item can have (the names of the roles of Electron, which
+ * Tauri also has as predefined items): the shell gives the item the behaviour of the system, and
+ * the registry still gives it the key.
+ */
+export const UI_MENU_ROLES = [
+  'undo',
+  'redo',
+  'cut',
+  'copy',
+  'paste',
+  'selectAll',
+  'quit',
+  'reload',
+  'zoomIn',
+  'zoomOut',
+  'resetZoom',
+  'togglefullscreen',
+] as const;
+export type UiMenuRole = (typeof UI_MENU_ROLES)[number];
+
+/**
+ * Where an entry is in the native menu: the menu, the place in it (a tens digit that changes puts a
+ * separator before the item) and, for what the system does, the role. An entry without `menu` is
+ * not in the menu (it stays in the palette, the help and the keymap).
+ */
+const MenuSchema = z.strictObject({
+  group: z.enum(UI_MENU_GROUPS),
+  order: z.int(),
+  role: z.enum(UI_MENU_ROLES).optional(),
+});
+
 /** An action: `<area>.<name>` (`layout.toggleSidebar`). */
 export const UiActionSchema = z.strictObject({
   id: z.string().regex(/^[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+$/),
@@ -77,6 +117,7 @@ export const UiActionSchema = z.strictObject({
   section: PaletteSectionSchema.default('commands'),
   keys: KeysSchema,
   bar: BarSchema.optional(),
+  menu: MenuSchema.optional(),
 });
 
 /** A tab of the work panel. Its entry also gives the action that opens it (`tabs.open.<id>`). */
@@ -88,6 +129,8 @@ export const UiTabSchema = z.strictObject({
   order: z.int(),
   /** The keys that open the tab (F5 for Settings). */
   keys: KeysSchema,
+  /** The place of the action that opens the tab in the native menu, when it has one. */
+  menu: MenuSchema.optional(),
 });
 
 export const UiRegistrySchema = z.strictObject({
@@ -120,6 +163,8 @@ export interface UiEntry {
   readonly section: z.output<typeof PaletteSectionSchema>;
   readonly keys: z.output<typeof KeysSchema>;
   readonly bar?: z.output<typeof BarSchema> | undefined;
+  /** Where the entry is in the native menu of the desktop; `undefined` when it is not in it. */
+  readonly menu?: z.output<typeof MenuSchema> | undefined;
 }
 
 /** A registry that passed the checks. */
@@ -149,8 +194,9 @@ function describeIssues(error: z.ZodError): string[] {
 /**
  * Builds the registry, or throws {@link UiRegistryError}. Refuses: an entry out of its schema, a
  * repeated id, an unknown group, keys for an interface the entry does not have, a preset the
- * terminal does not know, a combination the terminal cannot deliver and a shortcut two entries
- * claim in the same preset (checked for the default platform and for macOS).
+ * terminal does not know, a combination the terminal cannot deliver, an entry in the native menu
+ * that is not in the desktop and a shortcut two entries claim in the same preset (checked for
+ * every surface that has keys, for the default platform and for macOS).
  */
 export function createUiRegistry(definition: UiRegistryDefinition): UiRegistry {
   const parsed = UiRegistrySchema.safeParse(definition);
@@ -192,6 +238,7 @@ export function createUiRegistry(definition: UiRegistryDefinition): UiRegistry {
       section: action.section,
       keys: action.keys,
       bar: action.bar,
+      menu: action.menu,
     });
   }
   const orderedTabs = [...tabs].sort((a, b) => a.order - b.order);
@@ -206,10 +253,13 @@ export function createUiRegistry(definition: UiRegistryDefinition): UiRegistry {
       palette: true,
       section: 'screens',
       keys: tab.keys,
+      menu: tab.menu,
     });
   }
 
   for (const entry of entries) {
+    if (entry.menu !== undefined && !entry.surfaces.includes('desktop'))
+      problems.push(`entry "${entry.id}": is in the native menu, but not in the desktop`);
     for (const [surface, presets] of Object.entries(entry.keys) as [
       UiSurface,
       Record<string, { default?: string[] | undefined; mac?: string[] | undefined }>,

@@ -9,6 +9,7 @@ import { SessionError } from './components/SessionError.js';
 import { LayoutStoreContext, TabRegistryContext } from './context.js';
 import { resolveDataMode } from './data-mode.js';
 import { createWebI18n, detectBrowserLocale } from './i18n.js';
+import { rememberSurface } from './surface.js';
 import { startSession, type ApiSession, type SessionFailure } from './session.js';
 import { createStorageLayoutFile } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
@@ -63,6 +64,9 @@ async function start(): Promise<void> {
   const i18n = await createWebI18n(detectBrowserLocale());
   document.documentElement.lang = i18n.language;
   const registry = createDefaultTabRegistry();
+
+  // The surface of the address (`surface=desktop` in the app window) is kept for the session.
+  rememberSurface(window.location.search);
 
   // The code in the address is traded and taken out of it here, before anything is drawn.
   const opened = await openSession();

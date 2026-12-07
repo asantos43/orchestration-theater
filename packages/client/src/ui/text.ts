@@ -58,3 +58,18 @@ export function lookupCatalogText(catalog: UiCatalog, key: string): string | und
 export function missingCatalogKeys(catalog: UiCatalog, keys: Iterable<string>): string[] {
   return [...new Set(keys)].filter((key) => lookupCatalogText(catalog, key) === undefined);
 }
+
+/**
+ * A {@link UiTranslate} over one catalog, for code that has no i18next at hand (the native menu of
+ * the desktop, a test): it looks the key up and fills the `{{name}}` marks. A key the catalog does
+ * not have comes back as the key, so a gap shows in the screen and in the tests, never as a throw.
+ */
+export function catalogTranslator(catalog: UiCatalog): UiTranslate {
+  return (key, params = {}) => {
+    const text = lookupCatalogText(catalog, key);
+    if (text === undefined) return key;
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (mark, name: string) =>
+      name in params ? String(params[name]) : mark,
+    );
+  };
+}
