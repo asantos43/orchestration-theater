@@ -1797,6 +1797,15 @@ describe('the ! command (N43, N187)', () => {
         max_duration: 120_000,
         local: { threads: 4, timeout: 60_000, partial_interval: 2_000 },
       },
+      desktop: {
+        close: 'tray',
+        start: 'manual',
+        instance: 'single',
+        no_service: 'assistant',
+        zoom: 'remember',
+        gpu: 'auto',
+        update_restart: 'idle',
+      },
     });
     expect(config.terminal).toEqual({
       snippet: { max_lines: 200, keep: 'tail' },
@@ -3329,6 +3338,36 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       InvalidInput,
     );
     expect(() => parseConfig('app:\n  dictation:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('app.desktop (Phase 13, P5, [proposta]): the defaults, every mode and bad values', () => {
+    expect(parseConfig('').app.desktop).toEqual({
+      close: 'tray',
+      start: 'manual',
+      instance: 'single',
+      no_service: 'assistant',
+      zoom: 'remember',
+      gpu: 'auto',
+      update_restart: 'idle',
+    });
+    const modes = {
+      close: ['tray', 'quit'],
+      start: ['manual', 'login'],
+      instance: ['single', 'multi'],
+      no_service: ['assistant', 'message'],
+      zoom: ['remember', 'reset'],
+      gpu: ['auto', 'off'],
+      update_restart: ['idle', 'ask', 'next_start'],
+    } as const;
+    for (const [key, values] of Object.entries(modes)) {
+      for (const value of values) {
+        const desktop = parseConfig(`app:\n  desktop:\n    ${key}: ${value}\n`).app
+          .desktop as Record<string, string>;
+        expect(desktop[key]).toBe(value);
+      }
+      expect(() => parseConfig(`app:\n  desktop:\n    ${key}: nope\n`)).toThrow(InvalidInput);
+    }
+    expect(() => parseConfig('app:\n  desktop:\n    extra: 1\n')).toThrow(InvalidInput);
   });
 
   it('web.dictation (P14, [proposta]): partial and on_stop, defaults, modes and bad values', () => {

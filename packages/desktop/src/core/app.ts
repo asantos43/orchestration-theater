@@ -1,0 +1,533 @@
+// SPDX-License-Identifier: MPL-2.0
+import {
+  DEFAULT_UI_REGISTRY,
+  desktopMenu,
+  resolveDesktopKeymap,
+  type DesktopMenuItem,
+  type UiCatalogResources,
+} from '@otheater/client';
+import type {
+  CloseDecision,
+  NavigationDecision,
+  NoServiceChoice,
+  Shell,
+  ShellTray,
+  ShellWindow,
+} from '../shell/contract.js';
+import {
+  createDaemonApi,
+  SESSION_COOKIE,
+  waitForCookie,
+  type DaemonApi,
+  type WaitForCookieOptions,
+} from './daemon-api.js';
+import { actionSlug, comboField, DesktopEvents, type LogFn } from './events.js';
+import { decideNavigation, isWebUrl, originOf } from './navigation.js';
+import {
+  OT_INIT_ARGS,
+  OT_INIT_COMMAND,
+  requestWebUrl,
+  type NoServiceReason,
+  type OtRunner,
+} from './ot-process.js';
+import {
+  DEFAULT_RUNTIME_SETTINGS,
+  effectiveLocale,
+  runtimeSettingsFromConfig,
+  type DesktopSettings,
+  type RuntimeSettings,
+} from './settings.js';
+import { clampZoom, type StateStore } from './state-store.js';
+import { translatorFor, type DesktopTexts, type DesktopTranslate } from './texts.js';
+
+/**
+ * The core of the desktop app (Phase 13, P5; docs/33): the machine of the start and of the close.
+ * It knows no framework: everything it does to the system goes through the {@link Shell}
+ * contract, and what it asks of `ot` goes through an {@link OtRunner}, so the tests drive it with
+ * fakes and no window, no process and no daemon.
+ *
+ * The start: read the settings that only work early (done by the caller, before the framework is
+ * ready), take the lock of the single instance, wait for the framework, ask `ot web --json
+ * --surface desktop` for the address, load it in the window and, with the page up, read the
+ * effective configuration by the API to build the menu with the keys of the person. With no daemon
+ * it follows `app.desktop.no_service`. The close follows `app.desktop.close`.
+ */
+
+/** The id of the entries of the menu of the tray. */
+export const TRAY_SHOW = 'show';
+export const TRAY_QUIT = 'quit';
+
+/** [proposta] The flag the entry of the logon (P7) passes so the app starts in the tray, with no window. */
+export const HIDDEN_FLAG = '--hidden';
+
+/** How long the close waits for the last events to be sent. [proposta] */
+export const DEFAULT_QUIT_FLUSH_MS = 1500;
+
+export interface DesktopAppOptions {
+  readonly shell: Shell;
+  /** The settings read before the framework was ready (`ot config get app.desktop`). */
+  readonly settings: DesktopSettings;
+  /** The `ot` of the app, or `undefined` when none was found. */
+  readonly ot: OtRunner | undefined;
+  /**
+   * Loads the texts of the app and the catalogs of the registry of the keys (`tui.json`, the labels
+   * of the menu). Called once, after the framework is ready: the settings that only work before
+   * the ready event must not wait for a file.
+   */
+  readonly resources: () => Promise<DesktopResources>;
+  readonly state: StateStore;
+  readonly log: LogFn;
+  /** The command line of this process, for `--hidden`. */
+  readonly argv?: readonly string[] | undefined;
+  readonly now?: (() => number) | undefined;
+  /** The API of the daemon once the window has a session; a test gives its own. */
+  readonly createApi?:
+    ((origin: string, readCookie: () => Promise<string | undefined>) => DaemonApi) | undefined;
+  readonly cookieWait?: WaitForCookieOptions | undefined;
+  readonly quitFlushMs?: number | undefined;
+  /** What to do with an `otheater://` link (P6); the default only logs it. */
+  readonly onDeepLink?: ((link: string) => void) | undefined;
+}
+
+/** What the app reads from `locales/`. */
+export interface DesktopResources {
+  readonly texts: DesktopTexts;
+  readonly catalogs: UiCatalogResources;
+}
+
+type LoadOutcome = 'loaded' | 'quit';
+
+export class DesktopApp {
+  readonly #shell: Shell;
+  readonly #ot: OtRunner | undefined;
+  readonly #resources: () => Promise<DesktopResources>;
+  readonly #state: StateStore;
+  readonly #log: LogFn;
+  readonly #argv: readonly string[];
+  readonly #now: () => number;
+  readonly #createApi: NonNullable<DesktopAppOptions['createApi']>;
+  readonly #cookieWait: WaitForCookieOptions;
+  readonly #quitFlushMs: number;
+  readonly #onDeepLink: (link: string) => void;
+  readonly #events: DesktopEvents;
+  readonly #startedAt: number;
+  readonly #refused = new Set<string>();
+
+  #loaded: DesktopResources | undefined;
+  #settings: DesktopSettings;
+  #runtime: RuntimeSettings;
+  #window: ShellWindow | undefined;
+  #tray: ShellTray | undefined;
+  /** The origin of the daemon the window loaded: the only one it may show. */
+  #origin: string | undefined;
+  #quitting = false;
+  #zoom = 1;
+
+  constructor(options: DesktopAppOptions) {
+    this.#shell = options.shell;
+    this.#ot = options.ot;
+    this.#resources = options.resources;
+    this.#state = options.state;
+    this.#log = options.log;
+    this.#argv = options.argv ?? [];
+    this.#now = options.now ?? Date.now;
+    this.#createApi =
+      options.createApi ?? ((origin, readCookie) => createDaemonApi({ origin, readCookie }));
+    this.#cookieWait = options.cookieWait ?? {};
+    this.#quitFlushMs = options.quitFlushMs ?? DEFAULT_QUIT_FLUSH_MS;
+    this.#onDeepLink =
+      options.onDeepLink ??
+      (() => {
+        this.#log('info', 'an otheater:// link arrived; no handler yet (P6)');
+      });
+    this.#settings = options.settings;
+    this.#runtime = { ...DEFAULT_RUNTIME_SETTINGS, desktop: options.settings };
+    this.#events = new DesktopEvents(options.log);
+    this.#startedAt = this.#now();
+  }
+
+  /** The settings in force (the early ones, then the ones the daemon sent). */
+  get settings(): DesktopSettings {
+    return this.#settings;
+  }
+
+  /** The origin the window is locked to, once it loaded the page. */
+  get origin(): string | undefined {
+    return this.#origin;
+  }
+
+  get quitting(): boolean {
+    return this.#quitting;
+  }
+
+  /**
+   * Starts the app: resolves when the page is on screen, or when the app decided to quit (a
+   * second instance, no `ot`, the person chose to leave).
+   */
+  async run(): Promise<void> {
+    const shell = this.#shell;
+    shell.prepare({ disableGpu: this.#settings.gpu === 'off' });
+    shell.onGpuProblem((problem) => {
+      this.#log('warn', `graphics problem: ${problem}`);
+      this.#events.emit({ type: 'desktop.gpu_fallback', data: { reason: problem } });
+    });
+    shell.onQuitRequested((reason) => {
+      void this.#quit(reason);
+    });
+    shell.onDeepLink((link) => {
+      this.#onDeepLink(link);
+    });
+    if (this.#settings.instance === 'single') {
+      const first = shell.requestSingleInstance(() => {
+        this.#showWindow();
+      });
+      if (!first) {
+        this.#log('info', 'another app is running; this one leaves');
+        return;
+      }
+    }
+    await shell.whenReady();
+    try {
+      this.#loaded = await this.#resources();
+    } catch (error) {
+      // No catalog, no text to say it with: the one message that is not translated.
+      this.#log('error', `cannot read the catalogs: ${(error as Error).message}`);
+      await shell.showMessage(
+        'OTheater',
+        `Cannot read the texts of the app: ${(error as Error).message}`,
+      );
+      await this.#quit('user');
+      return;
+    }
+    if (this.#settings.start === 'login') {
+      // Nothing is installed here (P7); the value only tells the shell, if it can, what to do.
+      shell.setStartAtLogin?.(true);
+    }
+    const window = shell.createWindow();
+    this.#window = window;
+    window.onCloseRequested(() => this.#onCloseRequested());
+    window.onNavigation((url) => this.#onNavigation(url));
+    window.onZoomChanged((factor) => {
+      this.#onZoomChanged(factor);
+    });
+    this.#tray = this.#settings.close === 'tray' ? this.#createTray() : undefined;
+    if (this.#settings.close === 'tray' && this.#tray === undefined) {
+      this.#log('warn', 'the system has no tray: closing the window quits the app');
+    }
+    this.#applyMenu();
+    const outcome = await this.#loadPage();
+    if (outcome === 'quit') return;
+    await this.#afterLoad();
+  }
+
+  /**
+   * Registers a global shortcut for `action` (an id of the registry) and tells the daemon when the
+   * system refused it. [proposta] Nothing in P5 registers one: the quick chat (P6) does.
+   */
+  registerGlobalShortcut(action: string, combo: string, onPress: () => void): boolean {
+    const ok = this.#shell.registerGlobalShortcut(combo, onPress);
+    if (!ok) {
+      this.#log('warn', `the system refused the global shortcut of ${action}`);
+      this.#events.emit({
+        type: 'desktop.shortcut_unavailable',
+        data: { kind: 'global', action: actionSlug(action), combo: comboField(combo) },
+      });
+    }
+    return ok;
+  }
+
+  // ---- The start --------------------------------------------------------------------------------
+
+  #t(): DesktopTranslate {
+    const texts = this.#loaded?.texts;
+    const language = effectiveLocale(this.#runtime.locale, this.#shell.systemLocale);
+    return texts === undefined ? (key) => key : translatorFor(texts, language);
+  }
+
+  /** Asks `ot` for the address and loads it; with no daemon, follows `app.desktop.no_service`. */
+  async #loadPage(): Promise<LoadOutcome> {
+    const window = this.#window;
+    if (window === undefined) return 'quit';
+    while (!this.#quitting) {
+      const ot = this.#ot;
+      if (ot === undefined) {
+        const t = this.#t();
+        this.#log('error', 'no `ot` found next to the app');
+        await this.#shell.showMessage(t('otMissing.title'), t('otMissing.message'));
+        await this.#quit('user');
+        return 'quit';
+      }
+      const result = await requestWebUrl(ot);
+      let reason: NoServiceReason;
+      if (result.ok) {
+        const origin = originOf(result.url);
+        if (origin === undefined) {
+          this.#log('error', 'ot web gave an address that is not http(s)');
+          reason = 'unreachable';
+        } else {
+          this.#origin = origin;
+          try {
+            await window.loadUrl(result.url);
+            return 'loaded';
+          } catch (error) {
+            this.#log('warn', `the page did not load: ${(error as Error).message}`);
+            this.#origin = undefined;
+            reason = 'unreachable';
+          }
+        }
+      } else if (result.reason === 'ot_missing') {
+        const t = this.#t();
+        this.#log('error', `ot did not start: ${result.detail}`);
+        await this.#shell.showMessage(t('otMissing.title'), t('otMissing.message'));
+        await this.#quit('user');
+        return 'quit';
+      } else {
+        this.#log('warn', `no web interface: ${result.reason} (${result.detail})`);
+        reason = result.reason;
+      }
+      const choice = await this.#handleNoService(reason);
+      if (choice === 'quit') {
+        await this.#quit('user');
+        return 'quit';
+      }
+    }
+    return 'quit';
+  }
+
+  /** The dialog of the missing daemon, by `app.desktop.no_service`; what the person chose. */
+  async #handleNoService(reason: NoServiceReason): Promise<NoServiceChoice> {
+    const mode = this.#settings.noService;
+    this.#events.emit({ type: 'desktop.no_service', data: { action: mode, reason } });
+    for (;;) {
+      const t = this.#t();
+      const choices: { id: NoServiceChoice; label: string }[] = [];
+      if (mode === 'assistant') choices.push({ id: 'configure', label: t('noService.configure') });
+      choices.push({ id: 'retry', label: t('noService.retry') });
+      choices.push({ id: 'quit', label: t('noService.quit') });
+      const choice = await this.#shell.promptNoService({
+        title: t('noService.title'),
+        message: `${t(`noService.reason.${reason}`)}\n\n${t(`noService.hint.${mode}`, { command: OT_INIT_COMMAND })}`,
+        choices,
+      });
+      if (choice !== 'configure') return choice;
+      const failure = await this.#runInit();
+      if (failure === undefined) return 'retry';
+      await this.#shell.showMessage(
+        t('noService.initFailed.title'),
+        t('noService.initFailed.message', { detail: failure }),
+      );
+    }
+  }
+
+  /**
+   * The assistant of the daemon (docs/04 §5.7): `ot init --no-tui` installs the service of the logon
+   * and starts the daemon (the screen of the assistant needs a terminal, which the app has not).
+   * `undefined` when it worked; the reason when it did not.
+   */
+  async #runInit(): Promise<string | undefined> {
+    const ot = this.#ot;
+    if (ot === undefined) return 'ot not found';
+    const result = await ot(OT_INIT_ARGS, { timeoutMs: 180_000 });
+    if (result.exitCode === 0) return undefined;
+    const detail = (result.spawnError ?? result.stderr.trim()) || `exit ${String(result.exitCode)}`;
+    this.#log('warn', `ot init failed: ${detail}`);
+    return detail.slice(0, 400);
+  }
+
+  /** The page is up: show it, give the daemon the session and read what the person set. */
+  async #afterLoad(): Promise<void> {
+    const window = this.#window;
+    const origin = this.#origin;
+    if (window === undefined || origin === undefined) return;
+    const hidden = this.#argv.includes(HIDDEN_FLAG) && this.#tray !== undefined;
+    if (!hidden) this.#showWindow();
+    await this.#applyStoredZoom();
+    const api = this.#createApi(origin, () => window.readCookie(origin, SESSION_COOKIE));
+    // The page trades its code for the cookie after it loads; the API works once it has it.
+    const cookie = await waitForCookie(
+      () => window.readCookie(origin, SESSION_COOKIE),
+      this.#cookieWait,
+    );
+    if (cookie === undefined) {
+      this.#log('warn', 'the page got no session cookie: the app cannot call the API');
+      return;
+    }
+    this.#events.attach(api);
+    try {
+      this.#runtime = runtimeSettingsFromConfig(await api.getConfig());
+      this.#settings = this.#runtime.desktop;
+      this.#applyMenu();
+      this.#tray?.setMenu(this.#trayItems());
+    } catch (error) {
+      this.#log('warn', `cannot read the configuration: ${(error as Error).message}`);
+    }
+    this.#events.emit({
+      type: 'desktop.started',
+      data: {
+        version: this.#shell.version,
+        platform: this.#shell.platform,
+        framework: this.#shell.framework,
+      },
+    });
+  }
+
+  async #applyStoredZoom(): Promise<void> {
+    const window = this.#window;
+    if (window === undefined) return;
+    let factor = 1;
+    if (this.#settings.zoom === 'remember') {
+      factor = clampZoom((await this.#state.read()).zoom) ?? 1;
+    }
+    this.#zoom = factor;
+    window.setZoom(factor);
+  }
+
+  // ---- The window -------------------------------------------------------------------------------
+
+  #showWindow(): void {
+    const window = this.#window;
+    if (window === undefined) return;
+    window.show();
+    window.focus();
+  }
+
+  #onCloseRequested(): CloseDecision {
+    const window = this.#window;
+    if (this.#quitting) return 'allow';
+    if (this.#settings.close === 'tray' && this.#tray !== undefined) {
+      window?.hide();
+      this.#events.emit({ type: 'desktop.closed_to_tray', data: {} });
+      return 'prevent';
+    }
+    window?.hide();
+    void this.#quit('user');
+    return 'prevent';
+  }
+
+  #onNavigation(url: string): NavigationDecision {
+    const action = decideNavigation(this.#origin, url);
+    if (action === 'allow') return 'allow';
+    if (action === 'external' && isWebUrl(url)) {
+      void this.#shell.openExternal(url).then((opened) => {
+        if (!opened) this.#log('warn', 'the system browser did not open a link');
+      });
+    } else {
+      this.#log('warn', 'a navigation to a non-web address was blocked');
+    }
+    return 'deny';
+  }
+
+  #onZoomChanged(factor: number): void {
+    const zoom = clampZoom(factor) ?? 1;
+    this.#zoom = zoom;
+    if (this.#settings.zoom !== 'remember') return;
+    this.#state.write({ zoom }).catch((error: unknown) => {
+      this.#log('warn', `cannot keep the zoom: ${(error as Error).message}`);
+    });
+  }
+
+  // ---- The tray and the menu --------------------------------------------------------------------
+
+  #trayItems(): { id: string; label: string }[] {
+    const t = this.#t();
+    return [
+      { id: TRAY_SHOW, label: t('tray.show') },
+      { id: TRAY_QUIT, label: t('tray.quit') },
+    ];
+  }
+
+  #createTray(): ShellTray | undefined {
+    const t = this.#t();
+    return this.#shell.createTray({
+      tooltip: t('tray.tooltip'),
+      items: this.#trayItems(),
+      onClick: () => {
+        this.#showWindow();
+      },
+      onSelect: (id) => {
+        if (id === TRAY_SHOW) this.#showWindow();
+        else if (id === TRAY_QUIT) void this.#quit('user');
+      },
+    });
+  }
+
+  /** Builds the native menu from the registry with the keys of the preset and the overrides in force. */
+  #applyMenu(): void {
+    const { keymapPreset, keymapOverrides } = this.#runtime;
+    const platform = this.#shell.platform === 'darwin' ? 'mac' : 'other';
+    const locale = effectiveLocale(this.#runtime.locale, this.#shell.systemLocale);
+    const { keymap } = resolveDesktopKeymap(keymapPreset, platform, { overrides: keymapOverrides });
+    const catalogs = this.#loaded?.catalogs;
+    if (catalogs === undefined) return;
+    const groups = desktopMenu(DEFAULT_UI_REGISTRY, keymapPreset, platform, locale, catalogs, {
+      keymap,
+    });
+    const result = this.#shell.setApplicationMenu(groups, {
+      onSelect: (item) => {
+        this.#onMenuItem(item);
+      },
+    });
+    for (const refused of result.refusedAccelerators) {
+      if (this.#refused.has(refused.id)) continue;
+      this.#refused.add(refused.id);
+      this.#log('warn', `the system refused the key of ${refused.id}`);
+      this.#events.emit({
+        type: 'desktop.shortcut_unavailable',
+        data: {
+          kind: 'accelerator',
+          action: actionSlug(refused.id),
+          combo: comboField(refused.combo),
+        },
+      });
+    }
+  }
+
+  /**
+   * An item of the menu with no role of the system: the web answers it by key, so the app sends
+   * the key of the item to the page. [N] Whether the page takes a key sent this way is checked
+   * with the real window; [proposta] an action channel of the web would be sturdier.
+   */
+  #onMenuItem(item: DesktopMenuItem): void {
+    if (item.accelerator === undefined) {
+      this.#log('info', `the menu item ${item.id} has no key to send`);
+      return;
+    }
+    this.#window?.sendKey(item.accelerator);
+  }
+
+  // ---- The close --------------------------------------------------------------------------------
+
+  /** Quits once: tells the daemon, waits a moment for the event to go, releases what the app holds and quits. */
+  async #quit(reason: 'user' | 'system' | 'update'): Promise<void> {
+    if (this.#quitting) return;
+    this.#quitting = true;
+    this.#events.emit({
+      type: 'desktop.quit',
+      data: { reason, uptimeMs: Math.max(0, Math.round(this.#now() - this.#startedAt)) },
+    });
+    if (
+      this.#settings.zoom === 'remember' &&
+      this.#window !== undefined &&
+      this.#origin !== undefined
+    ) {
+      try {
+        // The menu and the keys of the system change the zoom with no event: ask the window.
+        await this.#state.write({ zoom: clampZoom(this.#window.getZoom()) ?? this.#zoom });
+      } catch (error) {
+        this.#log('warn', `cannot keep the zoom: ${(error as Error).message}`);
+      }
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.#events.flush(),
+      new Promise<void>((done) => {
+        timer = setTimeout(done, this.#quitFlushMs);
+      }),
+    ]);
+    clearTimeout(timer);
+    this.#shell.unregisterGlobalShortcuts();
+    this.#tray?.destroy();
+    this.#tray = undefined;
+    this.#shell.quit();
+  }
+}

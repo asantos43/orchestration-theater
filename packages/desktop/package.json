@@ -1,0 +1,33 @@
+{
+  "name": "@otheater/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "description": "The OTheater desktop app: the web interface of the daemon in a native window (Phase 13, P5).",
+  "main": "dist/electron/main.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.json",
+    "dev": "tsc -b tsconfig.json && node scripts/dev.mjs",
+    "package": "tsc -b tsconfig.json && node scripts/package.mjs",
+    "fetch-electron": "node scripts/fetch-electron.mjs"
+  },
+  "dependencies": {
+    "@otheater/client": "workspace:*",
+    "@otheater/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.1",
+    "esbuild": "0.28.2"
+  }
+}
