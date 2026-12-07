@@ -463,6 +463,15 @@ export class UpdateChecker {
     let desktopPartial: string | undefined;
     try {
       await source.download(files.fileUrl(asset.name), partial, asset.size, this.#abort.signal);
+      this.#tell(
+        'downloaded',
+        manifest.version,
+        null,
+        mode,
+        `downloaded:${manifest.version}`,
+        true,
+        components,
+      );
       await this.#verifyDownload(partial, asset, manifest.version);
       if (desktopAsset !== undefined) {
         // The app archive goes the same way, with the size and the SHA-256 that are signed for it.
@@ -475,15 +484,6 @@ export class UpdateChecker {
         );
         await this.#verifyDownload(desktopPartial, desktopAsset, manifest.version);
       }
-      this.#tell(
-        'downloaded',
-        manifest.version,
-        null,
-        mode,
-        `downloaded:${manifest.version}`,
-        true,
-        components,
-      );
       await staging.commit({
         version: manifest.version,
         channel: manifest.channel,

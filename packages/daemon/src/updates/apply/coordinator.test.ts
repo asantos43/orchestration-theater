@@ -1104,7 +1104,7 @@ describe('the desktop app in an apply (Phase 13, P8)', () => {
     });
     await r.checker.checkNow();
     await vi.waitFor(() => {
-      expect(r.updates().at(-1)).toMatchObject({ phase: 'failed', reason: 'swap_failed' });
+      expect(r.updates().at(-1)).toMatchObject({ phase: 'rolled_back', reason: 'swap_failed' });
     }, WAIT);
     expect(r.app.reopened).toEqual([join(r.layout.desktopDir, DESKTOP_EXE_NAME)]);
     expect(noticeKinds(r)).toEqual(['update_failed']);
@@ -1135,7 +1135,7 @@ describe('the desktop app in an apply (Phase 13, P8)', () => {
     });
     await r.checker.checkNow();
     await vi.waitFor(() => {
-      expect(r.updates().at(-1)).toMatchObject({ phase: 'failed' });
+      expect(r.updates().at(-1)).toMatchObject({ phase: 'rolled_back' });
     }, WAIT);
     expect(noticeKinds(r)).toEqual(['update_desktop_relaunch_failed', 'update_failed']);
   });
