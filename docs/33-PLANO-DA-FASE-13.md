@@ -1,6 +1,6 @@
 # 33. Plano da Fase 13
 
-Versão 2, de 2026-12-07 (a v1, de 2026-12-06, ganhou o resultado do P1 e a decisão da casca, N455). Este documento divide em passos a Fase 13 da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 13 — App desktop"), com as seções 5.13 (desktop e o mapa de teclas do Claude Desktop, N39) e 5.21 (atualização automática, N73). O formato segue o do [docs/32](32-PLANO-DA-FASE-12.md).
+Versão 3, de 2026-12-07 (a v2 trouxe o resultado do P1 e a decisão da casca, N455; a v3, a janela "Sobre o OTheater" do app, N456). Este documento divide em passos a Fase 13 da [arquitetura](framework-ideas/arquitetura.md) (§10, "Fase 13 — App desktop"), com as seções 5.13 (desktop e o mapa de teclas do Claude Desktop, N39) e 5.21 (atualização automática, N73). O formato segue o do [docs/32](32-PLANO-DA-FASE-12.md).
 
 A Fase 12 fechou no nível automático em 2026-12-05 (N441), e as escolhas [proposta] dela foram levadas ao dono até 2026-12-06 (N449, N450) [V: `git log`]. O roteiro do dono da Fase 12 ([docs/reference/phase12-acceptance.md](reference/phase12-acceptance.md)) não bloqueia esta fase.
 
@@ -55,10 +55,11 @@ Lido no código em 2026-12-06 [V]:
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
+| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | a fazer |
 
 **Ondas.**
 - **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.
-- **2:** P5 e P6, só depois da decisão da Q6/N7.
+- **2:** P5 e P6, só depois da decisão da Q6/N7. O P12 começa junto: a tela no mockup não depende de nada, e a parte do app (menu, bandeja e splash) espera o P5.
 - **3:** P7 e P8. O P8 pode começar logo depois da decisão, porque mexe só no atualizador.
 - **4:** P9 e P10.
 - **5:** P11, que não bloqueia o aceite da fase. A troca da casca do Windows só vale depois de o P11 passar no e2e e no instalador **[proposta]**.
@@ -92,6 +93,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.quick_chat.shortcut` | `Ctrl+Alt+K` (o do Claude Desktop, N39), outra combinação, `off` | P6 | §5.13 |
 | `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | [proposta] |
 | `app.deep_link` | `on` (registra `otheater://` na instalação), `off` | P6 e P7 | §5.13 (copiar link) e os modos [proposta] |
+| `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
+| `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos são [proposta] |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
 | `app.keymap.preset` | `claude` (padrão no app), `agents`, `classic` | P3 | §5.13 (N39, N398) |
 
@@ -209,6 +212,16 @@ Depois da decisão da Q6/N7 (N455):
 ### P10. Aceite da fase
 
 O aceite automático é o P9 verde. O roteiro do dono, em `docs/reference/phase13-acceptance.md`, fica com o que exige o dono: instalar pelo release na máquina dele, o olhar visual, a conferência do P4 e as teclas num Mac de verdade. O roteiro diz o que já foi coberto pela CI.
+
+### P12. Janela "Sobre o OTheater"
+
+Segue a ideia da janela Sobre da TUI (N404), decidida pelo dono em 2026-12-07 (N456):
+- **Tela da web**, a rota nova `/about`, como o chat rápido do P6: no app, ela abre numa janela pequena própria; na web, como uma sobreposição. Não há um segundo desenho.
+- **A cortina abrindo:** a arte da cortina de palco da TUI (cortina vermelha, o letreiro OTHEATER com o gradiente do dourado ao lilás e o piso do palco) vira HTML e CSS, e a cortina se abre ao mostrar a tela, revelando o letreiro e o conteúdo. A animação respeita `prefers-reduced-motion` e a chave `web.about.curtain`. O desenho é próprio, como na N404.
+- **Conteúdo,** o mesmo da TUI: a versão e o build do app, o daemon (versão e estado), a licença, os créditos e os links. Os créditos mostram as dependências diretas da web e da casca; "todas as dependências" abre o `THIRD_PARTY_NOTICES` **[proposta]**. A origem da versão e do estado do daemon (a rota `/v1/status` de hoje ou uma rota nova) fica **[N]** até o P12 conferir.
+- **Acesso,** pelas quatro formas (dono): o item "Sobre o OTheater" no menu Ajuda (no macOS, no menu do app, como o sistema pede), a paleta, o menu da bandeja e o link no rodapé da Ajuda. No registro, a ação `help.about` ganha as superfícies `web` e `desktop` e o grupo `help` do menu; o papel nativo `about` entra em `UI_MENU_ROLES` **[proposta]**.
+- **Splash:** com `app.desktop.about.splash: first_run` (padrão, dono), a tela abre sozinha na primeira abertura do app, com a cortina, e fecha com Esc, com um clique ou quando a web termina de carregar **[proposta]** quanto ao jeito de fechar.
+- **Ordem:** primeiro a tela entra no mockup (`app.html`) e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32); só depois a web e o app a implementam. A fidelidade da tela entra no `web-fidelity`, com a cortina já aberta.
 
 ### P11. A casca Tauri no Windows
 
