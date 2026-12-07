@@ -1,0 +1,10 @@
+{
+  "name": "otheater-spike-tauri",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike descartavel (Fase 13, P1): casca minima em Tauri 2. Nao faz parte do workspace.",
+  "license": "MPL-2.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
