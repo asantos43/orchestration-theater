@@ -173,7 +173,7 @@ async function electron() {
 // ---- Tauri ----
 function licenseExpressionStatus(expression, allowed, forbiddenRe) {
   if (!expression) return 'none';
-  const tokens = expression.replace(/\(/g, ' ( ').replace(/\)/g, ' ) ').split(/\s+/).filter(Boolean);
+  const tokens = expression.replace(/\//g, ' OR ').replace(/\(/g, ' ( ').replace(/\)/g, ' ) ').split(/\s+/).filter(Boolean);
   let i = 0;
   const parseExpr = () => {
     let value = parseTerm();

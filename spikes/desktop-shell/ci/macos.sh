@@ -11,6 +11,15 @@ out="${RUNNER_TEMP:-/tmp}/desktop-shell"
 mkdir -p "$out"
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 
+# O macOS nao traz `timeout`: gtimeout, se houver, ou um alarme do perl.
+if ! command -v timeout >/dev/null 2>&1; then
+  if command -v gtimeout >/dev/null 2>&1; then
+    timeout() { gtimeout "$@"; }
+  else
+    timeout() { local secs="$1"; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
+  fi
+fi
+
 log "Chromium do Playwright (so a referencia da fidelidade)"
 timeout 600 pnpm --filter @otheater/web exec playwright-core install chromium >"$out/playwright-install.log" 2>&1 || log "playwright install falhou (fidelidade fica unavailable)"
 

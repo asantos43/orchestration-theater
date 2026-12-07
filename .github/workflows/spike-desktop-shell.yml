@@ -37,6 +37,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The daemon of the harness needs ot-job-launcher.exe on Windows (see ci.yml, tui-terminal).
+      - run: cargo build --locked
+        if: runner.os == 'Windows'
+        working-directory: native/job-launcher
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
