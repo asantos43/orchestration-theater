@@ -634,6 +634,145 @@ textarea.in{display:block;width:100%;resize:vertical;font-family:var(--mono);lin
   .term-screen{height:280px}
   .br-view{height:400px}
 }
+
+/* ==========================================================================
+   SOBRE O OTHEATER (Fase 13, P12a, N456) [proposta]
+   A tela "Sobre" com a cortina de palco abrindo. Só aparece nas demonstrações #demo=sobre*; nenhuma tela que já
+   existe muda. O desenho da cortina é próprio (a arte da TUI, N404, recriada em HTML e CSS): as duas metades se
+   juntam para os lados, o letreiro OTHEATER (SVG de pixels, gradiente do dourado ao lilás) acende e o conteúdo sobe.
+   ========================================================================== */
+#sob-layer{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;pointer-events:none}
+#sob-layer.on{display:flex}
+.sob-tb{pointer-events:auto;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:var(--shadow);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--muted)}
+.sob-tb b{color:var(--text);font-size:13px}
+.sob-tb .seg{margin-top:0}
+.sob-tb .lb{display:inline-flex;align-items:center;gap:6px}
+.sob-tb .sp{flex:1}
+.sob-cap{flex-basis:100%;font-size:11.5px;color:var(--faint);margin:0}
+.sob-cap code{font-family:var(--mono);font-size:11px}
+.sob-sc{pointer-events:auto;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px}
+.sob-sc.web{background:var(--scrim)}
+.sob-sc.off{background:transparent;pointer-events:none}
+.sob-sc.desk,.sob-sc.splash{background:linear-gradient(135deg,#222c44 0%,#3d3560 55%,#6b3f55 100%)}
+.sob-sc.acesso{background:var(--bg);align-items:flex-start}
+.sob-closed{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--pop);padding:10px 14px;font-size:12.5px;color:var(--muted);display:flex;gap:10px;align-items:center;position:fixed;right:16px;bottom:16px}
+#sob-fab{position:fixed;right:16px;bottom:16px;z-index:60;display:none;box-shadow:var(--pop)}
+#sob-fab.on{display:inline-block}
+
+/* a janela (a sobreposição da web e a janelinha do app usam o mesmo conteúdo) */
+.sob-win{position:relative;width:min(540px,96vw);max-height:calc(100vh - 150px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--pop);overflow:hidden;color:var(--text)}
+.sob-win.web{width:min(600px,96vw)}
+.sob-win.splash{width:min(520px,96vw);border-radius:14px;cursor:pointer}
+.sob-tit{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}
+.sob-tit .lg{width:16px;height:16px;border-radius:4px;background:var(--accent);color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center}
+.sob-tit .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sob-tit .wb{border:0;background:none;width:24px;height:20px;border-radius:5px;color:var(--muted);line-height:1}
+.sob-tit .wb:hover{background:var(--line)}
+.sob-tit.mac .t{text-align:center;order:2}
+.sob-tit.mac .tl{order:1;display:flex;gap:6px;width:60px}
+.sob-tit.mac .tl i{width:11px;height:11px;border-radius:50%;background:#ed6a5e}
+.sob-tit.mac .tl i:nth-child(2){background:#f5bf4f}.sob-tit.mac .tl i:nth-child(3){background:#61c554}
+.sob-tit.mac .gap{order:3;width:60px}
+.sob-x{position:absolute;top:8px;right:8px;z-index:6;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(15,10,22,.55);color:#fff;font-size:16px;line-height:1}
+.sob-x:hover{background:rgba(15,10,22,.8)}
+.sob-scroll{overflow:auto;min-height:0;flex:1 1 auto}
+.sob-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);flex:none}
+.sob-foot .sp{flex:1}
+.sob-foot a.btn{text-decoration:none;color:inherit;display:inline-block}
+
+/* o palco */
+.sob-stage{--sob-red:#b3222f;--sob-red-d:#6a101a;--sob-gold:#f2b632;--sob-rose:#e58a9b;--sob-lilac:#a99bff;
+  position:relative;aspect-ratio:560/236;overflow:hidden;container-type:inline-size;isolation:isolate;flex:none;
+  background:radial-gradient(ellipse 62% 78% at 50% 44%,#2e2142 0,#150f21 62%,#0a0710 100%)}
+.sob-light{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 34% 60% at 50% 40%,rgba(255,224,160,.22),transparent 72%)}
+.sob-sign{position:absolute;z-index:2;left:19%;width:62%;top:24%;overflow:visible;filter:drop-shadow(0 0 1.4cqw rgba(242,182,50,.32))}
+.sob-sign .sh{fill:#000;opacity:.5}
+.sob-nm{position:absolute;z-index:2;left:0;right:0;top:57%;text-align:center;font:650 4.3cqw/1.1 var(--sans);letter-spacing:.02em;color:#f6f0e6}
+.sob-tg{position:absolute;z-index:2;left:0;right:0;top:68.5%;text-align:center;font:500 2.6cqw/1.2 var(--sans);color:#cbc0e0}
+.sob-cur{position:absolute;z-index:4;top:0;height:85%;width:51%;transform:scaleX(.2);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,0) 22%,rgba(0,0,0,0) 62%,rgba(0,0,0,.4)),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.45) 0,rgba(0,0,0,0) 14px,rgba(255,255,255,.13) 24px,rgba(0,0,0,0) 32px,rgba(0,0,0,.45) 40px),
+    var(--sob-red)}
+.sob-cur.l{left:0;transform-origin:0 50%;box-shadow:inset -12px 0 16px -10px rgba(0,0,0,.6),4px 0 12px rgba(0,0,0,.45)}
+.sob-cur.r{right:0;transform-origin:100% 50%;box-shadow:inset 12px 0 16px -10px rgba(0,0,0,.6),-4px 0 12px rgba(0,0,0,.45)}
+.sob-val{position:absolute;z-index:5;top:0;left:0;right:0;height:11%;
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.25)),repeating-linear-gradient(90deg,rgba(0,0,0,.4) 0,rgba(0,0,0,0) 10px,rgba(255,255,255,.12) 17px,rgba(0,0,0,0) 24px,rgba(0,0,0,.4) 30px),var(--sob-red);
+  box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.sob-val::after{content:"";position:absolute;left:0;right:0;top:100%;height:3.4cqw;
+  background:radial-gradient(circle at 50% 0,var(--sob-red) 0 1.55cqw,transparent calc(1.55cqw + .5px)) 0 0/3.4cqw 3.4cqw repeat-x;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.sob-floor{position:absolute;z-index:6;left:0;right:0;bottom:0;height:15%;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0,rgba(0,0,0,.3) 2px,rgba(0,0,0,0) 2px,rgba(0,0,0,0) 9%),linear-gradient(180deg,#6b4a2e,#3a2616 55%,#1c1009);
+  border-top:2px solid rgba(242,182,50,.55);box-shadow:0 -10px 18px -8px rgba(242,182,50,.35)}
+.sob-more{padding:14px 18px 6px}
+.sob-sec{margin-bottom:12px}
+.sob-sec h3{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:650}
+.sob-kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;font-size:12.5px;align-items:center}
+.sob-kv>span:nth-child(odd){color:var(--muted)}
+.sob-kv>span:nth-child(even){min-width:0;overflow-wrap:anywhere}
+.sob-kv .mono{font-size:12px}
+.sob-hint{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.sob-cr{font-size:12.5px;line-height:1.7}
+.sob-cr span{white-space:nowrap}
+.sob-cr span+span::before{content:" · ";color:var(--faint)}
+.sob-ln a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.sob-ln a:hover{text-decoration:underline}
+.sob-opens{font-size:11.5px;color:var(--faint);margin:2px 0 8px}
+.sob-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.sob-tbl th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:650;padding:4px 6px;border-bottom:1px solid var(--line)}
+.sob-tbl td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.sob-tbl td:nth-child(2),.sob-tbl td:nth-child(3){color:var(--muted);white-space:nowrap}
+.sob-spl{padding:12px 18px 6px;text-align:center;font-size:12.5px;color:var(--muted)}
+.sob-spl b{color:var(--text)}
+.sob-prog{height:3px;margin:8px 18px 0;border-radius:2px;background:var(--panel-2);overflow:hidden}
+.sob-prog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f2b632,#a99bff);transform-origin:0 50%}
+.sob-hl{padding:8px 18px 14px;text-align:center;font-size:11.5px;color:var(--faint)}
+
+/* a animação: a cortina fechada é o estado "from"; sem .play (e com reduced-motion) a cortina já está aberta */
+@keyframes sob-open{from{transform:scaleX(1)}to{transform:scaleX(.2)}}
+@keyframes sob-fade{from{opacity:0}to{opacity:1}}
+@keyframes sob-glow{from{opacity:0;filter:drop-shadow(0 0 0 rgba(242,182,50,0)) brightness(.5)}to{opacity:1}}
+@keyframes sob-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes sob-load{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:no-preference){
+  .sob.play .sob-cur{animation:sob-open 2.8s cubic-bezier(.55,.05,.3,1) .5s both}
+  .sob.play .sob-light{animation:sob-fade 1.8s ease-out 1.0s both}
+  .sob.play .sob-sign{animation:sob-glow 1.6s ease-out 1.3s both}
+  .sob.play .sob-nm,.sob.play .sob-tg{animation:sob-fade 1.2s ease-out 2.0s both}
+  .sob.play .sob-more,.sob.play .sob-spl,.sob.play .sob-hl,.sob.play .sob-prog{animation:sob-rise .9s ease-out 2.6s both}
+  .sob.play .sob-prog i{animation:sob-load 5s linear 3s both}
+}
+
+/* a tela "Acesso": as quatro formas de abrir, e o splash */
+.sob-ac{width:min(1120px,100%);display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+.sob-ac .card{margin:0}
+.sob-ac .cb{padding:12px 14px}
+.sob-ac p.cmp{margin:0 0 10px}
+.sob-mb{display:flex;gap:2px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:3px 6px;font-size:12px}
+.sob-mb span{padding:2px 8px;border-radius:5px;color:var(--muted)}
+.sob-mb span.on{background:var(--accent-soft);color:var(--accent)}
+.sob-dd{border:1px solid var(--line);border-top:0;background:var(--panel);width:236px;padding:4px;border-radius:0 0 8px 8px;box-shadow:var(--shadow);margin-bottom:12px}
+.sob-dd.o1{margin-left:auto}.sob-dd.o0{margin-left:0}.sob-dd{max-width:100%;box-sizing:border-box}
+.sob-dd div{display:flex;justify-content:space-between;gap:12px;padding:4px 10px;font-size:12px;border-radius:5px;color:var(--muted)}
+.sob-dd div.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.sob-dd hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.sob-pm{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);margin-bottom:10px}
+.sob-pm .q{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.sob-pm .q i{display:inline-block;width:1px;height:14px;background:var(--text);vertical-align:-2px;margin-left:1px}
+.sob-pm .pal-i{cursor:default}
+.sob-hf{border-top:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;background:var(--panel-2);border-radius:0 0 10px 10px}
+.sob-hf .lnk{border:0;background:none;color:var(--accent);padding:0;font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.sob-fx{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:10px}
+.sob-fx .bd{padding:10px 12px;font-size:12px;color:var(--faint)}
+.sob-hf.real{margin:14px 0 0;border:1px solid var(--line);border-radius:10px}
+.sob-dsk{background:linear-gradient(135deg,#222c44,#3d3560 60%,#6b3f55);border-radius:10px;padding:14px;display:flex;justify-content:flex-end;align-items:flex-end;min-height:150px;margin-bottom:10px}
+.sob-dsk .sob-dd{border-radius:8px;border-top:1px solid var(--line);margin:0 14px 0 0;width:200px}
+.sob-dsk .ic{width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}
+@media (max-width:760px){
+  .sob-tb{padding:6px 10px}
+  .sob-win{max-height:calc(100vh - 190px)}
+  .sob-dd.o1{margin-left:0}
+}
 </style>
 </head>
 <body>
@@ -2392,6 +2531,8 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
       {g:'Chat',l:'Trocar o Diretor do cenário',k:['Alt','M'],run:()=>dirOpen()},{g:'Chat',l:'Bifurcar a partir da última mensagem',k:['Ctrl','Alt','O'],run:()=>{const ys=$$('#msgs-in .m.you');if(ys.length)ACT['m-fork'](ys[ys.length-1].dataset.mid);}},
       {g:'Chat',l:'Abrir o chat lateral',k:[],run:()=>scOpen(true)},{g:'Chat',l:'Limpar a fila de mensagens',k:[],run:()=>ACT['q-clear']()},{g:'Chat',l:'Limpar as indicações anexadas',k:[],run:()=>ACT['tr-clear']()},
       {g:'Configuração',l:'Assistente de configuração (primeira execução)',k:[],run:()=>wizOpen(0)},{g:'Configuração',l:'Novo projeto (escolher a pasta)',k:[],run:()=>wizOpen(2)});
+    /* P12a [proposta]: "Sobre o OTheater" só aparece com algo digitado (ou na demonstração), para a lista aberta continuar igual */
+    if(palQ.value.trim()||SOB.demo)c.push({g:'Ajuda',l:'Sobre o OTheater',k:[],run:()=>ACT['sob-open']('web')});
     return c;
   }
   function drawPal(){
@@ -2895,6 +3036,197 @@ saída truncada pela casca: 1.204 → 40 linhas</pre></details>
   };
   function demoRun(){const m=/^#demo=([\w-]+)/.exec(location.hash);if(m&&DEMOS[m[1]])DEMOS[m[1]]();}
   window.addEventListener('hashchange',()=>location.reload());
+
+  /* ==========================================================================
+     SOBRE O OTHEATER (Fase 13, P12a, N456) [proposta]
+     A tela "Sobre" em quatro jeitos, só nas demonstrações abaixo (nenhuma tela que já existe muda):
+       app.html#demo=sobre           a sobreposição da web (a tela /about)
+       app.html#demo=sobre-desktop   a janela pequena própria do app desktop (Windows, Linux e macOS)
+       app.html#demo=sobre-splash    o splash da primeira abertura (app.desktop.about.splash: first_run)
+       app.html#demo=sobre-acesso    as quatro formas de abrir: menu Ajuda, paleta, rodapé da Ajuda e bandeja
+       app.html#demo=sobre-creditos  a lista completa de dependências
+       app.html#demo=sobre-sem-daemon  a tela com o daemon fora do ar
+       app.html#demo=sobre-paleta    a paleta já com "sobre" digitado
+       app.html#demo=sobre-ajuda     a tela Atalhos (Ajuda) com o link "Sobre o OTheater" no rodapé
+     Dados inventados: versão, commit e build são os mesmos do mockup da TUI (N404). Os créditos são as dependências
+     diretas do package.json da web [V]; as licenças são as que cada projeto declara [S]; a versão do Electron entra com o P5 [N].
+     ========================================================================== */
+  const SOB={view:'web',daemon:'conectado',curtain:'auto',credits:false,closed:false,played:false,splash:'first_run',os:'win',demo:/^#demo=sobre/.test(location.hash)};
+  const SOBD={ver:'0.0.0',commit:'e518f9a0 (main)',build:'2026-12-01 14:20 (UTC-3)',addr:'127.0.0.1:7420',repo:'https://github.com/asantos43/orchestration-theater',docs:'https://github.com/asantos43/orchestration-theater/tree/main/docs'};
+  /* [nome, versão, licença, curto na web, curto no app]; null na versão = ainda não fixada */
+  const SOBC=[['react','19.3.1','MIT','React',1,1],['react-dom','19.3.1','MIT'],['electron',null,'MIT','Electron',0,1],['@codemirror/view','6.43.14','MIT','CodeMirror',1,1],['@xterm/xterm','6.0.0','MIT','xterm.js',1,1],['@xyflow/react','12.12.1','MIT','React Flow',1,1],
+    ['i18next','26.6.0','MIT','i18next',1,0],['react-i18next','17.1.13','MIT'],['pdfjs-dist','6.4.299','Apache-2.0'],['@codemirror/commands','6.11.1','MIT'],['@codemirror/language','6.13.1','MIT'],['@codemirror/lang-yaml','6.1.3','MIT'],['@codemirror/state','6.7.6','MIT'],['@lezer/highlight','1.2.5','MIT'],['@xterm/addon-fit','0.11.0','MIT']];
+  const SOB_FONT={
+    O:['.####.','##..##','##..##','##..##','##..##','##..##','##..##','.####.'],T:['######','######','..##..','..##..','..##..','..##..','..##..','..##..'],
+    H:['##..##','##..##','##..##','######','######','##..##','##..##','##..##'],E:['######','##....','##....','#####.','##....','##....','##....','######'],
+    A:['.####.','##..##','##..##','######','##..##','##..##','##..##','##..##'],R:['#####.','##..##','##..##','#####.','####..','##.##.','##..##','##..##']};
+  const sobReduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sobWeb=()=>SOB.view==='web';
+
+  /* o letreiro: as mesmas letras de pixels da TUI (FONT_GROSSA, 2 pixels entre as letras), um retângulo por trecho */
+  function sobSign(){
+    let r='';
+    for(let y=0;y<8;y++){const row='OTHEATER'.split('').map(l=>SOB_FONT[l][y]).join('..'),re=/#+/g;let m;while((m=re.exec(row)))r+='<rect x="'+m.index+'" y="'+y+'" width="'+m[0].length+'" height="1"/>';}
+    return '<svg class="sob-sign" viewBox="0 0 62 8" role="img" aria-label="OTHEATER" shape-rendering="crispEdges"><defs><linearGradient id="sob-gr" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="62" y2="0"><stop offset="0" style="stop-color:var(--sob-gold)"/><stop offset=".55" style="stop-color:var(--sob-rose)"/><stop offset="1" style="stop-color:var(--sob-lilac)"/></linearGradient></defs>'
+      +'<g class="sh" transform="translate(.28 .34)">'+r+'</g><g fill="url(#sob-gr)">'+r+'</g></svg>';
+  }
+  const sobStage=()=>'<div class="sob-stage" aria-label="Cortina de palco">'
+    +'<div class="sob-light"></div>'+sobSign()+'<div class="sob-nm">Orchestration Theater</div><div class="sob-tg">orquestração multi-agente e multi-conta</div>'
+    +'<div class="sob-cur l"></div><div class="sob-cur r"></div><div class="sob-val"></div><div class="sob-floor"></div></div>';
+
+  function sobDaemon(){
+    return SOB.daemon==='conectado'?[SOBD.ver+' · '+SOBD.addr,bd('ok','● conectado')]
+      :SOB.daemon==='conectando'?['— · '+SOBD.addr,bd('warn','◌ conectando')]:['—',bd('err','○ sem daemon')];
+  }
+  const sobShort=desk=>SOBC.filter(c=>c[desk?5:4]).map(c=>'<span>'+esc(c[3])+(c[1]?' '+c[1]:'')+'</span>').join('');
+  const sobKv=(k,v)=>'<span>'+k+'</span><span>'+v+'</span>';
+
+  function sobMain(kind){
+    const desk=kind!=='web',[dv,db]=sobDaemon();
+    return '<div class="sob-more"><div class="sob-sec"><h3>Versão e build</h3><div class="sob-kv">'
+      +sobKv('OTheater',SOBD.ver+(desk?' <span class="faint">· app desktop</span>':' <span class="faint">· web</span>'))+sobKv('Commit',SOBD.commit)+sobKv('Build',SOBD.build)
+      +sobKv('Daemon',esc(dv)+' '+db)+'</div>'
+      +(SOB.daemon==='offline'?'<p class="sob-hint">Nada responde em '+SOBD.addr+': a tela abre mesmo assim, e o estado volta a "conectado" quando o daemon voltar. A versão do daemon só aparece com ele.</p>':'')
+      +(SOB.daemon==='conectando'?'<p class="sob-hint">Esperando o daemon responder; a versão aparece quando ele disser.</p>':'')+'</div>'
+      +'<div class="sob-sec"><h3>Licença</h3><div class="sob-kv">'+sobKv('Projeto','MPL-2.0 · arquivo LICENSE')+'</div></div>'
+      +'<div class="sob-sec"><h3>Créditos</h3><div class="sob-cr">'+sobShort(desk)+'</div>'
+      +'<p class="sob-hint"><button class="btn ghost sm" data-act="sob-cred" style="padding-left:0">Todas as dependências, com as licenças</button></p></div>'
+      +'<div class="sob-sec sob-ln"><h3>Links</h3><div class="sob-kv">'+sobKv('Repositório','<a href="'+SOBD.repo+'" target="_blank" rel="noopener noreferrer">'+SOBD.repo+'</a>')
+      +sobKv('Documentação','<a href="'+SOBD.docs+'" target="_blank" rel="noopener noreferrer">'+SOBD.docs+'</a>')+'</div></div>'
+      +'<p class="sob-opens">Abre por: '+(desk?'menu Ajuda › "Sobre o OTheater" · Ctrl+K › "Sobre o OTheater" · bandeja · splash na primeira abertura':'Ctrl+K › "Sobre o OTheater" · link "Sobre o OTheater" na Ajuda (Ctrl+/)')+'</p></div>';
+  }
+  function sobCredits(kind){
+    const desk=kind!=='web',rows=SOBC.filter(c=>desk||c[0]!=='electron');
+    return '<div class="sob-more" style="padding-top:16px"><div class="sob-sec"><h3>Créditos e licenças</h3>'
+      +'<p class="cmp">Versões como fixadas nos package.json; licenças como cada projeto declara [S]. '+(desk?'O Electron entra com a versão que o P5 fixar [N]. ':'')+'As dependências indiretas ficam no <span class="mono">THIRD_PARTY_NOTICES</span> [proposta].</p>'
+      +'<table class="sob-tbl"><thead><tr><th>Pacote</th><th>Versão</th><th>Licença</th></tr></thead><tbody>'
+      +rows.map(c=>'<tr><td class="mono" style="font-size:12px">'+esc(c[0])+'</td><td>'+(c[1]?esc(c[1]):'a fixar')+'</td><td>'+esc(c[2])+'</td></tr>').join('')+'</tbody></table></div></div>';
+  }
+  function sobFoot(){
+    if(SOB.credits)return '<div class="sob-foot"><button class="btn sm" data-act="sob-back">Voltar <span class="kbd">Esc</span></button><span class="sp"></span><button class="btn pri sm" data-act="sob-close">Fechar</button></div>';
+    return '<div class="sob-foot"><a class="btn sm" href="'+SOBD.repo+'" target="_blank" rel="noopener noreferrer">Repositório</a><a class="btn sm" href="'+SOBD.docs+'" target="_blank" rel="noopener noreferrer">Documentação</a>'
+      +'<button class="btn sm" data-act="sob-cred">Créditos completos</button><span class="sp"></span><button class="btn pri sm" data-act="sob-close">Fechar <span class="kbd" style="color:var(--muted)">Esc</span></button></div>';
+  }
+  function sobWin(kind,anim){
+    const cls='sob sob-win '+kind+(anim?' play':'');
+    if(kind==='splash')return '<div class="'+cls+'" data-act="sob-close" role="dialog" aria-label="OTheater">'+sobStage()
+      +'<div class="sob-spl"><b>OTheater '+SOBD.ver+'</b> · daemon '+(SOB.daemon==='conectado'?SOBD.ver+' <span style="color:var(--ok)">●</span>':SOB.daemon==='conectando'?'<span style="color:var(--warn)">◌</span> conectando':'<span style="color:var(--err)">○</span> sem daemon')+'</div>'
+      +'<div class="sob-prog"><i></i></div><div class="sob-hl">Esc ou um clique fecha · fecha sozinho quando a web termina de carregar</div></div>';
+    const body=SOB.credits?sobCredits(kind):sobStage()+sobMain(kind);
+    let tit='';
+    if(kind==='desk')tit=SOB.os==='mac'
+      ?'<div class="sob-tit mac"><div class="tl"><i></i><i></i><i></i></div><span class="t">Sobre o OTheater</span><span class="gap"></span></div>'
+      :'<div class="sob-tit"><span class="lg">OT</span><span class="t">Sobre o OTheater</span><button class="wb" title="Minimizar" aria-label="Minimizar">–</button><button class="wb" data-act="sob-close" title="Fechar (Esc)" aria-label="Fechar">×</button></div>';
+    return '<div class="'+cls+'" role="dialog" aria-modal="true" aria-label="Sobre o OTheater">'+tit
+      +(kind==='web'?'<button class="sob-x" data-act="sob-close" title="Fechar (Esc)" aria-label="Fechar">×</button>':'')
+      +'<div class="sob-scroll">'+body+'</div>'+sobFoot()+'</div>';
+  }
+
+  /* o Acesso: as quatro formas, mais o splash */
+  function sobAcesso(){
+    const open=(v,t)=>'<button class="btn sm" data-act="sob-view" data-arg="'+v+'">'+t+'</button>';
+    return '<div class="sob-ac">'
+      +card('1 · Menu Ajuda (menu nativo do app)','',
+        '<p class="cmp">A ação <span class="mono">help.about</span> ganha o grupo <span class="mono">help</span> do menu e o papel nativo <span class="mono">about</span> [proposta]. No macOS fica no menu do app, como o sistema pede.</p>'
+        +'<div class="sob-mb"><span>Arquivo</span><span>Editar</span><span>Exibir</span><span>Janela</span><span class="on">Ajuda</span></div>'
+        +'<div class="sob-dd o1"><div><span>Atalhos de teclado</span><span class="kbd">Ctrl /</span></div><div><span>Documentação</span><span></span></div><hr><div class="on"><span>Sobre o OTheater</span><span></span></div></div>'
+        +'<div class="sob-mb"><span><b>OTheater</b></span><span>Arquivo</span><span>Editar</span><span>Exibir</span><span>Janela</span><span>Ajuda</span></div>'
+        +'<div class="sob-dd o0"><div class="on"><span>Sobre o OTheater</span><span></span></div><hr><div><span>Configurações…</span><span class="kbd">⌘ ,</span></div><hr><div><span>Ocultar o OTheater</span><span class="kbd">⌘ H</span></div><div><span>Sair do OTheater</span><span class="kbd">⌘ Q</span></div></div>'
+        +open('desk','Abrir a janela do app')+' <span class="faint" style="font-size:11.5px">Windows e Linux em cima, macOS embaixo</span>')
+      +card('2 · Paleta (Ctrl+K)','',
+        '<p class="cmp">O comando "Sobre o OTheater", no grupo Ajuda. Na paleta de verdade deste mockup ele aparece ao digitar "sobre" (a lista aberta não muda).</p>'
+        +'<div class="sob-pm"><div class="q">sobre<i></i></div><div style="padding:6px"><div class="pal-i on"><small>Ajuda</small><span>Sobre o OTheater</span></div></div></div>'
+        +'<button class="btn sm" data-act="sob-pal">Abrir a paleta de verdade</button>')
+      +card('3 · Rodapé da Ajuda (Atalhos)','',
+        '<p class="cmp">Um link no rodapé da tela de atalhos (Ctrl+/), na web e no app.</p>'
+        +'<div class="sob-fx"><div class="bd">… tabela de atalhos …</div><div class="sob-hf">OTheater '+SOBD.ver+' · <button class="lnk" data-act="sob-view" data-arg="web">Sobre o OTheater</button></div></div>'
+        +'<button class="btn sm" data-act="sob-ajuda">Ver na tela Atalhos de verdade</button>')
+      +card('4 · Menu da bandeja (só no app)','',
+        '<p class="cmp">O clique no ícone da bandeja (o app fica nela com <span class="mono">app.desktop.close: tray</span>). Os itens são [proposta].</p>'
+        +'<div class="sob-dsk"><div class="sob-dd"><div><span>Abrir o OTheater</span><span></span></div><div><span>Chat rápido</span><span></span></div><hr><div class="on"><span>Sobre o OTheater</span><span></span></div><hr><div><span>Sair</span><span></span></div></div><span class="ic">OT</span></div>'
+        +open('desk','Abrir a janela do app'))
+      +card('5 · Splash da primeira abertura','<span class="mono">app.desktop.about.splash</span>',
+        '<p class="cmp">A mesma cortina, sozinha, sobre a janela que ainda carrega a web. Fecha com Esc, com um clique ou quando a web termina de carregar [proposta].</p>'
+        +seg('sob-spl',[['off','off'],['first_run','first_run'],['always','always']],SOB.splash)
+        +'<p class="cmp" style="margin-top:10px">'+({off:'Nunca abre sozinho.',first_run:'Abre na primeira abertura do app (padrão, dono, N456).',always:'Abre toda vez que o app abre.'})[SOB.splash]+'</p>'
+        +open('splash','Ver o splash'))
+      +card('Tela e chaves','',
+        '<p class="cmp">Uma tela só (<span class="mono">/about</span>): no app abre numa janela pequena, na web, como sobreposição. A cortina segue <span class="mono">web.about.curtain</span> (<span class="mono">auto</span>, <span class="mono">once</span>, <span class="mono">off</span>) e <span class="mono">prefers-reduced-motion</span> [proposta].</p>'
+        +open('web','Ver na web (sobreposição)')+' '+open('desk','Ver no app (janela)'))
+      +'</div>';
+  }
+
+  /* a barra do mockup e a camada */
+  function sobBar(){
+    const VIEWS=[['web','Web: sobreposição'],['desk','App: janela'],['splash','App: splash'],['acesso','Acesso']];
+    return '<div class="sob-tb"><b>Mockup · Sobre o OTheater</b>'+bd('info','[proposta]')
+      +seg('sob-view',VIEWS,SOB.view)
+      +(SOB.view!=='acesso'?'<span class="lb">Daemon'+seg('sob-daemon',[['conectado','conectado'],['conectando','conectando'],['offline','sem daemon']],SOB.daemon)+'</span>'
+        +'<span class="lb"><span class="mono">web.about.curtain</span>'+seg('sob-curtain',[['auto','auto'],['once','once'],['off','off']],SOB.curtain)+'</span>':'')
+      +(SOB.view==='desk'?'<span class="lb">Janela'+seg('sob-os',[['win','Windows e Linux'],['mac','macOS']],SOB.os)+'</span>':'')
+      +'<span class="sp"></span>'
+      +(SOB.view!=='acesso'?'<button class="btn sm pri" data-act="sob-again" title="Mostra a cortina abrindo outra vez">▶ Ver a cortina de novo</button>':'')
+      +'<button class="btn sm" data-act="sob-theme">◐ Tema</button><button class="btn sm" data-act="sob-hide" title="Mostra o mockup por baixo">Ver o app</button><button class="btn sm ghost" data-act="sob-exit">Sair</button>'
+      +'<p class="sob-cap">'+(sobReduced()?bd('warn','prefers-reduced-motion: reduce')+' Este navegador pede menos movimento: a cortina já aparece aberta e o botão não anima. ':'')
+      +'Com <code>auto</code> a cortina abre a cada vez que a tela aparece; <code>once</code>, só na primeira da sessão; <code>off</code>, sempre aberta. Com <code>prefers-reduced-motion: reduce</code> ela já aparece aberta. Versão, commit, build e daemon são de exemplo.</p></div>';
+  }
+  function sobRender(play,force){
+    const L=$('#sob-layer');if(!L)return;
+    const kind=SOB.view,anim=play&&(force||SOB.curtain==='auto'||(SOB.curtain==='once'&&!SOB.played));
+    if(play)SOB.played=true;
+    let sc;
+    if(SOB.closed)sc='<div class="sob-sc off"></div><div class="sob-closed">'+(kind==='web'?'A sobreposição fechou.':'A janela fechou.')+' <button class="btn sm pri" data-act="sob-again">Abrir de novo</button></div>';
+    else if(kind==='acesso')sc='<div class="sob-sc acesso">'+sobAcesso()+'</div>';
+    else sc='<div class="sob-sc '+kind+'" data-act="sob-scrim">'+sobWin(kind,anim)+'</div>';
+    L.innerHTML=sobBar()+sc;L.classList.add('on');$('#sob-fab').classList.remove('on');
+  }
+  function sobShow(view,opts){
+    if(view)SOB.view=view;SOB.closed=false;SOB.credits=false;
+    if(!$('#sob-layer')){const d=document.createElement('div');d.id='sob-layer';d.setAttribute('aria-label','Mockup: Sobre o OTheater');document.body.appendChild(d);
+      const f=document.createElement('button');f.id='sob-fab';f.className='btn pri';f.dataset.act='sob-unhide';f.textContent='↩ Voltar ao Sobre';document.body.appendChild(f);}
+    sobRender(true,opts&&opts.force);
+  }
+  ACT['sob-open']=a=>sobShow(a||'web');
+  ACT['sob-view']=a=>sobShow(a);
+  ACT['sob-again']=()=>sobShow(SOB.view==='acesso'?'web':null,{force:true});
+  ACT['sob-daemon']=a=>{SOB.daemon=a;sobRender(false);};
+  ACT['sob-curtain']=a=>{SOB.curtain=a;SOB.played=false;sobRender(false);};
+  ACT['sob-os']=a=>{SOB.os=a;sobRender(false);};
+  ACT['sob-spl']=a=>{SOB.splash=a;sobRender(false);};
+  ACT['sob-cred']=()=>{SOB.credits=true;sobRender(false);};
+  ACT['sob-back']=()=>{SOB.credits=false;sobRender(false);};
+  ACT['sob-close']=(a,el,e)=>{e.stopPropagation();SOB.closed=true;sobRender(false);};
+  ACT['sob-scrim']=(a,el,e)=>{if(e.target===el&&SOB.view==='web'){SOB.closed=true;sobRender(false);}};
+  ACT['sob-theme']=()=>$('#theme').click();
+  ACT['sob-hide']=()=>{$('#sob-layer').classList.remove('on');$('#sob-fab').classList.add('on');};
+  ACT['sob-unhide']=()=>sobRender(false);
+  ACT['sob-exit']=()=>{history.replaceState(null,'',location.pathname+location.search);location.reload();};
+  ACT['sob-pal']=()=>{ACT['sob-hide']();palOpen();palQ.value='sobre';drawPal();};
+  ACT['sob-ajuda']=()=>{ACT['sob-hide']();sobAjudaFoot();openTab('atalhos');};
+  /* o rodapé da Ajuda: só nas demonstrações, junto da tela Atalhos de verdade */
+  function sobAjudaFoot(){
+    if($('#k-about'))return;
+    const p=P('atalhos');if(!p)return;
+    const d=document.createElement('div');d.id='k-about';d.className='sob-hf real';
+    d.innerHTML='<span>OTheater '+SOBD.ver+'</span><span class="faint">·</span><button class="lnk" data-act="sob-open" data-arg="web">Sobre o OTheater</button><span class="sp" style="flex:1"></span><span class="faint">link no rodapé da Ajuda [proposta]</span>';
+    p.appendChild(d);
+  }
+  document.addEventListener('keydown',e=>{
+    const L=$('#sob-layer');if(!L||!L.classList.contains('on')||e.key!=='Escape'||SOB.view==='acesso')return;
+    e.preventDefault();if(SOB.closed)return;
+    if(SOB.credits){SOB.credits=false;sobRender(false);}else{SOB.closed=true;sobRender(false);}
+  });
+  Object.assign(DEMOS,{
+    sobre:()=>sobShow('web'),
+    'sobre-desktop':()=>sobShow('desk'),
+    'sobre-splash':()=>sobShow('splash'),
+    'sobre-acesso':()=>sobShow('acesso'),
+    'sobre-creditos':()=>{sobShow('web');ACT['sob-cred']();},
+    'sobre-sem-daemon':()=>{SOB.daemon='offline';sobShow('web');},
+    'sobre-paleta':()=>{palOpen();palQ.value='sobre';drawPal();},
+    'sobre-ajuda':()=>{sobAjudaFoot();openTab('atalhos');}
+  });
+  if(SOB.demo)sobAjudaFoot();
 
   /* ---------- botões [data-act] ---------- */
   document.addEventListener('click',e=>{
