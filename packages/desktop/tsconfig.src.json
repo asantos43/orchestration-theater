@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test-support.ts"],
+  "references": [
+    { "path": "../protocol/tsconfig.src.json" },
+    { "path": "../client/tsconfig.src.json" }
+  ]
+}

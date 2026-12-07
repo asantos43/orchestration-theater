@@ -3857,6 +3857,38 @@ export const DaemonConfigSchema = z
               .prefault({}),
           })
           .prefault({}),
+        /**
+         * The desktop app (plan of Phase 13, P5; docs/33), [proposta] all of it. The daemon only
+         * keeps the keys and serves them in `GET /v1/config`; the app (`packages/desktop`) reads
+         * them. The modes are listed there too (`core/settings.ts`), and the app falls back to the
+         * default on a value it does not know.
+         * - `close` (default `tray`): what closing the window does. `tray` hides it and keeps the
+         *   app in the tray; `quit` ends the app.
+         * - `start` (default `manual`): `login` starts the app at the logon of the system (the
+         *   installer, P7, does the registration; this key only says it).
+         * - `instance` (default `single`): `single` brings the running app to the front when a second
+         *   one starts; `multi` allows several.
+         * - `no_service` (default `assistant`): what the app does when the daemon does not answer.
+         *   `assistant` offers to run the setup assistant (`ot init`); `message` only explains it
+         *   and shows the command.
+         * - `zoom` (default `remember`): `remember` keeps the zoom of the window between runs;
+         *   `reset` opens at 100%.
+         * - `gpu` (default `auto`): `off` turns the hardware acceleration off (a machine whose
+         *   graphics driver breaks the window).
+         * - `update_restart` (default `idle`): when the app restarts to apply an update (P8): `idle`
+         *   waits for the app to be idle, `ask` asks first, `next_start` waits for the next start.
+         */
+        desktop: z
+          .strictObject({
+            close: z.enum(['tray', 'quit']).default('tray'),
+            start: z.enum(['manual', 'login']).default('manual'),
+            instance: z.enum(['single', 'multi']).default('single'),
+            no_service: z.enum(['assistant', 'message']).default('assistant'),
+            zoom: z.enum(['remember', 'reset']).default('remember'),
+            gpu: z.enum(['auto', 'off']).default('auto'),
+            update_restart: z.enum(['idle', 'ask', 'next_start']).default('idle'),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /**

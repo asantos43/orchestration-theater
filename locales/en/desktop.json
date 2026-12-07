@@ -1,0 +1,30 @@
+{
+  "noService": {
+    "title": "OTheater is not running",
+    "configure": "Set up",
+    "retry": "Try again",
+    "quit": "Quit",
+    "reason": {
+      "no_daemon": "The OTheater service is not installed or not started on this computer.",
+      "serve_off": "The service is running, but the web interface is turned off (serve.enabled).",
+      "unreachable": "The service did not answer. It may be starting, or stopped."
+    },
+    "hint": {
+      "assistant": "\"Set up\" runs the setup assistant (\"{{command}}\"), which installs the service and starts it. Or start it yourself and choose \"Try again\".",
+      "message": "Run \"{{command}}\" in a terminal to install and start the service, then choose \"Try again\"."
+    },
+    "initFailed": {
+      "title": "The setup did not finish",
+      "message": "The setup assistant failed: {{detail}}"
+    }
+  },
+  "otMissing": {
+    "title": "The \"ot\" command was not found",
+    "message": "The app talks to the OTheater service through the \"ot\" command, and none was found next to the app or in the PATH. Reinstall OTheater, or set OT_DESKTOP_OT to the path of \"ot\"."
+  },
+  "tray": {
+    "show": "Open OTheater",
+    "quit": "Quit",
+    "tooltip": "OTheater"
+  }
+}

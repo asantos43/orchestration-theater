@@ -1,0 +1,30 @@
+{
+  "noService": {
+    "title": "O OTheater não está em execução",
+    "configure": "Configurar",
+    "retry": "Tentar de novo",
+    "quit": "Sair",
+    "reason": {
+      "no_daemon": "O serviço do OTheater não está instalado ou iniciado neste computador.",
+      "serve_off": "O serviço está em execução, mas a interface web está desligada (serve.enabled).",
+      "unreachable": "O serviço não respondeu. Ele pode estar iniciando ou parado."
+    },
+    "hint": {
+      "assistant": "\"Configurar\" roda o assistente de configuração (\"{{command}}\"), que instala o serviço e o inicia. Ou inicie-o você mesmo e escolha \"Tentar de novo\".",
+      "message": "Rode \"{{command}}\" num terminal para instalar e iniciar o serviço e depois escolha \"Tentar de novo\"."
+    },
+    "initFailed": {
+      "title": "A configuração não terminou",
+      "message": "O assistente de configuração falhou: {{detail}}"
+    }
+  },
+  "otMissing": {
+    "title": "O comando \"ot\" não foi encontrado",
+    "message": "O app fala com o serviço do OTheater pelo comando \"ot\", e nenhum foi encontrado ao lado do app nem no PATH. Reinstale o OTheater ou aponte OT_DESKTOP_OT para o caminho do \"ot\"."
+  },
+  "tray": {
+    "show": "Abrir o OTheater",
+    "quit": "Sair",
+    "tooltip": "OTheater"
+  }
+}

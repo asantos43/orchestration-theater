@@ -20,3 +20,8 @@ ignoredBuiltDependencies:
   # that only copies the prebuilt binary; the binary comes from the @koromix/koffi-<platform> optional
   # package either way (verified: a tui-test session runs with the script ignored).
   - koffi
+  # electron (packages/desktop, N457) has an install script that downloads its 118 MiB binary. It must
+  # not run on a plain install: the binary comes only from the explicit `pnpm --filter
+  # @otheater/desktop fetch-electron` (SHASUMS256 checked), in the CI jobs of the app and once on the
+  # owner's machine. The npm package alone carries the types (electron.d.ts).
+  - electron

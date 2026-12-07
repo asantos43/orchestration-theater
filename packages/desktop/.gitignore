@@ -1,0 +1,2 @@
+# The output of `pnpm package` (the folder of the app), never versioned
+out/
