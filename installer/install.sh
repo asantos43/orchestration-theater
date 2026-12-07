@@ -1055,11 +1055,10 @@ desktop_entry_file() {
 
 # desktop_integrate PLATFORM DIR EXE: DIR is the folder of the app, EXE the `ot` executable.
 #
-# The resolver of the app (packages/desktop/src/core/ot-resolver.ts) looks for `ot` beside it, and
-# this installer names the executable `otheater` (N303), so the two places do not meet by themselves:
-# on Linux the entry sets OT_DESKTOP_OT, the first thing the resolver reads; on macOS a link
-# Contents/Resources/bin/ot, one of its places, is made here (the updater of P8 replaces the whole
-# folder and does not remake it [N]).
+# The resolver of the app (packages/desktop/src/core/ot-resolver.ts) finds the `otheater` of this
+# installer (N303) next to the folder desktop/, also after the updater of P8 replaces that folder.
+# The entry of Linux still sets OT_DESKTOP_OT, the first thing the resolver reads, and on macOS a
+# link Contents/Resources/bin/ot is made here; both only make the choice explicit.
 desktop_integrate() {
   case $1 in
     darwin-*) desktop_integrate_darwin "$2" "$3" ;;

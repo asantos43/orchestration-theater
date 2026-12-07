@@ -34,18 +34,29 @@ export function otFileName(platform: NodeJS.Platform): string {
   return platform === 'win32' ? 'ot.exe' : 'ot';
 }
 
+/**
+ * The names of the executable on `platform`. The installer of Windows names it `ot.exe`; `install.sh`
+ * (Linux and macOS) names it `otheater` (N303), and a hand-made folder may still call it `ot`.
+ */
+export function otFileNames(platform: NodeJS.Platform): readonly string[] {
+  return platform === 'win32' ? ['ot.exe'] : ['ot', 'otheater'];
+}
+
 /** The places beside the app where the installer of P7 puts `ot`, in the order they are tried. */
 export function besideCandidates(execPath: string, platform: NodeJS.Platform): readonly string[] {
-  const name = otFileName(platform);
   const here = dirname(execPath);
-  return [
+  return otFileNames(platform).flatMap((name) => [
     join(here, name),
     join(here, 'bin', name),
     join(here, '..', 'bin', name),
+    // The folder `desktop/` next to the executable (Windows and Linux; desktop-install.ts).
     join(here, '..', name),
     // macOS: Foo.app/Contents/MacOS/Foo, with `ot` in Foo.app/Contents/Resources/bin.
     join(here, '..', 'Resources', 'bin', name),
-  ];
+    // macOS: the bundle inside the folder `desktop/` that install.sh puts next to `otheater`; this
+    // place survives the updater of P8, which replaces the whole folder.
+    join(here, '..', '..', '..', '..', name),
+  ]);
 }
 
 /** Where `ot` is, or `undefined` when no place has it. */
@@ -70,12 +81,13 @@ export function resolveOt(options: ResolveOtOptions): OtCommand | undefined {
     }
   }
   // The `PATH` last: a development machine with `ot` installed, and the user of a portable folder.
-  const name = otFileName(options.platform);
   const separator = options.platform === 'win32' ? ';' : delimiter;
   for (const folder of (options.env.PATH ?? '').split(separator)) {
     if (folder === '') continue;
-    const candidate = join(folder, name);
-    if (options.exists(candidate)) return { command: candidate, prefix: [], source: 'path' };
+    for (const name of otFileNames(options.platform)) {
+      const candidate = join(folder, name);
+      if (options.exists(candidate)) return { command: candidate, prefix: [], source: 'path' };
+    }
   }
   return undefined;
 }
