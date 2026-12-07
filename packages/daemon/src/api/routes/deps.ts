@@ -14,6 +14,7 @@ import type { AttemptRunner } from '../../execution/attempt-runner.js';
 import type { IdeaQueueService } from '../../ideas/index.js';
 import type { LayoutPreferencesStore } from '../../layout/preferences.js';
 import type { Logger } from '../../logger.js';
+import type { SituationSink } from '../../situations.js';
 import type { ProducerChannel } from '../../orchestration/channel.js';
 import type { PlayRunner } from '../../pipeline/runner.js';
 import type { PluginPanelService } from '../../plugins/panel.js';
@@ -125,6 +126,8 @@ export interface CommandRouteDeps {
   readonly store: Store;
   readonly clock: Clock;
   readonly logger: Logger;
+  /** Where the events of a client (`POST /v1/client-events`, Phase 13) are written; absent: the route answers 503. */
+  readonly situations?: SituationSink | undefined;
   readonly directives: DirectiveService;
   readonly profiles: ProfileService;
   /** The official login of a subscription account (P5 of Phase 7). */

@@ -50,6 +50,7 @@ describe('LayoutPreferencesStore', () => {
     const { store, lines } = await open();
     expect(store.get('tui')).toEqual(defaultLayout('tui'));
     expect(store.get('web')).toEqual(defaultLayout('web'));
+    expect(store.get('desktop')).toEqual(defaultLayout('desktop'));
     expect(situations.recorded).toHaveLength(0);
     expect(lines).toHaveLength(0);
   });
@@ -65,6 +66,19 @@ describe('LayoutPreferencesStore', () => {
     // The save is a `layout.changed`; reading it again after a restart is no event.
     expect(situations.recorded.map((item) => item.type)).toEqual(['layout.changed']);
     expect(await readdir(dir)).toEqual(['tui.json']);
+  });
+
+  it('keeps the record of the desktop app apart from the one of the web (Phase 13, P2)', async () => {
+    const first = (await open()).store;
+    await first.put('desktop', { ...SAVED, chatWidth: 640 }, 'desktop-app');
+    expect(first.get('web')).toEqual(defaultLayout('web'));
+    const second = (await open()).store;
+    expect(second.get('desktop')).toEqual({ ...SAVED, chatWidth: 640 });
+    expect(second.get('web')).toEqual(defaultLayout('web'));
+    expect(situations.of('layout.changed')).toEqual([
+      { interface: 'desktop', origin: 'desktop-app', layout: { ...SAVED, chatWidth: 640 } },
+    ]);
+    expect(await readdir(dir)).toEqual(['desktop.json']);
   });
 
   it('writes layout.changed for a write that changes the record, with the record and its origin', async () => {

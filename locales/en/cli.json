@@ -8,6 +8,7 @@
     "missingBackupPath": "\"ot restore\" needs the backup folder to restore.",
     "tooManyArguments": "Too many arguments for \"ot {{command}}\".",
     "invalidOption": "Invalid option: {{message}}",
+    "badSurface": "--surface must be one of: {{choices}}.",
     "badInit": "--init must be one of: {{choices}}.",
     "initWithNewProject": "--init cannot go with --new-project: the new project already makes the repository.",
     "missingRepo": "\"ot chat\" needs a repository: use --repo <folder>.",
@@ -911,8 +912,17 @@
       },
       "web": {
         "summary": "Open the web interface in the browser",
-        "description": "Ask the running daemon for a one-use code and open the web interface with it. The page trades the code for a session cookie; the API token never goes in the address. web.open chooses between opening the browser (auto), only showing the address (print) and turning the command off (off).",
-        "usage": "ot web"
+        "description": "Ask the running daemon for a one-use code and open the web interface with it. The page trades the code for a session cookie; the API token never goes in the address. web.open chooses between opening the browser (auto), only showing the address (print) and turning the command off (off). With --json the command opens nothing, whatever web.open says, and prints one JSON line with the address and when the code expires ({ \"url\", \"expiresAt\" }); a failure is one JSON line with { \"error\": { \"code\", \"message\" } } and exit code 1. It is for the shell of the desktop app.",
+        "usage": "ot web [--json] [--surface web|desktop]",
+        "options": {
+          "json": {
+            "summary": "Print one JSON line with the address and the expiry of the code, and open nothing"
+          },
+          "surface": {
+            "summary": "Where the page will run: web (default) or desktop",
+            "value": "<surface>"
+          }
+        }
       },
       "run": {
         "usage": "ot run [<task>]",

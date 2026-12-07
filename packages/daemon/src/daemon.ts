@@ -2769,6 +2769,7 @@ async function run(input: RunInput): Promise<DaemonHandle> {
     store,
     clock,
     logger,
+    situations: composition.situations,
     directives,
     profiles,
     logins,

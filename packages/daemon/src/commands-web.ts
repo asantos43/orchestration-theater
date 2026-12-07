@@ -8,11 +8,29 @@ import { dataPaths } from './paths.js';
 
 export type WebOpenMode = (typeof WEB_OPEN_MODES)[number];
 
+/**
+ * The surface the page runs in (Phase 13, P2). `desktop` is the app: the web page learns it from
+ * `surface=desktop` in the address of the code and shows the keys of the desktop. [proposta] Only
+ * these two values; `web` is the same as saying nothing.
+ */
+export const WEB_SURFACES = ['web', 'desktop'] as const;
+export type WebSurface = (typeof WEB_SURFACES)[number];
+
+/** What `ot web` can be asked beyond the mode of `web.open`. */
+export interface WebCommandOptions {
+  /** `--json`: one JSON line with `{ url, expiresAt }`, no browser, whatever `web.open` says. */
+  readonly json?: boolean;
+  /** `--surface`: `desktop` adds `surface=desktop` to the address. */
+  readonly surface?: WebSurface;
+}
+
 export interface WebCommandSeams {
   /** The `fetch` that reaches the daemon; tests give their own. */
   readonly fetch?: typeof fetch;
   /** Opens the address in the browser of the system; tests give a fake (no browser is ever opened). */
   readonly openUrl: OpenUrl;
+  /** The clock of `expiresAt` in `--json` (epoch milliseconds); tests give their own. */
+  readonly now?: () => number;
 }
 
 /**
@@ -22,27 +40,47 @@ export interface WebCommandSeams {
  * trades the code for its cookie. [proposta] `web.open`: `auto` opens the browser and prints the
  * address only when it could not; `print` only prints it; `off` does nothing and says so. The code
  * is never logged and is good once, for `web.session.code_ttl`.
+ *
+ * Phase 13, P2 (docs/33): `--json` is for the shell of the desktop app, which calls the `ot` that
+ * sits next to it and never reads the token. [proposta] It prints exactly one line on the standard
+ * output, `{ "url", "expiresAt" }` (the address with the code, and when the code stops being good,
+ * ISO 8601), opens nothing and ignores `web.open` (the shell decides what to show). A failure is
+ * also one line on the standard output, `{ "error": { "code", "message" } }`, with exit code 1; the
+ * `code` is one of {@link WEB_JSON_ERROR_CODES}, for the shell to choose its message
+ * (`app.desktop.no_service`). With `--surface desktop` the address carries `surface=desktop`.
  */
+export const WEB_JSON_ERROR_CODES = [
+  'no_daemon',
+  'no_token',
+  'unreachable',
+  'serve_off',
+  'rejected',
+  'failed',
+] as const;
+export type WebJsonErrorCode = (typeof WEB_JSON_ERROR_CODES)[number];
+
 export async function runWebCommand(
   context: CommandContext,
   mode: WebOpenMode,
   seams: WebCommandSeams,
+  options: WebCommandOptions = {},
 ): Promise<number> {
-  if (mode === 'off') {
+  const json = options.json === true;
+  /** One failure: a line of text on the error output, or the JSON line of `--json`. */
+  const fail = (code: WebJsonErrorCode, message: string): number => {
+    if (json) context.out(JSON.stringify({ error: { code, message } }));
+    else context.err(message);
+    return EXIT_FAILED;
+  };
+  if (mode === 'off' && !json) {
     context.err(context.t('web.off'));
     return EXIT_FAILED;
   }
   const paths = dataPaths(context.dataDir);
   const discovery = await readDiscovery(paths.apiDiscovery);
-  if (discovery.kind !== 'live') {
-    context.err(context.t('web.noApi'));
-    return EXIT_FAILED;
-  }
+  if (discovery.kind !== 'live') return fail('no_daemon', context.t('web.noApi'));
   const token = await readApiToken(paths.apiToken);
-  if (token === undefined) {
-    context.err(context.t('web.noToken'));
-    return EXIT_FAILED;
-  }
+  if (token === undefined) return fail('no_token', context.t('web.noToken'));
   const route = API_ROUTES.createWebCode;
   const fetchImpl = seams.fetch ?? fetch;
   let response: Response;
@@ -52,28 +90,23 @@ export async function runWebCommand(
       headers: { authorization: `Bearer ${token}` },
     });
   } catch {
-    context.err(context.t('web.unreachable', { url: discovery.info.url }));
-    return EXIT_FAILED;
+    return fail('unreachable', context.t('web.unreachable', { url: discovery.info.url }));
   }
   // `web.serve: off` mounts no route: the daemon answers a 404.
-  if (response.status === 404) {
-    context.err(context.t('web.serveOff'));
-    return EXIT_FAILED;
-  }
+  if (response.status === 404) return fail('serve_off', context.t('web.serveOff'));
   if (response.status === 401 || response.status === 403) {
-    context.err(context.t('web.rejected', { status: response.status }));
-    return EXIT_FAILED;
+    return fail('rejected', context.t('web.rejected', { status: response.status }));
   }
-  if (!response.ok) {
-    context.err(context.t('web.failed', { status: response.status }));
-    return EXIT_FAILED;
-  }
+  if (!response.ok) return fail('failed', context.t('web.failed', { status: response.status }));
   const parsed = WebCodeSchema.safeParse(await response.json().catch(() => undefined));
-  if (!parsed.success) {
-    context.err(context.t('web.failed', { status: response.status }));
-    return EXIT_FAILED;
+  if (!parsed.success) return fail('failed', context.t('web.failed', { status: response.status }));
+  const surface = options.surface === 'desktop' ? '&surface=desktop' : '';
+  const address = `${discovery.info.url}/?code=${encodeURIComponent(parsed.data.code)}${surface}`;
+  if (json) {
+    const expiresAt = new Date((seams.now ?? Date.now)() + parsed.data.expiresInMs).toISOString();
+    context.out(JSON.stringify({ url: address, expiresAt }));
+    return EXIT_OK;
   }
-  const address = `${discovery.info.url}/?code=${encodeURIComponent(parsed.data.code)}`;
   const seconds = Math.max(1, Math.round(parsed.data.expiresInMs / 1000));
   if (mode === 'print') {
     context.out(context.t('web.printed', { url: address, seconds }));

@@ -55,9 +55,11 @@ describe('LayoutPreferencesSchema', () => {
 });
 
 describe('the interface and the routes', () => {
-  it('knows tui and web only', () => {
+  it('knows tui, web and desktop only', () => {
+    expect(LAYOUT_INTERFACES).toEqual(['tui', 'web', 'desktop']);
     expect(LayoutInterfaceSchema.safeParse('tui').success).toBe(true);
     expect(LayoutInterfaceSchema.safeParse('web').success).toBe(true);
+    expect(LayoutInterfaceSchema.safeParse('desktop').success).toBe(true);
     expect(LayoutInterfaceSchema.safeParse('android').success).toBe(false);
   });
 
@@ -65,6 +67,7 @@ describe('the interface and the routes', () => {
     expect(getLayout.method).toBe('GET');
     expect(putLayout.method).toBe('PUT');
     expect(routePath(getLayout, { interface: 'tui' })).toBe('/v1/layout/tui');
+    expect(routePath(getLayout, { interface: 'desktop' })).toBe('/v1/layout/desktop');
     expect(putLayout.body).toBe(LayoutPreferencesSchema);
     expect(getLayout.params.safeParse({ interface: 'ios' }).success).toBe(false);
   });

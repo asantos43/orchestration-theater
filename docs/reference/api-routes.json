@@ -3031,6 +3031,360 @@
       }
     },
     {
+      "id": "postClientEvent",
+      "method": "POST",
+      "path": "/v1/client-events",
+      "kind": "json",
+      "scope": "operate",
+      "summary": "The desktop app writes an event about itself (only the desktop.* names, each with its own data)",
+      "pathParams": [],
+      "response": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "recorded"
+        ],
+        "additionalProperties": false
+      },
+      "errors": {
+        "400": [
+          "invalid_input"
+        ],
+        "401": [
+          "unauthorized"
+        ],
+        "403": [
+          "forbidden"
+        ],
+        "500": [
+          "internal"
+        ]
+      },
+      "body": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.started"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[0-9A-Za-z.+_-]+$"
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "linux",
+                      "darwin",
+                      "win32"
+                    ]
+                  },
+                  "framework": {
+                    "type": "string",
+                    "enum": [
+                      "electron",
+                      "tauri"
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "platform",
+                  "framework"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.quit"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "system",
+                      "update"
+                    ]
+                  },
+                  "uptimeMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "reason",
+                  "uptimeMs"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.closed_to_tray"
+              },
+              "data": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.no_service"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "assistant",
+                      "message"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "no_daemon",
+                      "serve_off",
+                      "unreachable"
+                    ]
+                  }
+                },
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.shortcut_unavailable"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "global",
+                      "accelerator"
+                    ]
+                  },
+                  "action": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "combo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[0-9A-Za-z+\\-_,.`/;'[\\]\\\\=]+$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "action",
+                  "combo"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.quick_chat.sent"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "new_chat",
+                      "last_scenario",
+                      "ask"
+                    ]
+                  },
+                  "scenarioId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "target"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.deep_link.opened"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "route": {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                },
+                "required": [
+                  "route"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.deep_link.rejected"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "scheme",
+                      "route",
+                      "id",
+                      "length"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "desktop.gpu_fallback"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "init_failed",
+                      "crash"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "__schema0": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          }
+        }
+      }
+    },
+    {
       "id": "listCommands",
       "method": "GET",
       "path": "/v1/commands",
@@ -8402,7 +8756,8 @@
             "type": "string",
             "enum": [
               "tui",
-              "web"
+              "web",
+              "desktop"
             ]
           }
         },
@@ -8499,7 +8854,8 @@
             "type": "string",
             "enum": [
               "tui",
-              "web"
+              "web",
+              "desktop"
             ]
           }
         },

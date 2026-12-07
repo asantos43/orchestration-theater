@@ -9,6 +9,7 @@ import { registerAttemptRoutes } from './attempts.js';
 import { registerBlackboardRoutes } from './blackboard.js';
 import { registerConfigRoutes } from './config-view.js';
 import { commandRegistrar } from './command.js';
+import { registerClientEventCommands } from './client-events.js';
 import { registerConfigCommands } from './config-commands.js';
 import { registerDecisionCommands } from './decision-commands.js';
 import type { CommandRouteDeps, ReadRouteDeps } from './deps.js';
@@ -101,6 +102,7 @@ export function registerCommandRoutes(handlers: ApiHandlers, deps: CommandRouteD
   registerConfigCommands(register, deps);
   registerExecutorCommands(register, deps);
   registerLayoutCommands(register, deps);
+  registerClientEventCommands(register, deps);
   registerSlashCommands(register, deps);
   registerSetupCommands(register, deps);
   registerDirectCommands(register, deps);

@@ -14,7 +14,7 @@ import { systemOpenUrl, type OpenUrl } from './api/web/open-browser.js';
 import { runDiscoverCommand } from './commands-discover.js';
 import { runExtensionCommand } from './commands-extension.js';
 import { runApiFingerprintCommand, runPairCommand } from './commands-pair.js';
-import { runWebCommand } from './commands-web.js';
+import { runWebCommand, WEB_SURFACES, type WebSurface } from './commands-web.js';
 import { runChatCommand } from './chat-command.js';
 import {
   EXIT_FAILED,
@@ -756,10 +756,22 @@ export async function main(argv: readonly string[], given: CliDeps): Promise<num
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
         // A config that cannot be read is not an error here: the daemon runs with the same defaults.
         const open = (await readConfig(dataDir))?.web.open ?? 'auto';
-        return await runWebCommand(context, open, {
-          openUrl: deps.openUrl ?? systemOpenUrl(deps.platform),
-          ...(deps.webFetch === undefined ? {} : { fetch: deps.webFetch }),
-        });
+        const surface = values.surface;
+        if (surface !== undefined && !(WEB_SURFACES as readonly string[]).includes(surface)) {
+          return usageError(t('usage.badSurface', { choices: WEB_SURFACES.join(', ') }));
+        }
+        return await runWebCommand(
+          context,
+          open,
+          {
+            openUrl: deps.openUrl ?? systemOpenUrl(deps.platform),
+            ...(deps.webFetch === undefined ? {} : { fetch: deps.webFetch }),
+          },
+          {
+            json: values.json === true,
+            ...(surface === undefined ? {} : { surface: surface as WebSurface }),
+          },
+        );
       }
       case 'chat': {
         if (rest.length > 0) return usageError(t('usage.tooManyArguments', { command }));
@@ -924,6 +936,8 @@ export const CLI_OPTIONS = {
   'missed-window': { type: 'string' },
   'max-delay': { type: 'string' },
   'os-trigger': { type: 'string' },
+  // The option of `ot web` (`json` is shared).
+  surface: { type: 'string' },
 } as const satisfies Record<string, ParseArgsOptionDescriptor>;
 
 function parseCliArgs(argv: readonly string[]) {
