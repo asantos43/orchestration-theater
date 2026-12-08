@@ -424,9 +424,25 @@ async function closeMainWindow(running: Running): Promise<void> {
 const hasClass = (page: Page, selector: string, name: string): Promise<boolean> =>
   page.locator(selector).evaluate((element, wanted) => element.classList.contains(wanted), name);
 
+/**
+ * The first-run wizard of the web opens by itself over the app (the daemon of the harness has no
+ * account yet) and takes the pointer; a person closes it with its X. Waits `waitMs` for it to show up.
+ */
+async function dismissWizard(page: Page, waitMs: number): Promise<void> {
+  const wizard = page.locator('#wiz-ovl');
+  try {
+    await wizard.waitFor({ state: 'visible', timeout: waitMs });
+  } catch {
+    return;
+  }
+  await wizard.locator('.dlg-h .ib').click();
+  await wizard.waitFor({ state: 'detached', timeout: 15_000 });
+}
+
 /** The page takes the keys at the document: the focus starts on the window, as for a person who clicked it. */
 async function focusMain(running: Running): Promise<void> {
   await running.main.bringToFront();
+  await dismissWizard(running.main, 200);
   await running.main
     .locator('.side')
     .first()
@@ -455,6 +471,7 @@ async function started(running: Running): Promise<void> {
   // The page is the web of the daemon, signed in by the code `ot web` gave (daemon mode: a project in the side bar).
   const item = running.main.locator('.side .item').first();
   await item.waitFor({ timeout: 60_000 });
+  await dismissWizard(running.main, 10_000);
   await item.click();
   await running.main.waitForSelector('.side .item.on', { timeout: 30_000 });
   const hooks = await running.app.evaluate(
