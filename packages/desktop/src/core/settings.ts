@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-import { APP_KEYMAP_PRESETS, type AppKeymapPreset } from '@otheater/protocol';
+import {
+  APP_KEYMAP_PRESETS,
+  DESKTOP_QUICK_CHAT_MODES,
+  normalizeKeyCombo,
+  type AppKeymapPreset,
+  type DesktopQuickChatMode,
+} from '@otheater/protocol';
 
 /**
  * What the person set for the app: the keys `app.desktop.*` (docs/33, P5), plus the few others the
@@ -34,6 +40,30 @@ export type DesktopUpdateRestartMode = (typeof DESKTOP_UPDATE_RESTART_MODES)[num
 /** `app.deep_link` (P6b): whether the app opens the links `otheater://`. The key is not under `app.desktop`: the web reads it too. */
 export const DEEP_LINK_MODES = ['on', 'off'] as const;
 export type DeepLinkMode = (typeof DEEP_LINK_MODES)[number];
+
+/**
+ * `app.quick_chat` (P6c, [proposta]): the global shortcut of the quick chat (`off` or a combination
+ * of the grammar of the keymap, in its canonical spelling) and where the message goes. Not under
+ * `app.desktop` because the web reads `target` too. Both need a restart of the app.
+ */
+export const QUICK_CHAT_SHORTCUT_OFF = 'off';
+export interface QuickChatSettings {
+  readonly shortcut: string;
+  readonly target: DesktopQuickChatMode;
+}
+
+export const DEFAULT_QUICK_CHAT_SETTINGS: QuickChatSettings = {
+  shortcut: 'Ctrl+Alt+K',
+  target: 'new_chat',
+};
+
+/** The shortcut from a value of the config: `off`, a valid combination (canonical), or the default. */
+function parseQuickChatShortcut(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_QUICK_CHAT_SETTINGS.shortcut;
+  const text = value.trim();
+  if (text.toLowerCase() === QUICK_CHAT_SHORTCUT_OFF) return QUICK_CHAT_SHORTCUT_OFF;
+  return normalizeKeyCombo(text) ?? DEFAULT_QUICK_CHAT_SETTINGS.shortcut;
+}
 
 export interface DesktopSettings {
   readonly close: DesktopCloseMode;
@@ -81,6 +111,15 @@ export function parseDesktopSettings(value: unknown): DesktopSettings {
   };
 }
 
+/** The settings from the `app.quick_chat` object; an invalid value falls back to its default. */
+export function parseQuickChatSettings(value: unknown): QuickChatSettings {
+  const raw = isRecord(value) ? value : {};
+  return {
+    shortcut: parseQuickChatShortcut(raw.shortcut),
+    target: pick(DESKTOP_QUICK_CHAT_MODES, raw.target, DEFAULT_QUICK_CHAT_SETTINGS.target),
+  };
+}
+
 /** One row of `ot config get --json`: the path of a leaf and its value. */
 export interface ConfigRow {
   readonly path: string;
@@ -125,6 +164,8 @@ export interface RuntimeSettings {
   readonly locale: string;
   /** `app.deep_link`: `on` (default) or `off`. */
   readonly deepLink: DeepLinkMode;
+  /** `app.quick_chat`: the shortcut and the destination of the quick chat. */
+  readonly quickChat: QuickChatSettings;
   readonly keymapPreset: AppKeymapPreset;
   readonly keymapOverrides: Readonly<Record<string, string | readonly string[]>>;
 }
@@ -133,6 +174,7 @@ export const DEFAULT_RUNTIME_SETTINGS: RuntimeSettings = {
   desktop: DEFAULT_DESKTOP_SETTINGS,
   locale: 'auto',
   deepLink: 'on',
+  quickChat: DEFAULT_QUICK_CHAT_SETTINGS,
   keymapPreset: 'claude',
   keymapOverrides: {},
 };
@@ -163,6 +205,7 @@ export function runtimeSettingsFromConfig(
     desktop: parseDesktopSettings(app.desktop),
     locale: typeof ui.locale === 'string' ? ui.locale : DEFAULT_RUNTIME_SETTINGS.locale,
     deepLink: pick(DEEP_LINK_MODES, app.deep_link, DEFAULT_RUNTIME_SETTINGS.deepLink),
+    quickChat: parseQuickChatSettings(app.quick_chat),
     keymapPreset: isKeymapPreset(keymap.preset)
       ? keymap.preset
       : DEFAULT_RUNTIME_SETTINGS.keymapPreset,

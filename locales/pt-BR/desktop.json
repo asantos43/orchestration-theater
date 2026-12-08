@@ -24,6 +24,7 @@
   },
   "tray": {
     "show": "Abrir o OTheater",
+    "quick": "Chat rápido",
     "quit": "Sair",
     "tooltip": "OTheater"
   },
@@ -37,6 +38,16 @@
         "length": "O link é longo demais.",
         "disabled": "A abertura de links está desligada (app.deep_link)."
       }
+    }
+  },
+  "quickChat": {
+    "sent": {
+      "title": "Enviado para {{label}}",
+      "message": "Clique para abrir."
+    },
+    "shortcutRefused": {
+      "title": "O atalho do chat rápido não está disponível",
+      "message": "Outro programa usa {{combo}}. Abra o chat rápido pelo menu da bandeja ou mude o atalho (app.quick_chat.shortcut)."
     }
   },
   "update": {

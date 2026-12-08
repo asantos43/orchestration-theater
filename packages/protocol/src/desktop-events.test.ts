@@ -6,6 +6,9 @@ import {
   DESKTOP_DEEP_LINK_REJECT_REASONS,
   DESKTOP_EVENT_TYPES,
   DesktopDeepLinkRejectedPayloadSchema,
+  DesktopQuickChatBridgeDraftSchema,
+  DesktopQuickChatBridgeHeightSchema,
+  DesktopQuickChatBridgeSentSchema,
   DesktopQuickChatSentPayloadSchema,
   desktopScenarioLink,
 } from './desktop-events.js';
@@ -20,14 +23,39 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
     }
   });
 
-  it('keeps the text of the quick chat out of the payload', () => {
+  it('keeps the text and the name of the quick chat out of the payload', () => {
     expect(Object.keys(DesktopQuickChatSentPayloadSchema.shape).sort()).toEqual([
+      'mode',
       'scenarioId',
       'target',
     ]);
+    const ok = { mode: 'ask', target: 'scenario', scenarioId: 'S1' };
+    expect(DesktopQuickChatSentPayloadSchema.safeParse(ok).success).toBe(true);
     expect(
-      DesktopQuickChatSentPayloadSchema.safeParse({ target: 'ask', text: 'secret' }).success,
+      DesktopQuickChatSentPayloadSchema.safeParse({ mode: 'new_chat', target: 'new_chat' }).success,
+    ).toBe(true);
+    for (const extra of [{ text: 'secret' }, { label: 'My scenario' }]) {
+      expect(DesktopQuickChatSentPayloadSchema.safeParse({ ...ok, ...extra }).success).toBe(false);
+    }
+    expect(DesktopQuickChatSentPayloadSchema.safeParse({ target: 'new_chat' }).success).toBe(false);
+    expect(
+      DesktopQuickChatSentPayloadSchema.safeParse({ mode: 'ask', target: 'ask' }).success,
     ).toBe(false);
+  });
+
+  it('takes the message of the bridge with the label, which is not in the event', () => {
+    const sent = { mode: 'new_chat', target: 'new_chat', scenarioId: 'S1', label: 'New chat' };
+    expect(DesktopQuickChatBridgeSentSchema.safeParse(sent).success).toBe(true);
+    expect(DesktopQuickChatBridgeSentSchema.safeParse({ ...sent, label: '' }).success).toBe(false);
+    expect(
+      DesktopQuickChatBridgeSentSchema.safeParse({ ...sent, label: 'x'.repeat(121) }).success,
+    ).toBe(false);
+    expect(DesktopQuickChatBridgeSentSchema.safeParse({ ...sent, text: 'hi' }).success).toBe(false);
+    expect(DesktopQuickChatBridgeDraftSchema.safeParse({ hasText: true }).success).toBe(true);
+    expect(DesktopQuickChatBridgeDraftSchema.safeParse({ hasText: 'yes' }).success).toBe(false);
+    expect(DesktopQuickChatBridgeHeightSchema.safeParse({ px: 240 }).success).toBe(true);
+    expect(DesktopQuickChatBridgeHeightSchema.safeParse({ px: Number.NaN }).success).toBe(false);
+    expect(DesktopQuickChatBridgeHeightSchema.safeParse({ px: '240' }).success).toBe(false);
   });
 });
 

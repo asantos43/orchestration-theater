@@ -28,6 +28,7 @@ const USED_KEYS = [
   'otMissing.title',
   'otMissing.message',
   'tray.show',
+  'tray.quick',
   'tray.quit',
   'tray.tooltip',
   'deepLink.rejected.title',
@@ -36,6 +37,10 @@ const USED_KEYS = [
   'deepLink.rejected.reason.id',
   'deepLink.rejected.reason.length',
   'deepLink.rejected.reason.disabled',
+  'quickChat.sent.title',
+  'quickChat.sent.message',
+  'quickChat.shortcutRefused.title',
+  'quickChat.shortcutRefused.message',
 ];
 
 describe('the catalogs of the app', () => {

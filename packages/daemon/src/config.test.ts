@@ -1779,6 +1779,7 @@ describe('the ! command (N43, N187)', () => {
     expect(config.app).toEqual({
       terminal: 'sandbox',
       deep_link: 'on',
+      quick_chat: { shortcut: 'Ctrl+Alt+K', target: 'new_chat' },
       files: {
         edit: 'idle_only',
         max_size: 8 * 1024 * 1024,
@@ -3375,6 +3376,37 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       expect(() => parseConfig(`app:\n  desktop:\n    ${key}: nope\n`)).toThrow(InvalidInput);
     }
     expect(() => parseConfig('app:\n  desktop:\n    extra: 1\n')).toThrow(InvalidInput);
+  });
+
+  it('app.quick_chat (Phase 13, P6c, [proposta]): Ctrl+Alt+K and a new chat by default', () => {
+    expect(parseConfig('').app.quick_chat).toEqual({ shortcut: 'Ctrl+Alt+K', target: 'new_chat' });
+    const custom = parseConfig(
+      'app:\n  quick_chat:\n    shortcut: Cmd+Shift+Space\n    target: last_scenario\n',
+    );
+    expect(custom.app.quick_chat).toEqual({ shortcut: 'Cmd+Shift+Space', target: 'last_scenario' });
+    expect(parseConfig('app:\n  quick_chat:\n    target: ask\n').app.quick_chat).toEqual({
+      shortcut: 'Ctrl+Alt+K',
+      target: 'ask',
+    });
+  });
+
+  it('app.quick_chat.shortcut takes `off` in any case and refuses what is not a combination', () => {
+    expect(parseConfig('app:\n  quick_chat:\n    shortcut: off\n').app.quick_chat.shortcut).toBe(
+      'off',
+    );
+    expect(parseConfig('app:\n  quick_chat:\n    shortcut: OFF\n').app.quick_chat.shortcut).toBe(
+      'off',
+    );
+    for (const bad of ['"nonsense"', '"Ctrl+"', '"Ctrl+Alt+K+L"', '""', '"Ctrl Alt K"', '42']) {
+      expect(() => parseConfig(`app:\n  quick_chat:\n    shortcut: ${bad}\n`), bad).toThrow(
+        InvalidInput,
+      );
+    }
+  });
+
+  it('app.quick_chat.target refuses a value out of the three modes, and an unknown key', () => {
+    expect(() => parseConfig('app:\n  quick_chat:\n    target: elsewhere\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('app:\n  quick_chat:\n    size: big\n')).toThrow(InvalidInput);
   });
 
   it('app.deep_link (Phase 13, P6b, [proposta]): on by default, off, and bad values', () => {

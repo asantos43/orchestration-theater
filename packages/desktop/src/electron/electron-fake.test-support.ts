@@ -33,6 +33,10 @@ export interface InputEvent {
 }
 
 class FakeWebContents extends EventEmitter {
+  /** Like Electron's, a number that is the same for the life of the contents and differs between windows. */
+  readonly id = ++fake.nextContentsId;
+  /** The main frame; its `url` is the address the page loaded. */
+  readonly mainFrame: { url: string } = { url: '' };
   zoomFactor = 1;
   windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
   inputs: InputEvent[] = [];
@@ -80,6 +84,13 @@ class FakeWebContents extends EventEmitter {
   }
 }
 
+export interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export class BrowserWindow extends EventEmitter {
   readonly webContents = new FakeWebContents();
   destroyed = false;
@@ -87,14 +98,34 @@ export class BrowserWindow extends EventEmitter {
   visible = false;
   calls: string[] = [];
   loaded: string[] = [];
+  bounds: Bounds;
+  /** What `setResizable` was called with, in order. */
+  resizable: boolean[] = [];
   constructor(readonly options: Record<string, unknown>) {
     super();
+    this.bounds = {
+      x: 0,
+      y: 0,
+      width: Number(options.width ?? 800),
+      height: Number(options.height ?? 600),
+    };
     fake.windows.push(this);
   }
   loadURL(url: string): Promise<void> {
     if (fake.loadError !== undefined) return Promise.reject(fake.loadError);
     this.loaded.push(url);
+    this.webContents.mainFrame.url = url;
     return Promise.resolve();
+  }
+  getBounds(): Bounds {
+    return { ...this.bounds };
+  }
+  setBounds(bounds: Partial<Bounds>): void {
+    this.calls.push('setBounds');
+    this.bounds = { ...this.bounds, ...bounds };
+  }
+  setResizable(value: boolean): void {
+    this.resizable.push(value);
   }
   isDestroyed(): boolean {
     return this.destroyed;
@@ -196,15 +227,71 @@ export const dialog = {
   },
 };
 
-export class Notification {
+export class Notification extends EventEmitter {
   static isSupported(): boolean {
     return fake.notificationsSupported;
   }
   constructor(readonly options: Record<string, unknown>) {
+    super();
     if (fake.notificationThrows) throw new Error('no notification service');
   }
   show(): void {
     fake.notifications.push(this.options);
+    fake.noticeObjects.push(this);
+  }
+}
+
+/** The channels of `ipcRenderer.send`: the shell listens with `on`; a test sends with `sendIpc`. */
+export type IpcListener = (event: Record<string, unknown>, ...args: unknown[]) => void;
+
+export const ipcMain = {
+  on(channel: string, listener: IpcListener): void {
+    const set = fake.ipcListeners.get(channel) ?? new Set<IpcListener>();
+    set.add(listener);
+    fake.ipcListeners.set(channel, set);
+  },
+  removeListener(channel: string, listener: IpcListener): void {
+    fake.ipcListeners.get(channel)?.delete(listener);
+  },
+};
+
+/** What `electron.screen` answers: the monitors in `fake.displays` and the pointer in `fake.cursor`. */
+export const screen = {
+  getCursorScreenPoint(): { x: number; y: number } {
+    return fake.cursor;
+  },
+  getDisplayNearestPoint(point: { x: number; y: number }): { workArea: Bounds } {
+    const inside = fake.displays.find(
+      (display) =>
+        point.x >= display.workArea.x &&
+        point.x < display.workArea.x + display.workArea.width &&
+        point.y >= display.workArea.y &&
+        point.y < display.workArea.y + display.workArea.height,
+    );
+    const display = inside ?? fake.displays[0];
+    if (display === undefined) throw new Error('no display');
+    return display;
+  },
+};
+
+/**
+ * Sends a message on a channel as the page of `contents` would: the listeners of the shell get an
+ * event whose `sender` is `contents` and whose `senderFrame` is its main frame. Pass `from` to
+ * answer as another sender or another frame.
+ */
+export function sendIpc(
+  channel: string,
+  contents: { id: number; mainFrame: { url: string } },
+  payload?: unknown,
+  from: { sender?: { id: number }; senderFrame?: unknown } = {},
+): void {
+  const event = {
+    sender: from.sender ?? contents,
+    senderFrame: 'senderFrame' in from ? from.senderFrame : contents.mainFrame,
+  };
+  for (const listener of [...(fake.ipcListeners.get(channel) ?? [])]) {
+    if (payload === undefined) listener(event);
+    else listener(event, payload);
   }
 }
 
@@ -282,6 +369,13 @@ export const fake = {
   notificationsSupported: true,
   notificationThrows: false,
   notifications: [] as Record<string, unknown>[],
+  /** The notices shown, as objects: a test emits `click` and `close` on them. */
+  noticeObjects: [] as Notification[],
+  nextContentsId: 0,
+  ipcListeners: new Map<string, Set<IpcListener>>(),
+  /** The monitors (the area the windows may use) and the pointer. */
+  displays: [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] as { workArea: Bounds }[],
+  cursor: { x: 10, y: 10 },
 };
 
 /** Back to a clean start: the state, and every listener the shell put on `app`. */
@@ -313,4 +407,9 @@ export function resetFake(): void {
   fake.notificationsSupported = true;
   fake.notificationThrows = false;
   fake.notifications = [];
+  fake.noticeObjects = [];
+  fake.nextContentsId = 0;
+  fake.ipcListeners = new Map();
+  fake.displays = [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }];
+  fake.cursor = { x: 10, y: 10 };
 }

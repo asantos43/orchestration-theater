@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { DesktopAccelerator, DesktopMenuGroup, DesktopMenuItem } from '@otheater/client';
+import type { DesktopQuickChatBridge } from '@otheater/protocol';
 
 /**
  * The contract of the shell (Phase 13, P5; N455): what the app needs from the framework that holds
@@ -39,7 +40,9 @@ export interface ShellWindow {
   onCloseRequested(handler: () => CloseDecision): void;
   /**
    * Asks the core about every navigation of the window and every new window the page asks for
-   * (`window.open`, `target=_blank`). A `deny` stops it; the shell never opens a second window.
+   * (`window.open`, `target=_blank`). A `deny` stops it; the shell never opens a window the page
+   * asks for. (The only second window of the app is the quick chat, which the core asks for with
+   * {@link Shell.createQuickWindow}.)
    */
   onNavigation(handler: (url: string) => NavigationDecision): void;
   /** The value of the cookie `name` the page holds for `url`, or `undefined` (the session of the web interface). */
@@ -52,6 +55,59 @@ export interface ShellWindow {
    * not a hash route, so a link can never take the window to another address.
    */
   openRoute(hash: string): Promise<void>;
+  /** Closes and frees the window. */
+  destroy(): void;
+}
+
+/** What the page of the quick chat tells the app when a message went (the argument of `sent` of the bridge). */
+export type QuickChatSent = Parameters<DesktopQuickChatBridge['sent']>[0];
+
+/** Why the shell dropped a message of the page of the quick chat: it came from another sender, or its payload is not what the bridge sends. */
+export type QuickChatRejection = 'sender' | 'payload';
+
+/**
+ * What the page of the quick chat tells the app through the bridge (`window.otheaterDesktop.quickChat`;
+ * P6c, [proposta]). The shell accepts a message only from the quick window itself and only with a
+ * payload that is checked (the schemas of `@otheater/protocol`): what reaches these handlers is
+ * already valid. A message it dropped goes to `onRejected`, so the core logs it.
+ */
+export interface ShellQuickChatHandlers {
+  onSent(info: QuickChatSent): void;
+  onClose(): void;
+  onDraft(hasText: boolean): void;
+  /** The page asked for a window of `px` high; the core clamps it and calls {@link ShellQuickWindow.setHeight}. */
+  onHeight(px: number): void;
+  onRejected(reason: QuickChatRejection, channel: string): void;
+}
+
+/** The size of the quick window in pixels; the core gives it, the shell holds no default (P6c, [proposta]). */
+export interface ShellQuickWindowOptions {
+  readonly width: number;
+  /** The height the window starts with. */
+  readonly height: number;
+  readonly minHeight: number;
+  readonly maxHeight: number;
+}
+
+/**
+ * The window of the quick chat (P6c, N459): frameless, always on top and kept out of the task bar.
+ * It loads the same page of the web as the main window, at `#/quick`, in the same session, and the
+ * page talks to the app only through the bridge. Closing it by the system hides it: only
+ * {@link ShellQuickWindow.destroy} frees it, so the draft stays in the memory of the page.
+ */
+export interface ShellQuickWindow {
+  /** Loads `url` (the address of the web with `#/quick`); resolves when the page finished loading. */
+  loadUrl(url: string): Promise<void>;
+  /** Centers the window on the monitor the pointer is on, shows it and gives it the focus. */
+  show(): void;
+  hide(): void;
+  isVisible(): boolean;
+  /** Gives the window `px` of height, keeping its width and its place on the screen. The shell keeps it inside the limits it was created with. */
+  setHeight(px: number): void;
+  /** The same question as {@link ShellWindow.onNavigation}; the quick window never opens another window either. */
+  onNavigation(handler: (url: string) => NavigationDecision): void;
+  /** Starts listening to the bridge; the handlers get only what the shell checked. */
+  onBridge(handlers: ShellQuickChatHandlers): void;
   /** Closes and frees the window. */
   destroy(): void;
 }
@@ -136,6 +192,11 @@ export interface Shell {
    */
   requestSingleInstance(onSecond: (argv: readonly string[]) => void): boolean;
   createWindow(): ShellWindow;
+  /**
+   * The window of the quick chat (P6c). [proposta] Created hidden, on the first use; the core keeps
+   * it for the life of the app. There is only one.
+   */
+  createQuickWindow(options: ShellQuickWindowOptions): ShellQuickWindow;
   /** The tray, or `undefined` when the system has none (a Linux without the notification area). */
   createTray(options: ShellTrayOptions): ShellTray | undefined;
   setApplicationMenu(groups: readonly DesktopMenuGroup[], options: ShellMenuOptions): MenuResult;
@@ -162,10 +223,12 @@ export interface Shell {
   /** Shows a plain message (an error the person should read). */
   showMessage(title: string, message: string): Promise<void>;
   /**
-   * Shows a discreet notice of the system that asks nothing (P6b: a link the app refused). A
-   * system with no notices does nothing: the event of the app says the same.
+   * Shows a discreet notice of the system (P6b: a link the app refused; P6c: "Sent to X"). A
+   * system with no notices does nothing: the event of the app says the same. `onClick`, when
+   * given, is called if the person clicks the notice (P6c, [proposta]; a system that sends no click
+   * never calls it, so nothing may depend on it).
    */
-  notify(title: string, message: string): void;
+  notify(title: string, message: string, onClick?: () => void): void;
   /** Called when something asks the app to quit (Ctrl+Q, the tray, the system shutting down). */
   onQuitRequested(handler: (reason: 'user' | 'system') => void): void;
   /** Called when the framework reports the graphics process failing. */

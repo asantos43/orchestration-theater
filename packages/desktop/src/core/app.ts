@@ -33,6 +33,7 @@ import {
   type OtRunner,
 } from './ot-process.js';
 import { presenceOf, type PresenceStore } from './presence.js';
+import { QUICK_CHAT_ACTION, QuickChat } from './quick-chat.js';
 import {
   DEFAULT_RUNTIME_SETTINGS,
   effectiveLocale,
@@ -58,6 +59,7 @@ import { translatorFor, type DesktopTexts, type DesktopTranslate } from './texts
 
 /** The id of the entries of the menu of the tray. */
 export const TRAY_SHOW = 'show';
+export const TRAY_QUICK = 'quick';
 export const TRAY_QUIT = 'quit';
 
 /** [proposta] The flag the entry of the logon (P7) passes so the app starts in the tray, with no window. */
@@ -100,9 +102,9 @@ export interface DesktopAppOptions {
   readonly pid?: number | undefined;
   readonly exe?: string | undefined;
   /**
-   * Whether the app has nothing the person is in the middle of, so an update may restart it with no
-   * question (`app.desktop.update_restart: idle`). [proposta] P8b leaves the hook with the answer
-   * "yes": the check of text typed in the quick chat depends on it (P6), which plugs in here.
+   * Whether the app has nothing else the person is in the middle of, so an update may restart it
+   * with no question (`app.desktop.update_restart: idle`). The app adds its own check: text typed
+   * in the quick chat (P6c, N458) is never idle. Without the hook the answer is "yes".
    */
   readonly isIdle?: (() => boolean) | undefined;
 }
@@ -130,6 +132,7 @@ export class DesktopApp {
   readonly #pid: number;
   readonly #exe: string;
   readonly #isIdle: () => boolean;
+  readonly #quickChat: QuickChat;
   readonly #events: DesktopEvents;
   readonly #startedAt: number;
   readonly #refused = new Set<string>();
@@ -171,11 +174,28 @@ export class DesktopApp {
     this.#presence = options.presence;
     this.#pid = options.pid ?? process.pid;
     this.#exe = options.exe ?? process.execPath;
-    this.#isIdle = options.isIdle ?? (() => true);
+    const outsideIdle = options.isIdle ?? (() => true);
+    this.#isIdle = () => !this.#quickChat.hasText && outsideIdle();
     this.#settings = options.settings;
     this.#runtime = { ...DEFAULT_RUNTIME_SETTINGS, desktop: options.settings };
     this.#events = new DesktopEvents(options.log);
     this.#startedAt = this.#now();
+    this.#quickChat = new QuickChat({
+      shell: this.#shell,
+      log: this.#log,
+      emit: (event) => {
+        this.#events.emit(event);
+      },
+      translate: () => this.#t(),
+      origin: () => this.#origin,
+      registerShortcut: (combo, onPress) =>
+        this.registerGlobalShortcut(QUICK_CHAT_ACTION, combo, onPress),
+      showMain: () => {
+        this.#showWindow();
+      },
+      openMainRoute: (hash) => this.#window?.openRoute(hash) ?? Promise.resolve(),
+      onNavigation: (url) => this.#onNavigation(url),
+    });
   }
 
   /** The settings in force (the early ones, then the ones the daemon sent). */
@@ -256,7 +276,7 @@ export class DesktopApp {
 
   /**
    * Registers a global shortcut for `action` (an id of the registry) and tells the daemon when the
-   * system refused it. [proposta] Nothing in P5 registers one: the quick chat (P6) does.
+   * system refused it. [proposta] The quick chat (P6c) is the one that registers one.
    */
   registerGlobalShortcut(action: string, combo: string, onPress: () => void): boolean {
     const ok = this.#shell.registerGlobalShortcut(combo, onPress);
@@ -386,6 +406,7 @@ export class DesktopApp {
     );
     if (cookie === undefined) {
       this.#log('warn', 'the page got no session cookie: the app cannot call the API');
+      this.#setupQuickChat();
       return;
     }
     this.#events.attach(api);
@@ -399,6 +420,7 @@ export class DesktopApp {
       this.#log('warn', `cannot read the configuration: ${(error as Error).message}`);
       this.#events.emit({ type: 'desktop.config_unreadable', data: {} });
     }
+    this.#setupQuickChat();
     this.#events.emit({
       type: 'desktop.started',
       data: {
@@ -407,6 +429,17 @@ export class DesktopApp {
         framework: this.#shell.framework,
       },
     });
+  }
+
+  // ---- The quick chat (P6c) ---------------------------------------------------------------------
+
+  /**
+   * Puts the shortcut of the quick chat in place, with the settings in force (the defaults when the
+   * configuration could not be read). The window of the quick chat is created on the first use, so
+   * the shortcut works with the app only in the tray, with the main window never shown.
+   */
+  #setupQuickChat(): void {
+    this.#quickChat.setup(this.#runtime.quickChat);
   }
 
   // ---- The links otheater:// (P6b) -------------------------------------------------------------
@@ -627,6 +660,7 @@ export class DesktopApp {
     const t = this.#t();
     return [
       { id: TRAY_SHOW, label: t('tray.show') },
+      { id: TRAY_QUICK, label: t('tray.quick') },
       { id: TRAY_QUIT, label: t('tray.quit') },
     ];
   }
@@ -641,6 +675,7 @@ export class DesktopApp {
       },
       onSelect: (id) => {
         if (id === TRAY_SHOW) this.#showWindow();
+        else if (id === TRAY_QUICK) void this.#quickChat.open();
         else if (id === TRAY_QUIT) void this.#quit('user');
       },
     });
@@ -724,6 +759,7 @@ export class DesktopApp {
     ]);
     clearTimeout(timer);
     this.#shell.unregisterGlobalShortcuts();
+    this.#quickChat.destroy();
     this.#tray?.destroy();
     this.#tray = undefined;
     this.#shell.quit();

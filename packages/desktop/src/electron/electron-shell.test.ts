@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { DesktopMenuGroup, DesktopMenuItem } from '@otheater/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Shell, ShellWindow } from '../shell/contract.js';
+import { QUICK_CHAT_CHANNELS } from '../shell/quick-chat-channels.js';
+import type { Shell, ShellQuickWindow, ShellWindow } from '../shell/contract.js';
 import {
   app,
+  BrowserWindow,
   fake,
   fakeEvent,
   resetFake,
-  type BrowserWindow,
+  sendIpc,
 } from './electron-fake.test-support.js';
 import { createElectronShell, DEEP_LINK_SCHEME, ZOOM_POLL_MS } from './electron-shell.js';
 
@@ -249,6 +251,241 @@ describe('the window', () => {
     window.destroy();
     window.destroy();
     expect(native.calls.filter((call) => call === 'destroy')).toHaveLength(1);
+  });
+});
+
+describe('the quick chat window (P6c)', () => {
+  const OPTIONS = { width: 640, height: 200, minHeight: 200, maxHeight: 360 };
+
+  interface Seen {
+    sent: unknown[];
+    closed: number;
+    drafts: boolean[];
+    heights: number[];
+    rejected: { reason: string; channel: string }[];
+  }
+
+  function open(preload: string | null = '/app/quick-preload.cjs'): {
+    window: ShellQuickWindow;
+    native: BrowserWindow;
+    seen: Seen;
+  } {
+    const shell = createElectronShell({
+      version: '1.2.3',
+      iconPath: '/app/assets/icon.png',
+      quickPreloadPath: preload ?? undefined,
+    });
+    const window = shell.createQuickWindow(OPTIONS);
+    const seen: Seen = { sent: [], closed: 0, drafts: [], heights: [], rejected: [] };
+    window.onBridge({
+      onSent: (info) => seen.sent.push(info),
+      onClose: () => {
+        seen.closed += 1;
+      },
+      onDraft: (hasText) => seen.drafts.push(hasText),
+      onHeight: (px) => seen.heights.push(px),
+      onRejected: (reason, channel) => seen.rejected.push({ reason, channel }),
+    });
+    return { window, native: last(fake.windows), seen };
+  }
+
+  const SENT = {
+    mode: 'last_scenario',
+    target: 'scenario',
+    scenarioId: 'abc123',
+    label: 'My scenario',
+  };
+
+  it('is a frameless window that stays on top, isolated and sandboxed, with the preload only for it', () => {
+    const { native } = open();
+    expect(native.options).toMatchObject({
+      show: false,
+      frame: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      width: 640,
+      height: 200,
+      webPreferences: {
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        preload: '/app/quick-preload.cjs',
+      },
+    });
+  });
+
+  it('has no preload when the app has none to give', () => {
+    const { native } = open(null);
+    const preferences = native.options.webPreferences as Record<string, unknown>;
+    expect(preferences.preload).toBeUndefined();
+  });
+
+  it('is shown in the middle of the monitor the pointer is on, and focused', () => {
+    fake.displays = [
+      { workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
+      { workArea: { x: 1920, y: 100, width: 1000, height: 800 } },
+    ];
+    fake.cursor = { x: 2000, y: 300 };
+    const { window, native } = open();
+    window.show();
+    expect(native.bounds).toEqual({ x: 1920 + 180, y: 100 + 300, width: 640, height: 200 });
+    expect(native.visible).toBe(true);
+    expect(native.calls.slice(-2)).toEqual(['show', 'focus']);
+    expect(window.isVisible()).toBe(true);
+  });
+
+  it('hides on a close request instead of closing', () => {
+    const { window, native } = open();
+    window.show();
+    const request = fakeEvent();
+    native.emit('close', request);
+    expect(request.prevented).toBe(true);
+    expect(native.destroyed).toBe(false);
+    expect(window.isVisible()).toBe(false);
+  });
+
+  it('loads a url', async () => {
+    const { window, native } = open();
+    await window.loadUrl(`${ORIGIN}/#/quick`);
+    expect(native.loaded).toEqual([`${ORIGIN}/#/quick`]);
+  });
+
+  it('is destroyed for good, taking the listeners with it', () => {
+    const { window, native, seen } = open();
+    window.destroy();
+    expect(native.destroyed).toBe(true);
+    for (const channel of Object.values(QUICK_CHAT_CHANNELS)) {
+      expect(fake.ipcListeners.get(channel)?.size ?? 0).toBe(0);
+    }
+    sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents);
+    expect(seen.closed).toBe(0);
+    // A second call, and a call on a destroyed window, are harmless.
+    expect(() => {
+      window.destroy();
+      window.show();
+      window.hide();
+      window.setHeight(300);
+    }).not.toThrow();
+  });
+
+  describe('the bridge', () => {
+    beforeEach(() => {
+      fake.displays = [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }];
+    });
+
+    async function loaded(): Promise<ReturnType<typeof open>> {
+      const opened = open();
+      await opened.window.loadUrl(`${ORIGIN}/#/quick`);
+      return opened;
+    }
+
+    it('hands over what the page sent, and nothing else of it', async () => {
+      const { native, seen } = await loaded();
+      sendIpc(QUICK_CHAT_CHANNELS.sent, native.webContents, SENT);
+      sendIpc(QUICK_CHAT_CHANNELS.sent, native.webContents, {
+        mode: 'new_chat',
+        target: 'new_chat',
+        label: 'New chat',
+      });
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents);
+      sendIpc(QUICK_CHAT_CHANNELS.draft, native.webContents, { hasText: true });
+      sendIpc(QUICK_CHAT_CHANNELS.height, native.webContents, { px: 250 });
+      expect(seen.sent).toEqual([
+        SENT,
+        { mode: 'new_chat', target: 'new_chat', label: 'New chat' },
+      ]);
+      expect(seen.closed).toBe(1);
+      expect(seen.drafts).toEqual([true]);
+      expect(seen.heights).toEqual([250]);
+      expect(seen.rejected).toEqual([]);
+    });
+
+    it('drops a payload that does not fit the schema, and says so without the payload', async () => {
+      const { native, seen } = await loaded();
+      const secret = 'a text the person typed';
+      sendIpc(QUICK_CHAT_CHANNELS.sent, native.webContents, { ...SENT, mode: 'other' });
+      sendIpc(QUICK_CHAT_CHANNELS.sent, native.webContents, { ...SENT, text: secret, extra: 1 });
+      sendIpc(QUICK_CHAT_CHANNELS.sent, native.webContents, 'text');
+      sendIpc(QUICK_CHAT_CHANNELS.draft, native.webContents, { hasText: 'yes' });
+      sendIpc(QUICK_CHAT_CHANNELS.height, native.webContents, { px: -1 });
+      sendIpc(QUICK_CHAT_CHANNELS.height, native.webContents, { px: Number.NaN });
+      expect(seen.sent).toEqual([]);
+      expect(seen.drafts).toEqual([]);
+      expect(seen.heights).toEqual([]);
+      expect(seen.rejected.map((entry) => entry.reason)).toEqual(Array(6).fill('payload'));
+      expect(JSON.stringify(seen.rejected)).not.toContain(secret);
+    });
+
+    it('drops a message from another window, from another frame or from another origin', async () => {
+      const { native, seen } = await loaded();
+      const other = new BrowserWindow({});
+      // Another window's contents.
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents, undefined, {
+        sender: other.webContents,
+      });
+      // Not the main frame of this window.
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents, undefined, {
+        senderFrame: { url: `${ORIGIN}/#/quick` },
+      });
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents, undefined, { senderFrame: null });
+      // The page went somewhere else.
+      native.webContents.mainFrame.url = 'https://example.com/';
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents);
+      expect(seen.closed).toBe(0);
+      expect(seen.rejected).toEqual(
+        Array(4).fill({ reason: 'sender', channel: QUICK_CHAT_CHANNELS.close }),
+      );
+    });
+
+    it('drops every message before the page loaded, as its origin is not known yet', () => {
+      const { native, seen } = open();
+      native.webContents.mainFrame.url = `${ORIGIN}/#/quick`;
+      sendIpc(QUICK_CHAT_CHANNELS.close, native.webContents);
+      expect(seen.closed).toBe(0);
+      expect(seen.rejected).toEqual([{ reason: 'sender', channel: QUICK_CHAT_CHANNELS.close }]);
+    });
+  });
+
+  describe('the height', () => {
+    it('is kept between the minimum and the maximum, and changed only when it differs', () => {
+      const { window, native } = open();
+      window.setHeight(1000);
+      expect(native.bounds.height).toBe(360);
+      window.setHeight(10);
+      expect(native.bounds.height).toBe(200);
+      window.setHeight(280.4);
+      expect(native.bounds.height).toBe(280);
+      native.calls = [];
+      window.setHeight(280);
+      expect(native.calls).toEqual([]);
+    });
+
+    it('is made resizable only for the call, as Linux may ignore the size of a fixed window', () => {
+      const { window, native } = open();
+      window.setHeight(300);
+      expect(native.resizable).toEqual([true, false]);
+      expect(native.bounds.width).toBe(640);
+    });
+  });
+
+  it('stops a navigation the core denies, like the main window', () => {
+    const { window, native } = open();
+    const asked: string[] = [];
+    window.onNavigation((url) => {
+      asked.push(url);
+      return url.startsWith(ORIGIN) ? 'allow' : 'deny';
+    });
+    const ok = fakeEvent({ url: `${ORIGIN}/#/quick` });
+    const away = fakeEvent({ url: 'https://example.com/' });
+    native.webContents.emit('will-frame-navigate', ok);
+    native.webContents.emit('will-frame-navigate', away);
+    expect([ok.prevented, away.prevented]).toEqual([false, true]);
+    expect(native.webContents.windowOpenHandler?.({ url: `${ORIGIN}/` })).toEqual({
+      action: 'deny',
+    });
+    expect(asked).toEqual([`${ORIGIN}/#/quick`, 'https://example.com/', `${ORIGIN}/`]);
   });
 });
 
@@ -558,6 +795,43 @@ describe('the shell', () => {
       shell.unregisterGlobalShortcuts();
       expect(fake.shortcuts.size).toBe(0);
       expect(fake.unregisteredAll).toBe(1);
+    });
+
+    it('writes the combo of the keymap as the framework reads it, and refuses what is not a combo (P6c)', () => {
+      const shell = makeShell();
+      expect(shell.registerGlobalShortcut('Ctrl+Shift+Space', () => undefined)).toBe(true);
+      expect([...fake.shortcuts.keys()]).toEqual(['Ctrl+Shift+Space']);
+      expect(shell.registerGlobalShortcut('off', () => undefined)).toBe(false);
+      expect(shell.registerGlobalShortcut('', () => undefined)).toBe(false);
+      expect(fake.shortcuts.size).toBe(1);
+    });
+
+    it('writes the meta key as Command on macOS (P6c)', () => {
+      const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      try {
+        expect(makeShell().registerGlobalShortcut('Cmd+Shift+K', () => undefined)).toBe(true);
+        expect([...fake.shortcuts.keys()]).toEqual(['Shift+Command+K']);
+      } finally {
+        if (platform !== undefined) Object.defineProperty(process, 'platform', platform);
+      }
+    });
+  });
+
+  describe('the notice with a click (P6c)', () => {
+    it('calls the handler when the notice is clicked, and lets it go afterwards', () => {
+      const clicks: number[] = [];
+      makeShell().notify('Title', 'Body', () => clicks.push(1));
+      const notice = last(fake.noticeObjects);
+      notice.emit('click');
+      expect(clicks).toEqual([1]);
+      notice.emit('click');
+      expect(clicks).toEqual([1, 1]);
+    });
+
+    it('does not listen to a click when it has no handler', () => {
+      makeShell().notify('Title', 'Body');
+      expect(last(fake.noticeObjects).listenerCount('click')).toBe(0);
     });
   });
 

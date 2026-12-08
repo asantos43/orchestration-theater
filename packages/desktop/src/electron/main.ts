@@ -47,6 +47,20 @@ function findLocalesDir(env: NodeJS.ProcessEnv): string {
   return join(appPath, 'locales');
 }
 
+/**
+ * The preload of the quick chat window (P6c): beside `main.mjs` in the packaged app, in `dist/electron`
+ * when the app runs from the workspace (`scripts/dev.mjs` builds it there). `undefined` when neither
+ * exists: the window then opens with no bridge and the page cannot send anything.
+ */
+function findQuickPreload(): string | undefined {
+  const appPath = app.getAppPath();
+  const candidates = [
+    join(appPath, 'quick-preload.cjs'),
+    join(appPath, 'dist', 'electron', 'quick-preload.cjs'),
+  ];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 async function main(): Promise<void> {
   const env = process.env;
   const resolved = resolveOt({
@@ -69,6 +83,7 @@ async function main(): Promise<void> {
   const shell = createElectronShell({
     version: app.getVersion(),
     iconPath: join(app.getAppPath(), 'assets', 'icon.png'),
+    quickPreloadPath: findQuickPreload(),
   });
   const localesDir = findLocalesDir(env);
   const desktop = new DesktopApp({
