@@ -10,7 +10,7 @@ import { exists } from './swap.js';
  * as the app (`web/`, `previous/web/`, `staging/web/`) and the same rule, a rename inside one volume,
  * but a different weight: the daemon starts and runs without `web/` (it only answers the browser with
  * a notice), so a web that cannot be placed or put back is told (a note in the journal, which the new
- * daemon turns into the event `update_web_failed`) and never stops or undoes the update of the daemon.
+ * daemon turns into the notice `update_web_not_placed` or `update_web_rollback_failed`) and never stops or undoes the update of the daemon.
  *
  * The state of the folders says where a swap stopped, and each function looks at what is there, so a
  * recovery runs them again:
