@@ -69,7 +69,7 @@ export type QuickChatRejection = 'sender' | 'payload';
  * What the page of the quick chat tells the app through the bridge (`window.otheaterDesktop.quickChat`;
  * P6c, [proposta]). The shell accepts a message only from the quick window itself and only with a
  * payload that is checked (the schemas of `@otheater/protocol`): what reaches these handlers is
- * already valid. A message it dropped goes to `onRejected`, so the core logs it.
+ * already valid. A message it dropped goes to `onRejected` (with the full name of the channel), so the core logs it and writes the event.
  */
 export interface ShellQuickChatHandlers {
   onSent(info: QuickChatSent): void;

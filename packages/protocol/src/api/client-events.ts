@@ -10,6 +10,7 @@ import {
   DesktopNavigationBlockedPayloadSchema,
   DesktopNoServicePayloadSchema,
   DesktopPresenceUnavailablePayloadSchema,
+  DesktopQuickChatRejectedPayloadSchema,
   DesktopQuickChatSentPayloadSchema,
   DesktopQuitPayloadSchema,
   DesktopShortcutUnavailablePayloadSchema,
@@ -47,6 +48,10 @@ export const ClientEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('desktop.quick_chat.sent'),
     data: DesktopQuickChatSentPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.quick_chat.rejected'),
+    data: DesktopQuickChatRejectedPayloadSchema,
   }),
   z.strictObject({
     type: z.literal('desktop.deep_link.opened'),

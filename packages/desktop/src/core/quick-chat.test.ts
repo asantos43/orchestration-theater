@@ -270,17 +270,64 @@ describe('the bridge of the quick chat (P6c)', () => {
     expect(window.heights).toEqual([200, 281, 360, 200]);
   });
 
-  it('a message the shell dropped goes to the log, without its content, and to no event', async () => {
+  it('a message the shell dropped goes to the log and to desktop.quick_chat.rejected, without its content', async () => {
     const { h } = await started();
     const { bridge } = await press(h);
-    const before = h.api.events.length;
     bridge.onRejected('sender', 'otheater:quick-chat:sent');
     bridge.onRejected('payload', 'otheater:quick-chat:draft');
+    bridge.onRejected('payload', 'otheater:quick-chat:height');
+    bridge.onRejected('sender', 'otheater:quick-chat:close');
     expect(
       h.logs.filter((log) => log.level === 'warn' && log.message.includes('dropped')),
-    ).toHaveLength(2);
-    expect(h.api.events).toHaveLength(before);
+    ).toHaveLength(4);
+    await vi.waitFor(() => {
+      expect(events(h, 'desktop.quick_chat.rejected')).toEqual([
+        { type: 'desktop.quick_chat.rejected', data: { reason: 'sender', channel: 'sent' } },
+        { type: 'desktop.quick_chat.rejected', data: { reason: 'payload', channel: 'draft' } },
+        { type: 'desktop.quick_chat.rejected', data: { reason: 'payload', channel: 'setHeight' } },
+        { type: 'desktop.quick_chat.rejected', data: { reason: 'sender', channel: 'close' } },
+      ]);
+    });
     expect(h.shell.notices).toEqual([]);
+    // The payload is never in the event nor in the log: only the reason and the name of the channel.
+    for (const event of events(h, 'desktop.quick_chat.rejected')) {
+      expect(Object.keys((event as { data: object }).data).sort()).toEqual(['channel', 'reason']);
+    }
+  });
+
+  it('writes at most one rejected event per reason and channel in a minute', async () => {
+    let now = 1_000_000;
+    const { h } = await started({}, { now: () => now });
+    const { bridge } = await press(h);
+    const count = (): number => events(h, 'desktop.quick_chat.rejected').length;
+    for (let i = 0; i < 20; i++) bridge.onRejected('payload', 'otheater:quick-chat:sent');
+    // Another reason, and another channel, have their own turn.
+    bridge.onRejected('sender', 'otheater:quick-chat:sent');
+    bridge.onRejected('payload', 'otheater:quick-chat:draft');
+    await vi.waitFor(() => {
+      expect(count()).toBe(3);
+    });
+    now += 59_999;
+    bridge.onRejected('payload', 'otheater:quick-chat:sent');
+    now += 1;
+    bridge.onRejected('payload', 'otheater:quick-chat:sent');
+    await vi.waitFor(() => {
+      expect(count()).toBe(4);
+    });
+    // The log keeps every one of them.
+    expect(
+      h.logs.filter((log) => log.level === 'warn' && log.message.includes('dropped')),
+    ).toHaveLength(24);
+  });
+
+  it('a channel the app does not know goes to the log only', async () => {
+    const { h } = await started();
+    const { bridge } = await press(h);
+    bridge.onRejected('sender', 'otheater:quick-chat:other');
+    expect(
+      h.logs.filter((log) => log.level === 'warn' && log.message.includes('dropped')),
+    ).toHaveLength(1);
+    expect(events(h, 'desktop.quick_chat.rejected')).toEqual([]);
   });
 
   it('filters the navigations of the quick window like those of the main one', async () => {

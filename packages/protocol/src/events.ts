@@ -404,6 +404,7 @@ import {
   DesktopNavigationBlockedPayloadSchema,
   DesktopNoServicePayloadSchema,
   DesktopPresenceUnavailablePayloadSchema,
+  DesktopQuickChatRejectedPayloadSchema,
   DesktopQuickChatSentPayloadSchema,
   DesktopQuitPayloadSchema,
   DesktopShortcutUnavailablePayloadSchema,
@@ -1898,6 +1899,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: DesktopQuickChatSentPayloadSchema,
   }),
   defineEventType({
+    type: 'desktop.quick_chat.rejected',
+    schemaVersion: 1,
+    payload: DesktopQuickChatRejectedPayloadSchema,
+  }),
+  defineEventType({
     type: 'desktop.deep_link.opened',
     schemaVersion: 1,
     payload: DesktopDeepLinkOpenedPayloadSchema,
@@ -2519,6 +2525,7 @@ export type DesktopClosedToTrayPayload = DaemonEventPayloads['desktop.closed_to_
 export type DesktopNoServicePayload = DaemonEventPayloads['desktop.no_service'];
 export type DesktopShortcutUnavailablePayload = DaemonEventPayloads['desktop.shortcut_unavailable'];
 export type DesktopQuickChatSentPayload = DaemonEventPayloads['desktop.quick_chat.sent'];
+export type DesktopQuickChatRejectedPayload = DaemonEventPayloads['desktop.quick_chat.rejected'];
 export type DesktopDeepLinkOpenedPayload = DaemonEventPayloads['desktop.deep_link.opened'];
 export type DesktopDeepLinkRejectedPayload = DaemonEventPayloads['desktop.deep_link.rejected'];
 export type DesktopGpuFallbackPayload = DaemonEventPayloads['desktop.gpu_fallback'];

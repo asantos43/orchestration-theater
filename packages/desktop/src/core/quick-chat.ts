@@ -5,6 +5,7 @@ import {
   DESKTOP_QUICK_CHAT_MIN_HEIGHT,
   DESKTOP_QUICK_CHAT_WIDTH,
   type ClientEvent,
+  type DesktopQuickChatBridgeChannel,
 } from '@otheater/protocol';
 import type {
   NavigationDecision,
@@ -13,6 +14,7 @@ import type {
   Shell,
   ShellQuickWindow,
 } from '../shell/contract.js';
+import { QUICK_CHAT_CHANNELS } from '../shell/quick-chat-channels.js';
 import type { LogFn } from './events.js';
 import { QUICK_CHAT_SHORTCUT_OFF, type QuickChatSettings } from './settings.js';
 import type { DesktopTranslate } from './texts.js';
@@ -36,6 +38,21 @@ export const QUICK_CHAT_ACTION = 'quick_chat';
 /** The hash route of the web that is the quick chat. [proposta] The web (P6c) answers it. */
 export const QUICK_CHAT_HASH = '#/quick';
 
+/**
+ * [proposta] (N460) The app writes `desktop.quick_chat.rejected` at most once per reason and
+ * channel in this many milliseconds, so a page that keeps sending garbage does not flood the log
+ * of the daemon. A constant, not a key.
+ */
+export const QUICK_CHAT_REJECTED_EVENT_INTERVAL_MS = 60_000;
+
+/** The name of each channel of the shell in the event: the method of the bridge that sends on it. */
+const REJECTED_CHANNEL_NAMES: Readonly<Record<string, DesktopQuickChatBridgeChannel>> = {
+  [QUICK_CHAT_CHANNELS.sent]: 'sent',
+  [QUICK_CHAT_CHANNELS.close]: 'close',
+  [QUICK_CHAT_CHANNELS.draft]: 'draft',
+  [QUICK_CHAT_CHANNELS.height]: 'setHeight',
+};
+
 export interface QuickChatDeps {
   readonly shell: Shell;
   readonly log: LogFn;
@@ -43,6 +60,8 @@ export interface QuickChatDeps {
   readonly emit: (event: ClientEvent) => void;
   /** The translator in force; asked at each use, because the language comes with the configuration. */
   readonly translate: () => DesktopTranslate;
+  /** The clock, in epoch milliseconds; the limit of the `rejected` event reads it. */
+  readonly now: () => number;
   /** The origin of the daemon the main window loaded, or `undefined` while there is no page. */
   readonly origin: () => string | undefined;
   /** Registers the global shortcut and tells the daemon when the system refuses it; `true` when it took it. */
@@ -73,6 +92,8 @@ export class QuickChat {
   /** The box of the quick chat has text (the page says so). */
   #hasText = false;
   #destroyed = false;
+  /** When `desktop.quick_chat.rejected` was last written, by reason and channel. */
+  readonly #rejectedAt = new Map<string, number>();
 
   constructor(deps: QuickChatDeps) {
     this.#deps = deps;
@@ -141,6 +162,7 @@ export class QuickChat {
     this.#window?.destroy();
     this.#window = undefined;
     this.#loading = undefined;
+    this.#rejectedAt.clear();
   }
 
   // ---- The window -------------------------------------------------------------------------------
@@ -245,10 +267,21 @@ export class QuickChat {
 
   /**
    * The shell dropped a message of the page: it came from another sender, or its payload was not
-   * what the bridge sends. [N] No event of the app (`desktop.*`) fits this, so it only goes to the
-   * log; the payload is never logged (it can hold text of the person).
+   * what the bridge sends. It goes to the log and, at most once a minute per reason and channel,
+   * to `desktop.quick_chat.rejected` (N460). Neither carries the payload: it can hold text of the
+   * person.
    */
   #onRejected(reason: QuickChatRejection, channel: string): void {
     this.#deps.log('warn', `the quick chat dropped a message (${reason}) on ${channel}`);
+    const name = REJECTED_CHANNEL_NAMES[channel];
+    if (name === undefined) return;
+    const key = `${reason}:${name}`;
+    const now = this.#deps.now();
+    const last = this.#rejectedAt.get(key);
+    if (last !== undefined && now >= last && now - last < QUICK_CHAT_REJECTED_EVENT_INTERVAL_MS) {
+      return;
+    }
+    this.#rejectedAt.set(key, now);
+    this.#deps.emit({ type: 'desktop.quick_chat.rejected', data: { reason, channel: name } });
   }
 }

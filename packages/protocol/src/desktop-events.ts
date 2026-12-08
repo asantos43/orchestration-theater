@@ -19,6 +19,7 @@ export const DESKTOP_EVENT_TYPES = [
   'desktop.no_service',
   'desktop.shortcut_unavailable',
   'desktop.quick_chat.sent',
+  'desktop.quick_chat.rejected',
   'desktop.deep_link.opened',
   'desktop.deep_link.rejected',
   'desktop.gpu_fallback',
@@ -116,6 +117,26 @@ export const DesktopQuickChatSentPayloadSchema = z.strictObject({
   mode: z.enum(DESKTOP_QUICK_CHAT_MODES),
   target: z.enum(DESKTOP_QUICK_CHAT_TARGETS),
   scenarioId: z.string().min(1).max(64).optional(),
+});
+
+/** Why the app dropped a message of the page of the quick chat: it came from another sender, or its payload is not what the bridge sends. */
+export const DESKTOP_QUICK_CHAT_REJECTION_REASONS = ['sender', 'payload'] as const;
+export type DesktopQuickChatRejectionReason = (typeof DESKTOP_QUICK_CHAT_REJECTION_REASONS)[number];
+
+/** The four messages the page may send through the bridge, by the name of the method of {@link DesktopQuickChatBridge}. */
+export const DESKTOP_QUICK_CHAT_BRIDGE_CHANNELS = ['sent', 'close', 'draft', 'setHeight'] as const;
+export type DesktopQuickChatBridgeChannel = (typeof DESKTOP_QUICK_CHAT_BRIDGE_CHANNELS)[number];
+
+/**
+ * `desktop.quick_chat.rejected` (N460, 2026-12-07): the app dropped a message of the page of the
+ * quick chat, because the sender was not the quick window (`sender`) or because the payload was
+ * not what the bridge sends (`payload`). `channel` says which of the four messages it was. Never
+ * the content that was dropped (it can hold text of the person), not even its size. The app writes
+ * at most one per reason and channel in a minute.
+ */
+export const DesktopQuickChatRejectedPayloadSchema = z.strictObject({
+  reason: z.enum(DESKTOP_QUICK_CHAT_REJECTION_REASONS),
+  channel: z.enum(DESKTOP_QUICK_CHAT_BRIDGE_CHANNELS),
 });
 
 /**
