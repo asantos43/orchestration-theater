@@ -293,7 +293,11 @@ describe('release.yml: the web interface (P7b)', () => {
   });
 
   it('builds the web only in those jobs (the signing, the manifest and the publish never do)', () => {
-    for (const name of readdirSync(workflowsDir).filter((file) => file.endsWith('.yml'))) {
+    // Only the workflows of the release and of the installers: ci.yml builds the web for its own fidelity checks.
+    const releaseWorkflows = readdirSync(workflowsDir).filter(
+      (file) => file.endsWith('.yml') && /^(dist-|release)/.test(file),
+    );
+    for (const name of releaseWorkflows) {
       const { jobs: fileJobs } = readWorkflow(name);
       for (const [jobName, job] of Object.entries(fileJobs)) {
         if (!commandsOf(job).includes('@otheater/web build')) continue;

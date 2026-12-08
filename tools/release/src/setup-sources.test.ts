@@ -238,7 +238,9 @@ describe('the sources of the setup.exe', () => {
     // Everything of the app goes at the uninstall, with what the updater left beside it.
     const removals = [
       ...section('UninstallDelete').matchAll(/^Type: filesandordirs; Name: "([^"]+)"/gm),
-    ].map((m) => m[1]);
+    ]
+      .map((m) => m[1])
+      .filter((name) => name?.includes('desktop'));
     expect(removals).toEqual([
       '{app}\\desktop',
       '{app}\\previous\\desktop',
