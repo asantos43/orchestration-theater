@@ -15,6 +15,16 @@ name: Dist acceptance
 # ran (service or child daemon), and the driver always uses the child daemon, so the update is the same
 # on every system.
 #
+# Phase 13, P9 (the installation part): the desktop app is NOT part of this acceptance [proposta]. The release
+# it serves has the executable only (the install says "no app for this platform" and goes on), so its install,
+# TUI, refusals, rollback and updates are the ones of Phase 10. The app is installed and removed on a clean
+# machine by the jobs that really install it, which build it with Electron: dist-install-sh.yml (Linux and
+# macOS; the .desktop entry, the .app link, `--desktop no`, the uninstall) and dist-setup.yml (Windows; the
+# component, the shortcut, otheater://, the uninstall), the latter also called by the job `setup` below. The
+# update of the app (the swap of desktop/ with the daemon, P8) is covered by the tests of the applier; putting
+# two builds of Electron (N and N+1, three systems) in this job would add their download and packaging to
+# the slowest job of the CI for what those two jobs and the tests already check.
+#
 # [proposta] The repository variable OT_DIST_CI (affected | full | off) is the same one of dist-sea.yml:
 # `affected` (default) runs a pull request only when it touches the paths below, `full` always, `off`
 # never (a manual dispatch still runs). The variable is not created here.

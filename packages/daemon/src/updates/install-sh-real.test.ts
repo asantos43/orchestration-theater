@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { spawnSync } from 'node:child_process';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readlink, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -265,14 +265,18 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
     }
   }, 420_000);
 
-  // The desktop app (Phase 13, P7; [proposta]): the real archive of `otheater-release desktop`, extracted by
+  // The desktop app (Phase 13, P7 and P9; [proposta]): the real archive of `otheater-release desktop`, extracted by
   // the real install.sh, with the integration of the system, and removed by the uninstall. The app is not run
   // (a runner has no display; the window is the business of the desktop tests).
+  // The order: `OT_INSTALL_DESKTOP=no` on a clean machine installs only ot; the default installs the app and
+  // its entries; `--desktop no` over that install takes them away; the uninstall of an install with the app
+  // leaves nothing.
   it.skipIf(DESKTOP_ARCHIVE === '')(
     'installs and removes the real desktop app',
     async () => {
       const platform = hostPlatform();
       if (platform === undefined || SEA === undefined) throw new Error('not enabled');
+      const mac = platform === 'darwin-arm64';
       const scratch = await mkdtemp(join(tmpdir(), 'otheater-install-desktop-'));
       const home = process.platform === 'linux' ? homedir() : join(scratch, 'home');
       const share = join(home, '.local', 'share');
@@ -286,45 +290,121 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
         OT_INSTALL_SERVICE: 'off',
         OT_INSTALL_ASK: 'off',
       };
-      const app = join(
-        share,
-        'otheater',
-        'bin',
-        'desktop',
-        platform === 'darwin-arm64' ? 'OTheater.app/Contents/MacOS/OTheater' : 'otheater',
-      );
+      const appDir = join(share, 'otheater', 'bin', 'desktop');
+      const app = join(appDir, mac ? 'OTheater.app/Contents/MacOS/OTheater' : 'otheater');
       const entry = join(share, 'applications', 'otheater.desktop');
       const link = join(home, 'Applications', 'OTheater.app');
+      // Nothing of the app, in the folder or in the entries of the system.
+      const expectNoApp = async (): Promise<void> => {
+        expect(await exists(app), 'the app is not installed').toBe(false);
+        expect(await exists(appDir), 'no desktop folder').toBe(false);
+        expect(await exists(entry), 'no applications-menu entry').toBe(false);
+        expect(await exists(link), 'no link in ~/Applications').toBe(false);
+      };
       try {
+        // `OT_INSTALL_DESKTOP=no` (the environment, not the flag) on a clean machine: only ot.
+        const off = await runInstaller(
+          [],
+          { ...env, OT_INSTALL_DESKTOP: 'no' },
+          { timeoutMs: 300_000 },
+        );
+        expect(off.code, off.stderr).toBe(0);
+        expect(await exists(installed)).toBe(true);
+        await expectNoApp();
+
+        // The default (`yes`) over it: the app and the integration with the system.
         const result = await runInstaller([], env, { timeoutMs: 600_000 });
         expect(result.code, result.stderr).toBe(0);
         expect(await exists(app)).toBe(true);
+        const resources = mac
+          ? join(appDir, 'OTheater.app', 'Contents', 'Resources')
+          : join(appDir, 'resources');
+        expect(await exists(join(resources, 'app.asar')), 'the code of the app (app.asar)').toBe(
+          true,
+        );
+        expect((await stat(app)).mode & 0o111, 'the app is executable').not.toBe(0);
         if (platform === 'linux-x64') {
           const text = await readFile(entry, 'utf8');
+          expect(text).toContain('Type=Application');
           expect(text).toContain('MimeType=x-scheme-handler/otheater;');
-          expect(text).toContain(`"${app}" %u`);
+          // The app finds `ot` through OT_DESKTOP_OT, the first thing its resolver reads.
+          expect(text).toContain(`Exec=env "OT_DESKTOP_OT=${installed}" "${app}" %u`);
+          // xdg-mime, when the runner has it and the installer did not warn about it, binds the scheme.
+          const query = spawnSync('xdg-mime', ['query', 'default', 'x-scheme-handler/otheater'], {
+            env: { PATH: process.env.PATH ?? '', HOME: home },
+            encoding: 'utf8',
+            timeout: 20_000,
+          });
+          if (
+            query.error === undefined &&
+            !`${result.stdout}${result.stderr}`.includes('xdg-mime')
+          ) {
+            expect(query.stdout.trim(), 'the handler of otheater://').toBe('otheater.desktop');
+          }
+          // [N] Informational: the libraries the app needs and the runner lacks (an app that cannot start).
+          const ldd = spawnSync('ldd', [app], { encoding: 'utf8', timeout: 30_000 });
+          const missing = ldd.stdout.split('\n').filter((line) => line.includes('not found'));
+          if (missing.length > 0) {
+            console.warn(`libraries the app lacks on this runner:\n${missing.join('\n')}`);
+          }
         } else {
-          expect(await exists(link)).toBe(true);
+          expect(await readlink(link), '~/Applications/OTheater.app points to the app').toBe(
+            join(appDir, 'OTheater.app'),
+          );
+          expect(await exists(join(link, 'Contents', 'MacOS', 'OTheater'))).toBe(true);
+          // The `ot` the app finds beside its resources is the installed one.
+          expect(await readlink(join(resources, 'bin', 'ot'))).toBe(installed);
+          // The scheme otheater:// is in the Info.plist the packager wrote (Launch Services reads it).
+          const plist = spawnSync(
+            'plutil',
+            ['-convert', 'json', '-o', '-', join(appDir, 'OTheater.app', 'Contents', 'Info.plist')],
+            { encoding: 'utf8', timeout: 20_000 },
+          );
+          expect(plist.status, plist.stderr).toBe(0);
+          const info = JSON.parse(plist.stdout) as {
+            CFBundleURLTypes?: { CFBundleURLSchemes?: string[] }[];
+          };
+          const schemes = (info.CFBundleURLTypes ?? []).flatMap(
+            (type) => type.CFBundleURLSchemes ?? [],
+          );
+          expect(schemes, 'the schemes of the Info.plist').toContain('otheater');
+          // [N] Informational: no code signing (N247); the report says what the system thinks of the seal.
+          const seal = spawnSync(
+            'codesign',
+            ['--verify', '--deep', '--strict', join(appDir, 'OTheater.app')],
+            { encoding: 'utf8', timeout: 60_000 },
+          );
+          console.info(
+            `codesign --verify of the installed app: exit ${String(seal.status)} ${seal.stderr.trim()}`,
+          );
         }
+        // Running it again changes nothing (an upgrade over the same app).
+        const again = await runInstaller([], env, { timeoutMs: 600_000 });
+        expect(again.code, again.stderr).toBe(0);
+        expect(await exists(app)).toBe(true);
+
         // `--desktop no` over the install takes the app away and leaves ot.
         const without = await runInstaller(['--desktop', 'no'], env, { timeoutMs: 300_000 });
         expect(without.code, without.stderr).toBe(0);
-        expect(await exists(app)).toBe(false);
-        expect(await exists(entry)).toBe(false);
+        await expectNoApp();
         expect(await exists(installed)).toBe(true);
+
+        // The app back, so that the uninstall below has the app to remove.
+        const back = await runInstaller(['--desktop', 'yes'], env, { timeoutMs: 600_000 });
+        expect(back.code, back.stderr).toBe(0);
+        expect(await exists(app)).toBe(true);
       } finally {
         const gone = await runInstaller(['--uninstall'], env, { timeoutMs: 120_000 });
         await release.server.close();
         try {
           expect(gone.code, gone.stderr).toBe(0);
           expect(await exists(installed)).toBe(false);
-          expect(await exists(entry)).toBe(false);
-          expect(await exists(link)).toBe(false);
+          await expectNoApp();
         } finally {
           await rm(scratch, { recursive: true, force: true });
         }
       }
     },
-    900_000,
+    1_800_000,
   );
 });

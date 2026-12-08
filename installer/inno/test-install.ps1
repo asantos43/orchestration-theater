@@ -54,6 +54,7 @@ $UninstallId = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{18E858E0-79
 $UninstallKey = "HKCU:\$UninstallId"
 $AllUsersUninstallKey = "HKLM:\$UninstallId"
 $StartMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OTheater'
+$AllUsersStartMenu = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'OTheater'
 # The desktop app (Phase 13, P7): the folder beside ot.exe and the protocol otheater:// of the user.
 $ProtocolKey = 'HKCU:\Software\Classes\otheater'
 # Test values made here, never a real secret; they go by the environment, never on the command line.
@@ -142,6 +143,10 @@ Check (-not (Test-Path $UninstallKey)) 'no uninstall entry of OTheater yet'
 Check (-not (Test-Path $AllUsersDir)) "no $AllUsersDir yet"
 Check (-not (Test-Path $AllUsersUninstallKey)) 'no uninstall entry of OTheater for all users yet'
 Check (-not (Test-Path $VaultFile)) 'no encrypted vault yet'
+Check (-not (Test-Path $ProtocolKey)) 'no otheater:// protocol of the user yet'
+Check (-not (Test-Path 'HKLM:\Software\Classes\otheater')) 'no otheater:// protocol of the machine yet'
+Check (-not (Test-Path $StartMenu)) 'no Start menu folder of the user yet'
+Check (-not (Test-Path $AllUsersStartMenu)) 'no Start menu folder of all users yet'
 if ($failures.Count -gt 0) { throw 'The machine is not clean: not installing over it.' }
 $pathBefore = (Get-UserPathEntries) -join ';'
 $machinePathBefore = (Get-PathEntries 'Machine') -join ';'
@@ -213,13 +218,26 @@ if (Test-Path (Join-Path $StartMenu 'OTheater.lnk')) {
   $appShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $StartMenu 'OTheater.lnk'))
   Check ($appShortcut.TargetPath -eq $DesktopExe) 'OTheater runs the desktop\otheater.exe of the install folder'
 }
+# The app is whole, not a stub: a Windows executable (the "MZ" header) of a real size, with its asar beside it.
+if (Test-Path $DesktopExe) {
+  $stream = [System.IO.File]::OpenRead($DesktopExe)
+  try { $header = New-Object byte[] 2; $null = $stream.Read($header, 0, 2) } finally { $stream.Dispose() }
+  Check ($header[0] -eq 0x4D -and $header[1] -eq 0x5A) 'desktop\otheater.exe is a Windows executable (MZ header)'
+  Check ((Get-Item $DesktopExe).Length -gt 1MB) 'desktop\otheater.exe is bigger than 1 MB'
+}
+Check (Test-Path (Join-Path $InstallDir 'desktop\resources\app.asar') -PathType Leaf) 'installed desktop\resources\app.asar (the code of the app)'
 Check (Test-Path $ProtocolKey) 'HKCU\Software\Classes\otheater (the protocol otheater://) is registered'
 if (Test-Path $ProtocolKey) {
   Check ($null -ne (Get-ItemProperty -Path $ProtocolKey).'URL Protocol') 'the protocol key has the URL Protocol value'
   $protocolCommand = (Get-ItemProperty -Path "$ProtocolKey\shell\open\command").'(default)'
   Write-Host "protocol command: $protocolCommand"
   Check ($protocolCommand -eq "`"$DesktopExe`" `"%1`"") 'otheater:// opens the desktop app with the address'
+  $protocolIcon = (Get-ItemProperty -Path "$ProtocolKey\DefaultIcon" -ErrorAction SilentlyContinue).'(default)'
+  Check ($protocolIcon -eq "$DesktopExe,0") 'otheater:// has the icon of the desktop app'
 }
+# For me only: nothing of the app in the registry or the Start menu of the machine.
+Check (-not (Test-Path 'HKLM:\Software\Classes\otheater')) 'no otheater:// protocol in HKLM for an install only for me'
+Check (-not (Test-Path $AllUsersStartMenu)) 'no Start menu folder of all users for an install only for me'
 # The app finds the ot.exe beside it: desktop\ is inside the folder of ot.exe (the resolver looks one folder up).
 Check (Test-Path (Join-Path (Split-Path -Parent $DesktopExe) '..\ot.exe')) 'ot.exe is one folder above the desktop app'
 Check (Test-TaskExists) "the Scheduled Task $TaskName exists"
@@ -295,6 +313,10 @@ if (Test-Path $reinstallLog) {
 }
 Check ($code -eq 0) "setup over the installed one exited with 0 (got $code)"
 Check (Test-Path (Join-Path $InstallDir 'ot.exe')) 'ot.exe is still installed'
+# An upgrade keeps the app and its entries (the app was a default component of the first install).
+Check (Test-Path $DesktopExe -PathType Leaf) 'the desktop app is still installed after the upgrade'
+Check (Test-Path (Join-Path $StartMenu 'OTheater.lnk') -PathType Leaf) 'the Start menu still has OTheater (the desktop app) after the upgrade'
+Check ((Test-Path $ProtocolKey) -and ((Get-ItemProperty -Path "$ProtocolKey\shell\open\command").'(default)' -eq "`"$DesktopExe`" `"%1`"")) 'otheater:// still opens the desktop app after the upgrade'
 Check (@(Get-UserPathEntries | Where-Object { $_ -eq $InstallDir }).Count -eq 1) 'the install folder is in the PATH of the user once'
 Check ((Get-Content -Raw -Path (Join-Path $DataDir 'config.yaml')) -match 'vault:\s*encrypted-file') '/VAULT=keep kept the vault of the config'
 
@@ -393,6 +415,7 @@ function Remove-BootInstall([string] $LogName) {
   Check (-not (Test-Path 'HKLM:\Software\Classes\otheater')) 'the protocol otheater:// is gone from HKLM\Software\Classes'
   Check (-not (Test-Path (Join-Path $AllUsersDir 'desktop'))) 'the desktop app folder is gone from Program Files'
   Check (-not (Test-Path (Join-Path $AllUsersDir 'web'))) 'the web folder is gone from Program Files'
+  Check (-not (Test-Path $AllUsersStartMenu)) 'the Start menu folder of all users is gone'
   Check (((Get-PathEntries 'Machine') -join ';') -eq $machinePathBefore) 'the PATH of the machine is what it was before'
 }
 
@@ -408,6 +431,17 @@ Check ((Get-PathEntries 'Machine') -contains $AllUsersDir) 'the install folder i
 Check (Test-Path (Join-Path $AllUsersDir 'desktop\otheater.exe')) 'the desktop app is in Program Files'
 Check (Test-Path (Join-Path $AllUsersDir 'web\index.html') -PathType Leaf) 'the web interface is in Program Files'
 Check (Test-Path 'HKLM:\Software\Classes\otheater\shell\open\command') 'the protocol otheater:// is registered for all users (HKLM)'
+if (Test-Path 'HKLM:\Software\Classes\otheater\shell\open\command') {
+  $allUsersApp = Join-Path $AllUsersDir 'desktop\otheater.exe'
+  $allUsersCommand = (Get-ItemProperty -Path 'HKLM:\Software\Classes\otheater\shell\open\command').'(default)'
+  Check ($allUsersCommand -eq "`"$allUsersApp`" `"%1`"") 'otheater:// (HKLM) opens the desktop app of Program Files with the address'
+  Check ($null -ne (Get-ItemProperty -Path 'HKLM:\Software\Classes\otheater').'URL Protocol') 'the protocol key of HKLM has the URL Protocol value'
+}
+Check (Test-Path (Join-Path $AllUsersStartMenu 'OTheater.lnk') -PathType Leaf) 'the Start menu of all users has OTheater (the desktop app)'
+if (Test-Path (Join-Path $AllUsersStartMenu 'OTheater.lnk')) {
+  $allUsersShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $AllUsersStartMenu 'OTheater.lnk'))
+  Check ($allUsersShortcut.TargetPath -eq (Join-Path $AllUsersDir 'desktop\otheater.exe')) 'OTheater (all users) runs the desktop\otheater.exe of Program Files'
+}
 Check (-not (Test-Path $ProtocolKey)) 'and not for the user'
 Check (-not ((Get-UserPathEntries) -contains $AllUsersDir)) 'and not in the PATH of the user'
 Check (Test-TaskExists) "the service was registered anyway: the task $TaskName exists"

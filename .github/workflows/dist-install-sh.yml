@@ -10,6 +10,15 @@ name: Dist install.sh
 # (OT_TEST_WEB_ARCHIVE): `web/index.html` has to be beside the installed executable, and gone after the
 # uninstall. The smoke test of the executable also asks the daemon `GET /` with that web beside it.
 #
+# Phase 13, P9 (the installation part): a test of install-sh-real.test.ts installs the real app archive
+# (OT_TEST_DESKTOP_ARCHIVE; Electron fetched below) on a clean runner: `OT_INSTALL_DESKTOP=no` leaves only ot;
+# the default puts the app in bin/desktop with its integration (Linux: the .desktop entry with the otheater://
+# scheme and the handler of xdg-mime; macOS: the link in ~/Applications and the scheme in the Info.plist); an
+# upgrade over it changes nothing; `--desktop no` takes it away; the uninstall leaves nothing. The step "Nothing
+# of the app is left" then checks the runner. [N] The app is not started: a window needs a display and the
+# daemon it opens is the business of the e2e of the app; the test only reports the libraries the app lacks
+# on the runner (ldd) and the verdict of codesign on the unsigned .app.
+#
 # Phase 10b, P5 [proposta]: a second real test (install-sh-real.test.ts) installs with
 # OT_INSTALL_SERVICE=boot, the service with no login: a test data folder (OT_DATA_DIR), a test password
 # in a file (OT_INSTALL_VAULT_PASSWORD_FILE) and the elevation of `service.elevate` (`sudo`, which is
@@ -188,3 +197,21 @@ jobs:
         if: always()
         run: |
           sh installer/install.sh --uninstall || true
+
+      # After the tests and the clean-up the runner has no trace of the desktop app in its real HOME: not the
+      # folder, not the entry of the applications menu, not the link of ~/Applications.
+      - name: Nothing of the app is left
+        if: always()
+        run: |
+          left=0
+          for path in \
+            "$HOME/.local/share/otheater/bin/desktop" \
+            "$HOME/.local/share/applications/otheater.desktop" \
+            "$HOME/Applications/OTheater.app"; do
+            if [ -e "$path" ] || [ -L "$path" ]; then
+              echo "::error::left on the runner: $path"
+              left=1
+            fi
+          done
+          [ "$left" = 0 ] && echo "nothing of the desktop app is left"
+          exit "$left"
