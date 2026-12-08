@@ -265,7 +265,7 @@ describe('the quick chat window (P6c)', () => {
     rejected: { reason: string; channel: string }[];
   }
 
-  function open(preload: string | undefined = '/app/quick-preload.cjs'): {
+  function open(preload: string | null = '/app/quick-preload.cjs'): {
     window: ShellQuickWindow;
     native: BrowserWindow;
     seen: Seen;
@@ -273,7 +273,7 @@ describe('the quick chat window (P6c)', () => {
     const shell = createElectronShell({
       version: '1.2.3',
       iconPath: '/app/assets/icon.png',
-      quickPreloadPath: preload,
+      quickPreloadPath: preload ?? undefined,
     });
     const window = shell.createQuickWindow(OPTIONS);
     const seen: Seen = { sent: [], closed: 0, drafts: [], heights: [], rejected: [] };
@@ -317,7 +317,7 @@ describe('the quick chat window (P6c)', () => {
   });
 
   it('has no preload when the app has none to give', () => {
-    const { native } = open(undefined);
+    const { native } = open(null);
     const preferences = native.options.webPreferences as Record<string, unknown>;
     expect(preferences.preload).toBeUndefined();
   });
