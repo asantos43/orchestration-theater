@@ -50,13 +50,14 @@ Lido no código em 2026-12-06 [V]:
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655), P6b (link, #656) e P6c (o chat rápido: web #659, app #660, o evento `desktop.quick_chat.rejected` #662 a confirmação de recebimento #663 e o descarte de `clientId` repetidos #665) feitos |
-| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657) |
+| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657), sem a web (P7b) |
+| P7b | A web no release (issue #668, N463): o build da web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME` e a pasta `web` ao lado do daemon no SEA, no `install.sh`, no setup e no atualizador | 3 | P7 | P9 | em curso (`fase13/p7b-web-release`) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
-| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app em PR (`fase13/p12-about-app`) |
+| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app feita (#667, N463) |
 
 **Ondas.**
 - **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.
@@ -95,7 +96,8 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.quick_chat.target` | `new_chat` (chat genérico novo), `last_scenario`, `ask` | P6 | N459 (o seletor da janela muda só a mensagem atual) |
 | `app.deep_link` | `on` (registra `otheater://` na instalação), `off` (recusa o link com o motivo `disabled`; copiar link dá o endereço http) | P6 e P7 | §5.13 (copiar link); os modos, N459 |
 | `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
-| `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos são [proposta] |
+| `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos, N463 (dono) |
+| `app.desktop.about.splash_min` | duração, padrão `2500ms` (2,5 s; de `0` a `10s`): o tempo mínimo do splash na tela; com `0`, ele fecha assim que a janela principal carrega | P12 | N463 (dono); de reinício |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
 | `app.desktop.update_quit_timeout` | duração, padrão `60s` (de `5s` a `30m`): quanto o atualizador espera o app sair depois do pedido | P8b | N458 (dono); vale a quente |
 | `app.desktop.update_ask_timeout` | duração, padrão `5m` (de `10s` a `1h`): quanto o app espera a resposta de "Reiniciar agora?" no modo `ask`; sem resposta, vale "não" | P8b | N458 (dono); vale a quente |
@@ -122,6 +124,9 @@ Todos **[proposta]**. Pela regra do dono, todo aviso do app também vira evento.
 | `desktop.quick_chat.sent` | o chat rápido mandou uma mensagem: `{mode, target, scenarioId?}`, sem o texto (N459, N460) | P6 |
 | `desktop.quick_chat.rejected` | o app recusou uma mensagem da página do chat rápido: `{reason: sender \| payload, channel}`, sem o conteúdo, no máximo um por minuto por par (N460) | P6 |
 | `chat.message_deduplicated` | o daemon descartou uma mensagem repetida do chat: `{clientId}`, `scenarioId` no envelope, sem o texto, no máximo um por (cenário, `clientId`); é do daemon, não do app (N462) | P6 |
+| `desktop.about.rejected` | o app recusou uma mensagem da página do Sobre: `{reason: sender \| payload, channel}`, sem o conteúdo, no máximo um por minuto por motivo e canal (N463) | P12 |
+| `desktop.about.load_failed` | a página do Sobre não carregou na janela: `{kind: window \| splash}` (N463) | P12 |
+| `desktop.about.state_failed` | o app não leu ou não gravou o arquivo de estado que guarda que o splash já foi mostrado: `{reason: read \| write}`; com `first_run`, o splash volta na abertura seguinte (N463) | P12 |
 | `desktop.deep_link.opened` / `.rejected` | um link `otheater://` foi aberto ou recusado | P6 |
 | `desktop.gpu_fallback` | o app desligou a aceleração depois de uma falha do motor | P5 |
 | `daemon.update.*` | já existem; ganham o campo `components` (`daemon`, `desktop`) | P8 |
@@ -246,6 +251,7 @@ Segue a ideia da janela Sobre da TUI (N404), decidida pelo dono em 2026-12-07 (N
 - **Acesso,** pelas quatro formas (dono): o item "Sobre o OTheater" no menu Ajuda (no macOS, no menu do app, como o sistema pede), a paleta, o menu da bandeja e o link no rodapé da Ajuda. No registro, a ação `help.about` ganha as superfícies `web` e `desktop` e o grupo `help` do menu; o papel nativo `about` entra em `UI_MENU_ROLES` **[proposta]**.
 - **Splash:** com `app.desktop.about.splash: first_run` (padrão, dono), a tela abre sozinha na primeira abertura do app, com a cortina, e fecha com Esc, com um clique ou quando a web termina de carregar **[proposta]** quanto ao jeito de fechar.
 - **Ordem:** primeiro a tela entra no mockup (`app.html`) e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32); só depois a web e o app a implementam. A fidelidade da tela entra no `web-fidelity`, com a cortina já aberta.
+- **Feito (P12a, #651; o app, #667; decisões na N463, 2026-12-08):** a web ganhou as rotas `#/about` (sobreposição na web, janela própria no app) e `#/about/splash`; a versão e o estado do daemon vêm de `GET /v1/status`, e o modo da cortina, de `GET /v1/config`. O app abre uma janela única (a segunda chamada só dá foco), pelo menu Ajuda (no macOS, o menu do app), pela bandeja, pela paleta e pelo rodapé da Ajuda. O splash fica no mínimo `app.desktop.about.splash_min` na tela e fecha com Esc, com um clique ou quando a janela principal termina de carregar. O build da web lê `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME`, mas o release ainda não gera a web (lacuna da N463). [N] a janela real do Electron e o menu do macOS não foram vistos.
 
 ### P11. A casca Tauri no Windows
 
