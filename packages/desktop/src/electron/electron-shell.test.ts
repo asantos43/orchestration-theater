@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { DesktopMenuGroup, DesktopMenuItem } from '@otheater/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ABOUT_CHANNELS } from '../shell/about-channels.js';
 import { QUICK_CHAT_CHANNELS } from '../shell/quick-chat-channels.js';
-import type { Shell, ShellQuickWindow, ShellWindow } from '../shell/contract.js';
+import type { Shell, ShellAboutWindow, ShellQuickWindow, ShellWindow } from '../shell/contract.js';
 import {
   app,
   BrowserWindow,
@@ -489,6 +490,196 @@ describe('the quick chat window (P6c)', () => {
   });
 });
 
+describe('the About window (P12)', () => {
+  interface Seen {
+    closed: number;
+    rejected: { reason: string; channel: string }[];
+    closedBySystem: number;
+  }
+
+  function open(
+    kind: 'window' | 'splash' = 'window',
+    preload: string | null = '/app/about-preload.cjs',
+  ): { window: ShellAboutWindow; native: BrowserWindow; seen: Seen } {
+    const shell = createElectronShell({
+      version: '1.2.3',
+      iconPath: '/app/assets/icon.png',
+      aboutPreloadPath: preload ?? undefined,
+    });
+    const window = shell.createAboutWindow({
+      kind,
+      width: 560,
+      height: kind === 'window' ? 640 : 360,
+      title: 'About OTheater',
+    });
+    const seen: Seen = { closed: 0, rejected: [], closedBySystem: 0 };
+    window.onBridge({
+      onClose: () => {
+        seen.closed += 1;
+      },
+      onRejected: (reason, channel) => seen.rejected.push({ reason, channel }),
+    });
+    window.onClosed(() => {
+      seen.closedBySystem += 1;
+    });
+    return { window, native: last(fake.windows), seen };
+  }
+
+  beforeEach(() => {
+    fake.displays = [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }];
+  });
+
+  it('is a small window with a frame, isolated and sandboxed, with the preload only for it', () => {
+    const { native } = open();
+    expect(native.options).toMatchObject({
+      show: false,
+      frame: true,
+      alwaysOnTop: false,
+      skipTaskbar: false,
+      resizable: false,
+      maximizable: false,
+      title: 'About OTheater',
+      width: 560,
+      height: 640,
+      webPreferences: {
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        preload: '/app/about-preload.cjs',
+      },
+    });
+  });
+
+  it('the splash has no frame, stays on top and out of the taskbar', () => {
+    const { native } = open('splash');
+    expect(native.options).toMatchObject({
+      frame: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      minimizable: false,
+      height: 360,
+    });
+  });
+
+  it('has no preload when the app has none to give', () => {
+    const { native } = open('window', null);
+    const preferences = native.options.webPreferences as Record<string, unknown>;
+    expect(preferences.preload).toBeUndefined();
+  });
+
+  it('is shown in the middle of the monitor the pointer is on, and focused', () => {
+    fake.displays = [
+      { workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
+      { workArea: { x: 1920, y: 100, width: 1000, height: 800 } },
+    ];
+    fake.cursor = { x: 2000, y: 300 };
+    const { window, native } = open();
+    window.show();
+    expect(native.bounds).toEqual({ x: 1920 + 220, y: 100 + 80, width: 560, height: 640 });
+    expect(native.calls.slice(-2)).toEqual(['show', 'focus']);
+    expect(window.isVisible()).toBe(true);
+  });
+
+  it('focus brings a minimized window back', () => {
+    const { window, native } = open();
+    window.show();
+    native.minimized = true;
+    window.focus();
+    expect(native.calls.slice(-3)).toEqual(['restore', 'show', 'focus']);
+  });
+
+  it('loads a url', async () => {
+    const { window, native } = open();
+    await window.loadUrl(`${ORIGIN}/#/about`);
+    expect(native.loaded).toEqual([`${ORIGIN}/#/about`]);
+  });
+
+  it('tells the core when the system closed it, but not when the core destroyed it', () => {
+    const closedByUser = open();
+    closedByUser.native.emit('closed');
+    expect(closedByUser.seen.closedBySystem).toBe(1);
+    const destroyed = open();
+    destroyed.window.destroy();
+    expect(destroyed.native.destroyed).toBe(true);
+    expect(destroyed.seen.closedBySystem).toBe(0);
+  });
+
+  it('is destroyed for good, taking the listener with it', async () => {
+    const { window, native, seen } = open();
+    await window.loadUrl(`${ORIGIN}/#/about`);
+    window.destroy();
+    expect(fake.ipcListeners.get(ABOUT_CHANNELS.close)?.size ?? 0).toBe(0);
+    sendIpc(ABOUT_CHANNELS.close, native.webContents);
+    expect(seen.closed).toBe(0);
+    expect(() => {
+      window.destroy();
+      window.show();
+      window.focus();
+    }).not.toThrow();
+    expect(window.isVisible()).toBe(false);
+  });
+
+  describe('the bridge', () => {
+    async function loaded(): Promise<ReturnType<typeof open>> {
+      const opened = open();
+      await opened.window.loadUrl(`${ORIGIN}/#/about`);
+      return opened;
+    }
+
+    it('hands over the close of the page', async () => {
+      const { native, seen } = await loaded();
+      sendIpc(ABOUT_CHANNELS.close, native.webContents);
+      expect(seen.closed).toBe(1);
+      expect(seen.rejected).toEqual([]);
+    });
+
+    it('drops a payload, where the bridge sends none, and says so', async () => {
+      const { native, seen } = await loaded();
+      sendIpc(ABOUT_CHANNELS.close, native.webContents, { x: 1 });
+      expect(seen.closed).toBe(0);
+      expect(seen.rejected).toEqual([{ reason: 'payload', channel: ABOUT_CHANNELS.close }]);
+    });
+
+    it('drops a message from another window, from another frame or from another origin', async () => {
+      const { native, seen } = await loaded();
+      const other = new BrowserWindow({});
+      sendIpc(ABOUT_CHANNELS.close, native.webContents, undefined, { sender: other.webContents });
+      sendIpc(ABOUT_CHANNELS.close, native.webContents, undefined, {
+        senderFrame: { url: `${ORIGIN}/#/about` },
+      });
+      sendIpc(ABOUT_CHANNELS.close, native.webContents, undefined, { senderFrame: null });
+      native.webContents.mainFrame.url = 'https://example.com/';
+      sendIpc(ABOUT_CHANNELS.close, native.webContents);
+      expect(seen.closed).toBe(0);
+      expect(seen.rejected).toEqual(
+        Array(4).fill({ reason: 'sender', channel: ABOUT_CHANNELS.close }),
+      );
+    });
+
+    it('drops every message before the page loaded, as its origin is not known yet', () => {
+      const { native, seen } = open();
+      native.webContents.mainFrame.url = `${ORIGIN}/#/about`;
+      sendIpc(ABOUT_CHANNELS.close, native.webContents);
+      expect(seen.closed).toBe(0);
+      expect(seen.rejected).toEqual([{ reason: 'sender', channel: ABOUT_CHANNELS.close }]);
+    });
+  });
+
+  it('stops a navigation the core denies, like the main window', () => {
+    const { window, native } = open();
+    window.onNavigation((url) => (url.startsWith(ORIGIN) ? 'allow' : 'deny'));
+    const ok = fakeEvent({ url: `${ORIGIN}/#/about` });
+    const away = fakeEvent({ url: 'https://example.com/' });
+    native.webContents.emit('will-frame-navigate', ok);
+    native.webContents.emit('will-frame-navigate', away);
+    expect([ok.prevented, away.prevented]).toEqual([false, true]);
+    expect(native.webContents.windowOpenHandler?.({ url: 'https://example.com/' })).toEqual({
+      action: 'deny',
+    });
+  });
+});
+
 describe('the tray', () => {
   it('has the icon, the tooltip and the menu, and reports a click and a choice', () => {
     const clicks: number[] = [];
@@ -636,6 +827,52 @@ describe('the application menu', () => {
     } finally {
       if (platform !== undefined) Object.defineProperty(process, 'platform', platform);
     }
+  });
+
+  it('on macOS takes the About item to the menu of the application, as a plain item for the core (P12)', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    try {
+      const shell = makeShell();
+      const picked: string[] = [];
+      const withAbout: DesktopMenuGroup[] = [
+        { id: 'file', label: 'File', items: [item({ id: 'chat.new', accelerator: ctrl('N') })] },
+        {
+          id: 'help',
+          label: 'Help',
+          items: [item({ id: 'help.about', role: 'about', separatorBefore: true })],
+        },
+      ];
+      shell.setApplicationMenu(withAbout, { onSelect: (entry) => picked.push(entry.id) });
+      const menu = fake.applicationMenu ?? [];
+      // The application menu, then File; the Help menu has nothing left, so it is not made.
+      expect(menu.map((entry) => entry.label ?? entry.role)).toEqual(['OTheater', 'File']);
+      const submenu = menu[0]?.submenu ?? [];
+      expect(submenu[0]?.label).toBe('help.about');
+      expect(submenu[0]?.role).toBeUndefined();
+      submenu[0]?.click?.();
+      expect(picked).toEqual(['help.about']);
+      expect(submenu.at(-1)).toEqual({ role: 'quit' });
+    } finally {
+      if (platform !== undefined) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
+  it('elsewhere the About item stays in the Help menu, and goes to the core, not to the system (P12)', () => {
+    const picked: string[] = [];
+    const withAbout: DesktopMenuGroup[] = [
+      {
+        id: 'help',
+        label: 'Help',
+        items: [item({ id: 'help.keys' }), item({ id: 'help.about', role: 'about' })],
+      },
+    ];
+    makeShell().setApplicationMenu(withAbout, { onSelect: (entry) => picked.push(entry.id) });
+    const help = fake.applicationMenu?.[0]?.submenu ?? [];
+    expect(help.map((entry) => entry.label)).toEqual(['help.keys', 'help.about']);
+    expect(help[1]?.role).toBeUndefined();
+    help[1]?.click?.();
+    expect(picked).toEqual(['help.about']);
   });
 
   it('has no menu of the application elsewhere', () => {

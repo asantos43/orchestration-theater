@@ -56,7 +56,7 @@ Lido no código em 2026-12-06 [V]:
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
-| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app, a fazer |
+| P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app em PR (`fase13/p12-about-app`) |
 
 **Ondas.**
 - **1:** P1 a P4, em paralelo, porque nenhum depende do framework. O P1 termina com a pergunta ao dono.

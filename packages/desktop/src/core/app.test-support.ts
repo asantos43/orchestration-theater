@@ -12,6 +12,9 @@ import type {
   NoServiceChoice,
   NoServicePrompt,
   Shell,
+  ShellAboutHandlers,
+  ShellAboutWindow,
+  ShellAboutWindowOptions,
   ShellMenuOptions,
   ShellPlatform,
   ShellPrepareOptions,
@@ -165,6 +168,61 @@ export class FakeQuickWindow implements ShellQuickWindow {
   }
 }
 
+/**
+ * The window of the About screen: records what the app asked of it; the test fires the bridge by
+ * `bridge` and the close by the system by `closeBySystem`.
+ */
+export class FakeAboutWindow implements ShellAboutWindow {
+  loaded: string[] = [];
+  loadError: Error | undefined;
+  visible = false;
+  focused = 0;
+  destroyed = false;
+  calls: string[] = [];
+  onNav: ((url: string) => NavigationDecision) | undefined;
+  /** The handlers of the bridge, once the app listens; the test calls them as the shell would. */
+  bridge: ShellAboutHandlers | undefined;
+  closedHandler: (() => void) | undefined;
+  constructor(readonly options: ShellAboutWindowOptions) {}
+  loadUrl(url: string): Promise<void> {
+    this.calls.push('loadUrl');
+    if (this.loadError !== undefined) return Promise.reject(this.loadError);
+    this.loaded.push(url);
+    return Promise.resolve();
+  }
+  show(): void {
+    this.calls.push('show');
+    this.visible = true;
+  }
+  focus(): void {
+    this.calls.push('focus');
+    this.focused += 1;
+  }
+  isVisible(): boolean {
+    return this.visible;
+  }
+  onNavigation(handler: (url: string) => NavigationDecision): void {
+    this.onNav = handler;
+  }
+  onBridge(handlers: ShellAboutHandlers): void {
+    this.bridge = handlers;
+  }
+  onClosed(handler: () => void): void {
+    this.closedHandler = handler;
+  }
+  destroy(): void {
+    this.calls.push('destroy');
+    this.destroyed = true;
+    this.visible = false;
+  }
+  /** The user (or the system) closed the window: the shell tells the app, the window is already gone. */
+  closeBySystem(): void {
+    this.destroyed = true;
+    this.visible = false;
+    this.closedHandler?.();
+  }
+}
+
 export class FakeTray implements ShellTray {
   menus: (readonly ShellTrayItem[])[] = [];
   tooltips: string[] = [];
@@ -191,6 +249,10 @@ export class FakeShell implements Shell {
   quickWindows: FakeQuickWindow[] = [];
   /** What the next quick window answers to `loadUrl` (a failure, for the test of the retry). */
   quickLoadError: Error | undefined;
+  /** The About windows (the window and the splash) the app created, in order. */
+  aboutWindows: FakeAboutWindow[] = [];
+  /** What the next About window answers to `loadUrl`. */
+  aboutLoadError: Error | undefined;
   tray: FakeTray | undefined;
   trayAvailable = true;
   prepared: ShellPrepareOptions | undefined;
@@ -244,6 +306,16 @@ export class FakeShell implements Shell {
     const window = new FakeQuickWindow(options);
     window.loadError = this.quickLoadError;
     this.quickWindows.push(window);
+    return window;
+  }
+  /** The last About window the app created. */
+  get aboutWindow(): FakeAboutWindow | undefined {
+    return this.aboutWindows.at(-1);
+  }
+  createAboutWindow(options: ShellAboutWindowOptions): ShellAboutWindow {
+    const window = new FakeAboutWindow(options);
+    window.loadError = this.aboutLoadError;
+    this.aboutWindows.push(window);
     return window;
   }
   createTray(options: ShellTrayOptions): ShellTray | undefined {
@@ -328,6 +400,7 @@ export function configFor(
         zoom: settings.zoom,
         gpu: settings.gpu,
         update_restart: settings.updateRestart,
+        about: { splash: settings.aboutSplash },
       },
     },
   };
@@ -449,7 +522,13 @@ export async function harness(
   const state = new MemoryState();
   const logs: { level: string; message: string }[] = [];
   const resources = await loadResources();
-  const settings: DesktopSettings = { ...DEFAULT_DESKTOP_SETTINGS, ...options.settings };
+  // The splash of the first opening is off by default here, so the tests that are not about it
+  // do not see a second window; the ones that are say `aboutSplash` in `settings`.
+  const settings: DesktopSettings = {
+    ...DEFAULT_DESKTOP_SETTINGS,
+    aboutSplash: 'off',
+    ...options.settings,
+  };
   api.config = configFor(settings, options.quickChat);
   const base: DesktopAppOptions = {
     shell,

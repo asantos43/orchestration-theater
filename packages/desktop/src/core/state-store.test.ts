@@ -50,6 +50,16 @@ describe('FileStateStore', () => {
     await expect(store.read()).resolves.toEqual({});
   });
 
+  it('keeps that the About screen was seen, only when it is true (P12)', async () => {
+    const store = new FileStateStore(folder);
+    await store.write({ zoom: 1.5, aboutSeen: true });
+    await expect(store.read()).resolves.toEqual({ zoom: 1.5, aboutSeen: true });
+    await writeFile(join(folder, 'state.json'), '{"aboutSeen":false}', 'utf8');
+    await expect(store.read()).resolves.toEqual({});
+    await writeFile(join(folder, 'state.json'), '{"aboutSeen":"yes","zoom":2}', 'utf8');
+    await expect(store.read()).resolves.toEqual({ zoom: 2 });
+  });
+
   it('clamps a zoom that was edited by hand', async () => {
     await writeFile(join(folder, 'state.json'), '{"zoom":50}', 'utf8');
     await expect(new FileStateStore(folder).read()).resolves.toEqual({ zoom: MAX_ZOOM });

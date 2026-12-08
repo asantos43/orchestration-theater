@@ -25,6 +25,7 @@
   "tray": {
     "show": "Abrir o OTheater",
     "quick": "Chat rápido",
+    "about": "Sobre o OTheater",
     "quit": "Sair",
     "tooltip": "OTheater"
   },
@@ -57,5 +58,8 @@
       "yes": "Reiniciar agora",
       "no": "Depois"
     }
+  },
+  "about": {
+    "windowTitle": "Sobre o OTheater"
   }
 }

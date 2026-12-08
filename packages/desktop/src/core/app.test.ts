@@ -4,6 +4,7 @@ import {
   DEEP_LINK_QUEUE_LIMIT,
   DesktopApp,
   HIDDEN_FLAG,
+  TRAY_ABOUT,
   TRAY_QUICK,
   TRAY_QUIT,
   TRAY_SHOW,
@@ -270,7 +271,12 @@ describe('DesktopApp: closing', () => {
     const h = await harness(build);
     await h.make().run();
     const tray = h.shell.tray;
-    expect(tray?.options.items.map((item) => item.id)).toEqual([TRAY_SHOW, TRAY_QUICK, TRAY_QUIT]);
+    expect(tray?.options.items.map((item) => item.id)).toEqual([
+      TRAY_SHOW,
+      TRAY_QUICK,
+      TRAY_ABOUT,
+      TRAY_QUIT,
+    ]);
     h.shell.window.hide();
     tray?.options.onClick();
     expect(h.shell.window.visible).toBe(true);
@@ -966,5 +972,209 @@ describe('DesktopApp: the otheater:// link (P6b)', () => {
     h.shell.quitRequested?.('user');
     h.shell.deepLink?.(link);
     expect(h.shell.window.routes).toEqual([]);
+  });
+});
+
+describe('DesktopApp: the About screen (P12)', () => {
+  /** The main window waits for the test to finish loading, so the splash has the time to be decided. */
+  function gateMainLoad(h: Harness): () => void {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    vi.spyOn(h.shell.window, 'loadUrl').mockImplementation(() => gate);
+    return open;
+  }
+
+  async function quit(h: Harness): Promise<void> {
+    h.shell.quitRequested?.('user');
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+  }
+
+  it('the menu item opens the window of the app with #/about, and a second one focuses it', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    const last = h.shell.menus.at(-1);
+    const item = last?.groups.flatMap((group) => group.items).find((c) => c.id === 'help.about');
+    expect(item?.role).toBe('about');
+    if (item === undefined) return;
+    last?.options.onSelect(item);
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    expect(h.shell.aboutWindows).toHaveLength(1);
+    expect(h.shell.aboutWindow?.loaded).toEqual([`${WEB_ORIGIN}/#/about`]);
+    expect(h.shell.aboutWindow?.options).toMatchObject({ kind: 'window', title: 'About OTheater' });
+    // The item is the app's, not a key sent to the page.
+    expect(h.shell.window.keys).toEqual([]);
+    last?.options.onSelect(item);
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.focused).toBe(1);
+    });
+    expect(h.shell.aboutWindows).toHaveLength(1);
+  });
+
+  it('the tray item opens it, and the close of the page frees the window so the next call makes another', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.tray?.options.onSelect(TRAY_ABOUT);
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    h.shell.aboutWindow?.bridge?.onClose();
+    expect(h.shell.aboutWindow?.destroyed).toBe(true);
+    h.shell.tray?.options.onSelect(TRAY_ABOUT);
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindows).toHaveLength(2);
+    });
+  });
+
+  it('first_run: opens the splash once, marks it seen and covers the wait of the main window', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
+    h.state.state = { zoom: 1.5 };
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    expect(h.shell.aboutWindow?.options).toMatchObject({ kind: 'splash' });
+    expect(h.shell.aboutWindow?.loaded).toEqual([`${WEB_ORIGIN}/#/about/splash`]);
+    await vi.waitFor(() => {
+      expect(h.state.state.aboutSeen).toBe(true);
+    });
+    // The write keeps the rest of the state.
+    expect(h.state.state.zoom).toBe(1.5);
+    open();
+    await running;
+    // Esc or a click on the page closes it.
+    h.shell.aboutWindow?.bridge?.onClose();
+    expect(h.shell.aboutWindow?.destroyed).toBe(true);
+    await quit(h);
+  });
+
+  it('first_run: does not open it again once seen', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
+    h.state.state = { aboutSeen: true };
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.lockRequested).toBe(1);
+    });
+    open();
+    await running;
+    expect(h.shell.aboutWindows).toEqual([]);
+    expect(h.state.writes).toEqual([]);
+    await quit(h);
+  });
+
+  it('always: opens it at every opening and keeps nothing', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'always', zoom: 'reset' } });
+    h.state.state = { aboutSeen: true };
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    open();
+    await running;
+    expect(h.state.writes).toEqual([]);
+    await quit(h);
+  });
+
+  it('off: no splash', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'off' } });
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.lockRequested).toBe(1);
+    });
+    open();
+    await running;
+    expect(h.shell.aboutWindows).toEqual([]);
+    await quit(h);
+  });
+
+  it('started hidden in the tray: no splash, and the first run is not spent', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
+    const open = gateMainLoad(h);
+    const running = h.make({ argv: [HIDDEN_FLAG] }).run();
+    await vi.waitFor(() => {
+      expect(h.shell.lockRequested).toBe(1);
+    });
+    open();
+    await running;
+    expect(h.shell.aboutWindows).toEqual([]);
+    expect(h.state.state.aboutSeen).toBeUndefined();
+    await quit(h);
+  });
+
+  it('a state that cannot be read counts as seen and goes to desktop.about.state_failed', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
+    vi.spyOn(h.state, 'read').mockRejectedValueOnce(new Error('disk'));
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.logs.some((log) => log.message.includes('cannot read the state'))).toBe(true);
+    });
+    open();
+    await running;
+    await vi.waitFor(() => {
+      expect(types(h)).toContain('desktop.about.state_failed');
+    });
+    expect(h.api.events.find((event) => event.type === 'desktop.about.state_failed')?.data).toEqual(
+      {
+        reason: 'read',
+      },
+    );
+    expect(h.shell.aboutWindows).toEqual([]);
+    await quit(h);
+  });
+
+  it('a state that cannot be written is told, and the splash opens anyway', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
+    vi.spyOn(h.state, 'write').mockRejectedValue(new Error('disk'));
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    open();
+    await running;
+    await vi.waitFor(() => {
+      expect(types(h)).toContain('desktop.about.state_failed');
+    });
+    expect(h.api.events.find((event) => event.type === 'desktop.about.state_failed')?.data).toEqual(
+      {
+        reason: 'write',
+      },
+    );
+    await quit(h);
+  });
+
+  it('a page that does not load is an event and frees the window', async () => {
+    const h = await harness(build);
+    h.shell.aboutLoadError = new Error('refused');
+    await h.make().run();
+    h.shell.tray?.options.onSelect(TRAY_ABOUT);
+    await vi.waitFor(() => {
+      expect(types(h)).toContain('desktop.about.load_failed');
+    });
+    expect(h.shell.aboutWindow?.destroyed).toBe(true);
+    expect(h.api.events.find((event) => event.type === 'desktop.about.load_failed')?.data).toEqual({
+      kind: 'window',
+    });
+  });
+
+  it('quitting frees the About windows', async () => {
+    const h = await harness(build);
+    await h.make().run();
+    h.shell.tray?.options.onSelect(TRAY_ABOUT);
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    await quit(h);
+    expect(h.shell.aboutWindow?.destroyed).toBe(true);
   });
 });

@@ -53,11 +53,17 @@ function findLocalesDir(env: NodeJS.ProcessEnv): string {
  * exists: the window then opens with no bridge and the page cannot send anything.
  */
 function findQuickPreload(): string | undefined {
+  return findPreload('quick-preload.cjs');
+}
+
+/** The preload of the windows of the About screen (P12): found in the same two places as the one of the quick chat. */
+function findAboutPreload(): string | undefined {
+  return findPreload('about-preload.cjs');
+}
+
+function findPreload(file: string): string | undefined {
   const appPath = app.getAppPath();
-  const candidates = [
-    join(appPath, 'quick-preload.cjs'),
-    join(appPath, 'dist', 'electron', 'quick-preload.cjs'),
-  ];
+  const candidates = [join(appPath, file), join(appPath, 'dist', 'electron', file)];
   return candidates.find((candidate) => existsSync(candidate));
 }
 
@@ -84,6 +90,7 @@ async function main(): Promise<void> {
     version: app.getVersion(),
     iconPath: join(app.getAppPath(), 'assets', 'icon.png'),
     quickPreloadPath: findQuickPreload(),
+    aboutPreloadPath: findAboutPreload(),
   });
   const localesDir = findLocalesDir(env);
   const desktop = new DesktopApp({
