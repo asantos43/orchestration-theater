@@ -96,7 +96,7 @@ Todas **[proposta]**, salvo as que as decisões ou a arquitetura já fixaram. O 
 | `app.deep_link` | `on` (registra `otheater://` na instalação), `off` (recusa o link com o motivo `disabled`; copiar link dá o endereço http) | P6 e P7 | §5.13 (copiar link); os modos, N459 |
 | `app.desktop.about.splash` | `first_run` (a arte do Sobre na primeira abertura do app), `off`, `always` | P12 | N456 (dono), como o `tui.about.splash` |
 | `web.about.curtain` | `auto` (a cortina abre ao mostrar a tela; com `prefers-reduced-motion`, já aparece aberta), `once` (anima só na primeira vez da sessão), `off` (sempre aberta) | P12 | a animação é do dono (N456); os modos, N463 (dono) |
-| `app.desktop.about.splash_min` | duração, padrão `2.5s` (de `0` a `10s`): o tempo mínimo do splash na tela; com `0`, ele fecha assim que a janela principal carrega | P12 | N463 (dono) |
+| `app.desktop.about.splash_min` | duração, padrão `2500ms` (2,5 s; de `0` a `10s`): o tempo mínimo do splash na tela; com `0`, ele fecha assim que a janela principal carrega | P12 | N463 (dono); de reinício |
 | `app.desktop.update_restart` | `idle` (o app reinicia junto da troca, quando a caixa de texto está vazia), `ask`, `next_start` | P8 | [proposta]; segue `updates.apply_when` (N73) |
 | `app.desktop.update_quit_timeout` | duração, padrão `60s` (de `5s` a `30m`): quanto o atualizador espera o app sair depois do pedido | P8b | N458 (dono); vale a quente |
 | `app.desktop.update_ask_timeout` | duração, padrão `5m` (de `10s` a `1h`): quanto o app espera a resposta de "Reiniciar agora?" no modo `ask`; sem resposta, vale "não" | P8b | N458 (dono); vale a quente |
