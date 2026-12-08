@@ -50,8 +50,8 @@ Lido no código em 2026-12-06 [V]:
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655), P6b (link, #656) e P6c (o chat rápido: web #659, app #660, o evento `desktop.quick_chat.rejected` #662 a confirmação de recebimento #663 e o descarte de `clientId` repetidos #665) feitos |
-| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657), sem a web (P7b) |
-| P7b | A web no release (issue #668, N463): o build da web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME` e a pasta `web` ao lado do daemon no SEA, no `install.sh`, no setup e no atualizador | 3 | P7 | P9 | em curso (`fase13/p7b-web-release`) |
+| P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657); a web, no P7b (#671) |
+| P7b | A web no release (issue #668, N463): o build da web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME` e a pasta `web` ao lado do daemon no SEA, no `install.sh`, no setup e no atualizador | 3 | P7 | P9 | feito (#671, N464) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
@@ -127,6 +127,7 @@ Todos **[proposta]**. Pela regra do dono, todo aviso do app também vira evento.
 | `desktop.about.rejected` | o app recusou uma mensagem da página do Sobre: `{reason: sender \| payload, channel}`, sem o conteúdo, no máximo um por minuto por motivo e canal (N463) | P12 |
 | `desktop.about.load_failed` | a página do Sobre não carregou na janela: `{kind: window \| splash}` (N463) | P12 |
 | `desktop.about.state_failed` | o app não leu ou não gravou o arquivo de estado que guarda que o splash já foi mostrado: `{reason: read \| write}`; com `first_run`, o splash volta na abertura seguinte (N463) | P12 |
+| `update_web_not_placed` / `update_web_rollback_failed` | o atualizador não trocou a web (o daemon novo fica) ou não a devolveu na volta; avisos do daemon que também são eventos (N464) | P7b |
 | `desktop.deep_link.opened` / `.rejected` | um link `otheater://` foi aberto ou recusado | P6 |
 | `desktop.gpu_fallback` | o app desligou a aceleração depois de uma falha do motor | P5 |
 | `daemon.update.*` | já existem; ganham o campo `components` (`daemon`, `desktop`) | P8 |
@@ -217,6 +218,11 @@ Depois da decisão da Q6/N7 (N455):
 - **Windows:** o `otheater.iss` ganha o componente "App desktop" (marcado por padrão), o atalho no menu Iniciar e o registro de `otheater://` na raiz HKA (HKCU na instalação por usuário, HKLM para todos; N459). A desinstalação remove tudo.
 - **Linux e macOS:** o `install.sh` ganha `--desktop yes|no` (padrão `yes`, N459; também `OT_INSTALL_DESKTOP`) e instala o `.desktop` com o esquema (Linux) ou o `.app` em `~/Applications` (macOS), sem assinatura de código (N247).
 - **Avisos de licença:** os avisos do framework (e os do Chromium, se for o Electron) entram em `THIRD_PARTY_NOTICES`, conferidos pela política.
+
+### P7b. A web no release
+
+- **Feito (#671, fechou o issue #668; decisões na N464, 2026-12-08):** os workflows `dist-sea`, `dist-install-sh` e `dist-setup` buildam a web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME`, e o release gera `otheater-web-<versão>-<plataforma>.tar.gz` (com os `.map` e o `THIRD_PARTY_NOTICES-web.md`, até 256 MiB), listado no manifesto como asset `web` e exigido pelo `assemble`. A pasta `web` fica ao lado do daemon no SEA (conferida pelo `smoke --web`), em `bin/web` no `install.sh` e em `{app}\web` no setup. No atualizador, a web é trocada junto, mas não bloqueia: o daemon novo fica, com os avisos `update_web_not_placed` e `update_web_rollback_failed`, que também são eventos.
+- **Falta [N]:** os caminhos em macOS e Windows reais e o ensaio do `release.yml`, que não roda em PR.
 
 ### P8. O app no atualizador
 
