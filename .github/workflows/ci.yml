@@ -255,7 +255,7 @@ jobs:
             tui_fidelity=false
           fi
           # The e2e of the desktop app (Phase 13, P9): the app, the web it shows, the keymap and menu it
-          # is built from (packages/client/src/ui/) or the installer.
+          # is built from (packages/client/src/ui/), the installer or this workflow.
           if printf '%s\n' "$changed" | grep -qE '^(packages/desktop/|packages/web/|packages/client/src/ui/|installer/|\.github/workflows/ci\.yml$)'; then
             desktop_e2e=true
           else
