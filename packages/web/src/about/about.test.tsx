@@ -270,7 +270,7 @@ function daemonWith(config: Record<string, unknown> = {}, state = 'running'): Fa
           version: '9.8.7',
           dataDir: '/tmp/test-daemon',
           state,
-          daemonId: 'daemon-test',
+          daemonId: '3f0c9b52-6d5e-4b8e-9d57-0a1b2c3d4e5f',
           apiVersion: 1,
         })
       : undefined,

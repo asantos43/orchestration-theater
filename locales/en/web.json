@@ -2155,7 +2155,8 @@
       "groups": {
         "layout": "Layout",
         "appearance": "Appearance",
-        "chat": "Chat"
+        "chat": "Chat",
+        "help": "Help"
       },
       "sideChat": "Side chat",
       "sidebar": "Show or hide the side bar",

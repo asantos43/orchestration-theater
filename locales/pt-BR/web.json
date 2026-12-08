@@ -2155,7 +2155,8 @@
       "groups": {
         "layout": "Layout",
         "appearance": "Aparência",
-        "chat": "Chat"
+        "chat": "Chat",
+        "help": "Ajuda"
       },
       "sideChat": "Chat lateral",
       "sidebar": "Mostrar ou ocultar a barra lateral",
