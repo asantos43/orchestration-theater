@@ -816,6 +816,8 @@ export const ATTACHMENT_ROOT_DEFAULTS = ['project', 'worktrees', 'documents', 'd
 export const SHELL_NODE_INLINE_MODES = ['deny', 'allow'] as const;
 /** [proposta, N280] `shell.http_get.block_private`: `on` (default) refuses private, loopback, link-local and metadata addresses. */
 export const SHELL_HTTP_PRIVATE_MODES = ['on', 'off'] as const;
+/** [proposta, N461] `api.chat.client_id_dedupe`: `on` (default) drops a repeated `clientId` of a chat message; `off` takes every message. */
+export const CHAT_CLIENT_ID_DEDUPE_MODES = ['on', 'off'] as const;
 /** `security.catalog_probe`: whether the session that only reads a catalog skips `unenforced`. */
 export const CATALOG_PROBE_MODES = ['allow', 'refuse'] as const;
 /**
@@ -4584,6 +4586,24 @@ export const DaemonConfigSchema = z
              * after this wait.
              */
             resume_window: DurationSchema.prefault('250ms'),
+            /**
+             * [proposta: on] N461: a chat message that comes with a `clientId` the daemon already took for
+             * the scenario (the quick chat sends it again, on a new socket, after a timeout) is not queued
+             * a second time: the client gets `message_accepted` again and the daemon writes one
+             * `chat.message_deduplicated`. `off` takes every message. Needs a restart.
+             */
+            client_id_dedupe: z.enum(CHAT_CLIENT_ID_DEDUPE_MODES).default('on'),
+            /**
+             * [proposta: 10m] N461: how long the daemon remembers a `clientId` it took, for the scenario. After
+             * it, the same id is taken as a new message. The memory is the daemon's own and does not survive a
+             * restart. Needs a restart.
+             */
+            client_id_window: DurationSchema.prefault('10m'),
+            /**
+             * [proposta: 1000] N461: `clientId`s the daemon remembers at once, over all the scenarios. Past it
+             * the oldest are forgotten first, so a client that keeps sending new ids cannot grow the memory.
+             */
+            client_id_max: z.int().min(1).default(1000),
           })
           .prefault({}),
       })

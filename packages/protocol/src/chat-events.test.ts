@@ -10,6 +10,7 @@ import {
   ChatAskPayloadSchema,
   ChatDirectorReplyPayloadSchema,
   ChatDirectorSilentPayloadSchema,
+  ChatMessageDeduplicatedPayloadSchema,
   PromptQueuedPayloadSchema,
 } from './chat-events.js';
 import { buildDaemonEvent } from './events.js';
@@ -80,6 +81,19 @@ describe('the events of the chat WebSocket (P7 of docs/17)', () => {
     );
     expect(ChatAskClosedPayloadSchema.safeParse({ ...closed, answer: {} }).success).toBe(false);
     expect(buildDaemonEvent('chat.ask_closed', closed).type).toBe('chat.ask_closed');
+  });
+
+  it('chat.message_deduplicated names the clientId and nothing else, never the text (N461)', () => {
+    const payload = { clientId: 'c-1' };
+    expect(ChatMessageDeduplicatedPayloadSchema.parse(payload)).toEqual(payload);
+    expect(ChatMessageDeduplicatedPayloadSchema.safeParse({}).success).toBe(false);
+    expect(ChatMessageDeduplicatedPayloadSchema.safeParse({ clientId: '' }).success).toBe(false);
+    expect(
+      ChatMessageDeduplicatedPayloadSchema.safeParse({ ...payload, text: 'hello' }).success,
+    ).toBe(false);
+    expect(buildDaemonEvent('chat.message_deduplicated', payload).type).toBe(
+      'chat.message_deduplicated',
+    );
   });
 
   it('api.chat_message_dropped takes a reason and the event when known', () => {

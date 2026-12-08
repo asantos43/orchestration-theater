@@ -120,6 +120,17 @@ export const ChatAskClosedPayloadSchema = z.strictObject({
 });
 
 /**
+ * `chat.message_deduplicated` (N461, item 2, [proposta]): the daemon dropped a message of the chat
+ * because its `clientId` had already been taken (or was being taken) for the scenario: the client
+ * sent it again after a timeout, usually on a new socket. The first one is the only one that went
+ * in; the repeat got `message_accepted` again. The scenario is in the envelope. Never the text of
+ * the message. The daemon writes at most one per scenario and `clientId`.
+ */
+export const ChatMessageDeduplicatedPayloadSchema = z.strictObject({
+  clientId: z.string().min(1),
+});
+
+/**
  * Why the daemon closed a chat WebSocket (or the client went away). `feed_failed` is the feed of
  * events that broke while the socket was open ([proposta], P7): the socket ends with 1011 and the
  * client reconnects with `resume`, so nothing is lost.

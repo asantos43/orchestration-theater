@@ -44,16 +44,20 @@ afterAll(disposeTestGitIsolation);
  * the test client share one event loop, so a stall under load would look like a missing pong and
  * end a healthy socket. Only the test of `no_pong` shortens it.
  */
-const chatConfig = (heartbeat: string): string => `api:
+const chatConfig = (heartbeat: string, chatExtra = ''): string => `api:
   chat:
     resume_window: 50ms
     heartbeat: ${heartbeat}
     state_interval: 100ms
     close_grace: 200ms
-`;
+${chatExtra}`;
 
 function withChatDaemon(
-  options: PlayHarnessOptions & { readonly heartbeat?: string },
+  options: PlayHarnessOptions & {
+    readonly heartbeat?: string;
+    /** More keys of `api.chat`, each line indented by four spaces. */
+    readonly chatExtra?: string;
+  },
   body: (harness: PlayHarness, clock: FakeClock) => Promise<void>,
 ): Promise<void> {
   const clock = new FakeClock();
@@ -65,7 +69,10 @@ function withChatDaemon(
       client: (launcher, command, env) =>
         new FakeClientAdapter({ launcher, baseEnv: {}, env, adapterVersion: '1.0.0', command }),
     },
-    { ...options, extra: `${chatConfig(options.heartbeat ?? '30s')}${options.extra ?? ''}` },
+    {
+      ...options,
+      extra: `${chatConfig(options.heartbeat ?? '30s', options.chatExtra)}${options.extra ?? ''}`,
+    },
     (harness) => body(harness, clock),
   );
 }
@@ -325,6 +332,73 @@ describeWithLauncher('the chat WebSocket with the fake agent (P7)', { timeout: 1
       expect(client.of('error')[1]?.error.details).toBeUndefined();
       expect(client.of('message_accepted')).toHaveLength(0);
       await client.close();
+    });
+  });
+
+  it('takes a message of a clientId once, on two sockets of the scenario, and confirms both (N461)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openGenericChat('talk');
+      const queuedBefore = (await eventsOfType(harness, 'prompt.queued')).length;
+      const one = await ChatClient.open(harness, scenarioId);
+      const two = await ChatClient.open(harness, scenarioId);
+      // The same message and id on both, at the same time: the quick chat repeats after a timeout.
+      const message = { type: 'message', text: '#ot-chat once', clientId: 'q-dup' } as const;
+      one.send(message);
+      two.send(message);
+      for (const client of [one, two]) {
+        await client.next(
+          'the confirmation',
+          (frame): frame is Extract<ChatServerMessage, { type: 'message_accepted' }> =>
+            frame.type === 'message_accepted' && frame.clientId === 'q-dup',
+        );
+      }
+      await replyWith(one, 'once');
+      // A third try, later, on a socket of its own: confirmed again, and still not queued.
+      const three = await ChatClient.open(harness, scenarioId);
+      three.send(message);
+      await three.next(
+        'the confirmation of the third try',
+        (frame): frame is Extract<ChatServerMessage, { type: 'message_accepted' }> =>
+          frame.type === 'message_accepted' && frame.clientId === 'q-dup',
+      );
+      // Only one went through the single prompt queue.
+      expect((await eventsOfType(harness, 'prompt.queued')).length - queuedBefore).toBe(1);
+      // One event for the id, however many repeats: the envelope has the scenario, the payload the id only.
+      await waitFor('the deduplicated event', async () =>
+        (await eventsOfType(harness, 'chat.message_deduplicated')).length > 0 ? true : undefined,
+      );
+      const dropped = await eventsOfType(harness, 'chat.message_deduplicated');
+      expect(dropped).toHaveLength(1);
+      expect(dropped[0]).toMatchObject({ scenarioId, payload: { clientId: 'q-dup' } });
+      expect(JSON.stringify(dropped[0]?.payload)).not.toContain('once');
+      // Another id, and a message without one, are not touched by the memory.
+      one.send({ type: 'message', text: '#ot-chat other', clientId: 'q-other' });
+      await replyWith(one, 'other');
+      one.send({ type: 'message', text: '#ot-chat plain' });
+      await replyWith(one, 'plain');
+      expect(await eventsOfType(harness, 'chat.message_deduplicated')).toHaveLength(1);
+      await Promise.all([one.close(), two.close(), three.close()]);
+    });
+  });
+
+  it('takes every message with api.chat.client_id_dedupe off (N461)', async () => {
+    await withChatDaemon({ chatExtra: '    client_id_dedupe: off\n' }, async (harness) => {
+      const scenarioId = await harness.openGenericChat('talk');
+      const queuedBefore = (await eventsOfType(harness, 'prompt.queued')).length;
+      const one = await ChatClient.open(harness, scenarioId);
+      const two = await ChatClient.open(harness, scenarioId);
+      const message = { type: 'message', text: '#ot-chat twice', clientId: 'q-dup' } as const;
+      one.send(message);
+      await one.next('the first confirmation', (frame) => frame.type === 'message_accepted');
+      two.send(message);
+      await two.next('the second confirmation', (frame) => frame.type === 'message_accepted');
+      await waitFor('both messages in the queue', async () =>
+        (await eventsOfType(harness, 'prompt.queued')).length - queuedBefore >= 2
+          ? true
+          : undefined,
+      );
+      expect(await eventsOfType(harness, 'chat.message_deduplicated')).toHaveLength(0);
+      await Promise.all([one.close(), two.close()]);
     });
   });
 

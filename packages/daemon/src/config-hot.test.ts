@@ -12,6 +12,8 @@ describe('hot reload of the configuration (N188)', () => {
     expect(isHotPath('roles.reviewer.executors')).toBe(true);
     expect(isHotPath('pool.max_sessions')).toBe(false);
     expect(isHotPath('api.idempotency_ttl')).toBe(false);
+    // N461: the dedupe of the clientId of the chat is read at the start, so it waits for a restart.
+    expect(isHotPath('api.chat.client_id_dedupe')).toBe(false);
     expect(splitByReload(['limits.preset', 'pool.idle', 'ui.locale'])).toEqual({
       hot: ['limits.preset', 'ui.locale'],
       restart: ['pool.idle'],

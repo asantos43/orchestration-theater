@@ -1884,6 +1884,9 @@ async function run(input: RunInput): Promise<DaemonHandle> {
       heartbeatMs: config.api.chat.heartbeat,
       stateIntervalMs: config.api.chat.state_interval,
       resumeWindowMs: config.api.chat.resume_window,
+      clientIdDedupe: config.api.chat.client_id_dedupe,
+      clientIdWindowMs: config.api.chat.client_id_window,
+      clientIdMax: config.api.chat.client_id_max,
       commands: () => slashRef.current,
     });
   }
