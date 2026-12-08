@@ -286,6 +286,48 @@ describeWithLauncher('the chat WebSocket with the fake agent (P7)', { timeout: 1
     });
   });
 
+  it('confirms a message that came with a clientId, and only that one (N460)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openGenericChat('talk');
+      const client = await ChatClient.open(harness, scenarioId);
+      client.send({ type: 'message', text: '#ot-chat with id', clientId: 'q-1' });
+      const accepted = await client.next(
+        'the confirmation',
+        (frame): frame is Extract<ChatServerMessage, { type: 'message_accepted' }> =>
+          frame.type === 'message_accepted',
+      );
+      expect(accepted).toEqual({ type: 'message_accepted', eventId: null, clientId: 'q-1' });
+      await replyWith(client, 'with id');
+      // A message without a clientId gets no confirmation: the frame of the first one is the only one.
+      client.send({ type: 'message', text: '#ot-chat no id' });
+      await replyWith(client, 'no id');
+      expect(client.of('message_accepted')).toHaveLength(1);
+      await client.close();
+    });
+  });
+
+  it('says which message failed: the error frame of a message with a clientId carries it (N460)', async () => {
+    await withChatDaemon({}, async (harness) => {
+      const scenarioId = await harness.openGenericChat('talk');
+      const client = await ChatClient.open(harness, scenarioId);
+      client.send({ type: 'message', text: '   ', clientId: 'q-2' });
+      const error = await client.next(
+        'the error',
+        (frame): frame is Extract<ChatServerMessage, { type: 'error' }> => frame.type === 'error',
+      );
+      expect(error.error.code).toBe('invalid_input');
+      expect(error.error.details).toEqual({ clientId: 'q-2' });
+      // Without an id the error is the same as before: no details.
+      client.send({ type: 'message', text: '   ' });
+      await waitFor('the second error', () =>
+        Promise.resolve(client.of('error').length === 2 || undefined),
+      );
+      expect(client.of('error')[1]?.error.details).toBeUndefined();
+      expect(client.of('message_accepted')).toHaveLength(0);
+      await client.close();
+    });
+  });
+
   it('a connection that drops and comes back with resume gets what it missed, once', async () => {
     await withChatDaemon({}, async (harness) => {
       const scenarioId = await harness.openGenericChat('talk');

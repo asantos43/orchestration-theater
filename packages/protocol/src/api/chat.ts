@@ -55,7 +55,9 @@ export const ChatClientMessageSchema = z.discriminatedUnion('type', [
     /**
      * An id the client chose for the line (P26, N205). The `error` frame that refuses a `!` line
      * gives it back in `details.clientId`, so a client with several lines in flight knows which
-     * one it is. Optional; a line without it is refused all the same. [proposta]
+     * one it is. The daemon also gives it back in `message_accepted` once it took the message, and in
+     * `details.clientId` of the `error` frame of a normal message that failed (N460). Optional; a
+     * line without it is refused all the same. [proposta]
      */
     clientId: z.string().min(1).max(CHAT_CLIENT_ID_MAX).optional(),
   }),
@@ -108,7 +110,7 @@ export const ChatWaitSchema = z.strictObject({
 export type ChatWait = z.infer<typeof ChatWaitSchema>;
 
 /**
- * `eventId` of every message of the daemon but `error` and `command_result`: the id of the event of the log that
+ * `eventId` of every message of the daemon but `error`, `command_result` and `message_accepted`: the id of the event of the log that
  * produced it, so the client keeps one cursor for the stream and the chat.
  */
 const eventId = z.int().min(1);
@@ -237,6 +239,18 @@ export const ChatServerMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('command_result'),
     eventId: z.null(),
     result: SlashCommandResultSchema,
+  }),
+  /**
+   * The daemon took a `message` of the client that carried a `clientId` (N460): the text went to
+   * the Director (or the `!` line started) and the `clientId` is echoed so the client knows which
+   * message it was. Never sent for a message without `clientId`. `eventId` is `null`: it answers
+   * one client, no event of the log produced it. A message that failed answers an `error` (with
+   * `details.clientId`). Additive. [proposta]
+   */
+  z.strictObject({
+    type: z.literal('message_accepted'),
+    eventId: z.null(),
+    clientId: z.string().min(1).max(CHAT_CLIENT_ID_MAX),
   }),
   /**
    * A message of the client the daemon refused, or a failure of the socket. `eventId` is `null`

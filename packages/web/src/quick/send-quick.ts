@@ -7,24 +7,25 @@ import { API_ROUTES } from '@otheater/protocol';
  * message to a scenario: the chat is a WebSocket per scenario (a one-use ticket, then the socket).
  * So the quick chat does what the chat tab does, once: for a new chat it opens the scenario
  * (`openScenario`, `type: chat`, idempotent by key), then opens the chat socket, sends the
- * `message` frame and closes. The daemon sends no acknowledgement for a message, so "delivered" is
- * [proposta]: the socket was open, the frame went out and no `error` frame came back within a short
- * wait. The text lives only in this call and in the frame: never in a log, an event or an error.
+ * `message` frame and closes. "Delivered" is the daemon's `message_accepted` frame (N460, item 1):
+ * it carries the `clientId` the quick chat sent (the idempotency key), so the answer is of this
+ * message and no other. An `error` frame (of this message, or with no id) is a refusal. The text
+ * lives only in this call and in the frame: never in a log, an event or an error.
  */
 
 /** [proposta] How long to wait for the chat socket to open, in milliseconds. */
 export const QUICK_CONNECT_TIMEOUT_MS = 8_000;
-/** [proposta] How long to listen for an `error` frame after the message went out, in milliseconds. */
-export const QUICK_SETTLE_MS = 700;
+/** [proposta] How long to wait for `message_accepted` after the message went out, in milliseconds. */
+export const QUICK_ACK_TIMEOUT_MS = 8_000;
 
 export interface QuickTiming {
   readonly connectTimeoutMs: number;
-  readonly settleMs: number;
+  readonly ackTimeoutMs: number;
 }
 
 export const DEFAULT_QUICK_TIMING: QuickTiming = {
   connectTimeoutMs: QUICK_CONNECT_TIMEOUT_MS,
-  settleMs: QUICK_SETTLE_MS,
+  ackTimeoutMs: QUICK_ACK_TIMEOUT_MS,
 };
 
 /** Where one message goes. */
@@ -95,26 +96,56 @@ function waitOpen(socket: ChatSocket, timeoutMs: number): Promise<void> {
   });
 }
 
-/** After the frame went out: resolves when `settleMs` pass in silence, rejects on an `error` frame. */
-function settleAfterSend(socket: ChatSocket, settleMs: number, send: () => void): Promise<void> {
+/**
+ * After the frame went out: resolves on `message_accepted` of this `clientId`; rejects on an
+ * `error` frame (of this message or with no id), on a socket that closed before the answer and
+ * when `ackTimeoutMs` pass with none.
+ */
+function waitAccepted(
+  socket: ChatSocket,
+  clientId: string,
+  ackTimeoutMs: number,
+  send: () => void,
+): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    let stop: () => void = () => undefined;
-    const timer = setTimeout(() => {
-      stop();
-      resolve();
-    }, settleMs);
-    stop = socket.onMessage((message) => {
-      if (message.type !== 'error') return;
+    let stopMessages: () => void = () => undefined;
+    let stopState: () => void = () => undefined;
+    const finish = (error?: QuickSendError): void => {
       clearTimeout(timer);
-      stop();
-      reject(new QuickSendError('refused', message.error.message));
+      stopMessages();
+      stopState();
+      if (error === undefined) resolve();
+      else reject(error);
+    };
+    const timer = setTimeout(() => {
+      finish(new QuickSendError('timeout', 'the daemon did not confirm the message in time'));
+    }, ackTimeoutMs);
+    stopMessages = socket.onMessage((message) => {
+      if (message.type === 'message_accepted') {
+        if (message.clientId === clientId) finish();
+        return;
+      }
+      if (message.type !== 'error') return;
+      const other = message.error.details?.clientId;
+      // An error of another message (another id) is not ours; one with no id may be.
+      if (typeof other === 'string' && other !== clientId) return;
+      finish(new QuickSendError('refused', message.error.message));
+    });
+    stopState = socket.onState((state, detail) => {
+      if (state !== 'retrying' && state !== 'closed') return;
+      finish(
+        new QuickSendError(
+          'connect',
+          detail.error === undefined
+            ? 'the chat closed before the daemon confirmed the message'
+            : describe(detail.error),
+        ),
+      );
     });
     try {
       send();
     } catch (error) {
-      clearTimeout(timer);
-      stop();
-      reject(new QuickSendError('connect', describe(error)));
+      finish(new QuickSendError('connect', describe(error)));
     }
   });
 }
@@ -143,8 +174,8 @@ export async function sendQuickMessage(request: QuickSendRequest): Promise<Quick
     opened.catch(() => undefined); // read below; this only keeps a failure of `start()` from escaping
     socket.start();
     await opened;
-    await settleAfterSend(socket, timing.settleMs, () => {
-      socket.send({ type: 'message', text: request.text });
+    await waitAccepted(socket, request.idempotencyKey, timing.ackTimeoutMs, () => {
+      socket.send({ type: 'message', text: request.text, clientId: request.idempotencyKey });
     });
   } finally {
     socket.close();

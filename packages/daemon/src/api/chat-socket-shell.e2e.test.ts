@@ -119,6 +119,7 @@ chat:
         chat.send({
           type: 'message',
           text: '!echo hello-from-shell; echo from "$(basename "$PWD")"',
+          clientId: 'sh-ok',
         });
         const finished = await waitFor('the finished frame', () =>
           Promise.resolve(
@@ -142,6 +143,10 @@ chat:
           askedInput: false,
           context: 'never',
         });
+        // N460: the line that started is confirmed with its id; it is no refusal.
+        expect(chat.frames.filter((frame) => frame.type === 'message_accepted')).toEqual([
+          { type: 'message_accepted', eventId: null, clientId: 'sh-ok' },
+        ]);
         // Started comes before finished, and each has the id of its event.
         expect(started?.eventId).toBeLessThan(finished.eventId);
 
@@ -187,6 +192,8 @@ chat:
           clientId: 'sh-7',
         });
         expect(chat.frames.some((frame) => frame.type === 'shell_started')).toBe(false);
+        // N460: a refused line is not confirmed.
+        expect(chat.frames.some((frame) => frame.type === 'message_accepted')).toBe(false);
         expect(
           (await harness.daemon.store.events.readFrom(0, 100_000)).some((event) =>
             event.type.startsWith('chat.shell_command.'),

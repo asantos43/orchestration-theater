@@ -547,6 +547,10 @@ function applyFrame(state: ChatState, frame: ChatServerMessage, at: number): Cha
                 : entry,
             ),
       };
+    case 'message_accepted':
+      // N460: the confirmation of a message with a clientId is for whoever waits for it (the
+      // quick chat); the transcript has nothing to show.
+      return state;
     case 'command_result': {
       const pending =
         frame.result.status === 'confirm' && state.lastCommand !== undefined
