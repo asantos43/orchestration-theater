@@ -51,18 +51,21 @@ await build({
   logLevel: 'info',
 });
 
-// The preload of the quick chat window (P6c): a sandboxed preload cannot be an ES module, so it is
-// its own bundle, in CommonJS. `electron` stays outside (the preload gets it from the runtime).
-await build({
-  entryPoints: [join(packageRoot, 'src', 'electron', 'quick-preload.ts')],
-  outfile: join(stage, 'quick-preload.cjs'),
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  external: ['electron'],
-  logLevel: 'info',
-});
+// The preloads of the quick chat window (P6c) and of the windows of the About screen (P12): a
+// sandboxed preload cannot be an ES module, so each is its own bundle, in CommonJS. `electron` stays
+// outside (the preload gets it from the runtime).
+for (const preload of ['quick-preload', 'about-preload']) {
+  await build({
+    entryPoints: [join(packageRoot, 'src', 'electron', `${preload}.ts`)],
+    outfile: join(stage, `${preload}.cjs`),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    logLevel: 'info',
+  });
+}
 
 await writeFile(
   join(stage, 'package.json'),

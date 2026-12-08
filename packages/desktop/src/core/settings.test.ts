@@ -22,6 +22,7 @@ describe('parseDesktopSettings', () => {
       zoom: 'remember',
       gpu: 'auto',
       updateRestart: 'idle',
+      aboutSplash: 'first_run',
     });
   });
 
@@ -35,6 +36,7 @@ describe('parseDesktopSettings', () => {
         zoom: 'reset',
         gpu: 'off',
         update_restart: 'next_start',
+        about: { splash: 'always' },
       }),
     ).toEqual({
       close: 'quit',
@@ -44,15 +46,23 @@ describe('parseDesktopSettings', () => {
       zoom: 'reset',
       gpu: 'off',
       updateRestart: 'next_start',
+      aboutSplash: 'always',
     });
   });
 
   it('falls back to the default for a value the daemon would refuse', () => {
     expect(
-      parseDesktopSettings({ close: 'minimize', zoom: 3, gpu: null, instance: ['single'] }),
+      parseDesktopSettings({
+        close: 'minimize',
+        zoom: 3,
+        gpu: null,
+        instance: ['single'],
+        about: { splash: 'sometimes' },
+      }),
     ).toEqual(DEFAULT_DESKTOP_SETTINGS);
     expect(parseDesktopSettings('tray')).toEqual(DEFAULT_DESKTOP_SETTINGS);
     expect(parseDesktopSettings([])).toEqual(DEFAULT_DESKTOP_SETTINGS);
+    expect(parseDesktopSettings({ about: 'always' })).toEqual(DEFAULT_DESKTOP_SETTINGS);
   });
 });
 
@@ -61,12 +71,14 @@ describe('desktopSettingsFromRows', () => {
     const rows = [
       { path: 'app.desktop.close', value: 'quit' },
       { path: 'app.desktop.no_service', value: 'message' },
+      { path: 'app.desktop.about.splash', value: 'off' },
       { path: 'app.keymap.preset', value: 'agents' },
     ];
     expect(desktopSettingsFromRows(rows)).toEqual({
       ...DEFAULT_DESKTOP_SETTINGS,
       close: 'quit',
       noService: 'message',
+      aboutSplash: 'off',
     });
   });
 });

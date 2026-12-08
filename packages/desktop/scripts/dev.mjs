@@ -22,18 +22,21 @@ try {
   process.exit(1);
 }
 
-// The preload of the quick chat window (P6c) has to be CommonJS (a sandboxed preload cannot be an
-// ES module), so `tsc` is not enough: it is bundled here, where `main.ts` looks for it.
-await build({
-  entryPoints: [join(packageRoot, 'src', 'electron', 'quick-preload.ts')],
-  outfile: join(packageRoot, 'dist', 'electron', 'quick-preload.cjs'),
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  external: ['electron'],
-  logLevel: 'warning',
-});
+// The preloads of the quick chat window (P6c) and of the windows of the About screen (P12) have to
+// be CommonJS (a sandboxed preload cannot be an ES module), so `tsc` is not enough: they are
+// bundled here, where `main.ts` looks for them.
+for (const preload of ['quick-preload', 'about-preload']) {
+  await build({
+    entryPoints: [join(packageRoot, 'src', 'electron', `${preload}.ts`)],
+    outfile: join(packageRoot, 'dist', 'electron', `${preload}.cjs`),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    logLevel: 'warning',
+  });
+}
 
 const args = ['.'];
 // [N] On Linux the sandbox of Chromium needs `chrome-sandbox` with the setuid bit; a development

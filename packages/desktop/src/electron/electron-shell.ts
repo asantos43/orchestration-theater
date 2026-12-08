@@ -34,6 +34,9 @@ import type {
   NoServiceChoice,
   NoServicePrompt,
   Shell,
+  ShellAboutHandlers,
+  ShellAboutWindow,
+  ShellAboutWindowOptions,
   ShellMenuOptions,
   ShellPlatform,
   ShellPrepareOptions,
@@ -46,6 +49,7 @@ import type {
   ShellWindow,
 } from '../shell/contract.js';
 import type { DesktopAccelerator } from '@otheater/client';
+import { ABOUT_CHANNELS } from '../shell/about-channels.js';
 import { QUICK_CHAT_CHANNELS } from '../shell/quick-chat-channels.js';
 
 /**
@@ -66,6 +70,8 @@ export interface ElectronShellOptions {
   readonly iconPath: string;
   /** The preload of the quick window (CommonJS, built by `scripts/package.mjs` or `scripts/dev.mjs`). */
   readonly quickPreloadPath?: string | undefined;
+  /** The preload of the windows of the About screen (CommonJS, built the same way). */
+  readonly aboutPreloadPath?: string | undefined;
 }
 
 /** How many notices the shell keeps alive at once (Electron frees a notice nothing holds, and with it the click). [proposta] */
@@ -421,6 +427,135 @@ class ElectronQuickWindow implements ShellQuickWindow {
   }
 }
 
+/**
+ * A window of the About screen (P12). [proposta] The small one has the frame of the system, no
+ * menu bar and a fixed size; the splash has no frame, stays on top and is out of the task bar. Both
+ * are created hidden, centered, with the same switches as the quick chat and the preload of their
+ * own (one function, `close`). Unlike the quick window, the system closing it frees it: the core is
+ * told by `onClosed` and forgets it; `destroy` frees it silently.
+ */
+class ElectronAboutWindow implements ShellAboutWindow {
+  readonly #window: BrowserWindow;
+  #origin: string | undefined;
+  #destroying = false;
+  #closed: (() => void) | undefined;
+  #listener: ((event: IpcMainEvent, ...args: unknown[]) => void) | undefined;
+
+  constructor(options: ShellAboutWindowOptions, iconPath: string, preloadPath: string | undefined) {
+    const splash = options.kind === 'splash';
+    this.#window = new BrowserWindow({
+      width: options.width,
+      height: options.height,
+      show: false,
+      center: true,
+      frame: !splash,
+      alwaysOnTop: splash,
+      skipTaskbar: splash,
+      autoHideMenuBar: true,
+      resizable: false,
+      minimizable: !splash,
+      maximizable: false,
+      fullscreenable: false,
+      title: options.title,
+      icon: iconPath,
+      webPreferences: {
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        ...(preloadPath === undefined ? {} : { preload: preloadPath }),
+      },
+    });
+    this.#window.on('closed', () => {
+      this.#removeListener();
+      if (!this.#destroying) this.#closed?.();
+    });
+  }
+
+  async loadUrl(url: string): Promise<void> {
+    try {
+      this.#origin = new URL(url).origin;
+    } catch {
+      this.#origin = undefined;
+    }
+    await this.#window.loadURL(url);
+  }
+
+  show(): void {
+    if (this.#window.isDestroyed()) return;
+    // The monitor the pointer is on, so the window comes up where the person is looking.
+    const bounds = this.#window.getBounds();
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    this.#window.setBounds({
+      x: Math.round(area.x + (area.width - bounds.width) / 2),
+      y: Math.round(area.y + (area.height - bounds.height) / 2),
+      width: bounds.width,
+      height: bounds.height,
+    });
+    this.#window.show();
+    this.#window.focus();
+  }
+
+  focus(): void {
+    if (this.#window.isDestroyed()) return;
+    if (this.#window.isMinimized()) this.#window.restore();
+    this.#window.show();
+    this.#window.focus();
+  }
+
+  isVisible(): boolean {
+    return !this.#window.isDestroyed() && this.#window.isVisible();
+  }
+
+  onNavigation(handler: (url: string) => NavigationDecision): void {
+    guardNavigation(this.#window.webContents, handler);
+  }
+
+  onBridge(handlers: ShellAboutHandlers): void {
+    const channel = ABOUT_CHANNELS.close;
+    const listener = (event: IpcMainEvent, ...args: unknown[]): void => {
+      if (!this.#fromThisWindow(event)) {
+        handlers.onRejected('sender', channel);
+        return;
+      }
+      // `close` carries nothing: a payload is not what the bridge sends.
+      if (args.length > 0) {
+        handlers.onRejected('payload', channel);
+        return;
+      }
+      handlers.onClose();
+    };
+    this.#listener = listener;
+    ipcMain.on(channel, listener);
+  }
+
+  onClosed(handler: () => void): void {
+    this.#closed = handler;
+  }
+
+  /** The message came from the main frame of this window, on the origin it loaded, and from nowhere else. */
+  #fromThisWindow(event: IpcMainEvent): boolean {
+    if (this.#window.isDestroyed()) return false;
+    const contents = this.#window.webContents;
+    if (event.sender.id !== contents.id) return false;
+    const frame = event.senderFrame;
+    if (frame === null || frame !== contents.mainFrame) return false;
+    return sameOrigin(frame.url, this.#origin);
+  }
+
+  destroy(): void {
+    this.#destroying = true;
+    this.#removeListener();
+    if (!this.#window.isDestroyed()) this.#window.destroy();
+  }
+
+  #removeListener(): void {
+    if (this.#listener === undefined) return;
+    ipcMain.removeListener(ABOUT_CHANNELS.close, this.#listener);
+    this.#listener = undefined;
+  }
+}
+
 class ElectronTray implements ShellTray {
   readonly #tray: Tray;
   readonly #onSelect: (id: string) => void;
@@ -458,6 +593,7 @@ class ElectronShell implements Shell {
   readonly version: string;
   readonly #iconPath: string;
   readonly #quickPreloadPath: string | undefined;
+  readonly #aboutPreloadPath: string | undefined;
   /** The notices on screen: Electron frees a notice nothing holds, and with it the click. */
   readonly #notices = new Set<Notification>();
   #allowQuit = false;
@@ -467,6 +603,7 @@ class ElectronShell implements Shell {
     this.version = options.version;
     this.#iconPath = options.iconPath;
     this.#quickPreloadPath = options.quickPreloadPath;
+    this.#aboutPreloadPath = options.aboutPreloadPath;
     // The app lives on in the tray after the last window is hidden or closed: no default quit.
     app.on('window-all-closed', () => {
       /* the core decides when to quit */
@@ -508,6 +645,10 @@ class ElectronShell implements Shell {
     return new ElectronQuickWindow(options, this.#iconPath, this.#quickPreloadPath);
   }
 
+  createAboutWindow(options: ShellAboutWindowOptions): ShellAboutWindow {
+    return new ElectronAboutWindow(options, this.#iconPath, this.#aboutPreloadPath);
+  }
+
   createTray(options: ShellTrayOptions): ShellTray | undefined {
     try {
       const tray = new Tray(nativeImage.createFromPath(this.#iconPath));
@@ -525,15 +666,42 @@ class ElectronShell implements Shell {
     const refused: { id: string; combo: string }[] = [];
     const accelerators = this.platform === 'darwin' ? 'mac' : 'other';
     const template: MenuItemConstructorOptions[] = [];
-    // On macOS the first menu of the bar is the one of the application.
-    if (this.platform === 'darwin') template.push({ role: 'appMenu' });
+    // On macOS the first menu of the bar is the one of the application, and the item "About" (the
+    // role `about` of the registry, P12) is the first of it, not of the Help menu: it opens the
+    // own window of the app, so it is a plain item that goes to the core, not the role of the system.
+    const aboutItem =
+      this.platform === 'darwin'
+        ? groups.flatMap((group) => group.items).find((item) => item.role === 'about')
+        : undefined;
+    if (this.platform === 'darwin') {
+      template.push(
+        aboutItem === undefined
+          ? { role: 'appMenu' }
+          : {
+              label: app.name,
+              submenu: [
+                this.#menuItem(aboutItem, accelerators, options, refused),
+                { type: 'separator' },
+                { role: 'services' },
+                { type: 'separator' },
+                { role: 'hide' },
+                { role: 'hideOthers' },
+                { role: 'unhide' },
+                { type: 'separator' },
+                { role: 'quit' },
+              ],
+            },
+      );
+    }
     for (const group of groups) {
       const submenu: MenuItemConstructorOptions[] = [];
       for (const item of group.items) {
+        // Taken to the menu of the application, with the line before it.
+        if (item === aboutItem) continue;
         if (item.separatorBefore) submenu.push({ type: 'separator' });
         submenu.push(this.#menuItem(item, accelerators, options, refused));
       }
-      template.push({ label: group.label, submenu });
+      if (submenu.length > 0) template.push({ label: group.label, submenu });
     }
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
     return { refusedAccelerators: refused };
@@ -547,7 +715,8 @@ class ElectronShell implements Shell {
     refused: { id: string; combo: string }[],
   ): MenuItemConstructorOptions {
     const base: MenuItemConstructorOptions = { label: item.label };
-    if (item.role !== undefined) base.role = item.role;
+    // `about` is not the panel of the system: the app opens its own window (P12), so it is sent to the core.
+    if (item.role !== undefined && item.role !== 'about') base.role = item.role;
     else {
       base.click = () => {
         options.onSelect(item);

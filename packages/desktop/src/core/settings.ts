@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
   APP_KEYMAP_PRESETS,
+  DESKTOP_ABOUT_SPLASH_MODES,
   DESKTOP_QUICK_CHAT_MODES,
   normalizeKeyCombo,
   type AppKeymapPreset,
+  type DesktopAboutSplashMode,
   type DesktopQuickChatMode,
 } from '@otheater/protocol';
 
@@ -73,6 +75,8 @@ export interface DesktopSettings {
   readonly zoom: DesktopZoomMode;
   readonly gpu: DesktopGpuMode;
   readonly updateRestart: DesktopUpdateRestartMode;
+  /** `app.desktop.about.splash` (P12, [proposta]): whether the About screen opens by itself when the app opens. */
+  readonly aboutSplash: DesktopAboutSplashMode;
 }
 
 /** The defaults of the table of docs/33 (the first mode of each key). */
@@ -84,6 +88,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   zoom: 'remember',
   gpu: 'auto',
   updateRestart: 'idle',
+  aboutSplash: 'first_run',
 };
 
 function pick<T extends string>(modes: readonly T[], value: unknown, fallback: T): T {
@@ -108,6 +113,11 @@ export function parseDesktopSettings(value: unknown): DesktopSettings {
     zoom: pick(DESKTOP_ZOOM_MODES, raw.zoom, d.zoom),
     gpu: pick(DESKTOP_GPU_MODES, raw.gpu, d.gpu),
     updateRestart: pick(DESKTOP_UPDATE_RESTART_MODES, raw.update_restart, d.updateRestart),
+    aboutSplash: pick(
+      DESKTOP_ABOUT_SPLASH_MODES,
+      isRecord(raw.about) ? raw.about.splash : undefined,
+      d.aboutSplash,
+    ),
   };
 }
 
@@ -134,7 +144,20 @@ export function desktopSettingsFromRows(rows: readonly ConfigRow[]): DesktopSett
   const object: Record<string, unknown> = {};
   const prefix = 'app.desktop.';
   for (const row of rows) {
-    if (row.path.startsWith(prefix)) object[row.path.slice(prefix.length)] = row.value;
+    if (!row.path.startsWith(prefix)) continue;
+    const parts = row.path.slice(prefix.length).split('.');
+    // A leaf below a group (`about.splash`) goes back into its group.
+    let node = object;
+    for (const part of parts.slice(0, -1)) {
+      const next = node[part];
+      if (isRecord(next)) node = next;
+      else {
+        const created: Record<string, unknown> = {};
+        node[part] = created;
+        node = created;
+      }
+    }
+    node[parts[parts.length - 1] ?? ''] = row.value;
   }
   return parseDesktopSettings(object);
 }

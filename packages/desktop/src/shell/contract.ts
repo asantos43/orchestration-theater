@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { DesktopAccelerator, DesktopMenuGroup, DesktopMenuItem } from '@otheater/client';
-import type { DesktopQuickChatBridge } from '@otheater/protocol';
+import type { DesktopAboutWindowKind, DesktopQuickChatBridge } from '@otheater/protocol';
 
 /**
  * The contract of the shell (Phase 13, P5; N455): what the app needs from the framework that holds
@@ -112,6 +112,55 @@ export interface ShellQuickWindow {
   destroy(): void;
 }
 
+/** Why the shell dropped a message of the page of the About screen: it came from another sender, or it carried a payload where there is none. */
+export type AboutRejection = 'sender' | 'payload';
+
+/**
+ * What the page of the About screen tells the app through the bridge (`window.otheaterDesktop.about`;
+ * P12, [proposta]): only `close`. The shell accepts it only from the window itself, and a message it
+ * dropped goes to `onRejected` (with the full name of the channel), so the core logs it and writes the event.
+ */
+export interface ShellAboutHandlers {
+  onClose(): void;
+  onRejected(reason: AboutRejection, channel: string): void;
+}
+
+/**
+ * The windows of the About screen (P12, [proposta]): the small one the menu opens (`window`: with the
+ * frame of the system, not resizable) and the splash of the first opening (`splash`: no frame, no
+ * entry in the task bar, always on top). The size and the title come from the core.
+ */
+export interface ShellAboutWindowOptions {
+  readonly kind: DesktopAboutWindowKind;
+  readonly width: number;
+  readonly height: number;
+  readonly title: string;
+}
+
+/**
+ * A window of the About screen. It loads the page of the web (`#/about` or `#/about/splash`) in the
+ * same session as the main window and talks to the app only through the bridge. Unlike the quick
+ * window it is not kept: closing it by the system frees it and calls the handler of
+ * {@link ShellAboutWindow.onClosed}, so the core forgets it.
+ */
+export interface ShellAboutWindow {
+  /** Loads `url`; resolves when the page finished loading. */
+  loadUrl(url: string): Promise<void>;
+  /** Centers the window on the monitor the pointer is on, shows it and gives it the focus. */
+  show(): void;
+  /** Brings a window that is already open to the front (it may be behind another one, or minimized). */
+  focus(): void;
+  isVisible(): boolean;
+  /** The same question as {@link ShellWindow.onNavigation}; the window never opens another one either. */
+  onNavigation(handler: (url: string) => NavigationDecision): void;
+  /** Starts listening to the bridge; the handlers get only what the shell checked. */
+  onBridge(handlers: ShellAboutHandlers): void;
+  /** The window was closed by the system (the button of the frame, Alt+F4): it is gone. Not called after {@link destroy}. */
+  onClosed(handler: () => void): void;
+  /** Closes and frees the window. */
+  destroy(): void;
+}
+
 /** One entry of the menu of the tray. */
 export interface ShellTrayItem {
   readonly id: string;
@@ -197,6 +246,11 @@ export interface Shell {
    * it for the life of the app. There is only one.
    */
   createQuickWindow(options: ShellQuickWindowOptions): ShellQuickWindow;
+  /**
+   * A window of the About screen (P12). [proposta] Created hidden; the core keeps at most one of
+   * each kind and frees it when it closes.
+   */
+  createAboutWindow(options: ShellAboutWindowOptions): ShellAboutWindow;
   /** The tray, or `undefined` when the system has none (a Linux without the notification area). */
   createTray(options: ShellTrayOptions): ShellTray | undefined;
   setApplicationMenu(groups: readonly DesktopMenuGroup[], options: ShellMenuOptions): MenuResult;

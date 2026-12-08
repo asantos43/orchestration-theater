@@ -35,6 +35,8 @@ import {
   WebRolesConfigSchema,
   WebSetupConfigSchema,
   WebSideChatConfigSchema,
+  WebAboutConfigSchema,
+  WEB_ABOUT_CURTAIN_MODES,
   WebWorkflowsConfigSchema,
   UiSetupConfigSchema,
   UiThemeModeSchema,
@@ -485,5 +487,15 @@ describe('ui.* schemas of the terminal', () => {
     expect(UiThemePreviewSchema.safeParse('maybe').success).toBe(false);
     expect(UiFocusBorderSchema.safeParse('double').success).toBe(false);
     expect(UiPaletteLayoutSchema.safeParse('grid').success).toBe(false);
+  });
+
+  it('has the modes of web.about.curtain (P12 of Phase 13, [proposta])', () => {
+    expect([...WEB_ABOUT_CURTAIN_MODES]).toEqual(['auto', 'once', 'off']);
+    expect(WebAboutConfigSchema.parse({})).toEqual({ curtain: 'auto' });
+    for (const mode of WEB_ABOUT_CURTAIN_MODES) {
+      expect(WebAboutConfigSchema.parse({ curtain: mode }).curtain).toBe(mode);
+    }
+    expect(WebAboutConfigSchema.safeParse({ curtain: 'always' }).success).toBe(false);
+    expect(WebAboutConfigSchema.safeParse({ other: 1 }).success).toBe(false);
   });
 });

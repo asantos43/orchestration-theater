@@ -1252,10 +1252,14 @@ const REGISTRY_DEFINITION: UiRegistryDefinition = {
     {
       // The window "Sobre o OTheater" (N404): from the palette, from the footer of the help (the
       // key `a` there is the help's own) and from the splash. It has no key of its own.
+      // [proposta] (P12 of Phase 13): it is also on the web (an overlay, and the route `#/about`) and
+      // on the desktop (the Help menu, and the app menu on macOS, with the role `about`: the app
+      // opens its own small window instead of the panel of the system).
       id: 'help.about',
       textKey: 'actions.help.about',
       group: 'general',
-      surfaces: ['tui'],
+      surfaces: ['tui', 'web', 'desktop'],
+      menu: { group: 'help', order: 90, role: 'about' },
     },
     {
       // On the desktop it closes the app (the daemon stays on, D4 of Phase 13); Cmd+Q on macOS.

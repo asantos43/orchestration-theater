@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import { z } from 'zod';
 import {
+  DesktopAboutLoadFailedPayloadSchema,
+  DesktopAboutRejectedPayloadSchema,
+  DesktopAboutStateFailedPayloadSchema,
   DesktopClosedToTrayPayloadSchema,
   DesktopConfigUnreadablePayloadSchema,
   DesktopDeepLinkOpenedPayloadSchema,
@@ -84,6 +87,18 @@ export const ClientEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('desktop.presence_unavailable'),
     data: DesktopPresenceUnavailablePayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.about.rejected'),
+    data: DesktopAboutRejectedPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.about.load_failed'),
+    data: DesktopAboutLoadFailedPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('desktop.about.state_failed'),
+    data: DesktopAboutStateFailedPayloadSchema,
   }),
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;

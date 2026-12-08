@@ -315,6 +315,7 @@ export const shell = {
 };
 
 class FakeApp extends EventEmitter {
+  readonly name = 'OTheater';
   isReady(): boolean {
     return fake.ready;
   }

@@ -49,6 +49,7 @@ import {
   UiQuotaConfigSchema,
   UiSettingsTabConfigSchema,
   UiWorkflowsTabConfigSchema,
+  WebAboutConfigSchema,
   WebDictationConfigSchema,
   WebRolesConfigSchema,
   WebSetupConfigSchema,
@@ -86,6 +87,7 @@ import {
   DICTATION_ENGINE_MODES,
   DICTATION_FALLBACK_MODES,
   DESKTOP_QUICK_CHAT_MODES,
+  DESKTOP_ABOUT_SPLASH_MODES,
   isKeyCombo,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
@@ -3921,6 +3923,10 @@ export const DaemonConfigSchema = z
          *   (`ask`); no answer in that time is "no", and the swap waits for the app to be closed.
          * - `update_poll` [proposta: 500ms; 100ms to 10s]: how often the update looks at whether the
          *   app is gone (its presence file).
+         * - `about.splash` [proposta] (P12 of Phase 13; default `first_run`): whether the app opens the
+         *   screen "Sobre o OTheater" by itself while it opens. `first_run` does it on the first opening
+         *   on this machine (the app keeps that in its own state file), `off` never, `always` at every
+         *   opening. The item "Sobre o OTheater" of the menu and of the tray works in the three.
          */
         desktop: z
           .strictObject({
@@ -3944,6 +3950,11 @@ export const DaemonConfigSchema = z
             update_poll: DurationSchema.refine((value) => value >= 100 && value <= 10_000, {
               message: 'app.desktop.update_poll must be between 100ms and 10s',
             }).prefault('500ms'),
+            about: z
+              .strictObject({
+                splash: z.enum(DESKTOP_ABOUT_SPLASH_MODES).default('first_run'),
+              })
+              .prefault({}),
           })
           .prefault({}),
       })
@@ -4276,6 +4287,9 @@ export const DaemonConfigSchema = z
      * whether the web opens the setup assistant by itself on a first run; `setup.project` (N442, [proposta]):
      * `optional` (default) | `required`, whether the step "Projeto" of the assistant has the button Pular (skip the project). `side_chat.dock` (`auto` |
      * `tab` | `off`) and `side_chat.context` (`active_tab` | `none`) are the keys of the side chat.
+     * `about.curtain` (P12 of Phase 13, [proposta]): `auto` (default) | `once` | `off`, the curtain of the
+     * screen "Sobre o OTheater" (see `WEB_ABOUT_CURTAIN_MODES`); this is the `web` section because the
+     * screen is a web page, which the desktop app also loads in its own small window.
      */
     web: z
       .strictObject({
@@ -4305,6 +4319,7 @@ export const DaemonConfigSchema = z
         setup: WebSetupConfigSchema.prefault({}),
         roles: WebRolesConfigSchema.prefault({}),
         side_chat: WebSideChatConfigSchema.prefault({}),
+        about: WebAboutConfigSchema.prefault({}),
       })
       .prefault({}),
     /**

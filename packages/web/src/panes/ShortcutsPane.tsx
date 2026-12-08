@@ -3,6 +3,7 @@ import { DEFAULT_UI_REGISTRY, deriveHelp, translateUiText } from '@otheater/clie
 import { APP_KEYMAP_PRESETS, type AppKeymapPreset } from '@otheater/protocol';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { aboutInfo } from '../about/about-info.js';
 import { useApiClient } from '../api-context.js';
 import { Card } from '../components/Card.js';
 import { HANDLED_ACTIONS } from '../keymap/handled-actions.js';
@@ -166,6 +167,20 @@ export function ShortcutsPane() {
                 </table>
               </Card>
             ))}
+        <div className="sob-hf">
+          <span>{t('about.help.version', { version: aboutInfo().version })}</span>
+          <span className="faint">·</span>
+          <button
+            type="button"
+            className="lnk"
+            data-action="help.about"
+            onClick={() => {
+              ui.run('help.about');
+            }}
+          >
+            {t('about.help.link')}
+          </button>
+        </div>
       </div>
     </>
   );

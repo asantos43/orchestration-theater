@@ -29,6 +29,8 @@ const USED_KEYS = [
   'otMissing.message',
   'tray.show',
   'tray.quick',
+  'tray.about',
+  'about.windowTitle',
   'tray.quit',
   'tray.tooltip',
   'deepLink.rejected.title',

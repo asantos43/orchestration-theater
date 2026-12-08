@@ -2155,7 +2155,8 @@
       "groups": {
         "layout": "Layout",
         "appearance": "Aparência",
-        "chat": "Chat"
+        "chat": "Chat",
+        "help": "Ajuda"
       },
       "sideChat": "Chat lateral",
       "sidebar": "Mostrar ou ocultar a barra lateral",
@@ -2562,6 +2563,80 @@
       "timeout": "Não enviou: o chat demorou demais para abrir ({{detail}}). O texto continua aqui.",
       "refused": "Não enviou: o daemon recusou a mensagem ({{detail}}). O texto continua aqui.",
       "unknown": "erro desconhecido"
+    }
+  },
+  "about": {
+    "title": "Sobre o OTheater",
+    "name": "Orchestration Theater",
+    "tagline": "orquestração multi-agente e multi-conta",
+    "stageLabel": "Letreiro do OTheater",
+    "unknown": "desconhecido",
+    "closeLabel": "Fechar",
+    "closeTitle": "Fechar (Esc)",
+    "creditsAll": "Todas as dependências",
+    "noticesLink": "THIRD_PARTY_NOTICES",
+    "licenseLine": "{{license}} · arquivo LICENSE",
+    "creditsTitle": "Créditos e licenças",
+    "creditsNote": "Dependências diretas da página, nas versões fixadas nos package.json; licenças como cada projeto declara.",
+    "creditsNoteShell": "Inclui o Electron, da casca do app.",
+    "creditsNoteIndirect": "As dependências indiretas ficam em",
+    "section": {
+      "build": "Versão e build",
+      "license": "Licença",
+      "credits": "Créditos",
+      "links": "Links"
+    },
+    "label": {
+      "commit": "Commit",
+      "build": "Build",
+      "daemon": "Daemon",
+      "project": "Projeto",
+      "repo": "Repositório",
+      "docs": "Documentação"
+    },
+    "surface": {
+      "web": "web",
+      "desktop": "app desktop"
+    },
+    "daemon": {
+      "connected": "● conectado",
+      "connecting": "◌ conectando",
+      "offline": "○ sem daemon",
+      "hintOffline": "Sem resposta de {{address}}. Suba o daemon e a tela se atualiza.",
+      "hintConnecting": "Conectando ao daemon…",
+      "hintState": "O daemon está {{state}}.",
+      "state": {
+        "starting": "iniciando",
+        "recovering": "recuperando",
+        "running": "em execução",
+        "stopping": "parando"
+      }
+    },
+    "opens": {
+      "web": "Abre pela paleta (Sobre o OTheater) e pelo link no rodapé da Ajuda.",
+      "desktop": "Abre pelo menu Ajuda (no macOS, pelo menu do app), pela bandeja e pela paleta. Na primeira abertura do app aparece sozinha."
+    },
+    "table": {
+      "package": "Pacote",
+      "version": "Versão",
+      "license": "Licença"
+    },
+    "foot": {
+      "repo": "Repositório",
+      "docs": "Documentação",
+      "credits": "Créditos completos",
+      "back": "Voltar",
+      "close": "Fechar"
+    },
+    "splash": {
+      "label": "Abertura do OTheater",
+      "product": "OTheater {{version}}",
+      "daemon": " · iniciando o daemon…",
+      "hint": "Esc ou um clique continua"
+    },
+    "help": {
+      "version": "OTheater {{version}}",
+      "link": "Sobre o OTheater"
     }
   }
 }

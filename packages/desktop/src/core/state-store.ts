@@ -4,12 +4,15 @@ import { dirname, join } from 'node:path';
 
 /**
  * What the app keeps for itself between runs (Phase 13, P5): today the zoom of the window
- * (`app.desktop.zoom: remember`). [proposta] A small JSON file in the data folder of the app (the
+ * (`app.desktop.zoom: remember`) and whether the About screen already opened by itself (P12,
+ * `aboutSeen`, for `app.desktop.about.splash: first_run`). [proposta] A small JSON file in the data folder of the app (the
  * one of the framework, `userData`), not in the layout of the daemon: the layout of the protocol
  * has no field for the zoom and the zoom is of this machine, not of the person.
  */
 export interface DesktopState {
   readonly zoom?: number | undefined;
+  /** The About screen already opened by itself on a first opening (P12, [proposta]). */
+  readonly aboutSeen?: boolean | undefined;
 }
 
 export interface StateStore {
@@ -38,8 +41,12 @@ export class FileStateStore implements StateStore {
     try {
       const parsed = JSON.parse(await readFile(this.#file, 'utf8')) as unknown;
       if (typeof parsed !== 'object' || parsed === null) return {};
-      const zoom = clampZoom((parsed as { zoom?: unknown }).zoom);
-      return zoom === undefined ? {} : { zoom };
+      const { zoom: rawZoom, aboutSeen } = parsed as { zoom?: unknown; aboutSeen?: unknown };
+      const zoom = clampZoom(rawZoom);
+      return {
+        ...(zoom === undefined ? {} : { zoom }),
+        ...(aboutSeen === true ? { aboutSeen } : {}),
+      };
     } catch {
       return {};
     }

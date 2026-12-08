@@ -33,6 +33,8 @@ export const HANDLED_ACTIONS: ReadonlySet<string> = new Set([
   'tabs.close',
   'palette.open',
   'help.show',
+  // The screen "Sobre o OTheater" (Phase 13, P12): an overlay of the page. [proposta]
+  'help.about',
   'scenarios.next',
   'scenarios.prev',
   'scenarios.go1',

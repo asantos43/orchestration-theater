@@ -14,6 +14,7 @@ import type {
   ShellTray,
   ShellWindow,
 } from '../shell/contract.js';
+import { About } from './about.js';
 import {
   createDaemonApi,
   SESSION_COOKIE,
@@ -41,7 +42,7 @@ import {
   type DesktopSettings,
   type RuntimeSettings,
 } from './settings.js';
-import { clampZoom, type StateStore } from './state-store.js';
+import { clampZoom, type DesktopState, type StateStore } from './state-store.js';
 import { translatorFor, type DesktopTexts, type DesktopTranslate } from './texts.js';
 
 /**
@@ -60,7 +61,12 @@ import { translatorFor, type DesktopTexts, type DesktopTranslate } from './texts
 /** The id of the entries of the menu of the tray. */
 export const TRAY_SHOW = 'show';
 export const TRAY_QUICK = 'quick';
+/** [proposta] (P12) The entry "About OTheater" of the tray, between the quick chat and quit. */
+export const TRAY_ABOUT = 'about';
 export const TRAY_QUIT = 'quit';
+
+/** The id of the action of the registry the item "About OTheater" of the menu carries (P12). */
+export const ABOUT_ACTION = 'help.about';
 
 /** [proposta] The flag the entry of the logon (P7) passes so the app starts in the tray, with no window. */
 export const HIDDEN_FLAG = '--hidden';
@@ -133,6 +139,7 @@ export class DesktopApp {
   readonly #exe: string;
   readonly #isIdle: () => boolean;
   readonly #quickChat: QuickChat;
+  readonly #about: About;
   readonly #events: DesktopEvents;
   readonly #startedAt: number;
   readonly #refused = new Set<string>();
@@ -158,6 +165,12 @@ export class DesktopApp {
   readonly #pendingLinks: string[] = [];
   /** The page is up and the configuration was read: a link is read at once from now on. */
   #linksReady = false;
+  /** The splash of the About screen was decided for this opening (shown or not): it is decided once. */
+  #splashDecided = false;
+  /** The main window finished loading its page (a splash that was still deciding must not open after that). */
+  #pageLoaded = false;
+  /** The writes of the state of the app, one after the other: each reads the file again and keeps what the others wrote. */
+  #stateQueue: Promise<void> = Promise.resolve();
 
   constructor(options: DesktopAppOptions) {
     this.#shell = options.shell;
@@ -195,6 +208,17 @@ export class DesktopApp {
         this.#showWindow();
       },
       openMainRoute: (hash) => this.#window?.openRoute(hash) ?? Promise.resolve(),
+      onNavigation: (url) => this.#onNavigation(url),
+    });
+    this.#about = new About({
+      shell: this.#shell,
+      log: this.#log,
+      emit: (event) => {
+        this.#events.emit(event);
+      },
+      translate: () => this.#t(),
+      now: () => this.#now(),
+      origin: () => this.#origin,
       onNavigation: (url) => this.#onNavigation(url),
     });
   }
@@ -321,6 +345,8 @@ export class DesktopApp {
           reason = 'unreachable';
         } else {
           this.#origin = origin;
+          // The splash covers the wait of the first load; it needs the address, which is known now.
+          void this.#openSplash();
           try {
             await window.loadUrl(result.url);
             this.#dataDir = result.dataDir;
@@ -328,6 +354,7 @@ export class DesktopApp {
           } catch (error) {
             this.#log('warn', `the page did not load: ${(error as Error).message}`);
             this.#origin = undefined;
+            this.#about.closeSplash({ immediate: true });
             reason = 'unreachable';
           }
         }
@@ -395,8 +422,10 @@ export class DesktopApp {
     const window = this.#window;
     const origin = this.#origin;
     if (window === undefined || origin === undefined) return;
-    const hidden = this.#argv.includes(HIDDEN_FLAG) && this.#tray !== undefined;
-    if (!hidden) this.#showWindow();
+    this.#pageLoaded = true;
+    // The main window is up: the splash has done its job (it keeps its minimum time on screen).
+    this.#about.closeSplash();
+    if (!this.#startsHidden()) this.#showWindow();
     await this.#applyStoredZoom();
     await this.#writePresence();
     const api = this.#createApi(origin, () => window.readCookie(origin, SESSION_COOKIE));
@@ -430,6 +459,50 @@ export class DesktopApp {
         framework: this.#shell.framework,
       },
     });
+  }
+
+  /** `--hidden` with a tray: the app starts with no window, so nothing shows up by itself either. */
+  #startsHidden(): boolean {
+    return this.#argv.includes(HIDDEN_FLAG) && this.#tray !== undefined;
+  }
+
+  // ---- The About screen (P12) -------------------------------------------------------------------
+
+  /**
+   * The splash of the first opening, by `app.desktop.about.splash` [proposta]: `off` never, `always`
+   * at every opening, `first_run` only while the state of the app has not seen it (then it is marked
+   * as seen). Decided once per opening of the app, and never when the app starts hidden. A state
+   * that cannot be read counts as seen (better no splash than one at every opening); one that cannot
+   * be written is told, and the splash opens anyway. Both go to `desktop.about.state_failed`.
+   */
+  async #openSplash(): Promise<void> {
+    if (this.#splashDecided || this.#quitting) return;
+    this.#splashDecided = true;
+    const mode = this.#settings.aboutSplash;
+    if (mode === 'off' || this.#startsHidden()) return;
+    if (mode === 'first_run') {
+      let seen: boolean;
+      try {
+        seen = (await this.#state.read()).aboutSeen === true;
+      } catch (error) {
+        this.#log('warn', `cannot read the state of the app: ${(error as Error).message}`);
+        this.#events.emit({ type: 'desktop.about.state_failed', data: { reason: 'read' } });
+        return;
+      }
+      if (seen) return;
+    }
+    // The main window may have loaded while the state was read: then there is nothing to cover.
+    if (this.#pageLoaded || this.quitting) return;
+    if (mode === 'first_run') {
+      this.#updateState({ aboutSeen: true }).catch((error: unknown) => {
+        this.#log(
+          'warn',
+          `cannot keep that the About screen was seen: ${(error as Error).message}`,
+        );
+        this.#events.emit({ type: 'desktop.about.state_failed', data: { reason: 'write' } });
+      });
+    }
+    await this.#about.openSplash();
   }
 
   // ---- The quick chat (P6c) ---------------------------------------------------------------------
@@ -650,9 +723,22 @@ export class DesktopApp {
     const zoom = clampZoom(factor) ?? 1;
     this.#zoom = zoom;
     if (this.#settings.zoom !== 'remember') return;
-    this.#state.write({ zoom }).catch((error: unknown) => {
+    this.#updateState({ zoom }).catch((error: unknown) => {
       this.#log('warn', `cannot keep the zoom: ${(error as Error).message}`);
     });
+  }
+
+  /**
+   * Changes part of the state of the app, keeping the rest: the file has more than one writer (the
+   * zoom, the About screen), so each write reads it again first, and the writes go one at a time.
+   */
+  #updateState(patch: Partial<DesktopState>): Promise<void> {
+    const run = this.#stateQueue.then(async () => {
+      const current = await this.#state.read();
+      await this.#state.write({ ...current, ...patch });
+    });
+    this.#stateQueue = run.catch(() => undefined);
+    return run;
   }
 
   // ---- The tray and the menu --------------------------------------------------------------------
@@ -662,6 +748,7 @@ export class DesktopApp {
     return [
       { id: TRAY_SHOW, label: t('tray.show') },
       { id: TRAY_QUICK, label: t('tray.quick') },
+      { id: TRAY_ABOUT, label: t('tray.about') },
       { id: TRAY_QUIT, label: t('tray.quit') },
     ];
   }
@@ -677,6 +764,7 @@ export class DesktopApp {
       onSelect: (id) => {
         if (id === TRAY_SHOW) this.#showWindow();
         else if (id === TRAY_QUICK) void this.#quickChat.open();
+        else if (id === TRAY_ABOUT) void this.#about.open();
         else if (id === TRAY_QUIT) void this.#quit('user');
       },
     });
@@ -719,6 +807,11 @@ export class DesktopApp {
    * with the real window; [proposta] an action channel of the web would be sturdier.
    */
   #onMenuItem(item: DesktopMenuItem): void {
+    // "About OTheater" is the app's own window, not an action of the page (P12): the app opens it.
+    if (item.id === ABOUT_ACTION) {
+      void this.#about.open();
+      return;
+    }
     if (item.accelerator === undefined) {
       this.#log('info', `the menu item ${item.id} has no key to send`);
       return;
@@ -745,7 +838,7 @@ export class DesktopApp {
     ) {
       try {
         // The menu and the keys of the system change the zoom with no event: ask the window.
-        await this.#state.write({ zoom: clampZoom(this.#window.getZoom()) ?? this.#zoom });
+        await this.#updateState({ zoom: clampZoom(this.#window.getZoom()) ?? this.#zoom });
       } catch (error) {
         this.#log('warn', `cannot keep the zoom: ${(error as Error).message}`);
       }
@@ -761,6 +854,7 @@ export class DesktopApp {
     clearTimeout(timer);
     this.#shell.unregisterGlobalShortcuts();
     this.#quickChat.destroy();
+    this.#about.destroy();
     this.#tray?.destroy();
     this.#tray = undefined;
     this.#shell.quit();

@@ -922,6 +922,7 @@ const GROUP_OPEN = 'palette.groupScreens';
 const GROUP_LAYOUT = 'palette.sample.groups.layout';
 const GROUP_APPEARANCE = 'palette.sample.groups.appearance';
 const GROUP_CHAT = 'palette.sample.groups.chat';
+const GROUP_HELP = 'palette.sample.groups.help';
 const GROUP_SETUP = 'palette.groupSetup';
 
 /** One "Abrir" line: the title is the tab's own name. */
@@ -990,6 +991,8 @@ export const SAMPLE_PALETTE: readonly SamplePaletteLine[] = [
   commandLine('sample.chat.sideChat', GROUP_CHAT, 'palette.sample.sideChatOpen'),
   commandLine('sample.chat.clearQueue', GROUP_CHAT, 'palette.sample.clearQueue'),
   commandLine('sample.chat.clearMarks', GROUP_CHAT, 'palette.sample.clearMarks'),
+  // The screen "Sobre o OTheater" (Phase 13, P12), as `help.about` of the registry. [proposta]
+  commandLine('help.about', GROUP_HELP, 'about.title', '', 'help.about'),
   commandLine('setup:wizard', GROUP_SETUP, 'setup.palette.wizard'),
   commandLine('setup:project', GROUP_SETUP, 'palette.sample.newProject'),
 ];
