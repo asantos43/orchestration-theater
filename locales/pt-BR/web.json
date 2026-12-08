@@ -2506,5 +2506,62 @@
       "network": "Não foi possível falar com o serviço de fala do navegador.",
       "unknown": "O ditado falhou por um motivo desconhecido."
     }
+  },
+  "quick": {
+    "title": "Chat rápido",
+    "draftBadge": "rascunho de antes",
+    "connected": "● conectado",
+    "noDaemon": "○ sem daemon",
+    "closeTitle": "Fechar (Esc)",
+    "closeLabel": "Fechar o chat rápido",
+    "textLabel": "Mensagem para o OTheater",
+    "placeholder": "Fale com o Diretor…",
+    "newChat": "Chat novo",
+    "newChatName": "Chat rápido {{time}}",
+    "to": "Para:",
+    "lastTag": "· último usado",
+    "chooseDestination": "Escolha o destino",
+    "chipTitle": "Mudar o destino só desta mensagem",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "sendAgain": "Enviar de novo",
+    "retry": "Tentar de novo",
+    "hints": {
+      "enter": "envia",
+      "shift": "linha nova",
+      "esc": "fecha"
+    },
+    "sendingTo": "Enviando para {{destination}}…",
+    "destNew": "um chat novo (“{{name}}”)",
+    "destScenario": "o cenário {{name}}",
+    "offline": "Sem daemon em {{address}}. O texto fica aqui até ele voltar.",
+    "sentTo": "Enviado para {{label}}.",
+    "openSent": "Abrir",
+    "kinds": {
+      "p": "Projeto",
+      "t": "Tarefa",
+      "c": "Chat"
+    },
+    "pick": {
+      "dialog": "Chat rápido: escolher o destino",
+      "title": "Enviar para…",
+      "move": "escolhem",
+      "confirm": "confirma",
+      "back": "volta",
+      "need": "Escolha para onde a mensagem vai antes de enviar (app.quick_chat.target: ask).",
+      "list": "Destino da mensagem",
+      "scenarios": "Cenários",
+      "newTag": "Novo",
+      "newSub": "chat genérico, com o Diretor padrão",
+      "lastUsed": "o último usado",
+      "chosen": "escolhido"
+    },
+    "errors": {
+      "open": "Não enviou: não foi possível abrir o chat novo ({{detail}}). O texto continua aqui.",
+      "connect": "Não enviou: o chat não conectou ({{detail}}). O texto continua aqui.",
+      "timeout": "Não enviou: o chat demorou demais para abrir ({{detail}}). O texto continua aqui.",
+      "refused": "Não enviou: o daemon recusou a mensagem ({{detail}}). O texto continua aqui.",
+      "unknown": "erro desconhecido"
+    }
   }
 }

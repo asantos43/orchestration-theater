@@ -9,10 +9,13 @@ import { SessionError } from './components/SessionError.js';
 import { LayoutStoreContext, TabRegistryContext } from './context.js';
 import { resolveDataMode } from './data-mode.js';
 import { createWebI18n, detectBrowserLocale } from './i18n.js';
+import { QuickChat } from './quick/QuickChat.js';
+import { isQuickHash } from './quick/quick-route.js';
 import { rememberSurface } from './surface.js';
 import { startSession, type ApiSession, type SessionFailure } from './session.js';
 import { createStorageLayoutFile } from './storage.js';
 import { createDefaultTabRegistry } from './tabs.js';
+import { applyTheme, readThemeMode } from './theme.js';
 import '@otheater/file-viewers/styles.css';
 import './styles/mockup.css';
 import '@xyflow/react/dist/base.css';
@@ -27,6 +30,7 @@ import '@xterm/xterm/css/xterm.css';
 import './styles/terminal.css';
 import './styles/browser.css';
 import './styles/sample-chat.css';
+import './styles/quick.css';
 
 /** The session of the page in the `api` data mode, or why there is none; nothing in `sample`. */
 async function openSession(): Promise<
@@ -42,9 +46,57 @@ async function openSession(): Promise<
   return started.ok ? { session: started.session } : { failure: started.failure };
 }
 
+/**
+ * The quick chat route (`#/quick`, Phase 13, P6c): only the quick chat screen, with no side bar and
+ * no tabs. It does not create the layout store, so it never saves a layout over the one of the main
+ * window (both pages share the browser storage).
+ */
+async function startQuick(container: HTMLElement): Promise<void> {
+  applyTheme(readThemeMode());
+  // A theme the person changes in the main window shows here too (the storage event).
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === 'otheater.web.theme') applyTheme(readThemeMode());
+  });
+  const i18n = await createWebI18n(detectBrowserLocale());
+  document.documentElement.lang = i18n.language;
+  rememberSurface(window.location.search);
+  const opened = await openSession();
+  let screen: ReactNode;
+  if ('failure' in opened) {
+    screen = <SessionError failure={opened.failure} />;
+  } else {
+    const { session } = opened;
+    if (session !== undefined) {
+      window.addEventListener('pagehide', () => {
+        session.stores.close();
+      });
+    }
+    screen = (
+      <ApiContext.Provider value={session}>
+        <QuickChat />
+      </ApiContext.Provider>
+    );
+  }
+  createRoot(container).render(
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>{screen}</I18nextProvider>
+    </StrictMode>,
+  );
+}
+
 async function start(): Promise<void> {
   const container = document.getElementById('root');
   if (container === null) throw new Error('The page has no #root element');
+
+  // The page is either the quick chat or the app; moving between the two reloads it.
+  const quick = isQuickHash(window.location.hash);
+  window.addEventListener('hashchange', () => {
+    if (isQuickHash(window.location.hash) !== quick) window.location.reload();
+  });
+  if (quick) {
+    await startQuick(container);
+    return;
+  }
 
   // [proposta] Until the layout moves to the daemon, it lives in the browser storage
   // (`ui.layout.store: local`). A problem goes to the console; the protocol event for it comes

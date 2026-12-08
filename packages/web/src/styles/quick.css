@@ -1,0 +1,317 @@
+/*
+ * The quick chat screen (Phase 13, P6c): `#/quick`. Adapted from the mockup (`.qk-*`, P6a), only
+ * with the tokens of `mockup.css` (so it follows the theme: light, dark, system). The window is
+ * about 640 x 200 px and grows to about 352 px with the picker open; the height comes from the
+ * inline `height` the component sets, so this file never decides it. [proposta]
+ */
+.qk-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: min(8vh, 64px) 12px 12px;
+  background: var(--bg);
+  color: var(--text);
+}
+/* In the app's own window the card fills the window: no outer room, no outer shadow. */
+.qk-root.embedded {
+  padding: 0;
+  background: var(--panel);
+}
+.qk-win {
+  position: relative;
+  width: min(640px, 100%);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  box-shadow: var(--pop);
+  overflow: hidden;
+  color: var(--text);
+}
+.qk-root.embedded .qk-win {
+  width: 100%;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+.qk-win:focus-within {
+  border-color: var(--accent);
+}
+.qk-root.embedded .qk-win:focus-within {
+  border-color: transparent;
+}
+
+.qk-tit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.qk-tit .lg {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.qk-tit .t {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qk-tit .badge {
+  flex: none;
+}
+.qk-tit .wb {
+  border: 0;
+  background: none;
+  width: 24px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--muted);
+  line-height: 1;
+  -webkit-app-region: no-drag;
+}
+.qk-tit .wb:hover {
+  background: var(--line);
+}
+
+.qk-win .note {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.qk-win .note.warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.qk-win .note.ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.qk-win .note.err {
+  border-color: var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+}
+.qk-win .note .sp {
+  flex: 1;
+}
+.qk-win .note a.btn {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.qk-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+}
+/* A long text scrolls inside the box; the window does not grow. */
+.qk-ta {
+  flex: 1;
+  min-height: 40px;
+  width: 100%;
+  resize: none;
+  overflow: auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 0;
+}
+.qk-ta::placeholder {
+  color: var(--faint);
+}
+.qk-ta[readonly] {
+  color: var(--muted);
+}
+.qk-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex: none;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.qk-to {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qk-to b {
+  font-weight: 600;
+  color: var(--text);
+}
+.qk-to .faint {
+  color: var(--faint);
+}
+.qk-to.need {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.qk-to.need b {
+  color: var(--warn);
+}
+.qk-to:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.qk-hints {
+  margin-left: auto;
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.qk-foot .btn {
+  flex: none;
+}
+.qk-foot .btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.qk-kbd {
+  font: 10.5px var(--mono);
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0 5px;
+  background: var(--panel);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.qk-spin {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  margin-right: 5px;
+  opacity: 0.8;
+}
+
+.qk-pickh {
+  display: flex;
+  gap: 6px 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+.qk-pickh b {
+  color: var(--text);
+  font-size: 13px;
+  margin-right: auto;
+}
+.qk-pickw {
+  margin: 6px 14px 0 !important;
+  flex: none;
+}
+.qk-pick {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px 8px;
+  outline: 0;
+}
+.qk-pick:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+.qk-pick .pal-i {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.qk-pick .pal-i.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.qk-pick .pal-i small {
+  color: var(--faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  min-width: 52px;
+}
+.qk-pick .pal-i .sub {
+  color: var(--faint);
+  font-size: 12px;
+  margin-left: 6px;
+}
+.qk-pick .pal-i .qk-kbd {
+  margin-left: auto;
+}
+.qk-pick .sp-h {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qk-spin {
+    animation: qk-turn 0.8s linear infinite;
+  }
+  .qk-win {
+    transition: height 0.14s ease-out;
+  }
+}
+@keyframes qk-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 480px) {
+  .qk-hints {
+    display: none;
+  }
+}

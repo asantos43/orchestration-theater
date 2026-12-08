@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useDaemonStores } from './api-context.js';
+import { rememberLastScenario } from './quick/last-scenario.js';
 
 /*
  * The scenario the side bar has selected, shared with the panes that are about one scenario (the
@@ -21,10 +22,18 @@ const SelectedScenarioContext = createContext<SelectedScenario | undefined>(unde
 
 export function SelectedScenarioProvider(props: { readonly children: ReactNode }) {
   const live = useDaemonStores() !== undefined;
-  const [selected, select] = useState<string | undefined>(
+  const [selected, setSelected] = useState<string | undefined>(
     live ? undefined : SAMPLE_SELECTED_SCENARIO,
   );
-  const value = useMemo<SelectedScenario>(() => ({ selected, select }), [selected]);
+  // [proposta] The last scenario picked is kept for the quick chat (`app.quick_chat.target: last_scenario`).
+  const select = useCallback(
+    (id: string): void => {
+      setSelected(id);
+      if (live) rememberLastScenario(id);
+    },
+    [live],
+  );
+  const value = useMemo<SelectedScenario>(() => ({ selected, select }), [selected, select]);
   return (
     <SelectedScenarioContext.Provider value={value}>
       {props.children}
