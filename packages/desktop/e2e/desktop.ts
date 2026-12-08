@@ -565,7 +565,8 @@ async function about(running: Running): Promise<void> {
   const window = await pageOf(running, '#/about');
   await window.waitForSelector('[role="dialog"]', { timeout: 30_000 });
   assert.ok(await isShown(running, 'about'), `the About window (${path}) is on screen`);
-  await window.keyboard.press('Escape');
+  // The window closes on the key itself, so the press can end with "the page has been closed": that is the effect asked for.
+  await window.keyboard.press('Escape').catch(() => undefined);
   await waitPageClosed(running, '#/about');
 
   const labels = await trayLabels(running);
@@ -576,7 +577,10 @@ async function about(running: Running): Promise<void> {
   await clickTrayItem(running, 'About OTheater');
   const again = await pageOf(running, '#/about');
   await again.waitForSelector('[role="dialog"]', { timeout: 30_000 });
-  await again.locator('.sob-x').click();
+  await again
+    .locator('.sob-x')
+    .click()
+    .catch(() => undefined);
   await waitPageClosed(running, '#/about');
 }
 
