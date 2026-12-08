@@ -17,6 +17,13 @@ name: Dist setup
 # into dist/sea/win32-x64/web and build.ps1 (-WebDir) puts it in the setup; test-install.ps1 checks
 # web\index.html after the install and its absence after the uninstall.
 #
+# Phase 13, P9 (the installation part): the same job installs and removes the desktop app on a clean runner
+# (the component "desktop", N457): test-install.ps1 checks desktop\otheater.exe (a real executable, with its
+# app.asar), the Start menu shortcut and the protocol otheater:// (HKCU for me, HKLM for all users, with the
+# command and the icon), the upgrade over the install, an install with /COMPONENTS= (no app, no protocol, no
+# shortcut, the web stays) and the uninstall that takes all of it away. [N] The app is not started here (the
+# daemon it opens would hold the files the uninstall removes); the window is the business of the e2e of the app.
+#
 # Inno Setup: the pinned version below (7.1.1, the same as installer/inno/build.ps1) is downloaded from
 # the release of its author on GitHub (jrsoftware/issrc), checked by size and SHA-256 and installed for
 # the runner user only (N412). The runner image brings an older Inno Setup, which is not used. The
