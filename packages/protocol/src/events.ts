@@ -58,6 +58,7 @@ import {
   ChatAskPayloadSchema,
   ChatDirectorReplyPayloadSchema,
   ChatDirectorSilentPayloadSchema,
+  ChatMessageDeduplicatedPayloadSchema,
   PromptQueuedPayloadSchema,
 } from './chat-events.js';
 import {
@@ -1351,6 +1352,11 @@ export const DAEMON_EVENT_DEFINITIONS = [
     payload: ChatAskClosedPayloadSchema,
   }),
   defineEventType({
+    type: 'chat.message_deduplicated',
+    schemaVersion: 1,
+    payload: ChatMessageDeduplicatedPayloadSchema,
+  }),
+  defineEventType({
     type: 'chat.shell_command.started',
     schemaVersion: 1,
     payload: ShellCommandStartedPayloadSchema,
@@ -2554,6 +2560,7 @@ export type ChatDirectorReplyPayload = DaemonEventPayloads['chat.director_reply'
 export type ChatDirectorSilentPayload = DaemonEventPayloads['chat.director_silent'];
 export type ChatAskPayload = DaemonEventPayloads['chat.ask'];
 export type ChatAskClosedPayload = DaemonEventPayloads['chat.ask_closed'];
+export type ChatMessageDeduplicatedPayload = DaemonEventPayloads['chat.message_deduplicated'];
 export type ShellCommandStartedPayload = DaemonEventPayloads['chat.shell_command.started'];
 export type ShellCommandFinishedPayload = DaemonEventPayloads['chat.shell_command.finished'];
 export type DirectSessionOpenedPayload = DaemonEventPayloads['direct.session.opened'];

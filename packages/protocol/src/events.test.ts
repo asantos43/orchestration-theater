@@ -191,6 +191,7 @@ describe('daemon event registry', () => {
       'chat.director_silent',
       'chat.ask',
       'chat.ask_closed',
+      'chat.message_deduplicated',
       'chat.shell_command.started',
       'chat.shell_command.finished',
       'direct.session.opened',

@@ -43,6 +43,7 @@ import {
 } from '../shell/service.js';
 import type { SituationSink } from '../situations.js';
 import type { SlashCommandService } from '../slash/index.js';
+import { ChatClientIds, type ChatClientClaim } from './chat-client-ids.js';
 import { ChatTickets } from './chat-tickets.js';
 import { redactDetails, redactPaths } from './error-paths.js';
 import { ApiFailure, type ApiSocketEvents } from './handlers.js';
@@ -84,6 +85,12 @@ export interface ChatRoutesOptions {
   readonly stateIntervalMs: number;
   /** `api.chat.resume_window`. */
   readonly resumeWindowMs: number;
+  /** `api.chat.client_id_dedupe` (N461): `on` drops a message whose `clientId` the daemon already took. */
+  readonly clientIdDedupe: 'on' | 'off';
+  /** `api.chat.client_id_window`: how long a `clientId` is remembered, in milliseconds. */
+  readonly clientIdWindowMs: number;
+  /** `api.chat.client_id_max`: the `clientId`s remembered at once. */
+  readonly clientIdMax: number;
   /**
    * The registry of the `/` commands (P3 of Phase 7), asked for at each `command` message: the
    * services it reads are built after the chat routes. Absent, or off (`chat.slash_commands`),
@@ -156,6 +163,13 @@ export function registerChatRoutes(options: ChatRoutesOptions): ChatTickets {
     maxTickets: options.maxTickets,
     epoch: () => api.tokenEpoch,
   });
+  // N461: one memory for the daemon, not one per socket: the quick chat repeats a `clientId` on a new socket.
+  const clientIds = new ChatClientIds({
+    mode: options.clientIdDedupe,
+    windowMs: options.clientIdWindowMs,
+    max: options.clientIdMax,
+    now: options.now,
+  });
   // A rotation revokes what the old token vouched for: the tickets it issued go with it. The sockets
   // already open close themselves (each session listens too).
   api.onTokenRotated(() => {
@@ -197,7 +211,7 @@ export function registerChatRoutes(options: ChatRoutesOptions): ChatTickets {
       if (api.tokenEpoch !== epoch || taken.session?.aborted === true) {
         return api.rejectTicket(request);
       }
-      return upgrade(new ChatSession(options, params.id, epoch, taken.session).events());
+      return upgrade(new ChatSession(options, clientIds, params.id, epoch, taken.session).events());
     },
     // A socket is opened with a ticket that a command already waited the gate for.
     { command: false },
@@ -208,6 +222,7 @@ export function registerChatRoutes(options: ChatRoutesOptions): ChatTickets {
 /** One open chat socket. */
 class ChatSession {
   readonly #options: ChatRoutesOptions;
+  readonly #clientIds: ChatClientIds;
   readonly #scenarioId: string;
   readonly #stop = new AbortController();
   readonly #asksSent = new Set<string>();
@@ -252,11 +267,13 @@ class ChatSession {
 
   constructor(
     options: ChatRoutesOptions,
+    clientIds: ChatClientIds,
     scenarioId: string,
     epoch: number,
     session?: AbortSignal,
   ) {
     this.#options = options;
+    this.#clientIds = clientIds;
     this.#scenarioId = scenarioId;
     this.#epoch = epoch;
     this.#session = session;
@@ -472,26 +489,45 @@ class ChatSession {
   ): Promise<void> {
     const { channel } = this.#options;
     switch (message.type) {
-      case 'message':
-        // N43: a message that starts with `!` is a command for the worktree, not a message for the
-        // Director; its end comes back as events (`shell_started`, `shell_finished`).
-        if (isShellCommand(message.text)) {
-          if (await this.#shell(message.text, message.attachments ?? [], message.clientId)) {
-            this.#accepted(message.clientId);
+      case 'message': {
+        // N461: a `clientId` the daemon already took (or is taking) for this scenario is not taken
+        // again: the client is told once more that it was accepted, and nothing goes in the queue.
+        const claim = await this.#claim(message.clientId);
+        if (claim?.kind === 'repeat') {
+          this.#accepted(message.clientId);
+          if (claim.report && message.clientId !== undefined) {
+            this.#options.situations.record(
+              'chat.message_deduplicated',
+              { clientId: message.clientId },
+              { scenarioId: this.#scenarioId },
+            );
           }
           return;
         }
-        // The single prompt queue, with the Producer's source: `prompt.queued` is the record.
+        let accepted = false;
         try {
-          await channel.send(this.#scenarioId, message.text, message.attachments ?? []);
-        } catch (error) {
-          // N460: the failure of a message with an id says which one it was.
-          if (message.clientId === undefined) throw error;
-          this.#fail(error, { clientId: message.clientId });
-          return;
+          // N43: a message that starts with `!` is a command for the worktree, not a message for the
+          // Director; its end comes back as events (`shell_started`, `shell_finished`).
+          if (isShellCommand(message.text)) {
+            accepted = await this.#shell(message.text, message.attachments ?? [], message.clientId);
+          } else {
+            // The single prompt queue, with the Producer's source: `prompt.queued` is the record.
+            try {
+              await channel.send(this.#scenarioId, message.text, message.attachments ?? []);
+              accepted = true;
+            } catch (error) {
+              // N460: the failure of a message with an id says which one it was.
+              if (message.clientId === undefined) throw error;
+              this.#fail(error, { clientId: message.clientId });
+            }
+          }
+        } finally {
+          // A message that failed is not remembered as taken: its repeat tries for real.
+          claim?.settle(accepted);
         }
-        this.#accepted(message.clientId);
+        if (accepted) this.#accepted(message.clientId);
         return;
+      }
       case 'command': {
         // [proposta] The registry answers with a `command_result`; without it (or with the commands
         // off) the line goes to the Director as typed, like a message.
@@ -511,6 +547,12 @@ class ChatSession {
         await channel.answer(message.decisionId, message.answer);
         return;
     }
+  }
+
+  /** N461: the claim of a `clientId`; `undefined` for a message without one, which nothing remembers. */
+  async #claim(clientId: string | undefined): Promise<ChatClientClaim | undefined> {
+    if (clientId === undefined) return undefined;
+    return this.#clientIds.claim(this.#scenarioId, clientId);
   }
 
   async #shell(

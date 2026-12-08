@@ -51,6 +51,9 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
         max_pending_pongs: 60,
         state_interval: 1000,
         resume_window: 250,
+        client_id_dedupe: 'on',
+        client_id_window: 600_000,
+        client_id_max: 1000,
         max_tickets: 64,
         max_sockets: 32,
         max_queued_messages: 256,
@@ -261,6 +264,9 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       max_pending_pongs: 3,
       state_interval: 250,
       resume_window: 100,
+      client_id_dedupe: 'on',
+      client_id_window: 600_000,
+      client_id_max: 1000,
       max_tickets: 64,
       max_sockets: 32,
       max_queued_messages: 256,
@@ -276,5 +282,25 @@ describe('parseConfig, the api block (P3 of docs/17)', () => {
       expect(() => parseConfig(`api:\n  chat:\n    ${bad}\n`)).toThrow(/chat/);
     }
     expect(() => parseConfig('api:\n  chat:\n    token: x\n')).toThrow(/token/);
+  });
+
+  it('takes the clientId keys of the chat (N461): a mode, a window and a size, and nothing else', () => {
+    const yaml =
+      'api:\n  chat:\n    client_id_dedupe: off\n    client_id_window: 30s\n    client_id_max: 5\n';
+    expect(parseConfig(yaml).api.chat).toMatchObject({
+      client_id_dedupe: 'off',
+      client_id_window: 30_000,
+      client_id_max: 5,
+    });
+    for (const bad of [
+      'client_id_dedupe: maybe',
+      'client_id_dedupe: true',
+      'client_id_window: 0s',
+      'client_id_window: 30',
+      'client_id_max: 0',
+      'client_id_max: 1.5',
+    ]) {
+      expect(() => parseConfig(`api:\n  chat:\n    ${bad}\n`)).toThrow(/chat/);
+    }
   });
 });

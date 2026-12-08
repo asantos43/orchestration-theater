@@ -2897,6 +2897,9 @@ describe('the security review of Phase 11 (P8b) [proposta]', () => {
     expect(config.api.chat.max_tickets).toBe(64);
     expect(config.api.chat.max_sockets).toBe(32);
     expect(config.api.chat.max_queued_messages).toBe(256);
+    expect(config.api.chat.client_id_dedupe).toBe('on');
+    expect(config.api.chat.client_id_window).toBe(600_000);
+    expect(config.api.chat.client_id_max).toBe(1000);
   });
 
   it('takes each mode of each key', () => {
