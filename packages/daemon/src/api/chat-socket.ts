@@ -476,11 +476,21 @@ class ChatSession {
         // N43: a message that starts with `!` is a command for the worktree, not a message for the
         // Director; its end comes back as events (`shell_started`, `shell_finished`).
         if (isShellCommand(message.text)) {
-          await this.#shell(message.text, message.attachments ?? [], message.clientId);
+          if (await this.#shell(message.text, message.attachments ?? [], message.clientId)) {
+            this.#accepted(message.clientId);
+          }
           return;
         }
         // The single prompt queue, with the Producer's source: `prompt.queued` is the record.
-        await channel.send(this.#scenarioId, message.text, message.attachments ?? []);
+        try {
+          await channel.send(this.#scenarioId, message.text, message.attachments ?? []);
+        } catch (error) {
+          // N460: the failure of a message with an id says which one it was.
+          if (message.clientId === undefined) throw error;
+          this.#fail(error, { clientId: message.clientId });
+          return;
+        }
+        this.#accepted(message.clientId);
         return;
       case 'command': {
         // [proposta] The registry answers with a `command_result`; without it (or with the commands
@@ -507,7 +517,7 @@ class ChatSession {
     text: string,
     attachments: readonly string[],
     clientId: string | undefined,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { shell } = this.#options;
     try {
       if (attachments.length > 0) {
@@ -517,6 +527,7 @@ class ChatSession {
         throw new AdapterUnavailable('The ! command is not available in this daemon');
       }
       await shell.start(this.#scenarioId, text);
+      return true;
     } catch (error) {
       // N205: the refusal of a `!` line says it is one, and which (the answers of several lines in
       // flight may come in any order).
@@ -525,7 +536,14 @@ class ChatSession {
         command: shellCommandOf(text).slice(0, CHAT_ERROR_COMMAND_MAX),
         ...(clientId === undefined ? {} : { clientId }),
       });
+      return false;
     }
+  }
+
+  /** N460: the daemon took a message that came with an id; one without it gets no frame. */
+  #accepted(clientId: string | undefined): void {
+    if (clientId === undefined) return;
+    this.#send({ type: 'message_accepted', eventId: null, clientId });
   }
 
   #fail(error: unknown, origin: Details = {}): void {

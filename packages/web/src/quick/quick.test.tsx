@@ -32,6 +32,8 @@ import { isQuickHash } from './quick-route.js';
 class TestSocket implements WebSocketLike {
   readyState = 0;
   readonly sent: string[] = [];
+  /** Answers a `message` frame that has a `clientId` with `message_accepted`, as the daemon does. */
+  autoAck = true;
   readonly #listeners = new Map<string, ((event: WebSocketEventLike) => void)[]>();
 
   constructor(readonly url: string) {}
@@ -43,6 +45,13 @@ class TestSocket implements WebSocketLike {
   send(data: string): void {
     if (this.readyState !== 1) throw new Error('the fake socket is not open');
     this.sent.push(data);
+    const frame = JSON.parse(data) as { type?: string; clientId?: unknown };
+    if (this.autoAck && frame.type === 'message' && typeof frame.clientId === 'string') {
+      const { clientId } = frame;
+      setTimeout(() => {
+        this.receive({ type: 'message_accepted', eventId: null, clientId });
+      }, 0);
+    }
   }
 
   close(code?: number): void {
@@ -104,7 +113,10 @@ interface MountOptions {
   readonly bridge?: boolean;
   /** `false`: no daemon (the page in the `sample` data mode, or one the app cannot reach). */
   readonly daemon?: boolean;
-  readonly settleMs?: number;
+  /** How long the quick chat waits for `message_accepted`. */
+  readonly ackTimeoutMs?: number;
+  /** `false`: the fake daemon does not confirm a message by itself (the test does, or does not). */
+  readonly autoAck?: boolean;
   /** Makes `POST /v1/scenarios` fail with a 500. */
   readonly openFails?: boolean;
 }
@@ -127,6 +139,7 @@ async function mountQuick(options: MountOptions = {}): Promise<Mounted> {
   class Made extends TestSocket {
     constructor(url: string) {
       super(url);
+      this.autoAck = options.autoAck !== false;
       sockets.push(this);
     }
   }
@@ -171,7 +184,7 @@ async function mountQuick(options: MountOptions = {}): Promise<Mounted> {
           <ChatRuntimeContext.Provider value={{ socket: { webSocket, initialDelayMs: 1 } }}>
             <QuickChat
               bridge={bridge}
-              timing={{ settleMs: options.settleMs ?? 25, connectTimeoutMs: 2_000 }}
+              timing={{ ackTimeoutMs: options.ackTimeoutMs ?? 2_000, connectTimeoutMs: 2_000 }}
             />
           </ChatRuntimeContext.Provider>
         </ApiContext.Provider>
@@ -306,7 +319,9 @@ describe('the keys', () => {
     expect(event.defaultPrevented).toBe(true);
     const socket = await openSocket(app);
     await settle(() => app.bridge?.sent.mock.calls.length === 1, 'the send');
-    expect(socket.frames('message')).toEqual([{ type: 'message', text: 'hello' }]);
+    expect(socket.frames('message')).toEqual([
+      { type: 'message', text: 'hello', clientId: expect.any(String) as unknown },
+    ]);
   });
 
   it('Shift+Enter breaks the line and sends nothing', async () => {
@@ -378,7 +393,9 @@ describe('the modes', () => {
       ?.headers.get('idempotency-key');
     expect(key).toBeTruthy();
     expect(socket.url).toContain('/v1/scenarios/N1/chat');
-    expect(socket.frames('message')).toEqual([{ type: 'message', text: SECRET_TEXT }]);
+    expect(socket.frames('message')).toEqual([
+      { type: 'message', text: SECRET_TEXT, clientId: expect.any(String) as unknown },
+    ]);
     expect(readLastScenario()).toBe('N1');
   });
 
@@ -563,7 +580,7 @@ describe('without the app (a plain browser)', () => {
 
 describe('when the send fails', () => {
   it('keeps the text and shows the error when the daemon refuses the message', async () => {
-    const app = await mountQuick({ bridge: true, settleMs: 400 });
+    const app = await mountQuick({ bridge: true, autoAck: false });
     await typeReady(app, SECRET_TEXT);
     press(area(app), { key: 'Enter' });
     const socket = await openSocket(app);
@@ -583,6 +600,85 @@ describe('when the send fails', () => {
     expect(app.bridge?.sent).not.toHaveBeenCalled();
     expect(sendButton(app).textContent).toBe('Send again');
     expect(sendButton(app).disabled).toBe(false);
+  });
+
+  it('sends the idempotency key as the clientId, and counts as sent only on its message_accepted (N460)', async () => {
+    const app = await mountQuick({ bridge: true, autoAck: false });
+    await typeReady(app, SECRET_TEXT);
+    press(area(app), { key: 'Enter' });
+    const socket = await openSocket(app);
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    const [frame] = socket.frames('message');
+    const clientId = frame?.clientId;
+    expect(typeof clientId).toBe('string');
+    const key = app.daemon.requests
+      .filter((request) => request.method === 'POST' && request.path === '/v1/scenarios')
+      .map((request) => request.headers.get('idempotency-key'))[0];
+    expect(clientId).toBe(key);
+    // The confirmation of another message, and the error of another message, are not ours.
+    act(() => {
+      socket.receive({ type: 'message_accepted', eventId: null, clientId: 'someone-else' });
+      socket.receive({
+        type: 'error',
+        eventId: null,
+        error: { code: 'internal', message: 'not mine', details: { clientId: 'someone-else' } },
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(app.bridge?.sent).not.toHaveBeenCalled();
+    expect(app.container.querySelector('.note.err')).toBeNull();
+    act(() => {
+      socket.receive({ type: 'message_accepted', eventId: null, clientId });
+    });
+    await settle(() => app.bridge?.sent.mock.calls.length === 1, 'the send');
+    expect(area(app).value).toBe('');
+  });
+
+  it('refuses on the error frame that carries this clientId', async () => {
+    const app = await mountQuick({ bridge: true, autoAck: false });
+    await typeReady(app, SECRET_TEXT);
+    press(area(app), { key: 'Enter' });
+    const socket = await openSocket(app);
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    const clientId = socket.frames('message')[0]?.clientId;
+    act(() => {
+      socket.receive({
+        type: 'error',
+        eventId: null,
+        error: { code: 'invalid_input', message: 'empty', details: { clientId } },
+      });
+    });
+    await settle(() => app.container.querySelector('.note.err') !== null, 'the error');
+    expect(query(app.container, '.note.err').textContent).toContain('empty');
+    expect(area(app).value).toBe(SECRET_TEXT);
+    expect(app.bridge?.sent).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text when the daemon does not confirm in time (timeout)', async () => {
+    const app = await mountQuick({ bridge: true, autoAck: false, ackTimeoutMs: 40 });
+    await typeReady(app, SECRET_TEXT);
+    press(area(app), { key: 'Enter' });
+    const socket = await openSocket(app);
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    await settle(() => app.container.querySelector('.note.err') !== null, 'the error');
+    expect(query(app.container, '.note.err').textContent).toContain('Did not send');
+    expect(area(app).value).toBe(SECRET_TEXT);
+    expect(app.bridge?.sent).not.toHaveBeenCalled();
+    expect(sendButton(app).textContent).toBe('Send again');
+  });
+
+  it('keeps the text when the socket closes before the confirmation', async () => {
+    const app = await mountQuick({ bridge: true, autoAck: false });
+    await typeReady(app, SECRET_TEXT);
+    press(area(app), { key: 'Enter' });
+    const socket = await openSocket(app);
+    await settle(() => socket.frames('message').length === 1, 'the message frame');
+    act(() => {
+      socket.close(1006);
+    });
+    await settle(() => app.container.querySelector('.note.err') !== null, 'the error');
+    expect(area(app).value).toBe(SECRET_TEXT);
+    expect(app.bridge?.sent).not.toHaveBeenCalled();
   });
 
   it('keeps the text when the new chat cannot be opened, and tries again with the same key', async () => {

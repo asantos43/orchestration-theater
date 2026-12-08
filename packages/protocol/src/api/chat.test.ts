@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_CLIENT_ID_MAX,
   CHAT_CLIENT_MESSAGE_TYPES,
   CHAT_SERVER_MESSAGE_TYPES,
   CHAT_TICKET_TTL_MS,
@@ -119,6 +120,7 @@ const serverMessages = [
     },
     snippet: 'a\nb',
   },
+  { type: 'message_accepted', eventId: null, clientId: 'q-1' },
   { type: 'error', eventId: null, error: { code: 'invalid_input', message: 'bad message' } },
 ];
 
@@ -179,6 +181,10 @@ describe('the messages of the daemon', () => {
       { type: 'error', eventId: 3, error: { code: 'internal', message: 'x' } },
       { type: 'command_result', eventId: 3, result: { status: 'done', command: 'x', text: '' } },
       { type: 'command_result', eventId: null, result: { status: 'ran', command: 'x', text: '' } },
+      { type: 'message_accepted', eventId: 3, clientId: 'q-1' },
+      { type: 'message_accepted', eventId: null },
+      { type: 'message_accepted', eventId: null, clientId: '' },
+      { type: 'message_accepted', eventId: null, clientId: 'x'.repeat(CHAT_CLIENT_ID_MAX + 1) },
       { type: 'error', eventId: null, error: { code: 'teapot', message: 'x' } },
       { type: 'director_reply', eventId: 1, replyId: 1, text: 'x' },
       { type: 'system', eventId: 1, message: { kind: 'unknown' } },
