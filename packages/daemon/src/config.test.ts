@@ -3571,7 +3571,7 @@ describe('app.keymap, the keymap of the web (Phase 12, P10; N39)', () => {
     const bad = [
       'app:\n  keymap:\n    overrides: { not.anAction: Ctrl+Alt+E }\n',
       // An action of the terminal only.
-      'app:\n  keymap:\n    overrides: { help.about: Ctrl+Alt+E }\n',
+      'app:\n  keymap:\n    overrides: { theme.open: Ctrl+Alt+E }\n',
       'app:\n  keymap:\n    overrides: { scenarios.rename: Banana+E }\n',
       // Ctrl+K is the palette's in `claude`.
       'app:\n  keymap:\n    overrides: { scenarios.rename: Ctrl+K }\n',

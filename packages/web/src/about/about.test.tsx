@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // SPDX-License-Identifier: MPL-2.0
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
@@ -43,10 +44,10 @@ import { NoDaemonContext } from './use-daemon-info.js';
  */
 
 const WEB_PACKAGE = JSON.parse(
-  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
 ) as { dependencies: Record<string, string> };
 const DESKTOP_PACKAGE = JSON.parse(
-  readFileSync(new URL('../../../desktop/package.json', import.meta.url), 'utf8'),
+  readFileSync(resolve(import.meta.dirname, '../../../desktop/package.json'), 'utf8'),
 ) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
 
 describe('the route of the screen', () => {
