@@ -49,7 +49,7 @@ Lido no código em 2026-12-06 [V]:
 | P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
 | P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
-| P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655) e P6b (link, #656) feitos; P6c (o chat rápido no app), a fazer |
+| P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655), P6b (link, #656) e P6c (o chat rápido: web #659, app #660) feitos; o evento `desktop.quick_chat.rejected` (N460) e a confirmação de recebimento no daemon, a fazer |
 | P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
@@ -116,7 +116,8 @@ Todos **[proposta]**. Pela regra do dono, todo aviso do app também vira evento.
 | `desktop.closed_to_tray` | a janela fechou e o app ficou na bandeja | P5 |
 | `desktop.no_service` | o app não achou o daemon e abriu o assistente ou a mensagem | P5 |
 | `desktop.shortcut_unavailable` | o sistema recusou um atalho global ou um acelerador (outro app usa a combinação) | P5 e P6 |
-| `desktop.quick_chat.sent` | o chat rápido mandou uma mensagem (com o destino, sem o texto) | P6 |
+| `desktop.quick_chat.sent` | o chat rápido mandou uma mensagem: `{mode, target, scenarioId?}`, sem o texto (N459, N460) | P6 |
+| `desktop.quick_chat.rejected` | o app recusou uma mensagem da página do chat rápido: `{reason: sender \| payload, channel}`, sem o conteúdo, no máximo um por minuto por par (N460) | P6 |
 | `desktop.deep_link.opened` / `.rejected` | um link `otheater://` foi aberto ou recusado | P6 |
 | `desktop.gpu_fallback` | o app desligou a aceleração depois de uma falha do motor | P5 |
 | `daemon.update.*` | já existem; ganham o campo `components` (`daemon`, `desktop`) | P8 |
@@ -199,6 +200,7 @@ Depois da decisão da Q6/N7 (N455):
 - **Chat rápido:** uma janela pequena, aberta pelo `app.quick_chat.shortcut` mesmo com o app só na bandeja. Ela é uma tela da web (a rota nova `/quick`), para não haver um segundo desenho. Antes de implementar, a tela entra no mockup e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32).
 - **`otheater://`:** o link do cenário (copiar link, N39) abre o app no cenário. O registro do esquema é feito pelo instalador (P7). Um link com outro destino que não um cenário conhecido é recusado, com evento.
 - **Decisões (N459, 2026-12-07):** o dono aceitou as 18 recomendações do P6 e do P7. O P6 saiu em três partes: o P6a pôs a tela `#demo=quick` no mockup (#655), o P6b fez o link `otheater://scenario/<id>` com a chave `app.deep_link` (#656), e o P6c implementa o chat rápido no app (a rota `/quick`, a janela, o atalho global e as duas chaves `app.quick_chat.*`), conforme o mockup e a N459.
+- **P6c feito (#659 e #660; decisões na N460, 2026-12-07):** a web ganhou a rota `#/quick` e o app, a segunda janela (sem moldura, sempre no alto, 640 × 200..360), o atalho `app.quick_chat.shortcut`, o item "Chat rápido" da bandeja e a ponte `window.otheaterDesktop.quickChat` (`sent`, `close`, `draft`, `setHeight`) num preload isolado, que confere o remetente e valida com zod. O daemon não confirma o recebimento de uma mensagem pelo WebSocket do chat; por isso "entregue" é: a conexão abriu, a mensagem saiu e não voltou erro em 700 ms. Um passo seguinte põe a confirmação no daemon (N460). O "último cenário" fica no `localStorage` da web; sem ele, a mensagem abre um chat novo. Os valores do P6c (700 ms, 8 s, 640 × 200..360, 20 avisos, o nome "Chat rápido HH:MM") ficam fixos, sem chave (N460). **[N]** não foi visto num Electron real nem no Wayland.
 
 ### P7. O app nos instaladores e no release
 
