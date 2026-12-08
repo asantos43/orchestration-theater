@@ -319,7 +319,9 @@ describe('the keys', () => {
     expect(event.defaultPrevented).toBe(true);
     const socket = await openSocket(app);
     await settle(() => app.bridge?.sent.mock.calls.length === 1, 'the send');
-    expect(socket.frames('message')).toEqual([{ type: 'message', text: 'hello' }]);
+    expect(socket.frames('message')).toEqual([
+      { type: 'message', text: 'hello', clientId: expect.any(String) as unknown },
+    ]);
   });
 
   it('Shift+Enter breaks the line and sends nothing', async () => {
@@ -391,7 +393,9 @@ describe('the modes', () => {
       ?.headers.get('idempotency-key');
     expect(key).toBeTruthy();
     expect(socket.url).toContain('/v1/scenarios/N1/chat');
-    expect(socket.frames('message')).toEqual([{ type: 'message', text: SECRET_TEXT }]);
+    expect(socket.frames('message')).toEqual([
+      { type: 'message', text: SECRET_TEXT, clientId: expect.any(String) as unknown },
+    ]);
     expect(readLastScenario()).toBe('N1');
   });
 
