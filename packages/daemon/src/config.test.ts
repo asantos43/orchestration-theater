@@ -3446,9 +3446,9 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
   it('app.desktop.about.splash (Phase 13, P12, [proposta]): first_run by default, three modes, bad values', () => {
     expect(parseConfig('').app.desktop.about).toEqual({ splash: 'first_run' });
     for (const mode of ['first_run', 'off', 'always']) {
-      expect(parseConfig(`app:\n  desktop:\n    about:\n      splash: ${mode}\n`).app.desktop.about).toEqual(
-        { splash: mode },
-      );
+      expect(
+        parseConfig(`app:\n  desktop:\n    about:\n      splash: ${mode}\n`).app.desktop.about,
+      ).toEqual({ splash: mode });
     }
     expect(() => parseConfig('app:\n  desktop:\n    about:\n      splash: never\n')).toThrow(
       InvalidInput,

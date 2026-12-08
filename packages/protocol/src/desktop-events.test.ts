@@ -90,15 +90,15 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
     expect(DesktopAboutRejectedPayloadSchema.safeParse({ ...rejected, text: 'x' }).success).toBe(
       false,
     );
-    expect(DesktopAboutRejectedPayloadSchema.safeParse({ ...rejected, channel: 'open' }).success).toBe(
-      false,
-    );
+    expect(
+      DesktopAboutRejectedPayloadSchema.safeParse({ ...rejected, channel: 'open' }).success,
+    ).toBe(false);
     expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'window' }).success).toBe(true);
     expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'splash' }).success).toBe(true);
     expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'other' }).success).toBe(false);
-    expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'window', url: 'x' }).success).toBe(
-      false,
-    );
+    expect(
+      DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'window', url: 'x' }).success,
+    ).toBe(false);
     expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'read' }).success).toBe(true);
     expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'write' }).success).toBe(true);
     expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'path' }).success).toBe(false);
