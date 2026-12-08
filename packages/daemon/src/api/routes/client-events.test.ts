@@ -93,6 +93,9 @@ const VALID: Readonly<Record<(typeof DESKTOP_EVENT_TYPES)[number], unknown>> = {
   'desktop.config_unreadable': {},
   'desktop.event_stream_failed': { reason: 'unreachable' },
   'desktop.presence_unavailable': { reason: 'write_failed' },
+  'desktop.about.rejected': { reason: 'sender', channel: 'close' },
+  'desktop.about.load_failed': { kind: 'splash' },
+  'desktop.about.state_failed': { reason: 'write' },
 };
 
 describe('POST /v1/client-events', () => {

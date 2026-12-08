@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AboutOverlay } from '../about/AboutOverlay.js';
 import { useApiClient, useDaemonStores, useStoreState } from '../api-context.js';
 import { errorText } from '../components/chat/texts.js';
 import { newIdempotencyKey } from '../components/chat/use-director.js';
@@ -89,7 +90,7 @@ export function useKeymapUi(): KeymapUi {
   return ui;
 }
 
-type Overlay = 'palette' | 'search' | undefined;
+type Overlay = 'palette' | 'search' | 'about' | undefined;
 
 /** The palette line that opens the setup assistant (it is not an action of the registry). */
 const SETUP_WIZARD_ENTRY = 'setup:wizard';
@@ -320,6 +321,9 @@ export function KeymapProvider(props: KeymapProviderProps) {
           return;
         case 'help.show':
           shell.openTab('shortcuts');
+          return;
+        case 'help.about':
+          setOverlay('about');
           return;
         case 'scenarios.next':
         case 'scenarios.prev': {
@@ -580,8 +584,15 @@ export function KeymapProvider(props: KeymapProviderProps) {
   return (
     <KeymapContext.Provider value={ui}>
       {props.children}
+      {overlay === 'about' && (
+        <AboutOverlay
+          onClose={() => {
+            setOverlay(undefined);
+          }}
+        />
+      )}
       <Palette
-        open={overlay !== undefined}
+        open={overlay === 'palette' || overlay === 'search'}
         mode={mode}
         entries={entries}
         onRun={runEntry}

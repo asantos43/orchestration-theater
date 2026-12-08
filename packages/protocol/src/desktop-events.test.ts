@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { API_ROUTES } from './api/registry.js';
 import { ClientEventSchema } from './api/client-events.js';
 import {
+  DESKTOP_ABOUT_SPLASH_MODES,
   DESKTOP_DEEP_LINK_REJECT_REASONS,
+  DesktopAboutLoadFailedPayloadSchema,
+  DesktopAboutRejectedPayloadSchema,
+  DesktopAboutStateFailedPayloadSchema,
   DESKTOP_EVENT_TYPES,
   DesktopDeepLinkRejectedPayloadSchema,
   DesktopQuickChatBridgeDraftSchema,
@@ -79,6 +83,34 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
     ).toBe(true);
   });
 
+  it('has the three events of the window "Sobre o OTheater", with no content (P12, [proposta])', () => {
+    expect([...DESKTOP_ABOUT_SPLASH_MODES]).toEqual(['first_run', 'off', 'always']);
+    const rejected = { reason: 'payload', channel: 'close' };
+    expect(DesktopAboutRejectedPayloadSchema.safeParse(rejected).success).toBe(true);
+    expect(DesktopAboutRejectedPayloadSchema.safeParse({ ...rejected, text: 'x' }).success).toBe(
+      false,
+    );
+    expect(DesktopAboutRejectedPayloadSchema.safeParse({ ...rejected, channel: 'open' }).success).toBe(
+      false,
+    );
+    expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'window' }).success).toBe(true);
+    expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'splash' }).success).toBe(true);
+    expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'other' }).success).toBe(false);
+    expect(DesktopAboutLoadFailedPayloadSchema.safeParse({ kind: 'window', url: 'x' }).success).toBe(
+      false,
+    );
+    expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'read' }).success).toBe(true);
+    expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'write' }).success).toBe(true);
+    expect(DesktopAboutStateFailedPayloadSchema.safeParse({ reason: 'path' }).success).toBe(false);
+    for (const [type, data] of [
+      ['desktop.about.rejected', rejected],
+      ['desktop.about.load_failed', { kind: 'splash' }],
+      ['desktop.about.state_failed', { reason: 'write' }],
+    ] as const) {
+      expect(ClientEventSchema.safeParse({ type, data }).success, type).toBe(true);
+    }
+  });
+
   it('takes the message of the bridge with the label, which is not in the event', () => {
     const sent = { mode: 'new_chat', target: 'new_chat', scenarioId: 'S1', label: 'New chat' };
     expect(DesktopQuickChatBridgeSentSchema.safeParse(sent).success).toBe(true);
@@ -119,12 +151,12 @@ describe('the link of a scenario (Phase 13, P6b, [proposta])', () => {
 });
 
 describe('POST /v1/client-events (Phase 13, P2)', () => {
-  it('is in the registry, with a body of the fifteen desktop.* names only', () => {
+  it('is in the registry, with a body of the eighteen desktop.* names only', () => {
     expect(API_ROUTES.postClientEvent).toMatchObject({
       method: 'POST',
       path: '/v1/client-events',
     });
-    expect(DESKTOP_EVENT_TYPES).toHaveLength(15);
+    expect(DESKTOP_EVENT_TYPES).toHaveLength(18);
     for (const type of DESKTOP_EVENT_TYPES) expect(type.startsWith('desktop.')).toBe(true);
     expect(ClientEventSchema.safeParse({ type: 'daemon.notice', data: {} }).success).toBe(false);
     expect(ClientEventSchema.safeParse({ type: 'desktop.closed_to_tray', data: {} }).success).toBe(

@@ -28,6 +28,9 @@ export const DESKTOP_EVENT_TYPES = [
   'desktop.config_unreadable',
   'desktop.event_stream_failed',
   'desktop.presence_unavailable',
+  'desktop.about.rejected',
+  'desktop.about.load_failed',
+  'desktop.about.state_failed',
 ] as const;
 export type DesktopEventType = (typeof DESKTOP_EVENT_TYPES)[number];
 
@@ -184,6 +187,81 @@ export const DesktopQuickChatBridgeDraftSchema = z.strictObject({ hasText: z.boo
 export const DesktopQuickChatBridgeHeightSchema = z.strictObject({
   px: z.number().min(0).max(100_000),
 });
+
+// ---- The window "Sobre o OTheater" (Phase 13, P12; [proposta]) -----------------------------------------
+
+/**
+ * `app.desktop.about.splash` [proposta] (P12): whether the app opens the screen "Sobre o OTheater" by
+ * itself while it opens. `first_run` (default) does it on the first opening of the app on this machine
+ * (the app keeps that it did in its own state file); `off` never does; `always` does it at every opening.
+ * The window from the menu or from the tray works in all three.
+ */
+export const DESKTOP_ABOUT_SPLASH_MODES = ['first_run', 'off', 'always'] as const;
+export type DesktopAboutSplashMode = (typeof DESKTOP_ABOUT_SPLASH_MODES)[number];
+
+/** The two windows of the About screen: the one the menu opens, and the splash of the first opening. */
+export const DESKTOP_ABOUT_WINDOW_KINDS = ['window', 'splash'] as const;
+export type DesktopAboutWindowKind = (typeof DESKTOP_ABOUT_WINDOW_KINDS)[number];
+
+/**
+ * The route of the web that is the screen, and the one of the splash (hash routes, like `#/quick`).
+ * [proposta] The app loads them in its small window; the web (`packages/web/src/about`) answers them.
+ */
+export const DESKTOP_ABOUT_HASH = '#/about';
+export const DESKTOP_ABOUT_SPLASH_HASH = '#/about/splash';
+
+/** [proposta] The size in pixels of the small windows of the About screen. */
+export const DESKTOP_ABOUT_WIDTH = 560;
+export const DESKTOP_ABOUT_HEIGHT = 640;
+export const DESKTOP_ABOUT_SPLASH_WIDTH = 560;
+export const DESKTOP_ABOUT_SPLASH_HEIGHT = 360;
+
+/** Why the app dropped a message of the page of the About screen: another sender, or a payload where there should be none. */
+export const DESKTOP_ABOUT_REJECTION_REASONS = ['sender', 'payload'] as const;
+export type DesktopAboutRejectionReason = (typeof DESKTOP_ABOUT_REJECTION_REASONS)[number];
+
+/** The one message the page of the About screen may send through its bridge, by the name of the method of {@link DesktopAboutBridge}. */
+export const DESKTOP_ABOUT_BRIDGE_CHANNELS = ['close'] as const;
+export type DesktopAboutBridgeChannel = (typeof DESKTOP_ABOUT_BRIDGE_CHANNELS)[number];
+
+/**
+ * `desktop.about.rejected` [proposta]: the app dropped a message of the page of the About screen,
+ * because the sender was not that window (`sender`) or because it carried data the bridge does not
+ * send (`payload`). `channel` says which message it was. Never the content. The app writes at most one
+ * per reason and channel in a minute.
+ */
+export const DesktopAboutRejectedPayloadSchema = z.strictObject({
+  reason: z.enum(DESKTOP_ABOUT_REJECTION_REASONS),
+  channel: z.enum(DESKTOP_ABOUT_BRIDGE_CHANNELS),
+});
+
+/**
+ * `desktop.about.load_failed` [proposta]: the page of the About screen did not load in its window
+ * (`kind` says which window), so the window was freed and the screen did not open.
+ */
+export const DesktopAboutLoadFailedPayloadSchema = z.strictObject({
+  kind: z.enum(DESKTOP_ABOUT_WINDOW_KINDS),
+});
+
+/** What failed in the state file of the app that keeps "the splash was already shown". */
+export const DESKTOP_ABOUT_STATE_FAIL_REASONS = ['read', 'write'] as const;
+
+/**
+ * `desktop.about.state_failed` [proposta]: the app could not read (`read`) or write (`write`) its
+ * state file. With `first_run` the splash then opens again at the next opening.
+ */
+export const DesktopAboutStateFailedPayloadSchema = z.strictObject({
+  reason: z.enum(DESKTOP_ABOUT_STATE_FAIL_REASONS),
+});
+
+/**
+ * The bridge the app puts in the page of the About screen as `window.otheaterDesktop.about`
+ * ([proposta]; a preload of its own, apart from the quick chat's). The web declares an identical copy
+ * of this type. `close` asks the app to close the window (Esc, the click on the splash, the button).
+ */
+export interface DesktopAboutBridge {
+  close(): void;
+}
 
 /** `desktop.deep_link.opened`: a `otheater://` link was opened. `route` is the kind of the link (`scenario`, `play`...). */
 export const DesktopDeepLinkOpenedPayloadSchema = z.strictObject({

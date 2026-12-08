@@ -335,6 +335,7 @@ describe('the native menu of the desktop', () => {
       'edit.copy': 'copy',
       'edit.paste': 'paste',
       'edit.selectAll': 'selectAll',
+      'help.about': 'about',
     });
     expect(menu.find((group) => group.id === 'edit')?.items.map((item) => item.id)).toEqual([
       'edit.undo',

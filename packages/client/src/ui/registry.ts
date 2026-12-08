@@ -85,6 +85,9 @@ export const UI_MENU_ROLES = [
   'zoomOut',
   'resetZoom',
   'togglefullscreen',
+  // [proposta] (P12 of Phase 13) "Sobre o OTheater": the app opens its own window, not the panel of
+  // the system; on macOS the item goes to the menu of the application.
+  'about',
 ] as const;
 export type UiMenuRole = (typeof UI_MENU_ROLES)[number];
 

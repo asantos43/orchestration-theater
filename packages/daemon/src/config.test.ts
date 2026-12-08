@@ -1810,6 +1810,7 @@ describe('the ! command (N43, N187)', () => {
         update_quit_timeout: 60_000,
         update_ask_timeout: 300_000,
         update_poll: 500,
+        about: { splash: 'first_run' },
       },
     });
     expect(config.terminal).toEqual({
@@ -3274,6 +3275,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       setup: { git_init: 'ask', first_run: 'auto', project: 'optional' },
       roles: { add_at: 'end', add_accounts: 'signed_in', new_executor: 'only_here' },
       side_chat: { dock: 'auto', context: 'active_tab' },
+      about: { curtain: 'auto' },
     });
     expect([...WEB_TERMINAL_INPUT_MODES]).toEqual(['auto', 'line', 'raw']);
     expect(parseConfig('web:\n  terminal:\n    input: raw\n').web.terminal.input).toBe('raw');
@@ -3360,6 +3362,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       update_quit_timeout: 60_000,
       update_ask_timeout: 300_000,
       update_poll: 500,
+      about: { splash: 'first_run' },
     });
     const modes = {
       close: ['tray', 'quit'],
@@ -3438,6 +3441,30 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       expect(() => parseConfig(`app:\n  desktop:\n    ${key}: 2d\n`)).toThrow(InvalidInput);
       expect(() => parseConfig(`app:\n  desktop:\n    ${key}: soon\n`)).toThrow(InvalidInput);
     }
+  });
+
+  it('app.desktop.about.splash (Phase 13, P12, [proposta]): first_run by default, three modes, bad values', () => {
+    expect(parseConfig('').app.desktop.about).toEqual({ splash: 'first_run' });
+    for (const mode of ['first_run', 'off', 'always']) {
+      expect(parseConfig(`app:\n  desktop:\n    about:\n      splash: ${mode}\n`).app.desktop.about).toEqual(
+        { splash: mode },
+      );
+    }
+    expect(() => parseConfig('app:\n  desktop:\n    about:\n      splash: never\n')).toThrow(
+      InvalidInput,
+    );
+    expect(() => parseConfig('app:\n  desktop:\n    about:\n      other: 1\n')).toThrow(
+      InvalidInput,
+    );
+  });
+
+  it('web.about.curtain (Phase 13, P12, [proposta]): auto by default, three modes, bad values', () => {
+    expect(parseConfig('').web.about).toEqual({ curtain: 'auto' });
+    for (const mode of ['auto', 'once', 'off']) {
+      expect(parseConfig(`web:\n  about:\n    curtain: ${mode}\n`).web.about.curtain).toBe(mode);
+    }
+    expect(() => parseConfig('web:\n  about:\n    curtain: always\n')).toThrow(InvalidInput);
+    expect(() => parseConfig('web:\n  about:\n    other: 1\n')).toThrow(InvalidInput);
   });
 
   it('web.dictation (P14, [proposta]): partial and on_stop, defaults, modes and bad values', () => {

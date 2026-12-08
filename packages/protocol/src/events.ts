@@ -396,6 +396,9 @@ import {
   WebSessionRejectedPayloadSchema,
 } from './web-events.js';
 import {
+  DesktopAboutLoadFailedPayloadSchema,
+  DesktopAboutRejectedPayloadSchema,
+  DesktopAboutStateFailedPayloadSchema,
   DesktopClosedToTrayPayloadSchema,
   DesktopConfigUnreadablePayloadSchema,
   DesktopDeepLinkOpenedPayloadSchema,
@@ -1950,6 +1953,22 @@ export const DAEMON_EVENT_DEFINITIONS = [
     schemaVersion: 1,
     payload: DesktopPresenceUnavailablePayloadSchema,
   }),
+  // The window "Sobre o OTheater" (plan of Phase 13, P12; [proposta]).
+  defineEventType({
+    type: 'desktop.about.rejected',
+    schemaVersion: 1,
+    payload: DesktopAboutRejectedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.about.load_failed',
+    schemaVersion: 1,
+    payload: DesktopAboutLoadFailedPayloadSchema,
+  }),
+  defineEventType({
+    type: 'desktop.about.state_failed',
+    schemaVersion: 1,
+    payload: DesktopAboutStateFailedPayloadSchema,
+  }),
   // Written by the daemon (not by the app): the update asks the open app to quit (plan of Phase 13, P8).
   defineEventType({
     type: 'desktop.update.quit_requested',
@@ -2540,6 +2559,9 @@ export type DesktopNavigationBlockedPayload = DaemonEventPayloads['desktop.navig
 export type DesktopConfigUnreadablePayload = DaemonEventPayloads['desktop.config_unreadable'];
 export type DesktopEventStreamFailedPayload = DaemonEventPayloads['desktop.event_stream_failed'];
 export type DesktopPresenceUnavailablePayload = DaemonEventPayloads['desktop.presence_unavailable'];
+export type DesktopAboutRejectedPayload = DaemonEventPayloads['desktop.about.rejected'];
+export type DesktopAboutLoadFailedPayload = DaemonEventPayloads['desktop.about.load_failed'];
+export type DesktopAboutStateFailedPayload = DaemonEventPayloads['desktop.about.state_failed'];
 export type DesktopUpdateQuitRequestedPayload =
   DaemonEventPayloads['desktop.update.quit_requested'];
 export type ApiRemoteStartedPayload = DaemonEventPayloads['api.remote.started'];

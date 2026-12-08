@@ -935,6 +935,23 @@ export const WebSideChatConfigSchema = z.strictObject({
 });
 export type WebSideChatConfig = z.output<typeof WebSideChatConfigSchema>;
 
+// ---- The window "Sobre o OTheater" of the web (P12 of Phase 13) ---------------------------------------
+
+/**
+ * `web.about.curtain` [proposta] (P12): the curtain of the screen "Sobre o OTheater" (HTML and CSS, it
+ * opens when the screen is shown). `auto` (default) opens it every time the screen is shown, and with
+ * `prefers-reduced-motion` the screen appears already open; `once` animates it only the first time in
+ * the session (the browser tab or the window); `off` always shows it open.
+ */
+export const WEB_ABOUT_CURTAIN_MODES = ['auto', 'once', 'off'] as const;
+export type WebAboutCurtainMode = (typeof WEB_ABOUT_CURTAIN_MODES)[number];
+
+/** `web.about` (P12 of Phase 13). */
+export const WebAboutConfigSchema = z.strictObject({
+  curtain: z.enum(WEB_ABOUT_CURTAIN_MODES).default('auto'),
+});
+export type WebAboutConfig = z.output<typeof WebAboutConfigSchema>;
+
 // ---- The dictation of the composer of the web (P14 of Phase 12) ---------------------------------
 
 /**
