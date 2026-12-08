@@ -28,7 +28,7 @@ import {
   type ReleaseServer,
   type RunResult,
 } from './install-sh-fixture.js';
-import { buildTarGz, type TarEntry } from './desktop-fixture.js';
+import { buildTarGz, buildWebArchive, type TarEntry } from './desktop-fixture.js';
 import { buildRelease, makeKeys, type ReleaseSpec, type TestKeys } from './release-fixture.js';
 
 /**
@@ -111,6 +111,10 @@ describe.skipIf(PLATFORM === undefined)('install.sh', () => {
     // The archive of the desktop app, when the spec has one (Phase 13, P7).
     if (release.desktop !== undefined) {
       server.files.set(release.desktop.name, release.desktop.archive);
+    }
+    // The archive of the web interface, when the spec has one (Phase 13, P7b).
+    if (release.web !== undefined) {
+      server.files.set(release.web.name, release.web.archive);
     }
     return exe;
   }
@@ -994,6 +998,130 @@ exit 0
         });
         expect(result.code).toBe(0);
         expect(await exists(desktopDir())).toBe(false);
+        expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('not ours\n');
+      });
+    });
+
+    describe('the web interface (Phase 13, P7b; N463; [proposta])', () => {
+      const webDir = (): string => join(bin(), 'web');
+
+      it('installs web/ beside ot, checked like the executable', async () => {
+        publish({ spec: { web: { archive: buildWebArchive('one') } } });
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain(`Web interface installed: ${webDir()}`);
+        expect(await readFile(join(webDir(), 'index.html'), 'utf8')).toContain(
+          '<title>one</title>',
+        );
+        expect(await readFile(join(webDir(), 'assets', 'app.js'), 'utf8')).toContain('one');
+        expect((await readdir(bin())).sort()).toEqual(['otheater', 'web']);
+        expect(result.stderr).not.toContain('no web interface');
+      });
+
+      it('says so in Portuguese', async () => {
+        publish({ spec: { web: { archive: buildWebArchive('one') } } });
+        const result = await install({ LANG: 'pt_BR.UTF-8' });
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stdout).toContain(`Interface web instalada: ${webDir()}`);
+      });
+
+      it('a release with no web only warns: ot is installed and there is no web/', async () => {
+        publish();
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).toContain('has no web interface for');
+        expect(await exists(webDir())).toBe(false);
+        expect(await exists(installed())).toBe(true);
+      });
+
+      it('replaces the web of an earlier install and leaves nothing of the old one', async () => {
+        publish({
+          spec: {
+            web: {
+              archive: buildTarGz([
+                { name: './index.html', content: 'old' },
+                { name: './old-only.js', content: 'old' },
+              ]),
+            },
+          },
+        });
+        expect((await install()).code).toBe(0);
+        publish({ spec: { web: { archive: buildWebArchive('two') } } });
+        const result = await install();
+        expect(result.code, result.stderr).toBe(0);
+        expect(await readFile(join(webDir(), 'index.html'), 'utf8')).toContain(
+          '<title>two</title>',
+        );
+        expect(await exists(join(webDir(), 'old-only.js'))).toBe(false);
+      });
+
+      it('refuses an archive whose hash is not the one of the signed manifest, and installs nothing', async () => {
+        publish({ spec: { web: { archive: buildWebArchive('one'), sha256: 'f'.repeat(64) } } });
+        const result = await install();
+        expect(result.code).toBe(3);
+        await expectNothingInstalled();
+        expect(await exeNeverRan()).toBe(true);
+      });
+
+      it.each([
+        ['a name that goes up', { name: './../evil', content: 'x' }],
+        ['an absolute name', { name: '/tmp/evil', content: 'x' }],
+        ['a hard link', { name: './hard', type: 'hardlink', link: './index.html' }],
+      ] as const)('refuses an archive with %s', async (_what, entry) => {
+        publish({
+          spec: {
+            web: {
+              archive: buildTarGz([{ name: './index.html', content: 'x' }, entry]),
+            },
+          },
+        });
+        const result = await install();
+        expect(result.code).toBe(3);
+        expect(result.stderr).toContain('REFUSED');
+        await expectNothingInstalled();
+      });
+
+      it('refuses an archive with no index.html', async () => {
+        publish({
+          spec: { web: { archive: buildTarGz([{ name: './assets/app.js', content: 'x' }]) } },
+        });
+        const result = await install();
+        expect(result.code).toBe(3);
+        expect(result.stderr).toContain('has no index.html');
+        await expectNothingInstalled();
+      });
+
+      it('--uninstall removes web/ and the copies of the updater, and keeps the data', async () => {
+        publish({ spec: { web: { archive: buildWebArchive('one') } } });
+        expect((await install()).code).toBe(0);
+        await mkdir(join(bin(), 'previous', 'web'), { recursive: true });
+        await writeFile(join(bin(), 'previous', 'web', 'index.html'), 'old');
+        await mkdir(join(bin(), 'staging', 'web'), { recursive: true });
+        await mkdir(dataDir(), { recursive: true });
+        await writeFile(join(dataDir(), 'config.yaml'), 'ui:\n  locale: en\n');
+        const result = await runInstaller(['--uninstall'], {
+          HOME: home,
+          OT_INSTALL_SERVICE: 'off',
+        });
+        expect(result.code, result.stderr).toBe(0);
+        expect(result.stderr).not.toContain('WARNING');
+        expect(result.stdout).toContain(`Removed: ${webDir()}`);
+        expect(await exists(bin())).toBe(false);
+        expect(await readFile(join(dataDir(), 'config.yaml'), 'utf8')).toContain('locale: en');
+      });
+
+      it('does not follow a web/ that is a link out of the install folder', async () => {
+        await mkdir(bin(), { recursive: true });
+        const outside = join(home, 'outside-web');
+        await mkdir(outside);
+        await writeFile(join(outside, 'keep.txt'), 'not ours\n');
+        await symlink(outside, webDir());
+        const result = await runInstaller(['--uninstall'], {
+          HOME: home,
+          OT_INSTALL_SERVICE: 'off',
+        });
+        expect(result.code).toBe(0);
+        expect(await exists(webDir())).toBe(false);
         expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('not ours\n');
       });
     });

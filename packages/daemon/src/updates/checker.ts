@@ -175,6 +175,16 @@ export class UpdateChecker {
     return (await this.#o.desktopInstalled()) ? asset : undefined;
   }
 
+  /**
+   * The web archive of the manifest for this platform (Phase 13, P7b; [proposta]). Unlike the app it
+   * needs no check of what is installed: an installation from before the release carried the web gets
+   * it with the first update that brings it. Never for the `setup` route (the setup.exe has it inside).
+   */
+  #webAsset(manifest: UpdateManifest): ManifestAsset | undefined {
+    if ((this.#o.assetKind ?? 'exe') !== 'exe') return undefined;
+    return assetFor(manifest, this.#o.platform, 'web');
+  }
+
   /** The state of the application when nothing applies (no step, or a build that cannot). */
   #noApply(): ApiUpdateApply {
     return {
@@ -326,6 +336,16 @@ export class UpdateChecker {
         );
       }
     }
+    if (staged.web !== undefined) {
+      const web = assetFor(manifest, this.#o.platform, 'web');
+      if (web?.sha256 !== staged.web.sha256 || web.size !== staged.web.size) {
+        throw new UpdateStop(
+          'sha256',
+          'the stored web archive is not the one of the manifest',
+          staged.version,
+        );
+      }
+    }
     this.#noticeNoExpiry(manifest, checkManifestPolicy(manifest, this.#policy()));
   }
 
@@ -425,6 +445,7 @@ export class UpdateChecker {
     this.#noticeNoExpiry(manifest, checkExpiry(manifest, this.#policy()));
     this.#found = manifest.version;
     const desktopAsset = await this.#desktopAsset(manifest);
+    const webAsset = this.#webAsset(manifest);
     const components: UpdateComponent[] =
       desktopAsset === undefined ? ['daemon'] : ['daemon', 'desktop'];
     this.#tell(
@@ -452,7 +473,9 @@ export class UpdateChecker {
       staged.asset.sha256 === asset.sha256 &&
       staged.asset.size === asset.size &&
       staged.desktop?.sha256 === desktopAsset?.sha256 &&
-      staged.desktop?.size === desktopAsset?.size
+      staged.desktop?.size === desktopAsset?.size &&
+      staged.web?.sha256 === webAsset?.sha256 &&
+      staged.web?.size === webAsset?.size
     ) {
       this.#setReady(manifest.version, false);
       return 'ready';
@@ -461,6 +484,7 @@ export class UpdateChecker {
     // 5. 6. 7. The download has a name no one reads until size and SHA-256 are the signed ones.
     const partial = await staging.partialPath();
     let desktopPartial: string | undefined;
+    let webPartial: string | undefined;
     try {
       await source.download(files.fileUrl(asset.name), partial, asset.size, this.#abort.signal);
       this.#tell(
@@ -484,6 +508,17 @@ export class UpdateChecker {
         );
         await this.#verifyDownload(desktopPartial, desktopAsset, manifest.version);
       }
+      if (webAsset !== undefined) {
+        // The web archive too, with the size and the SHA-256 that are signed for it.
+        webPartial = await staging.partialPath();
+        await source.download(
+          files.fileUrl(webAsset.name),
+          webPartial,
+          webAsset.size,
+          this.#abort.signal,
+        );
+        await this.#verifyDownload(webPartial, webAsset, manifest.version);
+      }
       await staging.commit({
         version: manifest.version,
         channel: manifest.channel,
@@ -493,6 +528,9 @@ export class UpdateChecker {
         ...(desktopAsset === undefined || desktopPartial === undefined
           ? {}
           : { desktop: { asset: desktopAsset, partial: desktopPartial } }),
+        ...(webAsset === undefined || webPartial === undefined
+          ? {}
+          : { web: { asset: webAsset, partial: webPartial } }),
         manifest: files.manifest,
         signature: files.signature,
         storedAt: this.#o.clock.now(),
@@ -500,6 +538,7 @@ export class UpdateChecker {
     } catch (error) {
       await staging.discard(partial);
       if (desktopPartial !== undefined) await staging.discard(desktopPartial);
+      if (webPartial !== undefined) await staging.discard(webPartial);
       throw error;
     }
     this.#setReady(manifest.version, false);

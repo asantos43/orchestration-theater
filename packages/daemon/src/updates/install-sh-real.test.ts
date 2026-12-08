@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   hostPlatform,
@@ -46,6 +46,8 @@ const ENABLED =
 const OPENSSL = process.env.OT_TEST_OPENSSL ?? 'openssl';
 // The real app archive that `otheater-release desktop` made (Phase 13, P7; the CI job that fetched Electron).
 const DESKTOP_ARCHIVE = process.env.OT_TEST_DESKTOP_ARCHIVE ?? '';
+// The archive of the web interface that `otheater-release web` made (Phase 13, P7b); the install tests carry it when it is set.
+const WEB_ARCHIVE = process.env.OT_TEST_WEB_ARCHIVE ?? '';
 
 const exists = (path: string): Promise<boolean> =>
   access(path).then(
@@ -77,6 +79,7 @@ async function publishRelease(
   platform: string,
   sea: string,
   desktop?: Buffer,
+  web?: Buffer,
 ): Promise<Release> {
   const keys = makeKeys();
   const keyFile = join(scratch, 'public-key.pem');
@@ -94,6 +97,7 @@ async function publishRelease(
     name,
     exe,
     ...(desktop === undefined ? {} : { desktop: { archive: desktop } }),
+    ...(web === undefined ? {} : { web: { archive: web } }),
   });
   server.files.set('manifest.json', release.manifestBytes);
   server.files.set('manifest.json.sig', release.signature);
@@ -101,6 +105,7 @@ async function publishRelease(
   server.files.set(name, exe);
   if (release.desktop !== undefined)
     server.files.set(release.desktop.name, release.desktop.archive);
+  if (release.web !== undefined) server.files.set(release.web.name, release.web.archive);
   return { server, keyFile, exe, name, platform, keys };
 }
 
@@ -132,7 +137,13 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
     if (await exists(installed)) {
       throw new Error(`${installed} already exists: this test only runs on a clean runner`);
     }
-    const release = await publishRelease(scratch, platform, SEA);
+    const release = await publishRelease(
+      scratch,
+      platform,
+      SEA,
+      undefined,
+      WEB_ARCHIVE === '' ? undefined : await readFile(WEB_ARCHIVE),
+    );
     const { server, exe, name } = release;
     const env = installerEnv(home, release);
     try {
@@ -149,6 +160,10 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
       const version = run(bin, ['--version'], env);
       expect(version.code, version.stderr).toBe(0);
       expect(version.stdout.trim()).not.toBe('');
+      // The web interface (Phase 13, P7b): `web/` beside the executable, where the daemon looks for it.
+      if (WEB_ARCHIVE !== '') {
+        expect(await exists(join(dirname(installed), 'web', 'index.html'))).toBe(true);
+      }
       if (first.code === 0) {
         const status = run(bin, ['service', 'status', '--json'], env);
         expect(status.code, status.stderr).toBe(0);
@@ -182,6 +197,7 @@ describe.skipIf(!ENABLED)('install.sh with the real executable and service (CI o
         expect([0, 4], gone.stderr).toContain(gone.code);
         expect(await exists(installed)).toBe(false);
         expect(await exists(bin)).toBe(false);
+        expect(await exists(join(dirname(installed), 'web'))).toBe(false);
       } finally {
         await rm(scratch, { recursive: true, force: true });
       }

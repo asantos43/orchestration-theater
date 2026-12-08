@@ -171,3 +171,68 @@ describe('the staging folder with the desktop app (Phase 13, P8)', () => {
     expect(await s.ready()).toBeUndefined();
   });
 });
+
+describe('the staging folder with the web interface (Phase 13, P7b)', () => {
+  async function storeWithWeb(s: UpdateStaging, version: string, web: string): Promise<void> {
+    const partial = await s.partialPath();
+    await writeFile(partial, 'exe');
+    const webPartial = await s.partialPath();
+    await writeFile(webPartial, web);
+    await s.commit({
+      version,
+      channel: 'stable',
+      platform: 'linux-x64',
+      asset: {
+        platform: 'linux-x64',
+        kind: 'exe',
+        name: `ot-${version}`,
+        size: 3,
+        sha256: 'c'.repeat(64),
+      },
+      web: {
+        asset: {
+          platform: 'linux-x64',
+          kind: 'web',
+          name: `web-${version}.tar.gz`,
+          size: web.length,
+          sha256: 'e'.repeat(64),
+        },
+        partial: webPartial,
+      },
+      partial,
+      manifest: Buffer.from('{}'),
+      signature: 'sig',
+      storedAt: 1,
+    });
+  }
+
+  it('keeps the archive of the web beside the executable, and gives both back', async () => {
+    const s = await staging();
+    await storeWithWeb(s, '1.0.0', 'the web');
+    expect((await readdir(join(s.dir, '1.0.0'))).sort()).toEqual([
+      'manifest.json',
+      'manifest.json.sig',
+      'ot-1.0.0',
+      'ready.json',
+      'web-1.0.0.tar.gz',
+    ]);
+    const ready = await s.ready();
+    expect(ready?.web).toMatchObject({ name: 'web-1.0.0.tar.gz', sha256: 'e'.repeat(64) });
+    expect(await readFile(ready?.webFile ?? '', 'utf8')).toBe('the web');
+  });
+
+  it('a version stored without the web has no archive to give back', async () => {
+    const s = await staging();
+    await store(s, '1.0.0');
+    const ready = await s.ready();
+    expect(ready?.web).toBeUndefined();
+    expect(ready?.webFile).toBeUndefined();
+  });
+
+  it('an archive that was cut short makes the whole version not offered', async () => {
+    const s = await staging();
+    await storeWithWeb(s, '1.0.0', 'the web');
+    await writeFile(join(s.dir, '1.0.0', 'web-1.0.0.tar.gz'), 'cut');
+    expect(await s.ready()).toBeUndefined();
+  });
+});

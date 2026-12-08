@@ -16,6 +16,10 @@
 ; users), which opens the app. The uninstall removes all of it, and what the updater left in previous\desktop
 ; and staging\desktop. The app finds the ot.exe beside it ({app}\ot.exe, one folder above its own).
 ;
+; The web interface (Phase 13, P7b; N463) is part of every setup: {app}\web, beside ot.exe, where the daemon
+; looks for it and the updater of P8 swaps it (previous\web, staging\web). It is not a component: with no web
+; the daemon would answer the browser with a notice. The uninstall removes it with what the updater left.
+;
 ; build.ps1 compiles it with ISCC and the defines below (/D). Nothing here is downloaded or signed.
 
 #ifndef Version
@@ -38,6 +42,11 @@
 #endif
 #ifndef Notices
   #error Notices is passed by build.ps1
+#endif
+; The build of the web interface as `otheater-release web` unpacks it (dist\sea\win32-x64\web: index.html, its
+; assets and THIRD_PARTY_NOTICES-web.md). A setup with no web is a build error. [proposta]
+#ifndef WebDir
+  #error WebDir (the web interface, from `otheater-release web`) is passed by build.ps1
 #endif
 ; The app folder of the desktop app (packages/desktop/out/OTheater-win32-x64, from the packager) and its
 ; notices (Electron and Chromium). Both come from build.ps1; without them the setup has no "desktop"
@@ -129,6 +138,8 @@ Source: "{#Notices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.md"; Flag
 #ifdef LauncherNotices
 Source: "{#LauncherNotices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES-job-launcher.md"; Flags: ignoreversion
 #endif
+; The web interface, next to ot.exe: {app}\web\index.html (the daemon looks beside its executable).
+Source: "{#WebDir}\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef DesktopDir
 ; The app folder as the packager left it, next to ot.exe: {app}\desktop\otheater.exe. The updater of P8 swaps
 ; this folder whole (previous\desktop, staging\desktop); the notices file is the one the release archive carries.
@@ -164,6 +175,9 @@ Root: HKA; Subkey: "Software\Classes\otheater\shell\open\command"; ValueType: st
 
 [UninstallDelete]
 ; The app folder goes whole: an update (P8) swaps it, so its files are not all in the log of the setup.
+Type: filesandordirs; Name: "{app}\web"
+Type: filesandordirs; Name: "{app}\previous\web"
+Type: filesandordirs; Name: "{app}\staging\web"
 Type: filesandordirs; Name: "{app}\desktop"
 Type: filesandordirs; Name: "{app}\previous\desktop"
 Type: filesandordirs; Name: "{app}\staging\desktop"

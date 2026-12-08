@@ -15,6 +15,10 @@
 # <app>/bin/desktop (where the updater of P8 looks for it); --desktop no leaves it out. On Linux it
 # also writes the applications-menu entry that binds otheater:// to it; on macOS it links the .app in
 # ~/Applications. The uninstall removes all of it.
+# The web interface (Phase 13, P7b; N463; [proposta]) is the same: the archive
+# otheater-web-<version>-<platform>.tar.gz, checked like the executable, taken out into <app>/bin/web
+# (beside the executable, where the daemon looks for it and the updater swaps it). A release with no
+# web for the platform only warns; the uninstall removes it with its copies of the updater.
 # The one exception is the service in the no-login mode (`--service boot`, Phase 10b P5): it is
 # registered by `ot service install`, which asks the system administrator through its own elevation
 # door (`service.elevate`); the installer itself never runs sudo.
@@ -90,6 +94,7 @@ MAX_SIGNATURE_BYTES=4096
 MAX_EXE_BYTES=1073741824
 MAX_NOTICES_BYTES=4194304
 MAX_DESKTOP_BYTES=1073741824
+MAX_WEB_BYTES=268435456
 NL='
 '
 
@@ -203,6 +208,11 @@ fmt() {
       desktop_mime_failed) echo 'AVISO: "xdg-mime default" falhou; o esquema otheater:// não ficou ligado ao app.' ;;
       desktop_link_ok) echo 'App em ~/Applications: %s' ;;
       desktop_link_foreign) echo 'AVISO: %s já existe e não é deste instalador; não mexi nele.' ;;
+      web_none) echo 'Interface web: esta release não tem a interface web para %s; o daemon vai responder ao navegador com um aviso até a próxima atualização.' ;;
+      web_unsafe) echo 'RECUSADO: o arquivo da interface web (%s) tem uma entrada que sai da pasta dele ou de um tipo que não é aceito. Nada foi instalado.' ;;
+      web_extract_failed) echo 'não consegui extrair o arquivo da interface web (%s). Nada foi instalado.' ;;
+      web_bad) echo 'o arquivo da interface web (%s) não tem o index.html. Nada foi instalado.' ;;
+      web_installed) echo 'Interface web instalada: %s' ;;
       *) echo "$1" ;;
     esac
   else
@@ -300,6 +310,11 @@ fmt() {
       desktop_mime_failed) echo 'WARNING: "xdg-mime default" failed; the otheater:// scheme is not bound to the app.' ;;
       desktop_link_ok) echo 'App in ~/Applications: %s' ;;
       desktop_link_foreign) echo 'WARNING: %s already exists and is not from this installer; I left it alone.' ;;
+      web_none) echo 'Web interface: this release has no web interface for %s; the daemon will answer the browser with a notice until the next update.' ;;
+      web_unsafe) echo 'REFUSED: the archive of the web interface (%s) has an entry that leaves its folder or a kind that is not accepted. Nothing was installed.' ;;
+      web_extract_failed) echo 'could not extract the archive of the web interface (%s). Nothing was installed.' ;;
+      web_bad) echo 'the archive of the web interface (%s) has no index.html. Nothing was installed.' ;;
+      web_installed) echo 'Web interface installed: %s' ;;
       *) echo "$1" ;;
     esac
   fi
@@ -889,6 +904,28 @@ do_install() {
     fi
   fi
 
+  # 4c. The web interface [proposta, Phase 13 P7b; N463]: the archive of the manifest, checked and
+  # looked into like the app, and taken out into the stage. The daemon serves it from the folder `web/`
+  # beside the executable. A release with no web for this platform (one from before the release carried
+  # it) is not an error: ot is installed and it says so.
+  have_web=0
+  webfound=$(find_asset "$MANIFEST" "$PLATFORM" web '')
+  if [ -z "$webfound" ]; then
+    warn web_none "$PLATFORM"
+  else
+    # shellcheck disable=SC2086
+    set -- $webfound
+    valid_asset "$1" "$2" "${3:-}" "$MAX_WEB_BYTES" || die "$EXIT_UNVERIFIED" manifest_bad "$PLATFORM"
+    download "$1" "$BASE/$1" "$STAGE/web.tar.gz" "$2" 600
+    check_file "$STAGE/web.tar.gz" "$2" "$3" || die "$EXIT_UNVERIFIED" hash_bad "$1"
+    desktop_archive_safe "$STAGE/web.tar.gz" || die "$EXIT_UNVERIFIED" web_unsafe "$1"
+    mkdir "$STAGE/web"
+    tar -xzf "$STAGE/web.tar.gz" -C "$STAGE/web" 2>/dev/null || die "$EXIT_FAILED" web_extract_failed "$1"
+    [ -f "$STAGE/web/index.html" ] || die "$EXIT_UNVERIFIED" web_bad "$1"
+    rm -f "$STAGE/web.tar.gz"
+    have_web=1
+  fi
+
   # 5. It has to run here, and say its version.
   installed_version=$("$STAGE/otheater" --version 2>/dev/null | head -n 1) || installed_version=''
   [ -n "$installed_version" ] || die "$EXIT_FAILED" exe_wont_run
@@ -913,6 +950,12 @@ do_install() {
   elif [ "$DESKTOP" = no ]; then
     # --desktop no on top of an install that had the app: it leaves, with its entries.
     desktop_remove "$BIN_DIR" all
+  fi
+  if [ "$have_web" = 1 ]; then
+    # The old web goes first, then the new one is one rename (the copies of the updater stay).
+    web_remove "$BIN_DIR" replace
+    mv "$STAGE/web" "$BIN_DIR/web"
+    say web_installed "$BIN_DIR/web"
   fi
   rm -rf "$STAGE"
   STAGE=''
@@ -1154,6 +1197,25 @@ desktop_remove() {
   return 0
 }
 
+# web_remove BIN MODE: replace removes only BIN/web (the new web comes in its place); all also removes the
+# copies of the updater (previous/web, staging/web). Phase 13, P7b [proposta]. A link is removed, never entered.
+web_remove() {
+  wr_bin=$1
+  if [ -e "$wr_bin/web" ] || [ -L "$wr_bin/web" ]; then
+    rm -rf "$wr_bin/web"
+    [ "$2" = all ] && say removed "$wr_bin/web"
+  fi
+  [ "$2" = all ] || return 0
+  for wr_dir in previous staging; do
+    [ -L "$wr_bin/$wr_dir" ] && continue
+    if [ -e "$wr_bin/$wr_dir/web" ] || [ -L "$wr_bin/$wr_dir/web" ]; then
+      rm -rf "$wr_bin/$wr_dir/web"
+      say removed "$wr_bin/$wr_dir/web"
+    fi
+  done
+  return 0
+}
+
 # ---------------------------------------------------------------------------------------------
 # Uninstall.
 
@@ -1210,8 +1272,8 @@ confirm_purge() {
 # `staging/NAME` with its two proofs. The names come from packages/daemon/src/updates/apply/layout.ts,
 # journal.ts, trust.ts and main.ts: when the applier gets a file, it goes here, in
 # installer/inno/otheater.iss ([UninstallDelete]) and in the check of tools/release/src/acceptance.ts. The
-# folders of the desktop app (`desktop`, `previous/desktop`, `staging/desktop`) are `desktop_remove`'s,
-# which runs before this. Then
+# folders of the desktop app (`desktop`, `previous/desktop`, `staging/desktop`) are `desktop_remove`'s and
+# those of the web interface (`web`, `previous/web`, `staging/web`) are `web_remove`'s, which run before this. Then
 # `previous` and `staging` go with `rmdir`, so a folder with anything else in it stays. A folder that
 # is a link is not entered.
 remove_update_leftovers() {
@@ -1270,7 +1332,8 @@ do_uninstall() {
 
   found=0
   if [ -x "$EXE" ] || [ -e "$APP_DIR/THIRD_PARTY_NOTICES.md" ] || [ -L "$LINK" ] ||
-    [ -e "$BIN_DIR/desktop" ] || [ -L "$BIN_DIR/desktop" ]; then
+    [ -e "$BIN_DIR/desktop" ] || [ -L "$BIN_DIR/desktop" ] ||
+    [ -e "$BIN_DIR/web" ] || [ -L "$BIN_DIR/web" ]; then
     found=1
   fi
   [ "$found" = 1 ] || say uninstall_nothing "$APP_DIR"
@@ -1297,6 +1360,8 @@ do_uninstall() {
   # The desktop app (Phase 13, P7), its copies of the updater and its entries, before the rmdir of
   # previous/ and staging/ below.
   desktop_remove "$BIN_DIR" all
+  # The web interface (Phase 13, P7b) and its copies of the updater, for the same reason.
+  web_remove "$BIN_DIR" all
   # What the updates left beside the executable goes too (N303); the data (store, config, the files
   # of the user) is never in this list. A folder with a stranger's file in it stays, and says so.
   remove_update_leftovers "$BIN_DIR" "${EXE##*/}"

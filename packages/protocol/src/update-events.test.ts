@@ -121,6 +121,16 @@ describe('the desktop app in the update (Phase 13, P8)', () => {
   });
 });
 
+describe('the web interface in the update (Phase 13, P7b)', () => {
+  it('has a notice for the web that could not be placed and for the one that could not go back', () => {
+    for (const kind of ['update_web_not_placed', 'update_web_rollback_failed']) {
+      expect(DAEMON_NOTICE_KINDS).toContain(kind);
+      const notice = { kind, subject: '0.6.0', detail: 'swap' };
+      expect(validateEventPayload('daemon.notice', 1, notice)).toEqual(notice);
+    }
+  });
+});
+
 describe('the notice of a refused version', () => {
   it('has its own kind', () => {
     expect(DAEMON_NOTICE_KINDS).toContain('update_rejected');

@@ -18,8 +18,9 @@ O que ele faz (tudo por usuário, sem `sudo`, sem escrever fora do HOME):
 4. grava o cofre escolhido com `ot vault use <modo>` (a menos que seja `keep`) (N322);
 5. baixa os adaptadores ACP com `ot adapters install` (a menos que `OT_INSTALL_PREFETCH=off`); uma falha só avisa (N321, N322);
 6. registra o serviço de logon com `ot service install` (a menos que `OT_INSTALL_SERVICE=off`); com `--service boot`, o serviço sem login (ver "O serviço sem login");
-7. instala o app desktop (Fase 13, P7) [proposta], a menos que `--desktop no` (ver "O app desktop"); se a release não tiver o app da sua plataforma, avisa e só o `ot` fica;
-8. diz o que falta: o `PATH`, os adaptadores ACP que não vieram e o `loginctl enable-linger` no Linux.
+7. instala a interface web (Fase 13, P7b) [proposta] (ver "A interface web"); se a release não tiver a web da sua plataforma, avisa e segue;
+8. instala o app desktop (Fase 13, P7) [proposta], a menos que `--desktop no` (ver "O app desktop"); se a release não tiver o app da sua plataforma, avisa e só o `ot` fica;
+9. diz o que falta: o `PATH`, os adaptadores ACP que não vieram e o `loginctl enable-linger` no Linux.
 
 ### As escolhas (N322)
 
@@ -60,6 +61,10 @@ Todas são chaves de configuração do instalador com modos e padrão documentad
 - `--vault <modo>` (ou `--vault=<modo>`), `--service <auto|logon|boot|off>`, `--no-service`, `--no-prefetch`, `--desktop <yes|no>`: as escolhas da instalação sem perguntar (N322). Não valem com `--uninstall` (código 2).
 - `--yes`: na instalação, não pergunta e fica com os padrões.
 - `--help`.
+
+### A interface web (Fase 13, P7b, N463) [proposta]
+
+O arquivo `otheater-web-<versão>-<plataforma>.tar.gz` está no manifesto assinado (`kind: web`) e é conferido como o do app: SHA-256 e tamanho do manifesto, e a checagem das entradas antes de extrair (código 3 se alguma sair da pasta ou não for arquivo, pasta ou link relativo). A pasta vai para `~/.local/share/otheater/bin/web/`, ao lado do executável, onde o daemon a procura (`GET /`) e onde o atualizador (N73) a troca, e leva o `index.html`, os assets e o `THIRD_PARTY_NOTICES-web.md`. Não há chave para recusá-la: ela é parte do produto. Uma release sem web para a plataforma (anterior a este passo) só avisa, e o daemon responde ao navegador com um aviso até a próxima atualização. O `--uninstall` tira a pasta e as cópias do atualizador (`previous/web`, `staging/web`). [N] Só a CI (`dist-install-sh.yml`, com `OT_TEST_WEB_ARCHIVE`) instala o arquivo de verdade; nada disso rodou nesta máquina.
 
 ### O app desktop (Fase 13, P7) [proposta]
 

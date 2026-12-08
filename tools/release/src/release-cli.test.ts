@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { webAssetName } from '@otheater/daemon/updates/manifest';
 import { executableAssetName, noticesAssetName, setupAssetName } from './manifest.js';
 import { runReleaseCommand } from './release-cli.js';
 import { repoRoot } from './resolve.js';
@@ -24,6 +25,7 @@ beforeEach(async () => {
     TARGET_IDS.flatMap((platform) => [
       writeFile(path.join(dir, executableAssetName(platform)), `exe ${platform}`),
       writeFile(path.join(dir, noticesAssetName(platform)), `notices ${platform}`),
+      writeFile(path.join(dir, webAssetName(platform, '1.2.3')), `web ${platform}`),
     ]),
   );
   await writeFile(path.join(dir, setupAssetName('1.2.3')), 'setup');

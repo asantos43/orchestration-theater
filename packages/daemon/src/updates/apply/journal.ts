@@ -42,6 +42,16 @@ export type JournalStep = (typeof JOURNAL_STEPS)[number];
 export const DESKTOP_NOTES = ['missing', 'rollback_failed', 'relaunch_failed'] as const;
 export type DesktopNote = (typeof DESKTOP_NOTES)[number];
 
+/**
+ * The same for the web interface (Phase 13, P7b; [proposta]). The web never holds a swap: the daemon
+ * runs without `web/`, so a failure here is a note and not a rollback.
+ * - `not_placed`: the web could not be taken out of its archive or put in place, so the web that was
+ *   there (if any) stays;
+ * - `rollback_failed`: the rollback put the daemon back and could not put the old web folder back.
+ */
+export const WEB_NOTES = ['not_placed', 'rollback_failed'] as const;
+export type WebNote = (typeof WEB_NOTES)[number];
+
 export const FINAL_STEPS: readonly JournalStep[] = ['committed', 'rolled_back', 'failed'];
 
 const version = z.string().min(1).max(64);
@@ -91,6 +101,19 @@ export const JournalSchema = z.strictObject({
     .optional(),
   /** What happened to the app that the new daemon has to tell (see {@link DESKTOP_NOTES}). */
   desktopNotes: z.array(z.enum(DESKTOP_NOTES)).max(DESKTOP_NOTES.length).optional(),
+  /**
+   * The web interface is part of this swap (Phase 13, P7b; absent: the manifest had none, or the
+   * journal is from before it). `archive` is the file in `staging/` and `sha256` its hash, which the
+   * manifest signs and the applier checks again before it takes the folder out.
+   */
+  web: z
+    .strictObject({
+      archive: z.string().regex(/^[A-Za-z0-9._+-]{1,128}$/),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .optional(),
+  /** What happened to the web that the new daemon has to tell (see {@link WEB_NOTES}). */
+  webNotes: z.array(z.enum(WEB_NOTES)).max(WEB_NOTES.length).optional(),
   /** The backup made before a migration (its folder), or `null` when none was made. */
   backup: z.string().min(1).nullable(),
   reason: z.enum(UPDATE_REASONS).nullable(),

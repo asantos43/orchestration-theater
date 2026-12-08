@@ -50,9 +50,19 @@ describe('the sources of the setup.exe', () => {
     const required = [...script.matchAll(/^#ifndef (\w+)\s*\n\s*#error/gm)].map((m) => m[1]);
     const passed = [...buildScript.matchAll(/"\/D(\w+)=\$/g)].map((m) => m[1]);
     expect([...required].sort()).toEqual(
-      ['JobLauncher', 'License', 'Notices', 'OtExe', 'SemVer', 'ServiceHost', 'Version'].sort(),
+      [
+        'JobLauncher',
+        'License',
+        'Notices',
+        'OtExe',
+        'SemVer',
+        'ServiceHost',
+        'Version',
+        'WebDir',
+      ].sort(),
     );
-    // The optional ones: the notices of the launcher and the desktop app (P7), each behind an #ifdef.
+    // The web (P7b) is required: a setup with no web is a build error. The optional ones: the notices of the
+    // launcher and the desktop app (P7), each behind an #ifdef.
     expect([...passed].sort()).toEqual(
       [...required, 'DesktopDir', 'DesktopNotices', 'LauncherNotices'].sort(),
     );
@@ -253,6 +263,41 @@ describe('the sources of the setup.exe', () => {
     expect(workflow).toContain('pnpm --filter @otheater/desktop fetch-electron');
     expect(workflow).toContain('node tools/release/dist/cli.js desktop --target win32-x64');
     expect(workflow.indexOf('fetch-electron')).toBeLessThan(
+      workflow.indexOf('./installer/inno/build.ps1'),
+    );
+  });
+
+  it('puts the web interface beside ot.exe in every setup, and removes it with what the updater left (P7b)', () => {
+    // It is not a component: no `Components:` on the line, so even a setup with no desktop has the web.
+    const files = section('Files');
+    const line = files.split('\n').find((one) => one.includes('{#WebDir}'));
+    expect(line).toBe(
+      'Source: "{#WebDir}\\*"; DestDir: "{app}\\web"; Flags: ignoreversion recursesubdirs createallsubdirs',
+    );
+    const removals = [
+      ...section('UninstallDelete').matchAll(/^Type: filesandordirs; Name: "([^"]+)"/gm),
+    ].map((m) => m[1]);
+    expect(removals).toEqual(
+      expect.arrayContaining(['{app}\\web', '{app}\\previous\\web', '{app}\\staging\\web']),
+    );
+    // build.ps1 takes the folder of `cli.js web` (-WebDir) and refuses one with no index.html.
+    expect(buildScript).toContain('$WebDir = Resolve-Input $WebDir "dist\\sea\\$Target\\web"');
+    expect(buildScript).toContain("(Join-Path $WebDir 'index.html')");
+    expect(buildScript).toContain('"/DWebDir=$(Get-FullPath $WebDir)"');
+    expect(buildScript).not.toMatch(/-NoWeb/);
+    // The test of the setup looks for web\index.html after the install and its absence after the uninstall.
+    for (const text of [
+      '"web\\$file"',
+      "'the web folder is gone, with what the updater left'",
+      'previous\\web\\assets',
+      "'web\\index.html'",
+    ]) {
+      expect(testScript).toContain(text);
+    }
+    // The workflow builds the web (vite build, the three variables) before the setup is built.
+    expect(workflow).toContain('pnpm --filter @otheater/web build');
+    expect(workflow).toContain('node tools/release/dist/cli.js web --target win32-x64');
+    expect(workflow.indexOf('@otheater/web build')).toBeLessThan(
       workflow.indexOf('./installer/inno/build.ps1'),
     );
   });

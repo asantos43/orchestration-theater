@@ -262,6 +262,85 @@ describe('release.yml: the desktop app (P7)', () => {
 });
 
 /**
+ * The web interface in the release (Phase 13, P7b, N463). `pnpm build` is only `tsc -b`, so the `vite build`
+ * of packages/web has to run in every job that assembles or tests a package, with the three variables of
+ * the screen "Sobre o OTheater"; the jobs that sign or publish never build it.
+ */
+const WEB_VARIABLES = ['OT_WEB_VERSION', 'OT_WEB_COMMIT', 'OT_WEB_BUILD_TIME'];
+/** The workflow file -> the job that builds the web. */
+const WEB_BUILD_JOBS: Record<string, string> = {
+  'dist-sea.yml': 'sea',
+  'dist-install-sh.yml': 'install-sh',
+  'dist-setup.yml': 'setup',
+};
+
+describe('release.yml: the web interface (P7b)', () => {
+  it('builds the web with the three variables in the jobs that package or test the installers', () => {
+    for (const [name, jobName] of Object.entries(WEB_BUILD_JOBS)) {
+      const { jobs: fileJobs } = readWorkflow(name);
+      const step = stepsOf(asRecord(fileJobs[jobName])).find((one) =>
+        (one.run ?? '').includes('pnpm --filter @otheater/web build'),
+      );
+      expect(step, name).toBeDefined();
+      for (const variable of WEB_VARIABLES)
+        expect(step?.run, `${name} ${variable}`).toContain(variable);
+      // The commit is the one of the run, or the one of the checkout when run by hand.
+      expect(step?.run, name).toContain('${GITHUB_SHA:-$(git rev-parse HEAD)}');
+      expect(step?.run, name).toContain('date -u +%Y-%m-%dT%H:%M:%SZ');
+      expect(step?.run, name).toContain('cli.js web --target');
+      expect(step?.run, name).toContain('web/index.html');
+    }
+  });
+
+  it('builds the web only in those jobs (the signing, the manifest and the publish never do)', () => {
+    for (const name of readdirSync(workflowsDir).filter((file) => file.endsWith('.yml'))) {
+      const { jobs: fileJobs } = readWorkflow(name);
+      for (const [jobName, job] of Object.entries(fileJobs)) {
+        if (!commandsOf(job).includes('@otheater/web build')) continue;
+        expect(WEB_BUILD_JOBS[name], `${name} ${jobName}`).toBe(jobName);
+      }
+    }
+    for (const name of ['signing', 'sign-windows', 'sign-macos', 'manifest', 'publish']) {
+      expect(commandsOf(asRecord(jobs[name])), name).not.toContain('@otheater/web build');
+    }
+  });
+
+  it('gives the release version to the web and keeps the archive in the artifact the manifest reads', () => {
+    const { text: sea, jobs: seaJobs } = readWorkflow('dist-sea.yml');
+    const steps = stepsOf(asRecord(seaJobs.sea));
+    const build = steps.find((step) => (step.run ?? '').includes('cli.js web'));
+    const smoke = steps.find((step) => (step.run ?? '').includes('cli.js smoke'));
+    const keep = steps.find((step) => (step.run ?? '').includes('mkdir -p upload'));
+    expect(build?.env?.OT_RELEASE_VERSION).toBe('${{ inputs.version }}');
+    expect(build?.run).toContain('OT_WEB_VERSION="${OT_RELEASE_VERSION:-');
+    expect(build?.run).toContain('${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}');
+    // The web is not optional: the copy has no `if ls` around it, so a missing archive stops the job.
+    expect(keep?.run).toContain('cp dist/sea/${{ matrix.target }}/otheater-web-*.tar.gz upload/');
+    expect(keep?.run).not.toMatch(/if ls [^;]*otheater-web-/);
+    // The smoke test starts the daemon with the web beside it and asks `GET /`.
+    expect(smoke?.run).toContain('--web');
+    expect(sea).toContain('path: upload/*');
+    for (const name of ['manifest', 'publish']) {
+      expect(JSON.stringify(jobs[name]), name).toContain('sea-*');
+    }
+  });
+
+  it('installs the release on both systems and checks web/index.html beside the executable', () => {
+    const check = commandsOf(asRecord(jobs['install-check']));
+    expect(check).toContain('test -s "$HOME/.local/share/otheater/bin/web/index.html"');
+  });
+
+  it('runs the dist-* workflows when the web or its manifest entry changes', () => {
+    for (const name of Object.keys(WEB_BUILD_JOBS)) {
+      const { text: body } = readWorkflow(name);
+      expect(body, name).toContain("'packages/web/**'");
+      expect(body, name).toContain('packages/web/');
+      expect(body, name).toContain('web-install');
+    }
+  });
+});
+
+/**
  * Code signing (Phase 10, P11, N247). Both keys are off in the repository, so the signing steps must
  * not run; with a key on and a secret missing, a check in the job `signing` fails before anything is
  * built or published; and the secrets of the certificates are read by the signing jobs and by no other.

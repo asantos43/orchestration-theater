@@ -5,6 +5,7 @@ import {
   desktopAssetName,
   UpdateManifestSchema,
   type ManifestAsset,
+  webAssetName,
   type UpdateManifest,
 } from '@otheater/daemon/updates/manifest';
 import { sha256Hex } from '@otheater/daemon/updates/verify';
@@ -36,6 +37,12 @@ export interface AssembleOptions {
   readonly assets: readonly AssetFile[];
   /** Platforms that must have an executable in the manifest (a release without one is refused). */
   readonly requiredPlatforms?: readonly TargetId[];
+  /**
+   * Platforms that must have the archive of the web interface (Phase 13, P7b, N463): a release without
+   * the web would install a daemon with nothing to show, so it is refused, not published with a warning.
+   * Default: none (a manifest made by a test or by hand).
+   */
+  readonly requiredWebPlatforms?: readonly TargetId[];
   /** The schema versions of the store and the telemetry base this release needs (P8 decides the backup). */
   readonly schemas?: { readonly store: number; readonly telemetry: number } | undefined;
   readonly minVersion?: string | undefined;
@@ -74,7 +81,8 @@ export function setupAssetName(version: string): string {
 /**
  * Finds the files of a release in `dir` by the names above: an executable and the notices of each
  * platform, the archive of the desktop app of each platform (Phase 13, P8; `otheater-desktop-<version>-<platform>.tar.gz`,
- * present only when the app was built) and the setup.exe of `version`. A name that is not one of these is ignored (the folder also
+ * present only when the app was built), the archive of the web interface of each platform (Phase 13, P7b;
+ * `otheater-web-<version>-<platform>.tar.gz`) and the setup.exe of `version`. A name that is not one of these is ignored (the folder also
  * holds the manifest, the signature and `install.sh`).
  */
 export async function discoverAssets(dir: string, version: string): Promise<AssetFile[]> {
@@ -101,6 +109,11 @@ export async function discoverAssets(dir: string, version: string): Promise<Asse
       name === desktopAssetName(desktop, version)
     ) {
       found.push({ platform: desktop, kind: 'desktop', file });
+      continue;
+    }
+    const web = /^otheater-web-.+-(linux-x64|win32-x64|darwin-arm64)\.tar\.gz$/.exec(name)?.[1];
+    if (web !== undefined && isTargetId(web) && name === webAssetName(web, version)) {
+      found.push({ platform: web, kind: 'web', file });
       continue;
     }
     if (name === setupAssetName(version))
@@ -134,6 +147,13 @@ export async function assembleManifest(options: AssembleOptions): Promise<Assemb
   for (const platform of required) {
     if (!options.assets.some((asset) => asset.platform === platform && asset.kind === 'exe')) {
       throw new ManifestAssemblyError(`no executable for ${platform}: the release is incomplete`);
+    }
+  }
+  for (const platform of options.requiredWebPlatforms ?? []) {
+    if (!options.assets.some((asset) => asset.platform === platform && asset.kind === 'web')) {
+      throw new ManifestAssemblyError(
+        `no web interface for ${platform}: the release is incomplete (run \`otheater-release web\`)`,
+      );
     }
   }
   const assets: ManifestAsset[] = [];
@@ -178,6 +198,7 @@ export async function assembleFromDirectory(options: {
   readonly version: string;
   readonly channel: ReleaseChannel;
   readonly requiredPlatforms?: readonly TargetId[];
+  readonly requiredWebPlatforms?: readonly TargetId[];
   readonly schemas?: AssembleOptions['schemas'];
   readonly minVersion?: string | undefined;
   readonly validityDays?: number | null | undefined;

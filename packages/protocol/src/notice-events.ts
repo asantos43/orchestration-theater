@@ -117,6 +117,12 @@ const detail = z.string().min(1).max(512).nullable();
  *     could not be put back, so the app stays at the new one (`detail`: the code of the error);
  *   - `update_desktop_relaunch_failed`: the app was open before the swap and could not be opened
  *     again (`detail`: the code of the error).
+ * - The web interface in the update (Phase 13, P7b; [proposta]); `subject` is the version. The web never
+ *   holds the swap of the daemon, so each of these is told with the daemon in place:
+ *   - `update_web_not_placed`: the web of the release could not be taken out of its archive or put in
+ *     place, so the web that was there (if any) stays (`detail`: `swap`);
+ *   - `update_web_rollback_failed`: the daemon went back to the old version and the old web folder could
+ *     not be put back, so the web stays at the new one (`detail`: `restore`).
  * - The managed ACP adapters (Phase 10, P13; N254 revised; [proposta]); `subject` is the adapter
  *   (`claude-agent-acp`, `codex-acp`) and `detail` says the rest:
  *   - `adapter_installing`: the official client is on `PATH`, the adapter is not installed and
@@ -238,6 +244,8 @@ export const DAEMON_NOTICE_KINDS = [
   'update_desktop_missing',
   'update_desktop_rollback_failed',
   'update_desktop_relaunch_failed',
+  'update_web_not_placed',
+  'update_web_rollback_failed',
   'adapter_installing',
   'adapter_installed',
   'adapter_install_failed',

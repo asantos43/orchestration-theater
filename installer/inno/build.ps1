@@ -55,6 +55,10 @@
   The notices of the desktop app (Electron and Chromium). Default: packages/desktop/THIRD_PARTY_NOTICES.md.
 .PARAMETER NoDesktop
   Builds the setup without the desktop app (the component is not there). [proposta]
+.PARAMETER WebDir
+  The web interface (Phase 13, P7b; N463) as `otheater-release web` unpacks it. Default:
+  dist/sea/win32-x64/web. It goes in <install>\web, beside ot.exe, where the daemon looks for it and the
+  updater swaps it. It is not optional: the folder has to have an index.html. [proposta]
 .PARAMETER LicenseFile
   The license of the product. Default: LICENSE.
 .PARAMETER ConfigFile
@@ -78,6 +82,7 @@ param(
   [string] $NoticesFile,
   [string] $LauncherNoticesFile,
   [string] $LicenseFile,
+  [string] $WebDir,
   [string] $DesktopDir,
   [string] $DesktopNoticesFile,
   [switch] $NoDesktop,
@@ -115,6 +120,7 @@ $ServiceHost = Resolve-Input $ServiceHost 'native\windows-service-host\target\re
 $NoticesFile = Resolve-Input $NoticesFile 'THIRD_PARTY_NOTICES.md'
 $LicenseFile = Resolve-Input $LicenseFile 'LICENSE'
 $ConfigFile = Resolve-Input $ConfigFile 'tools\release\release.config.json'
+$WebDir = Resolve-Input $WebDir "dist\sea\$Target\web"
 $DesktopDir = Resolve-Input $DesktopDir 'packages\desktop\out\OTheater-win32-x64'
 $DesktopNoticesFile = Resolve-Input $DesktopNoticesFile 'packages\desktop\THIRD_PARTY_NOTICES.md'
 $OutDir = Resolve-Input $OutDir 'dist\setup'
@@ -262,6 +268,11 @@ if ($withLauncherNotices -and -not (Test-Path -LiteralPath $LauncherNoticesFile 
   throw "LauncherNoticesFile not found: $LauncherNoticesFile"
 }
 
+# The web interface: a setup with no web would install a daemon that answers the browser with a notice.
+if (-not (Test-Path -LiteralPath (Join-Path $WebDir 'index.html') -PathType Leaf)) {
+  throw "WebDir has no index.html: $WebDir (run: node tools/release/dist/cli.js web --target $Target --out dist/sea)"
+}
+
 if (-not $NoDesktop) {
   # The executable and the licenses of Electron and Chromium: a folder without them is no app to ship.
   foreach ($name in 'otheater.exe', 'LICENSE', 'LICENSES.chromium.html') {
@@ -290,7 +301,8 @@ $isccArgs = @(
   "/DJobLauncher=$(Get-FullPath $Launcher)",
   "/DServiceHost=$(Get-FullPath $ServiceHost)",
   "/DLicense=$(Get-FullPath $LicenseFile)",
-  "/DNotices=$(Get-FullPath $NoticesFile)"
+  "/DNotices=$(Get-FullPath $NoticesFile)",
+  "/DWebDir=$(Get-FullPath $WebDir)"
 )
 if (-not $NoDesktop) {
   $isccArgs += "/DDesktopDir=$(Get-FullPath $DesktopDir)"

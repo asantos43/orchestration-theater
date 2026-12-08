@@ -13,6 +13,7 @@ import {
   writeJournal,
   type DesktopNote,
   type UpdateJournal,
+  type WebNote,
 } from './journal.js';
 import type { FsRetryPolicy } from './fs-retry.js';
 import type { InstallLayout } from './layout.js';
@@ -30,6 +31,7 @@ import {
   undoLink,
   undoMoveDesktop,
 } from './swap.js';
+import { placeWeb, restoreWeb, undoMoveWeb } from './web.js';
 
 /**
  * The applier (Phase 10, P8; architecture 5.21): the process that swaps the executable. The old
@@ -50,6 +52,11 @@ import {
  * in or go back together: a rollback restores the executable and the folder, and what it could not
  * restore is left as a note in the journal for the daemon to tell (`desktopNotes`). An app that was
  * open (the daemon asked it to quit before it launched the applier) is opened again at the end.
+ *
+ * The web interface (Phase 13, P7b; [proposta]) goes the same way when the journal names it, but it never
+ * holds the swap: it is taken out of its archive before anything moves, put in place after the executable
+ * and the app, and put back by a rollback. What fails with it (the archive, the rename, the way back) is a
+ * note in the journal (`webNotes`) for the daemon to tell, because the daemon runs without `web/`.
  *
  * Every effect goes through a port, so the tests run it over a temporary folder with fake scripts
  * for executables and the real file moves. The applier never throws for a failed version: it
@@ -152,6 +159,16 @@ async function waitFor(
 /** Whether the app folder is part of this swap (the journal names it, and it was there at the swap). */
 function desktopInSwap(journal: UpdateJournal): boolean {
   return journal.desktop !== undefined && journal.desktopNotes?.includes('missing') !== true;
+}
+
+/** Whether the web folder is part of this swap (the journal names it, and it was not given up). */
+function webInSwap(journal: UpdateJournal): boolean {
+  return journal.web !== undefined && journal.webNotes?.includes('not_placed') !== true;
+}
+
+function withWebNote(journal: UpdateJournal, note: WebNote): UpdateJournal {
+  const notes = journal.webNotes ?? [];
+  return notes.includes(note) ? journal : { ...journal, webNotes: [...notes, note] };
 }
 
 function withNote(journal: UpdateJournal, note: DesktopNote): UpdateJournal {
@@ -291,6 +308,15 @@ export async function rollBack(
       current = withNote(current, 'rollback_failed');
     }
   }
+  if (webInSwap(current)) {
+    // The old web goes back with the daemon; a failure to put it back is told and does not stop the rollback.
+    try {
+      await restoreWeb(layout, retryOf(ports));
+    } catch (error) {
+      ports.logger.error({ err: error }, 'update: the old web could not be put back');
+      current = withWebNote(current, 'rollback_failed');
+    }
+  }
   if (restart) {
     const started = await ports.startDaemon();
     if (!started.ok)
@@ -372,6 +398,7 @@ export async function runApply(
     journal = prepared.journal;
   }
   const withDesktop = desktopInSwap(journal);
+  if (journal.web !== undefined) journal = await prepareWeb(layout, ports, journal);
 
   try {
     await linkPrevious(layout, retryOf(ports));
@@ -395,8 +422,71 @@ export async function runApply(
       return await abortHalfSwapped(layout, ports, journal, 'swap_failed');
     }
   }
+  if (webInSwap(journal)) journal = await placeWebOrNote(layout, ports, journal);
   journal = await save(layout, ports, journal, { step: 'placed' });
   return await startAndWatch(layout, ports, journal, true);
+}
+
+/**
+ * The web of a swap that has one, before anything of the installation moves: the archive must be the one
+ * the manifest signs and its folder is taken out into `staging/web/`. A stop here does not stop the swap:
+ * the daemon is updated alone and the web that was there stays (`not_placed`).
+ */
+async function prepareWeb(
+  layout: InstallLayout,
+  ports: ApplyPorts,
+  journal: UpdateJournal,
+): Promise<UpdateJournal> {
+  const web = journal.web;
+  if (web === undefined) return journal;
+  const archive = join(layout.stagingDir, web.archive);
+  let sha: string | undefined;
+  try {
+    sha = (await exists(archive)) ? await ports.sha256(archive) : undefined;
+  } catch {
+    sha = undefined;
+  }
+  try {
+    if (sha !== web.sha256) throw new Error('the web archive is not the one the manifest signs');
+    // A `previous/web/` that an older swap left is not the old web of this one when there is no `web/`.
+    if (!(await exists(layout.webDir))) {
+      await rm(layout.previousWebDir, { recursive: true, force: true });
+    }
+    await rm(layout.stagingWebDir, { recursive: true, force: true });
+    await extractTarGz(archive, layout.stagingWebDir);
+    if (!(await exists(join(layout.stagingWebDir, 'index.html')))) {
+      throw new Error('the web archive has no index.html');
+    }
+  } catch (error) {
+    ports.logger.error(
+      { err: error },
+      'update: the web could not be taken out of its archive; only the daemon is updated',
+    );
+    await rm(layout.stagingWebDir, { recursive: true, force: true }).catch(() => undefined);
+    return await save(layout, ports, withWebNote(journal, 'not_placed'), {});
+  }
+  return journal;
+}
+
+/** Puts the new web in place (after the executable). A web that cannot be placed is a note, never a rollback. */
+async function placeWebOrNote(
+  layout: InstallLayout,
+  ports: ApplyPorts,
+  journal: UpdateJournal,
+): Promise<UpdateJournal> {
+  try {
+    await placeWeb(layout, retryOf(ports));
+    return journal;
+  } catch (error) {
+    ports.logger.error({ err: error }, 'update: the new web could not be put in place');
+    try {
+      // Stopped half way: the old web goes back to where it was.
+      await undoMoveWeb(layout, retryOf(ports));
+    } catch (undoError) {
+      ports.logger.error({ err: undoError }, 'update: the old web could not be put back');
+    }
+    return withWebNote(journal, 'not_placed');
+  }
 }
 
 /**
@@ -570,10 +660,15 @@ export async function recoverInterrupted(
           };
         }
       }
+      // The web goes last, and a stop between the executable and it is finished here too.
+      let recovered = journal;
+      if (webInSwap(journal) && (await exists(layout.stagingWebDir))) {
+        recovered = await placeWebOrNote(layout, ports, journal);
+      }
       return await judge(
         layout,
         ports,
-        await save(layout, ports, journal, { step: 'placed' }),
+        await save(layout, ports, recovered, { step: 'placed' }),
         restart,
       );
     }

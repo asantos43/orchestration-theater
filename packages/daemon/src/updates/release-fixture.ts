@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { desktopAssetName } from './manifest.js';
+import { desktopAssetName, webAssetName } from './manifest.js';
 import { GITHUB_REPOSITORY, type FetchFunction } from './source.js';
 
 /**
@@ -97,6 +97,16 @@ export interface ReleaseSpec {
     readonly size?: number;
     readonly name?: string;
   };
+  /**
+   * The web interface of the release (Phase 13, P7b): one more asset of kind `web`, with the same fields as
+   * `desktop`. Absent: a release with no web, like every one before it.
+   */
+  readonly web?: {
+    readonly archive: Buffer;
+    readonly sha256?: string;
+    readonly size?: number;
+    readonly name?: string;
+  };
 }
 
 export interface TestRelease {
@@ -109,6 +119,8 @@ export interface TestRelease {
   readonly manifest: Record<string, unknown>;
   /** The archive of the app served with the release, when the spec had one. */
   readonly desktop?: { readonly name: string; readonly archive: Buffer };
+  /** The archive of the web served with the release, when the spec had one. */
+  readonly web?: { readonly name: string; readonly archive: Buffer };
 }
 
 export const EXE_BYTES = Buffer.from('#!/bin/sh\necho an executable of the test\n');
@@ -118,6 +130,7 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
   const name = spec.name ?? `otheater-${spec.version}-linux-x64`;
   const desktopName =
     spec.desktop?.name ?? desktopAssetName(spec.platform ?? 'linux-x64', spec.version);
+  const webName = spec.web?.name ?? webAssetName(spec.platform ?? 'linux-x64', spec.version);
   const manifest = {
     schema: 1,
     version: spec.version,
@@ -144,6 +157,18 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
                 createHash('sha256').update(spec.desktop.archive).digest('hex'),
             },
           ]),
+      ...(spec.web === undefined
+        ? []
+        : [
+            {
+              platform: spec.platform ?? 'linux-x64',
+              kind: 'web',
+              name: webName,
+              size: spec.web.size ?? spec.web.archive.length,
+              sha256:
+                spec.web.sha256 ?? createHash('sha256').update(spec.web.archive).digest('hex'),
+            },
+          ]),
     ],
     ...(spec.minVersion === undefined ? {} : { minVersion: spec.minVersion }),
     ...(spec.expires === undefined ? {} : { expires: spec.expires }),
@@ -160,6 +185,7 @@ export function buildRelease(keys: TestKeys, spec: ReleaseSpec): TestRelease {
     ...(spec.desktop === undefined
       ? {}
       : { desktop: { name: desktopName, archive: spec.desktop.archive } }),
+    ...(spec.web === undefined ? {} : { web: { name: webName, archive: spec.web.archive } }),
   };
 }
 
@@ -184,6 +210,9 @@ export class FakeOrigin {
     this.files.set(`${base}${release.name}`, release.exe);
     if (release.desktop !== undefined) {
       this.files.set(`${base}${release.desktop.name}`, release.desktop.archive);
+    }
+    if (release.web !== undefined) {
+      this.files.set(`${base}${release.web.name}`, release.web.archive);
     }
   }
 

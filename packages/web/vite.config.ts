@@ -5,8 +5,8 @@ import { defineConfig } from 'vite';
 
 // What the screen "Sobre o OTheater" says about this build (Phase 13, P12). [proposta] The version
 // is the `package.json` one unless `OT_WEB_VERSION` says otherwise; the commit and the time of the
-// build only exist when the build sets `OT_WEB_COMMIT` and `OT_WEB_BUILD_TIME` (the release does not
-// set them yet [N]), and the screen reads a missing one as unknown.
+// build only exist when the build sets `OT_WEB_COMMIT` and `OT_WEB_BUILD_TIME` (the release sets all three:
+// dist-sea, dist-install-sh and dist-setup, P7b), and the screen reads a missing one as unknown.
 const packageJson = JSON.parse(readFileSync(`${import.meta.dirname}/package.json`, 'utf8')) as {
   version: string;
 };

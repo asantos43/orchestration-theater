@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { armFaults, disarmFaults } from '../../chaos/crash-points.js';
-import { buildDesktopArchive, buildTarGz, DESKTOP_EXE_NAME, sha256Of } from '../desktop-fixture.js';
+import {
+  buildDesktopArchive,
+  buildTarGz,
+  buildWebArchive,
+  DESKTOP_EXE_NAME,
+  sha256Of,
+} from '../desktop-fixture.js';
 import { recoverInterrupted, runApply, type ApplyPorts } from './applier.js';
 import { extractTarGz } from './archive.js';
 import type { JournalTrust } from './trust.js';
@@ -751,5 +757,201 @@ describe.skipIf(!posix)('an applier that died half way, with the desktop app', (
     expect(result.kind).toBe('finished');
     expect(await readFile(join(r.layout.desktopDir, DESKTOP_EXE_NAME), 'utf8')).toBe(OLD_APP);
     expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+  });
+});
+
+/**
+ * The web interface in the swap (Phase 13, P7b): `web/` moves with the executable, but it never holds the
+ * swap. The archive of the new web is in `staging/` beside the new executable, as the daemon leaves it.
+ */
+const WEB_ARCHIVE_NAME = 'otheater-web-0.6.0-linux-x64.tar.gz';
+
+interface WebOptions {
+  /** The archive in `staging/` (default: a good one tagged `new`). */
+  archive?: Buffer;
+  /** The hash the journal says (default: the one of the archive). */
+  sha256?: string;
+  /** `false`: the installation has no `web/` (one from before the release carried it). */
+  installed?: boolean;
+}
+
+async function addWeb(r: Rig, options: WebOptions = {}): Promise<UpdateJournal> {
+  const archive = options.archive ?? buildWebArchive('new');
+  if (options.installed !== false) {
+    await mkdir(r.layout.webDir, { recursive: true });
+    await writeFile(join(r.layout.webDir, 'index.html'), 'old web');
+  }
+  await writeFile(join(r.layout.stagingDir, WEB_ARCHIVE_NAME), archive);
+  const journal: UpdateJournal = {
+    ...r.journal,
+    web: { archive: WEB_ARCHIVE_NAME, sha256: options.sha256 ?? sha256Of(archive) },
+  };
+  await writeJournal(r.layout.journal, journal);
+  return journal;
+}
+
+const webIndex = (dir: string): Promise<string> =>
+  readFile(join(dir, 'index.html'), 'utf8').catch(() => 'none');
+
+async function webNotes(layout: InstallLayout): Promise<readonly string[]> {
+  const reading = await readJournal(layout.journal);
+  return reading.kind === 'ok' ? (reading.journal.webNotes ?? []) : [];
+}
+
+/** Makes the fault point throw once, as the applier would see a refused file call. */
+function failAt(point: string): void {
+  armFaults(
+    { crash: [{ point, nth: 1 }], fail: [] },
+    {
+      onCrash: () => {
+        throw new Error(`${point} failed`);
+      },
+    },
+  );
+}
+
+describe.skipIf(!posix)('the swap with the web interface', () => {
+  it('puts the new web in place and keeps the old one at previous/web/', async () => {
+    const r = await rig();
+    const journal = await addWeb(r);
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await webIndex(r.layout.webDir)).toContain('<title>new</title>');
+    expect(await readFile(join(r.layout.webDir, 'assets', 'app.js'), 'utf8')).toContain('new');
+    expect(await webIndex(r.layout.previousWebDir)).toBe('old web');
+    expect(await webNotes(r.layout)).toEqual([]);
+    expect(await present(r.layout.stagingWebDir)).toBe(false);
+  });
+
+  it('gives the web to an installation that had none, and forgets a previous/web/ left by an older swap', async () => {
+    const r = await rig();
+    await mkdir(r.layout.previousWebDir, { recursive: true });
+    await writeFile(join(r.layout.previousWebDir, 'index.html'), 'ancient');
+    const journal = await addWeb(r, { installed: false });
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await webIndex(r.layout.webDir)).toContain('<title>new</title>');
+    expect(await present(r.layout.previousWebDir)).toBe(false);
+  });
+
+  it('without the web in the journal, nothing about the web changes', async () => {
+    const r = await rig();
+    await mkdir(r.layout.webDir, { recursive: true });
+    await writeFile(join(r.layout.webDir, 'index.html'), 'old web');
+    expect(await runApply(r.layout, r.ports, r.journal)).toEqual({ kind: 'committed' });
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await present(r.layout.previousWebDir)).toBe(false);
+  });
+
+  it('a web archive that is not the one that was checked updates the daemon alone and says so', async () => {
+    const r = await rig();
+    const journal = await addWeb(r, { sha256: 'a'.repeat(64) });
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(NEW_OK);
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await webNotes(r.layout)).toEqual(['not_placed']);
+  });
+
+  it('a web archive without index.html is not placed', async () => {
+    const r = await rig();
+    const archive = buildTarGz([{ name: './assets/app.js', content: 'x' }]);
+    const journal = await addWeb(r, { archive });
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await webNotes(r.layout)).toEqual(['not_placed']);
+    expect(await present(r.layout.stagingWebDir)).toBe(false);
+  });
+
+  it('a web that cannot be put in place is a note, and the daemon is kept all the same', async () => {
+    const r = await rig();
+    const journal = await addWeb(r);
+    failAt('web.after_move_previous');
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({ kind: 'committed' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(NEW_OK);
+    // The old web was moved aside and put back where it was.
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await webNotes(r.layout)).toEqual(['not_placed']);
+  });
+});
+
+describe.skipIf(!posix)('the rollback with the web interface', () => {
+  it('takes the old web back with the daemon', async () => {
+    const r = await rig({ staged: NEW_FAILS });
+    const journal = await addWeb(r);
+    expect(await runApply(r.layout, r.ports, journal)).toEqual({
+      kind: 'rolled_back',
+      reason: 'not_started',
+    });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await present(r.layout.previousWebDir)).toBe(false);
+    expect(await webNotes(r.layout)).toEqual([]);
+  });
+
+  it('an installation that had no web keeps the new one after a rollback of the daemon', async () => {
+    const r = await rig({ staged: NEW_FAILS });
+    const journal = await addWeb(r, { installed: false });
+    expect((await runApply(r.layout, r.ports, journal)).kind).toBe('rolled_back');
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await webIndex(r.layout.webDir)).toContain('<title>new</title>');
+  });
+
+  it('an old web that cannot be put back is a note, and the daemon is rolled back all the same', async () => {
+    const r = await rig({ staged: NEW_FAILS });
+    const journal = await addWeb(r);
+    failAt('web.before_restore');
+    const outcome = await runApply(r.layout, r.ports, journal);
+    expect(outcome).toEqual({ kind: 'rolled_back', reason: 'not_started' });
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await webNotes(r.layout)).toEqual(['rollback_failed']);
+  });
+});
+
+describe.skipIf(!posix)('an applier that died half way, with the web interface', () => {
+  /**
+   * The disk of an applier that stopped after the new executable was placed: `moved` (the old web is at
+   * previous/web/) and `placed` (the new web is `web/`).
+   */
+  async function diskAtLinked(
+    r: Rig,
+    state: { readonly moved: boolean; readonly placed: boolean },
+  ): Promise<UpdateJournal> {
+    const journal = await addWeb(r);
+    await extractTarGz(join(r.layout.stagingDir, WEB_ARCHIVE_NAME), r.layout.stagingWebDir);
+    await mkdir(r.layout.previousDir, { recursive: true });
+    await rename(r.layout.exe, r.layout.previousExe);
+    await rename(r.layout.stagingExe, r.layout.exe);
+    if (state.moved) await rename(r.layout.webDir, r.layout.previousWebDir);
+    if (state.placed) await rename(r.layout.stagingWebDir, r.layout.webDir);
+    const linked = { ...journal, step: 'linked' as const };
+    await writeJournal(r.layout.journal, linked);
+    return linked;
+  }
+
+  it('linked, the new executable in place and the web not: it puts the new web in place and goes on', async () => {
+    const r = await rig();
+    await diskAtLinked(r, { moved: false, placed: false });
+    const result = await recoverInterrupted(r.layout, r.ports, true, TRUSTED);
+    expect(result).toEqual({ kind: 'finished', outcome: { kind: 'committed' } });
+    expect(await webIndex(r.layout.webDir)).toContain('<title>new</title>');
+    expect(await webIndex(r.layout.previousWebDir)).toBe('old web');
+  });
+
+  it('linked, the old web moved aside and the new one not placed: it finishes the move', async () => {
+    const r = await rig();
+    await diskAtLinked(r, { moved: true, placed: false });
+    const result = await recoverInterrupted(r.layout, r.ports, true, TRUSTED);
+    expect(result).toEqual({ kind: 'finished', outcome: { kind: 'committed' } });
+    expect(await webIndex(r.layout.webDir)).toContain('<title>new</title>');
+    expect(await webIndex(r.layout.previousWebDir)).toBe('old web');
+  });
+
+  it('rolling_back: finishes putting the old web back too', async () => {
+    const r = await rig();
+    const linked = await diskAtLinked(r, { moved: true, placed: true });
+    await writeJournal(r.layout.journal, { ...linked, step: 'rolling_back', reason: 'unstable' });
+    const result = await recoverInterrupted(r.layout, r.ports, true, TRUSTED);
+    expect(result.kind).toBe('finished');
+    expect(await readFile(r.layout.exe, 'utf8')).toBe(OLD_DAEMON);
+    expect(await webIndex(r.layout.webDir)).toBe('old web');
+    expect(await present(r.layout.previousWebDir)).toBe(false);
   });
 });

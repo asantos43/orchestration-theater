@@ -16,6 +16,12 @@ export interface SmokeOptions {
   /** When given, `--version` has to print exactly this. */
   readonly expectedVersion?: string | undefined;
   readonly log: (line: string) => void;
+  /**
+   * The web interface is part of the package (Phase 13, P7b, N463): the executable has a `web/` folder
+   * beside it, and `GET /` of the daemon answers its `index.html`. A missing `web/` is a failure, not a
+   * skipped step. Default `false` (the executable alone, as the acceptance tests of the update run it).
+   */
+  readonly expectWeb?: boolean | undefined;
   /** Platform of the machine. Default: `process.platform`. For tests. */
   readonly platform?: NodeJS.Platform | undefined;
 }
@@ -218,6 +224,29 @@ async function checkApi(sandbox: Sandbox, version: string | undefined): Promise<
     throw new Error(`without a token the API answered ${String(anonymous.status)}`);
   }
   return `GET /v1/status 200 (version ${String(status.version)}), 401 without the token`;
+}
+
+/**
+ * The web beside the executable (Phase 13, P7b): the daemon looks for `web/index.html` beside its own
+ * binary, so `GET /` has to answer that file (200) and not the "not built" page (503).
+ */
+async function checkWeb(sandbox: Sandbox, executable: string): Promise<string> {
+  const index = path.join(path.dirname(executable), 'web', 'index.html');
+  if (!existsSync(index)) {
+    throw new Error(`there is no web/index.html beside the executable (${index})`);
+  }
+  const info = JSON.parse(readFileSync(path.join(sandbox.data, 'api.json'), 'utf8')) as {
+    url: string;
+  };
+  const answer = await fetch(`${info.url}/`, { signal: AbortSignal.timeout(10_000) });
+  if (answer.status !== 200) {
+    throw new Error(`GET / answered ${String(answer.status)}: the daemon did not find the web`);
+  }
+  const served = Buffer.from(await answer.arrayBuffer());
+  if (!served.equals(readFileSync(index))) {
+    throw new Error('GET / did not answer the web/index.html beside the executable');
+  }
+  return `GET / 200 with the web/index.html beside the executable (${String(served.length)} bytes)`;
 }
 
 /**
@@ -547,6 +576,7 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     if (started && daemon !== undefined) {
       const running: RunningDaemon = daemon;
       await step('daemon api', () => checkApi(sandbox, version));
+      if (options.expectWeb === true) await step('web', () => checkWeb(sandbox, executable));
       await step('tui', async () => {
         const detail = platform === 'win32' ? undefined : await checkTuiPty(executable, sandbox);
         return detail ?? (await checkTuiPiped(executable, sandbox));

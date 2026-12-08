@@ -42,6 +42,14 @@ const ReadySchema = z.strictObject({
       sha256: z.string().regex(/^[0-9a-f]{64}$/),
     })
     .optional(),
+  /** The web interface archive that came with this version (Phase 13, P7b; [proposta]); absent when the manifest has none. */
+  web: z
+    .strictObject({
+      name: z.string().min(1).max(128),
+      size: z.int().min(1),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .optional(),
   storedAt: z.int().min(0),
 });
 
@@ -58,11 +66,15 @@ export interface StagedUpdate {
   readonly asset: StagedAsset;
   /** The app archive stored beside the executable, when the installation has the app. */
   readonly desktop?: StagedAsset | undefined;
+  /** The web archive stored beside the executable, when the manifest lists one. */
+  readonly web?: StagedAsset | undefined;
   readonly storedAt: number;
   /** The absolute path of the stored executable. */
   readonly file: string;
   /** The absolute path of the stored app archive. */
   readonly desktopFile?: string | undefined;
+  /** The absolute path of the stored web archive. */
+  readonly webFile?: string | undefined;
 }
 
 export interface CommitInput {
@@ -74,6 +86,8 @@ export interface CommitInput {
   readonly partial: string;
   /** The checked app archive (a second download, the same way), when the installation has the app. */
   readonly desktop?: { readonly asset: ManifestAsset; readonly partial: string } | undefined;
+  /** The checked web archive (a download of its own, the same way), when the manifest lists one. */
+  readonly web?: { readonly asset: ManifestAsset; readonly partial: string } | undefined;
   readonly manifest: Uint8Array;
   readonly signature: string;
   readonly storedAt: number;
@@ -143,6 +157,11 @@ export class UpdateStaging {
         await rename(input.desktop.partial, desktopFile);
         await chmod(desktopFile, 0o600);
       }
+      if (input.web !== undefined) {
+        const webFile = join(incoming, input.web.asset.name);
+        await rename(input.web.partial, webFile);
+        await chmod(webFile, 0o600);
+      }
       const ready = {
         version: input.version,
         channel: input.channel,
@@ -155,6 +174,15 @@ export class UpdateStaging {
                 name: input.desktop.asset.name,
                 size: input.desktop.asset.size,
                 sha256: input.desktop.asset.sha256,
+              },
+            }),
+        ...(input.web === undefined
+          ? {}
+          : {
+              web: {
+                name: input.web.asset.name,
+                size: input.web.asset.size,
+                sha256: input.web.asset.sha256,
               },
             }),
         storedAt: input.storedAt,
@@ -172,6 +200,7 @@ export class UpdateStaging {
         ...(input.desktop === undefined
           ? {}
           : { desktopFile: join(target, input.desktop.asset.name) }),
+        ...(input.web === undefined ? {} : { webFile: join(target, input.web.asset.name) }),
       };
     } catch (error) {
       await rm(incoming, { recursive: true, force: true }).catch(() => undefined);
@@ -219,8 +248,18 @@ export class UpdateStaging {
           desktopFile = join(this.dir, name, ready.desktop.name);
           if ((await stat(desktopFile)).size !== ready.desktop.size) continue;
         }
+        let webFile: string | undefined;
+        if (ready.web !== undefined) {
+          webFile = join(this.dir, name, ready.web.name);
+          if ((await stat(webFile)).size !== ready.web.size) continue;
+        }
         if (best === undefined || semver.gt(ready.version, best.version)) {
-          best = { ...ready, file, ...(desktopFile === undefined ? {} : { desktopFile }) };
+          best = {
+            ...ready,
+            file,
+            ...(desktopFile === undefined ? {} : { desktopFile }),
+            ...(webFile === undefined ? {} : { webFile }),
+          };
         }
       } catch {
         // Not a stored version (or a damaged one): it is not offered.
