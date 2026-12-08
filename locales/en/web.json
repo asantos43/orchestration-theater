@@ -2506,5 +2506,62 @@
       "network": "The speech service of the browser could not be reached.",
       "unknown": "The dictation failed for an unknown reason."
     }
+  },
+  "quick": {
+    "title": "Quick chat",
+    "draftBadge": "earlier draft",
+    "connected": "● connected",
+    "noDaemon": "○ no daemon",
+    "closeTitle": "Close (Esc)",
+    "closeLabel": "Close the quick chat",
+    "textLabel": "Message for OTheater",
+    "placeholder": "Talk to the Director…",
+    "newChat": "New chat",
+    "newChatName": "Quick chat {{time}}",
+    "to": "To:",
+    "lastTag": "· last used",
+    "chooseDestination": "Choose where it goes",
+    "chipTitle": "Change the destination of this message only",
+    "send": "Send",
+    "sending": "Sending…",
+    "sendAgain": "Send again",
+    "retry": "Try again",
+    "hints": {
+      "enter": "sends",
+      "shift": "new line",
+      "esc": "closes"
+    },
+    "sendingTo": "Sending to {{destination}}…",
+    "destNew": "a new chat (“{{name}}”)",
+    "destScenario": "the scenario {{name}}",
+    "offline": "No daemon at {{address}}. The text stays here until it is back.",
+    "sentTo": "Sent to {{label}}.",
+    "openSent": "Open",
+    "kinds": {
+      "p": "Project",
+      "t": "Task",
+      "c": "Chat"
+    },
+    "pick": {
+      "dialog": "Quick chat: choose the destination",
+      "title": "Send to…",
+      "move": "move",
+      "confirm": "confirms",
+      "back": "goes back",
+      "need": "Choose where the message goes before sending (app.quick_chat.target: ask).",
+      "list": "Destination of the message",
+      "scenarios": "Scenarios",
+      "newTag": "New",
+      "newSub": "generic chat, with the default Director",
+      "lastUsed": "the last one used",
+      "chosen": "chosen"
+    },
+    "errors": {
+      "open": "Did not send: the new chat could not be opened ({{detail}}). The text is still here.",
+      "connect": "Did not send: the chat did not connect ({{detail}}). The text is still here.",
+      "timeout": "Did not send: the chat took too long to open ({{detail}}). The text is still here.",
+      "refused": "Did not send: the daemon refused the message ({{detail}}). The text is still here.",
+      "unknown": "unknown error"
+    }
   }
 }
