@@ -1054,6 +1054,19 @@ describe('DesktopApp: the About screen (P12)', () => {
     await quit(h);
   });
 
+  it('splash_min 0 (N463): the splash closes as soon as the main window loads', async () => {
+    const h = await harness(build, { settings: { aboutSplash: 'always', aboutSplashMinMs: 0 } });
+    const open = gateMainLoad(h);
+    const running = h.make().run();
+    await vi.waitFor(() => {
+      expect(h.shell.aboutWindow?.visible).toBe(true);
+    });
+    open();
+    await running;
+    expect(h.shell.aboutWindow?.destroyed).toBe(true);
+    await quit(h);
+  });
+
   it('first_run: does not open it again once seen', async () => {
     const h = await harness(build, { settings: { aboutSplash: 'first_run' } });
     h.state.state = { aboutSeen: true };

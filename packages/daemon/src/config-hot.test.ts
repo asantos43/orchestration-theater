@@ -43,6 +43,8 @@ describe('hot reload of the configuration (N188)', () => {
     for (const path of [
       'app.desktop.close',
       'app.desktop.gpu',
+      'app.desktop.about.splash',
+      'app.desktop.about.splash_min',
       'app.desktop',
       'app.quick_chat.target',
       'app.quick_chat.shortcut',

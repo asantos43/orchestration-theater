@@ -77,7 +77,15 @@ export interface DesktopSettings {
   readonly updateRestart: DesktopUpdateRestartMode;
   /** `app.desktop.about.splash` (P12, [proposta]): whether the About screen opens by itself when the app opens. */
   readonly aboutSplash: DesktopAboutSplashMode;
+  /**
+   * `app.desktop.about.splash_min` (N463, owner's decision): the least time, in milliseconds, the
+   * splash stays on screen once shown. `0` closes it as soon as the main window loads.
+   */
+  readonly aboutSplashMinMs: number;
 }
+
+/** The limits of `app.desktop.about.splash_min`, in milliseconds (the daemon refuses what is out of them). */
+export const ABOUT_SPLASH_MIN_LIMIT_MS = 10_000;
 
 /** The defaults of the table of docs/33 (the first mode of each key). */
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
@@ -89,11 +97,19 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   gpu: 'auto',
   updateRestart: 'idle',
   aboutSplash: 'first_run',
+  aboutSplashMinMs: 2_500,
 };
 
 function pick<T extends string>(modes: readonly T[], value: unknown, fallback: T): T {
   return typeof value === 'string' && (modes as readonly string[]).includes(value)
     ? (value as T)
+    : fallback;
+}
+
+/** A whole number of milliseconds from 0 to `max`; anything else (text, a fraction, out of range) is the fallback. */
+function pickMs(value: unknown, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+    ? value
     : fallback;
 }
 
@@ -117,6 +133,11 @@ export function parseDesktopSettings(value: unknown): DesktopSettings {
       DESKTOP_ABOUT_SPLASH_MODES,
       isRecord(raw.about) ? raw.about.splash : undefined,
       d.aboutSplash,
+    ),
+    aboutSplashMinMs: pickMs(
+      isRecord(raw.about) ? raw.about.splash_min : undefined,
+      ABOUT_SPLASH_MIN_LIMIT_MS,
+      d.aboutSplashMinMs,
     ),
   };
 }

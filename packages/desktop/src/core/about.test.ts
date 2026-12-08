@@ -173,6 +173,37 @@ describe('About: the splash', () => {
     r.about.closeSplash();
   });
 
+  it('takes its minimum time from app.desktop.about.splash_min (N463)', async () => {
+    vi.useFakeTimers();
+    const r = rig({ splashMinMs: () => 4_000 });
+    await r.about.openSplash();
+    r.clock.now += 500;
+    r.about.closeSplash();
+    await vi.advanceTimersByTimeAsync(4_000 - 500 - 1);
+    expect(r.about.splashOpen).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.about.splashOpen).toBe(false);
+  });
+
+  it('with splash_min 0 the splash closes as soon as the main window loads (N463)', async () => {
+    const r = rig({ splashMinMs: () => 0 });
+    await r.about.openSplash();
+    r.about.closeSplash();
+    expect(r.about.splashOpen).toBe(false);
+    expect(r.shell.aboutWindow?.destroyed).toBe(true);
+  });
+
+  it('with splash_min at its limit of 10s it waits the whole time (N463)', async () => {
+    vi.useFakeTimers();
+    const r = rig({ splashMinMs: () => 10_000 });
+    await r.about.openSplash();
+    r.about.closeSplash();
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(r.about.splashOpen).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.about.splashOpen).toBe(false);
+  });
+
   it('the page closes it (Esc or a click)', async () => {
     const r = rig();
     await r.about.openSplash();

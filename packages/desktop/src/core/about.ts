@@ -38,9 +38,10 @@ import type { DesktopTranslate } from './texts.js';
 export const ABOUT_REJECTED_EVENT_INTERVAL_MS = 60_000;
 
 /**
- * [proposta] The splash stays on screen at least this long, even when the main window finishes
- * loading sooner, so the curtain is seen. Esc, a click, or the close of the app still close it at once.
- * A constant, not a key.
+ * The splash stays on screen at least this long, even when the main window finishes loading
+ * sooner, so the curtain is seen (N463, owner's decision: the key `app.desktop.about.splash_min`
+ * sets it, and this is only its default, 2.5s). Esc, a click, or the close of the app still close it
+ * at once; with `0` it closes as soon as the main window loads.
  */
 export const ABOUT_SPLASH_MIN_MS = 2_500;
 
@@ -58,6 +59,11 @@ export interface AboutDeps {
   readonly translate: () => DesktopTranslate;
   /** The clock, in epoch milliseconds; the limit of the `rejected` event and the time of the splash read it. */
   readonly now: () => number;
+  /**
+   * The least time the splash stays on screen, in milliseconds (`app.desktop.about.splash_min`,
+   * N463); asked at each close. Missing, it is {@link ABOUT_SPLASH_MIN_MS}.
+   */
+  readonly splashMinMs?: () => number;
   /** The origin of the daemon the main window loads (or loaded), or `undefined` while there is none. */
   readonly origin: () => string | undefined;
   /** The filter of the navigations of the windows of the app (the same one of the main window). */
@@ -120,13 +126,14 @@ export class About {
 
   /**
    * Closes the splash: now, or (the main window finished loading) once it has been on screen for
-   * {@link ABOUT_SPLASH_MIN_MS}. Does nothing when it is not open.
+   * the time of `app.desktop.about.splash_min` (N463). Does nothing when it is not open.
    */
   closeSplash(options: { readonly immediate?: boolean } = {}): void {
     const slot = this.#slots.splash;
     if (slot === undefined) return;
     if (options.immediate !== true && slot.shownAt !== undefined) {
-      const left = ABOUT_SPLASH_MIN_MS - (this.#deps.now() - slot.shownAt);
+      const min = this.#deps.splashMinMs?.() ?? ABOUT_SPLASH_MIN_MS;
+      const left = min - (this.#deps.now() - slot.shownAt);
       if (left > 0) {
         if (this.#closeTimer === undefined) {
           this.#closeTimer = setTimeout(() => {
