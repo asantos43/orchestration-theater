@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it, vi } from 'vitest';
-import { DEEP_LINK_QUEUE_LIMIT, DesktopApp, HIDDEN_FLAG, TRAY_QUIT, TRAY_SHOW } from './app.js';
+import {
+  DEEP_LINK_QUEUE_LIMIT,
+  DesktopApp,
+  HIDDEN_FLAG,
+  TRAY_QUICK,
+  TRAY_QUIT,
+  TRAY_SHOW,
+} from './app.js';
 import {
   DATA_DIR,
   harness,
@@ -263,7 +270,7 @@ describe('DesktopApp: closing', () => {
     const h = await harness(build);
     await h.make().run();
     const tray = h.shell.tray;
-    expect(tray?.options.items.map((item) => item.id)).toEqual([TRAY_SHOW, TRAY_QUIT]);
+    expect(tray?.options.items.map((item) => item.id)).toEqual([TRAY_SHOW, TRAY_QUICK, TRAY_QUIT]);
     h.shell.window.hide();
     tray?.options.onClick();
     expect(h.shell.window.visible).toBe(true);
@@ -596,6 +603,24 @@ describe('DesktopApp: the quit the daemon asks for an update (P8b)', () => {
     await Promise.resolve();
     expect(h.shell.quits).toBe(0);
     busy = false;
+    watcher.onRequest(request());
+    await vi.waitFor(() => {
+      expect(h.shell.quits).toBe(1);
+    });
+  });
+
+  it('in idle mode waits while there is text typed in the quick chat (P6c)', async () => {
+    const { h, watcher } = await started();
+    h.shell.shortcuts[0]?.onPress();
+    await vi.waitFor(() => {
+      expect(h.shell.quickWindow?.visible).toBe(true);
+    });
+    h.shell.quickWindow?.bridge?.onDraft(true);
+    watcher.onRequest(request());
+    await Promise.resolve();
+    expect(h.shell.quits).toBe(0);
+    // The text goes away (the person sent it or cleared the box): the next request is taken.
+    h.shell.quickWindow?.bridge?.onDraft(false);
     watcher.onRequest(request());
     await vi.waitFor(() => {
       expect(h.shell.quits).toBe(1);

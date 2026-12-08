@@ -98,14 +98,70 @@ export const DesktopShortcutUnavailablePayloadSchema = z.strictObject({
     .regex(/^[0-9A-Za-z+\-_,.`/;'[\]\\=]+$/),
 });
 
-/** Where the quick chat sent a message: the modes of `app.quick_chat.target`. */
-export const DESKTOP_QUICK_CHAT_TARGETS = ['new_chat', 'last_scenario', 'ask'] as const;
+/** What `app.quick_chat.target` says: where the quick chat sends the message when the person picks nothing else. */
+export const DESKTOP_QUICK_CHAT_MODES = ['new_chat', 'last_scenario', 'ask'] as const;
+export type DesktopQuickChatMode = (typeof DESKTOP_QUICK_CHAT_MODES)[number];
 
-/** `desktop.quick_chat.sent`: the quick chat sent a message. The destination only, never the text. */
+/** Where the message really went: a new generic chat, or a scenario that already existed. */
+export const DESKTOP_QUICK_CHAT_TARGETS = ['new_chat', 'scenario'] as const;
+export type DesktopQuickChatTarget = (typeof DESKTOP_QUICK_CHAT_TARGETS)[number];
+
+/**
+ * `desktop.quick_chat.sent` (N459, item 4): the quick chat sent a message. `mode` is the key
+ * `app.quick_chat.target` in force, `target` where the message really went (the picker of the window
+ * changes it for one message only) and `scenarioId` the scenario that received it (the new chat is
+ * one too), an id and never a name. Never the text, never its size, never the name of the scenario.
+ */
 export const DesktopQuickChatSentPayloadSchema = z.strictObject({
+  mode: z.enum(DESKTOP_QUICK_CHAT_MODES),
   target: z.enum(DESKTOP_QUICK_CHAT_TARGETS),
-  /** The scenario that received it, when the destination was one; an id, never a name. */
   scenarioId: z.string().min(1).max(64).optional(),
+});
+
+/**
+ * The window of the quick chat (Phase 13, P6c; N459, item 9). [proposta] The size in pixels: it is
+ * 640 wide and starts at 200 high; the page asks the app for more height (the picker of the
+ * destination) and the app keeps it between the two limits.
+ */
+export const DESKTOP_QUICK_CHAT_WIDTH = 640;
+export const DESKTOP_QUICK_CHAT_MIN_HEIGHT = 200;
+export const DESKTOP_QUICK_CHAT_MAX_HEIGHT = 360;
+
+/**
+ * The bridge the app puts in the page of the quick chat as `window.otheaterDesktop.quickChat`
+ * (Phase 13, P6c; N459). [proposta] The web declares an identical copy of this type, so the web
+ * never imports the protocol for it. The page sends nothing else to the app.
+ * - `sent`: the message went to the daemon. `label` is the name shown in the notice ("Sent to
+ *   X") and is not part of the event; the app writes `desktop.quick_chat.sent` from the other
+ *   fields, then hides the window;
+ * - `close`: hides the window, keeping the draft in the memory of the page (Esc);
+ * - `draft`: says whether the box has text, so an update does not restart the app over it;
+ * - `setHeight`: asks for a window of `px` high; the app keeps it within the limits above.
+ */
+export interface DesktopQuickChatBridge {
+  sent(info: {
+    mode: 'new_chat' | 'last_scenario' | 'ask';
+    target: 'new_chat' | 'scenario';
+    scenarioId?: string;
+    label: string;
+  }): void;
+  close(): void;
+  draft(hasText: boolean): void;
+  setHeight(px: number): void;
+}
+
+/** What the page sends the app through the bridge when a message went: the event plus the name for the notice. */
+export const DesktopQuickChatBridgeSentSchema = z.strictObject({
+  ...DesktopQuickChatSentPayloadSchema.shape,
+  label: z.string().min(1).max(120),
+});
+
+/** What the page sends when the box of the quick chat gains or loses its text. */
+export const DesktopQuickChatBridgeDraftSchema = z.strictObject({ hasText: z.boolean() });
+
+/** What the page sends when it wants another height; the app clamps it to the limits. */
+export const DesktopQuickChatBridgeHeightSchema = z.strictObject({
+  px: z.number().min(0).max(100_000),
 });
 
 /** `desktop.deep_link.opened`: a `otheater://` link was opened. `route` is the kind of the link (`scenario`, `play`...). */

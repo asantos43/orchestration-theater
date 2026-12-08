@@ -85,6 +85,8 @@ import {
   TERMINAL_TOOL_MODES,
   DICTATION_ENGINE_MODES,
   DICTATION_FALLBACK_MODES,
+  DESKTOP_QUICK_CHAT_MODES,
+  isKeyCombo,
 } from '@otheater/protocol';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -3786,6 +3788,29 @@ export const DaemonConfigSchema = z
          * web read it.
          */
         deep_link: z.enum(['on', 'off']).default('on'),
+        /**
+         * The quick chat of the desktop app (plan of Phase 13, P6c; N459; [proposta] the names and
+         * the defaults). Both keys need a restart of the app (they are not hot). The daemon only
+         * keeps them and serves them in `GET /v1/config`; the app and the web read them.
+         * - `shortcut` [proposta: `Ctrl+Alt+K`]: the global shortcut that shows or hides the window.
+         *   A combination of the grammar of the keymap (`Ctrl+Alt+K`, `Cmd+Shift+Space`) or `off`;
+         *   with `off` the tray item still opens the window. Any other text is refused.
+         * - `target` [proposta: `new_chat`]: where the message goes. `new_chat`: a new generic chat;
+         *   `last_scenario`: the scenario the person used last; `ask`: the window asks every time.
+         */
+        quick_chat: z
+          .strictObject({
+            shortcut: z
+              .string()
+              .trim()
+              .refine((value) => value.toLowerCase() === 'off' || isKeyCombo(value), {
+                message: 'must be `off` or a key combination such as `Ctrl+Alt+K`',
+              })
+              .transform((value) => (value.toLowerCase() === 'off' ? 'off' : value))
+              .default('Ctrl+Alt+K'),
+            target: z.enum(DESKTOP_QUICK_CHAT_MODES).default('new_chat'),
+          })
+          .prefault({}),
         /**
          * The Arquivos panel: the files of the worktree of a demand (architecture section 10, N376;
          * plan of Phase 12, P12b).

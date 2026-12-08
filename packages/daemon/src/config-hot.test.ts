@@ -43,6 +43,8 @@ describe('hot reload of the configuration (N188)', () => {
       'app.desktop.gpu',
       'app.desktop',
       'app.quick_chat.target',
+      'app.quick_chat.shortcut',
+      'app.quick_chat',
     ]) {
       expect(isHotPath(path), path).toBe(false);
     }

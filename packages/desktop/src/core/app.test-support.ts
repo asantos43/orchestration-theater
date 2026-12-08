@@ -15,6 +15,9 @@ import type {
   ShellMenuOptions,
   ShellPlatform,
   ShellPrepareOptions,
+  ShellQuickChatHandlers,
+  ShellQuickWindow,
+  ShellQuickWindowOptions,
   ShellTray,
   ShellTrayItem,
   ShellTrayOptions,
@@ -24,7 +27,11 @@ import type { DesktopApp, DesktopAppOptions, DesktopResources } from './app.js';
 import type { DaemonApi, QuitWatchHandlers } from './daemon-api.js';
 import type { OtRun, OtRunner } from './ot-process.js';
 import type { PresenceStore } from './presence.js';
-import { DEFAULT_DESKTOP_SETTINGS, type DesktopSettings } from './settings.js';
+import {
+  DEFAULT_DESKTOP_SETTINGS,
+  type DesktopSettings,
+  type QuickChatSettings,
+} from './settings.js';
 import type { DesktopState, StateStore } from './state-store.js';
 import { loadDesktopTexts } from './texts.js';
 
@@ -110,6 +117,54 @@ export class FakeWindow implements ShellWindow {
   }
 }
 
+/** The window of the quick chat: records what the app asked of it; the test fires the bridge by `bridge`. */
+export class FakeQuickWindow implements ShellQuickWindow {
+  loaded: string[] = [];
+  loadError: Error | undefined;
+  visible = false;
+  focused = 0;
+  /** The heights the app asked for, in order (already clamped by the core). */
+  heights: number[] = [];
+  destroyed = false;
+  calls: string[] = [];
+  onNav: ((url: string) => NavigationDecision) | undefined;
+  /** The handlers of the bridge, once the app listens; the test calls them as the shell would. */
+  bridge: ShellQuickChatHandlers | undefined;
+  constructor(readonly options: ShellQuickWindowOptions) {}
+  loadUrl(url: string): Promise<void> {
+    this.calls.push('loadUrl');
+    if (this.loadError !== undefined) return Promise.reject(this.loadError);
+    this.loaded.push(url);
+    return Promise.resolve();
+  }
+  show(): void {
+    this.calls.push('show');
+    this.visible = true;
+    this.focused += 1;
+  }
+  hide(): void {
+    this.calls.push('hide');
+    this.visible = false;
+  }
+  isVisible(): boolean {
+    return this.visible;
+  }
+  setHeight(px: number): void {
+    this.heights.push(px);
+  }
+  onNavigation(handler: (url: string) => NavigationDecision): void {
+    this.onNav = handler;
+  }
+  onBridge(handlers: ShellQuickChatHandlers): void {
+    this.bridge = handlers;
+  }
+  destroy(): void {
+    this.calls.push('destroy');
+    this.destroyed = true;
+    this.visible = false;
+  }
+}
+
 export class FakeTray implements ShellTray {
   menus: (readonly ShellTrayItem[])[] = [];
   tooltips: string[] = [];
@@ -132,6 +187,10 @@ export class FakeShell implements Shell {
   version = '9.9.9';
   systemLocale = 'en-US';
   window = new FakeWindow();
+  /** The quick windows the app created, in order (it creates one and keeps it; a failed load frees it and the next press makes another). */
+  quickWindows: FakeQuickWindow[] = [];
+  /** What the next quick window answers to `loadUrl` (a failure, for the test of the retry). */
+  quickLoadError: Error | undefined;
   tray: FakeTray | undefined;
   trayAvailable = true;
   prepared: ShellPrepareOptions | undefined;
@@ -152,6 +211,8 @@ export class FakeShell implements Shell {
   messages: { title: string; message: string }[] = [];
   /** The quiet notices (P6b), in order. */
   notices: { title: string; message: string }[] = [];
+  /** The click handler each notice was given (a no-op when it had none), in the same order as `notices`. */
+  noticeClicks: (() => void)[] = [];
   /** The questions "restart to update?", and the answers, one per question (`false` when it runs out). */
   confirms: ConfirmPrompt[] = [];
   confirmAnswers: (boolean | Promise<boolean>)[] = [];
@@ -174,6 +235,16 @@ export class FakeShell implements Shell {
   }
   createWindow(): ShellWindow {
     return this.window;
+  }
+  /** The last quick window the app created. */
+  get quickWindow(): FakeQuickWindow | undefined {
+    return this.quickWindows.at(-1);
+  }
+  createQuickWindow(options: ShellQuickWindowOptions): ShellQuickWindow {
+    const window = new FakeQuickWindow(options);
+    window.loadError = this.quickLoadError;
+    this.quickWindows.push(window);
+    return window;
   }
   createTray(options: ShellTrayOptions): ShellTray | undefined {
     if (!this.trayAvailable) return undefined;
@@ -210,8 +281,9 @@ export class FakeShell implements Shell {
     this.messages.push({ title, message });
     return Promise.resolve();
   }
-  notify(title: string, message: string): void {
+  notify(title: string, message: string, onClick?: () => void): void {
     this.notices.push({ title, message });
+    this.noticeClicks.push(onClick ?? (() => undefined));
   }
   onQuitRequested(handler: (reason: 'user' | 'system') => void): void {
     this.quitRequested = handler;
@@ -241,9 +313,13 @@ export class MemoryState implements StateStore {
 }
 
 /** The `GET /v1/config` tree that says what `settings` say, so the config in force is the one the test built. */
-export function configFor(settings: DesktopSettings): Record<string, unknown> {
+export function configFor(
+  settings: DesktopSettings,
+  quickChat?: Partial<QuickChatSettings>,
+): Record<string, unknown> {
   return {
     app: {
+      ...(quickChat === undefined ? {} : { quick_chat: quickChat }),
       desktop: {
         close: settings.close,
         start: settings.start,
@@ -362,6 +438,8 @@ export async function harness(
   build: (options: DesktopAppOptions) => DesktopApp,
   options: {
     settings?: Partial<DesktopSettings>;
+    /** `app.quick_chat` in the config the fake daemon answers (the default of the daemon when left out). */
+    quickChat?: Partial<QuickChatSettings>;
     ot?: OtRunner | undefined;
   } = {},
 ): Promise<Harness> {
@@ -372,7 +450,7 @@ export async function harness(
   const logs: { level: string; message: string }[] = [];
   const resources = await loadResources();
   const settings: DesktopSettings = { ...DEFAULT_DESKTOP_SETTINGS, ...options.settings };
-  api.config = configFor(settings);
+  api.config = configFor(settings, options.quickChat);
   const base: DesktopAppOptions = {
     shell,
     settings,

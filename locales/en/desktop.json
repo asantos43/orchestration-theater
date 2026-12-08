@@ -24,6 +24,7 @@
   },
   "tray": {
     "show": "Open OTheater",
+    "quick": "Quick chat",
     "quit": "Quit",
     "tooltip": "OTheater"
   },
@@ -37,6 +38,16 @@
         "length": "The link is too long.",
         "disabled": "Opening links is turned off (app.deep_link)."
       }
+    }
+  },
+  "quickChat": {
+    "sent": {
+      "title": "Sent to {{label}}",
+      "message": "Click to open it."
+    },
+    "shortcutRefused": {
+      "title": "The quick chat shortcut is not available",
+      "message": "Another program is using {{combo}}. Open the quick chat from the tray menu, or change the shortcut (app.quick_chat.shortcut)."
     }
   },
   "update": {

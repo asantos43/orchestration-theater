@@ -3259,12 +3259,19 @@
               "data": {
                 "type": "object",
                 "properties": {
-                  "target": {
+                  "mode": {
                     "type": "string",
                     "enum": [
                       "new_chat",
                       "last_scenario",
                       "ask"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "new_chat",
+                      "scenario"
                     ]
                   },
                   "scenarioId": {
@@ -3274,6 +3281,7 @@
                   }
                 },
                 "required": [
+                  "mode",
                   "target"
                 ],
                 "additionalProperties": false

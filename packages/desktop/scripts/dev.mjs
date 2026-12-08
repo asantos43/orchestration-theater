@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = join(packageRoot, '..', '..');
@@ -20,6 +21,19 @@ try {
   console.error('[dev] run `pnpm --filter @otheater/desktop fetch-electron` first');
   process.exit(1);
 }
+
+// The preload of the quick chat window (P6c) has to be CommonJS (a sandboxed preload cannot be an
+// ES module), so `tsc` is not enough: it is bundled here, where `main.ts` looks for it.
+await build({
+  entryPoints: [join(packageRoot, 'src', 'electron', 'quick-preload.ts')],
+  outfile: join(packageRoot, 'dist', 'electron', 'quick-preload.cjs'),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  external: ['electron'],
+  logLevel: 'warning',
+});
 
 const args = ['.'];
 // [N] On Linux the sandbox of Chromium needs `chrome-sandbox` with the setuid bit; a development

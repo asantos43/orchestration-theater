@@ -7,6 +7,7 @@ import {
   effectiveLocale,
   parseConfigRows,
   parseDesktopSettings,
+  parseQuickChatSettings,
   runtimeSettingsFromConfig,
 } from './settings.js';
 
@@ -132,6 +133,37 @@ describe('app.deep_link (Phase 13, P6b)', () => {
     expect(runtimeSettingsFromConfig({ app: { deep_link: 'on' } }).deepLink).toBe('on');
     expect(runtimeSettingsFromConfig({ app: { deep_link: 'maybe' } }).deepLink).toBe('on');
     expect(runtimeSettingsFromConfig({ app: { deep_link: false } }).deepLink).toBe('on');
+  });
+});
+
+describe('app.quick_chat (Phase 13, P6c)', () => {
+  it('is Ctrl+Alt+K and a new chat by default and for what is not an object', () => {
+    expect(DEFAULT_RUNTIME_SETTINGS.quickChat).toEqual({
+      shortcut: 'Ctrl+Alt+K',
+      target: 'new_chat',
+    });
+    expect(runtimeSettingsFromConfig({}).quickChat).toEqual(DEFAULT_RUNTIME_SETTINGS.quickChat);
+    expect(parseQuickChatSettings('x')).toEqual(DEFAULT_RUNTIME_SETTINGS.quickChat);
+  });
+
+  it('reads the shortcut as off or in its canonical spelling, and the target by its three modes', () => {
+    const read = (quick_chat: unknown) =>
+      runtimeSettingsFromConfig({ app: { quick_chat } }).quickChat;
+    expect(read({ shortcut: 'off', target: 'ask' })).toEqual({ shortcut: 'off', target: 'ask' });
+    expect(read({ shortcut: ' OFF ' }).shortcut).toBe('off');
+    expect(read({ shortcut: 'cmd+shift+space' }).shortcut).toBe('Shift+Cmd+Space');
+    expect(read({ target: 'last_scenario' }).target).toBe('last_scenario');
+  });
+
+  it('falls back to the default for a value the daemon would refuse', () => {
+    const read = (quick_chat: unknown) =>
+      runtimeSettingsFromConfig({ app: { quick_chat } }).quickChat;
+    for (const shortcut of ['nonsense', 'Ctrl+', '', 42, null, ['Ctrl+K']]) {
+      expect(read({ shortcut }).shortcut, String(shortcut)).toBe('Ctrl+Alt+K');
+    }
+    for (const target of ['elsewhere', 1, null, undefined]) {
+      expect(read({ target }).target, String(target)).toBe('new_chat');
+    }
   });
 });
 
