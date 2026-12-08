@@ -19,7 +19,8 @@
     "build": "tsc -b tsconfig.json",
     "dev": "tsc -b tsconfig.json && node scripts/dev.mjs",
     "package": "tsc -b tsconfig.json && node scripts/package.mjs",
-    "fetch-electron": "node scripts/fetch-electron.mjs"
+    "fetch-electron": "node scripts/fetch-electron.mjs",
+    "e2e": "node e2e/desktop.ts"
   },
   "dependencies": {
     "@otheater/client": "workspace:*",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@electron/packager": "20.3.1",
     "electron": "45.6.1",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "playwright-core": "1.64.1"
   }
 }
