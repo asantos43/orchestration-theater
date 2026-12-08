@@ -12,6 +12,11 @@ name: Dist setup
 # `upload` keeps the setup.exe as the workflow artifact `setup-win32-x64` (1 day, nothing secret) for
 # that run.
 #
+# Phase 13, P7b (N463): the setup carries the web interface in {app}\web, beside ot.exe. The job runs `vite
+# build` of packages/web with OT_WEB_VERSION, OT_WEB_COMMIT and OT_WEB_BUILD_TIME, `cli.js web` unpacks it
+# into dist/sea/win32-x64/web and build.ps1 (-WebDir) puts it in the setup; test-install.ps1 checks
+# web\index.html after the install and its absence after the uninstall.
+#
 # Inno Setup: the pinned version below (7.1.1, the same as installer/inno/build.ps1) is downloaded from
 # the release of its author on GitHub (jrsoftware/issrc), checked by size and SHA-256 and installed for
 # the runner user only (N412). The runner image brings an older Inno Setup, which is not used. The
@@ -31,6 +36,10 @@ on:
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/commands/service*'
       - 'packages/desktop/**'
+      - 'packages/web/**'
+      - 'packages/daemon/src/updates/manifest.ts'
+      - 'packages/protocol/src/web-install.ts'
+      - 'THIRD_PARTY_NOTICES.md'
       - 'pnpm-lock.yaml'
   pull_request:
   workflow_dispatch:
@@ -88,7 +97,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-setup\.yml|installer/inno/|tools/release/|native/(job-launcher|windows-service-host)/|packages/daemon/src/(sea|service)/|packages/daemon/src/commands/(service|vault)|packages/desktop/|pnpm-lock\.yaml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-setup\.yml|installer/inno/|tools/release/|native/(job-launcher|windows-service-host)/|packages/daemon/src/(sea|service)/|packages/daemon/src/commands/(service|vault)|packages/desktop/|packages/web/|packages/daemon/src/updates/manifest\.ts$|packages/protocol/src/web-install\.ts$|THIRD_PARTY_NOTICES\.md$|pnpm-lock\.yaml$)'; then
             touched=true
           else
             touched=false
@@ -128,6 +137,23 @@ jobs:
         env:
           OT_RELEASE_VERSION: ${{ inputs.version }}
         run: node tools/release/dist/cli.js build --target win32-x64 --out dist/sea ${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}
+      # The web interface (Phase 13, P7b; N463): `pnpm -s build` is only `tsc -b`, so the `vite build` runs
+      # here with the three variables of the screen "Sobre o OTheater" (the version of the release or of the
+      # package, the commit, the time of the build in UTC). The archive is made and checked as in the
+      # release; its unpacked folder, dist/sea/win32-x64/web, is what build.ps1 puts in the setup.
+      - name: Build the web interface
+        shell: bash
+        timeout-minutes: 15
+        env:
+          OT_RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          OT_WEB_VERSION="${OT_RELEASE_VERSION:-$(node -p "JSON.parse(require('fs').readFileSync('packages/daemon/package.json','utf8')).version")}"
+          OT_WEB_COMMIT="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+          OT_WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export OT_WEB_VERSION OT_WEB_COMMIT OT_WEB_BUILD_TIME
+          pnpm --filter @otheater/web build
+          node tools/release/dist/cli.js web --target win32-x64 --out dist/sea ${OT_RELEASE_VERSION:+--version "$OT_RELEASE_VERSION"}
+          test -s dist/sea/win32-x64/web/index.html
       - name: Build the launcher
         working-directory: native/job-launcher
         run: cargo build --release --locked

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { basename, dirname, join } from 'node:path';
-import { DESKTOP_DIR_NAME } from '@otheater/protocol';
+import { DESKTOP_DIR_NAME, WEB_DIR_NAME } from '@otheater/protocol';
 
 /**
  * Where the files of an installation are (Phase 10, P8; architecture 5.21). [proposta]
@@ -14,6 +14,11 @@ import { DESKTOP_DIR_NAME } from '@otheater/protocol';
  * `<folder>/desktop/` runs, `<folder>/previous/desktop/` is the one before it and
  * `<folder>/staging/desktop/` is the new one, taken out of its archive by the applier. The daemon
  * and the app move together or not at all; an installation without `desktop/` never gets any of them.
+ *
+ * The web interface (Phase 13, P7b; [proposta]) has the same three places (`web/`, `previous/web/`,
+ * `staging/web/`). Unlike the app it is not optional: an installation without `web/` (one from before
+ * the release carried it) gets it with the first update that brings it. It moves with the executable
+ * but never holds the swap (`apply/web.ts`).
  */
 export interface InstallLayout {
   readonly folder: string;
@@ -27,6 +32,10 @@ export interface InstallLayout {
   readonly desktopDir: string;
   readonly previousDesktopDir: string;
   readonly stagingDesktopDir: string;
+  /** The folder of the web interface (`web/index.html` is what the daemon serves). */
+  readonly webDir: string;
+  readonly previousWebDir: string;
+  readonly stagingWebDir: string;
   readonly journal: string;
 }
 
@@ -46,6 +55,9 @@ export function layoutOf(exe: string): InstallLayout {
     desktopDir: join(folder, DESKTOP_DIR_NAME),
     previousDesktopDir: join(previousDir, DESKTOP_DIR_NAME),
     stagingDesktopDir: join(stagingDir, DESKTOP_DIR_NAME),
+    webDir: join(folder, WEB_DIR_NAME),
+    previousWebDir: join(previousDir, WEB_DIR_NAME),
+    stagingWebDir: join(stagingDir, WEB_DIR_NAME),
     journal: join(folder, 'update-state.json'),
   };
 }

@@ -5,6 +5,11 @@ name: Dist install.sh
 # script, checks the files and the real logon service, runs it again with a bad signature and checks
 # that it is refused, then uninstalls. It publishes nothing: no release, no tag, no upload.
 #
+# Phase 13, P7b (N463): the job also builds the web interface (`vite build` with OT_WEB_VERSION,
+# OT_WEB_COMMIT and OT_WEB_BUILD_TIME), archives it as the release does and has the real test install it
+# (OT_TEST_WEB_ARCHIVE): `web/index.html` has to be beside the installed executable, and gone after the
+# uninstall. The smoke test of the executable also asks the daemon `GET /` with that web beside it.
+#
 # Phase 10b, P5 [proposta]: a second real test (install-sh-real.test.ts) installs with
 # OT_INSTALL_SERVICE=boot, the service with no login: a test data folder (OT_DATA_DIR), a test password
 # in a file (OT_INSTALL_VAULT_PASSWORD_FILE) and the elevation of `service.elevate` (`sudo`, which is
@@ -26,7 +31,12 @@ on:
       - 'packages/daemon/src/service/**'
       - 'packages/daemon/src/sea/**'
       - 'packages/desktop/**'
+      - 'packages/web/**'
+      - 'packages/daemon/src/updates/manifest.ts'
+      - 'packages/protocol/src/web-install.ts'
+      - 'THIRD_PARTY_NOTICES.md'
       - 'tools/release/src/desktop*.ts'
+      - 'tools/release/src/web*.ts'
       - 'tools/release/src/tar*.ts'
   pull_request:
   workflow_dispatch:
@@ -56,7 +66,7 @@ jobs:
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/(service|vault)\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/|packages/desktop/|tools/release/src/(desktop|tar)[^/]*\.ts$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.github/workflows/dist-install-sh\.yml|installer/(install\.sh|README\.md)$|packages/daemon/src/updates/(install-sh[^/]*\.ts|release-fixture\.ts)$|packages/daemon/src/commands/(service|vault)\.ts$|packages/daemon/src/service/|packages/daemon/src/sea/|packages/desktop/|packages/web/|packages/daemon/src/updates/manifest\.ts$|packages/protocol/src/web-install\.ts$|THIRD_PARTY_NOTICES\.md$|tools/release/src/(desktop|tar|web)[^/]*\.ts$)'; then
             touched=true
           else
             touched=false
@@ -99,7 +109,24 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: node tools/release/dist/cli.js build --target ${{ matrix.target }} --out dist/sea
-      - run: node tools/release/dist/cli.js smoke dist/sea/${{ matrix.target }}/otheater
+
+      # The web interface (Phase 13, P7b; N463): `pnpm -s build` is only `tsc -b`, so the `vite build` runs
+      # here with the three variables of the screen "Sobre o OTheater"; `cli.js web` archives the build and
+      # leaves it unpacked as web/ beside the executable. The real install.sh test installs the archive.
+      - name: Build the web interface and its archive
+        timeout-minutes: 15
+        run: |
+          OT_WEB_VERSION="$(node -p "JSON.parse(require('fs').readFileSync('packages/daemon/package.json','utf8')).version")"
+          OT_WEB_COMMIT="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+          OT_WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export OT_WEB_VERSION OT_WEB_COMMIT OT_WEB_BUILD_TIME
+          pnpm --filter @otheater/web build
+          node tools/release/dist/cli.js web --target ${{ matrix.target }} --out dist/sea
+          test -s "dist/sea/${{ matrix.target }}/web/index.html"
+          archive=$(ls dist/sea/${{ matrix.target }}/otheater-web-*.tar.gz)
+          ls -l "$archive"
+          echo "OT_TEST_WEB_ARCHIVE=$PWD/$archive" >> "$GITHUB_ENV"
+      - run: node tools/release/dist/cli.js smoke dist/sea/${{ matrix.target }}/otheater --web
 
       # The desktop app (Phase 13, P7; N457): the Electron zip is fetched here (the cache of the packager,
       # checked by its checksums), the release tool packages the app and writes the archive that the real

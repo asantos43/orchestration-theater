@@ -30,6 +30,7 @@ export * from './keep-awake-events.js';
 export * from './web-events.js';
 export * from './desktop-events.js';
 export * from './desktop-install.js';
+export * from './web-install.js';
 export * from './remote-events.js';
 export * from './discovery-events.js';
 export * from './scenario-template-events.js';

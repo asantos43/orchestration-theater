@@ -25,6 +25,7 @@ import { repoRoot } from './resolve.js';
 import { runSmoke } from './smoke.js';
 import { TarError } from './tar.js';
 import { hostTarget, isTargetId, TARGET_IDS, type TargetId } from './targets.js';
+import { buildWeb, WebBuildError } from './web.js';
 
 const USAGE = `Usage: otheater-release <command> [options]
 
@@ -45,9 +46,18 @@ Commands:
       app folder has the executable and the licenses of Electron and Chromium, and writes
       <out>/<target>/otheater-desktop-<version>-<platform>.tar.gz, which \`assemble\` lists as kind
       "desktop". Nothing is downloaded or published here.
-  smoke <executable> [--version <x.y.z>]
+  web [--target <id>] [--out <dir>] [--config <file>] [--version <x.y.z>] [--build]
+      Archives the web interface (Phase 13, P7b, N463): checks packages/web/dist (index.html and its
+      assets; a missing or empty one is an error) and writes <out>/<target>/otheater-web-<version>-<platform>.tar.gz
+      with the notices of its dependencies, which \`assemble\` lists as kind "web". The daemon serves that
+      folder from \`web/\` beside the executable. --build runs \`pnpm --filter @otheater/web build\` first,
+      with OT_WEB_VERSION (the version), OT_WEB_COMMIT (GITHUB_SHA or git HEAD) and OT_WEB_BUILD_TIME (now, UTC);
+      the workflows run that step themselves, with the three variables in its env.
+  smoke <executable> [--version <x.y.z>] [--web]
       Runs the executable as the acceptance of the build does: --version, the daemon in a temporary
       folder and its API, the TUI without a terminal, the MCP shim and the modes not yet available.
+      --web (Phase 13, P7b) also needs the web/ folder beside the executable and \`GET /\` of the daemon to
+      answer its index.html.
   acceptance --exe-n <file> --version-n <x.y.z> --exe-n1 <file> --version-n1 <x.y.z> --key <private.pem>
       --install-script <install.sh> [--work-dir <dir>] [--keep]
       The acceptance of the distribution (Phase 10, P12): install, close and reopen the TUI, the four
@@ -179,10 +189,63 @@ export async function main(argv: readonly string[]): Promise<number> {
       throw error;
     }
   }
+  if (command === 'web') {
+    const { values } = parseArgs({
+      args: [...rest],
+      options: {
+        target: { type: 'string' },
+        out: { type: 'string' },
+        config: { type: 'string' },
+        version: { type: 'string' },
+        build: { type: 'boolean' },
+      },
+      strict: true,
+    });
+    let config;
+    try {
+      config = loadReleaseConfig(
+        values.config ?? path.join(root, 'tools', 'release', 'release.config.json'),
+      );
+      if (values.version !== undefined) {
+        config = parseReleaseConfig({ ...config, versionOverride: values.version });
+      }
+    } catch (error) {
+      if (error instanceof ReleaseConfigError) fail(error.message);
+      throw error;
+    }
+    let target: TargetId | undefined;
+    if (values.target !== undefined) {
+      if (!isTargetId(values.target))
+        fail(`unknown target "${values.target}" (${TARGET_IDS.join(', ')})`);
+      target = values.target;
+    } else {
+      const host = hostTarget();
+      target = config.targets.find((id) => id === host);
+    }
+    if (target === undefined) fail('no target to build on this machine');
+    try {
+      const record = await buildWeb({
+        root,
+        target,
+        config,
+        outDir: path.resolve(values.out ?? path.join(root, 'dist', 'sea')),
+        build: values.build,
+        log: (line) => process.stdout.write(`${line}\n`),
+      });
+      process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+      return 0;
+    } catch (error) {
+      if (error instanceof WebBuildError || error instanceof TarError) {
+        process.stderr.write(`otheater-release web: ${error.message}\n`);
+        return 1;
+      }
+      throw error;
+    }
+  }
   if (command === 'smoke') {
     const { values, positionals } = parseArgs({
       args: [...rest],
-      options: { version: { type: 'string' } },
+      options: { version: { type: 'string' }, web: { type: 'boolean' } },
       allowPositionals: true,
       strict: true,
     });
@@ -191,6 +254,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     const result = await runSmoke({
       executable: path.resolve(executable),
       expectedVersion: values.version,
+      expectWeb: values.web,
       log: (line) => process.stdout.write(`${line}\n`),
     });
     return result.ok ? 0 : 1;

@@ -476,6 +476,7 @@ export class ApplyCoordinator {
     manifestBytes: Buffer;
     signature: string;
     desktop: { readonly file: string; readonly name: string; readonly sha256: string } | undefined;
+    web: { readonly file: string; readonly name: string; readonly sha256: string } | undefined;
   }> {
     const staged = await this.#o.staging.ready();
     if (staged?.version !== version) {
@@ -535,7 +536,27 @@ export class ApplyCoordinator {
       }
       desktop = { file: staged.desktopFile, name: app.name, sha256: app.sha256 };
     }
-    return { staged, manifest, manifestBytes, signature, desktop };
+    let web: { readonly file: string; readonly name: string; readonly sha256: string } | undefined;
+    if (kind === 'exe' && staged.web !== undefined && staged.webFile !== undefined) {
+      // The web archive is checked the same way: against the manifest, and by the bytes on disk.
+      const built = assetFor(manifest, this.#o.platform, 'web');
+      if (
+        built?.sha256 !== staged.web.sha256 ||
+        built.size !== staged.web.size ||
+        built.name !== staged.web.name
+      ) {
+        throw new UpdateStop(
+          'sha256',
+          'the stored web archive is not the one of the manifest',
+          version,
+        );
+      }
+      if ((await sha256OfFile(staged.webFile)) !== built.sha256) {
+        throw new UpdateStop('sha256', 'the stored web archive changed on disk', version);
+      }
+      web = { file: staged.webFile, name: built.name, sha256: built.sha256 };
+    }
+    return { staged, manifest, manifestBytes, signature, desktop, web };
   }
 
   /** The mode of the app (`app.desktop.update_restart` through the route of the daemon; `idle` when nobody said). */
@@ -716,7 +737,7 @@ export class ApplyCoordinator {
       ) {
         throw new UpdateStop('swap_failed', 'another swap is under way', version);
       }
-      const { staged, manifest, manifestBytes, signature, desktop } =
+      const { staged, manifest, manifestBytes, signature, desktop, web } =
         await this.#verifyStaged(version);
       applierExe = staged.file;
       const backup = await this.#backupFor(manifest, version);
@@ -737,6 +758,15 @@ export class ApplyCoordinator {
         await chmod(archive, 0o600);
         if ((await sha256OfFile(archive)) !== appPlan.sha256) {
           throw new UpdateStop('sha256', 'the copy of the app archive does not match', version);
+        }
+      }
+      if (web !== undefined) {
+        // The web archive goes beside the executable too; the applier takes the folder out of it.
+        const archive = join(layout.stagingDir, web.name);
+        await copyFile(web.file, archive);
+        await chmod(archive, 0o600);
+        if ((await sha256OfFile(archive)) !== web.sha256) {
+          throw new UpdateStop('sha256', 'the copy of the web archive does not match', version);
         }
       }
       await copyFile(staged.file, layout.stagingExe);
@@ -765,6 +795,7 @@ export class ApplyCoordinator {
         fsRetry: this.#o.settings.apply.fs_retry,
         fsRetryTimeoutMs: this.#o.settings.apply.fs_retry_timeout,
         ...(appPlan === undefined || appPlan === 'hold' ? {} : { desktop: appPlan }),
+        ...(web === undefined ? {} : { web: { archive: web.name, sha256: web.sha256 } }),
         backup,
         reason: null,
         reported: false,
@@ -1253,6 +1284,19 @@ export class ApplyCoordinator {
     }
   }
 
+  /** What the applier found out about the web: one warning, one event, and the swap of the daemon is as it was. */
+  #tellWebNotes(journal: UpdateJournal, subject: string | null): void {
+    const kinds = {
+      not_placed: ['update_web_not_placed', 'swap'],
+      rollback_failed: ['update_web_rollback_failed', 'restore'],
+    } as const;
+    for (const note of journal.webNotes ?? []) {
+      const [kind, detail] = kinds[note];
+      this.#o.logger.warn({ version: journal.to, note }, `update: web interface: ${note}`);
+      this.#o.situations.record('daemon.notice', { kind, subject, detail });
+    }
+  }
+
   async #tellEnd(layout: InstallLayout, journal: UpdateJournal): Promise<void> {
     const subject = situationSubject(journal.to);
     const notes = journal.desktopNotes ?? [];
@@ -1286,6 +1330,7 @@ export class ApplyCoordinator {
       });
     }
     this.#tellDesktopNotes(journal, subject);
+    this.#tellWebNotes(journal, subject);
     await writeJournal(layout.journal, { ...journal, reported: true });
   }
 }

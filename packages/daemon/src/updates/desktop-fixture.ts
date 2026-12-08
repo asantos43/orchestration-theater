@@ -100,6 +100,19 @@ export function buildDesktopArchive(tag: string): Buffer {
   ]);
 }
 
+/**
+ * The build of the web interface as a release archive (Phase 13, P7b; `otheater-web-<version>-<platform>.tar.gz`):
+ * an `index.html` and one asset, with the `tag` in both so a test can tell the old web from the new one.
+ */
+export function buildWebArchive(tag: string): Buffer {
+  return buildTarGz([
+    { name: './', type: 'dir' },
+    { name: './index.html', content: `<!doctype html><title>${tag}</title>\n` },
+    { name: './assets/', type: 'dir' },
+    { name: './assets/app.js', content: `console.log('${tag}');\n` },
+  ]);
+}
+
 export function sha256Of(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }

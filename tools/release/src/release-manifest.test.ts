@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { desktopAssetName, parseManifest } from '@otheater/daemon/updates/manifest';
+import { desktopAssetName, parseManifest, webAssetName } from '@otheater/daemon/updates/manifest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   assembleFromDirectory,
@@ -36,6 +36,7 @@ async function writeRelease(skip: readonly string[] = []): Promise<void> {
   for (const platform of TARGET_IDS) {
     await put(executableAssetName(platform), `executable of ${platform}`);
     await put(noticesAssetName(platform), `notices of ${platform}`);
+    await put(webAssetName(platform, VERSION), `web of ${platform}`);
   }
   await put(setupAssetName(VERSION), 'the setup');
   // Files that sit in the same folder and are not assets:
@@ -60,11 +61,14 @@ describe('assemble', () => {
     expect(found.map((a) => `${a.platform}:${a.kind}`).sort()).toEqual([
       'darwin-arm64:exe',
       'darwin-arm64:notices',
+      'darwin-arm64:web',
       'linux-x64:exe',
       'linux-x64:notices',
+      'linux-x64:web',
       'win32-x64:exe',
       'win32-x64:notices',
       'win32-x64:setup',
+      'win32-x64:web',
     ]);
   });
 
@@ -125,6 +129,46 @@ describe('assemble', () => {
         requiredPlatforms: TARGET_IDS,
       }),
     ).rejects.toThrow(/no executable for darwin-arm64/);
+  });
+
+  it('refuses a release without the web interface of a required platform (Phase 13, P7b)', async () => {
+    await writeRelease([webAssetName('win32-x64', VERSION)]);
+    const options = {
+      dir,
+      out: path.join(dir, 'manifest.json'),
+      version: VERSION,
+      channel: 'stable' as const,
+      requiredPlatforms: TARGET_IDS,
+    };
+    await expect(
+      assembleFromDirectory({ ...options, requiredWebPlatforms: TARGET_IDS }),
+    ).rejects.toThrow(/no web interface for win32-x64/);
+    // A manifest that does not ask for the web (a test, a hand-made one) still assembles.
+    await expect(assembleFromDirectory(options)).resolves.toBeDefined();
+  });
+
+  it('lists the web archive as the kind web, with the hash of its bytes', async () => {
+    await writeRelease();
+    const { manifest } = await assembleFromDirectory({
+      dir,
+      out: path.join(dir, 'manifest.json'),
+      version: VERSION,
+      channel: 'stable',
+      requiredPlatforms: TARGET_IDS,
+      requiredWebPlatforms: TARGET_IDS,
+    });
+    const web = manifest.assets.find((a) => a.kind === 'web' && a.platform === 'linux-x64');
+    expect(web).toMatchObject({
+      name: 'otheater-web-1.2.3-linux-x64.tar.gz',
+      size: 'web of linux-x64'.length,
+    });
+  });
+
+  it('ignores a web archive of another version', async () => {
+    await writeRelease();
+    await writeFile(path.join(dir, webAssetName('linux-x64', '9.9.9')), 'old');
+    const found = await discoverAssets(dir, VERSION);
+    expect(found.filter((a) => a.kind === 'web')).toHaveLength(3);
   });
 
   it('refuses a version that is not a version, and a folder that is not there', async () => {

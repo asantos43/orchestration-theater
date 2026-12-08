@@ -82,6 +82,13 @@ export async function checkJournalTrust(input: TrustInput): Promise<JournalTrust
       return no('the desktop archive of the journal is not the one the manifest signs');
     }
   }
+  if (journal.web !== undefined) {
+    // The web of a swap is what the manifest signs for this platform, too (Phase 13, P7b).
+    const web = assetFor(manifest, input.platform, 'web');
+    if (web?.sha256 !== journal.web.sha256 || web.name !== journal.web.archive) {
+      return no('the web archive of the journal is not the one the manifest signs');
+    }
+  }
   return { ok: true };
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { UPDATE_CHANNELS } from '@otheater/protocol';
-export { desktopAssetName } from '@otheater/protocol';
+export { desktopAssetName, WEB_DIR_NAME, webAssetName } from '@otheater/protocol';
 import semver from 'semver';
 import { z } from 'zod';
 import { UpdateStop } from './errors.js';
@@ -30,9 +30,10 @@ export const MAX_SIGNATURE_BYTES = 4 * 1024;
  * manifest; P9 lists them, so the schema has to accept the kind). `desktop` is the folder of the desktop
  * app of a platform, as a gzipped tar (Phase 13, P8; `desktopAssetName`): one more component of the
  * release, with a SHA-256 of its own under the same signature. A manifest with none stays valid: the
- * app is optional.
+ * app is optional. `web` is the build of the web interface (Phase 13, P7b; `webAssetName`), also a gzipped
+ * tar, which the daemon serves from `web/` beside the executable.
  */
-export const UPDATE_ASSET_KINDS = ['exe', 'setup', 'notices', 'desktop'] as const;
+export const UPDATE_ASSET_KINDS = ['exe', 'setup', 'notices', 'desktop', 'web'] as const;
 
 /** A file name of an asset: one segment, never a path. */
 const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -94,12 +95,13 @@ export type UpdateAssetKind = Extract<(typeof UPDATE_ASSET_KINDS)[number], 'exe'
 
 /**
  * The file of `platform` and `kind` in the manifest: by default the executable of an update; `desktop`
- * is the folder of the app (Phase 13, P8), which only an installation that has the app takes.
+ * is the folder of the app (Phase 13, P8), which only an installation that has the app takes, and `web` is the
+ * build of the web interface (Phase 13, P7b).
  */
 export function assetFor(
   manifest: UpdateManifest,
   platform: string,
-  kind: UpdateAssetKind | 'desktop' = 'exe',
+  kind: UpdateAssetKind | 'desktop' | 'web' = 'exe',
 ): ManifestAsset | undefined {
   return manifest.assets.find((asset) => asset.platform === platform && asset.kind === kind);
 }

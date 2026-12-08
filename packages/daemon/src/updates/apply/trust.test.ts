@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildDesktopArchive, sha256Of } from '../desktop-fixture.js';
+import { buildDesktopArchive, buildWebArchive, sha256Of } from '../desktop-fixture.js';
 import { makeKeys } from '../release-fixture.js';
 import { parsePublicKey } from '../verify.js';
 import type { UpdateJournal } from './journal.js';
@@ -26,7 +26,7 @@ const archive = buildDesktopArchive('new');
 const ARCHIVE_NAME = 'otheater-desktop-0.6.0-linux-x64.tar.gz';
 
 async function backed(
-  release: { desktop?: { archive: Buffer } },
+  release: { desktop?: { archive: Buffer }; web?: { archive: Buffer } },
   journal: Partial<UpdateJournal>,
 ): ReturnType<typeof checkJournalTrust> {
   const dir = await mkdtemp(join(tmpdir(), 'ot-trust-'));
@@ -90,5 +90,29 @@ describe('the proof behind a journal, with the desktop app', () => {
   it('refuses a journal with an app when the manifest has none', async () => {
     const asked = { archive: ARCHIVE_NAME, sha256: sha256Of(archive), reopen: null };
     expect((await backed({}, { desktop: asked })).ok).toBe(false);
+  });
+});
+
+describe('the proof behind a journal, with the web interface', () => {
+  const web = buildWebArchive('new');
+  const WEB_NAME = 'otheater-web-0.6.0-linux-x64.tar.gz';
+
+  it('accepts a journal with the web that the manifest signs', async () => {
+    const asked = { archive: WEB_NAME, sha256: sha256Of(web) };
+    expect(await backed({ web: { archive: web } }, { web: asked })).toEqual({ ok: true });
+    // The web in the manifest and not in the journal: the daemon alone, which is what the journal asks.
+    expect(await backed({ web: { archive: web } }, {})).toEqual({ ok: true });
+  });
+
+  it('refuses a journal whose web archive is not the one the manifest signs', async () => {
+    const forged = { archive: WEB_NAME, sha256: 'f'.repeat(64) };
+    expect((await backed({ web: { archive: web } }, { web: forged })).ok).toBe(false);
+    const other = { archive: 'other.tar.gz', sha256: sha256Of(web) };
+    expect((await backed({ web: { archive: web } }, { web: other })).ok).toBe(false);
+  });
+
+  it('refuses a journal with a web when the manifest has none', async () => {
+    const asked = { archive: WEB_NAME, sha256: sha256Of(web) };
+    expect((await backed({}, { web: asked })).ok).toBe(false);
   });
 });
