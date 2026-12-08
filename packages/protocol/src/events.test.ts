@@ -300,6 +300,7 @@ describe('daemon event registry', () => {
       'desktop.no_service',
       'desktop.shortcut_unavailable',
       'desktop.quick_chat.sent',
+      'desktop.quick_chat.rejected',
       'desktop.deep_link.opened',
       'desktop.deep_link.rejected',
       'desktop.gpu_fallback',

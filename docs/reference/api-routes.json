@@ -3298,6 +3298,46 @@
             "properties": {
               "type": {
                 "type": "string",
+                "const": "desktop.quick_chat.rejected"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "sender",
+                      "payload"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "sent",
+                      "close",
+                      "draft",
+                      "setHeight"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason",
+                  "channel"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
                 "const": "desktop.deep_link.opened"
               },
               "data": {

@@ -84,6 +84,7 @@ const VALID: Readonly<Record<(typeof DESKTOP_EVENT_TYPES)[number], unknown>> = {
   'desktop.no_service': { action: 'assistant', reason: 'no_daemon' },
   'desktop.shortcut_unavailable': { kind: 'global', action: 'quick_chat', combo: 'Ctrl+Alt+Space' },
   'desktop.quick_chat.sent': { mode: 'last_scenario', target: 'scenario', scenarioId: 'S1' },
+  'desktop.quick_chat.rejected': { reason: 'sender', channel: 'sent' },
   'desktop.deep_link.opened': { route: 'scenario' },
   'desktop.deep_link.rejected': { reason: 'scheme' },
   'desktop.gpu_fallback': { reason: 'init_failed' },

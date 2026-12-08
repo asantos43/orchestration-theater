@@ -9,6 +9,7 @@ import {
   DesktopQuickChatBridgeDraftSchema,
   DesktopQuickChatBridgeHeightSchema,
   DesktopQuickChatBridgeSentSchema,
+  DesktopQuickChatRejectedPayloadSchema,
   DesktopQuickChatSentPayloadSchema,
   desktopScenarioLink,
 } from './desktop-events.js';
@@ -41,6 +42,41 @@ describe('the events of the desktop app (Phase 13, P2)', () => {
     expect(
       DesktopQuickChatSentPayloadSchema.safeParse({ mode: 'ask', target: 'ask' }).success,
     ).toBe(false);
+  });
+
+  it('says only why and on which channel a message of the quick chat was dropped (N460)', () => {
+    expect(Object.keys(DesktopQuickChatRejectedPayloadSchema.shape).sort()).toEqual([
+      'channel',
+      'reason',
+    ]);
+    for (const reason of ['sender', 'payload']) {
+      for (const channel of ['sent', 'close', 'draft', 'setHeight']) {
+        expect(DesktopQuickChatRejectedPayloadSchema.safeParse({ reason, channel }).success).toBe(
+          true,
+        );
+      }
+    }
+    const ok = { reason: 'payload', channel: 'sent' };
+    for (const extra of [{ text: 'secret' }, { payload: {} }, { size: 12 }]) {
+      expect(DesktopQuickChatRejectedPayloadSchema.safeParse({ ...ok, ...extra }).success).toBe(
+        false,
+      );
+    }
+    expect(DesktopQuickChatRejectedPayloadSchema.safeParse({ reason: 'payload' }).success).toBe(
+      false,
+    );
+    expect(
+      DesktopQuickChatRejectedPayloadSchema.safeParse({ ...ok, reason: 'other' }).success,
+    ).toBe(false);
+    expect(
+      DesktopQuickChatRejectedPayloadSchema.safeParse({
+        ...ok,
+        channel: 'otheater:quick-chat:sent',
+      }).success,
+    ).toBe(false);
+    expect(
+      ClientEventSchema.safeParse({ type: 'desktop.quick_chat.rejected', data: ok }).success,
+    ).toBe(true);
   });
 
   it('takes the message of the bridge with the label, which is not in the event', () => {
@@ -83,12 +119,12 @@ describe('the link of a scenario (Phase 13, P6b, [proposta])', () => {
 });
 
 describe('POST /v1/client-events (Phase 13, P2)', () => {
-  it('is in the registry, with a body of the fourteen desktop.* names only', () => {
+  it('is in the registry, with a body of the fifteen desktop.* names only', () => {
     expect(API_ROUTES.postClientEvent).toMatchObject({
       method: 'POST',
       path: '/v1/client-events',
     });
-    expect(DESKTOP_EVENT_TYPES).toHaveLength(14);
+    expect(DESKTOP_EVENT_TYPES).toHaveLength(15);
     for (const type of DESKTOP_EVENT_TYPES) expect(type.startsWith('desktop.')).toBe(true);
     expect(ClientEventSchema.safeParse({ type: 'daemon.notice', data: {} }).success).toBe(false);
     expect(ClientEventSchema.safeParse({ type: 'desktop.closed_to_tray', data: {} }).success).toBe(

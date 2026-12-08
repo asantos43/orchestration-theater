@@ -187,6 +187,7 @@ export class DesktopApp {
         this.#events.emit(event);
       },
       translate: () => this.#t(),
+      now: () => this.#now(),
       origin: () => this.#origin,
       registerShortcut: (combo, onPress) =>
         this.registerGlobalShortcut(QUICK_CHAT_ACTION, combo, onPress),
