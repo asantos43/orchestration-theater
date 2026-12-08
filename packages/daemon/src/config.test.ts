@@ -1810,7 +1810,7 @@ describe('the ! command (N43, N187)', () => {
         update_quit_timeout: 60_000,
         update_ask_timeout: 300_000,
         update_poll: 500,
-        about: { splash: 'first_run' },
+        about: { splash: 'first_run', splash_min: 2_500 },
       },
     });
     expect(config.terminal).toEqual({
@@ -3362,7 +3362,7 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
       update_quit_timeout: 60_000,
       update_ask_timeout: 300_000,
       update_poll: 500,
-      about: { splash: 'first_run' },
+      about: { splash: 'first_run', splash_min: 2_500 },
     });
     const modes = {
       close: ['tray', 'quit'],
@@ -3443,12 +3443,32 @@ describe('web (Phase 12, P4, N388) [proposta]', () => {
     }
   });
 
+  it('app.desktop.about.splash_min (Phase 13, P12, N463): 0 to 10s, 2.5s by default', () => {
+    const read = (value: string) =>
+      parseConfig(`app:\n  desktop:\n    about:\n      splash_min: ${value}\n`).app.desktop.about
+        .splash_min;
+    expect(read('0')).toBe(0);
+    expect(read('0s')).toBe(0);
+    expect(read('0ms')).toBe(0);
+    expect(read('1ms')).toBe(1);
+    expect(read('2500ms')).toBe(2_500);
+    expect(read('3s')).toBe(3_000);
+    expect(read('10s')).toBe(10_000);
+    expect(read('10000ms')).toBe(10_000);
+    for (const bad of ['10001ms', '11s', '1m', '-1', 'soon', '1.5s']) {
+      expect(() => read(bad), bad).toThrow(InvalidInput);
+    }
+  });
+
   it('app.desktop.about.splash (Phase 13, P12, [proposta]): first_run by default, three modes, bad values', () => {
-    expect(parseConfig('').app.desktop.about).toEqual({ splash: 'first_run' });
+    expect(parseConfig('').app.desktop.about).toEqual({
+      splash: 'first_run',
+      splash_min: 2_500,
+    });
     for (const mode of ['first_run', 'off', 'always']) {
       expect(
         parseConfig(`app:\n  desktop:\n    about:\n      splash: ${mode}\n`).app.desktop.about,
-      ).toEqual({ splash: mode });
+      ).toEqual({ splash: mode, splash_min: 2_500 });
     }
     expect(() => parseConfig('app:\n  desktop:\n    about:\n      splash: never\n')).toThrow(
       InvalidInput,

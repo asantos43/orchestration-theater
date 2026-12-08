@@ -400,7 +400,7 @@ export function configFor(
         zoom: settings.zoom,
         gpu: settings.gpu,
         update_restart: settings.updateRestart,
-        about: { splash: settings.aboutSplash },
+        about: { splash: settings.aboutSplash, splash_min: settings.aboutSplashMinMs },
       },
     },
   };

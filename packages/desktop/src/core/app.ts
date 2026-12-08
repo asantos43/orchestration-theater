@@ -218,6 +218,8 @@ export class DesktopApp {
       },
       translate: () => this.#t(),
       now: () => this.#now(),
+      // N463: read at each close, from the settings in force (the early ones, then the daemon's).
+      splashMinMs: () => this.#settings.aboutSplashMinMs,
       origin: () => this.#origin,
       onNavigation: (url) => this.#onNavigation(url),
     });

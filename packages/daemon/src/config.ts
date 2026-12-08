@@ -3927,6 +3927,11 @@ export const DaemonConfigSchema = z
          *   screen "Sobre o OTheater" by itself while it opens. `first_run` does it on the first opening
          *   on this machine (the app keeps that in its own state file), `off` never, `always` at every
          *   opening. The item "Sobre o OTheater" of the menu and of the tray works in the three.
+         * - `about.splash_min` (N463, owner's decision; default `2500ms`, that is 2.5s; `0` to `10s`): the
+         *   least time the splash stays on screen, even when the main window loads sooner, so the curtain
+         *   is seen. `0` closes it as soon as the main window loads. Read when the app starts (a
+         *   restart of the app applies a change, like `about.splash`). The parser takes whole numbers
+         *   only (`2500ms`, `3s`), so the default is written in milliseconds.
          */
         desktop: z
           .strictObject({
@@ -3953,6 +3958,26 @@ export const DaemonConfigSchema = z
             about: z
               .strictObject({
                 splash: z.enum(DESKTOP_ABOUT_SPLASH_MODES).default('first_run'),
+                splash_min: z
+                  .union([
+                    z.literal(0),
+                    // Like DurationSchema, but a written zero (`0s`, `0ms`) is allowed too.
+                    z.string().transform((text, ctx) => {
+                      const ms = parseDuration(text);
+                      if (ms === undefined) {
+                        ctx.addIssue({
+                          code: 'custom',
+                          message: 'expected a duration such as 2500ms, 3s or 0',
+                        });
+                        return z.NEVER;
+                      }
+                      return ms;
+                    }),
+                  ])
+                  .refine((value) => value <= 10_000, {
+                    message: 'app.desktop.about.splash_min must be between 0 and 10s',
+                  })
+                  .prefault('2500ms'),
               })
               .prefault({}),
           })
