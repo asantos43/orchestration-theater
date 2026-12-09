@@ -54,8 +54,8 @@ Lido no código em 2026-12-06 [V]:
 | P7b | A web no release (issue #668, N463): o build da web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME` e a pasta `web` ao lado do daemon no SEA, no `install.sh`, no setup e no atualizador | 3 | P7 | P9 | feito (#671, N464) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
-| P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | feito (#673, #674, N465); o ramo sem bandeja, no P9c |
-| P9c | O e2e simula a falta de bandeja no hook de teste e confere que fechar a janela sai do app (N465) | 4 | P9 | P10 | em curso (`fase13/p9c-e2e-sem-bandeja`) |
+| P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | feito (#673, #674, N465); o ramo sem bandeja, no P9c (#676) |
+| P9c | O e2e simula a falta de bandeja no hook de teste e confere que fechar a janela sai do app (N465) | 4 | P9 | P10 | feito (#676) |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
 | P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app feita (#667, N463) |
@@ -248,7 +248,8 @@ O P5 e o P8 saíram separados; o P8b os liga, como decidido pelo dono na N458:
 - **Feito (#673 e #674; decisões na N465, 2026-12-08):**
   - **e2e** (`packages/desktop/e2e/desktop.ts`, job `desktop-e2e` em ubuntu com xvfb, windows e macos): o `_electron` do `playwright-core` abre o app contra o daemon do harness da web com o fake-agent e confere a abertura, as ações da N39 pela tecla, pela paleta e pelo menu nativo, a janela Sobre, o chat rápido (atalho global, mensagem e recibo) e o fechar da janela (`close: tray` e `close: quit`). Um hook carregado com `-r` (`main-hook.cjs`) aciona os atalhos globais e o menu nativo, que o Playwright não alcança.
   - **Instalação:** o `dist-setup` (Windows) confere o executável real do app, o atalho, o `otheater://` em HKCU ou HKLM, a atualização por cima, `/COMPONENTS=` e a desinstalação; o `dist-install-sh` (Linux e macOS) confere `OT_INSTALL_DESKTOP=no`, o padrão com o `.desktop` e o `xdg-mime` (Linux) ou o link e o `Info.plist` (macOS), `--desktop no` e `yes` e a desinstalação. O `dist-acceptance` fica sem o app (N465).
-  - **Falta:** o ramo sem bandeja, simulado no P9c. [N] Tauri não tem e2e (P11).
+  - **Ramo sem bandeja (P9c, #676):** com `OT_E2E_NO_TRAY=1`, o hook faz o `setToolTip` do `Tray` lançar; uma terceira execução confere `desktop.tray_unavailable`, a falta do menu de bandeja e que fechar a janela sai do app (`desktop.quit`, `reason: user`). Passou nos três sistemas [V]. A seção `close` com bandeja passou a exigir o ramo da bandeja.
+  - **Falta:** o ramo sem bandeja num sistema de verdade (GNOME sem extensão de bandeja) fica no roteiro do dono (P10). [N] Tauri não tem e2e (P11).
 
 ### P10. Aceite da fase
 
