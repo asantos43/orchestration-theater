@@ -71,7 +71,7 @@ O app abre a web do daemon sem pedir código nem token. `Ctrl+C` no terminal fec
 **3. O que testar:**
 
 - **A. A primeira abertura.** O splash com a cortina aparece por pelo menos 2,5 s (`app.desktop.about.splash_min`) e some quando a janela carrega; na segunda abertura, não aparece (`first_run`).
-- **B. As teclas dentro do app.** Ctrl+T abre o menu de nova aba, Ctrl+W fecha uma aba (a janela não fecha), Ctrl+N abre o diálogo de projeto novo, Ctrl+Tab e Ctrl+Shift+Tab trocam de cenário, Ctrl+K abre a paleta, Ctrl+B esconde a barra lateral. Achado do P10 **[V]** no e2e: o diálogo de projeto novo não pega o foco ao abrir, e o Esc só o fecha depois de um clique dentro dele (o e2e usa o botão ×).
+- **B. As teclas dentro do app.** Ctrl+T abre o menu de nova aba, Ctrl+W fecha uma aba (a janela não fecha), Ctrl+N abre o diálogo de projeto novo, Ctrl+Tab e Ctrl+Shift+Tab trocam de cenário, Ctrl+K abre a paleta, Ctrl+B esconde a barra lateral. O Esc fecha o diálogo de projeto novo sem clique: o defeito de foco achado no P10 foi corrigido no #681 (issue #680), e o e2e confere **[V]**.
 - **C. Fechar a janela.** Com uma peça rodando, fechar a janela:
   1. se o GNOME dele tiver bandeja (extensão AppIndicator), o ícone aparece e o app fica nela; o item da bandeja traz a janela de volta;
   2. se não tiver, o app sai; o terminal do app mostra, já na abertura, o aviso `the system has no tray: closing the window quits the app`, que também vai ao daemon como o evento `desktop.tray_unavailable`;
