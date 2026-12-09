@@ -213,6 +213,8 @@ const FETCH_ELECTRON_JOBS: Record<string, string[]> = {
   'dist-sea.yml': ['sea'],
   'dist-setup.yml': ['setup'],
   'dist-install-sh.yml': ['install-sh'],
+  // The e2e of the desktop app (Phase 13, P9) runs the real Electron.
+  'ci.yml': ['desktop-e2e'],
 };
 
 describe('release.yml: the desktop app (P7)', () => {

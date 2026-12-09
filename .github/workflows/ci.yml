@@ -168,6 +168,7 @@ jobs:
       tui_fidelity: ${{ steps.decide.outputs.tui_fidelity }}
       web: ${{ steps.decide.outputs.web }}
       web_e2e: ${{ steps.decide.outputs.web_e2e }}
+      desktop_e2e: ${{ steps.decide.outputs.desktop_e2e }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -253,12 +254,20 @@ jobs:
           else
             tui_fidelity=false
           fi
-          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif web=$web web_e2e=$web_e2e tui_fidelity=$tui_fidelity"
+          # The e2e of the desktop app (Phase 13, P9): the app, the web it shows, the keymap and menu it
+          # is built from (packages/client/src/ui/), the installer or this workflow.
+          if printf '%s\n' "$changed" | grep -qE '^(packages/desktop/|packages/web/|packages/client/src/ui/|installer/|\.github/workflows/ci\.yml$)'; then
+            desktop_e2e=true
+          else
+            desktop_e2e=false
+          fi
+          echo "code=$code cross=$cross (mode $MODE) full=$full (mode $DOCS_MODE) atif=$atif web=$web web_e2e=$web_e2e desktop_e2e=$desktop_e2e tui_fidelity=$tui_fidelity"
           echo "cross=$cross" >> "$GITHUB_OUTPUT"
           echo "full=$full" >> "$GITHUB_OUTPUT"
           echo "atif=$atif" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "web_e2e=$web_e2e" >> "$GITHUB_OUTPUT"
+          echo "desktop_e2e=$desktop_e2e" >> "$GITHUB_OUTPUT"
           echo "tui_fidelity=$tui_fidelity" >> "$GITHUB_OUTPUT"
 
   # The light path of a docs-only PR (OT_DOCS_CI=light): the checks of `pnpm verify` that read the
@@ -395,6 +404,66 @@ jobs:
           name: web-e2e
           path: packages/web/e2e-out/
           if-no-files-found: ignore
+
+  # The e2e of the desktop app (Phase 13, P9, packages/desktop/e2e/desktop.ts): the real Electron app
+  # in a real window, driven by `_electron` of playwright-core, against the real daemon of the
+  # acceptance of the web (in the process of the test, the fake agent, loopback only). Nothing real
+  # runs: no client, no login, no network beyond 127.0.0.1 (the download of the Electron binary
+  # aside). It checks the actions of N39 by key, by palette and by the native menu, the quick chat
+  # (shortcut, message, receipt), the About window and closing the window (to the tray, or quit where
+  # the system has no tray). Linux, Windows and macOS. It runs when packages/desktop/, packages/web/,
+  # packages/client/src/ui/ or installer/ change (output `desktop_e2e` of `changes`), on a push to
+  # main and on a dispatch. It FAILS, never skips. On Linux there is no display, so it runs under
+  # xvfb; on Windows the daemon needs ot-job-launcher.exe (as in `tui-terminal`). On a failure the
+  # screenshot, the events of the app and its output go up as an artifact.
+  desktop-e2e:
+    needs: [changes]
+    # `!cancelled()`: on a dispatch the job `changes` is skipped, and a skipped need would skip this one.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.desktop_e2e == 'true') }}
+    name: desktop-e2e (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # The virtual display, and the libraries Electron loads that the image may lack.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgbm1 libnss3 libxss1 libxtst6 libgtk-3-0t64 libasound2t64
+        if: ${{ runner.os == 'Linux' }}
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build --locked
+        if: ${{ runner.os == 'Windows' }}
+        working-directory: native/job-launcher
+      - run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      # The files of the web the daemon serves come from Vite (`pnpm build` is `tsc -b`).
+      - run: pnpm --filter @otheater/web build
+      # `pnpm install` runs no install scripts here: the Electron binary is downloaded on purpose (N457).
+      - run: pnpm --filter @otheater/desktop fetch-electron
+      - run: xvfb-run -a pnpm --filter @otheater/desktop e2e
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          OT_E2E_OUT: ${{ runner.temp }}/desktop-e2e
+      - run: pnpm --filter @otheater/desktop e2e
+        if: ${{ runner.os != 'Linux' }}
+        env:
+          OT_E2E_OUT: ${{ runner.temp }}/desktop-e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: desktop-e2e-${{ matrix.os }}
+          path: ${{ runner.temp }}/desktop-e2e
+          if-no-files-found: ignore
+          retention-days: 7
 
   cross:
     needs: [changes]

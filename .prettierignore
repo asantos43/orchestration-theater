@@ -8,6 +8,7 @@ coverage
 LICENSE
 dist-test
 dist-fidelity
+dist-e2e
 packages/tui/patches/
 packages/daemon/src/adapters/lock-data.ts
 # Copied literally from the mockup (docs/framework-ideas/mockup/app.html): the web follows it to the letter (Phase 12, P3 compares).

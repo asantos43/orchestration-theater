@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/dist-test/**',
       '**/dist-fidelity/**',
+      '**/dist-e2e/**',
       'docs/**',
       '**/coverage/**',
       '**/node_modules/**',
@@ -47,12 +48,20 @@ export default tseslint.config(
     // Fase 9b P13: the scripts of the example tasks are plain Node scripts, outside any tsconfig.
     // Fase 10b P2c: so is the script of the CI job macos-boot.
     // Fase 13 P5: and the build scripts of packages/desktop (dev, package, fetch-electron).
+    // Fase 13 P9: and the CommonJS hook of the desktop e2e, which Electron loads with `-r`.
     files: [
       'examples/tasks/**/*.mjs',
       '.github/scripts/**/*.mjs',
       'packages/desktop/scripts/**/*.mjs',
+      'packages/desktop/e2e/**/*.cjs',
     ],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // Fase 13 P9: the hook is a plain CommonJS file that Electron loads before the app (`require` is how).
+    files: ['packages/desktop/e2e/**/*.cjs'],
+    languageOptions: { globals: globals.node, sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
     // Phase 12, P17a [proposta]: `API_ROUTES` is one object type with every route of the API. With the

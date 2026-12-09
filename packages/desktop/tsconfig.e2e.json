@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "dist-e2e",
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "../web/e2e/daemon-harness.ts"]
+}
