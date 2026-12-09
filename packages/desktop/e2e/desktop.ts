@@ -48,9 +48,10 @@ import { startHarness, type Harness } from '../../web/e2e/daemon-harness.ts';
  * - CLOSING the window with the piece running (P5): `app.desktop.close: tray` hides the window and the
  *   app keeps running (`desktop.closed_to_tray`), and the tray menu brings the window back and quits;
  *   with no tray (the system could not make one: `desktop.tray_unavailable`), or with `close: quit`,
- *   closing the window quits the app (`desktop.quit`). Both are tried: the run with `close: quit`
- *   always checks the quit; the run with `close: tray` checks the branch the system lets it take,
- *   and says which one.
+ *   closing the window quits the app (`desktop.quit`). Three runs: `close: tray` (the runners of the
+ *   CI all have a tray, so it must take the tray branch), `close: quit`, and `close: tray` with no
+ *   tray (P9c: the hook makes the creation of the tray fail, see below, and the run checks the event
+ *   and the quit).
  *
  * What it cannot do, and how it gets around it. Playwright sends keys to a window, never to the
  * operating system, and it cannot click what the system draws (the tray icon, the menu bar). So
@@ -61,10 +62,11 @@ import { startHarness, type Harness } from '../../web/e2e/daemon-harness.ts';
  * delivers the global key to Electron (a keyboard that does not exist on CI), that the tray icon is
  * drawn, and the look of the windows (the web has its own fidelity check).
  *
- * Linux CI. Under `xvfb-run` there is no session bus and no tray host, so `new Tray` either throws
- * (the app writes `desktop.tray_unavailable`) or builds an icon nobody sees. Either way works here:
- * the test reads which of the two happened and checks the matching behaviour. Windows and macOS have
- * a tray (the notification area, the menu bar), and the run takes the tray branch.
+ * Linux CI. Under `xvfb-run` there is no session bus and no tray host, yet the runs of the CI so far
+ * made a tray there (the icon is created and nobody sees it), like Windows and macOS (the
+ * notification area, the menu bar). So the run with a tray requires the tray branch, and the branch
+ * with no tray is tried on purpose: `OT_E2E_NO_TRAY=1`, which only this file sets, tells the hook to
+ * make the tray fail the way a system with no notification area would.
  */
 
 const PACKAGE_ROOT = resolve(import.meta.dirname, '..');
@@ -87,6 +89,8 @@ interface HookItem {
 interface HookState {
   readonly shortcuts: { accelerator: string; ok: boolean; callback: () => void }[];
   readonly errors: string[];
+  /** How many times the hook made the creation of the tray fail (only with `OT_E2E_NO_TRAY=1`). */
+  readonly trayFailures: number;
   flatten(menu: unknown): HookItem[];
   trayMenu(): unknown;
 }
@@ -163,7 +167,11 @@ app:
 `;
 }
 
-async function launch(close: 'tray' | 'quit'): Promise<Running> {
+/**
+ * `noTray` sets `OT_E2E_NO_TRAY=1` for this one app: the hook makes the creation of the tray fail,
+ * as on a system with no notification area (the runners of the CI all have one).
+ */
+async function launch(close: 'tray' | 'quit', noTray = false): Promise<Running> {
   const harness = await startHarness({ extra: configFor(close), openChat: true });
   let app: ElectronApplication | undefined;
   let profile: string | undefined;
@@ -173,6 +181,8 @@ async function launch(close: 'tray' | 'quit'): Promise<Running> {
     for (const [name, value] of Object.entries(process.env)) {
       if (value !== undefined && name !== 'ELECTRON_RUN_AS_NODE') env[name] = value;
     }
+    if (noTray) env.OT_E2E_NO_TRAY = '1';
+    else delete env.OT_E2E_NO_TRAY;
     env.OT_DESKTOP_WORKSPACE = REPO_ROOT;
     env.OT_DESKTOP_NODE = process.execPath;
     env.OT_DESKTOP_LOCALES = join(REPO_ROOT, 'locales');
@@ -657,42 +667,20 @@ async function quickChat(running: Running): Promise<void> {
   await waitShown(running, 'quick', false);
 }
 
-/** Closing the window with the piece running (P5): to the tray, or out when the system has no tray. */
+/**
+ * Closing the window with the piece running (P5), with a tray (the three runners of the CI have
+ * one; the branch with no tray has its own run, `closeNoTray`): the window is hidden and the app
+ * lives on, and the tray brings the window back and quits.
+ */
 async function closeWithTray(running: Running): Promise<void> {
   const before = await lastEventId(running);
   await closeMainWindow(running);
-  const outcome = await running.harness.waitFor(
-    'the app to go to the tray or to quit',
-    async () => {
-      if ((await eventsOf(running, 'desktop.closed_to_tray')).some((e) => e.id > before)) {
-        return 'tray' as const;
-      }
-      if ((await eventsOf(running, 'desktop.quit')).some((e) => e.id > before))
-        return 'quit' as const;
-      return undefined;
-    },
-    30_000,
+  await waitEvent(running, 'desktop.closed_to_tray', before, 30_000);
+  assert.equal(
+    (await eventsOf(running, 'desktop.tray_unavailable')).length,
+    0,
+    'the system said it could not make a tray, and this run needs one',
   );
-  const noTray = (await eventsOf(running, 'desktop.tray_unavailable')).length > 0;
-  console.log(
-    `note  closing the window: ${outcome} (${noTray ? 'the system has no tray' : 'there is a tray'})`,
-  );
-
-  if (outcome === 'quit') {
-    // No tray: the app quits with the window (reason `user`) and the process ends.
-    assert.ok(noTray, 'the app quit on close with a tray; it had to go to the tray');
-    const quit = await waitEvent(running, 'desktop.quit', before);
-    assert.equal((quit.payload as { reason?: string }).reason, 'user');
-    await running.harness.waitFor(
-      'the app process to end',
-      () => Promise.resolve(running.exited() || undefined),
-      30_000,
-    );
-    return;
-  }
-
-  // To the tray: the window is hidden and the app lives on.
-  assert.ok(!noTray, 'the app went to the tray that the system said it could not make');
   await waitShown(running, 'main', false);
   assert.equal(running.exited(), false, 'the app ended on a close that sends it to the tray');
   assert.equal(
@@ -707,6 +695,34 @@ async function closeWithTray(running: Running): Promise<void> {
   await clickTrayItem(running, 'Quit');
   const quit = await waitEvent(running, 'desktop.quit', before);
   assert.equal((quit.payload as { reason?: string }).reason, 'user');
+  await running.harness.waitFor(
+    'the app process to end',
+    () => Promise.resolve(running.exited() || undefined),
+    30_000,
+  );
+}
+
+/**
+ * `close: tray` on a system with no tray (P9c; the hook makes `Tray` fail, `OT_E2E_NO_TRAY=1`): the
+ * app says so (`desktop.tray_unavailable`), makes no tray menu, and closing the window quits it.
+ */
+async function closeNoTray(running: Running): Promise<void> {
+  await waitEvent(running, 'desktop.started');
+  await waitEvent(running, 'desktop.tray_unavailable', 0, 30_000);
+  const failures = await running.app.evaluate(
+    () => (globalThis as unknown as { __otE2e: HookState }).__otE2e.trayFailures,
+  );
+  assert.ok(failures > 0, 'the hook did not make the tray fail (OT_E2E_NO_TRAY)');
+  assert.equal(await trayLabels(running), undefined, 'the app made a tray menu with no tray');
+  const before = await lastEventId(running);
+  await closeMainWindow(running);
+  const quit = await waitEvent(running, 'desktop.quit', before, 30_000);
+  assert.equal((quit.payload as { reason?: string }).reason, 'user');
+  assert.equal(
+    (await eventsOf(running, 'desktop.closed_to_tray')).length,
+    0,
+    'it went to a tray that does not exist',
+  );
   await running.harness.waitFor(
     'the app process to end',
     () => Promise.resolve(running.exited() || undefined),
@@ -740,7 +756,19 @@ const TRAY_RUN: readonly Section[] = [
   { id: 'menu', title: 'N39 by the native menu: the item sends its key', run: menu },
   { id: 'about', title: 'About: menu and tray open it, Esc and the button close it', run: about },
   { id: 'quick', title: 'quick chat: shortcut, message, receipt, tray, Esc', run: quickChat },
-  { id: 'close', title: 'close the window: tray (or quit without one)', run: closeWithTray },
+  {
+    id: 'close',
+    title: 'close the window: it goes to the tray, which brings it back',
+    run: closeWithTray,
+  },
+];
+
+const NO_TRAY_RUN: readonly Section[] = [
+  {
+    id: 'close-no-tray',
+    title: 'no tray: tray_unavailable, and closing the window quits the app',
+    run: closeNoTray,
+  },
 ];
 
 const QUIT_RUN: readonly Section[] = [
@@ -771,10 +799,11 @@ async function runGroup(
   name: string,
   close: 'tray' | 'quit',
   sections: readonly Section[],
+  noTray = false,
 ): Promise<number> {
   let failed = 0;
-  console.log(`--- ${name} (app.desktop.close: ${close})`);
-  const running = await launch(close);
+  console.log(`--- ${name} (app.desktop.close: ${close}${noTray ? ', with no tray' : ''})`);
+  const running = await launch(close, noTray);
   try {
     for (const section of sections) {
       const started = Date.now();
@@ -816,6 +845,7 @@ async function main(): Promise<number> {
   let failed = 0;
   failed += await runGroup('close: tray', 'tray', TRAY_RUN);
   failed += await runGroup('close: quit', 'quit', QUIT_RUN);
+  failed += await runGroup('close: tray, no tray', 'tray', NO_TRAY_RUN, true);
   console.log(
     failed === 0
       ? 'desktop e2e: all sections passed'
