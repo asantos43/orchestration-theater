@@ -45,9 +45,9 @@ Lido no código em 2026-12-06 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | feito |
 | P1 | Medição Electron × Tauri em `spikes/desktop-shell/` (D1), com o relatório ao dono | 1 | P0 | P2, P3, P4 | feito (decidido na N455) |
-| P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | a fazer |
-| P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
-| P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
+| P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | feito (#645) |
+| P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | feito (#644; os overrides, P3b #649) |
+| P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | feito (#646) |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655), P6b (link, #656) e P6c (o chat rápido: web #659, app #660, o evento `desktop.quick_chat.rejected` #662 a confirmação de recebimento #663 e o descarte de `clientId` repetidos #665) feitos |
 | P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657); a web, no P7b (#671) |
