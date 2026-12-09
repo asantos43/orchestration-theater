@@ -56,7 +56,7 @@ Lido no código em 2026-12-06 [V]:
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
 | P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | feito (#673, #674, N465); o ramo sem bandeja, no P9c (#676) |
 | P9c | O e2e simula a falta de bandeja no hook de teste e confere que fechar a janela sai do app (N465) | 4 | P9 | P10 | feito (#676) |
-| P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
+| P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | feito (#678, N466; o roteiro, [phase13-acceptance](reference/phase13-acceptance.md)) |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
 | P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app feita (#667, N463) |
 
@@ -254,6 +254,9 @@ O P5 e o P8 saíram separados; o P8b os liga, como decidido pelo dono na N458:
 ### P10. Aceite da fase
 
 O aceite automático é o P9 verde. O roteiro do dono, em `docs/reference/phase13-acceptance.md`, fica com o que exige o dono: instalar pelo release na máquina dele, o olhar visual, a conferência do P4 e as teclas num Mac de verdade. O roteiro diz o que já foi coberto pela CI.
+
+- **Feito (2026-12-09; decisões na N466):** o levantamento critério × teste × PR e o roteiro estão em [docs/reference/phase13-acceptance.md](reference/phase13-acceptance.md). Ao cruzar o critério com o e2e, três partes não estavam cobertas, e o #678 as pôs no `desktop-e2e`: a peça do `fake-agent` continua no daemon depois de fechar a janela (com bandeja, sem bandeja e com `quit`); as teclas que o navegador reserva (Ctrl+N, Ctrl+W, Ctrl+T, Ctrl+Tab e Ctrl+Shift+Tab) dentro do app, com Ctrl+W sem fechar a janela; e o chat rápido aberto com a janela principal na bandeja.
+- **Falta [N]:** o roteiro do dono (o release instalado, o olhar visual, o GNOME sem bandeja, o atalho global no Wayland, a conferência do P4 e um Mac de verdade).
 
 ### P12. Janela "Sobre o OTheater"
 
