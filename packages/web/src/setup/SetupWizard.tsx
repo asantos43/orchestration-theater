@@ -30,6 +30,7 @@ import {
 import { ProjectStep } from './ProjectStep.js';
 import { ReviewRoles } from './ReviewRoles.js';
 import type { ReviewEdits } from './review.js';
+import { useDialogFocus } from './dialog-focus.js';
 import { useCreateProject } from './use-create-project.js';
 import {
   advanceToReview,
@@ -109,6 +110,8 @@ const STEP_KEYS: Record<WizardStep, string> = {
 export function SetupWizard(props: SetupWizardProps) {
   const { t } = useTranslation();
   const { api, mode, projectMode } = props;
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog);
   const stores = useDaemonStores();
   // Without a daemon (`sample`), the first step says what the mockup says: the versions, the note and the text (N440).
   const sampleMode = useApiClient() === undefined;
@@ -578,7 +581,14 @@ export function SetupWizard(props: SetupWizardProps) {
       }}
       onKeyDown={onKeyDown}
     >
-      <div className="dlg wiz" role="dialog" aria-modal="true" aria-label={t('setup.title')}>
+      <div
+        ref={dialog}
+        tabIndex={-1}
+        className="dlg wiz"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('setup.title')}
+      >
         <div className="dlg-h">
           <h2>{t('setup.title')}</h2>
           <span className="badge info">{t('setup.saved')}</span>

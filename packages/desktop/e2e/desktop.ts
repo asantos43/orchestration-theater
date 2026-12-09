@@ -615,12 +615,12 @@ async function browserKeys(running: Running): Promise<void> {
   );
   assert.equal((await eventsOf(running, 'desktop.quit')).length, 0, 'Ctrl+W quit the app');
 
-  // Ctrl+N (`scenarios.new`): the dialog of a new scenario opens. The dialog takes no focus when
-  // it opens, so Esc (handled inside it) does not reach it; its close button closes it.
+  // Ctrl+N (`scenarios.new`): the dialog of a new project opens with the focus in it, and Esc
+  // closes it with no click first (#680).
   await page.keyboard.press(`${MOD}+n`);
   const dialog = page.locator('.dlg.wiz[role="dialog"]');
   await dialog.waitFor({ timeout: 15_000 });
-  await dialog.locator('.dlg-h button.ib').click();
+  await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 15_000 });
   await focusMain(running);
 
