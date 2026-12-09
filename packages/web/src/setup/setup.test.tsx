@@ -146,13 +146,19 @@ describe('the new project in the sample data mode', () => {
     expect((query(container, '#project-go') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('opens with Ctrl+Shift+O and closes with Esc', async () => {
+  it('opens with Ctrl+Shift+O, takes the focus, and closes with Esc with no click first (#680)', async () => {
     app = await mountApp({ locale: 'pt-BR' });
     const { container } = app;
+    const before = document.activeElement;
     newProjectKey();
     const dialog = query(container, '#project-ovl');
-    pressOn(dialog, 'Escape');
+    expect(document.activeElement).toBe(pathInput(container));
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const focused = document.activeElement;
+    if (focused === null) throw new Error('the dialog has no focus');
+    pressOn(focused, 'Escape');
     expect(container.querySelector('#project-ovl')).toBeNull();
+    expect(document.activeElement).toBe(before);
   });
 
   it('opens a folder with git: the name is the folder, no git switch, the notice says so', async () => {
@@ -227,6 +233,8 @@ describe('the setup assistant in the sample data mode', () => {
     const { container } = app;
     await openWizard(container);
     const wizard = query(container, '#wiz-ovl');
+    // The assistant takes the focus when it opens (#680), so its keys reach it with no click.
+    expect(wizard.contains(document.activeElement)).toBe(true);
     expect(currentStep(container)).toBe('Detectar');
     expect([...wizard.querySelectorAll('.cli-row b')].map((node) => node.textContent)).toEqual([
       'Claude Code',

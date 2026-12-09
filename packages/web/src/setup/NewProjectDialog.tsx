@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { OpenScenarioResult, WebSetupGitInitMode } from '@otheater/protocol';
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../styles/setup.css';
 import type { WizardApi } from './api.js';
 import { EMPTY_PROJECT_DRAFT, projectReady, type ProjectDraft } from './project.js';
 import { ProjectStep } from './ProjectStep.js';
 import { useCreateProject } from './use-create-project.js';
+import { useDialogFocus } from './dialog-focus.js';
 
 export interface NewProjectDialogProps {
   readonly api: WizardApi;
@@ -26,6 +27,8 @@ export function NewProjectDialog(props: NewProjectDialogProps) {
   const [draft, setDraft] = useState<ProjectDraft>(EMPTY_PROJECT_DRAFT);
   const creation = useCreateProject(props.api, props.mode);
   const ready = projectReady(draft, props.mode);
+  const form = useRef<HTMLFormElement>(null);
+  useDialogFocus(form);
 
   const submit = () => {
     if (!ready || creation.busy) return;
@@ -53,6 +56,8 @@ export function NewProjectDialog(props: NewProjectDialogProps) {
       onKeyDown={onKeyDown}
     >
       <form
+        ref={form}
+        tabIndex={-1}
         className="dlg wiz"
         role="dialog"
         aria-modal="true"
