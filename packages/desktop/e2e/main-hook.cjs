@@ -4,8 +4,9 @@
 /*
  * The hook of the e2e of the desktop app (Phase 13, P9): a module that Electron loads in the main
  * process BEFORE the app (`electron -r e2e/main-hook.cjs <app>`; the e2e passes it in `args`). It
- * changes nothing the app does: each wrapper calls the real function first and only keeps a note of
- * the call in `globalThis.__otE2e`, for `electronApp.evaluate` to read.
+ * changes nothing the app does, except in the run with `OT_E2E_NO_TRAY=1` (see the end of this
+ * header block): each wrapper calls the real function first and only keeps a note of the call in
+ * `globalThis.__otE2e`, for `electronApp.evaluate` to read.
  *
  * Why it exists. Playwright sends keys to a window, never to the operating system, so it cannot
  * press the GLOBAL shortcut of the quick chat (`globalShortcut`, grabbed by the system) and it
@@ -54,6 +55,31 @@ try {
   };
 } catch (error) {
   state.errors.push(`Menu: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+/*
+ * The system with no tray (P9c). Only when `OT_E2E_NO_TRAY=1` (the e2e sets it for one run, never
+ * the user): the three runners of the CI have a tray, so the branch of the app that finds none
+ * (`desktop.tray_unavailable`, a close that quits) never ran. The app builds the tray inside a
+ * `try` (`ElectronShell.createTray`): `new Tray(icon)`, then `setToolTip` and `setContextMenu`, and
+ * a throw anywhere in there is "the system could not make a tray". `Tray` is a getter of the
+ * `electron` module that cannot be redefined, so the hook makes the first call after the
+ * constructor throw (the constructor itself is the one that throws on a system with no
+ * notification area) and destroys the icon that was just made. The code of the app that reacts, the
+ * `catch`, the event and the close that quits, is the real one. `state.trayFailures` counts the
+ * throws, for the e2e to prove that the hook did engage.
+ */
+state.trayFailures = 0;
+if (process.env.OT_E2E_NO_TRAY === '1') {
+  try {
+    electron.Tray.prototype.setToolTip = function setToolTip() {
+      state.trayFailures += 1;
+      if (!this.isDestroyed()) this.destroy();
+      throw new Error('e2e: the system has no tray');
+    };
+  } catch (error) {
+    state.errors.push(`Tray: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 /** Every item of a menu and of its submenus, with the path of the labels that leads to it. */
