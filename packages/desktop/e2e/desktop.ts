@@ -39,19 +39,38 @@ import { startHarness, type Harness } from '../../web/e2e/daemon-harness.ts';
  *   (the item of the View menu: the app sends the key of the item to the page) and `help.about` goes
  *   through the menu of the app. The rest of the registry is covered by the web e2e
  *   (`packages/web/e2e/shortcuts.ts`, one test per shortcut); here only what the shell adds.
+ * - The keys a browser keeps for itself (the acceptance criterion of Phase 13, section `browser-keys`):
+ *   Ctrl+T opens the menu of new tabs, Ctrl+W closes the tab and the window stays (no
+ *   `desktop.closed_to_tray`, no quit), Ctrl+N opens the dialog of a new scenario, Ctrl+Tab and
+ *   Ctrl+Shift+Tab step to the next and the previous scenario (a second one is made through the
+ *   daemon when the side bar has one only). On macOS `Ctrl` becomes `Cmd` (`MOD`) in the first three
+ *   and stays `Ctrl` in the two Tab keys (`claudeMacCombo`).
  * - The QUICK CHAT (P6, P6c): the global shortcut (`Ctrl+Alt+K`) opens the window, a message is typed
  *   and sent with Enter, and the receipt is the proof: the page waits for the `message_accepted` frame
  *   of the daemon and only then tells the app, which writes `desktop.quick_chat.sent` (with the new
  *   scenario and without the text) and hides the window. The tray item opens it again, and Esc closes it.
+ *   It also opens with the app only in the tray (the main window hidden after `closed_to_tray`): the
+ *   shortcut shows the quick window and leaves the main one hidden, a message goes through, Esc hides it.
  * - The ABOUT window (P12): it opens from the menu (`help.about`) and from the tray, and closes with
  *   Esc and with its own button.
- * - CLOSING the window with the piece running (P5): `app.desktop.close: tray` hides the window and the
- *   app keeps running (`desktop.closed_to_tray`), and the tray menu brings the window back and quits;
- *   with no tray (the system could not make one: `desktop.tray_unavailable`), or with `close: quit`,
- *   closing the window quits the app (`desktop.quit`). Three runs: `close: tray` (the runners of the
- *   CI all have a tray, so it must take the tray branch), `close: quit`, and `close: tray` with no
- *   tray (P9c: the hook makes the creation of the tray fail, see below, and the run checks the event
- *   and the quit).
+ * - CLOSING the window with the piece running (P5, P10): `app.desktop.close: tray` hides the window
+ *   and the app keeps running (`desktop.closed_to_tray`), and the tray menu brings the window back and
+ *   quits; with no tray (the system could not make one: `desktop.tray_unavailable`), or with
+ *   `close: quit`, closing the window quits the app (`desktop.quit`). Three runs: `close: tray` (the
+ *   runners of the CI all have a tray, so it must take the tray branch), `close: quit`, and
+ *   `close: tray` with no tray (P9c: the hook makes the creation of the tray fail, see below, and the
+ *   run checks the event and the quit).
+ * - THE PIECE GOES ON (P10, the acceptance criterion of Phase 13: closing the window does not
+ *   interrupt the piece). Before each close a real piece is started in the daemon of the harness
+ *   (`producer.send`, as the chat of the web does) with the fake agent as Actor: `#ot-play write alpha
+ *   #actor-answer:alpha=ok`, whose Actor waits about 15 s (`FAKE_AGENT_ANSWER_MS`) for a relayed
+ *   question that never comes, and then finishes its work. The run waits for the attempt to be
+ *   `executing`, closes the window, and afterwards (with the window hidden, and, with `quit`, once the
+ *   process of the app is gone) checks that the attempt and the play were not cancelled, failed,
+ *   timed out or interrupted, and that the piece still advances: the attempt reaches `completed` and
+ *   the play has events with an id above the one the log had when the close was asked. The daemon of
+ *   the harness lives in the process of the e2e, not in the app, so this proves the app does not stop
+ *   or touch the piece on a close or a quit; it does not prove a daemon the app started would survive.
  *
  * What it cannot do, and how it gets around it. Playwright sends keys to a window, never to the
  * operating system, and it cannot click what the system draws (the tray icon, the menu bar). So
@@ -552,6 +571,90 @@ async function palette(running: Running): Promise<void> {
   await page.waitForSelector('#ovl.on', { state: 'detached' });
 }
 
+/** The names and the active one of the scenarios in the side bar (the list, not the rail). */
+const scenarioItems = (page: Page): Promise<{ names: string[]; active: number }> =>
+  page.evaluate(() => {
+    const items = [...document.querySelectorAll('.side [data-sec="cen"] .sec-b .item')].filter(
+      (item) => item.querySelector('.nm div') !== null,
+    );
+    return {
+      names: items.map((item) => item.querySelector('.nm div')?.textContent ?? ''),
+      active: items.findIndex((item) => item.classList.contains('on')),
+    };
+  });
+
+/**
+ * The keys a browser keeps for itself, on the `desktop` surface (the acceptance criterion of Phase
+ * 13): Ctrl+T opens the menu of new tabs, Ctrl+W closes the tab and NOT the window, Ctrl+N opens the
+ * dialog of a new scenario, Ctrl+Tab and Ctrl+Shift+Tab step through the scenarios. `Cmd` replaces
+ * `Ctrl` on macOS except in the two Tab keys (`claudeMacCombo`). The keys go to the page of the
+ * window, as for a person at the keyboard.
+ */
+async function browserKeys(running: Running): Promise<void> {
+  const page = running.main;
+  await focusMain(running);
+
+  // Ctrl+T (`tabs.add`): the menu of the bar of tabs opens, and a second press closes it.
+  await page.keyboard.press(`${MOD}+t`);
+  await page.waitForSelector('#menu-add.open', { timeout: 15_000 });
+  await page.keyboard.press(`${MOD}+t`);
+  await page.waitForSelector('#menu-add.open', { state: 'detached', timeout: 15_000 });
+
+  // Ctrl+W (`tabs.close`): the tab closes and the window stays (the browser would close the window).
+  await pressAndExpectTab(page, `${MOD}+Comma`, 'settings');
+  await page.keyboard.press(`${MOD}+w`);
+  await page.waitForSelector('.wtab[data-tab="settings"]', { state: 'detached', timeout: 15_000 });
+  await sleep(500);
+  assert.equal(page.isClosed(), false, 'Ctrl+W closed the page of the window');
+  assert.ok(await isShown(running, 'main'), 'Ctrl+W hid or closed the main window');
+  assert.equal(running.exited(), false, 'Ctrl+W ended the app');
+  assert.equal(
+    (await eventsOf(running, 'desktop.closed_to_tray')).length,
+    0,
+    'Ctrl+W sent the window to the tray',
+  );
+  assert.equal((await eventsOf(running, 'desktop.quit')).length, 0, 'Ctrl+W quit the app');
+
+  // Ctrl+N (`scenarios.new`): the dialog of a new scenario opens. The dialog takes no focus when
+  // it opens, so Esc (handled inside it) does not reach it; its close button closes it.
+  await page.keyboard.press(`${MOD}+n`);
+  const dialog = page.locator('.dlg.wiz[role="dialog"]');
+  await dialog.waitFor({ timeout: 15_000 });
+  await dialog.locator('.dlg-h button.ib').click();
+  await dialog.waitFor({ state: 'detached', timeout: 15_000 });
+  await focusMain(running);
+
+  // Ctrl+Tab and Ctrl+Shift+Tab (`scenarios.next`, `scenarios.prev`) need two scenarios in the side bar.
+  if ((await scenarioItems(page)).names.length < 2) {
+    const created = await running.harness.daemon.producer?.openChat({
+      type: 'chat',
+      name: 'e2e-second',
+    });
+    assert.ok(created !== undefined, 'the harness has no Producer to make a second scenario');
+  }
+  await running.harness.waitFor(
+    'two scenarios in the side bar',
+    async () => (await scenarioItems(page)).names.length >= 2 || undefined,
+    30_000,
+  );
+  await focusMain(running);
+  const first = await scenarioItems(page);
+  assert.ok(first.active >= 0, 'a scenario is the active one');
+  await page.keyboard.press('Control+Tab');
+  await running.harness.waitFor(
+    'Ctrl+Tab to pick the next scenario',
+    async () =>
+      (await scenarioItems(page)).active === (first.active + 1) % first.names.length || undefined,
+    15_000,
+  );
+  await page.keyboard.press('Control+Shift+Tab');
+  await running.harness.waitFor(
+    'Ctrl+Shift+Tab to pick the previous scenario',
+    async () => (await scenarioItems(page)).active === first.active || undefined,
+    15_000,
+  );
+}
+
 /** N39 by the native menu: the item of the menu sends the key of the action to the page. */
 async function menu(running: Running): Promise<void> {
   const page = running.main;
@@ -594,6 +697,40 @@ async function about(running: Running): Promise<void> {
   await waitPageClosed(running, '#/about');
 }
 
+/**
+ * Types a message in the quick chat window and sends it with Enter until the app writes
+ * `desktop.quick_chat.sent` (an id above `before`); gives the text it typed and the event.
+ */
+async function sendQuickMessage(
+  running: Running,
+  quick: Page,
+  before: number,
+): Promise<{ marker: string; sent: DaemonEvent }> {
+  const box = quick.locator('textarea.qk-ta');
+  await box.waitFor({ timeout: 30_000 });
+  await quick.locator('.qk-tit .badge.ok').waitFor({ timeout: 30_000 });
+  const marker = `e2e-quick-${String(Date.now())}`;
+  await box.fill(`${marker}: a message from the quick chat`);
+  // The page ignores Enter until it knows the mode of the quick chat and the scenarios: press until it goes.
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    if ((await box.inputValue()) !== '') await box.press('Enter');
+    const sent = (await eventsOf(running, 'desktop.quick_chat.sent')).find(
+      (event) => event.id > before,
+    );
+    if (sent !== undefined) return { marker, sent };
+    if (Date.now() > deadline) {
+      const note = await quick
+        .locator('.note')
+        .first()
+        .innerText({ timeout: 1_000 })
+        .catch(() => '(no note)');
+      throw new Error(`the daemon never confirmed the quick message; the page says: ${note}`);
+    }
+    await sleep(750);
+  }
+}
+
 /** The quick chat: the global shortcut, a message, the receipt, the window that hides, the tray item and Esc. */
 async function quickChat(running: Running): Promise<void> {
   const shortcuts = await registeredShortcuts(running);
@@ -615,27 +752,7 @@ async function quickChat(running: Running): Promise<void> {
   await waitShown(running, 'quick', true);
 
   const box = quick.locator('textarea.qk-ta');
-  await box.waitFor({ timeout: 30_000 });
-  await quick.locator('.qk-tit .badge.ok').waitFor({ timeout: 30_000 });
-  const marker = `e2e-quick-${String(Date.now())}`;
-  await box.fill(`${marker}: a message from the quick chat`);
-  // The page ignores Enter until it knows the mode of the quick chat and the scenarios: press until it goes.
-  const deadline = Date.now() + 60_000;
-  let sent: DaemonEvent | undefined;
-  while (sent === undefined) {
-    if ((await box.inputValue()) !== '') await box.press('Enter');
-    sent = (await eventsOf(running, 'desktop.quick_chat.sent')).find((event) => event.id > before);
-    if (sent !== undefined) break;
-    if (Date.now() > deadline) {
-      const note = await quick
-        .locator('.note')
-        .first()
-        .innerText({ timeout: 1_000 })
-        .catch(() => '(no note)');
-      throw new Error(`the daemon never confirmed the quick message; the page says: ${note}`);
-    }
-    await sleep(750);
-  }
+  const { marker, sent } = await sendQuickMessage(running, quick, before);
 
   // The receipt: the page told the app only after the `message_accepted` frame of the daemon.
   const data = sent.payload as { mode?: string; target?: string; scenarioId?: string };
@@ -667,12 +784,101 @@ async function quickChat(running: Running): Promise<void> {
   await waitShown(running, 'quick', false);
 }
 
+// ---- The piece that runs while the window closes (P10) ---------------------------------------
+
+/** What the harness types of `producer`: it holds `openChat` only; the daemon has `send` too. */
+interface ProducerSend {
+  send(scenarioId: string, text: string): Promise<void>;
+}
+
+/**
+ * The need of the piece. The Actor of the demand `alpha` waits for a relayed question for
+ * `FAKE_AGENT_ANSWER_MS` (15 s by default; the harness does not set it), finds none and writes its
+ * file: a piece that is still running when the window is closed and that ends by itself soon after.
+ */
+const PIECE_NEED = '#ot-play write alpha #actor-answer:alpha=ok #outcome:approved';
+
+/** The states of an attempt or a play that mean the piece was stopped, not that it goes on. */
+const STOPPED_ATTEMPT = ['interrupted', 'failed', 'timed_out', 'cancelled'];
+const STOPPED_PLAY = ['CANCELLED', 'FAILED'];
+
+interface Piece {
+  readonly playId: string;
+  readonly attemptId: string;
+}
+
+/** Starts a piece in the chat scenario of the harness and waits until its Actor is executing. */
+async function startPiece(running: Running): Promise<Piece> {
+  const { harness } = running;
+  const producer = harness.daemon.producer as unknown as ProducerSend | undefined;
+  assert.ok(producer !== undefined && harness.scenarioId !== '', 'the harness has a chat scenario');
+  await producer.send(harness.scenarioId, PIECE_NEED);
+  const attempt = await harness.waitFor(
+    'the Actor of the piece executing',
+    async () =>
+      (await harness.daemon.store.attempts.list()).find(
+        (a) => a.state === 'executing' && a.attemptId.includes('/alpha/'),
+      ),
+    90_000,
+  );
+  return { playId: attempt.playId, attemptId: attempt.attemptId };
+}
+
+async function attemptState(running: Running, piece: Piece): Promise<string | undefined> {
+  const attempts = await running.harness.daemon.store.attempts.list();
+  return attempts.find((a) => a.attemptId === piece.attemptId)?.state;
+}
+
+/** Fails when the piece was stopped (what a close of the window must never do). */
+async function assertPieceNotStopped(running: Running, piece: Piece, when: string): Promise<void> {
+  const state = await attemptState(running, piece);
+  assert.ok(
+    state !== undefined && !STOPPED_ATTEMPT.includes(state),
+    `the attempt of the piece is "${String(state)}" ${when}`,
+  );
+  const plays = await running.harness.daemon.store.plays.list({
+    scenarioId: running.harness.scenarioId,
+  });
+  const play = plays.find((p) => p.id === piece.playId);
+  assert.ok(
+    play !== undefined && !STOPPED_PLAY.includes(play.state),
+    `the play is "${String(play?.state)}" ${when}`,
+  );
+}
+
+/**
+ * The piece goes on after the close: its attempt ends by itself (`completed`) and its play has
+ * events written after `before`, the last id of the log before the close was asked.
+ */
+async function assertPieceGoesOn(running: Running, piece: Piece, before: number): Promise<void> {
+  await running.harness.waitFor(
+    'the attempt of the piece to complete',
+    async () => {
+      const state = await attemptState(running, piece);
+      assert.ok(
+        state !== undefined && !STOPPED_ATTEMPT.includes(state),
+        `the attempt of the piece is "${String(state)}" after the close`,
+      );
+      return state === 'completed' || undefined;
+    },
+    120_000,
+  );
+  await assertPieceNotStopped(running, piece, 'after it completed');
+  const log = await running.harness.daemon.store.events.readFrom(0, 100_000);
+  assert.ok(
+    log.some((event) => event.playId === piece.playId && event.id > before),
+    'the piece wrote no event after the window was closed',
+  );
+}
+
 /**
  * Closing the window with the piece running (P5), with a tray (the three runners of the CI have
  * one; the branch with no tray has its own run, `closeNoTray`): the window is hidden and the app
  * lives on, and the tray brings the window back and quits.
  */
 async function closeWithTray(running: Running): Promise<void> {
+  const piece = await startPiece(running);
+  assert.equal(await attemptState(running, piece), 'executing', 'the piece runs at the close');
   const before = await lastEventId(running);
   await closeMainWindow(running);
   await waitEvent(running, 'desktop.closed_to_tray', before, 30_000);
@@ -688,6 +894,28 @@ async function closeWithTray(running: Running): Promise<void> {
     0,
     'the app quit on a close to the tray',
   );
+  await assertPieceNotStopped(running, piece, 'with the window in the tray');
+
+  // The quick chat opens with the app only in the tray: the global shortcut shows its window while the
+  // main one stays hidden; a message is sent (the receipt, as in the `quick` section), and Esc hides it.
+  const quickBefore = await lastEventId(running);
+  await pressGlobalShortcut(running, 'Ctrl+Alt+K');
+  const quick = await pageOf(running, '#/quick');
+  await waitShown(running, 'quick', true);
+  assert.equal(
+    await isShown(running, 'main'),
+    false,
+    'the main window came back with the quick chat',
+  );
+  const { sent } = await sendQuickMessage(running, quick, quickBefore);
+  assert.equal((sent.payload as { target?: string }).target, 'new_chat');
+  await waitShown(running, 'quick', false);
+  await pressGlobalShortcut(running, 'Ctrl+Alt+K');
+  await waitShown(running, 'quick', true);
+  await quick.keyboard.press('Escape');
+  await waitShown(running, 'quick', false);
+  assert.equal(await isShown(running, 'main'), false, 'the main window came back with Esc');
+  assert.equal(running.exited(), false, 'the app ended with the quick chat');
 
   // The tray brings the window back, and the tray quits the app.
   await clickTrayItem(running, 'Open OTheater');
@@ -700,6 +928,7 @@ async function closeWithTray(running: Running): Promise<void> {
     () => Promise.resolve(running.exited() || undefined),
     30_000,
   );
+  await assertPieceGoesOn(running, piece, before);
 }
 
 /**
@@ -714,6 +943,8 @@ async function closeNoTray(running: Running): Promise<void> {
   );
   assert.ok(failures > 0, 'the hook did not make the tray fail (OT_E2E_NO_TRAY)');
   assert.equal(await trayLabels(running), undefined, 'the app made a tray menu with no tray');
+  const piece = await startPiece(running);
+  assert.equal(await attemptState(running, piece), 'executing', 'the piece runs at the close');
   const before = await lastEventId(running);
   await closeMainWindow(running);
   const quit = await waitEvent(running, 'desktop.quit', before, 30_000);
@@ -728,12 +959,16 @@ async function closeNoTray(running: Running): Promise<void> {
     () => Promise.resolve(running.exited() || undefined),
     30_000,
   );
+  await assertPieceGoesOn(running, piece, before);
 }
 
 /** `close: quit`: closing the window quits the app, with a tray or without. */
 async function closeQuits(running: Running): Promise<void> {
   await waitEvent(running, 'desktop.started');
   assert.equal((await eventsOf(running, 'desktop.closed_to_tray')).length, 0);
+  const piece = await startPiece(running);
+  assert.equal(await attemptState(running, piece), 'executing', 'the piece runs at the close');
+  const before = await lastEventId(running);
   await closeMainWindow(running);
   const quit = await waitEvent(running, 'desktop.quit');
   assert.equal((quit.payload as { reason?: string }).reason, 'user');
@@ -747,18 +982,24 @@ async function closeQuits(running: Running): Promise<void> {
     () => Promise.resolve(running.exited() || undefined),
     30_000,
   );
+  await assertPieceGoesOn(running, piece, before);
 }
 
 const TRAY_RUN: readonly Section[] = [
   { id: 'start', title: 'the app opens the web of the daemon and tells the daemon', run: started },
   { id: 'keys', title: 'N39 by key: sidebar, panel, settings', run: keys },
   { id: 'palette', title: 'N39 by palette: open, search, run, close', run: palette },
+  {
+    id: 'browser-keys',
+    title: 'the keys a browser keeps: Ctrl+T, Ctrl+W (the window stays), Ctrl+N, Ctrl+Tab',
+    run: browserKeys,
+  },
   { id: 'menu', title: 'N39 by the native menu: the item sends its key', run: menu },
   { id: 'about', title: 'About: menu and tray open it, Esc and the button close it', run: about },
   { id: 'quick', title: 'quick chat: shortcut, message, receipt, tray, Esc', run: quickChat },
   {
     id: 'close',
-    title: 'close the window: it goes to the tray, which brings it back',
+    title: 'close the window: it goes to the tray, which brings it back; the piece goes on',
     run: closeWithTray,
   },
 ];
@@ -766,13 +1007,17 @@ const TRAY_RUN: readonly Section[] = [
 const NO_TRAY_RUN: readonly Section[] = [
   {
     id: 'close-no-tray',
-    title: 'no tray: tray_unavailable, and closing the window quits the app',
+    title: 'no tray: tray_unavailable, closing the window quits the app; the piece goes on',
     run: closeNoTray,
   },
 ];
 
 const QUIT_RUN: readonly Section[] = [
-  { id: 'close-quit', title: 'close: quit ends the app with the window', run: closeQuits },
+  {
+    id: 'close-quit',
+    title: 'close: quit ends the app with the window; the piece goes on',
+    run: closeQuits,
+  },
 ];
 
 // ---- The run --------------------------------------------------------------------------------
