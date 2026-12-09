@@ -28,7 +28,7 @@ O `desktop-e2e` roda em todo PR que mexe em `packages/desktop`, `packages/web`, 
 
 | Workflow | Arquivo | O que prova | run |
 |---|---|---|---|
-| CI, job `desktop-e2e` | `.github/workflows/ci.yml` | os critérios 2 a 5 e 7, nos três sistemas | run 48205000408 da main (f923158e, #676): macos, ubuntu e windows passaram [V]. Com as seções novas do P10: run 48267691876 do #678 (f6aba1a0), as dez seções passaram nos três sistemas [V] |
+| CI, job `desktop-e2e` | `.github/workflows/ci.yml` | os critérios 2 a 5 e 7, nos três sistemas | run 48205000408 da main (f923158e, #676): macos, ubuntu e windows passaram [V]. Com as seções novas do P10: run 48267691876 do #678 (f6aba1a0), as dez seções passaram nos três sistemas, e run 48270254298 da main (565a862a, #678) passou [V] |
 | CI, jobs `linux-tests` 1 a 4 | `.github/workflows/ci.yml` | o critério 6 (`applier.test.ts`, `desktop-route.test.ts`), o `desktop.test.ts` e o `surface.test.ts` | run 48205000408 da main (f923158e, #676): passou [V] |
 | Dist setup | `.github/workflows/dist-setup.yml` | o critério 1 no Windows | run 48205000439 da main (f923158e): passou [V] |
 | Dist install.sh | `.github/workflows/dist-install-sh.yml` | o critério 1 no Linux e no macOS | run 48205000299 da main (f923158e): linux-x64 e darwin-arm64 passaram [V] |
