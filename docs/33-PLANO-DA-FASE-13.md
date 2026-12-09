@@ -45,16 +45,17 @@ Lido no código em 2026-12-06 [V]:
 |---|---|---|---|---|---|
 | P0 | Plano e decisões (este documento) | — | nada | nada | feito |
 | P1 | Medição Electron × Tauri em `spikes/desktop-shell/` (D1), com o relatório ao dono | 1 | P0 | P2, P3, P4 | feito (decidido na N455) |
-| P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | a fazer |
-| P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | a fazer |
-| P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | a fazer |
+| P2 | O que o app pede ao daemon, sem framework: `ot web --json`, a rota de evento do cliente e a detecção da superfície `desktop` na web | 1 | P0 | P1, P3, P4 | feito (#645) |
+| P3 | Teclas da superfície `desktop` no registro e o modelo do menu nativo gerado dele | 1 | P0 | P1, P2, P4 | feito (#644; os overrides, P3b #649) |
+| P4 | Conferência do preset `claude` contra o Claude Desktop instalado (Linux), com a lista de diferenças ao dono | 1 | P0 | P1, P2, P3 | feito (#646) |
 | P5 | `packages/desktop`: o contrato neutro de casca e a casca Electron nos três sistemas (N455), com a janela da web do daemon, instância única, bandeja (D4), menu nativo e o caminho sem serviço | 2 | P1 (decisão do dono), P2, P3 | P8 | feito (#652) |
 | P6 | Chat rápido global e link profundo `otheater://` | 2 | P5 | P7, P8 | P6a (mockup, #655), P6b (link, #656) e P6c (o chat rápido: web #659, app #660, o evento `desktop.quick_chat.rejected` #662 a confirmação de recebimento #663 e o descarte de `clientId` repetidos #665) feitos |
 | P7 | O app nos instaladores e no release (D3): Inno Setup, `install.sh`, `release.config.json` e os avisos de licença | 3 | P5 | P6, P8 | feito (#657); a web, no P7b (#671) |
 | P7b | A web no release (issue #668, N463): o build da web com `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME` e a pasta `web` ao lado do daemon no SEA, no `install.sh`, no setup e no atualizador | 3 | P7 | P9 | feito (#671, N464) |
 | P8 | O app no atualizador da N73: a pasta do app na troca, na volta e no reinício | 3 | P2, P1 (decisão) | P5 a P7 | feito (#653) |
 | P8b | A ligação do app ao atualizador: o daemon monta a rota `desktop` da config, o app grava o `desktop-presence.json` e atende o pedido de sair; os avisos do app viram eventos | 3 | P5, P8 | P6, P7 | feito |
-| P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | a fazer |
+| P9 | e2e do app na CI nos três sistemas e os jobs de instalação | 4 | P5 a P8 | nada | feito (#673, #674, N465); o ramo sem bandeja, no P9c |
+| P9c | O e2e simula a falta de bandeja no hook de teste e confere que fechar a janela sai do app (N465) | 4 | P9 | P10 | em curso (`fase13/p9c-e2e-sem-bandeja`) |
 | P10 | Aceite da fase e o roteiro do dono | 4 | P1 a P9 | nada | a fazer |
 | P11 | A casca Tauri no Windows atrás do mesmo contrato (N455), depois de medir as teclas numa sessão interativa | 5 | P5, P7, P9 | nada | a fazer |
 | P12 | Janela "Sobre o OTheater" (N456): a tela `/about` da web com a cortina abrindo, primeiro no mockup, e o acesso pelo menu, pela bandeja, pela paleta e pela Ajuda, mais o splash | 2 | P3; a parte do app, P5 | P5, P6 | P12a feito (#651); a parte do app feita (#667, N463) |
@@ -244,6 +245,11 @@ O P5 e o P8 saíram separados; o P8b os liga, como decidido pelo dono na N458:
 - **Instalação:** os jobs `dist-setup`, `dist-install-sh` e `dist-acceptance` instalam e desinstalam o app numa máquina limpa nos três sistemas.
 - O job do app roda só quando `packages/desktop`, `packages/web`, `packages/client/src/ui` ou os instaladores mudam, para não pesar a fila.
 
+- **Feito (#673 e #674; decisões na N465, 2026-12-08):**
+  - **e2e** (`packages/desktop/e2e/desktop.ts`, job `desktop-e2e` em ubuntu com xvfb, windows e macos): o `_electron` do `playwright-core` abre o app contra o daemon do harness da web com o fake-agent e confere a abertura, as ações da N39 pela tecla, pela paleta e pelo menu nativo, a janela Sobre, o chat rápido (atalho global, mensagem e recibo) e o fechar da janela (`close: tray` e `close: quit`). Um hook carregado com `-r` (`main-hook.cjs`) aciona os atalhos globais e o menu nativo, que o Playwright não alcança.
+  - **Instalação:** o `dist-setup` (Windows) confere o executável real do app, o atalho, o `otheater://` em HKCU ou HKLM, a atualização por cima, `/COMPONENTS=` e a desinstalação; o `dist-install-sh` (Linux e macOS) confere `OT_INSTALL_DESKTOP=no`, o padrão com o `.desktop` e o `xdg-mime` (Linux) ou o link e o `Info.plist` (macOS), `--desktop no` e `yes` e a desinstalação. O `dist-acceptance` fica sem o app (N465).
+  - **Falta:** o ramo sem bandeja, simulado no P9c. [N] Tauri não tem e2e (P11).
+
 ### P10. Aceite da fase
 
 O aceite automático é o P9 verde. O roteiro do dono, em `docs/reference/phase13-acceptance.md`, fica com o que exige o dono: instalar pelo release na máquina dele, o olhar visual, a conferência do P4 e as teclas num Mac de verdade. O roteiro diz o que já foi coberto pela CI.
@@ -257,7 +263,7 @@ Segue a ideia da janela Sobre da TUI (N404), decidida pelo dono em 2026-12-07 (N
 - **Acesso,** pelas quatro formas (dono): o item "Sobre o OTheater" no menu Ajuda (no macOS, no menu do app, como o sistema pede), a paleta, o menu da bandeja e o link no rodapé da Ajuda. No registro, a ação `help.about` ganha as superfícies `web` e `desktop` e o grupo `help` do menu; o papel nativo `about` entra em `UI_MENU_ROLES` **[proposta]**.
 - **Splash:** com `app.desktop.about.splash: first_run` (padrão, dono), a tela abre sozinha na primeira abertura do app, com a cortina, e fecha com Esc, com um clique ou quando a web termina de carregar **[proposta]** quanto ao jeito de fechar.
 - **Ordem:** primeiro a tela entra no mockup (`app.html`) e passa pela revisão do dono, como no P1 da Fase 12 (D1 do docs/32); só depois a web e o app a implementam. A fidelidade da tela entra no `web-fidelity`, com a cortina já aberta.
-- **Feito (P12a, #651; o app, #667; decisões na N463, 2026-12-08):** a web ganhou as rotas `#/about` (sobreposição na web, janela própria no app) e `#/about/splash`; a versão e o estado do daemon vêm de `GET /v1/status`, e o modo da cortina, de `GET /v1/config`. O app abre uma janela única (a segunda chamada só dá foco), pelo menu Ajuda (no macOS, o menu do app), pela bandeja, pela paleta e pelo rodapé da Ajuda. O splash fica no mínimo `app.desktop.about.splash_min` na tela e fecha com Esc, com um clique ou quando a janela principal termina de carregar. O build da web lê `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME`, mas o release ainda não gera a web (lacuna da N463). [N] a janela real do Electron e o menu do macOS não foram vistos.
+- **Feito (P12a, #651; o app, #667; decisões na N463, 2026-12-08):** a web ganhou as rotas `#/about` (sobreposição na web, janela própria no app) e `#/about/splash`; a versão e o estado do daemon vêm de `GET /v1/status`, e o modo da cortina, de `GET /v1/config`. O app abre uma janela única (a segunda chamada só dá foco), pelo menu Ajuda (no macOS, o menu do app), pela bandeja, pela paleta e pelo rodapé da Ajuda. O splash fica no mínimo `app.desktop.about.splash_min` na tela e fecha com Esc, com um clique ou quando a janela principal termina de carregar. O build da web lê `OT_WEB_VERSION`, `OT_WEB_COMMIT` e `OT_WEB_BUILD_TIME`, e o release gera a web desde o P7b (#671, N464). [N] a janela real do Electron e o menu do macOS não foram vistos.
 
 ### P11. A casca Tauri no Windows
 
